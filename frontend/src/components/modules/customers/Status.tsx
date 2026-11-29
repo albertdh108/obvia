@@ -33,18 +33,6 @@ export default function Status({ status }: StatusProps) {
                     {t("common.active")}
                 </Badge>
             );
-        case "lead":
-            return (
-                <Badge className="bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                    {t("customers.lead")}
-                </Badge>
-            );
-        case "prospect":
-            return (
-                <Badge className="bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                    {t("customers.prospect")}
-                </Badge>
-            );
         case "inactive":
             return <Badge variant="secondary">{t("common.inactive")}</Badge>;
         default:

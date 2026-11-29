@@ -403,8 +403,6 @@ export const en: Translation = {
         billing_address: "Billing address",
         mailing_address: "Mailing address",
         mailing_address_differs: "Different mailing address",
-        lead: "Lead",
-        prospect: "Prospect",
         unknown_type: "Unknown type",
         example_email: "name@example.com",
     },

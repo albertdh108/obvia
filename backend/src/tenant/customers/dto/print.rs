@@ -82,8 +82,6 @@ impl CustomerFullPrint {
     fn map_status(status: &str) -> String {
         tr(match status {
             "active" => "Aktív",
-            "lead" => "Érdeklődő",
-            "prospect" => "Lehetséges vevő",
             "inactive" => "Inaktív",
             _ => "Ismeretlen státusz",
         })

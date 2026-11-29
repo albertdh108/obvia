@@ -403,8 +403,6 @@ export const nl: Translation = {
         billing_address: "Facturatieadres",
         mailing_address: "Correspondentieadres",
         mailing_address_differs: "Ander correspondentieadres",
-        lead: "Geïnteresseerde",
-        prospect: "Mogelijke klant",
         unknown_type: "Onbekend type",
         example_email: "naam@voorbeeld.be",
     },

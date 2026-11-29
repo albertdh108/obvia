@@ -218,6 +218,21 @@ export default function Edit({
                         } else {
                             setItemModelsList([]);
                         }
+                        // Inactive customers are left out of the list; keep the
+                        // customer of this handover visible.
+                        setCustomersList((list) =>
+                            list.some(
+                                (option) => option.value === data.customer.id,
+                            )
+                                ? list
+                                : [
+                                      ...list,
+                                      {
+                                          value: data.customer.id,
+                                          title: data.customer.name,
+                                      },
+                                  ],
+                        );
                         setForm({
                             customer_id: data.customer.id,
                             item_make_id: data.item_make?.id ?? "",

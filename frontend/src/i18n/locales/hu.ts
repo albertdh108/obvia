@@ -406,8 +406,6 @@ export const hu = {
         billing_address: "Számlázási cím",
         mailing_address: "Levelezési cím",
         mailing_address_differs: "Levelezési cím eltér",
-        lead: "Érdeklődő",
-        prospect: "Lehetséges vevő",
         unknown_type: "Ismeretlen típus",
         example_email: "pelda@kovacsdavid.dev",
     },

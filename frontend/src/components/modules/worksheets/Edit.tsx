@@ -55,6 +55,7 @@ import {
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
 import { useTranslation } from "react-i18next";
+import { get as getCustomer } from "@/components/modules/customers/lib/slice";
 
 interface EditProps {
     showCard?: boolean;
@@ -160,6 +161,30 @@ export default function Edit({
         });
     };
 
+    // Inactive customers are left out of the list; the customer of an
+    // existing worksheet is added back so it stays visible.
+    const keepCustomerListed = useCallback(
+        async (customerId: string) => {
+            const result = await dispatch(
+                getCustomer({ uuid: customerId }),
+            ).unwrap();
+            handleApiResult(result, {
+                onSuccess: ({ data }) => {
+                    if (!data) return;
+                    setCustomersList((list) =>
+                        list.some((option) => option.value === customerId)
+                            ? list
+                            : [
+                                  ...list,
+                                  { value: customerId, title: data.name },
+                              ],
+                    );
+                },
+            });
+        },
+        [dispatch],
+    );
+
     const loadLists = useCallback(async () => {
         return Promise.all([
             dispatch(select_list({ list: "customers" }))
@@ -192,12 +217,20 @@ export default function Edit({
                                 customer_id: data.customer_id,
                                 status: data.status ?? "",
                             }));
+                            void keepCustomerListed(data.customer_id);
                         }
                     },
                 });
             }
         });
-    }, [dispatch, id, setErrors, setListResponse, loadLists]);
+    }, [
+        dispatch,
+        id,
+        setErrors,
+        setListResponse,
+        loadLists,
+        keepCustomerListed,
+    ]);
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();

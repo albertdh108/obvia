@@ -208,7 +208,7 @@ impl CustomersRepository for PgPool {
 
     async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>> {
         Ok(sqlx::query_as::<_, SelectOption>(
-            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers WHERE deleted_at IS NULL ORDER BY name",
+            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers WHERE deleted_at IS NULL AND status <> 'inactive' ORDER BY name",
         )
             .fetch_all(self)
             .await?)

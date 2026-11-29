@@ -405,8 +405,6 @@ export const fr: Translation = {
         billing_address: "Adresse de facturation",
         mailing_address: "Adresse de correspondance",
         mailing_address_differs: "Adresse de correspondance différente",
-        lead: "Intéressé",
-        prospect: "Client potentiel",
         unknown_type: "Type inconnu",
         example_email: "nom@exemple.be",
     },

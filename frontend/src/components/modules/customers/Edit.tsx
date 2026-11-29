@@ -450,12 +450,6 @@ export default function Edit({
                                         <SelectItem value="active">
                                             {t("common.active")}
                                         </SelectItem>
-                                        <SelectItem value="lead">
-                                            {t("customers.lead")}
-                                        </SelectItem>
-                                        <SelectItem value="prospect">
-                                            {t("customers.prospect")}
-                                        </SelectItem>
                                         <SelectItem value="inactive">
                                             {t("common.inactive")}
                                         </SelectItem>

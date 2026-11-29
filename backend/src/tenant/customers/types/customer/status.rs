@@ -40,10 +40,10 @@ impl ValueObjectData for Status {
     }
     fn validate(&self) -> Result<(), ValueObjectError> {
         match self.0.as_str() {
+            // Only active and inactive: inactive customers are left out of the
+            // customer lists on worksheets and handovers.
             "active" => Ok(()),
             "inactive" => Ok(()),
-            "lead" => Ok(()),
-            "prospect" => Ok(()),
             _ => Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR)),
         }
     }
