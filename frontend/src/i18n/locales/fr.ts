@@ -396,9 +396,9 @@ export const fr: Translation = {
     customers: {
         title_create: "Créer un client",
         title_edit: "Modifier le client",
-        natural_person: "Personne physique",
-        legal_person: "Personne morale",
-        legal_person_name: "Nom de la personne morale",
+        natural_person: "Client particulier",
+        legal_person: "Client professionnel",
+        legal_person_name: "Nom de l'entreprise",
         contact_name: "Nom du contact",
         contact_email: "Adresse e-mail du contact",
         contact_phone: "Téléphone du contact",
@@ -525,6 +525,9 @@ export const fr: Translation = {
         confirmation_code: "Code de confirmation",
         show_secret: "Afficher la clé secrète",
         hide_secret: "Masquer la clé secrète",
+        natural_person: "Personne physique (indépendant)",
+        legal_person: "Personne morale (société)",
+        legal_person_name: "Nom de la société",
     },
     tasks: {
         title_create: "Créer une tâche",

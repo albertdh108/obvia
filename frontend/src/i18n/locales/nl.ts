@@ -394,9 +394,9 @@ export const nl: Translation = {
     customers: {
         title_create: "Klant aanmaken",
         title_edit: "Klant wijzigen",
-        natural_person: "Natuurlijke persoon",
-        legal_person: "Rechtspersoon",
-        legal_person_name: "Naam van de rechtspersoon",
+        natural_person: "Particuliere klant",
+        legal_person: "Zakelijke klant",
+        legal_person_name: "Bedrijfsnaam",
         contact_name: "Naam contactpersoon",
         contact_email: "E-mailadres contactpersoon",
         contact_phone: "Telefoonnummer contactpersoon",
@@ -523,6 +523,9 @@ export const nl: Translation = {
         confirmation_code: "Bevestigingscode",
         show_secret: "Geheime sleutel tonen",
         hide_secret: "Geheime sleutel verbergen",
+        natural_person: "Natuurlijke persoon (zelfstandige)",
+        legal_person: "Rechtspersoon (vennootschap)",
+        legal_person_name: "Naam van de vennootschap",
     },
     tasks: {
         title_create: "Taak aanmaken",

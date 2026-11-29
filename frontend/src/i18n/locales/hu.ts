@@ -525,6 +525,9 @@ export const hu = {
         confirmation_code: "Megerősítő kód",
         show_secret: "Titkos kulcs megjelenítése",
         hide_secret: "Titkos kulcs elrejtése",
+        natural_person: "Természetes személy",
+        legal_person: "Jogi személy",
+        legal_person_name: "Jogi személy neve",
     },
     tasks: {
         title_create: "Feladat létrehozás",

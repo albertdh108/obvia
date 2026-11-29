@@ -394,8 +394,8 @@ export const en: Translation = {
     customers: {
         title_create: "Create customer",
         title_edit: "Edit customer",
-        natural_person: "Individual",
-        legal_person: "Company",
+        natural_person: "Private customer",
+        legal_person: "Business customer",
         legal_person_name: "Company name",
         contact_name: "Contact name",
         contact_email: "Contact email address",
@@ -522,6 +522,9 @@ export const en: Translation = {
         confirmation_code: "Confirmation code",
         show_secret: "Show secret key",
         hide_secret: "Hide secret key",
+        natural_person: "Individual (self-employed)",
+        legal_person: "Company",
+        legal_person_name: "Company name",
     },
     tasks: {
         title_create: "Create task",

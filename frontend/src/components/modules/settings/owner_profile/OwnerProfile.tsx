@@ -229,10 +229,10 @@ export default function OwnerProfile() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="natural">
-                                        {t("customers.natural_person")}
+                                        {t("settings.natural_person")}
                                     </SelectItem>
                                     <SelectItem value="legal">
-                                        {t("customers.legal_person")}
+                                        {t("settings.legal_person")}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -241,7 +241,7 @@ export default function OwnerProfile() {
                         <Field data-invalid={typeof errors?.name === "string"}>
                             <FieldLabel htmlFor="name">
                                 {ownerProfileType === "legal"
-                                    ? t("customers.legal_person_name")
+                                    ? t("settings.legal_person_name")
                                     : t("common.name")}
                             </FieldLabel>
                             <Input

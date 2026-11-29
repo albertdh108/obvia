@@ -1099,9 +1099,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         hu: "Jogi személy",
-        en: "Company",
-        nl: "Rechtspersoon",
-        fr: "Personne morale",
+        en: "Business customer",
+        nl: "Zakelijke klant",
+        fr: "Client professionnel",
     },
     Entry {
         hu: "Jogi szöveg",
@@ -1573,9 +1573,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         hu: "Természetes személy",
-        en: "Individual",
-        nl: "Natuurlijke persoon",
-        fr: "Personne physique",
+        en: "Private customer",
+        nl: "Particuliere klant",
+        fr: "Client particulier",
     },
     Entry {
         hu: "Tárgyi adómentes (TAM)",

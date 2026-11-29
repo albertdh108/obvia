@@ -31,12 +31,16 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import { SidebarProvider } from "@/context/sidebar/SidebarProvider";
-import { useLocation } from "react-router";
+import { Fragment } from "react";
+import { Link, useLocation } from "react-router";
+import { useAuth } from "@/hooks/use_auth";
+import { parentPages } from "./parent_pages";
 import { useTranslation } from "react-i18next";
 import type { ParseKeys } from "i18next";
 
 export function Layout({ children }: { children: ReactNode }) {
     const { t } = useTranslation();
+    const { isLoggedIn } = useAuth();
     // Checked in order: the first path that occurs in the URL wins.
     const breadcrumbMap = {
         "/bejelentkezes": "nav.login",
@@ -118,6 +122,7 @@ export function Layout({ children }: { children: ReactNode }) {
     if (match.length > 0) {
         currentTitle = t(breadcrumbMap[match[0]]);
     }
+    const trail = parentPages(pathname, isLoggedIn, t);
     return (
         <SidebarProvider>
             <AppSidebar />
@@ -130,10 +135,18 @@ export function Layout({ children }: { children: ReactNode }) {
                     />
                     <Breadcrumb>
                         <BreadcrumbList>
-                            <BreadcrumbItem className="hidden md:block">
-                                <BreadcrumbLink href="#">obvia</BreadcrumbLink>
-                            </BreadcrumbItem>
-                            <BreadcrumbSeparator className="hidden md:block" />
+                            {trail.map((page) => (
+                                <Fragment key={page.to}>
+                                    <BreadcrumbItem>
+                                        <BreadcrumbLink asChild>
+                                            <Link to={page.to}>
+                                                {page.label}
+                                            </Link>
+                                        </BreadcrumbLink>
+                                    </BreadcrumbItem>
+                                    <BreadcrumbSeparator />
+                                </Fragment>
+                            ))}
                             <BreadcrumbItem>
                                 <BreadcrumbPage>{currentTitle}</BreadcrumbPage>
                             </BreadcrumbItem>
