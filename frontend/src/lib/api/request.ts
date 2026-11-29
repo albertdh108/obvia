@@ -19,6 +19,7 @@
 
 import type { ApiErrorBody, ApiResult } from "@/lib/api/types";
 import { globalRequestTimeout } from "@/services/utils/consts";
+import { currentLocale } from "@/i18n";
 
 type Guard<T> = (data: unknown) => data is T;
 
@@ -124,6 +125,8 @@ export async function apiRequest<T, E = never>(
             method,
             headers: {
                 Accept: "application/json",
+                // The server answers its messages, PDFs and e-mails in this language.
+                "Accept-Language": currentLocale(),
                 ...(body !== undefined
                     ? { "Content-Type": "application/json" }
                     : {}),
