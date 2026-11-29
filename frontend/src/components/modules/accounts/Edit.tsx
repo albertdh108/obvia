@@ -1,0 +1,196 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useEffect } from "react";
+import { useNavigate, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import { Button, FieldErrorV2, Input } from "@/components/ui";
+import { ConditionalCard } from "@/components/ui/card.tsx";
+import {
+    Field,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+} from "@/components/ui/field";
+import { toast } from "@/components/ui/toast-lib";
+import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useAppDispatch } from "@/store/hooks.ts";
+import { YesNoSelect } from "@/components/modules/accounting_shared/YesNoSelect";
+import { get, save } from "./lib/slice";
+import type { AccountError } from "./lib/schemas";
+
+interface AccountForm {
+    code: string;
+    name: string;
+    allows_posting: boolean;
+    is_active: boolean;
+}
+
+export default function Edit() {
+    const { t } = useTranslation();
+    const dispatch = useAppDispatch();
+    const navigate = useNavigate();
+    const id = useParams()["id"] ?? null;
+    const [form, setForm] = React.useState<AccountForm>({
+        code: "",
+        name: "",
+        allows_posting: true,
+        is_active: true,
+    });
+    const [errors, setErrors] = React.useState<AccountError | null>(null);
+    const isInvalid = (field: keyof AccountError) => !!errors?.[field];
+    const setField = <K extends keyof AccountForm>(
+        field: K,
+        value: AccountForm[K],
+    ) => {
+        setErrors((previous) =>
+            previous ? { ...previous, [field]: null } : null,
+        );
+        setForm((previous) => ({ ...previous, [field]: value }));
+    };
+
+    useEffect(() => {
+        if (id === null) return;
+        dispatch(get({ uuid: id }))
+            .unwrap()
+            .then((result) =>
+                handleApiResult(result, {
+                    onSuccess: ({ data }) =>
+                        setForm({
+                            code: data.code,
+                            name: data.name,
+                            allows_posting: data.allows_posting,
+                            is_active: data.is_active,
+                        }),
+                }),
+            )
+            .catch(() => undefined);
+    }, [dispatch, id]);
+
+    const handleSubmit = async (e: React.SubmitEvent) => {
+        e.preventDefault();
+        const result = await dispatch(
+            save({ input: { ...form, id } }),
+        ).unwrap();
+        handleApiResult(result, {
+            onSuccess: () => {
+                toast.add({ type: "success", title: t("common.saved") });
+                navigate("/fokonyvi-szamla/lista");
+            },
+            onFieldErrors: setErrors,
+        });
+    };
+
+    return (
+        <ConditionalCard showCard className="max-w-lg mx-auto">
+            <form
+                onSubmit={handleSubmit}
+                className="space-y-4"
+                autoComplete="off"
+            >
+                <FieldSet>
+                    <FieldLegend>
+                        {id
+                            ? t("breadcrumb.account.edit")
+                            : t("breadcrumb.account.create")}
+                    </FieldLegend>
+                    <FieldGroup>
+                        <Field data-invalid={isInvalid("code")}>
+                            <FieldLabel htmlFor="code">
+                                {t("accounts.code")}
+                            </FieldLabel>
+                            <Input
+                                id="code"
+                                inputMode="numeric"
+                                placeholder={t("accounts.example_code")}
+                                value={form.code}
+                                onChange={(e) =>
+                                    setField("code", e.target.value)
+                                }
+                                aria-invalid={isInvalid("code")}
+                            />
+                            <FieldErrorV2 error={errors?.code} />
+                        </Field>
+                        <Field data-invalid={isInvalid("name")}>
+                            <FieldLabel htmlFor="name">
+                                {t("common.name")}
+                            </FieldLabel>
+                            <Input
+                                id="name"
+                                placeholder={t("accounts.example_name")}
+                                value={form.name}
+                                onChange={(e) =>
+                                    setField("name", e.target.value)
+                                }
+                                aria-invalid={isInvalid("name")}
+                            />
+                            <FieldErrorV2 error={errors?.name} />
+                        </Field>
+                        <Field data-invalid={isInvalid("allows_posting")}>
+                            <FieldLabel htmlFor="allows_posting">
+                                {t("accounts.allows_posting")}
+                            </FieldLabel>
+                            <YesNoSelect
+                                id="allows_posting"
+                                value={form.allows_posting}
+                                onChange={(value) =>
+                                    setField("allows_posting", value)
+                                }
+                                invalid={isInvalid("allows_posting")}
+                            />
+                            <FieldErrorV2 error={errors?.allows_posting} />
+                        </Field>
+                        <Field data-invalid={isInvalid("is_active")}>
+                            <FieldLabel htmlFor="is_active">
+                                {t("common.active")}
+                            </FieldLabel>
+                            <YesNoSelect
+                                id="is_active"
+                                value={form.is_active}
+                                onChange={(value) =>
+                                    setField("is_active", value)
+                                }
+                                invalid={isInvalid("is_active")}
+                            />
+                            <FieldErrorV2 error={errors?.is_active} />
+                        </Field>
+                    </FieldGroup>
+                </FieldSet>
+                <Field orientation="horizontal">
+                    <div className="text-right mt-8 w-full">
+                        <Button
+                            className="mr-3"
+                            variant="outline"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                navigate(-1);
+                            }}
+                        >
+                            {t("common.cancel")}
+                        </Button>
+                        <Button type="submit">
+                            {id ? t("common.update") : t("common.create")}
+                        </Button>
+                    </div>
+                </Field>
+            </form>
+        </ConditionalCard>
+    );
+}

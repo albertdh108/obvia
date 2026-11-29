@@ -37,6 +37,17 @@ describe("parentPages", () => {
         ]);
     });
 
+    it("leads from an accounting record back to its list", () => {
+        expect(parentPages("/konyveles/reszletek/1", true, t)).toEqual([
+            { label: "Vezérlőpult", to: "/vezerlopult" },
+            { label: "Könyvelési tételek", to: "/konyveles/lista" },
+        ]);
+        expect(parentPages("/fokonyvi-karton", true, t)).toEqual([
+            { label: "Vezérlőpult", to: "/vezerlopult" },
+            { label: "Főkönyvi kivonat", to: "/fokonyvi-kivonat" },
+        ]);
+    });
+
     it("leads from a list back to the dashboard", () => {
         expect(parentPages("/adatbazis/lista", true, t)).toEqual([
             { label: "Vezérlőpult", to: "/vezerlopult" },

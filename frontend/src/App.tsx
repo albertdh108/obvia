@@ -119,6 +119,33 @@ const HandoverAndAcceptanceView = lazy(
     () => import("@/components/modules/handover_and_acceptance/View"),
 );
 
+const AccountsEdit = lazy(() => import("@/components/modules/accounts/Edit"));
+const AccountsList = lazy(() => import("@/components/modules/accounts/List"));
+const AccountsView = lazy(() => import("@/components/modules/accounts/View"));
+const FiscalYearsEdit = lazy(
+    () => import("@/components/modules/fiscal_years/Edit"),
+);
+const FiscalYearsList = lazy(
+    () => import("@/components/modules/fiscal_years/List"),
+);
+const JournalsEdit = lazy(() => import("@/components/modules/journals/Edit"));
+const JournalsList = lazy(() => import("@/components/modules/journals/List"));
+const JournalEntriesEdit = lazy(
+    () => import("@/components/modules/journal_entries/Edit"),
+);
+const JournalEntriesList = lazy(
+    () => import("@/components/modules/journal_entries/List"),
+);
+const JournalEntriesView = lazy(
+    () => import("@/components/modules/journal_entries/View"),
+);
+const TrialBalance = lazy(
+    () => import("@/components/modules/accounting_reports/TrialBalance"),
+);
+const GeneralLedger = lazy(
+    () => import("@/components/modules/accounting_reports/GeneralLedger"),
+);
+
 type RouteComponent = React.ComponentType<object>;
 
 interface RouteConfig {
@@ -176,6 +203,29 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     ...crudRoutes("raktar", WarehousesEdit, WarehousesList, WarehousesView),
     ...crudRoutes("munkalap", WorksheetsEdit, WorksheetsList, WorksheetsView),
     ...crudRoutes("ado", TaxesEdit, TaxesList, TaxesView),
+    ...crudRoutes("fokonyvi-szamla", AccountsEdit, AccountsList, AccountsView),
+    ...crudRoutes(
+        "konyveles",
+        JournalEntriesEdit,
+        JournalEntriesList,
+        JournalEntriesView,
+    ),
+    { path: "/naplo/letrehozas", element: JournalsEdit, isPrivate: true },
+    { path: "/naplo/modositas/:id", element: JournalsEdit, isPrivate: true },
+    { path: "/naplo/lista", element: JournalsList, isPrivate: true },
+    {
+        path: "/uzleti-ev/letrehozas",
+        element: FiscalYearsEdit,
+        isPrivate: true,
+    },
+    {
+        path: "/uzleti-ev/modositas/:id",
+        element: FiscalYearsEdit,
+        isPrivate: true,
+    },
+    { path: "/uzleti-ev/lista", element: FiscalYearsList, isPrivate: true },
+    { path: "/fokonyvi-kivonat", element: TrialBalance, isPrivate: true },
+    { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
     ...crudRoutes("szolgaltatas", ServicesEdit, ServicesList, ServicesView),
     ...crudRoutes(
         "atadas-atvetel",

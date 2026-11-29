@@ -39,6 +39,11 @@ import { useAppDispatch } from "@/store/hooks.ts";
 import { Link, useLocation } from "react-router";
 import { Button } from "@/components/ui";
 import {
+    BookOpen,
+    CalendarRange,
+    ListTree,
+    Notebook,
+    Scale,
     Boxes,
     Database,
     HandCoins,
@@ -242,6 +247,56 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         isActive: location.pathname.includes(
                             "/atadas-atvetel/lista",
                         ),
+                    },
+                ],
+            },
+
+            {
+                title: t("nav.accounting"),
+                url: "#",
+                items: [
+                    {
+                        title: t("nav.journal_entries"),
+                        url: "/konyveles/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <BookOpen />,
+                        isActive: location.pathname.includes("/konyveles/"),
+                    },
+                    {
+                        title: t("nav.accounts"),
+                        url: "/fokonyvi-szamla/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <ListTree />,
+                        isActive:
+                            location.pathname.includes("/fokonyvi-szamla/"),
+                    },
+                    {
+                        title: t("nav.journals"),
+                        url: "/naplo/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Notebook />,
+                        isActive: location.pathname.includes("/naplo/"),
+                    },
+                    {
+                        title: t("nav.fiscal_years"),
+                        url: "/uzleti-ev/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <CalendarRange />,
+                        isActive: location.pathname.includes("/uzleti-ev/"),
+                    },
+                    {
+                        title: t("nav.trial_balance"),
+                        url: "/fokonyvi-kivonat",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Scale />,
+                        isActive:
+                            location.pathname.includes("/fokonyvi-kivonat") ||
+                            location.pathname.includes("/fokonyvi-karton"),
                     },
                 ],
             },
