@@ -36,6 +36,10 @@ const LIST_TITLES = {
     munkalap: "breadcrumb.worksheet.list",
     "atadas-atvetel": "breadcrumb.handover.list",
     ado: "breadcrumb.tax.list",
+    "fokonyvi-szamla": "breadcrumb.account.list",
+    naplo: "breadcrumb.journal.list",
+    "uzleti-ev": "breadcrumb.fiscal_year.list",
+    konyveles: "breadcrumb.journal_entry.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {
@@ -64,6 +68,13 @@ export function parentPages(
     if (record && record[1] in LIST_TITLES) {
         const base = record[1] as keyof typeof LIST_TITLES;
         return [start, { label: t(LIST_TITLES[base]), to: `/${base}/lista` }];
+    }
+    // The general ledger card is opened from the trial balance.
+    if (pathname.startsWith("/fokonyvi-karton")) {
+        return [
+            start,
+            { label: t("nav.trial_balance"), to: "/fokonyvi-kivonat" },
+        ];
     }
     return [start];
 }

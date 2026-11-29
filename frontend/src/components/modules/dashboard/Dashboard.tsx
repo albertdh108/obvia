@@ -20,6 +20,7 @@
 import { Button } from "@/components/ui";
 import { useAuth } from "@/hooks/use_auth";
 import {
+    BookOpen,
     Boxes,
     Database,
     HandCoins,
@@ -120,6 +121,14 @@ export default function Dashboard() {
                     className="p-8 mb-5 w-full"
                 >
                     <NotebookText /> {t("nav.worksheets")}
+                </Button>
+                <Button
+                    onClick={() => navigate("/konyveles/lista")}
+                    disabled={!hasActiveDatabase}
+                    variant={"outline"}
+                    className="p-8 mb-5 w-full"
+                >
+                    <BookOpen /> {t("nav.accounting")}
                 </Button>
             </CardContent>
         </Card>
