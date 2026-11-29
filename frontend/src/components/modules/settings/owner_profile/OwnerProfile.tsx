@@ -53,8 +53,10 @@ import {
 } from "@/components/ui/input-group";
 import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function OwnerProfile() {
+    const { t } = useTranslation();
     const [id, setId] = React.useState<string>("");
     const [ownerProfileType, setOwnerProfileType] = React.useState<
         string | undefined
@@ -139,7 +141,7 @@ export default function OwnerProfile() {
                 setData(data);
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
             },
             onFieldErrors: setErrors,
@@ -203,7 +205,7 @@ export default function OwnerProfile() {
                             }
                         >
                             <FieldLabel htmlFor="owner_profile_type">
-                                Típus
+                                {t("common.type")}
                             </FieldLabel>
                             <Select
                                 value={ownerProfileType}
@@ -224,10 +226,10 @@ export default function OwnerProfile() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="natural">
-                                        Természetes személy
+                                        {t("customers.natural_person")}
                                     </SelectItem>
                                     <SelectItem value="legal">
-                                        Jogi személy
+                                        {t("customers.legal_person")}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -236,16 +238,16 @@ export default function OwnerProfile() {
                         <Field data-invalid={typeof errors?.name === "string"}>
                             <FieldLabel htmlFor="name">
                                 {ownerProfileType === "legal"
-                                    ? "Jogi személy neve"
-                                    : "Név"}
+                                    ? t("customers.legal_person_name")
+                                    : t("common.name")}
                             </FieldLabel>
                             <Input
                                 id="name"
                                 type="text"
                                 placeholder={
                                     ownerProfileType === "legal"
-                                        ? "Példa Kft."
-                                        : "Példa Béla"
+                                        ? t("common.example_company")
+                                        : t("common.example_person")
                                 }
                                 value={name}
                                 onChange={(e) => {
@@ -264,12 +266,12 @@ export default function OwnerProfile() {
                                     }
                                 >
                                     <FieldLabel htmlFor="contact_name">
-                                        Kapcsolattartó neve
+                                        {t("customers.contact_name")}
                                     </FieldLabel>
                                     <Input
                                         id="contact_name"
                                         type="text"
-                                        placeholder="Példa Béla"
+                                        placeholder={t("common.example_person")}
                                         value={contactName}
                                         onChange={(e) => {
                                             clearError("contact_name");
@@ -290,13 +292,13 @@ export default function OwnerProfile() {
                         <Field data-invalid={typeof errors?.email === "string"}>
                             <FieldLabel htmlFor="email">
                                 {ownerProfileType === "legal"
-                                    ? "Kapcsolattartó e-mail címe"
-                                    : "E-mail cím"}
+                                    ? t("customers.contact_email")
+                                    : t("common.email_address")}
                             </FieldLabel>
                             <Input
                                 id="email"
                                 type="text"
-                                placeholder="pelda@obvia.hu"
+                                placeholder={t("settings.example_email")}
                                 value={email}
                                 onChange={(e) => {
                                     clearError("email");
@@ -309,7 +311,9 @@ export default function OwnerProfile() {
                         <Field
                             data-invalid={typeof errors?.website === "string"}
                         >
-                            <FieldLabel htmlFor="website">Weboldal</FieldLabel>
+                            <FieldLabel htmlFor="website">
+                                {t("settings.website")}
+                            </FieldLabel>
                             <InputGroup>
                                 <InputGroupAddon>
                                     <InputGroupText>
@@ -348,12 +352,12 @@ export default function OwnerProfile() {
                             }
                         >
                             <FieldLabel htmlFor="document_prefix">
-                                Dokumentum előtag
+                                {t("settings.document_prefix")}
                             </FieldLabel>
                             <Input
                                 id="document_prefix"
                                 type="text"
-                                placeholder="KD"
+                                placeholder={t("settings.example_prefix")}
                                 value={documentPrefix}
                                 onChange={(e) => {
                                     clearError("document_prefix");
@@ -372,13 +376,13 @@ export default function OwnerProfile() {
                         >
                             <FieldLabel htmlFor="phone_number">
                                 {ownerProfileType === "legal"
-                                    ? "Kapcsolattartó telefonszáma"
-                                    : "Telefonszám"}
+                                    ? t("customers.contact_phone")
+                                    : t("common.phone")}
                             </FieldLabel>
                             <Input
                                 id="phone_number"
                                 type="text"
-                                placeholder="+36301234567"
+                                placeholder={t("common.example_phone")}
                                 value={phoneNumber}
                                 onChange={(e) => {
                                     clearError("phone_number");
@@ -394,7 +398,7 @@ export default function OwnerProfile() {
                 </FieldSet>
                 <div className="mt-8">
                     <Address
-                        label="Számlázási cím"
+                        label={t("customers.billing_address")}
                         value={billingAddress}
                         onChange={setBillingAddress}
                         errors={errors?.billing_address}
@@ -417,13 +421,13 @@ export default function OwnerProfile() {
                             }
                         />
                         <FieldLabel htmlFor="need_mailing_address">
-                            Levelezési cím eltér
+                            {t("customers.mailing_address_differs")}
                         </FieldLabel>
                     </Field>
                 </FieldGroup>
 
                 <Address
-                    label="Levelezési cím"
+                    label={t("customers.mailing_address")}
                     value={mailingAddress}
                     onChange={setMailingAddress}
                     errors={errors?.mailing_address}
@@ -431,7 +435,7 @@ export default function OwnerProfile() {
                 />
                 <Field orientation="horizontal">
                     <div className="text-right mt-8 w-full">
-                        <Button type="submit">{"Mentés"}</Button>
+                        <Button type="submit">{t("common.save")}</Button>
                     </div>
                 </Field>
             </form>

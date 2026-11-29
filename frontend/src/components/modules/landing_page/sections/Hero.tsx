@@ -20,8 +20,10 @@
 import { Link } from "react-router";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 export default function Hero() {
+    const { t } = useTranslation();
     const { isLoggedIn } = useAuth();
     return (
         <section
@@ -35,21 +37,20 @@ export default function Hero() {
                 Obvia ERP
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-                Modern, nyílt forráskódú vállalatirányítási rendszer: vevők,
-                termékek, raktárak és munkalapok egy helyen, biztonságosan.
+                {t("landing.hero.subtitle")}
             </p>
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
                 {isLoggedIn ? (
                     <Button asChild size="lg">
-                        <Link to="/vezerlopult">Vezérlőpult</Link>
+                        <Link to="/vezerlopult">{t("nav.dashboard")}</Link>
                     </Button>
                 ) : (
                     <>
                         <Button asChild size="lg">
-                            <Link to="/regisztracio">Regisztráció</Link>
+                            <Link to="/regisztracio">{t("nav.register")}</Link>
                         </Button>
                         <Button asChild size="lg" variant="outline">
-                            <Link to="/bejelentkezes">Bejelentkezés</Link>
+                            <Link to="/bejelentkezes">{t("nav.login")}</Link>
                         </Button>
                     </>
                 )}

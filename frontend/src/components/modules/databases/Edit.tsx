@@ -37,6 +37,7 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -47,6 +48,7 @@ export default function Edit({
     showCard = true,
     onSuccess = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const [form, setForm] = React.useState({ name: "" });
     const [errors, setErrors] = React.useState<DatabaseError | null>(null);
     const dispatch = useAppDispatch();
@@ -93,19 +95,21 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Adatbázis ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("databases.title_edit")
+                                : t("databases.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field
                                 data-invalid={typeof errors?.name === "string"}
                             >
                                 <FieldLabel htmlFor="name">
-                                    Adatbázis neve
+                                    {t("databases.name")}
                                 </FieldLabel>
                                 <Input
                                     id="name"
                                     type="text"
-                                    placeholder="Példa Kft."
+                                    placeholder={t("common.example_company")}
                                     value={form.name}
                                     onChange={(e) => {
                                         setErrors((previous) =>
@@ -136,10 +140,10 @@ export default function Edit({
                                     navigate(-1);
                                 }}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

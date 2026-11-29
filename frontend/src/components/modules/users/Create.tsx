@@ -21,8 +21,10 @@ import React from "react";
 import { Button, Input, Label } from "@/components/ui";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { create } from "@/components/modules/users/lib/slice.ts";
+import { useTranslation } from "react-i18next";
 
 export default function Create() {
+    const { t } = useTranslation();
     const [email, setEmail] = React.useState("");
     const [lastName, setLastName] = React.useState("");
     const [firstName, setFirstName] = React.useState("");
@@ -45,42 +47,46 @@ export default function Create() {
                 onSubmit={handleSubmit}
                 className="max-w-sm mx-auto space-y-4"
             >
-                <Label htmlFor="email">E-mail cím</Label>
+                <Label htmlFor="email">{t("common.email_address")}</Label>
                 <Input
                     id="email"
                     type="text"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                 />
-                <Label htmlFor="last_name">Vezetéknév</Label>
+                <Label htmlFor="last_name">
+                    {t("auth.register.last_name")}
+                </Label>
                 <Input
                     id="last_name"
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                 />
-                <Label htmlFor="fist_name">Keresztnév</Label>
+                <Label htmlFor="fist_name">
+                    {t("auth.register.first_name")}
+                </Label>
                 <Input
                     id="fist_name"
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                 />
-                <Label htmlFor="phone">Telefonszám</Label>
+                <Label htmlFor="phone">{t("common.phone")}</Label>
                 <Input
                     id="phone"
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                 />
-                <Label htmlFor="status">Státusz</Label>
+                <Label htmlFor="status">{t("common.status")}</Label>
                 <Input
                     id="status"
                     type="text"
                     value={status}
                     onChange={(e) => setStatus(e.target.value)}
                 />
-                <Button type="submit">Létrehozás</Button>
+                <Button type="submit">{t("common.create")}</Button>
             </form>
         </>
     );

@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/field";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -70,6 +71,7 @@ export default function Edit({
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const [form, setForm] = React.useState<WorksheetFormState>({
         description: "",
         customer_id: "",
@@ -109,7 +111,7 @@ export default function Edit({
             onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 if (
                     typeof onSuccess === "function" &&
@@ -150,7 +152,7 @@ export default function Edit({
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 navigate("/munkalap/lista");
             },
@@ -231,7 +233,7 @@ export default function Edit({
                 onOpenChange={setOpenNewCustomerDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Vevő létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.customer.create")}</DialogTitle>
                     <CustomersEdit
                         showCard={false}
                         createOnly
@@ -248,12 +250,14 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Munkalap ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("worksheets.title_edit")
+                                : t("worksheets.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field data-invalid={isInvalidField("description")}>
                                 <FieldLabel htmlFor="description">
-                                    Leírás
+                                    {t("common.description")}
                                 </FieldLabel>
                                 <Input
                                     id="description"
@@ -274,7 +278,7 @@ export default function Edit({
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="customer_id">
-                                            Vevő
+                                            {t("entity.customer")}
                                         </FieldLabel>
                                     </div>
                                     <div className="flex items-center">
@@ -321,7 +325,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -338,10 +342,10 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="open">
-                                            Nyitott
+                                            {t("worksheets.open")}
                                         </SelectItem>
                                         <SelectItem value="closed">
-                                            Lezárt
+                                            {t("common.closed")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -356,10 +360,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

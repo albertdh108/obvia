@@ -22,6 +22,7 @@ import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
 import { BrowserRouter } from "react-router";
 import { persistor, store } from "./store";
+import "./i18n";
 import App from "./App";
 import "./index.css";
 import { PersistGate } from "redux-persist/integration/react";

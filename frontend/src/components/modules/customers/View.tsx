@@ -43,8 +43,10 @@ import Type from "./Type";
 import { useAuth } from "@/hooks/use_auth";
 import AddressView from "@/components/modules/address/AddressView";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<CustomerFull | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -73,28 +75,32 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Vevő</CardTitle>
+                            <CardTitle>{t("entity.customer")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Típus</TableCell>
+                                        <TableCell>
+                                            {t("common.type")}
+                                        </TableCell>
                                         <TableCell>
                                             <Type type={data.customer_type} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Név</TableCell>
+                                        <TableCell>
+                                            {t("common.name")}
+                                        </TableCell>
                                         <TableCell>{data.name}</TableCell>
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Kapcsolattartó neve
+                                            {t("customers.contact_name")}
                                         </TableCell>
                                         <TableCell>
                                             {data.contact_name
@@ -103,13 +109,17 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>E-mail cím</TableCell>
+                                        <TableCell>
+                                            {t("common.email_address")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.email ?? "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Telefonszám</TableCell>
+                                        <TableCell>
+                                            {t("common.phone")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.phone_number
                                                 ? data.phone_number
@@ -117,13 +127,17 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Számlázási cím</TableCell>
+                                        <TableCell>
+                                            {t("customers.billing_address")}
+                                        </TableCell>
                                         <TableCell>
                                             <AddressView
                                                 value={data.billing_address}
@@ -131,7 +145,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Levelezési cím</TableCell>
+                                        <TableCell>
+                                            {t("customers.mailing_address")}
+                                        </TableCell>
                                         <TableCell>
                                             <AddressView
                                                 value={data.mailing_address}
@@ -139,25 +155,29 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -171,7 +191,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

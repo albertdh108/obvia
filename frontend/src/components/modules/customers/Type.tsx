@@ -18,26 +18,32 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface TypeProps {
     type: string;
 }
 
 export default function Type({ type }: TypeProps) {
+    const { t } = useTranslation();
     switch (type) {
         case "natural":
             return (
                 <Badge className="bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                    Természetes személy
+                    {t("customers.natural_person")}
                 </Badge>
             );
         case "legal":
             return (
                 <Badge className="bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300">
-                    Jogi személy
+                    {t("customers.legal_person")}
                 </Badge>
             );
         default:
-            return <Badge variant="destructive">Ismeretlen típus</Badge>;
+            return (
+                <Badge variant="destructive">
+                    {t("customers.unknown_type")}
+                </Badge>
+            );
     }
 }

@@ -18,18 +18,22 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface ReferenceTypeProps {
     reference_type: string | null;
 }
 
 export default function ReferenceType({ reference_type }: ReferenceTypeProps) {
+    const { t } = useTranslation();
     switch (reference_type) {
         case "worksheets":
-            return <Badge variant="secondary">Munkalap</Badge>;
+            return <Badge variant="secondary">{t("entity.worksheet")}</Badge>;
         default:
             return (
-                <Badge variant="destructive">Ismeretlen referencia típus</Badge>
+                <Badge variant="destructive">
+                    {t("inventory_reservations.unknown_reference_type")}
+                </Badge>
             );
     }
 }

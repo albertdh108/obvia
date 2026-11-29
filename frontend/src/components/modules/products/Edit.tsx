@@ -49,6 +49,7 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -65,6 +66,7 @@ export default function Edit({
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const [form, setForm] = React.useState<ProductFormState>({
         name: "",
         description: "",
@@ -100,7 +102,7 @@ export default function Edit({
             onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 if (onSuccess && data !== undefined) onSuccess(data);
                 else navigate("/termek/lista");
@@ -134,7 +136,7 @@ export default function Edit({
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 navigate("/termek/lista");
             },
@@ -206,11 +208,15 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Termék ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("products.title_edit")
+                                : t("products.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field data-invalid={isInvalidField("name")}>
-                                <FieldLabel htmlFor="name">Név</FieldLabel>
+                                <FieldLabel htmlFor="name">
+                                    {t("common.name")}
+                                </FieldLabel>
                                 <Input
                                     id="name"
                                     type="text"
@@ -225,7 +231,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("description")}>
                                 <FieldLabel htmlFor="description">
-                                    Leírás
+                                    {t("common.description")}
                                 </FieldLabel>
                                 <Input
                                     id="description"
@@ -248,7 +254,7 @@ export default function Edit({
                                 )}
                             >
                                 <FieldLabel htmlFor="unit_of_measure_id">
-                                    Mértékegység
+                                    {t("common.unit")}
                                 </FieldLabel>
                                 <Select
                                     value={form.unit_of_measure_id}
@@ -284,7 +290,7 @@ export default function Edit({
                                             },
                                         )}
                                         <SelectItem value="other">
-                                            Egyéb
+                                            {t("common.other")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -301,7 +307,7 @@ export default function Edit({
                                         )}
                                     >
                                         <FieldLabel htmlFor="new_unit_of_measure">
-                                            Egyéb mértékegység
+                                            {t("common.other_unit")}
                                         </FieldLabel>
                                         <Input
                                             id="new_unit_of_measure"
@@ -328,7 +334,7 @@ export default function Edit({
                             ) : null}
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -345,10 +351,10 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="active">
-                                            Aktív
+                                            {t("common.active")}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Inaktív
+                                            {t("common.inactive")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -363,10 +369,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

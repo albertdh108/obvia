@@ -56,6 +56,7 @@ import {
 } from "@/components/modules/address/lib/utils";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -72,6 +73,7 @@ export default function Edit({
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const params = useParams();
     const id = createOnly ? null : (params["id"] ?? null);
     const [form, setForm] = React.useState<CustomerFormState>({
@@ -120,7 +122,7 @@ export default function Edit({
             onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 if (
                     typeof onSuccess === "function" &&
@@ -161,7 +163,7 @@ export default function Edit({
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 navigate("/vevo/lista");
             },
@@ -264,14 +266,16 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Vevő ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("customers.title_edit")
+                                : t("customers.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field
                                 data-invalid={isInvalidField("customer_type")}
                             >
                                 <FieldLabel htmlFor="customer_type">
-                                    Típus
+                                    {t("common.type")}
                                 </FieldLabel>
                                 <Select
                                     value={form.customer_type}
@@ -290,10 +294,10 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="natural">
-                                            Természetes személy
+                                            {t("customers.natural_person")}
                                         </SelectItem>
                                         <SelectItem value="legal">
-                                            Jogi személy
+                                            {t("customers.legal_person")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -302,16 +306,16 @@ export default function Edit({
                             <Field data-invalid={isInvalidField("name")}>
                                 <FieldLabel htmlFor="name">
                                     {form.customer_type === "legal"
-                                        ? "Jogi személy neve"
-                                        : "Név"}
+                                        ? t("customers.legal_person_name")
+                                        : t("common.name")}
                                 </FieldLabel>
                                 <Input
                                     id="name"
                                     type="text"
                                     placeholder={
                                         form.customer_type === "legal"
-                                            ? "Példa Kft."
-                                            : "Példa Béla"
+                                            ? t("common.example_company")
+                                            : t("common.example_person")
                                     }
                                     value={form.name}
                                     onChange={(e) => {
@@ -330,12 +334,14 @@ export default function Edit({
                                         )}
                                     >
                                         <FieldLabel htmlFor="contact_name">
-                                            Kapcsolattartó neve
+                                            {t("customers.contact_name")}
                                         </FieldLabel>
                                         <Input
                                             id="contact_name"
                                             type="text"
-                                            placeholder="Példa Béla"
+                                            placeholder={t(
+                                                "common.example_person",
+                                            )}
                                             value={form.contact_name}
                                             onChange={(e) => {
                                                 clearError("contact_name");
@@ -358,13 +364,13 @@ export default function Edit({
                             <Field data-invalid={isInvalidField("email")}>
                                 <FieldLabel htmlFor="email">
                                     {form.customer_type === "legal"
-                                        ? "Kapcsolattartó e-mail címe"
-                                        : "E-mail cím"}
+                                        ? t("customers.contact_email")
+                                        : t("common.email_address")}
                                 </FieldLabel>
                                 <Input
                                     id="email"
                                     type="text"
-                                    placeholder="pelda@kovacsdavid.dev"
+                                    placeholder={t("customers.example_email")}
                                     value={form.email}
                                     onChange={(e) => {
                                         clearError("email");
@@ -379,13 +385,13 @@ export default function Edit({
                             >
                                 <FieldLabel htmlFor="phone_number">
                                     {form.customer_type === "legal"
-                                        ? "Kapcsolattartó telefonszáma"
-                                        : "Telefonszám"}
+                                        ? t("customers.contact_phone")
+                                        : t("common.phone")}
                                 </FieldLabel>
                                 <Input
                                     id="phone_number"
                                     type="text"
-                                    placeholder="+36301234567"
+                                    placeholder={t("common.example_phone")}
                                     value={form.phone_number}
                                     onChange={(e) => {
                                         clearError("phone_number");
@@ -402,7 +408,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -419,16 +425,16 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="active">
-                                            Aktív
+                                            {t("common.active")}
                                         </SelectItem>
                                         <SelectItem value="lead">
-                                            Érdeklődő
+                                            {t("customers.lead")}
                                         </SelectItem>
                                         <SelectItem value="prospect">
-                                            Lehetséges vevő
+                                            {t("customers.prospect")}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Inaktív
+                                            {t("common.inactive")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -438,7 +444,7 @@ export default function Edit({
                     </FieldSet>
                     <div className="mt-8">
                         <Address
-                            label="Számlázási cím"
+                            label={t("customers.billing_address")}
                             value={form.billing_address}
                             onChange={(value) =>
                                 setFormField("billing_address", value)
@@ -464,13 +470,13 @@ export default function Edit({
                                 }
                             />
                             <FieldLabel htmlFor="need_mailing_address">
-                                Levelezési cím eltér
+                                {t("customers.mailing_address_differs")}
                             </FieldLabel>
                         </Field>
                     </FieldGroup>
 
                     <Address
-                        label="Levelezési cím"
+                        label={t("customers.mailing_address")}
                         value={form.mailing_address}
                         onChange={(value) =>
                             setFormField("mailing_address", value)
@@ -485,10 +491,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

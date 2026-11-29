@@ -17,14 +17,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-const TECH_ITEMS: readonly { name: string; description: string }[] = [
-    { name: "Rust", description: "Gyors és biztonságos backend" },
-    { name: "React", description: "Modern, reszponzív felület" },
-    { name: "PostgreSQL", description: "Megbízható adattárolás" },
-    { name: "AGPL-3.0", description: "Licenc" },
-];
+import { useTranslation } from "react-i18next";
+
+const TECH_ITEMS = [
+    { name: "Rust", descriptionKey: "landing.tech.rust" },
+    { name: "React", descriptionKey: "landing.tech.react" },
+    { name: "PostgreSQL", descriptionKey: "landing.tech.postgresql" },
+    { name: "AGPL-3.0", descriptionKey: "landing.tech.license" },
+] as const;
 
 export default function TechStack() {
+    const { t } = useTranslation();
     return (
         <section aria-labelledby="landing-tech-title" className="bg-muted/50">
             <div className="mx-auto max-w-6xl px-4 py-12">
@@ -32,12 +35,10 @@ export default function TechStack() {
                     id="landing-tech-title"
                     className="text-center text-2xl font-bold tracking-tight"
                 >
-                    Szabad szoftver, modern technológia
+                    {t("landing.tech.title")}
                 </h2>
                 <p className="mx-auto mt-3 max-w-2xl text-center text-muted-foreground">
-                    Az Obvia ERP Rust backenddel, React frontenddel és
-                    PostgreSQL adatbázissal készül. A forráskód az AGPL-3.0
-                    licenc alatt elérhető.
+                    {t("landing.tech.description")}
                 </p>
                 <ul className="mt-8 grid grid-cols-2 gap-4 text-center md:grid-cols-4">
                     {TECH_ITEMS.map((item) => (
@@ -47,7 +48,7 @@ export default function TechStack() {
                         >
                             <p className="font-semibold">{item.name}</p>
                             <p className="text-sm text-muted-foreground">
-                                {item.description}
+                                {t(item.descriptionKey)}
                             </p>
                         </li>
                     ))}

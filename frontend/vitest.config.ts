@@ -10,5 +10,6 @@ export default defineConfig({
     test: {
         environment: "happy-dom",
         globals: true,
+        setupFiles: ["./src/i18n/test-setup.ts"],
     },
 });

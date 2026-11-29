@@ -18,22 +18,18 @@
  */
 
 import type { ApiResult } from "@/lib/api/types";
+import i18n from "@/i18n";
 
-const statusMessages: Record<number, string> = {
-    400: "Hibás kérés. Kérlek, ellenőrizd a megadott adatokat!",
-    401: "A munkameneted lejárt. Kérlek, jelentkezz be újra!",
-    403: "Nincs jogosultságod ehhez a művelethez.",
-    404: "A keresett erőforrás nem található.",
-    408: "A szerver nem kapott időben választ. Kérlek, próbáld újra!",
-    409: "Ütközés történt: az adatot időközben valaki módosította.",
-    413: "A küldött adat túl nagy.",
-    415: "Nem támogatott adatformátum.",
-    422: "Kérlek, javítsd a hibásan kitöltött mezőket!",
-    500: "Belső szerverhiba. Kérlek, próbáld újra később!",
-    502: "A szerver jelenleg nem érhető el (502). Próbáld újra később!",
-    503: "A szolgáltatás átmenetileg nem elérhető. Próbáld újra később!",
-    504: "A szerver nem válaszolt időben (504). Próbáld újra később!",
-};
+// HTTP statuses that have their own message in the language files.
+const STATUS_MESSAGES = [
+    400, 401, 403, 404, 408, 409, 413, 415, 422, 500, 502, 503, 504,
+] as const;
+
+type StatusWithMessage = (typeof STATUS_MESSAGES)[number];
+
+function hasStatusMessage(status: number): status is StatusWithMessage {
+    return (STATUS_MESSAGES as readonly number[]).includes(status);
+}
 
 export function getErrorMessage(
     result: Exclude<ApiResult<unknown, unknown>, { kind: "success" }>,
@@ -42,24 +38,29 @@ export function getErrorMessage(
         case "aborted":
             return null;
         case "timeout":
-            return "A kérés túllépte az időkorlátot. Ellenőrizd a kapcsolatot, majd próbáld újra!";
+            return i18n.t("errors.timeout");
         case "network_error":
             return result.offline
-                ? "Nincs internetkapcsolat. Csatlakozz a hálózathoz, majd próbáld újra!"
-                : "Nem sikerült kapcsolódni a szerverhez. Kérlek, próbáld újra!";
+                ? i18n.t("errors.offline")
+                : i18n.t("errors.network");
         case "rate_limited":
             return result.retryAfterSeconds !== undefined
-                ? `Túl sok kérés. Kérlek, várj ${result.retryAfterSeconds} másodpercet!`
-                : "Túl sok kérés. Kérlek, várj egy kicsit, majd próbáld újra!";
+                ? i18n.t("errors.rate_limited_seconds", {
+                      seconds: result.retryAfterSeconds,
+                  })
+                : i18n.t("errors.rate_limited");
         case "invalid_response":
-            return "A szerver váratlan formátumú választ küldött.";
+            return i18n.t("errors.invalid_response");
         case "http_error":
             return (
                 result.body?.error.message ??
-                statusMessages[result.status] ??
-                (result.status >= 500
-                    ? `Szerverhiba (${result.status}). Próbáld újra később!`
-                    : `A kérés sikertelen (${result.status}).`)
+                (hasStatusMessage(result.status)
+                    ? i18n.t(`errors.status.${result.status}`)
+                    : result.status >= 500
+                      ? i18n.t("errors.server_error", { status: result.status })
+                      : i18n.t("errors.request_failed", {
+                            status: result.status,
+                        }))
             );
     }
 }

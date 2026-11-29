@@ -47,6 +47,7 @@ import {
 } from "@/components/ui/field";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -63,6 +64,7 @@ export default function Edit({
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const [form, setForm] = React.useState<WarehouseFormState>({
         name: "",
         contact_name: "",
@@ -98,7 +100,7 @@ export default function Edit({
             onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 if (typeof onSuccess === "function" && data) {
                     onSuccess(data);
@@ -108,7 +110,7 @@ export default function Edit({
             },
             onFieldErrors: setErrors,
         });
-    }, [dispatch, form, id, navigate, onSuccess, setErrors]);
+    }, [dispatch, form, id, navigate, onSuccess, setErrors, t]);
 
     const handleCancel = useCallback(
         (e: React.MouseEvent) => {
@@ -132,13 +134,13 @@ export default function Edit({
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 navigate("/raktar/lista");
             },
             onFieldErrors: setErrors,
         });
-    }, [dispatch, form, id, navigate, setErrors]);
+    }, [dispatch, form, id, navigate, setErrors, t]);
 
     useEffect(() => {
         if (typeof id === "string") {
@@ -181,14 +183,18 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Raktár ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("warehouses.title_edit")
+                                : t("warehouses.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field data-invalid={isInvalidField("name")}>
-                                <FieldLabel htmlFor="name">Név</FieldLabel>
+                                <FieldLabel htmlFor="name">
+                                    {t("common.name")}
+                                </FieldLabel>
                                 <Input
                                     id="name"
-                                    placeholder="Sopron 4"
+                                    placeholder={t("warehouses.example_name")}
                                     type="text"
                                     value={form.name}
                                     onChange={(e) => {
@@ -203,12 +209,12 @@ export default function Edit({
                                 data-invalid={isInvalidField("contact_name")}
                             >
                                 <FieldLabel htmlFor="contact_name">
-                                    Kapcsolattartó neve
+                                    {t("customers.contact_name")}
                                 </FieldLabel>
                                 <Input
                                     id="contact_name"
                                     type="text"
-                                    placeholder="Példa Béla"
+                                    placeholder={t("common.example_person")}
                                     value={form.contact_name}
                                     onChange={(e) => {
                                         resetError("contact_name");
@@ -227,12 +233,12 @@ export default function Edit({
                                 data-invalid={isInvalidField("contact_phone")}
                             >
                                 <FieldLabel htmlFor="contact_phone">
-                                    Kapcsolattartó telefonszáma
+                                    {t("customers.contact_phone")}
                                 </FieldLabel>
                                 <Input
                                     id="contact_phone"
                                     type="text"
-                                    placeholder="+36301234567"
+                                    placeholder={t("common.example_phone")}
                                     value={form.contact_phone}
                                     onChange={(e) => {
                                         resetError("contact_phone");
@@ -249,7 +255,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -266,16 +272,16 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="active">
-                                            Aktív
+                                            {t("common.active")}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Inaktív
+                                            {t("common.inactive")}
                                         </SelectItem>
                                         <SelectItem value="maintenance">
-                                            Karbantartás alatt
+                                            {t("warehouses.maintenance")}
                                         </SelectItem>
                                         <SelectItem value="closed">
-                                            Véglegesen bezárt
+                                            {t("warehouses.permanently_closed")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -290,10 +296,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

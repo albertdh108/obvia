@@ -52,6 +52,8 @@ import type { SelectOptionList } from "@/lib/interface";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
 import { RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { countryName } from "@/i18n/names";
 
 interface AddressProps {
     value: Address | null | undefined;
@@ -88,8 +90,10 @@ export default function Address({
     errors = defaultAddressErrors,
     setErrors,
     disabled = false,
-    label = "Cím",
+    label,
 }: AddressProps) {
+    const { t } = useTranslation();
+    const legend = label ?? t("address.address");
     const id_prefix = useId();
     const dispatch = useAppDispatch();
     const [countryList, setCountryList] = React.useState<SelectOptionList>([]);
@@ -132,15 +136,15 @@ export default function Address({
             })
             .catch(() => {
                 if (controller.signal.aborted) return;
-                const message = "Nem sikerült betölteni az országok listáját.";
+                const message = t("address.countries_failed");
                 setListError(message);
                 toast.add({
                     type: "error",
-                    title: "Hiba történt",
+                    title: t("common.error_title"),
                     description: message,
                 });
             });
-    }, [dispatch]);
+    }, [dispatch, t]);
 
     useEffect(() => {
         void loadLists();
@@ -148,8 +152,16 @@ export default function Address({
     }, [loadLists]);
 
     const countryTitleByCode = useMemo(
-        () => new Map(countryList.map((c) => [c.value, c.title])),
-        [countryList],
+        () =>
+            new Map(
+                countryList.map((c) => [
+                    c.value,
+                    countryName(c.value, c.title),
+                ]),
+            ),
+        // t changes with the language, and with it the country names.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [countryList, t],
     );
 
     const countryCodes = useMemo(
@@ -166,11 +178,11 @@ export default function Address({
         <>
             {value !== null && typeof value !== "undefined" ? (
                 <FieldSet>
-                    <FieldLegend>{label}</FieldLegend>
+                    <FieldLegend>{legend}</FieldLegend>
                     <FieldGroup>
                         <Field data-invalid={typeof errors?.type === "string"}>
                             <FieldLabel htmlFor={`${id_prefix}_type`}>
-                                Típus
+                                {t("common.type")}
                             </FieldLabel>
                             <Select
                                 value={value.type}
@@ -191,13 +203,13 @@ export default function Address({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="full_address">
-                                        Teljes cím
+                                        {t("address.full_address")}
                                     </SelectItem>
                                     <SelectItem value="topographic_number">
-                                        Helyrajzi szám
+                                        {t("address.land_registry_number")}
                                     </SelectItem>
                                     <SelectItem value="mailbox">
-                                        Postafiók
+                                        {t("address.po_box")}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
@@ -211,7 +223,7 @@ export default function Address({
                             }
                         >
                             <FieldLabel htmlFor={`${id_prefix}_country_code`}>
-                                Ország
+                                {t("common.country")}
                             </FieldLabel>
                             {/*
                                 NOTE: it is necessary to render this select after the list is loaded
@@ -231,7 +243,7 @@ export default function Address({
                                 >
                                     <ComboboxInput
                                         id={`${id_prefix}_country_code`}
-                                        placeholder="Válassz országot"
+                                        placeholder={t("common.choose_country")}
                                         aria-invalid={
                                             typeof (
                                                 errors?.country_code ??
@@ -241,7 +253,7 @@ export default function Address({
                                     />
                                     <ComboboxContent>
                                         <ComboboxEmpty>
-                                            Nincs találat.
+                                            {t("common.no_results")}
                                         </ComboboxEmpty>
                                         <ComboboxList>
                                             {(code: string) => (
@@ -269,7 +281,7 @@ export default function Address({
                                     onClick={loadLists}
                                 >
                                     <RefreshCw />
-                                    Lista betöltése újra!
+                                    {t("address.reload_list")}
                                 </Button>
                             ) : null}
                         </Field>
@@ -280,7 +292,7 @@ export default function Address({
                             }
                         >
                             <FieldLabel htmlFor={`${id_prefix}_postal_code`}>
-                                Irányítószám
+                                {t("address.postal_code")}
                             </FieldLabel>
                             <Input
                                 id={`${id_prefix}_postal_code`}
@@ -305,12 +317,12 @@ export default function Address({
                             }
                         >
                             <FieldLabel htmlFor={`${id_prefix}_settlement`}>
-                                Település
+                                {t("address.city")}
                             </FieldLabel>
                             <Input
                                 id={`${id_prefix}_settlement`}
                                 type="text"
-                                placeholder="Budapest"
+                                placeholder={t("address.example_city")}
                                 value={value.settlement}
                                 onChange={(e) => {
                                     setError(null, "settlement");
@@ -331,7 +343,7 @@ export default function Address({
                                 }
                             >
                                 <FieldLabel htmlFor={`${id_prefix}_mailbox`}>
-                                    Postafiók
+                                    {t("address.po_box")}
                                 </FieldLabel>
                                 <Input
                                     id={`${id_prefix}_mailbox`}
@@ -361,7 +373,7 @@ export default function Address({
                                 <FieldLabel
                                     htmlFor={`${id_prefix}_topographic_number`}
                                 >
-                                    Helyrajzi szám
+                                    {t("address.land_registry_number")}
                                 </FieldLabel>
                                 <Input
                                     id={`${id_prefix}_topographic_number`}
@@ -398,12 +410,14 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_name_of_public_space`}
                                     >
-                                        Közterület neve
+                                        {t("address.street_name")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_name_of_public_space`}
                                         type="text"
-                                        placeholder="Váci"
+                                        placeholder={t(
+                                            "address.example_street",
+                                        )}
                                         value={value.name_of_public_space ?? ""}
                                         onChange={(e) => {
                                             setError(
@@ -435,12 +449,14 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_type_of_public_space`}
                                     >
-                                        Közterület neve
+                                        {t("address.street_name")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_type_of_public_space`}
                                         type="text"
-                                        placeholder="út"
+                                        placeholder={t(
+                                            "address.example_street_type",
+                                        )}
                                         value={value.type_of_public_space ?? ""}
                                         onChange={(e) => {
                                             setError(
@@ -471,7 +487,7 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_house_number`}
                                     >
-                                        Házszám
+                                        {t("address.house_number")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_house_number`}
@@ -504,7 +520,7 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_building`}
                                     >
-                                        Épület
+                                        {t("address.building")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_building`}
@@ -534,7 +550,7 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_stairway`}
                                     >
-                                        Lépcsőház
+                                        {t("address.stairway")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_stairway`}
@@ -562,7 +578,7 @@ export default function Address({
                                     }
                                 >
                                     <FieldLabel htmlFor={`${id_prefix}_floor`}>
-                                        Emelet
+                                        {t("address.floor")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_floor`}
@@ -587,7 +603,7 @@ export default function Address({
                                     }
                                 >
                                     <FieldLabel htmlFor={`${id_prefix}_door`}>
-                                        Ajtó
+                                        {t("address.door")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_door`}

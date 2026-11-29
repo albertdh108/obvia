@@ -37,15 +37,17 @@ import {
     CardTitle,
 } from "@/components/ui/card.tsx";
 import { useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
 
 export default function Dashboard() {
+    const { t } = useTranslation();
     const { hasActiveDatabase } = useAuth();
 
     const navigate = useNavigate();
     return (
         <Card className={"max-w-3xl mx-auto"}>
             <CardHeader>
-                <CardTitle>Vezérlőpult</CardTitle>
+                <CardTitle>{t("nav.dashboard")}</CardTitle>
             </CardHeader>
             <CardContent className="text-center">
                 <Button
@@ -53,7 +55,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <Database /> Adatbázis
+                    <Database /> {t("nav.database")}
                 </Button>
                 <Button
                     onClick={() => navigate("/vevo/lista")}
@@ -61,7 +63,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <UsersRound /> Vevők
+                    <UsersRound /> {t("nav.customers")}
                 </Button>
                 <Button
                     onClick={() => navigate("/raktar/lista")}
@@ -69,7 +71,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <Warehouse /> Raktárak
+                    <Warehouse /> {t("nav.warehouses")}
                 </Button>
                 <Button
                     onClick={() => navigate("/ado/lista")}
@@ -77,7 +79,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <HandCoins /> Adók
+                    <HandCoins /> {t("nav.taxes")}
                 </Button>
                 <Button
                     onClick={() => navigate("/termek/lista")}
@@ -85,7 +87,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <Package /> Termékek
+                    <Package /> {t("nav.products")}
                 </Button>
                 <Button
                     onClick={() => navigate("/raktarkeszlet/lista")}
@@ -93,7 +95,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <Boxes /> Raktárkészlet
+                    <Boxes /> {t("nav.stock")}
                 </Button>
                 <Button
                     onClick={() => navigate("/szolgaltatas/lista")}
@@ -101,7 +103,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <HandPlatter /> Szolgáltatások
+                    <HandPlatter /> {t("nav.services")}
                 </Button>
                 <Button
                     onClick={() => navigate("/feladat/lista")}
@@ -109,7 +111,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <ListTodo /> Feladatok
+                    <ListTodo /> {t("nav.tasks")}
                 </Button>
                 <Button
                     onClick={() => navigate("/munkalap/lista")}
@@ -117,7 +119,7 @@ export default function Dashboard() {
                     variant={"outline"}
                     className="p-8 mb-5 w-full"
                 >
-                    <NotebookText /> Munkalapok
+                    <NotebookText /> {t("nav.worksheets")}
                 </Button>
             </CardContent>
         </Card>

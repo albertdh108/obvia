@@ -41,8 +41,10 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import Status from "./Status";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<WarehouseResolved | null>(null);
     const dispatch = useAppDispatch();
     const { id } = useParams();
@@ -70,22 +72,24 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Raktár</CardTitle>
+                            <CardTitle>{t("entity.warehouse")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Név</TableCell>
+                                        <TableCell>
+                                            {t("common.name")}
+                                        </TableCell>
                                         <TableCell>{data.name}</TableCell>
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Kapcsolattartó neve
+                                            {t("customers.contact_name")}
                                         </TableCell>
                                         <TableCell>
                                             {data.contact_name ?? "N/A"}
@@ -93,38 +97,44 @@ export default function View() {
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Kapcsolattartó telefonszáma
+                                            {t("customers.contact_phone")}
                                         </TableCell>
                                         <TableCell>
                                             {data.contact_phone ?? "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -138,7 +148,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

@@ -20,6 +20,7 @@
 import type { ApiResult } from "@/lib/api/types";
 import { getErrorMessage } from "@/lib/api/messages";
 import { toast } from "@/components/ui/toast-lib";
+import i18n from "@/i18n";
 
 /** Shows an error toast for any non-success result. Returns true if the result failed. */
 export function notifyApiError(result: ApiResult<unknown, unknown>): boolean {
@@ -29,7 +30,7 @@ export function notifyApiError(result: ApiResult<unknown, unknown>): boolean {
         // null = aborted, stay silent
         toast.add({
             type: "error",
-            title: "Hiba történt",
+            title: i18n.t("common.error_title"),
             description: message,
         });
     }

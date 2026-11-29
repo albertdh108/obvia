@@ -62,6 +62,8 @@ import {
 } from "@/components/modules/handover_and_acceptance/lib/receivedAt";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
+import { useTranslation } from "react-i18next";
+import { currencyName } from "@/i18n/names";
 
 interface EditProps {
     showCard?: boolean;
@@ -76,6 +78,7 @@ export default function Edit({
     onSuccess,
     onCancel,
 }: EditProps) {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { claims } = useAuth();
@@ -258,20 +261,18 @@ export default function Edit({
 
         let receivedAtUtc: string;
         if (!validReceiptTimeZone(claims?.tz)) {
-            setReceivedAtError("Az időzóna nincs megadva vagy érvénytelen.");
+            setReceivedAtError(t("handover.invalid_timezone"));
             return;
         }
         if (
             receiptTimeResult.kind === "invalid-time" ||
             receiptTimeResult.kind === "invalid-zone"
         ) {
-            setReceivedAtError("Adjon meg egy érvényes dátumot és időpontot.");
+            setReceivedAtError(t("handover.invalid_datetime"));
             return;
         }
         if (receiptTimeResult.kind === "gap") {
-            setReceivedAtError(
-                "Ez az időpont az óraátállítás miatt nem létezik.",
-            );
+            setReceivedAtError(t("handover.nonexistent_time"));
             return;
         }
         if (!receivedAtChanged && unchangedReceivedAt) {
@@ -284,9 +285,7 @@ export default function Edit({
                           (item) => item.offset === receivedAtOffset,
                       );
             if (!option) {
-                setReceivedAtError(
-                    "Válassza ki az időeltolást az ismétlődő időponthoz.",
-                );
+                setReceivedAtError(t("handover.choose_offset_repeated"));
                 return;
             }
             receivedAtUtc = option.utc;
@@ -310,7 +309,7 @@ export default function Edit({
                 onSuccess: ({ data }) => {
                     toast.add({
                         type: "success",
-                        title: "A mentés sikeresen megtörtént!",
+                        title: t("common.saved"),
                     });
                     if (typeof onSuccess === "function" && data) {
                         onSuccess(data);
@@ -385,7 +384,7 @@ export default function Edit({
                 onOpenChange={setOpenNewCustomerDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Vevő létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.customer.create")}</DialogTitle>
                     <CustomersEdit
                         showCard={false}
                         createOnly
@@ -402,14 +401,16 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Átadás-átvétel ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("handover.title_edit")
+                                : t("handover.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field data-invalid={isInvalidField("customer_id")}>
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="customer_id">
-                                            Vevő
+                                            {t("entity.customer")}
                                         </FieldLabel>
                                     </div>
                                     <Button
@@ -458,7 +459,7 @@ export default function Edit({
                                 }
                             >
                                 <FieldLabel htmlFor="item_make_id">
-                                    Tárgy gyártója
+                                    {t("handover.item_manufacturer")}
                                 </FieldLabel>
                                 <Select
                                     value={
@@ -476,11 +477,15 @@ export default function Edit({
                                     }}
                                 >
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Nincs megadva" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                "common.not_specified",
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="">
-                                            Nincs megadva
+                                            {t("common.not_specified")}
                                         </SelectItem>
                                         {itemMakesList.map((make) => (
                                             <SelectItem
@@ -500,11 +505,13 @@ export default function Edit({
                                                 <SelectItem
                                                     value={form.item_make_id}
                                                 >
-                                                    Meglévő gyártó
+                                                    {t(
+                                                        "handover.existing_manufacturer",
+                                                    )}
                                                 </SelectItem>
                                             )}
                                         <SelectItem value="other">
-                                            Új gyártó
+                                            {t("handover.new_manufacturer")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -518,7 +525,9 @@ export default function Edit({
                                                 e.target.value,
                                             );
                                         }}
-                                        placeholder="Gyártó neve"
+                                        placeholder={t(
+                                            "handover.manufacturer_placeholder",
+                                        )}
                                     />
                                 )}
                                 <FieldErrorV2
@@ -536,7 +545,7 @@ export default function Edit({
                                 }
                             >
                                 <FieldLabel htmlFor="item_model_id">
-                                    Tárgy típusa
+                                    {t("handover.item_model")}
                                 </FieldLabel>
                                 <Select
                                     value={
@@ -551,11 +560,15 @@ export default function Edit({
                                     }}
                                 >
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Nincs megadva" />
+                                        <SelectValue
+                                            placeholder={t(
+                                                "common.not_specified",
+                                            )}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="">
-                                            Nincs megadva
+                                            {t("common.not_specified")}
                                         </SelectItem>
                                         {itemModelsList.map((model) => (
                                             <SelectItem
@@ -575,11 +588,13 @@ export default function Edit({
                                                 <SelectItem
                                                     value={form.item_model_id}
                                                 >
-                                                    Meglévő típus
+                                                    {t(
+                                                        "handover.existing_model",
+                                                    )}
                                                 </SelectItem>
                                             )}
                                         <SelectItem value="other">
-                                            Új típus
+                                            {t("handover.new_model")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -593,7 +608,9 @@ export default function Edit({
                                                 e.target.value,
                                             );
                                         }}
-                                        placeholder="Típus neve"
+                                        placeholder={t(
+                                            "handover.model_placeholder",
+                                        )}
                                     />
                                 )}
                                 <FieldErrorV2
@@ -611,7 +628,7 @@ export default function Edit({
                                 }
                             >
                                 <FieldLabel htmlFor="item_identifier_type_id">
-                                    Azonosító típusa
+                                    {t("handover.identifier_type")}
                                 </FieldLabel>
                                 <Select
                                     value={
@@ -629,7 +646,9 @@ export default function Edit({
                                     }}
                                 >
                                     <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Válasszon" />
+                                        <SelectValue
+                                            placeholder={t("common.choose")}
+                                        />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {itemIdentifierTypesList.map(
@@ -655,11 +674,13 @@ export default function Edit({
                                                         form.item_identifier_type_id
                                                     }
                                                 >
-                                                    Meglévő típus
+                                                    {t(
+                                                        "handover.existing_model",
+                                                    )}
                                                 </SelectItem>
                                             )}
                                         <SelectItem value="other">
-                                            Új azonosító típus
+                                            {t("handover.new_identifier_type")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -675,7 +696,9 @@ export default function Edit({
                                                 e.target.value,
                                             );
                                         }}
-                                        placeholder="Azonosító típus neve"
+                                        placeholder={t(
+                                            "handover.identifier_type_placeholder",
+                                        )}
                                     />
                                 )}
                                 <FieldErrorV2
@@ -692,7 +715,7 @@ export default function Edit({
                                 )}
                             >
                                 <FieldLabel htmlFor="item_identifier_value">
-                                    Azonosító értéke
+                                    {t("handover.identifier_value")}
                                 </FieldLabel>
                                 <Input
                                     id="item_identifier_value"
@@ -717,7 +740,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("reported_issue")}
                             >
                                 <FieldLabel htmlFor="reported_issue">
-                                    Bejelentett probléma
+                                    {t("handover.reported_problem")}
                                 </FieldLabel>
                                 <Textarea
                                     id="reported_issue"
@@ -739,7 +762,7 @@ export default function Edit({
                                 )}
                             >
                                 <FieldLabel htmlFor="condition_at_receipt">
-                                    Állapot átvételkor
+                                    {t("handover.condition")}
                                 </FieldLabel>
                                 <Textarea
                                     id="condition_at_receipt"
@@ -760,12 +783,12 @@ export default function Edit({
                             <Field>
                                 <div className="flex items-center justify-between">
                                     <FieldLabel>
-                                        Mellékelt tartozékok
+                                        {t("handover.accessories")}
                                     </FieldLabel>
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        aria-label="Tartozék hozzáadása"
+                                        aria-label={t("handover.add_accessory")}
                                         disabled={isSaving}
                                         onClick={() =>
                                             setForm((previous) => ({
@@ -789,7 +812,10 @@ export default function Edit({
                                             >
                                                 <div className="min-w-0 flex-1 space-y-2">
                                                     <Input
-                                                        aria-label={`Tartozék ${index + 1}`}
+                                                        aria-label={t(
+                                                            "handover.accessory_n",
+                                                            { n: index + 1 },
+                                                        )}
                                                         disabled={isSaving}
                                                         aria-invalid={
                                                             errors
@@ -834,7 +860,12 @@ export default function Edit({
                                                 <Button
                                                     type="button"
                                                     variant="outline"
-                                                    aria-label={`Tartozék ${index + 1} törlése`}
+                                                    aria-label={t(
+                                                        "handover.remove_accessory_n",
+                                                        {
+                                                            n: index + 1,
+                                                        },
+                                                    )}
                                                     disabled={isSaving}
                                                     onClick={() =>
                                                         removeAccessory(index)
@@ -852,7 +883,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("authorized_work")}
                             >
                                 <FieldLabel htmlFor="authorized_work">
-                                    Engedélyezett munka
+                                    {t("handover.authorized_work")}
                                 </FieldLabel>
                                 <Textarea
                                     id="authorized_work"
@@ -872,7 +903,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("repair_limit")}
                             >
                                 <FieldLabel htmlFor="repair_limit">
-                                    Javítási keret
+                                    {t("handover.repair_limit")}
                                 </FieldLabel>
                                 <Input
                                     id="repair_limit"
@@ -892,7 +923,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("currency_code")}
                             >
                                 <FieldLabel htmlFor="currency_code">
-                                    Pénznem
+                                    {t("common.currency")}
                                 </FieldLabel>
                                 <Select
                                     value={form.currency_code}
@@ -910,7 +941,10 @@ export default function Edit({
                                                 key={currency.value}
                                                 value={currency.value}
                                             >
-                                                {currency.title}
+                                                {currencyName(
+                                                    currency.value,
+                                                    currency.title,
+                                                )}
                                             </SelectItem>
                                         ))}
                                     </SelectContent>
@@ -922,7 +956,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("terms_version")}
                             >
                                 <FieldLabel htmlFor="terms_version">
-                                    Feltétel verzió
+                                    {t("handover.terms_version")}
                                 </FieldLabel>
                                 <Input
                                     id="terms_version"
@@ -973,7 +1007,7 @@ export default function Edit({
                                     receiptTimeResult.options.length > 1 && (
                                         <Field>
                                             <FieldLabel htmlFor="received_at_offset">
-                                                Időeltolás
+                                                {t("handover.time_offset")}
                                             </FieldLabel>
                                             <Select
                                                 value={receivedAtOffset}
@@ -989,7 +1023,11 @@ export default function Edit({
                                                         !!receivedAtError
                                                     }
                                                 >
-                                                    <SelectValue placeholder="Válasszon időeltolást" />
+                                                    <SelectValue
+                                                        placeholder={t(
+                                                            "handover.choose_time_offset",
+                                                        )}
+                                                    />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {receiptTimeResult.options.map(
@@ -1026,10 +1064,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit" disabled={isSaving}>
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

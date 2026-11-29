@@ -18,38 +18,44 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface StatusProps {
     status: string;
 }
 
 export default function Status({ status }: StatusProps) {
+    const { t } = useTranslation();
     switch (status) {
         case "active":
             return (
                 <Badge className="bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">
-                    Aktív
+                    {t("common.active")}
                 </Badge>
             );
         case "fulfilled":
             return (
                 <Badge className="bg-purple-50 text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                    Teljesített
+                    {t("inventory_reservations.fulfilled")}
                 </Badge>
             );
         case "cancelled":
             return (
                 <Badge className="bg-orange-50 text-orange-700 dark:bg-orange-950 dark:text-orange-300">
-                    Lemondott
+                    {t("inventory_reservations.cancelled")}
                 </Badge>
             );
         case "expired":
             return (
                 <Badge className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">
-                    Lejárt
+                    {t("inventory_reservations.expired")}
                 </Badge>
             );
         default:
-            return <Badge variant="destructive">Ismeretlen státusz</Badge>;
+            return (
+                <Badge variant="destructive">
+                    {t("common.unknown_status")}
+                </Badge>
+            );
     }
 }

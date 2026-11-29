@@ -30,90 +30,29 @@ import {
     Warehouse,
     type LucideIcon,
 } from "lucide-react";
+import type { Translation } from "@/i18n/locales/hu";
 
 export type LandingFeatureStatus = "available" | "beta" | "coming_soon";
 
+/** Each id has a title and description in the language files. */
+export type LandingFeatureId =
+    keyof Translation["landing"]["features"]["items"];
+
 export interface LandingFeature {
-    id: string;
-    title: string;
-    description: string;
+    id: LandingFeatureId;
     icon: LucideIcon;
     status?: LandingFeatureStatus;
 }
 
-export const FEATURE_STATUS_LABELS: Record<LandingFeatureStatus, string> = {
-    available: "Elérhető",
-    beta: "Béta",
-    coming_soon: "Hamarosan",
-};
-
 export const LANDING_FEATURES: readonly LandingFeature[] = [
-    {
-        id: "multi-tenant",
-        title: "Több szervezet, külön adatbázis",
-        description:
-            "Minden szervezet saját, elkülönített adatbázist kap. Az adatok így biztonságosan elválnak egymástól.",
-        icon: Database,
-    },
-    {
-        id: "auth",
-        title: "Biztonságos hitelesítés",
-        description:
-            "Regisztráció e-mail megerősítéssel, elfelejtett jelszó visszaállítása és kétlépcsős azonosítás (OTP).",
-        icon: ShieldCheck,
-    },
-    {
-        id: "customers",
-        title: "Vevők",
-        description: "Vevők és elérhetőségeik egy helyen, gyorsan kereshetően.",
-        icon: UsersRound,
-    },
-    {
-        id: "products-services",
-        title: "Termékek és szolgáltatások",
-        description: "Kezeld termékeidet és szolgáltatásaidat egy helyen.",
-        icon: Package,
-    },
-    {
-        id: "inventory",
-        title: "Raktárak és készletkezelés",
-        description:
-            "Több raktár, készletszintek, készletmozgások és foglalások nyomon követése.",
-        icon: Warehouse,
-    },
-    {
-        id: "taxes",
-        title: "Adók",
-        description:
-            "Országonkénti adókulcsok és adókategóriák kezelése, alapértelmezett adó beállításával.",
-        icon: HandCoins,
-    },
-    {
-        id: "tasks-worksheets",
-        title: "Feladatok és munkalapok",
-        description:
-            "Munkalapok feladatokkal és a hozzájuk tartozó anyagmozgásokkal.",
-        icon: ClipboardList,
-    },
-    {
-        id: "comments-activity",
-        title: "Megjegyzések és tevékenységnapló",
-        description:
-            "Megjegyzések fűzése a rekordokhoz, a változások pedig visszakereshetők a tevékenységnaplóban.",
-        icon: MessageSquareText,
-    },
-    {
-        id: "pdf-print",
-        title: "PDF nyomtatás",
-        description:
-            "A rekordok egy kattintással nyomtatható PDF-be exportálhatók.",
-        icon: Printer,
-    },
-    {
-        id: "modular",
-        title: "Folyamatosan bővülő modulok",
-        description: "Új modulok folyamatosan érkeznek a rendszerbe.",
-        icon: Boxes,
-        status: "coming_soon",
-    },
+    { id: "multi-tenant", icon: Database },
+    { id: "auth", icon: ShieldCheck },
+    { id: "customers", icon: UsersRound },
+    { id: "products-services", icon: Package },
+    { id: "inventory", icon: Warehouse },
+    { id: "taxes", icon: HandCoins },
+    { id: "tasks-worksheets", icon: ClipboardList },
+    { id: "comments-activity", icon: MessageSquareText },
+    { id: "pdf-print", icon: Printer },
+    { id: "modular", icon: Boxes, status: "coming_soon" },
 ];

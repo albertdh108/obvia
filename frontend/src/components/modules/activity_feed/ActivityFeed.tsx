@@ -58,6 +58,7 @@ import { useDataDisplayCommon } from "@/hooks/use_data_display_common.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatDateLocal } from "@/lib/utils.ts";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 interface ActivityProps {
     resourceId: string;
@@ -68,6 +69,7 @@ export default function ActivityFeed({
     resourceId,
     resourceType,
 }: ActivityProps) {
+    const { t } = useTranslation();
     const [activityFeed, setActivityFeed] = React.useState<
         ActivityFeedResolvedEntry[]
     >([]);
@@ -136,7 +138,7 @@ export default function ActivityFeed({
         <>
             <Card className={"max-w-5xl mx-auto mt-5"}>
                 <CardHeader>
-                    <CardTitle>Tevékenység</CardTitle>
+                    <CardTitle>{t("activity_feed.activity")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     {activityFeed.length > 0 &&
@@ -159,7 +161,6 @@ export default function ActivityFeed({
                                                 <ItemDescriptionLong className="mb-3">
                                                     {formatDateLocal(
                                                         item.created_at,
-                                                        claims?.loc,
                                                         claims?.tz,
                                                     )}
                                                 </ItemDescriptionLong>
@@ -177,7 +178,9 @@ export default function ActivityFeed({
                                                             className="h-8 w-8 p-0"
                                                         >
                                                             <span className="sr-only">
-                                                                Menü megnyitása
+                                                                {t(
+                                                                    "common.open_menu",
+                                                                )}
                                                             </span>
                                                             <MoreHorizontal />
                                                         </Button>
@@ -187,7 +190,9 @@ export default function ActivityFeed({
                                                         align="start"
                                                     >
                                                         <DropdownMenuLabel>
-                                                            Műveletek
+                                                            {t(
+                                                                "common.actions",
+                                                            )}
                                                         </DropdownMenuLabel>
                                                         <DropdownMenuItem
                                                             className={
@@ -199,7 +204,8 @@ export default function ActivityFeed({
                                                                 )
                                                             }
                                                         >
-                                                            <Trash /> Törlés
+                                                            <Trash />{" "}
+                                                            {t("common.delete")}
                                                         </DropdownMenuItem>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
@@ -224,7 +230,6 @@ export default function ActivityFeed({
                                                 <ItemDescriptionLong>
                                                     {formatDateLocal(
                                                         item.created_at,
-                                                        claims?.loc,
                                                         claims?.tz,
                                                     )}
                                                 </ItemDescriptionLong>
@@ -241,7 +246,9 @@ export default function ActivityFeed({
                         className="space-y-4"
                         autoComplete={"off"}
                     >
-                        <Label htmlFor="comment">Megjegyzés</Label>
+                        <Label htmlFor="comment">
+                            {t("activity_feed.comment")}
+                        </Label>
                         <Textarea
                             id="comment"
                             value={newComment}
@@ -257,7 +264,7 @@ export default function ActivityFeed({
                         <FieldErrorV2 error={errors?.id} />
                         <FieldErrorV2 error={errors?.commentable_id} />
                         <FieldErrorV2 error={errors?.commentable_type} />
-                        <Button type="submit">Küldés</Button>
+                        <Button type="submit">{t("common.send")}</Button>
                     </form>
                 </CardContent>
             </Card>

@@ -38,8 +38,10 @@ import { formatDateLocal } from "@/lib/utils.ts";
 import type { Database } from "@/components/modules/databases/lib/interface.ts";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<Database | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -67,49 +69,57 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Adatbázis</CardTitle>
+                            <CardTitle>{t("databases.entity")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Név</TableCell>
+                                        <TableCell>
+                                            {t("common.name")}
+                                        </TableCell>
                                         <TableCell>{data.name}</TableCell>
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Adatbázis kiszolgáló
+                                            {t("databases.host")}
                                         </TableCell>
                                         <TableCell>{data.db_host}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adatbázis port</TableCell>
+                                        <TableCell>
+                                            {t("databases.port")}
+                                        </TableCell>
                                         <TableCell>{data.db_port}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adatbázis név</TableCell>
+                                        <TableCell>
+                                            {t("databases.db_name")}
+                                        </TableCell>
                                         <TableCell>{data.db_name}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -123,7 +133,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

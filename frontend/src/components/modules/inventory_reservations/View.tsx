@@ -44,8 +44,10 @@ import ReferenceType from "./ReferenceType";
 import ReferenceId from "./ReferenceId";
 import { useAuth } from "@/hooks/use_auth";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<InventoryReservationResolved | null>(
         null,
     );
@@ -75,17 +77,19 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Készletfoglalás részletei</CardTitle>
+                            <CardTitle>
+                                {t("inventory_reservations.details_title")}
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Raktárkészlet</TableCell>
+                                        <TableCell>{t("nav.stock")}</TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/raktarkeszlet/reszletek/${data.inventory_id}`}
@@ -99,13 +103,15 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Mennyiség</TableCell>
+                                        <TableCell>
+                                            {t("common.quantity")}
+                                        </TableCell>
                                         <TableCell>{data.quantity}</TableCell>
                                     </TableRow>
                                     {data.reference_type && (
                                         <TableRow>
                                             <TableCell>
-                                                Hivatkozás típusa
+                                                {t("common.reference_type")}
                                             </TableCell>
                                             <TableCell>
                                                 <ReferenceType
@@ -119,7 +125,7 @@ export default function View() {
                                     {data.reference_id && (
                                         <TableRow>
                                             <TableCell>
-                                                Hivatkozás azonosító
+                                                {t("common.reference_id")}
                                             </TableCell>
                                             <TableCell>
                                                 <ReferenceId
@@ -136,43 +142,50 @@ export default function View() {
                                     {data.reserved_until && (
                                         <TableRow>
                                             <TableCell>
-                                                Lefoglalva eddig
+                                                {t(
+                                                    "inventory_reservations.reserved_until",
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 {formatDateLocal(
                                                     data.reserved_until,
-                                                    claims?.loc,
                                                     claims?.tz,
                                                 )}
                                             </TableCell>
                                         </TableRow>
                                     )}
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Módosítva</TableCell>
+                                        <TableCell>
+                                            {t("common.modified_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -186,7 +199,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

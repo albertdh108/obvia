@@ -78,8 +78,10 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use_auth";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function List() {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<ServiceResolvedList>([]);
     const { claims } = useAuth();
@@ -157,7 +159,7 @@ export default function List() {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Szolgáltatások</CardTitle>
+                    <CardTitle>{t("nav.services")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <ButtonGroup
@@ -167,23 +169,24 @@ export default function List() {
                         <Popover>
                             <PopoverTrigger asChild>
                                 <Button variant="outline">
-                                    Szűrő <Funnel />
+                                    {t("common.filter")} <Funnel />
                                 </Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-80">
                                 <div className="grid gap-4">
                                     <div className="space-y-2">
                                         <h4 className="leading-none font-medium">
-                                            Szűrő
+                                            {t("common.filter")}
                                         </h4>
                                         <p className="text-muted-foreground text-sm">
-                                            Szűkítsd a találatok listáját
-                                            szűrőfeltételekkel!
+                                            {t("common.filter_hint")}
                                         </p>
                                     </div>
                                     <div className="grid gap-2">
                                         <div className="grid grid-cols-3 items-center gap-4">
-                                            <Label htmlFor="name">Név</Label>
+                                            <Label htmlFor="name">
+                                                {t("common.name")}
+                                            </Label>
                                             <Input
                                                 id="name"
                                                 value={filterValue}
@@ -211,7 +214,7 @@ export default function List() {
                             asChild
                         >
                             <Link to={"/szolgaltatas/letrehozas"}>
-                                Új <Plus color="green" />
+                                {t("common.new")} <Plus color="green" />
                             </Link>
                         </Button>
                     </ButtonGroup>
@@ -225,26 +228,30 @@ export default function List() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Megnevezés
+                                    {t("common.designation")}
                                 </SortableTableHead>
-                                <TableHead>Leírás</TableHead>
+                                <TableHead>{t("common.description")}</TableHead>
                                 <SortableTableHead
                                     field="default_price"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Alapértelmezett ár
+                                    {t("services.default_price")}
                                 </SortableTableHead>
-                                <TableHead>Alapértelmezett adózás</TableHead>
-                                <TableHead>Alapértelmezett pénznem</TableHead>
+                                <TableHead>
+                                    {t("services.default_tax")}
+                                </TableHead>
+                                <TableHead>
+                                    {t("services.default_currency")}
+                                </TableHead>
                                 <SortableTableHead
                                     field="unit_of_measure"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Mértékegység
+                                    {t("common.unit")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="status"
@@ -252,16 +259,16 @@ export default function List() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Státusz
+                                    {t("common.status")}
                                 </SortableTableHead>
-                                <TableHead>Létrehozta</TableHead>
+                                <TableHead>{t("common.created_by")}</TableHead>
                                 <SortableTableHead
                                     field="created_at"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Létrehozva
+                                    {t("common.created_at")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="updated_at"
@@ -269,7 +276,7 @@ export default function List() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Frissítve
+                                    {t("common.updated_at")}
                                 </SortableTableHead>
                             </TableRow>
                         </TableHeader>
@@ -284,7 +291,7 @@ export default function List() {
                                                     className="h-8 w-8 p-0"
                                                 >
                                                     <span className="sr-only">
-                                                        Menü megnyitása
+                                                        {t("common.open_menu")}
                                                     </span>
                                                     <MoreHorizontal />
                                                 </Button>
@@ -294,20 +301,22 @@ export default function List() {
                                                 align="start"
                                             >
                                                 <DropdownMenuLabel>
-                                                    Műveletek
+                                                    {t("common.actions")}
                                                 </DropdownMenuLabel>
                                                 <Link
                                                     to={`/szolgaltatas/reszletek/${item.id}`}
                                                 >
                                                     <DropdownMenuItem>
-                                                        <Eye /> Részletek
+                                                        <Eye />{" "}
+                                                        {t("common.details")}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <Link
                                                     to={`/szolgaltatas/modositas/${item.id}`}
                                                 >
                                                     <DropdownMenuItem>
-                                                        <Pencil /> Szerkesztés
+                                                        <Pencil />{" "}
+                                                        {t("common.edit")}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <DropdownMenuItem
@@ -316,7 +325,8 @@ export default function List() {
                                                         handlePrint(item.id)
                                                     }
                                                 >
-                                                    <Printer /> Nyomtatás
+                                                    <Printer />{" "}
+                                                    {t("common.print")}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
@@ -325,7 +335,8 @@ export default function List() {
                                                         handleDelete(item.id)
                                                     }
                                                 >
-                                                    <Trash /> Törlés
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -375,14 +386,12 @@ export default function List() {
                                     <TableCell>
                                         {formatDateLocal(
                                             item.created_at,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>
                                     <TableCell>
                                         {formatDateLocal(
                                             item.updated_at,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>

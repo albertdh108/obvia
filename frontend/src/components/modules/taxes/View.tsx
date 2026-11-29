@@ -42,8 +42,11 @@ import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import Status from "./Status";
 import { useAuth } from "@/hooks/use_auth";
 import TaxCategory from "@/components/modules/taxes/Category";
+import { useTranslation } from "react-i18next";
+import { countryName } from "@/i18n/names";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<TaxResolved | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -71,13 +74,13 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Adó</CardTitle>
+                            <CardTitle>{t("entity.tax")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
@@ -85,17 +88,28 @@ export default function View() {
                                         <TableCell>{data.rate}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Leírás</TableCell>
+                                        <TableCell>
+                                            {t("common.description")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.description}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Ország</TableCell>
-                                        <TableCell>{data.country}</TableCell>
+                                        <TableCell>
+                                            {t("common.country")}
+                                        </TableCell>
+                                        <TableCell>
+                                            {countryName(
+                                                data.country_code,
+                                                data.country,
+                                            )}
+                                        </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adó kategória</TableCell>
+                                        <TableCell>
+                                            {t("taxes.category")}
+                                        </TableCell>
                                         <TableCell>
                                             <TaxCategory
                                                 taxCategory={data.tax_category}
@@ -103,35 +117,43 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Jogi szöveg</TableCell>
+                                        <TableCell>
+                                            {t("taxes.legal_text")}
+                                        </TableCell>
                                         <TableCell>{data.legal_text}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -145,7 +167,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

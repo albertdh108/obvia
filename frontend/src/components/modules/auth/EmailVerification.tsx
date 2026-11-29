@@ -29,8 +29,10 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { notifyApiError } from "@/lib/api/notifyApiErrors";
+import { useTranslation } from "react-i18next";
 
 export default function EmailVerification() {
+    const { t } = useTranslation();
     const params = useParams();
     const dispatch = useAppDispatch();
     const [success, setSuccess] = React.useState<boolean | null>(null);
@@ -68,7 +70,7 @@ export default function EmailVerification() {
                 <Alert>
                     <CheckCircle2Icon />
                     <AlertTitle>
-                        Az e-mail cím megerősítése sikeresen megtörtént.
+                        {t("auth.email_verification.success")}
                     </AlertTitle>
                 </Alert>
             </>
@@ -79,7 +81,7 @@ export default function EmailVerification() {
                 <Alert className="mb-5" variant="destructive">
                     <AlertCircle />
                     <AlertDescription>
-                        Az e-mail cím megerősítése sikertelen.
+                        {t("auth.email_verification.failure")}
                     </AlertDescription>
                 </Alert>
             </>
@@ -90,7 +92,7 @@ export default function EmailVerification() {
                 <Alert>
                     <CircleEllipsisIcon />
                     <AlertTitle>
-                        Az e-mail cím megerősítése folyamatban...
+                        {t("auth.email_verification.in_progress")}
                     </AlertTitle>
                 </Alert>
             </>

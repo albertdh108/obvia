@@ -44,8 +44,10 @@ import Priority from "@/components/modules/tasks/Priority";
 import { useAuth } from "@/hooks/use_auth";
 import { Badge } from "@/components/ui/badge";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<TaskResolved | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -74,17 +76,19 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Feladat</CardTitle>
+                            <CardTitle>{t("entity.task")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Munkalap</TableCell>
+                                        <TableCell>
+                                            {t("entity.worksheet")}
+                                        </TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/munkalap/reszletek/${data.worksheet_id}`}
@@ -98,7 +102,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Szolgáltatás</TableCell>
+                                        <TableCell>
+                                            {t("entity.service")}
+                                        </TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/szolgaltatas/reszletek/${data.service_id}`}
@@ -112,13 +118,17 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Leírás</TableCell>
+                                        <TableCell>
+                                            {t("common.description")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.description ?? ""}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Pénznem</TableCell>
+                                        <TableCell>
+                                            {t("common.currency")}
+                                        </TableCell>
                                         <TableCell>
                                             <Badge variant="secondary">
                                                 {data.currency_code}
@@ -126,19 +136,23 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Munkaóra</TableCell>
+                                        <TableCell>
+                                            {t("tasks.work_hours")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.quantity ?? ""}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Ár</TableCell>
+                                        <TableCell>
+                                            {t("common.price")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.price ?? ""}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adó</TableCell>
+                                        <TableCell>{t("entity.tax")}</TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/ado/reszletek/${data.tax_id}`}
@@ -152,13 +166,17 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Prioritás</TableCell>
+                                        <TableCell>
+                                            {t("tasks.priority")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.priority ? (
                                                 <Priority
@@ -170,38 +188,43 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Határidő</TableCell>
+                                        <TableCell>
+                                            {t("tasks.due_date")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.due_date ?? "",
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.created_by} (
                                             {data.created_by_id})
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -215,7 +238,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

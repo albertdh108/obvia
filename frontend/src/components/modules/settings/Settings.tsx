@@ -31,25 +31,29 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from "@/components/ui/accordion";
+import { useTranslation } from "react-i18next";
 
 export default function Settings() {
+    const { t } = useTranslation();
     return (
         <>
             <Card className={"max-w-lg mx-auto"}>
                 <CardHeader>
-                    <CardTitle>Beállítások</CardTitle>
+                    <CardTitle>{t("nav.settings")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Accordion type="single" collapsible>
                         <AccordionItem value="item-1">
-                            <AccordionTrigger>Saját adatok</AccordionTrigger>
+                            <AccordionTrigger>
+                                {t("settings.own_data")}
+                            </AccordionTrigger>
                             <AccordionContent>
                                 <OwnerProfile />
                             </AccordionContent>
                         </AccordionItem>
                         <AccordionItem value="item-2">
                             <AccordionTrigger>
-                                Kétlépcsős azonosítás
+                                {t("settings.two_factor")}
                             </AccordionTrigger>
                             <AccordionContent>
                                 <MfaSettings />

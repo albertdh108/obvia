@@ -18,32 +18,38 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface PriorityProps {
     priority: string;
 }
 
 export default function Priority({ priority }: PriorityProps) {
+    const { t } = useTranslation();
     switch (priority) {
         case "low":
             return (
                 <Badge className="bg-gray-50 text-gray-700 dark:bg-gray-950 dark:text-gray-300">
-                    Alacsony
+                    {t("tasks.low")}
                 </Badge>
             );
         case "normal":
             return (
                 <Badge className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                    Normál
+                    {t("tasks.normal")}
                 </Badge>
             );
         case "high":
             return (
                 <Badge className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">
-                    Magas
+                    {t("tasks.high")}
                 </Badge>
             );
         default:
-            return <Badge variant="destructive">Ismeretlen státusz</Badge>;
+            return (
+                <Badge variant="destructive">
+                    {t("common.unknown_status")}
+                </Badge>
+            );
     }
 }

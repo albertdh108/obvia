@@ -18,22 +18,28 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface StatusProps {
     status: string;
 }
 
 export default function Status({ status }: StatusProps) {
+    const { t } = useTranslation();
     switch (status) {
         case "active":
             return (
                 <Badge className="bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">
-                    Aktív
+                    {t("common.active")}
                 </Badge>
             );
         case "inactive":
-            return <Badge variant="secondary">Inaktív</Badge>;
+            return <Badge variant="secondary">{t("common.inactive")}</Badge>;
         default:
-            return <Badge variant="destructive">Ismeretlen státusz</Badge>;
+            return (
+                <Badge variant="destructive">
+                    {t("common.unknown_status")}
+                </Badge>
+            );
     }
 }

@@ -18,23 +18,25 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface MovementTypeProps {
     movementType: string;
 }
 
 export default function MovementType({ movementType }: MovementTypeProps) {
+    const { t } = useTranslation();
     switch (movementType) {
         case "in":
             return (
                 <Badge className="bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300">
-                    Bevétel
+                    {t("inventory_movements.stock_in")}
                 </Badge>
             );
         case "out":
             return (
                 <Badge className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">
-                    Kiadás
+                    {t("inventory_movements.stock_out")}
                 </Badge>
             );
         default:

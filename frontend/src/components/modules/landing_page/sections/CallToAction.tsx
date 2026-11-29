@@ -20,8 +20,10 @@
 import { Link } from "react-router";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 export default function CallToAction() {
+    const { t } = useTranslation();
     const { isLoggedIn } = useAuth();
     return (
         <section
@@ -32,19 +34,21 @@ export default function CallToAction() {
                 id="landing-cta-title"
                 className="text-3xl font-bold tracking-tight"
             >
-                {isLoggedIn ? "Folytasd a munkát" : "Próbáld ki most"}
+                {isLoggedIn
+                    ? t("landing.cta.title_logged_in")
+                    : t("landing.cta.title_guest")}
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-muted-foreground">
                 {isLoggedIn
-                    ? "Lépj tovább a vezérlőpultra."
-                    : "Hozd létre a fiókodat és a szervezeted adatbázisát néhány perc alatt."}
+                    ? t("landing.cta.text_logged_in")
+                    : t("landing.cta.text_guest")}
             </p>
             <div className="mt-8">
                 <Button asChild size="lg">
                     {isLoggedIn ? (
-                        <Link to="/vezerlopult">Vezérlőpult</Link>
+                        <Link to="/vezerlopult">{t("nav.dashboard")}</Link>
                     ) : (
-                        <Link to="/regisztracio">Regisztráció</Link>
+                        <Link to="/regisztracio">{t("nav.register")}</Link>
                     )}
                 </Button>
             </div>

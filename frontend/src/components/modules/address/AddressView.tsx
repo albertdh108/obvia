@@ -18,23 +18,25 @@
  */
 
 import { type Address } from "@/components/modules/address/lib/interface";
+import { useTranslation } from "react-i18next";
 
 interface AddressViewProps {
     value: Address | null | undefined;
 }
 
 export default function AddressView({ value }: AddressViewProps) {
+    const { t } = useTranslation();
     const displayAddress = (): string => {
         let address = "";
         if (value !== null && typeof value !== "undefined") {
             address += `${value.country_code}${value.postal_code} ${value.settlement},`;
 
             if (value.mailbox !== null) {
-                address += ` PF. ${value.mailbox}`;
+                address += ` ${t("address.po_box_part", { value: value.mailbox })}`;
             }
 
             if (value.topographic_number !== null) {
-                address += ` HRSZ.: ${value.topographic_number}`;
+                address += ` ${t("address.land_registry_part", { value: value.topographic_number })}`;
             }
 
             if (value.name_of_public_space !== null) {
@@ -55,30 +57,30 @@ export default function AddressView({ value }: AddressViewProps) {
                     value.floor === null &&
                     value.door === null
                 ) {
-                    address += ` ${value.building} épület`;
+                    address += ` ${t("address.building_part", { value: value.building })}`;
                 } else {
-                    address += ` ${value.building} épület,`;
+                    address += ` ${t("address.building_part", { value: value.building })},`;
                 }
             }
 
             if (value.stairway !== null) {
                 if (value.floor === null && value.door === null) {
-                    address += ` ${value.stairway} lépcsőház`;
+                    address += ` ${t("address.stairway_part", { value: value.stairway })}`;
                 } else {
-                    address += ` ${value.stairway} lépcsőház,`;
+                    address += ` ${t("address.stairway_part", { value: value.stairway })},`;
                 }
             }
 
             if (value.floor !== null) {
                 if (value.door === null) {
-                    address += ` ${value.floor} emelet`;
+                    address += ` ${t("address.floor_part", { value: value.floor })}`;
                 } else {
-                    address += ` ${value.floor} emelet,`;
+                    address += ` ${t("address.floor_part", { value: value.floor })},`;
                 }
             }
 
             if (value.door !== null) {
-                address += ` ${value.door} ajtó`;
+                address += ` ${t("address.door_part", { value: value.door })}`;
             }
         }
         if (address === "") {

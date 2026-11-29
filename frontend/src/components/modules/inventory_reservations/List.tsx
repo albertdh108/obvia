@@ -64,8 +64,10 @@ import ReferenceType from "./ReferenceType";
 import { useAuth } from "@/hooks/use_auth";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function InventoryReservationsList() {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<InventoryReservationResolvedList>(
         [],
@@ -142,7 +144,9 @@ export default function InventoryReservationsList() {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Készletfoglalások</CardTitle>
+                    <CardTitle>
+                        {t("inventory_reservations.title_list")}
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <ButtonGroup
@@ -157,7 +161,7 @@ export default function InventoryReservationsList() {
                             <Link
                                 to={`/raktarkeszlet-foglalas/letrehozas/${routeInventoryId}`}
                             >
-                                Új <Plus color="green" />
+                                {t("common.new")} <Plus color="green" />
                             </Link>
                         </Button>
                     </ButtonGroup>
@@ -171,7 +175,7 @@ export default function InventoryReservationsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Mennyiség
+                                    {t("common.quantity")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="reference_type"
@@ -179,16 +183,18 @@ export default function InventoryReservationsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Hivatkozás típusa
+                                    {t("common.reference_type")}
                                 </SortableTableHead>
-                                <TableHead>Hivatkozás azonosító</TableHead>
+                                <TableHead>
+                                    {t("common.reference_id")}
+                                </TableHead>
                                 <SortableTableHead
                                     field="reserved_until"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Lefoglalva eddig
+                                    {t("inventory_reservations.reserved_until")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="status"
@@ -196,16 +202,16 @@ export default function InventoryReservationsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Státusz
+                                    {t("common.status")}
                                 </SortableTableHead>
-                                <TableHead>Létrehozta</TableHead>
+                                <TableHead>{t("common.created_by")}</TableHead>
                                 <SortableTableHead
                                     field="created_at"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Létrehozva
+                                    {t("common.created_at")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="updated_at"
@@ -213,7 +219,7 @@ export default function InventoryReservationsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Módosítva
+                                    {t("common.modified_at")}
                                 </SortableTableHead>
                             </TableRow>
                         </TableHeader>
@@ -228,7 +234,7 @@ export default function InventoryReservationsList() {
                                                     className="h-8 w-8 p-0"
                                                 >
                                                     <span className="sr-only">
-                                                        Menü megnyitása
+                                                        {t("common.open_menu")}
                                                     </span>
                                                     <MoreHorizontal />
                                                 </Button>
@@ -238,13 +244,14 @@ export default function InventoryReservationsList() {
                                                 align="start"
                                             >
                                                 <DropdownMenuLabel>
-                                                    Műveletek
+                                                    {t("common.actions")}
                                                 </DropdownMenuLabel>
                                                 <Link
                                                     to={`/raktarkeszlet-foglalas/reszletek/${item.id}`}
                                                 >
                                                     <DropdownMenuItem>
-                                                        <Eye /> Részletek
+                                                        <Eye />{" "}
+                                                        {t("common.details")}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <DropdownMenuItem
@@ -253,7 +260,8 @@ export default function InventoryReservationsList() {
                                                         handlePrint(item.id)
                                                     }
                                                 >
-                                                    <Printer /> Nyomtatás
+                                                    <Printer />{" "}
+                                                    {t("common.print")}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
@@ -262,7 +270,8 @@ export default function InventoryReservationsList() {
                                                         handleDelete(item.id)
                                                     }
                                                 >
-                                                    <Trash /> Törlés
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -280,7 +289,6 @@ export default function InventoryReservationsList() {
                                         {item.reserved_until
                                             ? formatDateLocal(
                                                   item.reserved_until,
-                                                  claims?.loc,
                                                   claims?.tz,
                                               )
                                             : "N/A"}
@@ -292,14 +300,12 @@ export default function InventoryReservationsList() {
                                     <TableCell>
                                         {formatDateLocal(
                                             item.created_at,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>
                                     <TableCell>
                                         {formatDateLocal(
                                             item.updated_at,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>

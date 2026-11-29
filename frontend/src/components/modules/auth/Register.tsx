@@ -34,8 +34,10 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 export default function Register() {
+    const { t } = useTranslation();
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
@@ -95,13 +97,15 @@ export default function Register() {
                         autoComplete={"off"}
                     >
                         <FieldSet>
-                            <FieldLegend>Regisztráció</FieldLegend>
+                            <FieldLegend>
+                                {t("auth.register.title")}
+                            </FieldLegend>
                             <FieldGroup>
                                 <Field
                                     data-invalid={isInvalidField("last_name")}
                                 >
                                     <FieldLabel htmlFor="last_name">
-                                        Vezetéknév
+                                        {t("auth.register.last_name")}
                                     </FieldLabel>
                                     <Input
                                         id="last_name"
@@ -121,7 +125,7 @@ export default function Register() {
                                     data-invalid={isInvalidField("first_name")}
                                 >
                                     <FieldLabel htmlFor="first_name">
-                                        Keresztnév
+                                        {t("auth.register.first_name")}
                                     </FieldLabel>
                                     <Input
                                         id="first_name"
@@ -139,7 +143,7 @@ export default function Register() {
                                 </Field>
                                 <Field data-invalid={isInvalidField("email")}>
                                     <FieldLabel htmlFor="email">
-                                        Email
+                                        {t("common.email")}
                                     </FieldLabel>
                                     <Input
                                         id="email"
@@ -158,7 +162,7 @@ export default function Register() {
                                     data-invalid={isInvalidField("password")}
                                 >
                                     <FieldLabel htmlFor="password">
-                                        Jelszó
+                                        {t("common.password")}
                                     </FieldLabel>
                                     <Input
                                         id="password"
@@ -181,7 +185,7 @@ export default function Register() {
                                     )}
                                 >
                                     <FieldLabel htmlFor="password_confirm">
-                                        Jelszó megerősítése
+                                        {t("common.password_confirm")}
                                     </FieldLabel>
                                     <Input
                                         id="password_confirm"
@@ -204,7 +208,9 @@ export default function Register() {
                         </FieldSet>
                         <Field orientation="horizontal">
                             <div className="text-right mt-8 w-full">
-                                <Button type="submit">Regisztráció</Button>
+                                <Button type="submit">
+                                    {t("auth.register.submit")}
+                                </Button>
                             </div>
                         </Field>
                     </form>

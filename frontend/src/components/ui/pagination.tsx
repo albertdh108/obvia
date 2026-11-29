@@ -27,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button_variants";
+import { useTranslation } from "react-i18next";
 
 function Pagination({ className, ...props }: React.ComponentProps<"nav">) {
     return (
@@ -89,6 +90,7 @@ function PaginationPrevious({
     className,
     ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+    const { t } = useTranslation();
     return (
         <PaginationLink
             aria-label="Go to previous page"
@@ -97,7 +99,7 @@ function PaginationPrevious({
             {...props}
         >
             <ChevronLeftIcon />
-            <span className="hidden sm:block">Előző</span>
+            <span className="hidden sm:block">{t("common.previous_page")}</span>
         </PaginationLink>
     );
 }
@@ -106,6 +108,7 @@ function PaginationFirst({
     className,
     ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+    const { t } = useTranslation();
     return (
         <PaginationLink
             aria-label="Go to previous page"
@@ -115,7 +118,7 @@ function PaginationFirst({
         >
             <ChevronLeftIcon style={{ marginRight: "-12px" }} />
             <ChevronLeftIcon />
-            <span className="hidden sm:block">Első</span>
+            <span className="hidden sm:block">{t("common.first_page")}</span>
         </PaginationLink>
     );
 }
@@ -124,6 +127,7 @@ function PaginationNext({
     className,
     ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+    const { t } = useTranslation();
     return (
         <PaginationLink
             aria-label="Go to next page"
@@ -131,7 +135,7 @@ function PaginationNext({
             className={cn("gap-1 px-2.5 sm:pr-2.5", className)}
             {...props}
         >
-            <span className="hidden sm:block">Következő</span>
+            <span className="hidden sm:block">{t("common.next_page")}</span>
             <ChevronRightIcon />
         </PaginationLink>
     );
@@ -141,6 +145,7 @@ function PaginationLast({
     className,
     ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+    const { t } = useTranslation();
     return (
         <PaginationLink
             aria-label="Go to next page"
@@ -148,7 +153,7 @@ function PaginationLast({
             className={cn("gap-1 px-2.5 sm:pr-2.5", className)}
             {...props}
         >
-            <span className="hidden sm:block">Utolsó</span>
+            <span className="hidden sm:block">{t("common.last_page")}</span>
             <ChevronRightIcon style={{ marginRight: "-12px" }} />
             <ChevronRightIcon />
         </PaginationLink>

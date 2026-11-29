@@ -42,8 +42,10 @@ import { Link } from "lucide-react";
 import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import Status from "./Status";
 import { useAuth } from "@/hooks/use_auth";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<InventoryResolved | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -70,17 +72,19 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Raktárkészlet</CardTitle>
+                            <CardTitle>{t("nav.stock")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Termék</TableCell>
+                                        <TableCell>
+                                            {t("entity.product")}
+                                        </TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/termek/reszletek/${data.product_id}`}
@@ -94,7 +98,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Raktár</TableCell>
+                                        <TableCell>
+                                            {t("entity.warehouse")}
+                                        </TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/raktar/reszletek/${data.warehouse_id}`}
@@ -116,61 +122,75 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Foglalt</TableCell>
+                                        <TableCell>
+                                            {t("inventory.reserved")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.quantity_reserved}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Rendelkezésre álló
+                                            {t("inventory.available")}
                                         </TableCell>
                                         <TableCell>
                                             {data.quantity_available}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Minimum készlet</TableCell>
+                                        <TableCell>
+                                            {t("inventory.min_stock")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.minimum_stock ?? "-"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Maximum készlet</TableCell>
+                                        <TableCell>
+                                            {t("inventory.max_stock")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.maximum_stock ?? "-"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Pénznem</TableCell>
+                                        <TableCell>
+                                            {t("common.currency")}
+                                        </TableCell>
                                         <TableCell>{data.currency}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -184,7 +204,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

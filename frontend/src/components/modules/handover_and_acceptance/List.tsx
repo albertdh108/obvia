@@ -74,8 +74,10 @@ import {
     updateWindowWithPdfData,
 } from "@/lib/utils.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function List() {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const { claims } = useAuth();
     const [data, setData] = React.useState<HandoverAndAcceptanceFullList>([]);
@@ -140,28 +142,29 @@ export default function List() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Átadás-átvételi dokumentumok</CardTitle>
+                <CardTitle>{t("handover.title_list")}</CardTitle>
             </CardHeader>
             <CardContent>
                 <ButtonGroup orientation="responsive" className="ml-auto mb-5">
                     <Popover>
                         <PopoverTrigger asChild>
                             <Button variant="outline">
-                                Szűrő <Funnel />
+                                {t("common.filter")} <Funnel />
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-80">
                             <div className="grid gap-4">
                                 <div className="space-y-2">
-                                    <h4 className="font-medium">Szűrő</h4>
+                                    <h4 className="font-medium">
+                                        {t("common.filter")}
+                                    </h4>
                                     <p className="text-muted-foreground text-sm">
-                                        Szűkítsd a találatok listáját
-                                        szűrőfeltételekkel!
+                                        {t("common.filter_hint")}
                                     </p>
                                 </div>
                                 <div className="grid grid-cols-3 items-center gap-4">
                                     <Label htmlFor="display_id">
-                                        Azonosító
+                                        {t("common.id")}
                                     </Label>
                                     <Input
                                         id="display_id"
@@ -187,7 +190,7 @@ export default function List() {
                         asChild
                     >
                         <Link to="/atadas-atvetel/letrehozas">
-                            Új <Plus color="green" />
+                            {t("common.new")} <Plus color="green" />
                         </Link>
                     </Button>
                 </ButtonGroup>
@@ -196,19 +199,19 @@ export default function List() {
                     <TableHeader>
                         <TableRow>
                             <TableHead />
-                            <TableHead>Azonosító</TableHead>
-                            <TableHead>Vevő</TableHead>
-                            <TableHead>Gyártó</TableHead>
-                            <TableHead>Típus</TableHead>
-                            <TableHead>Azonosító</TableHead>
-                            <TableHead>Átvétel</TableHead>
+                            <TableHead>{t("common.id")}</TableHead>
+                            <TableHead>{t("entity.customer")}</TableHead>
+                            <TableHead>{t("handover.manufacturer")}</TableHead>
+                            <TableHead>{t("common.type")}</TableHead>
+                            <TableHead>{t("common.id")}</TableHead>
+                            <TableHead>{t("handover.receipt")}</TableHead>
                             <SortableTableHead
                                 field="created_at"
                                 orderBy={orderBy}
                                 order={order}
                                 onOrderSelect={orderSelect}
                             >
-                                Létrehozva
+                                {t("common.created_at")}
                             </SortableTableHead>
                             <SortableTableHead
                                 field="updated_at"
@@ -216,7 +219,7 @@ export default function List() {
                                 order={order}
                                 onOrderSelect={orderSelect}
                             >
-                                Frissítve
+                                {t("common.updated_at")}
                             </SortableTableHead>
                         </TableRow>
                     </TableHeader>
@@ -231,7 +234,7 @@ export default function List() {
                                                 className="h-8 w-8 p-0"
                                             >
                                                 <span className="sr-only">
-                                                    Menü megnyitása
+                                                    {t("common.open_menu")}
                                                 </span>
                                                 <MoreHorizontal />
                                             </Button>
@@ -241,20 +244,22 @@ export default function List() {
                                             align="start"
                                         >
                                             <DropdownMenuLabel>
-                                                Műveletek
+                                                {t("common.actions")}
                                             </DropdownMenuLabel>
                                             <Link
                                                 to={`/atadas-atvetel/reszletek/${item.id}`}
                                             >
                                                 <DropdownMenuItem>
-                                                    <Eye /> Részletek
+                                                    <Eye />{" "}
+                                                    {t("common.details")}
                                                 </DropdownMenuItem>
                                             </Link>
                                             <Link
                                                 to={`/atadas-atvetel/modositas/${item.id}`}
                                             >
                                                 <DropdownMenuItem>
-                                                    <Pencil /> Szerkesztés
+                                                    <Pencil />{" "}
+                                                    {t("common.edit")}
                                                 </DropdownMenuItem>
                                             </Link>
                                             <DropdownMenuItem
@@ -263,7 +268,7 @@ export default function List() {
                                                     handlePrint(item.id)
                                                 }
                                             >
-                                                <Printer /> Nyomtatás
+                                                <Printer /> {t("common.print")}
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
                                             <DropdownMenuItem
@@ -272,7 +277,7 @@ export default function List() {
                                                     handleDelete(item.id)
                                                 }
                                             >
-                                                <Trash /> Törlés
+                                                <Trash /> {t("common.delete")}
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -291,21 +296,18 @@ export default function List() {
                                 <TableCell>
                                     {formatDateLocal(
                                         item.received_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>
                                 <TableCell>
                                     {formatDateLocal(
                                         item.created_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>
                                 <TableCell>
                                     {formatDateLocal(
                                         item.updated_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>

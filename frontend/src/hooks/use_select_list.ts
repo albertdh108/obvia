@@ -24,8 +24,10 @@ import type {
 } from "@/lib/interface.ts";
 import { isSelectOptionListResponse, isSimpleError } from "@/lib/interface.ts";
 import React, { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 
 export function useSelectList() {
+    const { t } = useTranslation();
     const setListResponse = useCallback(
         (
             payload: ProcessedJsonResponse<unknown>,
@@ -50,13 +52,11 @@ export function useSelectList() {
                     ? body.error
                     : null;
             setError({
-                message:
-                    error?.message ??
-                    "Váratlan hiba történt a feldolgozás során!",
+                message: error?.message ?? t("common.unexpected_error"),
                 fields: {},
             });
         },
-        [],
+        [t],
     );
 
     return {

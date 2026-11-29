@@ -59,6 +59,8 @@ import {
 } from "@/components/ui/field";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
+import { useTranslation } from "react-i18next";
+import { currencyName } from "@/i18n/names";
 
 interface EditProps {
     showCard?: boolean;
@@ -71,6 +73,7 @@ export default function Edit({
     showCard = true,
     onSuccess = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const params = useParams();
     const referenceId = React.useMemo(() => params["referenceId"], [params]);
     const [form, setForm] = React.useState<TaskFormState>({
@@ -165,7 +168,7 @@ export default function Edit({
             onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 if (
                     typeof onSuccess === "function" &&
@@ -189,7 +192,7 @@ export default function Edit({
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title: "A mentés sikeresen megtörtént!",
+                    title: t("common.saved"),
                 });
                 navigate("/feladat/lista");
             },
@@ -316,7 +319,9 @@ export default function Edit({
                 onOpenChange={setOpenNewWorksheetDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Munkalap létrehozása</DialogTitle>
+                    <DialogTitle>
+                        {t("breadcrumb.worksheet.create")}
+                    </DialogTitle>
                     <WorksheetsEdit
                         showCard={false}
                         createOnly
@@ -330,7 +335,7 @@ export default function Edit({
                 onOpenChange={setOpenNewServiceDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Szolgáltatás létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.service.create")}</DialogTitle>
                     <ServicesEdit
                         showCard={false}
                         createOnly
@@ -341,7 +346,7 @@ export default function Edit({
             </Dialog>
             <Dialog open={openNewTaxDialog} onOpenChange={setOpenNewTaxDialog}>
                 <DialogContent>
-                    <DialogTitle>Adó létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.tax.create")}</DialogTitle>
                     <TaxesEdit
                         showCard={false}
                         createOnly
@@ -358,7 +363,9 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Feladat ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("tasks.title_edit")
+                                : t("tasks.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             {typeof referenceId !== "string" ? (
@@ -370,7 +377,7 @@ export default function Edit({
                                     <div className="flex items-center w-full">
                                         <div className="flex flex-1 items-center">
                                             <FieldLabel htmlFor="worksheet_id">
-                                                Munkalap
+                                                {t("entity.worksheet")}
                                             </FieldLabel>
                                         </div>
                                         <div className="flex items-center">
@@ -422,7 +429,7 @@ export default function Edit({
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="service_id">
-                                            Szolgáltatás
+                                            {t("entity.service")}
                                         </FieldLabel>
                                     </div>
                                     <div className="flex items-center">
@@ -468,7 +475,7 @@ export default function Edit({
 
                             <Field data-invalid={isInvalidField("description")}>
                                 <FieldLabel htmlFor="description">
-                                    Leírás
+                                    {t("common.description")}
                                 </FieldLabel>
                                 <Input
                                     id="description"
@@ -489,7 +496,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("currency_code")}
                             >
                                 <FieldLabel htmlFor="currency_code">
-                                    Pénznem
+                                    {t("common.currency")}
                                 </FieldLabel>
                                 <Select
                                     value={form.currency_code}
@@ -513,7 +520,10 @@ export default function Edit({
                                                     key={currency.value}
                                                     value={currency.value}
                                                 >
-                                                    {currency.title}
+                                                    {currencyName(
+                                                        currency.value,
+                                                        currency.title,
+                                                    )}
                                                 </SelectItem>
                                             );
                                         })}
@@ -523,7 +533,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("quantity")}>
                                 <FieldLabel htmlFor="quantity">
-                                    Munkaóra
+                                    {t("tasks.work_hours")}
                                 </FieldLabel>
                                 <Input
                                     id="quantity"
@@ -565,7 +575,7 @@ export default function Edit({
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="tax_id">
-                                            Adó
+                                            {t("entity.tax")}
                                         </FieldLabel>
                                     </div>
                                     <div className="flex items-center">
@@ -608,7 +618,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -625,22 +635,22 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="in_progress">
-                                            Folyamatban
+                                            {t("tasks.in_progress")}
                                         </SelectItem>
                                         <SelectItem value="waiting_for_check">
-                                            Bevizsgálásra vár
+                                            {t("tasks.waiting_for_check")}
                                         </SelectItem>
                                         <SelectItem value="waiting_for_supply">
-                                            Beszerzésre vár
+                                            {t("tasks.waiting_for_supply")}
                                         </SelectItem>
                                         <SelectItem value="waiting_for_feedback">
-                                            Visszajelzésre vár
+                                            {t("tasks.waiting_for_feedback")}
                                         </SelectItem>
                                         <SelectItem value="ready_for_customer_pickup">
-                                            Átvehető
+                                            {t("tasks.ready_for_pickup")}
                                         </SelectItem>
                                         <SelectItem value="closed">
-                                            Lezárt
+                                            {t("common.closed")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -648,7 +658,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("priority")}>
                                 <FieldLabel htmlFor="priority">
-                                    Prioritás
+                                    {t("tasks.priority")}
                                 </FieldLabel>
                                 <Select
                                     value={form.priority ?? ""}
@@ -667,13 +677,13 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="low">
-                                            Alacsony
+                                            {t("tasks.low")}
                                         </SelectItem>
                                         <SelectItem value="normal">
-                                            Normál
+                                            {t("tasks.normal")}
                                         </SelectItem>
                                         <SelectItem value="high">
-                                            Magas
+                                            {t("tasks.high")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -681,7 +691,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("due_date")}>
                                 <FieldLabel htmlFor="due_date">
-                                    Határidő
+                                    {t("tasks.due_date")}
                                 </FieldLabel>
                                 <Input
                                     id="due_date"
@@ -710,10 +720,10 @@ export default function Edit({
                                     navigate(-1);
                                 }}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

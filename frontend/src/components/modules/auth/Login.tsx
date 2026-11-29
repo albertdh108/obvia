@@ -44,8 +44,10 @@ import {
     FieldSet,
     FieldSeparator,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 export default function Login() {
+    const { t } = useTranslation();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [otp, setOtp] = useState("");
@@ -122,9 +124,11 @@ export default function Login() {
                         autoComplete={"off"}
                     >
                         <FieldSet>
-                            <FieldLegend>Bejelentkezés</FieldLegend>
+                            <FieldLegend>{t("auth.login.title")}</FieldLegend>
                             <FieldGroup>
-                                <FieldLabel htmlFor="email">Email</FieldLabel>
+                                <FieldLabel htmlFor="email">
+                                    {t("common.email")}
+                                </FieldLabel>
                                 <Input
                                     id="email"
                                     type="text"
@@ -138,7 +142,7 @@ export default function Login() {
                                 />
                                 <FieldErrorV2 error={errors?.email} />
                                 <FieldLabel htmlFor="password">
-                                    Jelszó
+                                    {t("common.password")}
                                 </FieldLabel>
                                 <Input
                                     id="password"
@@ -157,7 +161,7 @@ export default function Login() {
                                         <FieldSeparator />
                                         <Field className="">
                                             <FieldLabel htmlFor="otp">
-                                                Kétlépcsős azonosító kód
+                                                {t("auth.login.otp_label")}
                                             </FieldLabel>
                                             <InputOTP
                                                 id="otp"
@@ -194,10 +198,10 @@ export default function Login() {
                             <div className="text-right mt-8 w-full">
                                 <Button type="submit" disabled={loading}>
                                     {otpRequired
-                                        ? "Megerősítés"
+                                        ? t("auth.login.confirm")
                                         : loading
-                                          ? "Bejelentkezés..."
-                                          : "Bejelentkezés"}
+                                          ? t("auth.login.submitting")
+                                          : t("auth.login.submit")}
                                 </Button>
                             </div>
                         </Field>
@@ -206,7 +210,9 @@ export default function Login() {
             </Card>
             <div className="text-center mt-3">
                 <Link to="/elfelejtett_jelszo">
-                    <span className="text-xs">Elfelejtetted a jelszavad?</span>
+                    <span className="text-xs">
+                        {t("auth.login.forgot_password")}
+                    </span>
                 </Link>
             </div>
         </>

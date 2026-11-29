@@ -67,8 +67,10 @@ import type { GetQuery } from "@/lib/get_query";
 import { useAuth } from "@/hooks/use_auth";
 import MovementType from "@/components/modules/inventory_movements/MovementType";
 import { ButtonGroup } from "@/components/ui/button-group";
+import { useTranslation } from "react-i18next";
 
 export default function InventoryMovementsList() {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<InventoryMovementResolvedList>([]);
     const params = useParams();
@@ -149,7 +151,7 @@ export default function InventoryMovementsList() {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>Készletmozgások</CardTitle>
+                    <CardTitle>{t("inventory_movements.title_list")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <ButtonGroup
@@ -164,7 +166,7 @@ export default function InventoryMovementsList() {
                             <Link
                                 to={`/raktarkeszlet-mozgas/letrehozas/${routeInventoryId}`}
                             >
-                                Új <Plus color="green" />
+                                {t("common.new")} <Plus color="green" />
                             </Link>
                         </Button>
                     </ButtonGroup>
@@ -178,7 +180,7 @@ export default function InventoryMovementsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Típus
+                                    {t("common.type")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="quantity"
@@ -186,7 +188,7 @@ export default function InventoryMovementsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Mennyiség
+                                    {t("common.quantity")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="unit_price"
@@ -194,7 +196,7 @@ export default function InventoryMovementsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Egységár
+                                    {t("inventory_movements.unit_price")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="total_price"
@@ -202,25 +204,25 @@ export default function InventoryMovementsList() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Összeg
+                                    {t("inventory_movements.amount")}
                                 </SortableTableHead>
-                                <TableHead>Adó</TableHead>
+                                <TableHead>{t("entity.tax")}</TableHead>
                                 <SortableTableHead
                                     field="movement_date"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Mozgás dátuma
+                                    {t("inventory_movements.movement_date")}
                                 </SortableTableHead>
-                                <TableHead>Létrehozta</TableHead>
+                                <TableHead>{t("common.created_by")}</TableHead>
                                 <SortableTableHead
                                     field="created_at"
                                     orderBy={orderBy}
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Létrehozva
+                                    {t("common.created_at")}
                                 </SortableTableHead>
                             </TableRow>
                         </TableHeader>
@@ -235,7 +237,7 @@ export default function InventoryMovementsList() {
                                                     className="h-8 w-8 p-0"
                                                 >
                                                     <span className="sr-only">
-                                                        Menü megnyitása
+                                                        {t("common.open_menu")}
                                                     </span>
                                                     <MoreHorizontal />
                                                 </Button>
@@ -245,13 +247,14 @@ export default function InventoryMovementsList() {
                                                 align="start"
                                             >
                                                 <DropdownMenuLabel>
-                                                    Műveletek
+                                                    {t("common.actions")}
                                                 </DropdownMenuLabel>
                                                 <Link
                                                     to={`/raktarkeszlet-mozgas/reszletek/${item.id}`}
                                                 >
                                                     <DropdownMenuItem>
-                                                        <Eye /> Részletek
+                                                        <Eye />{" "}
+                                                        {t("common.details")}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <DropdownMenuItem
@@ -260,7 +263,8 @@ export default function InventoryMovementsList() {
                                                         handlePrint(item.id)
                                                     }
                                                 >
-                                                    <Printer /> Nyomtatás
+                                                    <Printer />{" "}
+                                                    {t("common.print")}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem
@@ -269,7 +273,8 @@ export default function InventoryMovementsList() {
                                                         handleDelete(item.id)
                                                     }
                                                 >
-                                                    <Trash /> Törlés
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -310,7 +315,6 @@ export default function InventoryMovementsList() {
                                     <TableCell>
                                         {formatDateLocal(
                                             item.movement_date,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>
@@ -318,7 +322,6 @@ export default function InventoryMovementsList() {
                                     <TableCell>
                                         {formatDateLocal(
                                             item.created_at,
-                                            claims?.loc,
                                             claims?.tz,
                                         )}
                                     </TableCell>

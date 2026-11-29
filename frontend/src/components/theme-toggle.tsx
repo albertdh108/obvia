@@ -20,8 +20,10 @@
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use_theme";
+import { useTranslation } from "react-i18next";
 
 export function ThemeToggle() {
+    const { t } = useTranslation();
     const { setTheme } = useTheme();
 
     const toggle = () => {
@@ -33,7 +35,7 @@ export function ThemeToggle() {
         <Button className="w-full" size="icon" onClick={toggle}>
             <Sun className="hidden h-4 w-4 dark:block" />
             <Moon className="h-4 w-4 dark:hidden" />
-            <span className="sr-only">Toggle theme</span>
+            <span className="sr-only">{t("common.toggle_theme")}</span>
         </Button>
     );
 }

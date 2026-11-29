@@ -43,8 +43,10 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "lucide-react";
 import { useAuth } from "@/hooks/use_auth";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<ServiceResolved | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -74,28 +76,32 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Szolgáltatás</CardTitle>
+                            <CardTitle>{t("entity.service")}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Megnevezés</TableCell>
+                                        <TableCell>
+                                            {t("common.designation")}
+                                        </TableCell>
                                         <TableCell>{data.name}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Leírás</TableCell>
+                                        <TableCell>
+                                            {t("common.description")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.description ?? ""}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Alapértelmezett ár
+                                            {t("services.default_price")}
                                         </TableCell>
                                         <TableCell>
                                             {data.default_price
@@ -107,7 +113,7 @@ export default function View() {
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Alapértelmezett adózás
+                                            {t("services.default_tax")}
                                         </TableCell>
                                         <TableCell>
                                             {data.default_tax ? (
@@ -127,7 +133,7 @@ export default function View() {
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Alapértelmezett pénznem
+                                            {t("services.default_currency")}
                                         </TableCell>
                                         <TableCell>
                                             {data.currency_code ? (
@@ -140,7 +146,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Mértékegység</TableCell>
+                                        <TableCell>
+                                            {t("common.unit")}
+                                        </TableCell>
                                         <TableCell>
                                             <Badge variant="secondary">
                                                 {data.unit_of_measure}
@@ -148,31 +156,37 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Státusz</TableCell>
+                                        <TableCell>
+                                            {t("common.status")}
+                                        </TableCell>
                                         <TableCell>
                                             <Status status={data.status} />
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Frissítve</TableCell>
+                                        <TableCell>
+                                            {t("common.updated_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.updated_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -186,7 +200,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>

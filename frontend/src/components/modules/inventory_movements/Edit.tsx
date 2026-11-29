@@ -55,6 +55,7 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -69,6 +70,7 @@ export default function Edit({
     onSuccess = undefined,
     referenceType = null,
 }: EditProps) {
+    const { t } = useTranslation();
     const params = useParams();
     const routeInventoryId = React.useMemo(
         () => params["inventoryId"] ?? "",
@@ -253,7 +255,7 @@ export default function Edit({
                 onOpenChange={setOpenNewInventoryDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Raktárkészlet létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.stock.create")}</DialogTitle>
                     <InventoryEdit
                         showCard={false}
                         createOnly
@@ -270,7 +272,9 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Készletmozgás ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("inventory_movements.title_edit")
+                                : t("inventory_movements.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             {!routeInventoryId && (
@@ -283,7 +287,7 @@ export default function Edit({
                                         <div className="flex items-center w-full">
                                             <div className="flex flex-1 items-center">
                                                 <FieldLabel htmlFor="inventory_id">
-                                                    Raktárkészlet
+                                                    {t("nav.stock")}
                                                 </FieldLabel>
                                             </div>
                                             <div className="flex items-center">
@@ -349,7 +353,7 @@ export default function Edit({
 
                             <Field data-invalid={isInvalidField("quantity")}>
                                 <FieldLabel htmlFor="quantity">
-                                    Mennyiség
+                                    {t("common.quantity")}
                                 </FieldLabel>
                                 <Input
                                     id="quantity"
@@ -404,7 +408,9 @@ export default function Edit({
                             </Field>
 
                             <Field data-invalid={isInvalidField("tax_id")}>
-                                <FieldLabel htmlFor="tax_id">Adó</FieldLabel>
+                                <FieldLabel htmlFor="tax_id">
+                                    {t("entity.tax")}
+                                </FieldLabel>
                                 <Select
                                     value={form.tax_id}
                                     onValueChange={(val) => {
@@ -435,7 +441,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("movement_type")}
                             >
                                 <FieldLabel htmlFor="movement_type">
-                                    Művelet
+                                    {t("inventory_movements.operation")}
                                 </FieldLabel>
                                 <Select
                                     value={form.movement_type}
@@ -455,10 +461,10 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="in">
-                                            Bevétel
+                                            {t("inventory_movements.stock_in")}
                                         </SelectItem>
                                         <SelectItem value="out">
-                                            Kiadás
+                                            {t("inventory_movements.stock_out")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -476,10 +482,10 @@ export default function Edit({
                                     navigate(-1);
                                 }}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

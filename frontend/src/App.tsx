@@ -23,6 +23,7 @@ import { Layout } from "@/components/layout/Layout";
 import type { RootState } from "./store";
 import { useAppSelector } from "./store/hooks";
 import { Toaster } from "@/components/ui/toast";
+import { useTranslation } from "react-i18next";
 
 const LandingPage = lazy(
     () => import("@/components/modules/landing_page/LandingPage"),
@@ -254,7 +255,8 @@ function PrivateRoute({ children }: { children: React.JSX.Element }) {
 }
 
 function RouteLoader() {
-    return <div>Betöltés...</div>;
+    const { t } = useTranslation();
+    return <div>{t("common.loading")}</div>;
 }
 
 function createRouteElement(

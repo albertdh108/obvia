@@ -52,12 +52,14 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 type InventoryReservationFormState = z.infer<
     typeof inventoryReservationFormSchema
 >;
 
 export default function Edit() {
+    const { t } = useTranslation();
     const params = useParams();
     const routeInventoryId = React.useMemo(
         () => params["inventoryId"] ?? "",
@@ -202,7 +204,7 @@ export default function Edit() {
                         onSuccess: () => {
                             toast.add({
                                 type: "success",
-                                title: "A mentés sikeresen megtörtént!",
+                                title: t("common.saved"),
                             });
                             navigate(-1);
                         },
@@ -211,7 +213,7 @@ export default function Edit() {
                 })
                 .catch(() => undefined);
         },
-        [dispatch, id, form, quantity, navigate],
+        [dispatch, id, form, quantity, navigate, t],
     );
 
     return (
@@ -221,7 +223,7 @@ export default function Edit() {
                 onOpenChange={setOpenNewInventoryDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Raktárkészlet létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.stock.create")}</DialogTitle>
                     <InventoryEdit
                         showCard={false}
                         createOnly
@@ -238,7 +240,9 @@ export default function Edit() {
                         autoComplete={"off"}
                     >
                         <FieldSet>
-                            <FieldLegend>Készlet foglalás</FieldLegend>
+                            <FieldLegend>
+                                {t("inventory_reservations.legend")}
+                            </FieldLegend>
                             <FieldGroup>
                                 {!routeInventoryId && (
                                     <>
@@ -250,7 +254,7 @@ export default function Edit() {
                                             <div className="flex items-center w-full">
                                                 <div className="flex flex-1 items-center">
                                                     <FieldLabel htmlFor="inventory_id">
-                                                        Raktárkészlet
+                                                        {t("nav.stock")}
                                                     </FieldLabel>
                                                 </div>
                                                 <div className="flex items-center">
@@ -320,7 +324,7 @@ export default function Edit() {
                                     data-invalid={isInvalidField("quantity")}
                                 >
                                     <FieldLabel htmlFor="quantity">
-                                        Mennyiség
+                                        {t("common.quantity")}
                                     </FieldLabel>
                                     <Input
                                         id="quantity"
@@ -347,7 +351,7 @@ export default function Edit() {
                                     )}
                                 >
                                     <FieldLabel htmlFor="reference_type">
-                                        Hivatkozás típusa
+                                        {t("common.reference_type")}
                                     </FieldLabel>
                                     <Select
                                         value={form.reference_type ?? ""}
@@ -368,7 +372,7 @@ export default function Edit() {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="worksheets">
-                                                Munkalap
+                                                {t("entity.worksheet")}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
@@ -383,7 +387,7 @@ export default function Edit() {
                                     )}
                                 >
                                     <FieldLabel htmlFor="reference_id">
-                                        Hivatkozás azonosító
+                                        {t("common.reference_id")}
                                     </FieldLabel>
                                     <Select
                                         disabled={referenceIdList.length === 0}
@@ -431,7 +435,7 @@ export default function Edit() {
                                     )}
                                 >
                                     <FieldLabel htmlFor="reserved_until">
-                                        Foglalás lejárata
+                                        {t("inventory_reservations.expires_at")}
                                     </FieldLabel>
                                     <Input
                                         id="reserved_until"
@@ -455,7 +459,7 @@ export default function Edit() {
 
                                 <Field data-invalid={isInvalidField("status")}>
                                     <FieldLabel htmlFor="status">
-                                        Státusz
+                                        {t("common.status")}
                                     </FieldLabel>
                                     <Select
                                         value={form.status}
@@ -474,16 +478,22 @@ export default function Edit() {
                                         </SelectTrigger>
                                         <SelectContent>
                                             <SelectItem value="active">
-                                                Aktív
+                                                {t("common.active")}
                                             </SelectItem>
                                             <SelectItem value="fulfilled">
-                                                Teljesített
+                                                {t(
+                                                    "inventory_reservations.fulfilled",
+                                                )}
                                             </SelectItem>
                                             <SelectItem value="cancelled">
-                                                Lemondott
+                                                {t(
+                                                    "inventory_reservations.cancelled",
+                                                )}
                                             </SelectItem>
                                             <SelectItem value="expired">
-                                                Lejárt
+                                                {t(
+                                                    "inventory_reservations.expired",
+                                                )}
                                             </SelectItem>
                                         </SelectContent>
                                     </Select>
@@ -501,10 +511,12 @@ export default function Edit() {
                                         navigate(-1);
                                     }}
                                 >
-                                    Mégse
+                                    {t("common.cancel")}
                                 </Button>
                                 <Button type="submit">
-                                    {id ? "Módosítás" : "Létrehozás"}
+                                    {id
+                                        ? t("common.update")
+                                        : t("common.create")}
                                 </Button>
                             </div>
                         </Field>

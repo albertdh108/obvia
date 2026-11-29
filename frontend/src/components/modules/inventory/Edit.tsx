@@ -56,6 +56,7 @@ import {
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
+import { useTranslation } from "react-i18next";
 
 interface EditProps {
     showCard?: boolean;
@@ -72,6 +73,7 @@ export default function Edit({
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
+    const { t } = useTranslation();
     const [form, setForm] = React.useState<InventoryFormState>({
         product_id: "",
         warehouse_id: "",
@@ -160,7 +162,7 @@ export default function Edit({
                 onSuccess: ({ data }) => {
                     toast.add({
                         type: "success",
-                        title: "A mentés sikeresen megtörtént!",
+                        title: t("common.saved"),
                     });
                     if (onSuccess && data !== undefined) onSuccess(data);
                     else navigate("/raktarkeszlet/lista");
@@ -201,7 +203,7 @@ export default function Edit({
                 onSuccess: () => {
                     toast.add({
                         type: "success",
-                        title: "A mentés sikeresen megtörtént!",
+                        title: t("common.saved"),
                     });
                     navigate("/raktarkeszlet/lista");
                 },
@@ -281,7 +283,7 @@ export default function Edit({
                 onOpenChange={setOpenNewProductDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Termék létrehozása</DialogTitle>
+                    <DialogTitle>{t("breadcrumb.product.create")}</DialogTitle>
                     <ProductsEdit
                         showCard={false}
                         createOnly
@@ -295,7 +297,9 @@ export default function Edit({
                 onOpenChange={setOpenNewWarehouseDialog}
             >
                 <DialogContent>
-                    <DialogTitle>Raktár létrehozása</DialogTitle>
+                    <DialogTitle>
+                        {t("breadcrumb.warehouse.create")}
+                    </DialogTitle>
                     <WarehousesEdit
                         showCard={false}
                         createOnly
@@ -312,14 +316,16 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {`Raktárkészlet ${id ? "módosítás" : "létrehozás"}`}
+                            {id
+                                ? t("inventory.title_edit")
+                                : t("inventory.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field data-invalid={isInvalidField("product_id")}>
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="product_id">
-                                            Termék
+                                            {t("entity.product")}
                                         </FieldLabel>
                                     </div>
                                     <div className="flex items-center">
@@ -370,7 +376,7 @@ export default function Edit({
                                 <div className="flex items-center w-full">
                                     <div className="flex flex-1 items-center">
                                         <FieldLabel htmlFor="warehouse_id">
-                                            Raktár
+                                            {t("entity.warehouse")}
                                         </FieldLabel>
                                     </div>
                                     <div className="flex items-center">
@@ -419,7 +425,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("minimum_stock")}
                             >
                                 <FieldLabel htmlFor="minimum_stock">
-                                    Minimum készlet
+                                    {t("inventory.min_stock")}
                                 </FieldLabel>
                                 <Input
                                     id="minimum_stock"
@@ -443,7 +449,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("maximum_stock")}
                             >
                                 <FieldLabel htmlFor="maximum_stock">
-                                    Maximum készlet
+                                    {t("inventory.max_stock")}
                                 </FieldLabel>
                                 <Input
                                     id="maximum_stock"
@@ -467,7 +473,7 @@ export default function Edit({
                                 data-invalid={isInvalidField("currency_code")}
                             >
                                 <FieldLabel htmlFor="currency_code">
-                                    Pénznem
+                                    {t("common.currency")}
                                 </FieldLabel>
                                 <Select
                                     value={form.currency_code}
@@ -502,7 +508,7 @@ export default function Edit({
 
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
-                                    Státusz
+                                    {t("common.status")}
                                 </FieldLabel>
                                 <Select
                                     value={form.status}
@@ -519,13 +525,13 @@ export default function Edit({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="active">
-                                            Aktív
+                                            {t("common.active")}
                                         </SelectItem>
                                         <SelectItem value="discontinued">
-                                            Kivezetett
+                                            {t("inventory.discontinued")}
                                         </SelectItem>
                                         <SelectItem value="inactive">
-                                            Inaktív
+                                            {t("common.inactive")}
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -540,10 +546,10 @@ export default function Edit({
                                 variant="outline"
                                 onClick={handleCancel}
                             >
-                                Mégse
+                                {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? "Módosítás" : "Létrehozás"}
+                                {id ? t("common.update") : t("common.create")}
                             </Button>
                         </div>
                     </Field>

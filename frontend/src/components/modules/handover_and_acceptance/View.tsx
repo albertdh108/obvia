@@ -41,8 +41,10 @@ import type { HandoverAndAcceptanceFull } from "@/components/modules/handover_an
 import { formatDateLocal, formatNumber } from "@/lib/utils.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<HandoverAndAcceptanceFull | null>(
         null,
     );
@@ -81,17 +83,17 @@ export default function View() {
         <>
             <Card className="max-w-3xl mx-auto">
                 <CardHeader>
-                    <CardTitle>Átadás-átvételi dokumentum</CardTitle>
+                    <CardTitle>{t("handover.entity")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableBody>
                             <TableRow>
-                                <TableCell>Azonosító</TableCell>
+                                <TableCell>{t("common.id")}</TableCell>
                                 <TableCell>{data.display_id}</TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Vevő</TableCell>
+                                <TableCell>{t("entity.customer")}</TableCell>
                                 <TableCell>
                                     <NavLink
                                         to={`/vevo/reszletek/${data.customer.id}`}
@@ -105,43 +107,53 @@ export default function View() {
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Gyártó</TableCell>
+                                <TableCell>
+                                    {t("handover.manufacturer")}
+                                </TableCell>
                                 <TableCell>
                                     {data.item_make?.name ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Típus</TableCell>
+                                <TableCell>{t("common.type")}</TableCell>
                                 <TableCell>
                                     {data.item_model?.name ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Azonosító típusa</TableCell>
+                                <TableCell>
+                                    {t("handover.identifier_type")}
+                                </TableCell>
                                 <TableCell>
                                     {data.item_identifier_type.name}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Azonosító értéke</TableCell>
+                                <TableCell>
+                                    {t("handover.identifier_value")}
+                                </TableCell>
                                 <TableCell>
                                     {data.item_identifier_value}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Bejelentett probléma</TableCell>
+                                <TableCell>
+                                    {t("handover.reported_problem")}
+                                </TableCell>
                                 <TableCell>
                                     {data.reported_issue ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Állapot átvételkor</TableCell>
+                                <TableCell>{t("handover.condition")}</TableCell>
                                 <TableCell>
                                     {data.condition_at_receipt ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Mellékelt tartozékok</TableCell>
+                                <TableCell>
+                                    {t("handover.accessories")}
+                                </TableCell>
                                 <TableCell>
                                     {data.included_accessories?.length
                                         ? data.included_accessories.join(", ")
@@ -149,13 +161,17 @@ export default function View() {
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Engedélyezett munka</TableCell>
+                                <TableCell>
+                                    {t("handover.authorized_work")}
+                                </TableCell>
                                 <TableCell>
                                     {data.authorized_work ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Javítási keret</TableCell>
+                                <TableCell>
+                                    {t("handover.repair_limit")}
+                                </TableCell>
                                 <TableCell>
                                     {data.repair_limit !== null
                                         ? `${formatNumber(data.repair_limit)} ${data.currency_code?.code ?? ""}`
@@ -163,47 +179,50 @@ export default function View() {
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Pénznem</TableCell>
+                                <TableCell>{t("common.currency")}</TableCell>
                                 <TableCell>
                                     {data.currency_code?.code ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Feltétel verzió</TableCell>
+                                <TableCell>
+                                    {t("handover.terms_version")}
+                                </TableCell>
                                 <TableCell>
                                     {data.terms_version ?? ""}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Átvette</TableCell>
+                                <TableCell>
+                                    {t("handover.received_by")}
+                                </TableCell>
                                 <TableCell>{acceptedByName()}</TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Átvétel dátuma</TableCell>
+                                <TableCell>
+                                    {t("handover.received_at")}
+                                </TableCell>
                                 <TableCell>
                                     {formatDateLocal(
                                         data.received_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Létrehozva</TableCell>
+                                <TableCell>{t("common.created_at")}</TableCell>
                                 <TableCell>
                                     {formatDateLocal(
                                         data.created_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>
                             </TableRow>
                             <TableRow>
-                                <TableCell>Frissítve</TableCell>
+                                <TableCell>{t("common.updated_at")}</TableCell>
                                 <TableCell>
                                     {formatDateLocal(
                                         data.updated_at,
-                                        claims?.loc,
                                         claims?.tz,
                                     )}
                                 </TableCell>
@@ -213,13 +232,13 @@ export default function View() {
                     <ButtonGroup orientation="responsive" className="mt-5">
                         <Button variant="outline" asChild>
                             <Link to={`/atadas-atvetel/modositas/${data.id}`}>
-                                <Plus /> Szerkesztés
+                                <Plus /> {t("common.edit")}
                             </Link>
                         </Button>
                     </ButtonGroup>
                     <div className="mt-8">
                         <Button variant="outline" onClick={() => navigate(-1)}>
-                            Vissza
+                            {t("common.back")}
                         </Button>
                     </div>
                 </CardContent>

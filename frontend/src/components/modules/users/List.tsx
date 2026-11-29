@@ -37,8 +37,10 @@ import { useEffect } from "react";
 import { useDataDisplayCommon } from "@/hooks/use_data_display_common.ts";
 import { Paginator } from "@/components/ui/pagination.tsx";
 import { list } from "@/components/modules/users/lib/slice.ts";
+import { useTranslation } from "react-i18next";
 
 export default function List() {
+    const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const { rawQuery, page, paginatorSelect, totalPages } =
         useDataDisplayCommon(null);
@@ -53,7 +55,7 @@ export default function List() {
                 <div className="flex gap-2">
                     <Link to={"/felhasznalo/letrehozas"}>
                         <Button style={{ color: "green" }} variant="outline">
-                            <Plus color="green" /> Új
+                            <Plus color="green" /> {t("common.new")}
                         </Button>
                     </Link>
                 </div>
@@ -65,23 +67,24 @@ export default function List() {
                                 variant="outline"
                                 style={{ marginBottom: "25px" }}
                             >
-                                Szűrő <Funnel />
+                                {t("common.filter")} <Funnel />
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-80">
                             <div className="grid gap-4">
                                 <div className="space-y-2">
                                     <h4 className="leading-none font-medium">
-                                        Szűrő
+                                        {t("common.filter")}
                                     </h4>
                                     <p className="text-muted-foreground text-sm">
-                                        Szűkítsd a találatok listáját
-                                        szűrőfeltételekkel!
+                                        {t("common.filter_hint")}
                                     </p>
                                 </div>
                                 <div className="grid gap-2">
                                     <div className="grid grid-cols-3 items-center gap-4">
-                                        <Label htmlFor="name">Szűrő</Label>
+                                        <Label htmlFor="name">
+                                            {t("common.filter")}
+                                        </Label>
                                         <Input
                                             id="name"
                                             defaultValue=""
@@ -99,9 +102,9 @@ export default function List() {
                 <TableHeader>
                     <TableRow>
                         <TableHead />
-                        <TableHead>Név</TableHead>
-                        <TableHead>Létrehozva</TableHead>
-                        <TableHead>Frissítve</TableHead>
+                        <TableHead>{t("common.name")}</TableHead>
+                        <TableHead>{t("common.created_at")}</TableHead>
+                        <TableHead>{t("common.updated_at")}</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody />

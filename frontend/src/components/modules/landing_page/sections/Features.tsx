@@ -19,12 +19,13 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-    FEATURE_STATUS_LABELS,
     LANDING_FEATURES,
     type LandingFeature,
 } from "@/components/modules/landing_page/features";
+import { useTranslation } from "react-i18next";
 
 function FeatureCard({ feature }: { feature: LandingFeature }) {
+    const { t } = useTranslation();
     const Icon = feature.icon;
     const status = feature.status ?? "available";
     return (
@@ -38,19 +39,19 @@ function FeatureCard({ feature }: { feature: LandingFeature }) {
                         />
                         {status !== "available" && (
                             <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                                {FEATURE_STATUS_LABELS[status]}
+                                {t(`landing.features.status.${status}`)}
                             </span>
                         )}
                     </div>
                     <CardTitle>
                         <h3 className="text-base font-semibold">
-                            {feature.title}
+                            {t(`landing.features.items.${feature.id}.title`)}
                         </h3>
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <p className="text-sm text-muted-foreground">
-                        {feature.description}
+                        {t(`landing.features.items.${feature.id}.description`)}
                     </p>
                 </CardContent>
             </Card>
@@ -59,6 +60,7 @@ function FeatureCard({ feature }: { feature: LandingFeature }) {
 }
 
 export default function Features() {
+    const { t } = useTranslation();
     return (
         <section
             aria-labelledby="landing-features-title"
@@ -68,7 +70,7 @@ export default function Features() {
                 id="landing-features-title"
                 className="text-center text-3xl font-bold tracking-tight"
             >
-                Funkciók
+                {t("landing.features.title")}
             </h2>
             <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {LANDING_FEATURES.map((feature) => (

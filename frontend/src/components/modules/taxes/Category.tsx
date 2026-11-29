@@ -18,38 +18,47 @@
  */
 
 import { Badge } from "@/components/ui/badge";
+import { useTranslation } from "react-i18next";
 
 interface TaxCategoryProps {
     taxCategory: string;
 }
 
-const TAX_CATEGORY_LABELS: Record<string, string> = {
-    AK: "Általános adókulcs",
-    AAM: "Alanyi adómentes",
-    TAM: "Tárgyi adómentes",
-    KBAET: "Közösségen belüli adómentes termékértékesítés",
-    KBAUK: "Új közlekedési eszköz Közösségen belüli értékesítése",
-    EAM: "Adómentes termékexport (harmadik országba)",
-    NAM: "Nemzetközi ügyletekhez kapcsolódó adómentesség",
-    ATK: "Áfa tárgyi hatályán kívüli",
-    EUFAD37: "Másik tagállamban teljesített szolgáltatás (37. § (1))",
-    EUFADE: "Másik tagállamban teljesített, egyéb fordítottan adózó ügylet",
-    EUE: "Másik tagállamban teljesített, nem fordítottan adózó ügylet",
-    HO: "Harmadik országban teljesített ügylet",
-    REFUNDABLE_VAT: "Áfát a kedvezményezett megtéríti",
-    NONREFUNDABLE_VAT: "Áfát a kedvezményezett nem téríti meg",
-};
+// Tax category codes that have a name in the language files.
+const TAX_CATEGORIES = [
+    "AK",
+    "AAM",
+    "TAM",
+    "KBAET",
+    "KBAUK",
+    "EAM",
+    "NAM",
+    "ATK",
+    "EUFAD37",
+    "EUFADE",
+    "EUE",
+    "HO",
+    "REFUNDABLE_VAT",
+    "NONREFUNDABLE_VAT",
+] as const;
+
+type TaxCategoryCode = (typeof TAX_CATEGORIES)[number];
+
+function isTaxCategoryCode(value: string): value is TaxCategoryCode {
+    return (TAX_CATEGORIES as readonly string[]).includes(value);
+}
 
 export default function TaxCategory({ taxCategory }: TaxCategoryProps) {
-    const label = TAX_CATEGORY_LABELS[taxCategory];
-
-    if (!label) {
-        return <Badge variant="destructive">Ismeretlen adókategória</Badge>;
+    const { t } = useTranslation();
+    if (!isTaxCategoryCode(taxCategory)) {
+        return (
+            <Badge variant="destructive">{t("taxes.unknown_category")}</Badge>
+        );
     }
 
     return (
         <Badge
-            title={label}
+            title={t(`taxes.categories.${taxCategory}`)}
             className="bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"
         >
             {taxCategory}

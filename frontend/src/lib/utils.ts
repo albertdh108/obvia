@@ -19,17 +19,18 @@
 
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { currentLocale } from "@/i18n";
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
 }
 
+/** Formats a date and time in the interface language and the user's time zone. */
 export function formatDateLocal(
     dateString: string,
-    locale: string | undefined,
     timeZone: string | undefined,
 ): string {
-    if (!locale || !timeZone) {
+    if (!timeZone) {
         return "";
     }
     try {
@@ -39,7 +40,7 @@ export function formatDateLocal(
             return "";
         }
 
-        return date.toLocaleString(locale, { timeZone });
+        return date.toLocaleString(currentLocale(), { timeZone });
     } catch (error) {
         console.log(error);
         return "";

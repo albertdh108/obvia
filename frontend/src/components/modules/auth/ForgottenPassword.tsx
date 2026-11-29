@@ -44,8 +44,10 @@ import type {
     ForgottenPasswordFields,
     NewPasswordFields,
 } from "@/components/modules/auth/lib/interface";
+import { useTranslation } from "react-i18next";
 
 export default function ForgottenPassword() {
+    const { t } = useTranslation();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -78,7 +80,7 @@ export default function ForgottenPassword() {
                         ) {
                             toast.add({
                                 type: "success",
-                                title: "A jelszó megváltoztatása sikeresen megtörtént.",
+                                title: t("auth.forgotten_password.changed"),
                             });
                         }
                     },
@@ -107,7 +109,7 @@ export default function ForgottenPassword() {
                     if (result.kind === "success" && result.status === 200) {
                         toast.add({
                             type: "success",
-                            title: "Ha a megadott e-mail cím helyes, a jelszó helyreállításához szükséges levél elküldésre került.",
+                            title: t("auth.forgotten_password.sent"),
                         });
                     }
                 },
@@ -124,17 +126,25 @@ export default function ForgottenPassword() {
             <>
                 <Card className={"max-w-lg mx-auto"}>
                     <CardHeader>
-                        <CardTitle>Add meg az új jelszót!</CardTitle>
+                        <CardTitle>
+                            {t("auth.forgotten_password.new_password_title")}
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <GlobalNotification message="Ezt az űrlapot csak akkor töltsd ki, ha te kértél jelszóemlékeztetőt!" />
+                        <GlobalNotification
+                            message={t(
+                                "auth.forgotten_password.new_password_warning",
+                            )}
+                        />
                         <form
                             onSubmit={handleSubmitNewPassword}
                             className="space-y-4"
                             autoComplete={"off"}
                         >
                             <FieldErrorV2 error={newPasswordErrors?.token} />
-                            <Label htmlFor="password">Jelszó</Label>
+                            <Label htmlFor="password">
+                                {t("common.password")}
+                            </Label>
                             <Input
                                 id="password"
                                 type="password"
@@ -152,7 +162,7 @@ export default function ForgottenPassword() {
                             />
                             <FieldErrorV2 error={newPasswordErrors?.password} />
                             <Label htmlFor="password_confirm">
-                                Jelszó megerősítése
+                                {t("common.password_confirm")}
                             </Label>
                             <Input
                                 id="password_confirm"
@@ -178,7 +188,7 @@ export default function ForgottenPassword() {
                                 error={newPasswordErrors?.password_confirm}
                             />
                             <Button type="submit">
-                                Jelszó megváltoztatása
+                                {t("auth.forgotten_password.change")}
                             </Button>
                         </form>
                     </CardContent>
@@ -190,16 +200,22 @@ export default function ForgottenPassword() {
             <>
                 <Card className={"max-w-lg mx-auto"}>
                     <CardHeader>
-                        <CardTitle>Elfelejtett jelszó</CardTitle>
+                        <CardTitle>
+                            {t("auth.forgotten_password.title")}
+                        </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <GlobalNotification message="A megadott e-mail címre kapsz majd egy hivatkozást, aminek a segítségével megváltoztathatod a jelenlegi jelszavadat." />
+                        <GlobalNotification
+                            message={t("auth.forgotten_password.intro")}
+                        />
                         <form
                             onSubmit={handleSubmitForgottenPassword}
                             className="space-y-4"
                             autoComplete={"off"}
                         >
-                            <Label htmlFor="email">E-mail</Label>
+                            <Label htmlFor="email">
+                                {t("auth.forgotten_password.email")}
+                            </Label>
                             <Input
                                 id="email"
                                 type="text"
@@ -216,7 +232,9 @@ export default function ForgottenPassword() {
                                 aria-invalid={!!forgottenErrors?.email}
                             />
                             <FieldErrorV2 error={forgottenErrors?.email} />
-                            <Button type="submit">Küldés</Button>
+                            <Button type="submit">
+                                {t("auth.forgotten_password.send")}
+                            </Button>
                         </form>
                     </CardContent>
                 </Card>

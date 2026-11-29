@@ -42,8 +42,10 @@ import { Link } from "lucide-react";
 import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import { useAuth } from "@/hooks/use_auth";
 import MovementType from "@/components/modules/inventory_movements/MovementType";
+import { useTranslation } from "react-i18next";
 
 export default function View() {
+    const { t } = useTranslation();
     const [data, setData] = React.useState<InventoryMovementResolved | null>(
         null,
     );
@@ -73,17 +75,19 @@ export default function View() {
                 <>
                     <Card className={"max-w-3xl mx-auto"}>
                         <CardHeader>
-                            <CardTitle>Készletmozgás részletei</CardTitle>
+                            <CardTitle>
+                                {t("inventory_movements.details_title")}
+                            </CardTitle>
                         </CardHeader>
                         <CardContent>
                             <Table>
                                 <TableBody>
                                     <TableRow>
-                                        <TableCell>Azonosító</TableCell>
+                                        <TableCell>{t("common.id")}</TableCell>
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Raktárkészlet</TableCell>
+                                        <TableCell>{t("nav.stock")}</TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/raktarkeszlet/reszletek/${data.inventory_id}`}
@@ -97,7 +101,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Típus</TableCell>
+                                        <TableCell>
+                                            {t("common.type")}
+                                        </TableCell>
                                         <TableCell>
                                             <MovementType
                                                 movementType={
@@ -107,7 +113,9 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Mennyiség</TableCell>
+                                        <TableCell>
+                                            {t("common.quantity")}
+                                        </TableCell>
                                         <TableCell>
                                             {parseFloat(data.quantity)
                                                 ? Math.abs(
@@ -117,19 +125,25 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Egységár</TableCell>
+                                        <TableCell>
+                                            {t(
+                                                "inventory_movements.unit_price",
+                                            )}
+                                        </TableCell>
                                         <TableCell>
                                             {data.unit_price ?? "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Összeg</TableCell>
+                                        <TableCell>
+                                            {t("inventory_movements.amount")}
+                                        </TableCell>
                                         <TableCell>
                                             {data.total_price ?? "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adó</TableCell>
+                                        <TableCell>{t("entity.tax")}</TableCell>
                                         <TableCell>
                                             <NavLink
                                                 to={`/ado/reszletek/${data.tax_id}`}
@@ -143,25 +157,31 @@ export default function View() {
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Mozgás dátuma</TableCell>
+                                        <TableCell>
+                                            {t(
+                                                "inventory_movements.movement_date",
+                                            )}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.movement_date,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozta</TableCell>
+                                        <TableCell>
+                                            {t("common.created_by")}
+                                        </TableCell>
                                         <TableCell>{data.created_by}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Létrehozva</TableCell>
+                                        <TableCell>
+                                            {t("common.created_at")}
+                                        </TableCell>
                                         <TableCell>
                                             {formatDateLocal(
                                                 data.created_at,
-                                                claims?.loc,
                                                 claims?.tz,
                                             )}
                                         </TableCell>
@@ -169,7 +189,7 @@ export default function View() {
                                     {data.reference_type && (
                                         <TableRow>
                                             <TableCell>
-                                                Hivatkozás típusa
+                                                {t("common.reference_type")}
                                             </TableCell>
                                             <TableCell>
                                                 {data.reference_type}
@@ -179,7 +199,7 @@ export default function View() {
                                     {data.reference_id && (
                                         <TableRow>
                                             <TableCell>
-                                                Hivatkozás azonosító
+                                                {t("common.reference_id")}
                                             </TableCell>
                                             <TableCell>
                                                 {data.reference_id}
@@ -195,7 +215,7 @@ export default function View() {
                                     variant="outline"
                                     onClick={() => navigate(-1)}
                                 >
-                                    Vissza
+                                    {t("common.back")}
                                 </Button>
                             </div>
                         </CardContent>
