@@ -237,3 +237,140 @@ pub async fn close<A: AppStateInterface>(
     let result = map_handler_err(service.close(payload.id).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::fiscal_years::model::tests::test_fiscal_year;
+    use crate::tenant::fiscal_years::repository::MockFiscalYearsRepository;
+    use crate::tenant::fiscal_years::service::{HAS_DRAFTS, OVERLAP};
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    fn app_state() -> MockAppState {
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        app_state
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+            )
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    fn app(repo: MockFiscalYearsRepository) -> Router {
+        let mut state = app_state();
+        let repo = Arc::new(repo);
+        state
+            .expect_fiscal_years_repo()
+            .returning(move |_| Ok(repo.clone()));
+        Router::new().nest(
+            "/api",
+            crate::tenant::fiscal_years::routes::routes(Arc::new(state)),
+        )
+    }
+
+    fn body(start: &str, end: &str) -> serde_json::Value {
+        json!({"name": "2027", "start_date": start, "end_date": end})
+    }
+
+    #[tokio::test]
+    async fn test_create_fiscal_year() {
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let mut repo = MockFiscalYearsRepository::new();
+        repo.expect_overlaps().returning(|_, _, _| Ok(false));
+        let returned = year.clone();
+        repo.expect_insert()
+            .times(1)
+            .returning(move |_, _| Ok(returned.clone()));
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/fiscal_years/create",
+                body("2027-01-01", "2027-12-31"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        assert_eq!(
+            extract_json_response(response).await,
+            json!({"meta": null, "data": year})
+        );
+    }
+
+    #[tokio::test]
+    async fn test_overlapping_fiscal_year() {
+        let mut repo = MockFiscalYearsRepository::new();
+        repo.expect_overlaps().returning(|_, _, _| Ok(true));
+        repo.expect_insert().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/fiscal_years/create",
+                body("2027-06-01", "2028-05-31"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["start_date"],
+            json!(OVERLAP)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_fiscal_year_too_long() {
+        let mut repo = MockFiscalYearsRepository::new();
+        repo.expect_insert().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/fiscal_years/create",
+                body("2027-01-01", "2029-01-01"),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn test_close_with_drafts() {
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let id = year.id;
+        let mut repo = MockFiscalYearsRepository::new();
+        repo.expect_get_by_id().returning(move |_| Ok(year.clone()));
+        repo.expect_has_drafts().returning(|_| Ok(true));
+        repo.expect_close().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/fiscal_years/close",
+                json!({"id": id}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(HAS_DRAFTS)
+        );
+    }
+}

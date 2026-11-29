@@ -239,3 +239,145 @@ pub async fn load_template<A: AppStateInterface>(
     let result = map_handler_err(service.load_template(&payload).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::accounts::model::tests::test_account;
+    use crate::tenant::accounts::repository::MockAccountsRepository;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    fn app_state() -> MockAppState {
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        app_state
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+            )
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    fn app(repo: MockAccountsRepository) -> Router {
+        let mut state = app_state();
+        let repo = Arc::new(repo);
+        state
+            .expect_accounts_repo()
+            .returning(move |_| Ok(repo.clone()));
+        Router::new().nest(
+            "/api",
+            crate::tenant::accounts::routes::routes(Arc::new(state)),
+        )
+    }
+
+    #[tokio::test]
+    async fn test_create_account() {
+        let account = test_account("400000");
+        let mut repo = MockAccountsRepository::new();
+        let returned = account.clone();
+        repo.expect_insert()
+            .withf(|input, _| input.code.as_str().unwrap() == "400000")
+            .times(1)
+            .returning(move |_, _| Ok(returned.clone()));
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/accounts/create",
+                json!({"code": "400000", "name": "Customers"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        assert_eq!(
+            extract_json_response(response).await,
+            json!({"meta": null, "data": account})
+        );
+    }
+
+    #[tokio::test]
+    async fn test_create_invalid_account() {
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_insert().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/accounts/create",
+                json!({"code": "40A", "name": "Customers"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["code"],
+            json!(crate::tenant::accounts::types::account::AccountCode::VALIDATION_ERROR)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_used_account_cannot_be_deleted() {
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_is_used().returning(|_| Ok(true));
+        repo.expect_delete_by_id().never();
+        let response = app(repo)
+            .oneshot(request(
+                "DELETE",
+                &format!("/api/accounts/delete?uuid={}", Uuid::now_v7()),
+                json!(null),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn test_load_template() {
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_insert_missing()
+            .times(1)
+            .returning(|accounts, _| Ok(accounts.len() as u64));
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/accounts/load_template",
+                json!({"template": "be_mar"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(extract_json_response(response).await["data"]["added"].is_number());
+    }
+
+    #[tokio::test]
+    async fn test_unknown_template() {
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_insert_missing().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/accounts/load_template",
+                json!({"template": "xx"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}

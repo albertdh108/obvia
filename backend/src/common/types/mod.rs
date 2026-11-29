@@ -36,7 +36,7 @@ pub(crate) mod quantity;
 pub(crate) mod uuid;
 pub(crate) mod vat_number;
 
-pub(crate) use amount::Amount;
+pub(crate) use amount::{Amount, serialize_money};
 pub(crate) use db_host::DbHost;
 pub(crate) use db_name::DbName;
 pub(crate) use db_password::DbPassword;

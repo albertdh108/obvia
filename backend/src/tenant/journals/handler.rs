@@ -235,3 +235,110 @@ pub async fn create_defaults<A: AppStateInterface>(
     let result = map_handler_err(service.create_defaults().await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::journals::dto::user_input::ACCOUNT_REQUIRED;
+    use crate::tenant::journals::repository::MockJournalsRepository;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    fn app_state() -> MockAppState {
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        app_state
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+            )
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    fn app(repo: MockJournalsRepository) -> Router {
+        let mut state = app_state();
+        let repo = Arc::new(repo);
+        state
+            .expect_journals_repo()
+            .returning(move |_| Ok(repo.clone()));
+        Router::new().nest(
+            "/api",
+            crate::tenant::journals::routes::routes(Arc::new(state)),
+        )
+    }
+
+    #[tokio::test]
+    async fn test_financial_journal_needs_an_account() {
+        let mut repo = MockJournalsRepository::new();
+        repo.expect_insert().never();
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/journals/create",
+                json!({"code": "BNK", "name": "Bank", "journal_type": "financial"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["account_id"],
+            json!(ACCOUNT_REQUIRED)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_create_defaults() {
+        let mut repo = MockJournalsRepository::new();
+        repo.expect_insert_defaults()
+            .withf(|journals, _| journals.len() == 3)
+            .times(1)
+            .returning(|_, _| Ok(3));
+        let response = app(repo)
+            .oneshot(request(
+                "POST",
+                "/api/journals/create_defaults",
+                json!(null),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            extract_json_response(response).await["data"]["added"],
+            json!(3)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_journal_with_entries_cannot_be_deleted() {
+        let mut repo = MockJournalsRepository::new();
+        repo.expect_has_entries().returning(|_| Ok(true));
+        repo.expect_delete_by_id().never();
+        let response = app(repo)
+            .oneshot(request(
+                "DELETE",
+                &format!("/api/journals/delete?uuid={}", Uuid::now_v7()),
+                json!(null),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}

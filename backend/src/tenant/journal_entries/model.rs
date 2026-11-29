@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::types::serialize_money;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 use derive_builder::Builder;
@@ -72,8 +73,10 @@ pub struct JournalEntryResolved {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_credit: BigDecimal,
 }
 
@@ -86,8 +89,10 @@ pub struct JournalEntryLineResolved {
     pub account_name: String,
     pub description: String,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub credit: BigDecimal,
     pub customer_id: Option<Uuid>,
     pub customer_name: Option<String>,

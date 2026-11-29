@@ -153,3 +153,116 @@ pub async fn general_ledger<A: AppStateInterface>(
     .await?
     .into_response())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::accounting_reports::model::TrialBalanceRow;
+    use crate::tenant::accounting_reports::repository::MockAccountingReportsRepository;
+    use crate::tenant::fiscal_years::model::tests::test_fiscal_year;
+    use crate::tenant::fiscal_years::repository::MockFiscalYearsRepository;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use bigdecimal::BigDecimal;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    fn app_state() -> MockAppState {
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        app_state
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+            )
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_trial_balance() {
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let year_id = year.id;
+        let mut years = MockFiscalYearsRepository::new();
+        years
+            .expect_get_by_id()
+            .returning(move |_| Ok(year.clone()));
+        let mut reports = MockAccountingReportsRepository::new();
+        reports
+            .expect_trial_balance()
+            .withf(move |id, date_to| *id == year_id && date_to.is_some())
+            .returning(|_, _| {
+                Ok(vec![TrialBalanceRow {
+                    account_id: Uuid::now_v7(),
+                    account_code: "400000".to_string(),
+                    account_name: "Customers".to_string(),
+                    debit: BigDecimal::from(121),
+                    credit: BigDecimal::from(0),
+                    balance_debit: BigDecimal::from(121),
+                    balance_credit: BigDecimal::from(0),
+                }])
+            });
+        let mut state = app_state();
+        let (years, reports) = (Arc::new(years), Arc::new(reports));
+        state
+            .expect_fiscal_years_repo()
+            .returning(move |_| Ok(years.clone()));
+        state
+            .expect_accounting_reports_repo()
+            .returning(move |_| Ok(reports.clone()));
+        let app = Router::new().nest(
+            "/api",
+            crate::tenant::accounting_reports::routes::routes(Arc::new(state)),
+        );
+        let response = app
+            .oneshot(request(
+                "GET",
+                &format!(
+                    "/api/accounting_reports/trial_balance?fiscal_year_id={year_id}&date_to=2027-06-30"
+                ),
+                json!(null),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        assert_eq!(body["data"]["rows"][0]["debit"], json!("121.00"));
+        assert_eq!(body["data"]["rows"][0]["credit"], json!("0.00"));
+        assert_eq!(body["data"]["total_debit"], json!("121.00"));
+        assert_eq!(body["data"]["date_to"], json!("2027-06-30"));
+    }
+
+    #[tokio::test]
+    async fn test_trial_balance_with_a_bad_date() {
+        let app = Router::new().nest(
+            "/api",
+            crate::tenant::accounting_reports::routes::routes(Arc::new(app_state())),
+        );
+        let response = app
+            .oneshot(request(
+                "GET",
+                &format!(
+                    "/api/accounting_reports/trial_balance?fiscal_year_id={}&date_to=30/06/2027",
+                    Uuid::now_v7()
+                ),
+                json!(null),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}

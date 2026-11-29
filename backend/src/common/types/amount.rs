@@ -71,6 +71,15 @@ impl Display for Amount {
     }
 }
 
+/// Serializes a money amount as a string with two decimals ("121.00").
+pub fn serialize_money<S: serde::Serializer>(
+    value: &BigDecimal,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    // BigDecimal prints zero as "0" whatever its scale, so format explicitly.
+    serializer.serialize_str(&format!("{:.2}", value.with_scale(2)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -81,6 +90,25 @@ mod tests {
             .parse::<ValueObjectOptional<Amount>>()
             .map(|v| v.to_string())
             .map_err(|e| e.to_string())
+    }
+
+    #[test]
+    fn test_money_has_two_decimals() {
+        #[derive(serde::Serialize)]
+        struct Money {
+            #[serde(serialize_with = "serialize_money")]
+            value: BigDecimal,
+        }
+        let json = serde_json::to_string(&Money {
+            value: BigDecimal::from(121),
+        })
+        .unwrap();
+        assert_eq!(json, r#"{"value":"121.00"}"#);
+        let zero = serde_json::to_string(&Money {
+            value: BigDecimal::from(0),
+        })
+        .unwrap();
+        assert_eq!(zero, r#"{"value":"0.00"}"#);
     }
 
     #[test]

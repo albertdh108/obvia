@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::types::serialize_money;
 use bigdecimal::BigDecimal;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
@@ -29,12 +30,16 @@ pub struct TrialBalanceRow {
     pub account_code: String,
     pub account_name: String,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub credit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub balance_debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub balance_credit: BigDecimal,
 }
 
@@ -45,12 +50,16 @@ pub struct TrialBalance {
     pub date_to: Option<NaiveDate>,
     pub rows: Vec<TrialBalanceRow>,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_credit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_balance_debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_balance_credit: BigDecimal,
 }
 
@@ -61,11 +70,14 @@ pub struct GeneralLedgerLine {
     pub entry_date: NaiveDate,
     pub description: String,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub credit: BigDecimal,
     /// Debit minus credit up to and including this line.
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub running_balance: BigDecimal,
 }
 
@@ -78,10 +90,13 @@ pub struct GeneralLedger {
     pub fiscal_year_name: String,
     pub lines: Vec<GeneralLedgerLine>,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_debit: BigDecimal,
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub total_credit: BigDecimal,
     /// Debit minus credit over the year.
     #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
     pub closing_balance: BigDecimal,
 }
