@@ -64,6 +64,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
 import { useTranslation } from "react-i18next";
 import { currencyName } from "@/i18n/names";
+import { preferredCurrency, rememberCurrency } from "@/lib/defaults";
 
 interface EditProps {
     showCard?: boolean;
@@ -100,7 +101,7 @@ export default function Edit({
         included_accessories: [],
         authorized_work: "",
         repair_limit: "",
-        currency_code: "HUF",
+        currency_code: preferredCurrency(),
         terms_version: "",
         received_at: "",
     });
@@ -930,6 +931,7 @@ export default function Edit({
                                     onValueChange={(value) => {
                                         clearError("currency_code");
                                         setFormField("currency_code", value);
+                                        rememberCurrency(value);
                                     }}
                                 >
                                     <SelectTrigger className="w-full">

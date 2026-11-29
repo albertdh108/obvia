@@ -54,6 +54,8 @@ import { toast } from "@/components/ui/toast-lib";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { countryName } from "@/i18n/names";
+import { HUNGARY } from "@/components/modules/address/lib/utils";
+import { rememberCountry } from "@/lib/defaults";
 
 interface AddressProps {
     value: Address | null | undefined;
@@ -106,6 +108,28 @@ export default function Address({
                 [field]: newValue,
             });
         }
+    };
+    // Fields that only Hungarian addresses use; cleared for other countries.
+    const changeCountry = (countryCode: string) => {
+        if (value === null || typeof value === "undefined") {
+            return;
+        }
+        rememberCountry(countryCode);
+        onChange({
+            ...value,
+            country_code: countryCode,
+            ...(countryCode === HUNGARY
+                ? {}
+                : {
+                      type: "full_address",
+                      mailbox: "",
+                      topographic_number: "",
+                      type_of_public_space: "",
+                      building: "",
+                      stairway: "",
+                      floor: "",
+                  }),
+        });
     };
     const setError = useCallback(
         <T extends keyof AddressErrors>(value: string | null, field: T) => {
@@ -174,47 +198,53 @@ export default function Address({
         [countryTitleByCode],
     );
 
+    const international = value?.country_code !== HUNGARY;
+
     return (
         <>
             {value !== null && typeof value !== "undefined" ? (
                 <FieldSet>
                     <FieldLegend>{legend}</FieldLegend>
                     <FieldGroup>
-                        <Field data-invalid={typeof errors?.type === "string"}>
-                            <FieldLabel htmlFor={`${id_prefix}_type`}>
-                                {t("common.type")}
-                            </FieldLabel>
-                            <Select
-                                value={value.type}
-                                onValueChange={(val) => {
-                                    setError(null, "type");
-                                    setField("type", val);
-                                }}
-                                disabled={disabled}
+                        {!international ? (
+                            <Field
+                                data-invalid={typeof errors?.type === "string"}
                             >
-                                <SelectTrigger
-                                    id={`${id_prefix}_type`}
-                                    className={"w-full"}
-                                    aria-invalid={
-                                        typeof errors?.type === "string"
-                                    }
+                                <FieldLabel htmlFor={`${id_prefix}_type`}>
+                                    {t("common.type")}
+                                </FieldLabel>
+                                <Select
+                                    value={value.type}
+                                    onValueChange={(val) => {
+                                        setError(null, "type");
+                                        setField("type", val);
+                                    }}
+                                    disabled={disabled}
                                 >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="full_address">
-                                        {t("address.full_address")}
-                                    </SelectItem>
-                                    <SelectItem value="topographic_number">
-                                        {t("address.land_registry_number")}
-                                    </SelectItem>
-                                    <SelectItem value="mailbox">
-                                        {t("address.po_box")}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <FieldErrorV2 error={errors?.type} />
-                        </Field>
+                                    <SelectTrigger
+                                        id={`${id_prefix}_type`}
+                                        className={"w-full"}
+                                        aria-invalid={
+                                            typeof errors?.type === "string"
+                                        }
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="full_address">
+                                            {t("address.full_address")}
+                                        </SelectItem>
+                                        <SelectItem value="topographic_number">
+                                            {t("address.land_registry_number")}
+                                        </SelectItem>
+                                        <SelectItem value="mailbox">
+                                            {t("address.po_box")}
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FieldErrorV2 error={errors?.type} />
+                            </Field>
+                        ) : null}
 
                         <Field
                             data-invalid={
@@ -236,7 +266,7 @@ export default function Address({
                                     disabled={disabled}
                                     onValueChange={(val) => {
                                         setError(null, "country_code");
-                                        setField("country_code", val ?? "");
+                                        changeCountry(val ?? "");
                                     }}
                                     items={countryCodes}
                                     itemToStringLabel={getCountryTitle}
@@ -410,14 +440,20 @@ export default function Address({
                                     <FieldLabel
                                         htmlFor={`${id_prefix}_name_of_public_space`}
                                     >
-                                        {t("address.street_name")}
+                                        {international
+                                            ? t("address.street")
+                                            : t("address.street_name")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_name_of_public_space`}
                                         type="text"
-                                        placeholder={t(
-                                            "address.example_street",
-                                        )}
+                                        placeholder={
+                                            international
+                                                ? t(
+                                                      "address.example_full_street",
+                                                  )
+                                                : t("address.example_street")
+                                        }
                                         value={value.name_of_public_space ?? ""}
                                         onChange={(e) => {
                                             setError(
@@ -440,44 +476,48 @@ export default function Address({
                                     />
                                 </Field>
 
-                                <Field
-                                    data-invalid={
-                                        typeof errors?.type_of_public_space ===
-                                        "string"
-                                    }
-                                >
-                                    <FieldLabel
-                                        htmlFor={`${id_prefix}_type_of_public_space`}
-                                    >
-                                        {t("address.street_name")}
-                                    </FieldLabel>
-                                    <Input
-                                        id={`${id_prefix}_type_of_public_space`}
-                                        type="text"
-                                        placeholder={t(
-                                            "address.example_street_type",
-                                        )}
-                                        value={value.type_of_public_space ?? ""}
-                                        onChange={(e) => {
-                                            setError(
-                                                null,
-                                                "type_of_public_space",
-                                            );
-                                            setField(
-                                                "type_of_public_space",
-                                                e.target.value,
-                                            );
-                                        }}
-                                        aria-invalid={
+                                {!international ? (
+                                    <Field
+                                        data-invalid={
                                             typeof errors?.type_of_public_space ===
                                             "string"
                                         }
-                                        disabled={disabled}
-                                    />
-                                    <FieldErrorV2
-                                        error={errors?.type_of_public_space}
-                                    />
-                                </Field>
+                                    >
+                                        <FieldLabel
+                                            htmlFor={`${id_prefix}_type_of_public_space`}
+                                        >
+                                            {t("address.street_name")}
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${id_prefix}_type_of_public_space`}
+                                            type="text"
+                                            placeholder={t(
+                                                "address.example_street_type",
+                                            )}
+                                            value={
+                                                value.type_of_public_space ?? ""
+                                            }
+                                            onChange={(e) => {
+                                                setError(
+                                                    null,
+                                                    "type_of_public_space",
+                                                );
+                                                setField(
+                                                    "type_of_public_space",
+                                                    e.target.value,
+                                                );
+                                            }}
+                                            aria-invalid={
+                                                typeof errors?.type_of_public_space ===
+                                                "string"
+                                            }
+                                            disabled={disabled}
+                                        />
+                                        <FieldErrorV2
+                                            error={errors?.type_of_public_space}
+                                        />
+                                    </Field>
+                                ) : null}
 
                                 <Field
                                     data-invalid={
@@ -512,90 +552,108 @@ export default function Address({
                                     />
                                 </Field>
 
-                                <Field
-                                    data-invalid={
-                                        typeof errors?.building === "string"
-                                    }
-                                >
-                                    <FieldLabel
-                                        htmlFor={`${id_prefix}_building`}
-                                    >
-                                        {t("address.building")}
-                                    </FieldLabel>
-                                    <Input
-                                        id={`${id_prefix}_building`}
-                                        type="text"
-                                        placeholder="A"
-                                        value={value.building ?? ""}
-                                        onChange={(e) => {
-                                            setError(null, "building");
-                                            setField(
-                                                "building",
-                                                e.target.value,
-                                            );
-                                        }}
-                                        aria-invalid={
+                                {!international ? (
+                                    <Field
+                                        data-invalid={
                                             typeof errors?.building === "string"
                                         }
-                                        disabled={disabled}
-                                    />
-                                    <FieldErrorV2 error={errors?.building} />
-                                </Field>
-
-                                <Field
-                                    data-invalid={
-                                        typeof errors?.stairway === "string"
-                                    }
-                                >
-                                    <FieldLabel
-                                        htmlFor={`${id_prefix}_stairway`}
                                     >
-                                        {t("address.stairway")}
-                                    </FieldLabel>
-                                    <Input
-                                        id={`${id_prefix}_stairway`}
-                                        type="text"
-                                        placeholder="1"
-                                        value={value.stairway ?? ""}
-                                        onChange={(e) => {
-                                            setError(null, "stairway");
-                                            setField(
-                                                "stairway",
-                                                e.target.value,
-                                            );
-                                        }}
-                                        aria-invalid={
+                                        <FieldLabel
+                                            htmlFor={`${id_prefix}_building`}
+                                        >
+                                            {t("address.building")}
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${id_prefix}_building`}
+                                            type="text"
+                                            placeholder="A"
+                                            value={value.building ?? ""}
+                                            onChange={(e) => {
+                                                setError(null, "building");
+                                                setField(
+                                                    "building",
+                                                    e.target.value,
+                                                );
+                                            }}
+                                            aria-invalid={
+                                                typeof errors?.building ===
+                                                "string"
+                                            }
+                                            disabled={disabled}
+                                        />
+                                        <FieldErrorV2
+                                            error={errors?.building}
+                                        />
+                                    </Field>
+                                ) : null}
+
+                                {!international ? (
+                                    <Field
+                                        data-invalid={
                                             typeof errors?.stairway === "string"
                                         }
-                                        disabled={disabled}
-                                    />
-                                    <FieldErrorV2 error={errors?.stairway} />
-                                </Field>
+                                    >
+                                        <FieldLabel
+                                            htmlFor={`${id_prefix}_stairway`}
+                                        >
+                                            {t("address.stairway")}
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${id_prefix}_stairway`}
+                                            type="text"
+                                            placeholder="1"
+                                            value={value.stairway ?? ""}
+                                            onChange={(e) => {
+                                                setError(null, "stairway");
+                                                setField(
+                                                    "stairway",
+                                                    e.target.value,
+                                                );
+                                            }}
+                                            aria-invalid={
+                                                typeof errors?.stairway ===
+                                                "string"
+                                            }
+                                            disabled={disabled}
+                                        />
+                                        <FieldErrorV2
+                                            error={errors?.stairway}
+                                        />
+                                    </Field>
+                                ) : null}
 
-                                <Field
-                                    data-invalid={
-                                        typeof errors?.floor === "string"
-                                    }
-                                >
-                                    <FieldLabel htmlFor={`${id_prefix}_floor`}>
-                                        {t("address.floor")}
-                                    </FieldLabel>
-                                    <Input
-                                        id={`${id_prefix}_floor`}
-                                        type="text"
-                                        placeholder="2"
-                                        value={value.floor ?? ""}
-                                        onChange={(e) => {
-                                            setError(null, "floor");
-                                            setField("floor", e.target.value);
-                                        }}
-                                        aria-invalid={
+                                {!international ? (
+                                    <Field
+                                        data-invalid={
                                             typeof errors?.floor === "string"
                                         }
-                                        disabled={disabled}
-                                    />
-                                    <FieldErrorV2 error={errors?.floor} />
-                                </Field>
+                                    >
+                                        <FieldLabel
+                                            htmlFor={`${id_prefix}_floor`}
+                                        >
+                                            {t("address.floor")}
+                                        </FieldLabel>
+                                        <Input
+                                            id={`${id_prefix}_floor`}
+                                            type="text"
+                                            placeholder="2"
+                                            value={value.floor ?? ""}
+                                            onChange={(e) => {
+                                                setError(null, "floor");
+                                                setField(
+                                                    "floor",
+                                                    e.target.value,
+                                                );
+                                            }}
+                                            aria-invalid={
+                                                typeof errors?.floor ===
+                                                "string"
+                                            }
+                                            disabled={disabled}
+                                        />
+                                        <FieldErrorV2 error={errors?.floor} />
+                                    </Field>
+                                ) : null}
 
                                 <Field
                                     data-invalid={
@@ -603,7 +661,9 @@ export default function Address({
                                     }
                                 >
                                     <FieldLabel htmlFor={`${id_prefix}_door`}>
-                                        {t("address.door")}
+                                        {international
+                                            ? t("address.box")
+                                            : t("address.door")}
                                     </FieldLabel>
                                     <Input
                                         id={`${id_prefix}_door`}

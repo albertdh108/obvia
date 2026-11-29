@@ -52,6 +52,24 @@ describe("AddressView", () => {
         expect(screen.getByText("N/A")).toBeInTheDocument();
     });
 
+    it("writes an address outside Hungary as street, number, box and place", () => {
+        render(
+            <AddressView
+                value={{
+                    ...baseAddress,
+                    country_code: "BE",
+                    postal_code: "3400",
+                    settlement: "Landen",
+                    name_of_public_space: "Kerkstraat",
+                    house_number: "20",
+                    door: "3",
+                }}
+            />,
+        );
+        expect(
+            screen.getByText("Kerkstraat 20 bus 3, BE-3400 Landen"),
+        ).toBeInTheDocument();
+    });
     it("renders the base address fields", () => {
         render(<AddressView value={baseAddress} />);
         expect(screen.getByText("HU1011 Budapest,")).toBeInTheDocument();

@@ -382,6 +382,10 @@ export const nl: Translation = {
         door_part: "deur {{value}}",
         po_box_part: "Postbus {{value}}",
         land_registry_part: "Perceel: {{value}}",
+        street: "Straat",
+        box: "Bus",
+        example_full_street: "Kerkstraat",
+        box_part: "bus {{value}}",
     },
     customers: {
         title_create: "Klant aanmaken",

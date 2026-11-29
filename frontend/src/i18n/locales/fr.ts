@@ -384,6 +384,10 @@ export const fr: Translation = {
         door_part: "porte {{value}}",
         po_box_part: "BP {{value}}",
         land_registry_part: "Parcelle : {{value}}",
+        street: "Rue",
+        box: "Boîte",
+        example_full_street: "Rue de la Gare",
+        box_part: "boîte {{value}}",
     },
     customers: {
         title_create: "Créer un client",

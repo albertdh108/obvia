@@ -130,11 +130,33 @@ describe("Address", () => {
         });
         expect(setErrors).toHaveBeenCalledWith(null, "postal_code");
         fireEvent.click(screen.getByRole("button", { name: "Select US" }));
+        // Outside Hungary the Hungarian-only fields are cleared.
         expect(onChange).toHaveBeenLastCalledWith({
             ...address,
             country_code: "US",
+            type: "full_address",
+            mailbox: "",
+            topographic_number: "",
+            type_of_public_space: "",
+            building: "",
+            stairway: "",
+            floor: "",
         });
         expect(setErrors).toHaveBeenCalledWith(null, "country_code");
+    });
+
+    it("shows street, number and box for an address outside Hungary", async () => {
+        render(
+            <Address
+                value={{ ...address, country_code: "BE" }}
+                onChange={vi.fn()}
+            />,
+        );
+        await screen.findByRole("button", { name: "Select US" });
+        expect(screen.getByLabelText("Utca")).toBeInTheDocument();
+        expect(screen.getByLabelText("Bus")).toBeInTheDocument();
+        expect(screen.queryByLabelText("Épület")).not.toBeInTheDocument();
+        expect(screen.queryByLabelText("Típus")).not.toBeInTheDocument();
     });
 
     it("shows a retry for an API failure without a parent error setter", async () => {

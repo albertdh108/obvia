@@ -57,6 +57,7 @@ import {
     FieldSet,
 } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
+import { preferredCurrency, rememberCurrency } from "@/lib/defaults";
 
 interface EditProps {
     showCard?: boolean;
@@ -77,7 +78,7 @@ export default function Edit({
     const [form, setForm] = React.useState<InventoryFormState>({
         product_id: "",
         warehouse_id: "",
-        currency_code: "HUF",
+        currency_code: preferredCurrency(),
         status: "active",
     });
     const [currencyList, setCurrencyList] = React.useState<SelectOptionList>(
@@ -480,6 +481,7 @@ export default function Edit({
                                     onValueChange={(val) => {
                                         resetError("currency_code");
                                         setFormField("currency_code", val);
+                                        rememberCurrency(val);
                                     }}
                                 >
                                     <SelectTrigger

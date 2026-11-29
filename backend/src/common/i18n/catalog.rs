@@ -1596,6 +1596,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Total général (HTVA)",
     },
     Entry {
+        hu: "bus {0}",
+        en: "box {0}",
+        nl: "bus {0}",
+        fr: "boîte {0}",
+    },
+    Entry {
         hu: "{0} lépcsőház",
         en: "stairwell {0}",
         nl: "trappenhal {0}",

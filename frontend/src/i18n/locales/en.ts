@@ -382,6 +382,10 @@ export const en: Translation = {
         door_part: "door {{value}}",
         po_box_part: "PO Box {{value}}",
         land_registry_part: "Plot: {{value}}",
+        street: "Street",
+        box: "Box",
+        example_full_street: "High Street",
+        box_part: "box {{value}}",
     },
     customers: {
         title_create: "Create customer",

@@ -52,6 +52,35 @@ pub struct Address {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
+/// Addresses use the Hungarian layout only in Hungary; elsewhere they are
+/// written as "Kerkstraat 20 bus 3, BE-3400 Landen".
+pub const HUNGARY: &str = "HU";
+
+fn international_address(
+    country_code: &str,
+    postal_code: &str,
+    settlement: &str,
+    street: &Option<String>,
+    house_number: &Option<String>,
+    door: &Option<String>,
+) -> String {
+    let mut line = [street.as_deref(), house_number.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ");
+    if let Some(door) = door {
+        line.push(' ');
+        line.push_str(&tr_format("bus {0}", door));
+    }
+    let place = format!("{country_code}-{postal_code} {settlement}");
+    if line.is_empty() {
+        place
+    } else {
+        format!("{line}, {place}")
+    }
+}
+
 impl Display for Address {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let country_code = &self.country_code;
@@ -66,6 +95,21 @@ impl Display for Address {
         let stairway = &self.stairway;
         let floor = &self.floor;
         let door = &self.door;
+
+        if country_code != HUNGARY {
+            return write!(
+                f,
+                "{}",
+                international_address(
+                    country_code,
+                    postal_code,
+                    settlement,
+                    name_of_public_space,
+                    house_number,
+                    door,
+                )
+            );
+        }
 
         let mut address = format!("{country_code}{postal_code} {settlement},");
 
@@ -166,6 +210,21 @@ impl Display for AddressResolved {
         let floor = &self.floor;
         let door = &self.door;
 
+        if country_code != HUNGARY {
+            return write!(
+                f,
+                "{}",
+                international_address(
+                    country_code,
+                    postal_code,
+                    settlement,
+                    name_of_public_space,
+                    house_number,
+                    door,
+                )
+            );
+        }
+
         let mut address = format!("{country} {country_code}{postal_code} {settlement},");
 
         if let Some(mailbox) = mailbox {
@@ -254,6 +313,51 @@ pub mod tests {
 
     use super::*;
     use pretty_assertions::assert_eq;
+
+    fn belgian_address(door: Option<&str>) -> Address {
+        AddressBuilder::default()
+            .id(Uuid::now_v7())
+            .address_type("full_address".to_string())
+            .country_code("BE".to_string())
+            .postal_code("3400".to_string())
+            .settlement("Landen".to_string())
+            .mailbox(None)
+            .topographic_number(None)
+            .name_of_public_space(Some("Kerkstraat".to_string()))
+            .type_of_public_space(None)
+            .house_number(Some("20".to_string()))
+            .building(None)
+            .stairway(None)
+            .floor(None)
+            .door(door.map(str::to_string))
+            .created_by_id(Uuid::now_v7())
+            .created_at(*TEST_TIME)
+            .updated_at(*TEST_TIME)
+            .deleted_at(None)
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn test_international_address_display() {
+        assert_eq!(
+            "Kerkstraat 20 bus 3, BE-3400 Landen",
+            belgian_address(Some("3")).to_string()
+        );
+        assert_eq!(
+            "Kerkstraat 20, BE-3400 Landen",
+            belgian_address(None).to_string()
+        );
+    }
+
+    #[tokio::test]
+    async fn test_international_address_display_follows_the_language() {
+        let text = crate::common::i18n::scope(crate::common::i18n::Lang::Fr, async {
+            belgian_address(Some("3")).to_string()
+        })
+        .await;
+        assert_eq!("Kerkstraat 20 boîte 3, BE-3400 Landen", text);
+    }
 
     #[test]
     fn test_full_address_display() {

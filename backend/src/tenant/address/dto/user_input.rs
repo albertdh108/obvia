@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::tenant::address::model::HUNGARY;
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 
@@ -260,8 +261,10 @@ impl TryFrom<AddressUserInputHelper> for AddressUserInput {
             {
                 error.name_of_public_space = Some(error_msg.clone());
             }
+            // Only Hungarian addresses split the street into a name and a type.
             if let Ok(type_of_public_space) = &type_of_public_space
                 && !type_of_public_space.is_present()
+                && value.country_code.trim() == HUNGARY
             {
                 error.type_of_public_space = Some(error_msg.clone());
             }
@@ -672,6 +675,29 @@ pub mod tests {
             expected_address_user_input_error,
             address_user_input.unwrap_err()
         );
+    }
+
+    #[test]
+    fn test_type_of_public_space_not_required_outside_hungary() {
+        let address_user_input_helper = AddressUserInputHelperBuilder::default()
+            .id(None)
+            .address_type("full_address".to_string())
+            .country_code("BE".to_string())
+            .postal_code("3400".to_string())
+            .settlement("Landen".to_string())
+            .mailbox("".to_string())
+            .topographic_number("".to_string())
+            .name_of_public_space("Kerkstraat".to_string())
+            .type_of_public_space("".to_string())
+            .house_number("20".to_string())
+            .building("".to_string())
+            .stairway("".to_string())
+            .floor("".to_string())
+            .door("3".to_string())
+            .build()
+            .unwrap();
+
+        assert!(AddressUserInput::try_from(address_user_input_helper).is_ok());
     }
 
     #[test]

@@ -385,6 +385,10 @@ export const hu = {
         door_part: "{{value}} ajtó",
         po_box_part: "PF. {{value}}",
         land_registry_part: "HRSZ.: {{value}}",
+        street: "Utca",
+        box: "Bus",
+        example_full_street: "Kerkstraat",
+        box_part: "bus {{value}}",
     },
     customers: {
         title_create: "Vevő létrehozás",

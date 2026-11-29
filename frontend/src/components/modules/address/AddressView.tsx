@@ -19,6 +19,7 @@
 
 import { type Address } from "@/components/modules/address/lib/interface";
 import { useTranslation } from "react-i18next";
+import { HUNGARY } from "@/components/modules/address/lib/utils";
 
 interface AddressViewProps {
     value: Address | null | undefined;
@@ -28,6 +29,21 @@ export default function AddressView({ value }: AddressViewProps) {
     const { t } = useTranslation();
     const displayAddress = (): string => {
         let address = "";
+        if (
+            value !== null &&
+            typeof value !== "undefined" &&
+            value.country_code !== HUNGARY
+        ) {
+            // e.g. "Kerkstraat 20 bus 3, BE-3400 Landen"
+            const line = [value.name_of_public_space, value.house_number]
+                .filter((part) => part)
+                .join(" ");
+            const box = value.door
+                ? ` ${t("address.box_part", { value: value.door })}`
+                : "";
+            const place = `${value.country_code}-${value.postal_code} ${value.settlement}`;
+            return line ? `${line}${box}, ${place}` : place;
+        }
         if (value !== null && typeof value !== "undefined") {
             address += `${value.country_code}${value.postal_code} ${value.settlement},`;
 

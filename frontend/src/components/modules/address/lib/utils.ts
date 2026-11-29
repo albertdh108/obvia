@@ -18,6 +18,7 @@
  */
 
 import type { Address } from "@/components/modules/address/lib/interface";
+import { preferredCountry } from "@/lib/defaults";
 
 export function normalizeAddress(address: Address | null): Address | null {
     if (address === null) return null;
@@ -36,10 +37,13 @@ export function normalizeAddress(address: Address | null): Address | null {
     };
 }
 
+/** Addresses use the Hungarian layout only in Hungary. */
+export const HUNGARY = "HU";
+
 export const defaultAddress = () => ({
     id: "",
     type: "full_address",
-    country_code: "HU",
+    country_code: preferredCountry(),
     postal_code: "",
     settlement: "",
     mailbox: "",

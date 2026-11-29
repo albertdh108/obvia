@@ -62,6 +62,7 @@ import {
 } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
 import { countryName } from "@/i18n/names";
+import { preferredCountry, rememberCountry } from "@/lib/defaults";
 
 interface EditProps {
     showCard?: boolean;
@@ -82,7 +83,7 @@ export default function Edit({
     const [form, setForm] = React.useState<TaxFormState>({
         rate: "",
         description: "",
-        country_code: "HU",
+        country_code: preferredCountry(),
         tax_category: "",
         is_rate_applicable: "",
         legal_text: "",
@@ -369,6 +370,7 @@ export default function Edit({
                                     onValueChange={(val) => {
                                         resetError("country_code");
                                         setFormField("country_code", val ?? "");
+                                        rememberCountry(val ?? "");
                                     }}
                                     items={countryCodes}
                                     itemToStringLabel={getCountryTitle}
