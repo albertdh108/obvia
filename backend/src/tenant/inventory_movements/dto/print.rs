@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::common::utils::thousand_separated_number_bigdecimal;
 use crate::tenant::{
     inventory::dto::print::InventoryResolvedPrint,
@@ -54,7 +55,7 @@ impl InventoryMovementsResolvedPrint {
         inventory_resolved_print: InventoryResolvedPrint,
         tz: Tz,
     ) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
 
         let quantity = format!(
             "{} {}",
@@ -105,19 +106,17 @@ impl InventoryMovementsResolvedPrint {
         }
     }
     fn map_movement_type(movement_type: &str) -> String {
-        match movement_type {
+        tr(match movement_type {
             "in" => "Bevétel",
             "out" => "Kiadás",
             _ => "Ismeretlen művelet",
-        }
-        .to_string()
+        })
     }
     fn map_reference_type(reference_type: &str) -> String {
-        match reference_type {
+        tr(match reference_type {
             "worksheets" => "Munkalap",
             _ => "Ismeretlen referencia típus",
-        }
-        .to_string()
+        })
     }
 }
 

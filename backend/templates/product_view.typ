@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Termék*],
+    align(left)[*#tr("Termék")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,23 +48,23 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Termék adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Termék adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(product, "id")),
-    ..row("Név", field(product, "name")),
-    ..row("Leírás", field(product, "description")),
-    ..row("Mértékegység", field(product, "unit_of_measure")),
-    ..row("Státusz", field(product, "status")),
-    ..row("Létrehozta", field(product, "created_by")),
-    ..row("Létrehozva", field(product, "created_at")),
-    ..row("Frissítve", field(product, "updated_at")),
+    ..row(tr("Azonosító"), field(product, "id")),
+    ..row(tr("Név"), field(product, "name")),
+    ..row(tr("Leírás"), field(product, "description")),
+    ..row(tr("Mértékegység"), field(product, "unit_of_measure")),
+    ..row(tr("Státusz"), field(product, "status")),
+    ..row(tr("Létrehozta"), field(product, "created_by")),
+    ..row(tr("Létrehozva"), field(product, "created_at")),
+    ..row(tr("Frissítve"), field(product, "updated_at")),
   )
 
   #pagebreak(weak: true)

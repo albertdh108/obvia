@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Készletfoglalás*],
+    align(left)[*#tr("Készletfoglalás")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -44,25 +47,25 @@
 #v(0.5cm)
 
 #align(center)[
-  #text(size: 16pt, weight: "bold")[Készletfoglalás adatai]
+  #text(size: 16pt, weight: "bold")[#tr("Készletfoglalás adatai")]
 ]
 
 #v(0.5cm)
 
 #table(
   columns: (1fr, 2fr),
-  table.header([*Mező*], [*Érték*]),
+  table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-  ..row("Azonosító", field(inventory_reservation, "id")),
-  ..row("Raktárkészlet", field(inventory_reservation, "inventory_id")),
-  ..row("Mennyiség", field(inventory_reservation, "quantity")),
-  ..row("Hivatkozás típusa", field(inventory_reservation, "reference_type")),
-  ..row("Hivatkozás azonosító", field(inventory_reservation, "reference_id")),
-  ..row("Lefoglalva eddig", field(inventory_reservation, "reserved_until")),
-  ..row("Státusz", field(inventory_reservation, "status")),
-  ..row("Létrehozta", field(inventory_reservation, "created_by")),
-  ..row("Létrehozva", field(inventory_reservation, "created_at")),
-  ..row("Módosítva", field(inventory_reservation, "updated_at")),
+  ..row(tr("Azonosító"), field(inventory_reservation, "id")),
+  ..row(tr("Raktárkészlet"), field(inventory_reservation, "inventory_id")),
+  ..row(tr("Mennyiség"), field(inventory_reservation, "quantity")),
+  ..row(tr("Hivatkozás típusa"), field(inventory_reservation, "reference_type")),
+  ..row(tr("Hivatkozás azonosító"), field(inventory_reservation, "reference_id")),
+  ..row(tr("Lefoglalva eddig"), field(inventory_reservation, "reserved_until")),
+  ..row(tr("Státusz"), field(inventory_reservation, "status")),
+  ..row(tr("Létrehozta"), field(inventory_reservation, "created_by")),
+  ..row(tr("Létrehozva"), field(inventory_reservation, "created_at")),
+  ..row(tr("Módosítva"), field(inventory_reservation, "updated_at")),
 )
 
 #pagebreak(weak: true)

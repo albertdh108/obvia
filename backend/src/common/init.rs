@@ -110,6 +110,7 @@ pub async fn init_default_app(
             .merge(crate::tenant::taxes::routes::routes(app_state.clone()))
             .merge(crate::tenant::warehouses::routes::routes(app_state.clone()))
             .merge(crate::tenant::worksheets::routes::routes(app_state.clone()))
+            .layer(axum::middleware::from_fn(crate::common::i18n::middleware))
             .layer(TraceLayer::new_for_http()),
     ))
 }

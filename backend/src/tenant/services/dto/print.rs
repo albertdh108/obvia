@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::tenant::services::model::ServiceResolved;
 use bigdecimal::BigDecimal;
 use chrono_tz::Tz;
@@ -48,7 +49,7 @@ pub struct ServicesResolvedPrint {
 
 impl ServicesResolvedPrint {
     pub fn new(service_resolved: ServiceResolved, tz: Tz) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: service_resolved.id,
             name: service_resolved.name,
@@ -78,12 +79,11 @@ impl ServicesResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "inactive" => "Inaktív",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
 }
 

@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::tenant::address::model::test_address_resolved_builder;
 use crate::tenant::customers::model::CustomerFull;
 use chrono_tz::Tz;
@@ -47,7 +48,7 @@ pub struct CustomerFullPrint {
 
 impl CustomerFullPrint {
     pub fn new(customer_full: CustomerFull, tz: Tz) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: customer_full.id,
             name: customer_full.name,
@@ -76,22 +77,20 @@ impl CustomerFullPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "lead" => "Érdeklődő",
             "prospect" => "Lehetséges vevő",
             "inactive" => "Inaktív",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
     fn map_customer_type(customer_type: &str) -> String {
-        match customer_type {
+        tr(match customer_type {
             "natural" => "Természetes személy",
             "legal" => "Jogi személy",
             _ => "Ismeretlen típus",
-        }
-        .to_string()
+        })
     }
 
     pub fn id(&self) -> Uuid {

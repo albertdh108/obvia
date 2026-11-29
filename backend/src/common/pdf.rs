@@ -20,6 +20,7 @@
 #![allow(dead_code)]
 use std::{fmt::Display, fs, path::Path, process::Command};
 
+use crate::common::i18n;
 #[cfg(test)]
 use mockall::automock;
 use serde::Serialize;
@@ -96,6 +97,13 @@ impl PdfGenerator {
             format!(
                 "payload={}",
                 serde_json::to_string(&payload)
+                    .map_err(|e| PdfGenError::PayloadJson(e.to_string()))?
+            ),
+            // Texts of the template in the language of the request.
+            "--input".to_owned(),
+            format!(
+                "labels={}",
+                serde_json::to_string(&i18n::labels())
                     .map_err(|e| PdfGenError::PayloadJson(e.to_string()))?
             ),
         ];

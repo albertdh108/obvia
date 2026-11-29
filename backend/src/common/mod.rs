@@ -69,6 +69,7 @@ pub mod dto;
 pub mod error;
 pub mod extractors;
 pub mod handler;
+pub mod i18n;
 pub mod init;
 pub mod macros;
 pub mod model;

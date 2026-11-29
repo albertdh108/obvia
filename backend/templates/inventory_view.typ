@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Raktárkészlet*],
+    align(left)[*#tr("Raktárkészlet")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -46,28 +49,28 @@
 #v(0.5cm)
 
 #align(center)[
-  #text(size: 16pt, weight: "bold")[Raktárkészlet adatai]
+  #text(size: 16pt, weight: "bold")[#tr("Raktárkészlet adatai")]
 ]
 
 #v(0.5cm)
 
 #table(
   columns: (1fr, 2fr),
-  table.header([*Mező*], [*Érték*]),
+  table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-  ..row("Azonosító", field(inventory, "id")),
-  ..row("Termék", field(product, "name")),
-  ..row("Raktár", field(warehouse, "name")),
-  ..row("Készlet (raktáron)", field(inventory, "quantity_on_hand")),
-  ..row("Foglalt", field(inventory, "quantity_reserved")),
-  ..row("Rendelkezésre álló", field(inventory, "quantity_available")),
-  ..row("Minimum készlet", field(inventory, "minimum_stock")),
-  ..row("Maximum készlet", field(inventory, "maximum_stock")),
-  ..row("Státusz", field(inventory, "status")),
-  ..row("Pénznem", field(inventory, "currency")),
-  ..row("Létrehozta", field(inventory, "created_by")),
-  ..row("Létrehozva", field(inventory, "created_at")),
-  ..row("Frissítve", field(inventory, "updated_at")),
+  ..row(tr("Azonosító"), field(inventory, "id")),
+  ..row(tr("Termék"), field(product, "name")),
+  ..row(tr("Raktár"), field(warehouse, "name")),
+  ..row(tr("Készlet (raktáron)"), field(inventory, "quantity_on_hand")),
+  ..row(tr("Foglalt"), field(inventory, "quantity_reserved")),
+  ..row(tr("Rendelkezésre álló"), field(inventory, "quantity_available")),
+  ..row(tr("Minimum készlet"), field(inventory, "minimum_stock")),
+  ..row(tr("Maximum készlet"), field(inventory, "maximum_stock")),
+  ..row(tr("Státusz"), field(inventory, "status")),
+  ..row(tr("Pénznem"), field(inventory, "currency")),
+  ..row(tr("Létrehozta"), field(inventory, "created_by")),
+  ..row(tr("Létrehozva"), field(inventory, "created_at")),
+  ..row(tr("Frissítve"), field(inventory, "updated_at")),
 )
 
 #pagebreak(weak: true)

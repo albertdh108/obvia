@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::tenant::warehouses::model::WarehouseResolved;
 use chrono_tz::Tz;
 use derive_builder::Builder;
@@ -42,7 +43,7 @@ pub struct WarehouseResolvedPrint {
 
 impl WarehouseResolvedPrint {
     pub fn new(warehouse_resolved: WarehouseResolved, tz: Tz) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: warehouse_resolved.id,
             name: warehouse_resolved.name,
@@ -67,14 +68,13 @@ impl WarehouseResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "inactive" => "Inaktív",
             "maintenance" => "Karbantartás alatt",
             "closed" => "Véglegesen bezárt",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
 }
 

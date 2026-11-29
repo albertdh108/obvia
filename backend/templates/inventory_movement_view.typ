@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Készletmozgás*],
+    align(left)[*#tr("Készletmozgás")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,27 +48,27 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Készletmozgás adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Készletmozgás adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(inventory_movement, "id")),
-    ..row("Raktárkészlet", field(inventory, "id")),
-    ..row("Típus", field(inventory_movement, "movement_type")),
-    ..row("Mennyiség", field(inventory_movement, "quantity")),
-    ..row("Egységár", field(inventory_movement, "unit_price")),
-    ..row("Összeg", field(inventory_movement, "total_price")),
-    ..row("Adó", field(inventory_movement, "tax")),
-    ..row("Mozgás dátuma", field(inventory_movement, "movement_date")),
-    ..row("Létrehozta", field(inventory_movement, "created_by")),
-    ..row("Létrehozva", field(inventory_movement, "created_at")),
-    ..row("Hivatkozás típusa", field(inventory_movement, "reference_type")),
-    ..row("Hivatkozás azonosító", field(inventory_movement, "reference_id")),
+    ..row(tr("Azonosító"), field(inventory_movement, "id")),
+    ..row(tr("Raktárkészlet"), field(inventory, "id")),
+    ..row(tr("Típus"), field(inventory_movement, "movement_type")),
+    ..row(tr("Mennyiség"), field(inventory_movement, "quantity")),
+    ..row(tr("Egységár"), field(inventory_movement, "unit_price")),
+    ..row(tr("Összeg"), field(inventory_movement, "total_price")),
+    ..row(tr("Adó"), field(inventory_movement, "tax")),
+    ..row(tr("Mozgás dátuma"), field(inventory_movement, "movement_date")),
+    ..row(tr("Létrehozta"), field(inventory_movement, "created_by")),
+    ..row(tr("Létrehozva"), field(inventory_movement, "created_at")),
+    ..row(tr("Hivatkozás típusa"), field(inventory_movement, "reference_type")),
+    ..row(tr("Hivatkozás azonosító"), field(inventory_movement, "reference_id")),
   )
 
   #pagebreak(weak: true)

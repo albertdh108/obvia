@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n;
 use crate::common::utils::thousand_separated_number_bigdecimal;
 use crate::tenant::customers::dto::print::CustomerFullPrint;
 use crate::tenant::customers::dto::print::test_customer_full_print_builder;
@@ -59,7 +60,7 @@ impl Print {
         owner_profile_full_print: OwnerProfileFullPrint,
         tz: Tz,
     ) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         // NOTE: on user_input validation if repair_limit is set currency_code should be required.
         let repair_limit = if let Some(repair_limit) = &handover_and_acceptance_full.repair_limit
             && let Some(currency_code) = &handover_and_acceptance_full.currency_code

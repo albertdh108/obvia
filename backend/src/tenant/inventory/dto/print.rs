@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use bigdecimal::BigDecimal;
 use chrono_tz::Tz;
 use derive_builder::Builder;
@@ -58,7 +59,7 @@ impl InventoryResolvedPrint {
         warehouse_resolved_print: WarehouseResolvedPrint,
         tz: Tz,
     ) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: inventory_resolved.id,
             product: product_resolved_print,
@@ -89,13 +90,12 @@ impl InventoryResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "discontinued" => "Kivezetett",
             "inactive" => "Inaktív",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
 }
 

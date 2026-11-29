@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::common::utils::thousand_separated_number_bigdecimal;
 use crate::tenant::{services::dto::print::ServicesResolvedPrint, tasks::model::TaskResolved};
 use chrono_tz::Tz;
@@ -61,7 +62,7 @@ impl TaskResolvedPrint {
             (Some(quantity), Some(price)) => Some(quantity * price),
         };
         let currency_code = task_resolved.currency_code;
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
 
         let quantity = task_resolved.quantity.map(|v| {
             format!(
@@ -117,7 +118,7 @@ impl TaskResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "in_progress" => "Folyamatban",
             "waiting_for_check" => "Bevizsgálásra vár",
             "waiting_for_supply" => "Beszerzésre vár",
@@ -125,17 +126,15 @@ impl TaskResolvedPrint {
             "ready_for_customer_pickup" => "Átvehető",
             "closed" => "Lezárt",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
     fn map_priority(priority: &str) -> String {
-        match priority {
+        tr(match priority {
             "low" => "Alacsony",
             "normal" => "Normál",
             "high" => "Magas",
             _ => "",
-        }
-        .to_string()
+        })
     }
 }
 

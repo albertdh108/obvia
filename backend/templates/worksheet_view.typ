@@ -17,6 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 // Extract data from json
 #let worksheet = json(bytes(sys.inputs.at("payload", default: "{}")))
 #let customer = worksheet.customer
@@ -49,10 +52,10 @@
            } else {
              owner_profile.name + " <" + owner_profile.email + ">"
            },
-          "Beállítások / Saját adatok / Név"
+          tr("Beállítások / Saját adatok / Név")
         )
       ]],
-      align(right)[#text(10pt)[Munkalap]],
+      align(right)[#text(10pt)[#tr("Munkalap")]],
     )
     #line(length: 100%)
   ],
@@ -61,10 +64,10 @@
     #grid(
       columns: (1fr, auto),
       align(left)[#text(9pt, fill: rgb("000000"))[
-        #display-value(owner_profile.website, "Beállítások / Saját adatok / Weboldal")]
+        #display-value(owner_profile.website, tr("Beállítások / Saját adatok / Weboldal"))]
       ],
       align(right)[#text(9pt, fill: rgb("000000"))[
-        #display-value(owner_profile.billing_address, "Beállítások / Saját adatok / Számlázási cím")]
+        #display-value(owner_profile.billing_address, tr("Beállítások / Saját adatok / Számlázási cím"))]
       ]
     )
   ],
@@ -102,7 +105,7 @@
 
 // Document title
 #align(center)[
-  #text(size: 18pt, weight: "bold")[Munkalap]
+  #text(size: 18pt, weight: "bold")[#tr("Munkalap")]
 ]
 
 #v(0.2cm)
@@ -110,58 +113,58 @@
 // Subtitle
 #align(center)[
   #text(10pt, fill: rgb("000000"))[
-    Nyilvántartási és ügyfélkapcsolati adatlap
+    #tr("Nyilvántartási és ügyfélkapcsolati adatlap")
   ]
 ]
 
 #v(0.6cm)
 
 // Worksheet details section
-#section("Munkalap adatai")
+#section(tr("Munkalap adatai"))
 
-#row("Munkalap azonosító", worksheet.display_id)
-#row("Leírás", worksheet.description)
-#row("Ügyfél", customer.name)
-#row("Állapot", worksheet.status)
+#row(tr("Munkalap azonosító"), worksheet.display_id)
+#row(tr("Leírás"), worksheet.description)
+#row(tr("Ügyfél"), customer.name)
+#row(tr("Állapot"), worksheet.status)
 
 #v(0.25cm)
 
 // Cost summary rows
-#row("Nettó anyagköltség", worksheet.net_material_cost)
-#row("Bruttó anyagköltség", worksheet.gross_material_cost)
-#row("Nettó munkadíj", worksheet.net_work_cost)
-#row("Bruttó munkadíj", worksheet.gross_work_cost)
+#row(tr("Nettó anyagköltség"), worksheet.net_material_cost)
+#row(tr("Bruttó anyagköltség"), worksheet.gross_material_cost)
+#row(tr("Nettó munkadíj"), worksheet.net_work_cost)
+#row(tr("Bruttó munkadíj"), worksheet.gross_work_cost)
 
 #v(0.25cm)
 
 // Customer details section
-#section("Ügyfél adatai")
+#section(tr("Ügyfél adatai"))
 
-#row("Ügyfél azonosító", customer.id)
-#row("Ügyfél neve", customer.name)
-#row("Kapcsolattartó neve", customer.contact_name)
-#row("E-mail cím", customer.email)
-#row("Telefonszám", customer.phone_number)
-#row("Ügyféltípus", customer.customer_type)
-#row("Állapot", customer.status)
-#row("Számlázás cím", customer.billing_address)
-#row("Levelezési cím", customer.mailing_address)
+#row(tr("Ügyfél azonosító"), customer.id)
+#row(tr("Ügyfél neve"), customer.name)
+#row(tr("Kapcsolattartó neve"), customer.contact_name)
+#row(tr("E-mail cím"), customer.email)
+#row(tr("Telefonszám"), customer.phone_number)
+#row(tr("Ügyféltípus"), customer.customer_type)
+#row(tr("Állapot"), customer.status)
+#row(tr("Számlázás cím"), customer.billing_address)
+#row(tr("Levelezési cím"), customer.mailing_address)
 
 #pagebreak()
 
 #if tasks != none and tasks.len() > 0 [
   // Performed services section
-  #section("Elvégzett szolgáltatások")
+  #section(tr("Elvégzett szolgáltatások"))
 
   // Render tasks
   #table(
     columns: (0.8cm, 5cm, 3.5cm, 3.5cm, 3.5cm),
     table.header(
       [*\#*],
-      [*Szolgáltatás megnevezése*],
-      [*Mennyiség*],
-      [*Egységár*],
-      [*Összesen*],
+      [*#tr("Szolgáltatás megnevezése")*],
+      [*#tr("Mennyiség")*],
+      [*#tr("Egységár")*],
+      [*#tr("Összesen")*],
     ),
 
     ..for (i, task) in tasks.enumerate() {
@@ -181,17 +184,17 @@
 
 #if materials != none and materials.len() > 0 [
   // Performed services section
-  #section("Felhasznált anyagok")
+  #section(tr("Felhasznált anyagok"))
 
   // Render materials
   #table(
     columns: (0.8cm, 5cm, 3.5cm, 3.5cm, 3.5cm),
     table.header(
       [*\#*],
-      [*Anyag megnevezése*],
-      [*Mennyiség*],
-      [*Egységár*],
-      [*Összesen*],
+      [*#tr("Anyag megnevezése")*],
+      [*#tr("Mennyiség")*],
+      [*#tr("Egységár")*],
+      [*#tr("Összesen")*],
     ),
 
     ..for (i, material) in materials.enumerate() {
@@ -216,23 +219,23 @@
 #align(right)[
   #table(
     columns: (8cm, 3.5cm),
-    [*Szolgáltatások összesen (nettó)*], [#display-value(worksheet.net_work_cost, "-")],
-    [*Anyagköltség (nettó)*], [#display-value(worksheet.net_material_cost, "-")],
-    [*Végösszeg (nettó)*], [#display-value(worksheet.net_total, "-")],
+    [*#tr("Szolgáltatások összesen (nettó)")*], [#display-value(worksheet.net_work_cost, "-")],
+    [*#tr("Anyagköltség (nettó)")*], [#display-value(worksheet.net_material_cost, "-")],
+    [*#tr("Végösszeg (nettó)")*], [#display-value(worksheet.net_total, "-")],
   )
 ]
 
 #align(right)[
   #table(
     columns: (8cm, 3.5cm),
-    [*Anyagköltség (bruttó)*], [#display-value(worksheet.gross_material_cost, "-")],
-    [*Szolgáltatások összesen (bruttó)*], [#display-value(worksheet.gross_work_cost, "-")],
-    [*Végösszeg (bruttó)*], [#display-value(worksheet.gross_total, "-")],
+    [*#tr("Anyagköltség (bruttó)")*], [#display-value(worksheet.gross_material_cost, "-")],
+    [*#tr("Szolgáltatások összesen (bruttó)")*], [#display-value(worksheet.gross_work_cost, "-")],
+    [*#tr("Végösszeg (bruttó)")*], [#display-value(worksheet.gross_total, "-")],
   )
 ]
 
 // Notes section
-#section("Megjegyzés")
+#section(tr("Megjegyzés"))
 
 // Placeholder note box with example text
 #block(
@@ -254,12 +257,12 @@
   [
     #v(1.2cm)
     #line(length: 100%)
-    #align(center)[#text(9pt)[Ügyfél aláírása]]
+    #align(center)[#text(9pt)[#tr("Ügyfél aláírása")]]
   ],
   [
     #v(1.2cm)
     #line(length: 100%)
-    #align(center)[#text(9pt)[Szerviz aláírása]]
+    #align(center)[#text(9pt)[#tr("Szerviz aláírása")]]
   ],
 )
 

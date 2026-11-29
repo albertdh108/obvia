@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Vevő*],
+    align(left)[*#tr("Vevő")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,25 +48,25 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Vevő adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Vevő adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(customer, "id")),
-    ..row("Név", field(customer, "name")),
-    ..row("Típus", field(customer, "customer_type")),
-    ..row("Kapcsolattartó neve", field(customer, "contact_name")),
-    ..row("E-mail cím", field(customer, "email")),
-    ..row("Telefonszám", field(customer, "phone_number")),
-    ..row("Státusz", field(customer, "status")),
-    ..row("Létrehozta", field(customer, "created_by")),
-    ..row("Létrehozva", field(customer, "created_at")),
-    ..row("Frissítve", field(customer, "updated_at")),
+    ..row(tr("Azonosító"), field(customer, "id")),
+    ..row(tr("Név"), field(customer, "name")),
+    ..row(tr("Típus"), field(customer, "customer_type")),
+    ..row(tr("Kapcsolattartó neve"), field(customer, "contact_name")),
+    ..row(tr("E-mail cím"), field(customer, "email")),
+    ..row(tr("Telefonszám"), field(customer, "phone_number")),
+    ..row(tr("Státusz"), field(customer, "status")),
+    ..row(tr("Létrehozta"), field(customer, "created_by")),
+    ..row(tr("Létrehozva"), field(customer, "created_at")),
+    ..row(tr("Frissítve"), field(customer, "updated_at")),
   )
 
   #pagebreak(weak: true)

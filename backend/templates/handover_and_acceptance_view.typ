@@ -17,6 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 // Extract data from JSON
 #let handover = json(bytes(sys.inputs.at("payload", default: "{}")))
 #let customer = handover.customer
@@ -45,10 +48,10 @@
           } else {
             owner_profile.name + " <" + owner_profile.email + ">"
           },
-          fallback: "Beállítások / Saját adatok / Név",
+          fallback: tr("Beállítások / Saját adatok / Név"),
         )
       ]],
-      align(right)[#text(10pt)[Átadás-átvételi adatlap]],
+      align(right)[#text(10pt)[#tr("Átadás-átvételi adatlap")]],
     )
     #line(length: 100%)
   ],
@@ -59,13 +62,13 @@
       align(left)[#text(9pt, fill: rgb("000000"))[
         #display-value(
           owner_profile.website,
-          fallback: "Beállítások / Saját adatok / Weboldal",
+          fallback: tr("Beállítások / Saját adatok / Weboldal"),
         )
       ]],
       align(right)[#text(9pt, fill: rgb("000000"))[
         #display-value(
           owner_profile.billing_address,
-          fallback: "Beállítások / Saját adatok / Számlázási cím",
+          fallback: tr("Beállítások / Saját adatok / Számlázási cím"),
         )
       ]],
     )
@@ -95,44 +98,44 @@
 ]
 
 #align(center)[
-  #text(size: 18pt, weight: "bold")[Átadás-átvételi adatlap]
+  #text(size: 18pt, weight: "bold")[#tr("Átadás-átvételi adatlap")]
 ]
 
 #v(0.2cm)
 
 #align(center)[
-  #text(10pt)[Átvételi és ügyfélkapcsolati adatok]
+  #text(10pt)[#tr("Átvételi és ügyfélkapcsolati adatok")]
 ]
 
 #v(0.6cm)
 
-#section("Átvétel adatai")
+#section(tr("Átvétel adatai"))
 
-#row("Azonosító", handover.display_id)
-#row("Átvétel időpontja", handover.received_at)
-#row("Átvevő", handover.accepted_by)
+#row(tr("Azonosító"), handover.display_id)
+#row(tr("Átvétel időpontja"), handover.received_at)
+#row(tr("Átvevő"), handover.accepted_by)
 
-#section("Ügyfél adatai")
+#section(tr("Ügyfél adatai"))
 
-#row("Ügyfél azonosító", customer.id)
-#row("Ügyfél neve", customer.name)
-#row("Kapcsolattartó neve", customer.contact_name)
-#row("E-mail cím", customer.email)
-#row("Telefonszám", customer.phone_number)
-#row("Ügyféltípus", customer.customer_type)
-#row("Számlázási cím", customer.billing_address)
-#row("Levelezési cím", customer.mailing_address)
+#row(tr("Ügyfél azonosító"), customer.id)
+#row(tr("Ügyfél neve"), customer.name)
+#row(tr("Kapcsolattartó neve"), customer.contact_name)
+#row(tr("E-mail cím"), customer.email)
+#row(tr("Telefonszám"), customer.phone_number)
+#row(tr("Ügyféltípus"), customer.customer_type)
+#row(tr("Számlázási cím"), customer.billing_address)
+#row(tr("Levelezési cím"), customer.mailing_address)
 
-#section("Átvett eszköz adatai")
+#section(tr("Átvett eszköz adatai"))
 
-#row("Gyártó", handover.item_make)
-#row("Modell", handover.item_model)
-#row("Azonosító típusa", handover.item_identifier_type)
-#row("Azonosító", handover.item_identifier_value)
-#row("Bejelentett hiba", handover.reported_issue)
-#row("Állapot átvételkor", handover.condition_at_receipt)
+#row(tr("Gyártó"), handover.item_make)
+#row(tr("Modell"), handover.item_model)
+#row(tr("Azonosító típusa"), handover.item_identifier_type)
+#row(tr("Azonosító"), handover.item_identifier_value)
+#row(tr("Bejelentett hiba"), handover.reported_issue)
+#row(tr("Állapot átvételkor"), handover.condition_at_receipt)
 #row(
-  "Átadott tartozékok",
+  tr("Átadott tartozékok"),
   if handover.included_accessories == none or handover.included_accessories.len() == 0 {
     none
   } else {
@@ -140,15 +143,15 @@
   },
 )
 
-#section("Engedélyezett munkák")
+#section(tr("Engedélyezett munkák"))
 
-#row("Engedélyezett munka", handover.authorized_work)
-#row("Javítási értékhatár", handover.repair_limit)
-#row("Feltételek verziója", handover.terms_version)
+#row(tr("Engedélyezett munka"), handover.authorized_work)
+#row(tr("Javítási értékhatár"), handover.repair_limit)
+#row(tr("Feltételek verziója"), handover.terms_version)
 
-#section("Nyilvántartási adatok")
+#section(tr("Nyilvántartási adatok"))
 
-#row("Létrehozva", handover.created_at)
+#row(tr("Létrehozva"), handover.created_at)
 
 #v(0.8cm)
 
@@ -158,11 +161,11 @@
   [
     #v(1.2cm)
     #line(length: 100%)
-    #align(center)[#text(9pt)[Ügyfél aláírása]]
+    #align(center)[#text(9pt)[#tr("Ügyfél aláírása")]]
   ],
   [
     #v(1.2cm)
     #line(length: 100%)
-    #align(center)[#text(9pt)[Átvevő aláírása]]
+    #align(center)[#text(9pt)[#tr("Átvevő aláírása")]]
   ],
 )

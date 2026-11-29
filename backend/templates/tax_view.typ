@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Adó*],
+    align(left)[*#tr("Adó")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,26 +48,26 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Adó adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Adó adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(tax, "id")),
-    ..row("Adókulcs (%)", field(tax, "rate")),
-    ..row("Leírás", field(tax, "description")),
-    ..row("Ország", field(tax, "country")),
-    ..row("Adó kategória", field(tax, "tax_category")),
-    ..row("Jogi szöveg", field(tax, "legal_text")),
-    ..row("Jelentési kód (NAV)", field(tax, "reporting_code")),
-    ..row("Státusz", field(tax, "status")),
-    ..row("Létrehozta", field(tax, "created_by")),
-    ..row("Létrehozva", field(tax, "created_at")),
-    ..row("Frissítve", field(tax, "updated_at")),
+    ..row(tr("Azonosító"), field(tax, "id")),
+    ..row(tr("Adókulcs (%)"), field(tax, "rate")),
+    ..row(tr("Leírás"), field(tax, "description")),
+    ..row(tr("Ország"), field(tax, "country")),
+    ..row(tr("Adó kategória"), field(tax, "tax_category")),
+    ..row(tr("Jogi szöveg"), field(tax, "legal_text")),
+    ..row(tr("Jelentési kód (NAV)"), field(tax, "reporting_code")),
+    ..row(tr("Státusz"), field(tax, "status")),
+    ..row(tr("Létrehozta"), field(tax, "created_by")),
+    ..row(tr("Létrehozva"), field(tax, "created_at")),
+    ..row(tr("Frissítve"), field(tax, "updated_at")),
   )
 
   #pagebreak(weak: true)

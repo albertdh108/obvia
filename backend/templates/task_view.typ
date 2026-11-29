@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Feladat*],
+    align(left)[*#tr("Feladat")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,28 +48,28 @@
 #v(0.5cm)
 
 #align(center)[
-  #text(size: 16pt, weight: "bold")[Feladat adatai]
+  #text(size: 16pt, weight: "bold")[#tr("Feladat adatai")]
 ]
 
 #v(0.5cm)
 
 #table(
   columns: (1fr, 2fr),
-  table.header([*Mező*], [*Érték*]),
+  table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-  ..row("Azonosító", field(task, "id")),
-  ..row("Szolgáltatás", field(service, "name")),
-  ..row("Leírás", field(task, "description")),
-  ..row("Pénznem", field(task, "currency_code")),
-  ..row("Munkaóra", field(task, "quantity")),
-  ..row("Ár", field(task, "price")),
-  ..row("Adó", field(task, "tax")),
-  ..row("Státusz", field(task, "status")),
-  ..row("Prioritás", field(task, "priority")),
-  ..row("Határidő", field(task, "due_date")),
-  ..row("Létrehozta", field(task, "created_by")),
-  ..row("Létrehozva", field(task, "created_at")),
-  ..row("Frissítve", field(task, "updated_at")),
+  ..row(tr("Azonosító"), field(task, "id")),
+  ..row(tr("Szolgáltatás"), field(service, "name")),
+  ..row(tr("Leírás"), field(task, "description")),
+  ..row(tr("Pénznem"), field(task, "currency_code")),
+  ..row(tr("Munkaóra"), field(task, "quantity")),
+  ..row(tr("Ár"), field(task, "price")),
+  ..row(tr("Adó"), field(task, "tax")),
+  ..row(tr("Státusz"), field(task, "status")),
+  ..row(tr("Prioritás"), field(task, "priority")),
+  ..row(tr("Határidő"), field(task, "due_date")),
+  ..row(tr("Létrehozta"), field(task, "created_by")),
+  ..row(tr("Létrehozva"), field(task, "created_at")),
+  ..row(tr("Frissítve"), field(task, "updated_at")),
 )
 
 #pagebreak(weak: true)

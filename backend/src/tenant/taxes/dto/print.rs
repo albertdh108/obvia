@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::i18n::{self, tr};
 use bigdecimal::BigDecimal;
 use chrono_tz::Tz;
 use serde::Serialize;
@@ -46,7 +47,7 @@ pub struct TaxResolvedPrint {
 
 impl TaxResolvedPrint {
     pub fn from_tax_resolved(tax_resolved: TaxResolved, tz: Tz) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: tax_resolved.id,
             rate: tax_resolved.rate,
@@ -77,16 +78,15 @@ impl TaxResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "draft" => "Vázlat",
             "inactive" => "Inaktív",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
     fn map_tax_category(tax_category: &str) -> String {
-        match tax_category {
+        tr(match tax_category {
             // Adóköteles ügyletek
             "AK" => "Általános adókulcs (AK)",
             // Adómentes ügyletek
@@ -110,8 +110,7 @@ impl TaxResolvedPrint {
                 "Ingyenes ügylet – az áfát a kedvezményezett nem téríti meg (NONREFUNDABLE_VAT)"
             }
             _ => "Ismeretlen adó kategória",
-        }
-        .to_string()
+        })
     }
 }
 

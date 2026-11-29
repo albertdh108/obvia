@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Raktár*],
+    align(left)[*#tr("Raktár")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,23 +48,23 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Raktár adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Raktár adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(warehouse, "id")),
-    ..row("Név", field(warehouse, "name")),
-    ..row("Kapcsolattartó neve", field(warehouse, "contact_name")),
-    ..row("Kapcsolattartó telefonszáma", field(warehouse, "contact_phone")),
-    ..row("Státusz", field(warehouse, "status")),
-    ..row("Létrehozta", field(warehouse, "created_by")),
-    ..row("Létrehozva", field(warehouse, "created_at")),
-    ..row("Frissítve", field(warehouse, "updated_at")),
+    ..row(tr("Azonosító"), field(warehouse, "id")),
+    ..row(tr("Név"), field(warehouse, "name")),
+    ..row(tr("Kapcsolattartó neve"), field(warehouse, "contact_name")),
+    ..row(tr("Kapcsolattartó telefonszáma"), field(warehouse, "contact_phone")),
+    ..row(tr("Státusz"), field(warehouse, "status")),
+    ..row(tr("Létrehozta"), field(warehouse, "created_by")),
+    ..row(tr("Létrehozva"), field(warehouse, "created_at")),
+    ..row(tr("Frissítve"), field(warehouse, "updated_at")),
   )
 
   #pagebreak(weak: true)

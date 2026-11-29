@@ -19,6 +19,7 @@
 
 use super::dto::{claims::Claims, login::UserPublic};
 use crate::common::AppStateInterface;
+use crate::common::i18n::tr;
 use crate::manager::auth::dto::register::{ForgottenPasswordRequest, NewPasswordRequest};
 use crate::{common::error::RepositoryError, manager::auth::model::ForgottenPassword};
 use crate::{
@@ -1618,20 +1619,26 @@ where
                 .parse()
                 .map_err(|e: AddressError| AuthServiceError::MailTransport(e.to_string()))?,
         ))
-        .subject("Kérlek, erősítsd meg az e-mail címedet!")
+        .subject(tr("Kérlek, erősítsd meg az e-mail címedet!"))
         .header(ContentType::TEXT_HTML)
         .body(
             handlebars
                 .render_template(
-                    r##"
+                    &format!(
+                        r##"
                 <p style="font-weight: bold; margin-bottom: 25px;">
-                    Kedves {{last_name}} {{first_name}}!
+                    {greeting}
                 </p>
                 <p>
-                    Kérlek a következő hivatkozásra kattintva erősítsd meg az e-mail címedet!<br>
-                    <a href="{{verification_link}}">{{verification_link}}</a>
+                    {instruction}<br>
+                    <a href="{{{{verification_link}}}}">{{{{verification_link}}}}</a>
                 </p>
                 "##,
+                        greeting = tr("Kedves {{last_name}} {{first_name}}!"),
+                        instruction = tr(
+                            "Kérlek a következő hivatkozásra kattintva erősítsd meg az e-mail címedet!"
+                        ),
+                    ),
                     &json!({
                         "last_name": user.last_name,
                         "first_name": user.first_name,
@@ -1678,22 +1685,30 @@ where
                     .parse()
                     .map_err(|e: AddressError| AuthServiceError::MailTransport(e.to_string()))?,
             ))
-            .subject("Elfelejtett jelszó")
+            .subject(tr("Elfelejtett jelszó"))
             .header(ContentType::TEXT_HTML)
             .body(
                 handlebars
                     .render_template(
-                        r##"
+                        &format!(
+                            r##"
                 <p style="font-weight: bold; margin-bottom: 25px;">
-                    Kedves {{last_name}} {{first_name}}!
+                    {greeting}
                 </p>
                 <p>
-                    A következő hivatkozásra kattintva megváltoztathatod a fiókodhoz tartozó jelszavadat.<br>
-                    Ha nem te kérted a jelszó emlékeztető e-mail-t, ne használd a hivatkozást 
-                    és értesítd a rendszergazdát a következő e-mail címen: {{admin_email}}!<br>
-                    <a href="{{forgotten_password_link}}">{{forgotten_password_link}}</a>
+                    {instruction}<br>
+                    {warning}<br>
+                    <a href="{{{{forgotten_password_link}}}}">{{{{forgotten_password_link}}}}</a>
                 </p>
                 "##,
+                            greeting = tr("Kedves {{last_name}} {{first_name}}!"),
+                            instruction = tr(
+                                "A következő hivatkozásra kattintva megváltoztathatod a fiókodhoz tartozó jelszavadat."
+                            ),
+                            warning = tr(
+                                "Ha nem te kérted a jelszó emlékeztető e-mail-t, ne használd a hivatkozást és értesítd a rendszergazdát a következő e-mail címen: {{admin_email}}!"
+                            ),
+                        ),
                         &json!({
                             "last_name": user.last_name,
                             "first_name": user.first_name,

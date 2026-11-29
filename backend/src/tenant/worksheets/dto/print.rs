@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::i18n::{self, tr};
 use crate::{
     common::{CommonBuilderError, TEST_TIME_TZ, utils::thousand_separated_number_bigdecimal},
     tenant::owner_profile::dto::print::OwnerProfileFullPrint,
@@ -76,7 +77,7 @@ impl WorksheetResolvedPrint {
         materials: Vec<InventoryMovementsResolvedPrint>,
         tz: Tz,
     ) -> WorksheetResolvedPrintResult {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         let net_total = &worksheet_resolved.net_material_cost + &worksheet_resolved.net_work_cost;
         let gross_total =
             &worksheet_resolved.gross_material_cost + &worksheet_resolved.gross_work_cost;
@@ -162,12 +163,11 @@ impl WorksheetResolvedPrint {
         })
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "open" => "Nyitott",
             "closed" => "Lezárt",
             _ => "Ismeretlen státusz!",
-        }
-        .to_string()
+        })
     }
 }
 

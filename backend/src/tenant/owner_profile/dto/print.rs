@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME_TZ;
+use crate::common::i18n::{self, tr};
 use crate::tenant::address::model::test_address_resolved_builder;
 use crate::tenant::owner_profile::model::OwnerProfileFull;
 use chrono_tz::Tz;
@@ -44,7 +45,7 @@ pub struct OwnerProfileFullPrint {
 
 impl OwnerProfileFullPrint {
     pub fn new(owner_profile_full: OwnerProfileFull, tz: Tz) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: owner_profile_full.id,
             name: owner_profile_full.name,
@@ -70,12 +71,11 @@ impl OwnerProfileFullPrint {
         }
     }
     fn map_owner_profile_type(owner_profile_type: &str) -> String {
-        match owner_profile_type {
+        tr(match owner_profile_type {
             "natural" => "Természetes személy",
             "legal" => "Jogi személy",
             _ => "Ismeretlen típus",
-        }
-        .to_string()
+        })
     }
 
     pub fn id(&self) -> Uuid {

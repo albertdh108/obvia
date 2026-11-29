@@ -17,10 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#let labels = json(bytes(sys.inputs.at("labels", default: "{}")))
+#let tr(text) = labels.at(text, default: text)
+
 #set page(
   header: grid(
     columns: (1fr, 1fr),
-    align(left)[*Szolgáltatás*],
+    align(left)[*#tr("Szolgáltatás")*],
     align(right)[https://obvia.hu],
   ),
   numbering: "1/1",
@@ -45,25 +48,25 @@
   #v(0.5cm)
 
   #align(center)[
-    #text(size: 16pt, weight: "bold")[Szolgáltatás adatai]
+    #text(size: 16pt, weight: "bold")[#tr("Szolgáltatás adatai")]
   ]
 
   #v(0.5cm)
 
   #table(
     columns: (1fr, 2fr),
-    table.header([*Mező*], [*Érték*]),
+    table.header([*#tr("Mező")*], [*#tr("Érték")*]),
 
-    ..row("Azonosító", field(service, "id")),
-    ..row("Megnevezés", field(service, "name")),
-    ..row("Leírás", field(service, "description")),
-    ..row("Alapértelmezett ár", field(service, "default_price")),
-    ..row("Alapértelmezett adózás", field(service, "default_tax")),
-    ..row("Alapértelmezett pénznem", field(service, "currency_code")),
-    ..row("Státusz", field(service, "status")),
-    ..row("Létrehozta", field(service, "created_by")),
-    ..row("Létrehozva", field(service, "created_at")),
-    ..row("Frissítve", field(service, "updated_at")),
+    ..row(tr("Azonosító"), field(service, "id")),
+    ..row(tr("Megnevezés"), field(service, "name")),
+    ..row(tr("Leírás"), field(service, "description")),
+    ..row(tr("Alapértelmezett ár"), field(service, "default_price")),
+    ..row(tr("Alapértelmezett adózás"), field(service, "default_tax")),
+    ..row(tr("Alapértelmezett pénznem"), field(service, "currency_code")),
+    ..row(tr("Státusz"), field(service, "status")),
+    ..row(tr("Létrehozta"), field(service, "created_by")),
+    ..row(tr("Létrehozva"), field(service, "created_at")),
+    ..row(tr("Frissítve"), field(service, "updated_at")),
   )
 
   #pagebreak(weak: true)

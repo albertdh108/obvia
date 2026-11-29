@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::i18n::{self, tr};
 use crate::{
     common::{CommonBuilderError, TEST_TIME_TZ},
     tenant::inventory::dto::print::InventoryResolvedPrint,
@@ -51,7 +52,7 @@ impl InventoryReservationResolvedPrint {
         inventory_resolved_print: InventoryResolvedPrint,
         tz: Tz,
     ) -> Self {
-        let date_format_string = format!("%Y. %m. %d. %H:%M:%S ({tz})");
+        let date_format_string = i18n::current().date_time_format(tz);
         Self {
             id: inventory_reservation_resolved.id,
             inventory: inventory_resolved_print,
@@ -79,21 +80,19 @@ impl InventoryReservationResolvedPrint {
         }
     }
     fn map_status(status: &str) -> String {
-        match status {
+        tr(match status {
             "active" => "Aktív",
             "fulfilled" => "Teljesített",
             "cancelled" => "Lemondott",
             "expired" => "Lejárt",
             _ => "Ismeretlen státusz",
-        }
-        .to_string()
+        })
     }
     fn map_reference_type(reference_type: &str) -> String {
-        match reference_type {
+        tr(match reference_type {
             "worksheets" => "Munkalap",
             _ => "Ismeretlen referencia típus",
-        }
-        .to_string()
+        })
     }
 }
 

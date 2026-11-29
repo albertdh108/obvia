@@ -19,6 +19,7 @@
 
 use crate::common::CommonBuilderError;
 use crate::common::TEST_TIME;
+use crate::common::i18n::tr_format;
 use chrono::{DateTime, Utc};
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
@@ -69,12 +70,12 @@ impl Display for Address {
         let mut address = format!("{country_code}{postal_code} {settlement},");
 
         if let Some(mailbox) = mailbox {
-            address += &format!(" PF. {mailbox}");
+            address += &format!(" {}", tr_format("PF. {0}", mailbox));
             return write!(f, "{}", address);
         }
 
         if let Some(topographic_number) = topographic_number {
-            address += &format!(" HRSZ.: {topographic_number}");
+            address += &format!(" {}", tr_format("HRSZ.: {0}", topographic_number));
             return write!(f, "{}", address);
         }
 
@@ -92,30 +93,30 @@ impl Display for Address {
 
         if let Some(building) = building {
             if stairway.is_none() && floor.is_none() && door.is_none() {
-                address += &format!(" {building} épület");
+                address += &format!(" {}", tr_format("{0} épület", building));
             } else {
-                address += &format!(" {building} épület,");
+                address += &format!(" {},", tr_format("{0} épület", building));
             }
         }
 
         if let Some(stairway) = stairway {
             if floor.is_none() && door.is_none() {
-                address += &format!(" {stairway} lépcsőház");
+                address += &format!(" {}", tr_format("{0} lépcsőház", stairway));
             } else {
-                address += &format!(" {stairway} lépcsőház,");
+                address += &format!(" {},", tr_format("{0} lépcsőház", stairway));
             }
         }
 
         if let Some(floor) = floor {
             if door.is_none() {
-                address += &format!(" {floor}. emelet");
+                address += &format!(" {}", tr_format("{0}. emelet", floor));
             } else {
-                address += &format!(" {floor}. emelet,");
+                address += &format!(" {},", tr_format("{0}. emelet", floor));
             }
         }
 
         if let Some(door) = door {
-            address += &format!(" {door}. ajtó");
+            address += &format!(" {}", tr_format("{0}. ajtó", door));
         }
 
         write!(f, "{}", address)
@@ -168,12 +169,12 @@ impl Display for AddressResolved {
         let mut address = format!("{country} {country_code}{postal_code} {settlement},");
 
         if let Some(mailbox) = mailbox {
-            address += &format!(" PF. {mailbox}");
+            address += &format!(" {}", tr_format("PF. {0}", mailbox));
             return write!(f, "{}", address);
         }
 
         if let Some(topographic_number) = topographic_number {
-            address += &format!(" HRSZ.: {topographic_number}");
+            address += &format!(" {}", tr_format("HRSZ.: {0}", topographic_number));
             return write!(f, "{}", address);
         }
 
@@ -191,30 +192,30 @@ impl Display for AddressResolved {
 
         if let Some(building) = building {
             if stairway.is_none() && floor.is_none() && door.is_none() {
-                address += &format!(" {building} épület");
+                address += &format!(" {}", tr_format("{0} épület", building));
             } else {
-                address += &format!(" {building} épület,");
+                address += &format!(" {},", tr_format("{0} épület", building));
             }
         }
 
         if let Some(stairway) = stairway {
             if floor.is_none() && door.is_none() {
-                address += &format!(" {stairway} lépcsőház");
+                address += &format!(" {}", tr_format("{0} lépcsőház", stairway));
             } else {
-                address += &format!(" {stairway} lépcsőház,");
+                address += &format!(" {},", tr_format("{0} lépcsőház", stairway));
             }
         }
 
         if let Some(floor) = floor {
             if door.is_none() {
-                address += &format!(" {floor}. emelet");
+                address += &format!(" {}", tr_format("{0}. emelet", floor));
             } else {
-                address += &format!(" {floor}. emelet,");
+                address += &format!(" {},", tr_format("{0}. emelet", floor));
             }
         }
 
         if let Some(door) = door {
-            address += &format!(" {door}. ajtó");
+            address += &format!(" {}", tr_format("{0}. ajtó", door));
         }
 
         write!(f, "{}", address)
