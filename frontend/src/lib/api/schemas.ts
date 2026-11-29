@@ -77,3 +77,6 @@ export function schemaGuard<T extends z.ZodType>(
     return (data: unknown): data is z.input<T> =>
         schema.safeParse(data).success;
 }
+
+/** A success response whose data is not used (e.g. after delete or close). */
+export const anySuccessResponseSchema = successResponseSchema(z.unknown());
