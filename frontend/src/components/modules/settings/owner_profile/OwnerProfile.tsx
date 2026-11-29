@@ -67,6 +67,7 @@ export default function OwnerProfile() {
     const [website, setWebsite] = React.useState("");
     const [documentPrefix, setDocumentPrefix] = React.useState("");
     const [phoneNumber, setPhoneNumber] = React.useState("");
+    const [vatNumber, setVatNumber] = React.useState("");
     const [billingAddress, setBillingAddress] = React.useState<
         AddressInterface | null | undefined
     >(defaultAddress());
@@ -92,6 +93,7 @@ export default function OwnerProfile() {
         setWebsite(data.website ?? "");
         setDocumentPrefix(data.document_prefix ?? "");
         setPhoneNumber(data.phone_number ?? "");
+        setVatNumber(data.vat_number ?? "");
         setBillingAddress(
             data.billing_address === null
                 ? defaultAddress()
@@ -129,6 +131,7 @@ export default function OwnerProfile() {
                     website,
                     documentPrefix,
                     phoneNumber,
+                    vatNumber,
                     ownerProfileType,
                     billingAddress,
                     mailingAddress,
@@ -393,6 +396,29 @@ export default function OwnerProfile() {
                                 }
                             />
                             <FieldErrorV2 error={errors?.phone_number} />
+                        </Field>
+                        <Field
+                            data-invalid={
+                                typeof errors?.vat_number === "string"
+                            }
+                        >
+                            <FieldLabel htmlFor="vat_number">
+                                {t("common.vat_number")}
+                            </FieldLabel>
+                            <Input
+                                id="vat_number"
+                                type="text"
+                                placeholder={t("common.example_vat_number")}
+                                value={vatNumber}
+                                onChange={(e) => {
+                                    clearError("vat_number");
+                                    setVatNumber(e.target.value);
+                                }}
+                                aria-invalid={
+                                    typeof errors?.vat_number === "string"
+                                }
+                            />
+                            <FieldErrorV2 error={errors?.vat_number} />
                         </Field>
                     </FieldGroup>
                 </FieldSet>

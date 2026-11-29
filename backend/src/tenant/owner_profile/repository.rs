@@ -168,7 +168,8 @@ impl OwnerProfileRepository for PgPool {
                 phone_number = $6,
                 owner_profile_type = $7,
                 billing_address = $8,
-                mailing_address = $9
+                mailing_address = $9,
+                vat_number = $11
             WHERE id = $10
             RETURNING *
             "#,
@@ -183,6 +184,7 @@ impl OwnerProfileRepository for PgPool {
         .bind(billing_address.map(|v| v.id))
         .bind(mailing_address.map(|v| v.id))
         .bind(id)
+        .bind(owner_profile_user_input.vat_number.as_str())
         .fetch_one(&mut *tx)
         .await?;
 
@@ -215,6 +217,7 @@ where
             owner_profile.website as website,
             owner_profile.document_prefix as document_prefix,
             owner_profile.phone_number as phone_number,
+            owner_profile.vat_number as vat_number,
             owner_profile.owner_profile_type as owner_profile_type,
             owner_profile.created_at as created_at,
             owner_profile.updated_at as updated_at,

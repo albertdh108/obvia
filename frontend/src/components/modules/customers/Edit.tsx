@@ -82,6 +82,7 @@ export default function Edit({
         contact_name: "",
         email: "",
         phone_number: "",
+        vat_number: "",
         status: "active",
         billing_address: defaultAddress(),
         mailing_address: undefined,
@@ -185,6 +186,7 @@ export default function Edit({
                                     contact_name,
                                     email,
                                     phone_number,
+                                    vat_number,
                                     status,
                                     billing_address,
                                     mailing_address,
@@ -196,6 +198,7 @@ export default function Edit({
                                     contact_name: contact_name ?? "",
                                     email: email ?? "",
                                     phone_number: phone_number ?? "",
+                                    vat_number: vat_number ?? "",
                                     status,
                                     billing_address:
                                         normalizeAddress(billing_address) ??
@@ -405,6 +408,26 @@ export default function Edit({
                                     )}
                                 />
                                 <FieldErrorV2 error={errors?.phone_number} />
+                            </Field>
+                            <Field data-invalid={isInvalidField("vat_number")}>
+                                <FieldLabel htmlFor="vat_number">
+                                    {t("common.vat_number")}
+                                </FieldLabel>
+                                <Input
+                                    id="vat_number"
+                                    type="text"
+                                    placeholder={t("common.example_vat_number")}
+                                    value={form.vat_number ?? ""}
+                                    onChange={(e) => {
+                                        clearError("vat_number");
+                                        setFormField(
+                                            "vat_number",
+                                            e.target.value,
+                                        );
+                                    }}
+                                    aria-invalid={isInvalidField("vat_number")}
+                                />
+                                <FieldErrorV2 error={errors?.vat_number} />
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">

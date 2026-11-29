@@ -384,6 +384,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Taux (%)",
     },
     Entry {
+        hu: "Adószám",
+        en: "VAT number",
+        nl: "Btw-nummer",
+        fr: "Numéro de TVA",
+    },
+    Entry {
         hu: "Aktív",
         en: "Active",
         nl: "Actief",
@@ -738,6 +744,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Taux invalide.",
     },
     Entry {
+        hu: "Hibás adószám formátum",
+        en: "Invalid VAT number",
+        nl: "Ongeldig btw-nummer",
+        fr: "Numéro de TVA invalide",
+    },
+    Entry {
         hu: "Hibás ajtó formátum",
         en: "Invalid door",
         nl: "Ongeldige deur",
@@ -748,6 +760,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Invalid default price.",
         nl: "Ongeldige standaardprijs.",
         fr: "Prix par défaut invalide.",
+    },
+    Entry {
+        hu: "Hibás belga adószám: az ellenőrző szám nem egyezik",
+        en: "Invalid Belgian VAT number: the check digits do not match",
+        nl: "Ongeldig Belgisch btw-nummer: het controlegetal klopt niet",
+        fr: "Numéro de TVA belge invalide : les chiffres de contrôle ne correspondent pas",
     },
     Entry {
         hu: "Hibás cím típus",

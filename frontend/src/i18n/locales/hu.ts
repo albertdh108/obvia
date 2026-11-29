@@ -89,6 +89,8 @@ export const hu = {
         last_page: "Utolsó",
         loading: "Betöltés...",
         example_phone: "+36301234567",
+        vat_number: "Adószám",
+        example_vat_number: "12345678-1-23",
     },
     nav: {
         dashboard: "Vezérlőpult",

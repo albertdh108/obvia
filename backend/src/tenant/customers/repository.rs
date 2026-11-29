@@ -133,6 +133,7 @@ impl CustomersRepository for PgPool {
                             customers.contact_name as contact_name,
                             customers.email as email,
                             customers.phone_number as phone_number,
+                            customers.vat_number as vat_number,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -168,6 +169,7 @@ impl CustomersRepository for PgPool {
                             customers.contact_name as contact_name,
                             customers.email as email,
                             customers.phone_number as phone_number,
+                            customers.vat_number as vat_number,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -245,7 +247,8 @@ impl CustomersRepository for PgPool {
                     customer_type,
                     created_by_id,
                     billing_address,
-                    mailing_address
+                    mailing_address,
+                    vat_number
                 ) VALUES (
                     $1,
                     $2,
@@ -255,7 +258,8 @@ impl CustomersRepository for PgPool {
                     $6,
                     $7,
                     $8,
-                    $9
+                    $9,
+                    $10
                 ) RETURNING *
             "#,
         )
@@ -268,6 +272,7 @@ impl CustomersRepository for PgPool {
         .bind(sub)
         .bind(billing_address.map(|v| v.id))
         .bind(mailing_address.map(|v| v.id))
+        .bind(customer_user_input.vat_number.as_str())
         .fetch_one(&mut *tx)
         .await?;
 
@@ -354,7 +359,8 @@ impl CustomersRepository for PgPool {
                 status = $5,
                 customer_type = $6,
                 billing_address = $7,
-                mailing_address = $8
+                mailing_address = $8,
+                vat_number = $10
             WHERE id = $9
                 AND deleted_at IS NULL
             RETURNING *
@@ -369,6 +375,7 @@ impl CustomersRepository for PgPool {
         .bind(billing_address.map(|v| v.id))
         .bind(mailing_address.map(|v| v.id))
         .bind(id)
+        .bind(customer_user_input.vat_number.as_str())
         .fetch_one(&mut *tx)
         .await?;
 
@@ -415,6 +422,7 @@ where
             customers.contact_name as contact_name,
             customers.email as email,
             customers.phone_number as phone_number,
+                            customers.vat_number as vat_number,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,
@@ -499,6 +507,7 @@ where
             customers.contact_name as contact_name,
             customers.email as email,
             customers.phone_number as phone_number,
+                            customers.vat_number as vat_number,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,

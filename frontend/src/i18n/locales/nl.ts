@@ -89,6 +89,8 @@ export const nl: Translation = {
         last_page: "Laatste",
         loading: "Laden...",
         example_phone: "+32470123456",
+        vat_number: "Btw-nummer",
+        example_vat_number: "BE 0123.456.749",
     },
     nav: {
         dashboard: "Overzicht",

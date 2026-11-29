@@ -18,6 +18,7 @@
  */
 
 use crate::common::error::v2::{AppError, AppErrorVisibility};
+use crate::common::types::VatNumber;
 use crate::common::types::{Email, UuidVO};
 use crate::common::value_object::*;
 use crate::tenant::address::dto::user_input::{
@@ -39,6 +40,8 @@ pub struct OwnerProfileUserInputHelper {
     pub website: String,
     pub document_prefix: String,
     pub phone_number: String,
+    #[serde(default)]
+    pub vat_number: String,
     pub owner_profile_type: String,
     pub billing_address: Option<AddressUserInputHelper>,
     pub mailing_address: Option<AddressUserInputHelper>,
@@ -53,6 +56,7 @@ pub struct OwnerProfileUserInputError {
     pub website: Option<String>,
     pub document_prefix: Option<String>,
     pub phone_number: Option<String>,
+    pub vat_number: Option<String>,
     pub owner_profile_type: Option<String>,
     pub billing_address: AddressUserInputError,
     pub mailing_address: AddressUserInputError,
@@ -67,6 +71,7 @@ impl OwnerProfileUserInputError {
             && self.website.is_none()
             && self.document_prefix.is_none()
             && self.phone_number.is_none()
+            && self.vat_number.is_none()
             && self.owner_profile_type.is_none()
             && self.billing_address.is_empty()
             && self.mailing_address.is_empty()
@@ -117,6 +122,7 @@ pub struct OwnerProfileUserInput {
     pub website: ValueObjectOptional<OwnerProfileWebsite>,
     pub document_prefix: ValueObjectOptional<OwnerProfileDocumentPrefix>,
     pub phone_number: ValueObjectOptional<OwnerProfilePhoneNumber>,
+    pub vat_number: ValueObjectOptional<VatNumber>,
     pub owner_profile_type: ValueObjectRequired<OwnerProfileType>,
     pub billing_address: Option<AddressUserInput>,
     pub mailing_address: Option<AddressUserInput>,
@@ -170,6 +176,13 @@ impl TryFrom<OwnerProfileUserInputHelper> for OwnerProfileUserInput {
                 error.phone_number = Some(e.to_string());
             });
 
+        let vat_number = value
+            .vat_number
+            .parse::<ValueObjectOptional<VatNumber>>()
+            .inspect_err(|e| {
+                error.vat_number = Some(e.to_string());
+            });
+
         let owner_profile_type = value
             .owner_profile_type
             .parse::<ValueObjectRequired<OwnerProfileType>>()
@@ -219,6 +232,7 @@ impl TryFrom<OwnerProfileUserInputHelper> for OwnerProfileUserInput {
                 website: website?,
                 document_prefix: document_prefix?,
                 phone_number: phone_number?,
+                vat_number: vat_number?,
                 owner_profile_type: owner_profile_type?,
                 billing_address,
                 mailing_address,
@@ -254,6 +268,7 @@ mod tests {
                 website: String::from("https://example.com"),
                 document_prefix: String::from("TE"),
                 phone_number: String::from("+36301234567"),
+                vat_number: String::new(),
                 owner_profile_type: String::from("natural"),
                 billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
                 mailing_address: None,
@@ -266,6 +281,7 @@ mod tests {
             website: "https://example.com".parse().unwrap(),
             document_prefix: "TE".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
+            vat_number: "".parse().unwrap(),
             owner_profile_type: "natural".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
             mailing_address: None,
@@ -289,6 +305,7 @@ mod tests {
                 website: String::from("https://example.com"),
                 document_prefix: String::from("TE"),
                 phone_number: String::from("+36301234567"),
+                vat_number: String::new(),
                 owner_profile_type: String::from("legal"),
                 billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
                 mailing_address: None,
@@ -301,6 +318,7 @@ mod tests {
             website: "https://example.com".parse().unwrap(),
             document_prefix: "TE".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
+            vat_number: "".parse().unwrap(),
             owner_profile_type: "legal".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
             mailing_address: None,
@@ -322,6 +340,7 @@ mod tests {
                 website: String::from("https:/example.com"),
                 document_prefix: "T".repeat(11),
                 phone_number: String::from("+36@301234567"),
+                vat_number: String::new(),
                 owner_profile_type: String::from("natural"),
                 billing_address: Some(
                     test_address_user_input_helper_builder()
@@ -340,6 +359,7 @@ mod tests {
             website: Some(OwnerProfileWebsite::VALIDATION_ERROR.to_string()),
             document_prefix: Some(OwnerProfileDocumentPrefix::VALIDATION_ERROR.to_string()),
             phone_number: Some(OwnerProfilePhoneNumber::VALIDATION_ERROR.to_string()),
+            vat_number: None,
             owner_profile_type: None,
             billing_address: AddressUserInputError {
                 id: None,
@@ -392,6 +412,7 @@ mod tests {
                 website: String::from("https//example.com"),
                 document_prefix: "T".repeat(11),
                 phone_number: String::from("+3630a234567"),
+                vat_number: String::new(),
                 owner_profile_type: String::from("legal"),
                 billing_address: Some(
                     test_address_user_input_helper_builder()
@@ -410,6 +431,7 @@ mod tests {
             website: Some(OwnerProfileWebsite::VALIDATION_ERROR.to_string()),
             document_prefix: Some(OwnerProfileDocumentPrefix::VALIDATION_ERROR.to_string()),
             phone_number: Some(OwnerProfilePhoneNumber::VALIDATION_ERROR.to_string()),
+            vat_number: None,
             owner_profile_type: None,
             billing_address: AddressUserInputError {
                 id: None,

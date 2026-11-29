@@ -44,6 +44,7 @@ import { useAuth } from "@/hooks/use_auth";
 import AddressView from "@/components/modules/address/AddressView";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
+import { formatVatNumber } from "@/lib/vat_number";
 
 export default function View() {
     const { t } = useTranslation();
@@ -124,6 +125,15 @@ export default function View() {
                                             {data.phone_number
                                                 ? data.phone_number
                                                 : "N/A"}
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell>
+                                            {t("common.vat_number")}
+                                        </TableCell>
+                                        <TableCell>
+                                            {formatVatNumber(data.vat_number) ||
+                                                "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     <TableRow>

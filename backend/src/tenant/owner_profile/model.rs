@@ -34,6 +34,8 @@ pub struct OwnerProfile {
     pub website: Option<String>,
     pub document_prefix: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    pub vat_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -50,6 +52,8 @@ pub struct OwnerProfileResolved {
     pub website: Option<String>,
     pub document_prefix: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    pub vat_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -66,6 +70,8 @@ pub struct OwnerProfileFull {
     pub website: Option<String>,
     pub document_prefix: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    pub vat_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -95,6 +101,7 @@ impl
             website: owner_profile_resolved.website,
             document_prefix: owner_profile_resolved.document_prefix,
             phone_number: owner_profile_resolved.phone_number,
+            vat_number: owner_profile_resolved.vat_number,
             owner_profile_type: owner_profile_resolved.owner_profile_type,
             created_at: owner_profile_resolved.created_at,
             updated_at: owner_profile_resolved.updated_at,

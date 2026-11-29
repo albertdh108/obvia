@@ -89,6 +89,8 @@ export const fr: Translation = {
         last_page: "Dernière",
         loading: "Chargement...",
         example_phone: "+32470123456",
+        vat_number: "Numéro de TVA",
+        example_vat_number: "BE 0123.456.749",
     },
     nav: {
         dashboard: "Tableau de bord",

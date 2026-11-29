@@ -18,6 +18,7 @@
  */
 
 use crate::common::error::v2::{AppError, AppErrorVisibility};
+use crate::common::types::VatNumber;
 use crate::common::types::{Email, UuidVO};
 use crate::common::value_object::*;
 use crate::tenant::address::dto::user_input::{
@@ -37,6 +38,8 @@ pub struct CustomerUserInputHelper {
     pub contact_name: String,
     pub email: String,
     pub phone_number: String,
+    #[serde(default)]
+    pub vat_number: String,
     pub status: String,
     pub customer_type: String,
     pub billing_address: Option<AddressUserInputHelper>,
@@ -50,6 +53,7 @@ pub struct CustomerUserInputError {
     pub contact_name: Option<String>,
     pub email: Option<String>,
     pub phone_number: Option<String>,
+    pub vat_number: Option<String>,
     pub status: Option<String>,
     pub customer_type: Option<String>,
     pub billing_address: AddressUserInputError,
@@ -63,6 +67,7 @@ impl CustomerUserInputError {
             && self.contact_name.is_none()
             && self.email.is_none()
             && self.phone_number.is_none()
+            && self.vat_number.is_none()
             && self.status.is_none()
             && self.customer_type.is_none()
             && self.billing_address.is_empty()
@@ -112,6 +117,7 @@ pub struct CustomerUserInput {
     pub contact_name: Option<ValueObjectRequired<CustomerContactName>>,
     pub email: ValueObjectOptional<Email>,
     pub phone_number: ValueObjectOptional<CustomerPhoneNumber>,
+    pub vat_number: ValueObjectOptional<VatNumber>,
     pub status: ValueObjectRequired<CustomerStatus>,
     pub customer_type: ValueObjectRequired<CustomerType>,
     pub billing_address: Option<AddressUserInput>,
@@ -150,6 +156,13 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
             .parse::<ValueObjectOptional<CustomerPhoneNumber>>()
             .inspect_err(|e| {
                 error.phone_number = Some(e.to_string());
+            });
+
+        let vat_number = value
+            .vat_number
+            .parse::<ValueObjectOptional<VatNumber>>()
+            .inspect_err(|e| {
+                error.vat_number = Some(e.to_string());
             });
 
         let status = value
@@ -206,6 +219,7 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
                 contact_name: contact_name?,
                 email: email?,
                 phone_number: phone_number?,
+                vat_number: vat_number?,
                 status: status?,
                 customer_type: customer_type?,
                 billing_address,
@@ -239,6 +253,7 @@ mod tests {
             contact_name: String::from(""),
             email: String::from("teszt.elek@example.com"),
             phone_number: String::from("+36301234567"),
+            vat_number: String::new(),
             status: String::from("active"),
             customer_type: String::from("natural"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -250,6 +265,7 @@ mod tests {
             contact_name: None,
             email: "teszt.elek@example.com".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
+            vat_number: "".parse().unwrap(),
             status: "active".parse().unwrap(),
             customer_type: "natural".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -268,6 +284,7 @@ mod tests {
             contact_name: String::from("Teszt Elek"),
             email: String::from("teszt.elek@example.com"),
             phone_number: String::from("+36301234567"),
+            vat_number: String::new(),
             status: String::from("active"),
             customer_type: String::from("legal"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -279,6 +296,7 @@ mod tests {
             contact_name: Some("Teszt Elek".parse().unwrap()),
             email: "teszt.elek@example.com".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
+            vat_number: "".parse().unwrap(),
             status: "active".parse().unwrap(),
             customer_type: "legal".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -295,6 +313,7 @@ mod tests {
             contact_name: String::from(""),
             email: String::from("teszt.elekexample.com"),
             phone_number: String::from("+36@301234567"),
+            vat_number: String::new(),
             status: String::from("activee"),
             customer_type: String::from("natural"),
             billing_address: Some(
@@ -312,6 +331,7 @@ mod tests {
             contact_name: None,
             email: Some(Email::VALIDATION_ERROR.to_string()),
             phone_number: Some(CustomerPhoneNumber::VALIDATION_ERROR.to_string()),
+            vat_number: None,
             status: Some(CustomerStatus::VALIDATION_ERROR.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {
@@ -362,6 +382,7 @@ mod tests {
             contact_name: String::from(""),
             email: String::from("teszt.elekexample.com"),
             phone_number: String::from("+3630a234567"),
+            vat_number: String::new(),
             status: String::from(""),
             customer_type: String::from("legal"),
             billing_address: Some(
@@ -379,6 +400,7 @@ mod tests {
             contact_name: Some(ValueObjectError::REQUIRED.to_string()),
             email: Some(Email::VALIDATION_ERROR.to_string()),
             phone_number: Some(CustomerPhoneNumber::VALIDATION_ERROR.to_string()),
+            vat_number: None,
             status: Some(ValueObjectError::REQUIRED.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {

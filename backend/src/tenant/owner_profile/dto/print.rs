@@ -36,6 +36,8 @@ pub struct OwnerProfileFullPrint {
     email: String,
     website: Option<String>,
     phone_number: Option<String>,
+    #[builder(default)]
+    vat_number: Option<String>,
     owner_profile_type: String,
     billing_address: Option<String>,
     mailing_address: Option<String>,
@@ -53,6 +55,7 @@ impl OwnerProfileFullPrint {
             email: owner_profile_full.email,
             website: owner_profile_full.website,
             phone_number: owner_profile_full.phone_number,
+            vat_number: owner_profile_full.vat_number,
             owner_profile_type: Self::map_owner_profile_type(
                 &owner_profile_full.owner_profile_type,
             ),
@@ -129,6 +132,7 @@ mod tests {
             email: "test.owner@example.com".to_string(),
             website: Some("https://example.com".to_string()),
             phone_number: Some("+36301234567".to_string()),
+            vat_number: None,
             owner_profile_type: "Természetes személy".to_string(),
             billing_address: None,
             mailing_address: None,

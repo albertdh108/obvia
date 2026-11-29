@@ -32,6 +32,9 @@ pub struct Customer {
     pub contact_name: Option<String>,
     pub email: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub vat_number: Option<String>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -49,6 +52,9 @@ pub struct CustomerResolved {
     pub contact_name: Option<String>,
     pub email: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub vat_number: Option<String>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -73,6 +79,7 @@ impl CustomerResolved {
             contact_name: self.contact_name,
             email: self.email,
             phone_number: self.phone_number,
+            vat_number: self.vat_number,
             status: self.status,
             customer_type: self.customer_type,
             created_by_id: self.created_by_id,
@@ -93,6 +100,8 @@ pub struct CustomerFull {
     pub contact_name: Option<String>,
     pub email: Option<String>,
     pub phone_number: Option<String>,
+    #[builder(default)]
+    pub vat_number: Option<String>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,

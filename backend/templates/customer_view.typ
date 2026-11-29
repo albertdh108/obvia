@@ -63,6 +63,7 @@
     ..row(tr("Kapcsolattartó neve"), field(customer, "contact_name")),
     ..row(tr("E-mail cím"), field(customer, "email")),
     ..row(tr("Telefonszám"), field(customer, "phone_number")),
+    ..row(tr("Adószám"), field(customer, "vat_number")),
     ..row(tr("Státusz"), field(customer, "status")),
     ..row(tr("Létrehozta"), field(customer, "created_by")),
     ..row(tr("Létrehozva"), field(customer, "created_at")),
