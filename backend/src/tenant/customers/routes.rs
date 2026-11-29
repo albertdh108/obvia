@@ -33,6 +33,7 @@ pub fn routes<A: AppStateInterface>(customers_module: Arc<A>) -> Router {
             .route("/get_resolved", get(handler::get_resolved::<A>))
             .route("/get_full", get(handler::get_full::<A>))
             .route("/list", get(handler::list::<A>))
+            .route("/select_list", get(handler::select_list::<A>))
             .route("/create", post(handler::create::<A>))
             .route("/update", put(handler::update::<A>))
             .route("/delete", delete(handler::delete::<A>))

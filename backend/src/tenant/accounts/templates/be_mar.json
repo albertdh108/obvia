@@ -1,1 +1,2876 @@
-[]
+[
+ {
+  "code": "1",
+  "name_nl": "Eigen vermogen, voorzieningen voor risico's en kosten en schulden op meer dan één jaar",
+  "name_fr": "Fonds propres, provisions pour risques et charges et dettes à plus d'un an",
+  "level": 1
+ },
+ {
+  "code": "10",
+  "name_nl": "Kapitaal",
+  "name_fr": "Capital",
+  "level": 2
+ },
+ {
+  "code": "100",
+  "name_nl": "Geplaatst kapitaal",
+  "name_fr": "Capital souscrit",
+  "level": 3
+ },
+ {
+  "code": "101",
+  "name_nl": "Niet opgevraagd kapitaal (–)",
+  "name_fr": "Capital non appelé (–)",
+  "level": 3
+ },
+ {
+  "code": "11",
+  "name_nl": "Inbreng buiten kapitaal",
+  "name_fr": "Apport hors capital",
+  "level": 2
+ },
+ {
+  "code": "110",
+  "name_nl": "Beschikbare inbreng buiten kapitaal",
+  "name_fr": "Apport disponible hors capital",
+  "level": 3
+ },
+ {
+  "code": "1100",
+  "name_nl": "Uitgiftepremie",
+  "name_fr": "Prime d'émission",
+  "level": 4
+ },
+ {
+  "code": "1109",
+  "name_nl": "Andere",
+  "name_fr": "Autres",
+  "level": 4
+ },
+ {
+  "code": "111",
+  "name_nl": "Onbeschikbare inbreng buiten kapitaal",
+  "name_fr": "Apport indisponible hors capital",
+  "level": 3
+ },
+ {
+  "code": "1110",
+  "name_nl": "Uitgiftepremie",
+  "name_fr": "Prime d'émission",
+  "level": 4
+ },
+ {
+  "code": "1119",
+  "name_nl": "Andere",
+  "name_fr": "Autres",
+  "level": 4
+ },
+ {
+  "code": "12",
+  "name_nl": "Herwaarderingsmeerwaarden",
+  "name_fr": "Plus-values de réévaluation",
+  "level": 2
+ },
+ {
+  "code": "120",
+  "name_nl": "Herwaarderingsmeerwaarden op immateriële vaste activa",
+  "name_fr": "Plus-values de réévaluation sur immobilisations incorporelles",
+  "level": 3
+ },
+ {
+  "code": "121",
+  "name_nl": "Herwaarderingsmeerwaarden op materiële vaste activa",
+  "name_fr": "Plus-values de réévaluation sur immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "122",
+  "name_nl": "Herwaarderingsmeerwaarden op financiële vaste activa",
+  "name_fr": "Plus-values de réévaluation sur immobilisations financières",
+  "level": 3
+ },
+ {
+  "code": "123",
+  "name_nl": "Herwaarderingsmeerwaarden op voorraden",
+  "name_fr": "Plus-values de réévaluation sur stocks",
+  "level": 3
+ },
+ {
+  "code": "124",
+  "name_nl": "Terugneming van waardeverminderingen op geldbeleggingen",
+  "name_fr": "Reprises de réductions de valeur sur placements de trésorerie",
+  "level": 3
+ },
+ {
+  "code": "13",
+  "name_nl": "Reserves",
+  "name_fr": "Réserves",
+  "level": 2
+ },
+ {
+  "code": "130",
+  "name_nl": "Wettelijke reserves",
+  "name_fr": "Réserves légales",
+  "level": 3
+ },
+ {
+  "code": "131",
+  "name_nl": "Andere onbeschikbare reserves",
+  "name_fr": "Autres réserves indisponibles",
+  "level": 3
+ },
+ {
+  "code": "1311",
+  "name_nl": "Statutair onbeschikbare reserves",
+  "name_fr": "Réserves statutairement indisponibles",
+  "level": 4
+ },
+ {
+  "code": "1312",
+  "name_nl": "Reserve voor eigen aandelen",
+  "name_fr": "Réserve pour actions propres",
+  "level": 4
+ },
+ {
+  "code": "1313",
+  "name_nl": "Financiële steunverlening",
+  "name_fr": "Soutien financier",
+  "level": 4
+ },
+ {
+  "code": "1319",
+  "name_nl": "Overige",
+  "name_fr": "Autres",
+  "level": 4
+ },
+ {
+  "code": "132",
+  "name_nl": "Belastingvrije reserves",
+  "name_fr": "Réserves immunisées",
+  "level": 3
+ },
+ {
+  "code": "133",
+  "name_nl": "Beschikbare reserves",
+  "name_fr": "Réserves disponibles",
+  "level": 3
+ },
+ {
+  "code": "14",
+  "name_nl": "Overgedragen winst of Overgedragen verlies (–)",
+  "name_fr": "Bénéfice reporté ou perte reportée (–)",
+  "level": 2
+ },
+ {
+  "code": "15",
+  "name_nl": "Kapitaalsubsidies",
+  "name_fr": "Subsides en capital",
+  "level": 2
+ },
+ {
+  "code": "16",
+  "name_nl": "Voorzieningen en uitgestelde belastingen",
+  "name_fr": "Provisions et impôts différés",
+  "level": 2
+ },
+ {
+  "code": "160",
+  "name_nl": "Voorzieningen voor pensioenen en soortgelijke verplichtingen",
+  "name_fr": "Provisions pour pensions et obligations similaires",
+  "level": 3
+ },
+ {
+  "code": "161",
+  "name_nl": "Voorzieningen voor belastingen",
+  "name_fr": "Provisions pour charges fiscales",
+  "level": 3
+ },
+ {
+  "code": "162",
+  "name_nl": "Voorzieningen voor grote herstellingswerken en grote onderhoudswerken",
+  "name_fr": "Provisions pour grosses réparations et gros entretien",
+  "level": 3
+ },
+ {
+  "code": "163",
+  "name_nl": "Voorzieningen voor milieuverplichtingen",
+  "name_fr": "Provisions pour obligations environnementales",
+  "level": 3
+ },
+ {
+  "code": "164",
+  "name_nl": "Voorzieningen voor overige risico's en kosten",
+  "name_fr": "Provisions pour autres risques et charges",
+  "level": 3
+ },
+ {
+  "code": "168",
+  "name_nl": "Uitgestelde belastingen",
+  "name_fr": "Impôts différés",
+  "level": 3
+ },
+ {
+  "code": "1680",
+  "name_nl": "Uitgestelde belastingen op kapitaalsubsidies",
+  "name_fr": "Impôts différés afférents à des subsides en capital",
+  "level": 4
+ },
+ {
+  "code": "1681",
+  "name_nl": "Uitgestelde belastingen op gerealiseerde meerwaarden op immateriële vaste activa",
+  "name_fr": "Impôts différés afférents à des plus-values réalisées sur immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "1682",
+  "name_nl": "Uitgestelde belastingen op gerealiseerde meerwaarden op materiële vaste activa",
+  "name_fr": "Impôts différés afférents à des plus-values réalisées sur immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "1687",
+  "name_nl": "Uitgestelde belastingen op gerealiseerde meerwaarden op effecten die zijn uitgegeven door de Belgische openbare sector",
+  "name_fr": "Impôts différés afférents à des plus-values réalisées sur titres émis par le secteur public belge",
+  "level": 4
+ },
+ {
+  "code": "1688",
+  "name_nl": "Buitenlandse uitgestelde belastingen",
+  "name_fr": "Impôts différés étrangers",
+  "level": 4
+ },
+ {
+  "code": "17",
+  "name_nl": "Schulden op meer dan één jaar",
+  "name_fr": "Dettes à plus d'un an",
+  "level": 2
+ },
+ {
+  "code": "170",
+  "name_nl": "Achtergestelde leningen",
+  "name_fr": "Emprunts subordonnés",
+  "level": 3
+ },
+ {
+  "code": "1700",
+  "name_nl": "Converteerbaar",
+  "name_fr": "Convertibles",
+  "level": 4
+ },
+ {
+  "code": "1701",
+  "name_nl": "Niet converteerbaar",
+  "name_fr": "Non convertibles",
+  "level": 4
+ },
+ {
+  "code": "171",
+  "name_nl": "Niet-achtergestelde obligatieleningen",
+  "name_fr": "Emprunts obligataires non subordonnés",
+  "level": 3
+ },
+ {
+  "code": "1710",
+  "name_nl": "Converteerbaar",
+  "name_fr": "Convertibles",
+  "level": 4
+ },
+ {
+  "code": "1711",
+  "name_nl": "Niet converteerbaar",
+  "name_fr": "Non convertibles",
+  "level": 4
+ },
+ {
+  "code": "172",
+  "name_nl": "Leasingschulden en soortgelijke schulden",
+  "name_fr": "Dettes de location-financement et assimilées",
+  "level": 3
+ },
+ {
+  "code": "173",
+  "name_nl": "Kredietinstellingen",
+  "name_fr": "Établissements de crédit",
+  "level": 3
+ },
+ {
+  "code": "1730",
+  "name_nl": "Schulden op rekening",
+  "name_fr": "Dettes en compte",
+  "level": 4
+ },
+ {
+  "code": "1731",
+  "name_nl": "Promessen",
+  "name_fr": "Promesses",
+  "level": 4
+ },
+ {
+  "code": "1732",
+  "name_nl": "Acceptkredieten",
+  "name_fr": "Crédits d'acceptation",
+  "level": 4
+ },
+ {
+  "code": "174",
+  "name_nl": "Overige leningen",
+  "name_fr": "Autres emprunts",
+  "level": 3
+ },
+ {
+  "code": "175",
+  "name_nl": "Handelsschulden",
+  "name_fr": "Dettes commerciales",
+  "level": 3
+ },
+ {
+  "code": "1750",
+  "name_nl": "Leveranciers",
+  "name_fr": "Fournisseurs",
+  "level": 4
+ },
+ {
+  "code": "1751",
+  "name_nl": "Te betalen wissel",
+  "name_fr": "Effets à payer",
+  "level": 4
+ },
+ {
+  "code": "176",
+  "name_nl": "Vooruitbetalingen op bestellingen",
+  "name_fr": "Acomptes sur commandes",
+  "level": 3
+ },
+ {
+  "code": "178",
+  "name_nl": "Borgtochten ontvangen in contanten",
+  "name_fr": "Cautionnements reçus en numéraire",
+  "level": 3
+ },
+ {
+  "code": "179",
+  "name_nl": "Overige schulden",
+  "name_fr": "Dettes diverses",
+  "level": 3
+ },
+ {
+  "code": "19",
+  "name_nl": "Voorschot aan de vennoten op de verdeling van het netto-actief (–)",
+  "name_fr": "Acompte aux associés sur le partage de l'actif net (–)",
+  "level": 2
+ },
+ {
+  "code": "2",
+  "name_nl": "Oprichtingskosten, vaste activa en vorderingen op meer dan één jaar",
+  "name_fr": "Frais d'établissement, actifs immobilisés et créances à plus d'un an",
+  "level": 1
+ },
+ {
+  "code": "20",
+  "name_nl": "Oprichtingskosten",
+  "name_fr": "Frais d'établissement",
+  "level": 2
+ },
+ {
+  "code": "200",
+  "name_nl": "Kosten van oprichting, kapitaalverhoging of verhoging van de inbreng",
+  "name_fr": "Frais de constitution, d'augmentation de capital ou d'augmentation de l'apport",
+  "level": 3
+ },
+ {
+  "code": "201",
+  "name_nl": "Kosten bij uitgifte van leningen",
+  "name_fr": "Frais d'émission d'emprunts",
+  "level": 3
+ },
+ {
+  "code": "202",
+  "name_nl": "Overige oprichtingskosten",
+  "name_fr": "Autres frais d'établissement",
+  "level": 3
+ },
+ {
+  "code": "204",
+  "name_nl": "Herstructureringskosten",
+  "name_fr": "Frais de restructuration",
+  "level": 3
+ },
+ {
+  "code": "21",
+  "name_nl": "Immateriële vaste activa",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 2
+ },
+ {
+  "code": "210",
+  "name_nl": "Kosten van onderzoek en ontwikkeling",
+  "name_fr": "Frais de recherche et de développement",
+  "level": 3
+ },
+ {
+  "code": "211",
+  "name_nl": "Concessies, octrooien, licenties, know-how, merken en soortgelijke rechten",
+  "name_fr": "Concessions, brevets, licences, savoir-faire, marques et droits similaires",
+  "level": 3
+ },
+ {
+  "code": "212",
+  "name_nl": "Goodwill",
+  "name_fr": "Goodwill",
+  "level": 3
+ },
+ {
+  "code": "213",
+  "name_nl": "Vooruitbetalingen",
+  "name_fr": "Acomptes versés",
+  "level": 3
+ },
+ {
+  "code": "22",
+  "name_nl": "Terreinen en gebouwen",
+  "name_fr": "Terrains et constructions",
+  "level": 2
+ },
+ {
+  "code": "220",
+  "name_nl": "Terreinen",
+  "name_fr": "Terrains",
+  "level": 3
+ },
+ {
+  "code": "221",
+  "name_nl": "Gebouwen",
+  "name_fr": "Constructions",
+  "level": 3
+ },
+ {
+  "code": "222",
+  "name_nl": "Bebouwde terreinen",
+  "name_fr": "Terrains bâtis",
+  "level": 3
+ },
+ {
+  "code": "223",
+  "name_nl": "Overige zakelijke rechten op onroerende goederen",
+  "name_fr": "Autres droits réels sur des immeubles",
+  "level": 3
+ },
+ {
+  "code": "23",
+  "name_nl": "Installaties, machines en uitrusting",
+  "name_fr": "Installations, machines et outillage",
+  "level": 2
+ },
+ {
+  "code": "24",
+  "name_nl": "Meubilair en rollend materieel",
+  "name_fr": "Mobilier et matériel roulant",
+  "level": 2
+ },
+ {
+  "code": "25",
+  "name_nl": "Vaste activa in leasing of op grond van een soortgelijk recht",
+  "name_fr": "Immobilisations détenues en location-financement et droits similaires",
+  "level": 2
+ },
+ {
+  "code": "250",
+  "name_nl": "Terreinen en gebouwen",
+  "name_fr": "Terrains et constructions",
+  "level": 3
+ },
+ {
+  "code": "251",
+  "name_nl": "Installaties, machines en uitrusting",
+  "name_fr": "Installations, machines et outillage",
+  "level": 3
+ },
+ {
+  "code": "252",
+  "name_nl": "Meubilair en rollend materieel",
+  "name_fr": "Mobilier et matériel roulant",
+  "level": 3
+ },
+ {
+  "code": "26",
+  "name_nl": "Overige materiële vaste activa",
+  "name_fr": "Autres immobilisations corporelles",
+  "level": 2
+ },
+ {
+  "code": "27",
+  "name_nl": "Vaste activa in aanbouw en vooruitbetalingen",
+  "name_fr": "Immobilisations corporelles en cours et acomptes versés",
+  "level": 2
+ },
+ {
+  "code": "28",
+  "name_nl": "Financiële vaste activa",
+  "name_fr": "Immobilisations financières",
+  "level": 2
+ },
+ {
+  "code": "280",
+  "name_nl": "Deelnemingen in verbonden ondernemingen",
+  "name_fr": "Participations dans des entreprises liées",
+  "level": 3
+ },
+ {
+  "code": "2800",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2801",
+  "name_nl": "Nog te storten bedragen (–)",
+  "name_fr": "Montants non appelés (–)",
+  "level": 4
+ },
+ {
+  "code": "2808",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2809",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "281",
+  "name_nl": "Vorderingen op verbonden ondernemingen",
+  "name_fr": "Créances sur des entreprises liées",
+  "level": 3
+ },
+ {
+  "code": "2810",
+  "name_nl": "Vorderingen op rekening",
+  "name_fr": "Créances en compte",
+  "level": 4
+ },
+ {
+  "code": "2811",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 4
+ },
+ {
+  "code": "2812",
+  "name_nl": "Vastrentende effecten",
+  "name_fr": "Titres à revenu fixe",
+  "level": 4
+ },
+ {
+  "code": "2817",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 4
+ },
+ {
+  "code": "2819",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "282",
+  "name_nl": "Deelnemingen in ondernemingen waarmee een deelnemingsverhouding bestaat",
+  "name_fr": "Participations dans des entreprises avec lesquelles il existe un lien de participation",
+  "level": 3
+ },
+ {
+  "code": "2820",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2821",
+  "name_nl": "Nog te storten bedragen (–)",
+  "name_fr": "Montants non appelés (–)",
+  "level": 4
+ },
+ {
+  "code": "2828",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2829",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "283",
+  "name_nl": "Vorderingen op ondernemingen waarmee een deelnemingsverhouding bestaat",
+  "name_fr": "Créances sur des entreprises avec lesquelles il existe un lien de participation",
+  "level": 3
+ },
+ {
+  "code": "2830",
+  "name_nl": "Vorderingen op rekening",
+  "name_fr": "Créances en compte",
+  "level": 4
+ },
+ {
+  "code": "2831",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 4
+ },
+ {
+  "code": "2832",
+  "name_nl": "Vastrentende effecten",
+  "name_fr": "Titres à revenu fixe",
+  "level": 4
+ },
+ {
+  "code": "2837",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 4
+ },
+ {
+  "code": "2839",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "284",
+  "name_nl": "Andere aandelen",
+  "name_fr": "Autres actions et parts",
+  "level": 3
+ },
+ {
+  "code": "2840",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2841",
+  "name_nl": "Nog te storten bedragen (–)",
+  "name_fr": "Montants non appelés (–)",
+  "level": 4
+ },
+ {
+  "code": "2848",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2849",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "285",
+  "name_nl": "Overige vorderingen",
+  "name_fr": "Autres créances",
+  "level": 3
+ },
+ {
+  "code": "2850",
+  "name_nl": "Vorderingen op rekening",
+  "name_fr": "Créances en compte",
+  "level": 4
+ },
+ {
+  "code": "2851",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 4
+ },
+ {
+  "code": "2852",
+  "name_nl": "Vastrentende effecten",
+  "name_fr": "Titres à revenu fixe",
+  "level": 4
+ },
+ {
+  "code": "2857",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 4
+ },
+ {
+  "code": "2859",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "288",
+  "name_nl": "Borgtochten betaald in contanten",
+  "name_fr": "Cautionnements versés en numéraire",
+  "level": 3
+ },
+ {
+  "code": "29",
+  "name_nl": "Vorderingen op meer dan één jaar",
+  "name_fr": "Créances à plus d'un an",
+  "level": 2
+ },
+ {
+  "code": "290",
+  "name_nl": "Handelsvorderingen",
+  "name_fr": "Créances commerciales",
+  "level": 3
+ },
+ {
+  "code": "2900",
+  "name_nl": "Handelsdebiteuren",
+  "name_fr": "Clients",
+  "level": 4
+ },
+ {
+  "code": "2901",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 4
+ },
+ {
+  "code": "2906",
+  "name_nl": "Vooruitbetalingen",
+  "name_fr": "Acomptes versés",
+  "level": 4
+ },
+ {
+  "code": "2907",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 4
+ },
+ {
+  "code": "2909",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "291",
+  "name_nl": "Overige vorderingen",
+  "name_fr": "Autres créances",
+  "level": 3
+ },
+ {
+  "code": "2910",
+  "name_nl": "Vorderingen op rekening",
+  "name_fr": "Créances en compte",
+  "level": 4
+ },
+ {
+  "code": "2911",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 4
+ },
+ {
+  "code": "2917",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 4
+ },
+ {
+  "code": "2919",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "3",
+  "name_nl": "Voorraden en bestellingen in uitvoering",
+  "name_fr": "Stocks et commandes en cours d'exécution",
+  "level": 1
+ },
+ {
+  "code": "30",
+  "name_nl": "Grondstoffen",
+  "name_fr": "Matières premières",
+  "level": 2
+ },
+ {
+  "code": "300",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "309",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "31",
+  "name_nl": "Hulpstoffen",
+  "name_fr": "Approvisionnements et fournitures",
+  "level": 2
+ },
+ {
+  "code": "310",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "319",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "32",
+  "name_nl": "Goederen in bewerking",
+  "name_fr": "En-cours de fabrication",
+  "level": 2
+ },
+ {
+  "code": "320",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "329",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "33",
+  "name_nl": "Gereed product",
+  "name_fr": "Produits finis",
+  "level": 2
+ },
+ {
+  "code": "330",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "339",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "34",
+  "name_nl": "Handelsgoederen",
+  "name_fr": "Marchandises",
+  "level": 2
+ },
+ {
+  "code": "340",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "349",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "35",
+  "name_nl": "Onroerende goederen bestemd voor verkoop",
+  "name_fr": "Immeubles destinés à la vente",
+  "level": 2
+ },
+ {
+  "code": "350",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "359",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "36",
+  "name_nl": "Vooruitbetalingen op voorraadinkopen",
+  "name_fr": "Acomptes versés sur achats pour stocks",
+  "level": 2
+ },
+ {
+  "code": "360",
+  "name_nl": "Vooruitbetalingen",
+  "name_fr": "Acomptes versés",
+  "level": 3
+ },
+ {
+  "code": "369",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "37",
+  "name_nl": "Bestellingen in uitvoering",
+  "name_fr": "Commandes en cours d'exécution",
+  "level": 2
+ },
+ {
+  "code": "370",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "371",
+  "name_nl": "Toegerekende winst",
+  "name_fr": "Bénéfice pris en compte",
+  "level": 3
+ },
+ {
+  "code": "379",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "4",
+  "name_nl": "Vorderingen en schulden op ten hoogste één jaar",
+  "name_fr": "Créances et dettes à un an au plus",
+  "level": 1
+ },
+ {
+  "code": "40",
+  "name_nl": "Handelsvorderingen",
+  "name_fr": "Créances commerciales",
+  "level": 2
+ },
+ {
+  "code": "400",
+  "name_nl": "Handelsdebiteuren",
+  "name_fr": "Clients",
+  "level": 3
+ },
+ {
+  "code": "401",
+  "name_nl": "Te innen wissels",
+  "name_fr": "Effets à recevoir",
+  "level": 3
+ },
+ {
+  "code": "404",
+  "name_nl": "Te innen opbrengsten",
+  "name_fr": "Produits à recevoir",
+  "level": 3
+ },
+ {
+  "code": "406",
+  "name_nl": "Vooruitbetalingen",
+  "name_fr": "Acomptes versés",
+  "level": 3
+ },
+ {
+  "code": "407",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 3
+ },
+ {
+  "code": "409",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "41",
+  "name_nl": "Overige vorderingen",
+  "name_fr": "Autres créances",
+  "level": 2
+ },
+ {
+  "code": "410",
+  "name_nl": "Opgevraagd, niet gestort kapitaal of inbreng",
+  "name_fr": "Capital ou apport appelé, non versé",
+  "level": 3
+ },
+ {
+  "code": "411",
+  "name_nl": "Terug te vorderen btw",
+  "name_fr": "TVA à récupérer",
+  "level": 3
+ },
+ {
+  "code": "412",
+  "name_nl": "Terug te vorderen belastingen en voorheffingen",
+  "name_fr": "Impôts et précomptes à récupérer",
+  "level": 3
+ },
+ {
+  "code": "4120",
+  "name_nl": "Belgische winstbelastingen",
+  "name_fr": "Impôts belges sur le résultat",
+  "level": 4
+ },
+ {
+  "code": "4125",
+  "name_nl": "Andere Belgische belastingen",
+  "name_fr": "Autres impôts et taxes belges",
+  "level": 4
+ },
+ {
+  "code": "4128",
+  "name_nl": "Buitenlandse belastingen",
+  "name_fr": "Impôts et taxes étrangers",
+  "level": 4
+ },
+ {
+  "code": "414",
+  "name_nl": "Te innen opbrengsten",
+  "name_fr": "Produits à recevoir",
+  "level": 3
+ },
+ {
+  "code": "416",
+  "name_nl": "Diverse vorderingen",
+  "name_fr": "Créances diverses",
+  "level": 3
+ },
+ {
+  "code": "417",
+  "name_nl": "Dubieuze debiteuren",
+  "name_fr": "Créances douteuses",
+  "level": 3
+ },
+ {
+  "code": "418",
+  "name_nl": "Borgtochten betaald in contanten",
+  "name_fr": "Cautionnements versés en numéraire",
+  "level": 3
+ },
+ {
+  "code": "419",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "42",
+  "name_nl": "Schulden op meer dan één jaar die binnen het jaar vervallen (zelfde onderverdeling als 17)",
+  "name_fr": "Dettes à plus d'un an échéant dans l'année (même subdivision que le compte 17)",
+  "level": 2
+ },
+ {
+  "code": "43",
+  "name_nl": "Financiële schulden",
+  "name_fr": "Dettes financières",
+  "level": 2
+ },
+ {
+  "code": "430",
+  "name_nl": "Kredietinstellingen - Leningen op rekening met vaste termijn",
+  "name_fr": "Établissements de crédit - Emprunts en compte à terme fixe",
+  "level": 3
+ },
+ {
+  "code": "431",
+  "name_nl": "Kredietinstellingen - Promessen",
+  "name_fr": "Établissements de crédit - Promesses",
+  "level": 3
+ },
+ {
+  "code": "432",
+  "name_nl": "Kredietinstellingen - Acceptkredieten",
+  "name_fr": "Établissements de crédit - Crédits d'acceptation",
+  "level": 3
+ },
+ {
+  "code": "433",
+  "name_nl": "Kredietinstellingen - Schulden in rekening-courant",
+  "name_fr": "Établissements de crédit - Dettes en compte courant",
+  "level": 3
+ },
+ {
+  "code": "439",
+  "name_nl": "Overige leningen",
+  "name_fr": "Autres emprunts",
+  "level": 3
+ },
+ {
+  "code": "44",
+  "name_nl": "Handelsschulden",
+  "name_fr": "Dettes commerciales",
+  "level": 2
+ },
+ {
+  "code": "440",
+  "name_nl": "Leveranciers",
+  "name_fr": "Fournisseurs",
+  "level": 3
+ },
+ {
+  "code": "441",
+  "name_nl": "Te betalen wissels",
+  "name_fr": "Effets à payer",
+  "level": 3
+ },
+ {
+  "code": "444",
+  "name_nl": "Te ontvangen facturen",
+  "name_fr": "Factures à recevoir",
+  "level": 3
+ },
+ {
+  "code": "45",
+  "name_nl": "Schulden met betrekking tot belastingen, bezoldigingen en sociale lasten",
+  "name_fr": "Dettes fiscales, salariales et sociales",
+  "level": 2
+ },
+ {
+  "code": "450",
+  "name_nl": "Geraamd bedrag der belastingschulden",
+  "name_fr": "Dettes fiscales estimées",
+  "level": 3
+ },
+ {
+  "code": "4500",
+  "name_nl": "Belgische winstbelastingen",
+  "name_fr": "Impôts belges sur le résultat",
+  "level": 4
+ },
+ {
+  "code": "4505",
+  "name_nl": "Andere Belgische belastingen en taksen",
+  "name_fr": "Autres impôts et taxes belges",
+  "level": 4
+ },
+ {
+  "code": "4508",
+  "name_nl": "Buitenlandse belastingen en taksen",
+  "name_fr": "Impôts et taxes étrangers",
+  "level": 4
+ },
+ {
+  "code": "451",
+  "name_nl": "Te betalen btw",
+  "name_fr": "TVA à payer",
+  "level": 3
+ },
+ {
+  "code": "452",
+  "name_nl": "Te betalen belastingen en taksen",
+  "name_fr": "Impôts et taxes à payer",
+  "level": 3
+ },
+ {
+  "code": "4520",
+  "name_nl": "Belgische winstbelastingen",
+  "name_fr": "Impôts belges sur le résultat",
+  "level": 4
+ },
+ {
+  "code": "4525",
+  "name_nl": "Andere Belgische belastingen en taksen",
+  "name_fr": "Autres impôts et taxes belges",
+  "level": 4
+ },
+ {
+  "code": "4528",
+  "name_nl": "Buitenlandse belastingen en taksen",
+  "name_fr": "Impôts et taxes étrangers",
+  "level": 4
+ },
+ {
+  "code": "453",
+  "name_nl": "Ingehouden voorheffingen",
+  "name_fr": "Précomptes retenus",
+  "level": 3
+ },
+ {
+  "code": "454",
+  "name_nl": "Rijksdienst voor Sociale Zekerheid",
+  "name_fr": "Office national de la Sécurité sociale",
+  "level": 3
+ },
+ {
+  "code": "455",
+  "name_nl": "Bezoldigingen",
+  "name_fr": "Rémunérations",
+  "level": 3
+ },
+ {
+  "code": "456",
+  "name_nl": "Vakantiegeld",
+  "name_fr": "Pécules de vacances",
+  "level": 3
+ },
+ {
+  "code": "459",
+  "name_nl": "Andere sociale schulden",
+  "name_fr": "Autres dettes sociales",
+  "level": 3
+ },
+ {
+  "code": "46",
+  "name_nl": "Vooruitbetalingen op bestellingen",
+  "name_fr": "Acomptes sur commandes",
+  "level": 2
+ },
+ {
+  "code": "47",
+  "name_nl": "Schulden uit de bestemming van het resultaat",
+  "name_fr": "Dettes découlant de l'affectation du résultat",
+  "level": 2
+ },
+ {
+  "code": "470",
+  "name_nl": "Dividenden en tantièmes over vorige boekjaren",
+  "name_fr": "Dividendes et tantièmes d'exercices antérieurs",
+  "level": 3
+ },
+ {
+  "code": "471",
+  "name_nl": "Dividenden over het boekjaar",
+  "name_fr": "Dividendes de l'exercice",
+  "level": 3
+ },
+ {
+  "code": "472",
+  "name_nl": "Tantièmes over het boekjaar",
+  "name_fr": "Tantièmes de l'exercice",
+  "level": 3
+ },
+ {
+  "code": "473",
+  "name_nl": "Andere rechthebbenden",
+  "name_fr": "Autres allocataires",
+  "level": 3
+ },
+ {
+  "code": "48",
+  "name_nl": "Diverse schulden",
+  "name_fr": "Dettes diverses",
+  "level": 2
+ },
+ {
+  "code": "480",
+  "name_nl": "Vervallen obligaties en coupons",
+  "name_fr": "Obligations et coupons échus",
+  "level": 3
+ },
+ {
+  "code": "488",
+  "name_nl": "Borgtochten ontvangen in contanten",
+  "name_fr": "Cautionnements reçus en numéraire",
+  "level": 3
+ },
+ {
+  "code": "489",
+  "name_nl": "Andere diverse schulden",
+  "name_fr": "Autres dettes diverses",
+  "level": 3
+ },
+ {
+  "code": "49",
+  "name_nl": "Overlopende rekeningen",
+  "name_fr": "Comptes de régularisation et d'attente",
+  "level": 2
+ },
+ {
+  "code": "490",
+  "name_nl": "Over te dragen kosten",
+  "name_fr": "Charges à reporter",
+  "level": 3
+ },
+ {
+  "code": "491",
+  "name_nl": "Verkregen opbrengsten",
+  "name_fr": "Produits acquis",
+  "level": 3
+ },
+ {
+  "code": "492",
+  "name_nl": "Toe te rekenen kosten",
+  "name_fr": "Charges à imputer",
+  "level": 3
+ },
+ {
+  "code": "493",
+  "name_nl": "Over te dragen opbrengsten",
+  "name_fr": "Produits à reporter",
+  "level": 3
+ },
+ {
+  "code": "499",
+  "name_nl": "Wachtrekeningen",
+  "name_fr": "Comptes d'attente",
+  "level": 3
+ },
+ {
+  "code": "5",
+  "name_nl": "Geldbeleggingen en liquide middelen",
+  "name_fr": "Placements de trésorerie et valeurs disponibles",
+  "level": 1
+ },
+ {
+  "code": "50",
+  "name_nl": "Eigen aandelen",
+  "name_fr": "Actions propres",
+  "level": 2
+ },
+ {
+  "code": "51",
+  "name_nl": "Aandelen en geldbeleggingen andere dan vastrentende beleggingen",
+  "name_fr": "Actions, parts et placements de trésorerie autres que placements à revenu fixe",
+  "level": 2
+ },
+ {
+  "code": "510",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "5100",
+  "name_nl": "Aandelen",
+  "name_fr": "Actions et parts",
+  "level": 4
+ },
+ {
+  "code": "5101",
+  "name_nl": "Geldbeleggingen andere dan vastrentende beleggingen",
+  "name_fr": "Placements de trésorerie autres que placements à revenu fixe",
+  "level": 4
+ },
+ {
+  "code": "511",
+  "name_nl": "Niet-opgevraagde bedragen (–)",
+  "name_fr": "Montants non appelés (–)",
+  "level": 3
+ },
+ {
+  "code": "5110",
+  "name_nl": "Aandelen",
+  "name_fr": "Actions et parts",
+  "level": 4
+ },
+ {
+  "code": "519",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "5190",
+  "name_nl": "Aandelen",
+  "name_fr": "Actions et parts",
+  "level": 4
+ },
+ {
+  "code": "5191",
+  "name_nl": "Geldbeleggingen andere dan vastrentende beleggingen",
+  "name_fr": "Placements de trésorerie autres que placements à revenu fixe",
+  "level": 4
+ },
+ {
+  "code": "52",
+  "name_nl": "Vastrentende effecten",
+  "name_fr": "Titres à revenu fixe",
+  "level": 2
+ },
+ {
+  "code": "520",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "529",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "53",
+  "name_nl": "Termijndeposito's",
+  "name_fr": "Dépôts à terme",
+  "level": 2
+ },
+ {
+  "code": "530",
+  "name_nl": "Op meer dan een jaar",
+  "name_fr": "De plus d'un an",
+  "level": 3
+ },
+ {
+  "code": "531",
+  "name_nl": "Op meer dan een maand en op ten hoogste een jaar",
+  "name_fr": "De plus d'un mois et à un an au plus",
+  "level": 3
+ },
+ {
+  "code": "532",
+  "name_nl": "Op ten hoogste een maand",
+  "name_fr": "D'un mois au plus",
+  "level": 3
+ },
+ {
+  "code": "539",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 3
+ },
+ {
+  "code": "54",
+  "name_nl": "Te incasseren vervallen waarden",
+  "name_fr": "Valeurs échues à l'encaissement",
+  "level": 2
+ },
+ {
+  "code": "55",
+  "name_nl": "Kredietinstellingen",
+  "name_fr": "Établissements de crédit",
+  "level": 2
+ },
+ {
+  "code": "550",
+  "name_nl": "Rekeningen geopend bij verschillende instellingen, onder te verdelen in",
+  "name_fr": "Comptes ouverts auprès des divers établissements, à subdiviser en",
+  "level": 3
+ },
+ {
+  "code": "5500",
+  "name_nl": "Rekening-courant",
+  "name_fr": "Comptes courants",
+  "level": 4
+ },
+ {
+  "code": "5501",
+  "name_nl": "Uitgeschreven cheques (–)",
+  "name_fr": "Chèques émis (–)",
+  "level": 4
+ },
+ {
+  "code": "5509",
+  "name_nl": "Geboekte waardeverminderingen (–)",
+  "name_fr": "Réductions de valeur actées (–)",
+  "level": 4
+ },
+ {
+  "code": "57",
+  "name_nl": "Kassen",
+  "name_fr": "Caisses",
+  "level": 2
+ },
+ {
+  "code": "570",
+  "name_nl": "Kassen-contanten",
+  "name_fr": "Caisses-espèces",
+  "level": 3
+ },
+ {
+  "code": "578",
+  "name_nl": "Kassen-zegels",
+  "name_fr": "Caisses-timbres",
+  "level": 3
+ },
+ {
+  "code": "58",
+  "name_nl": "Interne overboekingen",
+  "name_fr": "Virements internes",
+  "level": 2
+ },
+ {
+  "code": "6",
+  "name_nl": "Kosten",
+  "name_fr": "Charges",
+  "level": 1
+ },
+ {
+  "code": "60",
+  "name_nl": "Handelsgoederen, grond- en hulpstoffen",
+  "name_fr": "Approvisionnements et marchandises",
+  "level": 2
+ },
+ {
+  "code": "600",
+  "name_nl": "Aankopen van grondstoffen",
+  "name_fr": "Achats de matières premières",
+  "level": 3
+ },
+ {
+  "code": "601",
+  "name_nl": "Aankopen van hulpstoffen",
+  "name_fr": "Achats de fournitures",
+  "level": 3
+ },
+ {
+  "code": "602",
+  "name_nl": "Aankopen van diensten, werk en studies",
+  "name_fr": "Achats de services, travaux et études",
+  "level": 3
+ },
+ {
+  "code": "603",
+  "name_nl": "Algemene onderaannemingen",
+  "name_fr": "Sous-traitances générales",
+  "level": 3
+ },
+ {
+  "code": "604",
+  "name_nl": "Aankopen van handelsgoederen",
+  "name_fr": "Achats de marchandises",
+  "level": 3
+ },
+ {
+  "code": "605",
+  "name_nl": "Aankopen van onroerende goederen bestemd voor verkoop",
+  "name_fr": "Achats d'immeubles destinés à la vente",
+  "level": 3
+ },
+ {
+  "code": "608",
+  "name_nl": "Ontvangen kortingen, ristorno's en rabatten (–)",
+  "name_fr": "Remises, ristournes et rabais (–)",
+  "level": 3
+ },
+ {
+  "code": "609",
+  "name_nl": "Voorraadwijzigingen",
+  "name_fr": "Variations des stocks",
+  "level": 3
+ },
+ {
+  "code": "6090",
+  "name_nl": "van grondstoffen",
+  "name_fr": "de matières premières",
+  "level": 4
+ },
+ {
+  "code": "6091",
+  "name_nl": "van hulpstoffen",
+  "name_fr": "de fournitures",
+  "level": 4
+ },
+ {
+  "code": "6094",
+  "name_nl": "van handelsgoederen",
+  "name_fr": "de marchandises",
+  "level": 4
+ },
+ {
+  "code": "6095",
+  "name_nl": "van gekochte onroerende goederen bestemd voor verkoop",
+  "name_fr": "d'immeubles achetés destinés à la vente",
+  "level": 4
+ },
+ {
+  "code": "61",
+  "name_nl": "Diensten en diverse goederen",
+  "name_fr": "Services et biens divers",
+  "level": 2
+ },
+ {
+  "code": "617",
+  "name_nl": "Uitzendkrachten en personen ter beschikking gesteld van de onderneming",
+  "name_fr": "Personnel intérimaire et personnes mises à la disposition de l'entreprise",
+  "level": 3
+ },
+ {
+  "code": "618",
+  "name_nl": "Bezoldigingen, premies voor buitenwettelijke verzekeringen, ouderdoms- en overlevingspensioenen van bestuurders, zaakvoerders en werkende vennoten, die niet worden toegekend uit hoofde van een arbeidsovereenkomst",
+  "name_fr": "Rémunérations, primes pour assurances extralégales, pensions de retraite et de survie des administrateurs, gérants et associés actifs qui ne sont pas attribuées en vertu d'un contrat de travail",
+  "level": 3
+ },
+ {
+  "code": "62",
+  "name_nl": "Bezoldigingen, sociale lasten en pensioenen",
+  "name_fr": "Rémunérations, charges sociales et pensions",
+  "level": 2
+ },
+ {
+  "code": "620",
+  "name_nl": "Bezoldigingen en rechtstreekse sociale voordelen",
+  "name_fr": "Rémunérations et avantages sociaux directs",
+  "level": 3
+ },
+ {
+  "code": "6200",
+  "name_nl": "Bestuurders of zaakvoerder",
+  "name_fr": "Administrateurs ou gérants",
+  "level": 4
+ },
+ {
+  "code": "6201",
+  "name_nl": "Directiepersoneel",
+  "name_fr": "Personnel de direction",
+  "level": 4
+ },
+ {
+  "code": "6202",
+  "name_nl": "Bedienden",
+  "name_fr": "Employés",
+  "level": 4
+ },
+ {
+  "code": "6203",
+  "name_nl": "Arbeiders",
+  "name_fr": "Ouvriers",
+  "level": 4
+ },
+ {
+  "code": "6204",
+  "name_nl": "Andere personeelsleden",
+  "name_fr": "Autres membres du personnel",
+  "level": 4
+ },
+ {
+  "code": "621",
+  "name_nl": "Werkgeversbijdragen voor sociale verzekeringen",
+  "name_fr": "Cotisations patronales pour assurances sociales",
+  "level": 3
+ },
+ {
+  "code": "622",
+  "name_nl": "Werkgeverspremies voor bovenwettelijke verzekeringen",
+  "name_fr": "Primes patronales pour assurances extra-légales",
+  "level": 3
+ },
+ {
+  "code": "623",
+  "name_nl": "Andere personeelskosten",
+  "name_fr": "Autres frais du personnel",
+  "level": 3
+ },
+ {
+  "code": "624",
+  "name_nl": "Ouderdoms- en overlevingspensioenen",
+  "name_fr": "Pensions de retraite et de survie",
+  "level": 3
+ },
+ {
+  "code": "6240",
+  "name_nl": "Bestuurders of zaakvoerders",
+  "name_fr": "Administrateurs ou gérants",
+  "level": 4
+ },
+ {
+  "code": "6241",
+  "name_nl": "Personeel",
+  "name_fr": "Personnel",
+  "level": 4
+ },
+ {
+  "code": "63",
+  "name_nl": "Afschrijvingen, waardeverminderingen en voorzieningen voor risico's",
+  "name_fr": "Amortissements, réductions de valeur et provisions pour risques",
+  "level": 2
+ },
+ {
+  "code": "630",
+  "name_nl": "Afschrijvingen en waardeverminderingen op vaste activa-toevoeging",
+  "name_fr": "Dotations aux amortissements et aux réductions de valeur sur immobilisations",
+  "level": 3
+ },
+ {
+  "code": "6300",
+  "name_nl": "Afschrijvingen op oprichtingskosten",
+  "name_fr": "Dotations aux amortissements sur frais d'établissement",
+  "level": 4
+ },
+ {
+  "code": "6301",
+  "name_nl": "Afschrijvingen op immateriële vaste activa",
+  "name_fr": "Dotation aux amortissements sur immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "6302",
+  "name_nl": "Afschrijvingen op materiële vaste activa",
+  "name_fr": "Dotation aux amortissements sur immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "6308",
+  "name_nl": "Waardeverminderingen op immateriële vaste activa",
+  "name_fr": "Dotation aux réductions de valeur sur immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "6309",
+  "name_nl": "Waardeverminderingen op materiële vaste activa",
+  "name_fr": "Dotation aux réductions de valeur sur immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "631",
+  "name_nl": "Waardeverminderingen op voorraden",
+  "name_fr": "Réductions de valeur sur stocks",
+  "level": 3
+ },
+ {
+  "code": "6310",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6311",
+  "name_nl": "Terugneming (–)",
+  "name_fr": "Reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "632",
+  "name_nl": "Waardeverminderingen op bestellingen in uitvoering",
+  "name_fr": "Réductions de valeur sur commandes en cours d'exécution",
+  "level": 3
+ },
+ {
+  "code": "6320",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6321",
+  "name_nl": "Terugneming (–)",
+  "name_fr": "Reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "633",
+  "name_nl": "Waardeverminderingen op handelsvorderingen op meer dan een jaar",
+  "name_fr": "Réductions de valeur sur créances commerciales à plus d'un an",
+  "level": 3
+ },
+ {
+  "code": "6330",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6331",
+  "name_nl": "Terugneming (–)",
+  "name_fr": "Reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "634",
+  "name_nl": "Waardeverminderingen op handelsvorderingen op ten hoogste één jaar",
+  "name_fr": "Réductions de valeur sur créances à un an au plus",
+  "level": 3
+ },
+ {
+  "code": "6340",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6341",
+  "name_nl": "Terugneming (–)",
+  "name_fr": "Reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "635",
+  "name_nl": "Voorzieningen voor pensioenen en soortgelijke verplichtingen",
+  "name_fr": "Provisions pour pensions et obligations similaires",
+  "level": 3
+ },
+ {
+  "code": "6350",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6351",
+  "name_nl": "Besteding en terugneming (–)",
+  "name_fr": "Utilisations et reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "636",
+  "name_nl": "Voorzieningen voor grote herstellingswerken en grote onderhoudswerken",
+  "name_fr": "Provisions pour grosses réparations et gros entretiens",
+  "level": 3
+ },
+ {
+  "code": "6360",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6361",
+  "name_nl": "Besteding en terugneming (–)",
+  "name_fr": "Utilisations et reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "637",
+  "name_nl": "Voorzieningen voor milieuverplichtingen",
+  "name_fr": "Provisions pour obligations environnementales",
+  "level": 3
+ },
+ {
+  "code": "6370",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6371",
+  "name_nl": "Besteding en terugneming (–)",
+  "name_fr": "Utilisations et reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "638",
+  "name_nl": "Voorzieningen voor andere risico's en kosten",
+  "name_fr": "Provisions pour autres risques et charges",
+  "level": 3
+ },
+ {
+  "code": "6380",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6381",
+  "name_nl": "Besteding en terugneming (–)",
+  "name_fr": "Utilisations et reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "64",
+  "name_nl": "Andere bedrijfskosten",
+  "name_fr": "Autres charges d'exploitation",
+  "level": 2
+ },
+ {
+  "code": "640",
+  "name_nl": "Bedrijfsbelastingen",
+  "name_fr": "Charges fiscales d'exploitation",
+  "level": 3
+ },
+ {
+  "code": "641",
+  "name_nl": "Minderwaarden op de courante realisatie van vaste activa",
+  "name_fr": "Moins-values sur réalisations courantes d'immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "642",
+  "name_nl": "Minderwaarden op de realisatie van handelsvorderingen",
+  "name_fr": "Moins-values sur réalisations de créances commerciales",
+  "level": 3
+ },
+ {
+  "code": "643",
+  "name_nl": "Diverse bedrijfskosten",
+  "name_fr": "Charges d'exploitation diverses",
+  "level": 3
+ },
+ {
+  "code": "649",
+  "name_nl": "Als herstructureringskosten geactiveerde bedrijfskosten (–)",
+  "name_fr": "Charges d'exploitation portées à l'actif au titre de frais de restructuration (–)",
+  "level": 3
+ },
+ {
+  "code": "65",
+  "name_nl": "Financiële kosten",
+  "name_fr": "Charges financières",
+  "level": 2
+ },
+ {
+  "code": "650",
+  "name_nl": "Kosten van schulden",
+  "name_fr": "Charges des dettes",
+  "level": 3
+ },
+ {
+  "code": "6500",
+  "name_nl": "Rente, commissies en kosten verbonden aan schulden",
+  "name_fr": "Intérêts, commissions et frais afférents aux dettes",
+  "level": 4
+ },
+ {
+  "code": "6501",
+  "name_nl": "Afschrijving van kosten bij uitgifte van leningen",
+  "name_fr": "Amortissements des frais d'émission d'emprunts",
+  "level": 4
+ },
+ {
+  "code": "6502",
+  "name_nl": "Geactiveerde intercalaire interesten (–)",
+  "name_fr": "Intérêts intercalaires portés à l'actif (–)",
+  "level": 4
+ },
+ {
+  "code": "651",
+  "name_nl": "Waardeverminderingen op vlottende activa",
+  "name_fr": "Réductions de valeur sur actifs circulants",
+  "level": 3
+ },
+ {
+  "code": "6510",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6511",
+  "name_nl": "Terugneming (–)",
+  "name_fr": "Reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "652",
+  "name_nl": "Minderwaarden op de realisatie van vlottende activa",
+  "name_fr": "Moins-values sur réalisation d'actifs circulants",
+  "level": 3
+ },
+ {
+  "code": "653",
+  "name_nl": "Discontokosten op vorderingen",
+  "name_fr": "Charges d'escompte de créances",
+  "level": 3
+ },
+ {
+  "code": "654",
+  "name_nl": "Wisselresultaten",
+  "name_fr": "Différences de change",
+  "level": 3
+ },
+ {
+  "code": "655",
+  "name_nl": "Resultaten uit de omrekening van vreemde valuta",
+  "name_fr": "Écarts de conversion des devises",
+  "level": 3
+ },
+ {
+  "code": "656",
+  "name_nl": "Voorzieningen met financieel karakter",
+  "name_fr": "Provisions à caractère financier",
+  "level": 3
+ },
+ {
+  "code": "6560",
+  "name_nl": "Toevoegingen",
+  "name_fr": "Dotations",
+  "level": 4
+ },
+ {
+  "code": "6561",
+  "name_nl": "Bestedingen en terugnemingen (–)",
+  "name_fr": "Utilisations et reprises (–)",
+  "level": 4
+ },
+ {
+  "code": "657",
+  "name_nl": "Diverse financiële kosten",
+  "name_fr": "Charges financières diverses",
+  "level": 3
+ },
+ {
+  "code": "659",
+  "name_nl": "Als herstructureringskosten geactiveerde financiële kosten (–)",
+  "name_fr": "Charges financières portées à l'actif au titre de frais de restructuration (–)",
+  "level": 3
+ },
+ {
+  "code": "66",
+  "name_nl": "Niet-recurrente bedrijfs- of financiële kosten",
+  "name_fr": "Charges d'exploitation et charges financières non récurrentes",
+  "level": 2
+ },
+ {
+  "code": "660",
+  "name_nl": "Niet-recurrente afschrijvingen en waardeverminderingen (toevoeging)",
+  "name_fr": "Amortissements et réductions de valeur non récurrents (dotations)",
+  "level": 3
+ },
+ {
+  "code": "6600",
+  "name_nl": "op oprichtingskosten",
+  "name_fr": "sur frais d'établissement",
+  "level": 4
+ },
+ {
+  "code": "6601",
+  "name_nl": "op immateriële vaste activa",
+  "name_fr": "sur immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "6602",
+  "name_nl": "op materiële vaste activa",
+  "name_fr": "sur immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "661",
+  "name_nl": "Waardeverminderingen op financiële vaste activa (toevoeging)",
+  "name_fr": "Réduction de valeur sur immobilisations financières (dotation)",
+  "level": 3
+ },
+ {
+  "code": "662",
+  "name_nl": "Voorzieningen voor niet-recurrente risico's en kosten",
+  "name_fr": "Provisions pour risques et charges non récurrents",
+  "level": 3
+ },
+ {
+  "code": "6620",
+  "name_nl": "Voorzieningen voor niet-recurrente bedrijfsrisico's en -kosten",
+  "name_fr": "Provisions pour risques et charges d'exploitation non récurrents",
+  "level": 4
+ },
+ {
+  "code": "66200",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 5
+ },
+ {
+  "code": "66201",
+  "name_nl": "Besteding (–)",
+  "name_fr": "Utilisation (–)",
+  "level": 5
+ },
+ {
+  "code": "6621",
+  "name_nl": "Voorzieningen voor niet-recurrente financiële risico's en kosten",
+  "name_fr": "Provisions pour risques et charges financiers non récurrents",
+  "level": 4
+ },
+ {
+  "code": "66210",
+  "name_nl": "Toevoeging",
+  "name_fr": "Dotations",
+  "level": 5
+ },
+ {
+  "code": "66211",
+  "name_nl": "Besteding (–)",
+  "name_fr": "Utilisation (–)",
+  "level": 5
+ },
+ {
+  "code": "663",
+  "name_nl": "Minderwaarden op de realisatie van vaste activa",
+  "name_fr": "Moins-values sur réalisation d'actifs immobilisés",
+  "level": 3
+ },
+ {
+  "code": "6630",
+  "name_nl": "Minderwaarde op de realisatie van immateriële en materiële vaste activa",
+  "name_fr": "Moins-values sur réalisation d'immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "6631",
+  "name_nl": "Minderwaarde op de realisatie van financiële vaste activa",
+  "name_fr": "Moins-values sur réalisation d'immobilisations financières",
+  "level": 4
+ },
+ {
+  "code": "664",
+  "name_nl": "Andere niet-recurrente bedrijfskosten",
+  "name_fr": "Autres charges d'exploitation non récurrentes",
+  "level": 3
+ },
+ {
+  "code": "668",
+  "name_nl": "Andere niet-recurrente financiële kosten",
+  "name_fr": "Autres charges financières non récurrentes",
+  "level": 3
+ },
+ {
+  "code": "6690",
+  "name_nl": "Als herstructureringskosten geactiveerde niet-recurrente bedrijfskosten (–)",
+  "name_fr": "Charges d'exploitation non récurrentes portées à l'actif au titre de frais de restructuration (–)",
+  "level": 4
+ },
+ {
+  "code": "6691",
+  "name_nl": "Als herstructureringskosten geactiveerde niet-recurrente financiële kosten (–)",
+  "name_fr": "Charges financières non récurrentes portées à l'actif au titre de frais de restructuration (–)",
+  "level": 4
+ },
+ {
+  "code": "67",
+  "name_nl": "Belastingen op het resultaat",
+  "name_fr": "Impôts sur le résultat",
+  "level": 2
+ },
+ {
+  "code": "670",
+  "name_nl": "Belgische belastingen op het resultaat van het boekjaar",
+  "name_fr": "Impôts belges sur le résultat de l'exercice",
+  "level": 3
+ },
+ {
+  "code": "6700",
+  "name_nl": "Verschuldigde of gestorte belastingen en voorheffingen",
+  "name_fr": "Impôts et précomptes dus ou versés",
+  "level": 4
+ },
+ {
+  "code": "6701",
+  "name_nl": "Geactiveerde overschotten van betaalde belastingen en voorheffingen (–)",
+  "name_fr": "Excédent de versements d'impôts et de précomptes porté à l'actif (–)",
+  "level": 4
+ },
+ {
+  "code": "6702",
+  "name_nl": "Geraamde belastingen",
+  "name_fr": "Charges fiscales estimées",
+  "level": 4
+ },
+ {
+  "code": "671",
+  "name_nl": "Belgische belastingen op het resultaat van vorige boekjaren",
+  "name_fr": "Impôts belges sur le résultat d'exercices antérieurs",
+  "level": 3
+ },
+ {
+  "code": "6710",
+  "name_nl": "Verschuldigde of gestorte belastingsupplementen",
+  "name_fr": "Suppléments d'impôts dus ou versés",
+  "level": 4
+ },
+ {
+  "code": "6711",
+  "name_nl": "Geraamde belastingsupplementen",
+  "name_fr": "Suppléments d'impôts estimés",
+  "level": 4
+ },
+ {
+  "code": "6712",
+  "name_nl": "Gevormde fiscale voorzieningen",
+  "name_fr": "Provisions fiscales constituées",
+  "level": 4
+ },
+ {
+  "code": "672",
+  "name_nl": "Buitenlandse belastingen op het resultaat van het boekjaar",
+  "name_fr": "Impôts étrangers sur le résultat de l'exercice",
+  "level": 3
+ },
+ {
+  "code": "673",
+  "name_nl": "Buitenlandse belastingen op het resultaat van vorige boekjaren",
+  "name_fr": "Impôts étrangers sur le résultat d'exercices antérieurs",
+  "level": 3
+ },
+ {
+  "code": "68",
+  "name_nl": "Overboeking naar de uitgestelde belastingen en naar de belastingvrije reserves",
+  "name_fr": "Transferts aux impôts différés et aux réserves immunisées",
+  "level": 2
+ },
+ {
+  "code": "680",
+  "name_nl": "Overboeking naar de uitgestelde belastingen",
+  "name_fr": "Transferts aux impôts différés",
+  "level": 3
+ },
+ {
+  "code": "689",
+  "name_nl": "Overboeking naar de belastingvrije reserves",
+  "name_fr": "Transferts aux réserves immunisées",
+  "level": 3
+ },
+ {
+  "code": "69",
+  "name_nl": "Resultatenverwerking",
+  "name_fr": "Affectations et prélèvements",
+  "level": 2
+ },
+ {
+  "code": "690",
+  "name_nl": "Overgedragen verlies van het vorige boekjaar",
+  "name_fr": "Perte reportée de l'exercice précédent",
+  "level": 3
+ },
+ {
+  "code": "691",
+  "name_nl": "Toevoeging aan de inbreng",
+  "name_fr": "Affectations à l'apport",
+  "level": 3
+ },
+ {
+  "code": "692",
+  "name_nl": "Toevoeging aan de reserves",
+  "name_fr": "Dotation aux réserves",
+  "level": 3
+ },
+ {
+  "code": "6920",
+  "name_nl": "Toevoeging aan de wettelijke reserve",
+  "name_fr": "Dotation à la réserve légale",
+  "level": 4
+ },
+ {
+  "code": "6921",
+  "name_nl": "Toevoeging aan de overige reserves",
+  "name_fr": "Dotation aux autres réserves",
+  "level": 4
+ },
+ {
+  "code": "693",
+  "name_nl": "Over te dragen winst",
+  "name_fr": "Bénéfices à reporter",
+  "level": 3
+ },
+ {
+  "code": "694",
+  "name_nl": "Vergoeding van de inbreng",
+  "name_fr": "Rémunération de l'apport",
+  "level": 3
+ },
+ {
+  "code": "695",
+  "name_nl": "Bestuurders of zaakvoerders",
+  "name_fr": "Administrateurs ou gérants",
+  "level": 3
+ },
+ {
+  "code": "696",
+  "name_nl": "Werknemers",
+  "name_fr": "Employés",
+  "level": 3
+ },
+ {
+  "code": "697",
+  "name_nl": "Andere rechthebbenden",
+  "name_fr": "Autres applications",
+  "level": 3
+ },
+ {
+  "code": "7",
+  "name_nl": "Opbrengsten",
+  "name_fr": "Produits",
+  "level": 1
+ },
+ {
+  "code": "70",
+  "name_nl": "Omzet",
+  "name_fr": "Chiffre d'affaires",
+  "level": 2
+ },
+ {
+  "code": "700",
+  "name_nl": "Verkopen en dienstprestaties",
+  "name_fr": "Ventes et prestations de services",
+  "level": 3
+ },
+ {
+  "code": "708",
+  "name_nl": "Toegekende kortingen, ristorno's en rabatten (–)",
+  "name_fr": "Remises, ristournes et rabais accordés (–)",
+  "level": 3
+ },
+ {
+  "code": "71",
+  "name_nl": "Wijzigingen in de voorraden en in de bestellingen in uitvoering",
+  "name_fr": "Variation des stocks et des commandes en cours d'exécution",
+  "level": 2
+ },
+ {
+  "code": "712",
+  "name_nl": "in de voorraad goederen in bewerking",
+  "name_fr": "des en-cours de fabrication",
+  "level": 3
+ },
+ {
+  "code": "713",
+  "name_nl": "in de voorraad gereed product",
+  "name_fr": "des produits finis",
+  "level": 3
+ },
+ {
+  "code": "715",
+  "name_nl": "in de voorraad onroerende goederen bestemd voor verkoop",
+  "name_fr": "des immeubles construits destinés à la vente",
+  "level": 3
+ },
+ {
+  "code": "717",
+  "name_nl": "in de bestellingen in uitvoering",
+  "name_fr": "des commandes en cours d'exécution",
+  "level": 3
+ },
+ {
+  "code": "7170",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "7171",
+  "name_nl": "Toegerekende winst",
+  "name_fr": "Bénéfice pris en compte",
+  "level": 4
+ },
+ {
+  "code": "72",
+  "name_nl": "Geproduceerde vaste activa",
+  "name_fr": "Production immobilisée",
+  "level": 2
+ },
+ {
+  "code": "74",
+  "name_nl": "Andere bedrijfsopbrengsten",
+  "name_fr": "Autres produits d'exploitation",
+  "level": 2
+ },
+ {
+  "code": "740",
+  "name_nl": "Bedrijfssubsidies en compenserende bedragen",
+  "name_fr": "Subsides d'exploitation et montants compensatoires",
+  "level": 3
+ },
+ {
+  "code": "741",
+  "name_nl": "Meerwaarden op de courante realisatie van materiële vaste activa",
+  "name_fr": "Plus-values sur réalisations courantes d'immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "742",
+  "name_nl": "Meerwaarden op de realisatie van handelsvorderingen",
+  "name_fr": "Plus-values sur réalisations de créances commerciales",
+  "level": 3
+ },
+ {
+  "code": "743",
+  "name_nl": "Diverse bedrijfsopbrengsten",
+  "name_fr": "Produits d'exploitation divers",
+  "level": 3
+ },
+ {
+  "code": "75",
+  "name_nl": "Financiële opbrengsten",
+  "name_fr": "Produits financiers",
+  "level": 2
+ },
+ {
+  "code": "750",
+  "name_nl": "Opbrengsten uit financiële vaste activa",
+  "name_fr": "Produits des immobilisations financières",
+  "level": 3
+ },
+ {
+  "code": "751",
+  "name_nl": "Opbrengsten uit vlottende activa",
+  "name_fr": "Produits des actifs circulants",
+  "level": 3
+ },
+ {
+  "code": "752",
+  "name_nl": "Meerwaarden op de realisatie van vlottende activa",
+  "name_fr": "Plus-values sur réalisation d'actifs circulants",
+  "level": 3
+ },
+ {
+  "code": "753",
+  "name_nl": "Kapitaal- en interestsubsidies",
+  "name_fr": "Subsides en capital et en intérêts",
+  "level": 3
+ },
+ {
+  "code": "754",
+  "name_nl": "Wisselresultaten",
+  "name_fr": "Différences de change",
+  "level": 3
+ },
+ {
+  "code": "755",
+  "name_nl": "Resultaten uit de omrekening van vreemde valuta",
+  "name_fr": "Écarts de conversion des devises",
+  "level": 3
+ },
+ {
+  "code": "756",
+  "name_nl": "Diverse financiële opbrengsten",
+  "name_fr": "Produits financiers divers",
+  "level": 3
+ },
+ {
+  "code": "76",
+  "name_nl": "Niet-recurrente bedrijfs- of financiële opbrengsten",
+  "name_fr": "Produits d'exploitation ou financiers non récurrents",
+  "level": 2
+ },
+ {
+  "code": "760",
+  "name_nl": "Terugneming van afschrijvingen en waardeverminderingen",
+  "name_fr": "Reprises d'amortissements et de réductions de valeur",
+  "level": 3
+ },
+ {
+  "code": "7600",
+  "name_nl": "op immateriële vaste activa",
+  "name_fr": "sur immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "7601",
+  "name_nl": "op materiële vaste activa",
+  "name_fr": "sur immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "761",
+  "name_nl": "Terugneming van waardeverminderingen op financiële vaste activa",
+  "name_fr": "Reprises de réductions de valeur sur immobilisations financières",
+  "level": 3
+ },
+ {
+  "code": "762",
+  "name_nl": "Terugneming van voorzieningen voor niet-recurrente risico's en kosten",
+  "name_fr": "Reprises de provisions pour risques et charges non récurrents",
+  "level": 3
+ },
+ {
+  "code": "7620",
+  "name_nl": "Terugneming van voorzieningen voor niet-recurrente bedrijfsrisico's en -kosten",
+  "name_fr": "Reprises de provisions pour risques et charges d'exploitation non récurrents",
+  "level": 4
+ },
+ {
+  "code": "7621",
+  "name_nl": "Terugneming van voorzieningen voor niet-recurrente financiële risico's en kosten",
+  "name_fr": "Reprises de provisions pour risques et charges financiers non récurrents",
+  "level": 4
+ },
+ {
+  "code": "763",
+  "name_nl": "Meerwaarden op de realisatie van vaste activa",
+  "name_fr": "Plus-values sur réalisation d'actifs immobilisés",
+  "level": 3
+ },
+ {
+  "code": "7630",
+  "name_nl": "Meerwaarde op de realisatie van immateriële en materiële vaste activa",
+  "name_fr": "Plus-values sur réalisation d'immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "7631",
+  "name_nl": "Meerwaarde op de realisatie van financiële vaste activa",
+  "name_fr": "Plus-values sur réalisation d'immobilisations financières",
+  "level": 4
+ },
+ {
+  "code": "764",
+  "name_nl": "Andere niet-recurrente bedrijfsopbrengsten",
+  "name_fr": "Autres bénéfices d'exploitation non récurrents",
+  "level": 3
+ },
+ {
+  "code": "769",
+  "name_nl": "Andere niet-recurrente financiële opbrengsten",
+  "name_fr": "Autres produits financiers non récurrents",
+  "level": 3
+ },
+ {
+  "code": "77",
+  "name_nl": "Regularisering van belastingen en terugneming van fiscale voorzieningen",
+  "name_fr": "Régularisations d'impôts et reprises de provisions fiscales",
+  "level": 2
+ },
+ {
+  "code": "771",
+  "name_nl": "Belgische belastingen op het resultaat",
+  "name_fr": "Impôts belges sur le résultat",
+  "level": 3
+ },
+ {
+  "code": "7710",
+  "name_nl": "Regularisering van verschuldigde of betaalde belastingen",
+  "name_fr": "Régularisation d'impôts dus ou versés",
+  "level": 4
+ },
+ {
+  "code": "7711",
+  "name_nl": "Regularisering van geraamde belastingen",
+  "name_fr": "Régularisation d'impôts estimés",
+  "level": 4
+ },
+ {
+  "code": "7712",
+  "name_nl": "Terugneming van fiscale voorzieningen",
+  "name_fr": "Reprises de provisions fiscales",
+  "level": 4
+ },
+ {
+  "code": "773",
+  "name_nl": "Buitenlandse belastingen op het resultaat",
+  "name_fr": "Impôts étrangers sur le résultat",
+  "level": 3
+ },
+ {
+  "code": "78",
+  "name_nl": "Onttrekkingen aan de belastingvrije reserves en uitgestelde belastingen",
+  "name_fr": "Prélèvements sur les réserves immunisées et les impôts différés",
+  "level": 2
+ },
+ {
+  "code": "780",
+  "name_nl": "Onttrekkingen aan de uitgestelde belastingen",
+  "name_fr": "Prélèvements sur les impôts différés",
+  "level": 3
+ },
+ {
+  "code": "789",
+  "name_nl": "Onttrekkingen aan de belastingvrije reserves",
+  "name_fr": "Prélèvement sur les réserves immunisées",
+  "level": 3
+ },
+ {
+  "code": "79",
+  "name_nl": "Resultaatverwerking",
+  "name_fr": "Affectations et prélèvements",
+  "level": 2
+ },
+ {
+  "code": "790",
+  "name_nl": "Overgedragen winst van het vorige boekjaar",
+  "name_fr": "Bénéfice reporté de l'exercice précédent",
+  "level": 3
+ },
+ {
+  "code": "791",
+  "name_nl": "Onttrekking aan de inbreng",
+  "name_fr": "Prélèvements sur l'apport",
+  "level": 3
+ },
+ {
+  "code": "792",
+  "name_nl": "Onttrekking aan de reserves",
+  "name_fr": "Prélèvements sur les réserves",
+  "level": 3
+ },
+ {
+  "code": "793",
+  "name_nl": "Over te dragen verlies",
+  "name_fr": "Perte à reporter",
+  "level": 3
+ },
+ {
+  "code": "794",
+  "name_nl": "Tussenkomst van vennoten (of van de eigenaar) in het verlies",
+  "name_fr": "Intervention d'associés (ou du propriétaire) dans la perte",
+  "level": 3
+ },
+ {
+  "code": "0",
+  "name_nl": "Niet in de balans opgenomen rechten en verplichtingen",
+  "name_fr": "Droits et engagements hors bilan",
+  "level": 1
+ },
+ {
+  "code": "00",
+  "name_nl": "Zekerheden door derden gesteld voor rekening van de onderneming",
+  "name_fr": "Garanties constituées par des tiers pour compte de l'entreprise",
+  "level": 2
+ },
+ {
+  "code": "000",
+  "name_nl": "Crediteuren van de onderneming, houders van door derden gestelde zekerheden",
+  "name_fr": "Créanciers de l'entreprise, bénéficiaires de garanties de tiers",
+  "level": 3
+ },
+ {
+  "code": "001",
+  "name_nl": "Derden, stellers van zekerheden gesteld voor rekening van de onderneming",
+  "name_fr": "Tiers constituants de garanties pour compte de l'entreprise",
+  "level": 3
+ },
+ {
+  "code": "01",
+  "name_nl": "Persoonlijke zekerheden gesteld voor rekening van derden",
+  "name_fr": "Garanties personnelles constituées pour compte de tiers",
+  "level": 2
+ },
+ {
+  "code": "010",
+  "name_nl": "Debiteuren wegens verplichtingen uit wissels in omloop",
+  "name_fr": "Débiteurs pour engagements sur effets en circulation",
+  "level": 3
+ },
+ {
+  "code": "011",
+  "name_nl": "Crediteuren wegens verplichtingen uit wissels in omloop",
+  "name_fr": "Créanciers d'engagements sur effets en circulation",
+  "level": 3
+ },
+ {
+  "code": "0110",
+  "name_nl": "Door de ondernemingen geëndosseerde, overgedragen wissels",
+  "name_fr": "Effets cédés par l'entreprise sous son endos",
+  "level": 4
+ },
+ {
+  "code": "0111",
+  "name_nl": "Andere verplichtingen uit wissels in omloop",
+  "name_fr": "Autres engagements sur effets en circulation",
+  "level": 4
+ },
+ {
+  "code": "012",
+  "name_nl": "Debiteuren wegens andere persoonlijke zekerheden",
+  "name_fr": "Débiteurs pour autres garanties personnelles",
+  "level": 3
+ },
+ {
+  "code": "013",
+  "name_nl": "Crediteuren wegens andere persoonlijke zekerheden",
+  "name_fr": "Créanciers d'autres garanties personnelles",
+  "level": 3
+ },
+ {
+  "code": "02",
+  "name_nl": "Zakelijke zekerheden gesteld op eigen activa",
+  "name_fr": "Garanties réelles constituées sur avoirs propres",
+  "level": 2
+ },
+ {
+  "code": "020",
+  "name_nl": "Crediteuren van de onderneming, houders van zakelijke zekerheden",
+  "name_fr": "Créanciers de l'entreprise, bénéficiaires de garanties réelles",
+  "level": 3
+ },
+ {
+  "code": "021",
+  "name_nl": "Zakelijke zekerheden gesteld voor eigen rekening",
+  "name_fr": "Garanties réelles constituées pour compte propre",
+  "level": 3
+ },
+ {
+  "code": "022",
+  "name_nl": "Crediteuren van derden, houders van zakelijke zekerheden",
+  "name_fr": "Créanciers de tiers, bénéficiaires de garanties réelles",
+  "level": 3
+ },
+ {
+  "code": "023",
+  "name_nl": "Zakelijke zekerheden gesteld voor rekening van derden",
+  "name_fr": "Garanties réelles constituées pour compte de tiers",
+  "level": 3
+ },
+ {
+  "code": "03",
+  "name_nl": "Ontvangen zekerheden",
+  "name_fr": "Garanties reçues",
+  "level": 2
+ },
+ {
+  "code": "030",
+  "name_nl": "Statutaire bewaargevingen",
+  "name_fr": "Dépôts statutaires",
+  "level": 3
+ },
+ {
+  "code": "031",
+  "name_nl": "Statutaire bewaargevers",
+  "name_fr": "Déposants statutaires",
+  "level": 3
+ },
+ {
+  "code": "032",
+  "name_nl": "Ontvangen zekerheden",
+  "name_fr": "Garanties reçues",
+  "level": 3
+ },
+ {
+  "code": "033",
+  "name_nl": "Zekerheidsstellers",
+  "name_fr": "Constituant de garanties",
+  "level": 3
+ },
+ {
+  "code": "04",
+  "name_nl": "Goederen en waarden gehouden door derden in hun naam, maar ten bate en voor risico van de onderneming",
+  "name_fr": "Biens et valeurs détenus par des tiers en leur nom mais aux risques et profits de l'entreprise",
+  "level": 2
+ },
+ {
+  "code": "040",
+  "name_nl": "Derden, houders in hun naam, maar ten bate en voor risico van de onderneming van goederen en waarden",
+  "name_fr": "Tiers, détenteurs en leur nom mais aux risques et profits de l'entreprise de biens et de valeurs",
+  "level": 3
+ },
+ {
+  "code": "041",
+  "name_nl": "Goederen en waarden gehouden door derden in hun naam, maar ten bate en voor risico van de onderneming",
+  "name_fr": "Biens et valeurs détenus par des tiers en leur nom mais aux risques et profits de l'entreprise",
+  "level": 3
+ },
+ {
+  "code": "05",
+  "name_nl": "Verplichtingen tot aan- en verkoop van vaste activa",
+  "name_fr": "Engagements d'acquisition et de cession d'immobilisations",
+  "level": 2
+ },
+ {
+  "code": "050",
+  "name_nl": "Verplichtingen tot aankoop",
+  "name_fr": "Engagements d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "051",
+  "name_nl": "Crediteuren wegens verplichtingen tot aankoop",
+  "name_fr": "Créanciers d'engagements d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "052",
+  "name_nl": "Debiteuren wegens verplichtingen tot verkoop",
+  "name_fr": "Débiteurs pour engagements de cession",
+  "level": 3
+ },
+ {
+  "code": "053",
+  "name_nl": "Verplichtingen tot verkoop",
+  "name_fr": "Engagements de cession",
+  "level": 3
+ },
+ {
+  "code": "06",
+  "name_nl": "Termijnovereenkomsten",
+  "name_fr": "Marchés à terme",
+  "level": 2
+ },
+ {
+  "code": "060",
+  "name_nl": "Op termijn gekochte goederen - te ontvangen",
+  "name_fr": "Marchandises achetées à terme - à recevoir",
+  "level": 3
+ },
+ {
+  "code": "061",
+  "name_nl": "Crediteuren wegens op termijn gekochte goederen",
+  "name_fr": "Créanciers pour marchandises achetées à terme",
+  "level": 3
+ },
+ {
+  "code": "062",
+  "name_nl": "Debiteuren wegens op termijn verkochte goederen",
+  "name_fr": "Débiteurs pour marchandises vendues à terme",
+  "level": 3
+ },
+ {
+  "code": "063",
+  "name_nl": "Op termijn verkochte goederen - te leveren",
+  "name_fr": "Marchandises vendues à terme - à livrer",
+  "level": 3
+ },
+ {
+  "code": "064",
+  "name_nl": "Op termijn gekochte deviezen - te ontvangen",
+  "name_fr": "Devises achetées à terme - à recevoir",
+  "level": 3
+ },
+ {
+  "code": "065",
+  "name_nl": "Crediteuren wegens op termijn gekochte deviezen",
+  "name_fr": "Créanciers pour devises achetées à terme",
+  "level": 3
+ },
+ {
+  "code": "066",
+  "name_nl": "Debiteuren wegens op termijn verkochte deviezen",
+  "name_fr": "Débiteurs pour devises vendues à terme",
+  "level": 3
+ },
+ {
+  "code": "067",
+  "name_nl": "Op termijn verkochte deviezen - te leveren",
+  "name_fr": "Devises vendues à terme - à livrer",
+  "level": 3
+ },
+ {
+  "code": "07",
+  "name_nl": "Goederen en waarden van derden gehouden door de onderneming",
+  "name_fr": "Biens et valeurs de tiers détenus par l'établissement",
+  "level": 2
+ },
+ {
+  "code": "070",
+  "name_nl": "Gebruiksrechten op lange termijn",
+  "name_fr": "Droits d'usage à long terme",
+  "level": 3
+ },
+ {
+  "code": "0700",
+  "name_nl": "Terreinen en gebouwen",
+  "name_fr": "Sur terrains et construction",
+  "level": 4
+ },
+ {
+  "code": "0701",
+  "name_nl": "Installaties, machines en uitrusting",
+  "name_fr": "Sur installations, machines et outillage",
+  "level": 4
+ },
+ {
+  "code": "0702",
+  "name_nl": "Meubilair en rollend materieel",
+  "name_fr": "Sur mobilier et matériel roulant",
+  "level": 4
+ },
+ {
+  "code": "071",
+  "name_nl": "Crediteuren wegens huurgelden en vergoedingen",
+  "name_fr": "Créanciers de loyers et redevances",
+  "level": 3
+ },
+ {
+  "code": "072",
+  "name_nl": "Goederen en waarden door derden in bewaring, in consignatie of in bewerking gegeven",
+  "name_fr": "Biens et valeurs de tiers reçus en dépôt, en consignation ou à façon",
+  "level": 3
+ },
+ {
+  "code": "073",
+  "name_nl": "Committenten en deponenten van goederen en waarden",
+  "name_fr": "Commettants et déposants de biens et de valeurs",
+  "level": 3
+ },
+ {
+  "code": "074",
+  "name_nl": "Goederen en waarden gehouden voor rekening of ten bate en voor risico van derden",
+  "name_fr": "Biens et valeurs détenus pour compte ou aux risques et profits de tiers",
+  "level": 3
+ },
+ {
+  "code": "075",
+  "name_nl": "Crediteuren wegens goederen en waarden gehouden voor rekening of ten bate en voor risico van derden",
+  "name_fr": "Créanciers de biens et valeurs détenus pour compte de tiers ou à leurs risques et profits",
+  "level": 3
+ },
+ {
+  "code": "09",
+  "name_nl": "Diverse rechten en verplichtingen",
+  "name_fr": "Droits et engagements divers",
+  "level": 2
+ }
+]

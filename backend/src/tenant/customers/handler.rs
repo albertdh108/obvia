@@ -75,6 +75,37 @@ pub async fn get_resolved<A: AppStateInterface>(
 }
 
 #[utoipa::path(
+    get, path = "/api/customers/select_list", tag = "Customers",
+    summary = "Get the active customers for selection lists",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Select-list items", body = SuccessResponse<EmptyType, Vec<crate::common::model::SelectOption>>),
+        (status = 401, description = "Authentication required")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::customers::handler::select_list",
+    skip(app_state)
+)]
+pub async fn select_list<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.get_select_list_items().await, app_state.clone()).await?;
+    Ok(map_handler_err(
+        SuccessResponseBuilder::<EmptyType, _>::new()
+            .status_code(StatusCode::OK)
+            .data(result)
+            .build(),
+        app_state,
+    )
+    .await?
+    .into_response())
+}
+
+#[utoipa::path(
     get, path = "/api/customers/get_full", tag = "Customers",
     summary = "Get a customer with resolved addresses",
     params(("uuid" = uuid::Uuid, Query, description = "Customer ID")),
@@ -337,6 +368,7 @@ mod tests {
         extract_json_response, generate_expired_jwt, generate_jwt_with_invalid_signature,
         generate_valid_jwt,
     };
+    use crate::common::model::SelectOption;
     use crate::common::pdf::tests::{PDF_GENERATOR_TEST_SYNC, extract_pdf_text};
     use crate::common::pdf::{MockPdfGenerator, PdfGenerator, PdfTemplates};
     use crate::common::tests::MockAppState;
@@ -1138,6 +1170,62 @@ mod tests {
         });
 
         assert_eq!(response_body, expected_body);
+    }
+
+    #[tokio::test]
+    async fn test_select_list_success() {
+        let active_tenant_id = Uuid::now_v7();
+        let options = vec![SelectOption {
+            value: Uuid::now_v7().to_string(),
+            title: "Example Ltd".to_string(),
+        }];
+
+        let mut customers_repo = MockCustomersRepository::new();
+        customers_repo
+            .expect_get_select_list_items()
+            .times(1)
+            .returning({
+                let options = options.clone();
+                move || Ok(options.clone())
+            });
+
+        let mut app_state = MockAppState::new();
+        let customers_repo = Arc::new(customers_repo);
+        let test_config = test_app_config_builder().build().unwrap();
+        app_state
+            .expect_customers_repo()
+            .with(eq(active_tenant_id))
+            .times(1)
+            .returning(move |_| Ok(customers_repo.clone()));
+        app_state
+            .expect_config()
+            .times(1)
+            .return_const(test_config.clone());
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    generate_valid_jwt(None, Some(active_tenant_id))
+                ),
+            )
+            .method("GET")
+            .uri("/api/customers/select_list")
+            .body("".to_string())
+            .unwrap();
+
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(customers::routes::routes(Arc::new(app_state))),
+        );
+
+        let response = app.oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            extract_json_response(response).await,
+            json!({ "meta": null, "data": options })
+        );
     }
 
     #[tokio::test]

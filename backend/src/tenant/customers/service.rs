@@ -20,6 +20,7 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryError;
 use crate::common::error::v2::{AppError, AppErrorVisibility};
+use crate::common::model::SelectOption;
 #[double]
 use crate::common::pdf::PdfGenerator;
 use crate::common::pdf::{PdfGenError, PdfTemplates};
@@ -151,6 +152,9 @@ pub trait CustomerService {
         &self,
         path: &Path,
     ) -> impl Future<Output = CustomersServiceResult<()>> + Sync;
+    fn get_select_list_items(
+        &self,
+    ) -> impl Future<Output = CustomersServiceResult<Vec<SelectOption>>> + Send;
 }
 
 impl<'a, T> CustomerService for BaseService<'a, T>
@@ -274,5 +278,13 @@ where
         let mut file = File::create(path)?;
         file.write_all(&pdf)?;
         Ok(())
+    }
+
+    async fn get_select_list_items(&self) -> CustomersServiceResult<Vec<SelectOption>> {
+        Ok(self
+            .module()
+            .customers_repo(self.active_tenant()?)?
+            .get_select_list_items()
+            .await?)
     }
 }

@@ -57,7 +57,7 @@ import { today } from "@/components/modules/accounting_shared/format";
 import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
 import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
 import { select_list as selectJournals } from "@/components/modules/journals/lib/slice";
-import { select_list as selectWorksheetLists } from "@/components/modules/worksheets/lib/slice";
+import { select_list as selectCustomers } from "@/components/modules/customers/lib/slice";
 import { get, post, save } from "./lib/slice";
 import type { EntryError } from "./lib/schemas";
 import {
@@ -104,11 +104,7 @@ export default function Edit() {
         useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
     );
     const customers = useSelectOptions(
-        useCallback(
-            () =>
-                dispatch(selectWorksheetLists({ list: "customers" })).unwrap(),
-            [dispatch],
-        ),
+        useCallback(() => dispatch(selectCustomers({})).unwrap(), [dispatch]),
     );
 
     const totals = computeTotals(lines);

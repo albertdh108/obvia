@@ -36,6 +36,7 @@ import {
 } from "@/components/modules/auth/lib/slice.ts";
 import type { ApiResult } from "@/lib/api/types";
 import { notifyApiError } from "@/lib/api/notifyApiErrors";
+import { createApiThunk } from "@/lib/api/api_thunk";
 
 interface CustomersState {
     status: "idle" | "loading" | "succeeded" | "failed";
@@ -44,6 +45,11 @@ interface CustomersState {
 const initialState: CustomersState = {
     status: "idle",
 };
+
+export const select_list = createApiThunk(
+    "customers/select_list",
+    (_args: object, token, signal) => customersApi.select_list(token, signal),
+);
 
 export const create = createAsyncThunk<
     ApiResult<CreateCustomerResponse, CustomerErrors>,

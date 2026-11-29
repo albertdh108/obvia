@@ -38,6 +38,9 @@ import {
 } from "@/components/modules/customers/lib/guards.ts";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResult } from "@/lib/api/types";
+import { schemaGuard, selectOptionListResponseSchema } from "@/lib/api/schemas";
+
+const isSelectListResponse = schemaGuard(selectOptionListResponseSchema);
 
 export async function create(
     input: CustomerUserInput,
@@ -136,5 +139,15 @@ export async function print(
         signal,
         guard: (data): data is Uint8Array<ArrayBuffer> =>
             data instanceof Uint8Array,
+    });
+}
+
+/** Active customers, for selection lists. */
+export async function select_list(token: string | null, signal?: AbortSignal) {
+    return apiRequest(`/api/customers/select_list`, {
+        method: "GET",
+        token,
+        signal,
+        guard: isSelectListResponse,
     });
 }
