@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+pub(crate) mod amount;
 pub(crate) mod db_host;
 pub(crate) mod db_name;
 pub(crate) mod db_password;
@@ -28,12 +29,14 @@ pub(crate) mod empty;
 pub(crate) mod first_name;
 pub(crate) mod float64;
 pub(crate) mod integer32;
+pub(crate) mod iso_date;
 pub(crate) mod last_name;
 pub(crate) mod password;
 pub(crate) mod quantity;
 pub(crate) mod uuid;
 pub(crate) mod vat_number;
 
+pub(crate) use amount::Amount;
 pub(crate) use db_host::DbHost;
 pub(crate) use db_name::DbName;
 pub(crate) use db_password::DbPassword;
@@ -45,6 +48,7 @@ pub(crate) use empty::Empty;
 pub(crate) use first_name::FirstName;
 pub(crate) use float64::Float64;
 pub(crate) use integer32::Integer32;
+pub(crate) use iso_date::IsoDate;
 pub(crate) use last_name::LastName;
 pub(crate) use password::Password;
 pub(crate) use uuid::UuidVO;

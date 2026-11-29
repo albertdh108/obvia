@@ -48,6 +48,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "L'utilisateur a été créé",
     },
     Entry {
+        hu: "A főkönyvi számla törlése sikeresen megtörtént",
+        en: "The account has been deleted",
+        nl: "De rekening is verwijderd",
+        fr: "Le compte a été supprimé",
+    },
+    Entry {
         hu: "A gyártmány nem lehet 100 karakternél hosszabb",
         en: "The make may not be longer than 100 characters",
         nl: "Het merk mag niet langer zijn dan 100 tekens",
@@ -130,6 +136,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Two-factor authentication is already turned on.",
         nl: "Tweestapsverificatie is al ingeschakeld.",
         fr: "La vérification en deux étapes est déjà activée.",
+    },
+    Entry {
+        hu: "A könyvelés törlése sikeresen megtörtént",
+        en: "The entry has been deleted",
+        nl: "De boeking is verwijderd",
+        fr: "L'écriture a été supprimée",
+    },
+    Entry {
+        hu: "A könyveléshez legalább két sor szükséges",
+        en: "An entry needs at least two lines",
+        nl: "Een boeking heeft minstens twee regels nodig",
+        fr: "Une écriture doit compter au moins deux lignes",
+    },
+    Entry {
+        hu: "A könyvelési szabályok nem engedik ezt a műveletet",
+        en: "The bookkeeping rules do not allow this",
+        nl: "De boekhoudregels laten dit niet toe",
+        fr: "Les règles comptables ne permettent pas cette opération",
     },
     Entry {
         hu: "A következő hivatkozásra kattintva megváltoztathatod a fiókodhoz tartozó jelszavadat.",
@@ -282,10 +306,34 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le bon de travail a été supprimé",
     },
     Entry {
+        hu: "A napló kódja 1–10 karakter lehet, szóköz nélkül",
+        en: "A journal code has 1 to 10 characters, without spaces",
+        nl: "Een dagboekcode telt 1 tot 10 tekens, zonder spaties",
+        fr: "Le code du journal compte 1 à 10 caractères, sans espace",
+    },
+    Entry {
+        hu: "A napló nem található",
+        en: "Journal not found",
+        nl: "Dagboek niet gevonden",
+        fr: "Journal introuvable",
+    },
+    Entry {
+        hu: "A napló törlése sikeresen megtörtént",
+        en: "The journal has been deleted",
+        nl: "Het dagboek is verwijderd",
+        fr: "Le journal a été supprimé",
+    },
+    Entry {
         hu: "A név nem lehet 255 karakternél hosszabb",
         en: "The name may not be longer than 255 characters",
         nl: "De naam mag niet langer zijn dan 255 tekens",
         fr: "Le nom ne peut pas dépasser 255 caractères",
+    },
+    Entry {
+        hu: "A név nem lehet 50 karakternél hosszabb",
+        en: "The name may not be longer than 50 characters",
+        nl: "De naam mag niet langer zijn dan 50 tekens",
+        fr: "Le nom ne peut pas dépasser 50 caractères",
     },
     Entry {
         hu: "A név nem lehet hosszabb 255 karakternél",
@@ -336,6 +384,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le service a été supprimé",
     },
     Entry {
+        hu: "A számla nem található",
+        en: "Account not found",
+        nl: "Rekening niet gevonden",
+        fr: "Compte introuvable",
+    },
+    Entry {
+        hu: "A számlaszám csak számjegyekből állhat, legfeljebb 20 karakter",
+        en: "An account number consists of digits only, at most 20",
+        nl: "Een rekeningnummer bestaat alleen uit cijfers, maximaal 20",
+        fr: "Un numéro de compte ne comprend que des chiffres, 20 au maximum",
+    },
+    Entry {
+        hu: "A tartozik és a követel oldal összege nem egyezik",
+        en: "Debit and credit totals are not equal",
+        nl: "Het totaal debet en het totaal credit zijn niet gelijk",
+        fr: "Les totaux au débit et au crédit ne sont pas égaux",
+    },
+    Entry {
         hu: "A tartozék mező nem tartalmazhat 255 karakternél többet",
         en: "An accessory may not contain more than 255 characters",
         nl: "Een toebehoor mag niet meer dan 255 tekens bevatten",
@@ -358,6 +424,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The customer has been deleted",
         nl: "De klant is verwijderd",
         fr: "Le client a été supprimé",
+    },
+    Entry {
+        hu: "A záró dátumnak a kezdő dátum után kell lennie",
+        en: "The end date must be after the start date",
+        nl: "De einddatum moet na de begindatum liggen",
+        fr: "La date de fin doit être postérieure à la date de début",
+    },
+    Entry {
+        hu: "Adjon meg tartozik vagy követel összeget",
+        en: "Enter a debit or a credit amount",
+        nl: "Vul een debet- of een creditbedrag in",
+        fr: "Saisissez un montant au débit ou au crédit",
     },
     Entry {
         hu: "Adó",
@@ -498,6 +576,54 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Votre adresse e-mail a été confirmée",
     },
     Entry {
+        hu: "Az összeg legfeljebb két tizedesjegyet tartalmazhat",
+        en: "An amount has at most two decimals",
+        nl: "Een bedrag heeft maximaal twee decimalen",
+        fr: "Un montant compte au maximum deux décimales",
+    },
+    Entry {
+        hu: "Az összeg nem lehet negatív",
+        en: "An amount cannot be negative",
+        nl: "Een bedrag kan niet negatief zijn",
+        fr: "Un montant ne peut pas être négatif",
+    },
+    Entry {
+        hu: "Az összeg túl nagy",
+        en: "The amount is too large",
+        nl: "Het bedrag is te groot",
+        fr: "Le montant est trop élevé",
+    },
+    Entry {
+        hu: "Az üzleti év dátumai nem módosíthatók, mert már vannak könyvelései",
+        en: "The dates of this fiscal year cannot change: it already has entries",
+        nl: "De data van dit boekjaar kunnen niet meer wijzigen: er zijn al boekingen",
+        fr: "Les dates de cet exercice ne peuvent plus changer : il contient déjà des écritures",
+    },
+    Entry {
+        hu: "Az üzleti év már le van zárva",
+        en: "The fiscal year is already closed",
+        nl: "Het boekjaar is al afgesloten",
+        fr: "L'exercice est déjà clôturé",
+    },
+    Entry {
+        hu: "Az üzleti év nem zárható le, amíg vázlat könyvelések vannak benne",
+        en: "The fiscal year cannot be closed while it has draft entries",
+        nl: "Het boekjaar kan niet worden afgesloten zolang er conceptboekingen in staan",
+        fr: "L'exercice ne peut pas être clôturé tant qu'il contient des brouillons",
+    },
+    Entry {
+        hu: "Az üzleti év törlése sikeresen megtörtént",
+        en: "The fiscal year has been deleted",
+        nl: "Het boekjaar is verwijderd",
+        fr: "L'exercice a été supprimé",
+    },
+    Entry {
+        hu: "Az üzleti év átfedésben van egy másik üzleti évvel",
+        en: "The fiscal year overlaps another fiscal year",
+        nl: "Het boekjaar overlapt met een ander boekjaar",
+        fr: "L'exercice chevauche un autre exercice",
+    },
+    Entry {
         hu: "Azonosító",
         en: "ID",
         nl: "ID",
@@ -510,10 +636,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Type d'identifiant",
     },
     Entry {
+        hu: "BESZ",
+        en: "PUR",
+        nl: "AAN",
+        fr: "ACH",
+    },
+    Entry {
         hu: "Bejelentett hiba",
         en: "Reported fault",
         nl: "Gemeld defect",
         fr: "Défaut signalé",
+    },
+    Entry {
+        hu: "Beszerzés",
+        en: "Purchases",
+        nl: "Aankopen",
+        fr: "Achats",
     },
     Entry {
         hu: "Beszerzésre vár",
@@ -564,16 +702,70 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Main-d'œuvre TVAC",
     },
     Entry {
+        hu: "Csak pénzügyi naplóhoz tartozhat számla",
+        en: "Only a financial journal has an account",
+        nl: "Alleen een financieel dagboek heeft een rekening",
+        fr: "Seul un journal financier a un compte",
+    },
+    Entry {
+        hu: "Csak véglegesített könyvelés sztornózható",
+        en: "Only a posted entry can be reversed",
+        nl: "Alleen een geboekte boeking kan worden tegengeboekt",
+        fr: "Seule une écriture comptabilisée peut être extournée",
+    },
+    Entry {
         hu: "E-mail cím",
         en: "Email address",
         nl: "E-mailadres",
         fr: "Adresse e-mail",
     },
     Entry {
+        hu: "Egy könyvelés legfeljebb 500 sorból állhat",
+        en: "An entry has at most 500 lines",
+        nl: "Een boeking telt maximaal 500 regels",
+        fr: "Une écriture compte au maximum 500 lignes",
+    },
+    Entry {
+        hu: "Egy már használt számla nem törölhető, csak inaktiválható",
+        en: "An account in use cannot be deleted, only made inactive",
+        nl: "Een gebruikte rekening kan niet worden verwijderd, alleen inactief gemaakt",
+        fr: "Un compte utilisé ne peut pas être supprimé, seulement désactivé",
+    },
+    Entry {
+        hu: "Egy már használt számla száma nem módosítható",
+        en: "The number of an account in use cannot change",
+        nl: "Het nummer van een gebruikte rekening kan niet wijzigen",
+        fr: "Le numéro d'un compte utilisé ne peut pas être modifié",
+    },
+    Entry {
+        hu: "Egy sor nem könyvelhető vagy inaktív számlát használ",
+        en: "A line uses an account that is inactive or does not allow posting",
+        nl: "Een regel gebruikt een rekening die inactief is of waarop niet geboekt mag worden",
+        fr: "Une ligne utilise un compte inactif ou non imputable",
+    },
+    Entry {
+        hu: "Egy sorban csak tartozik vagy csak követel összeg lehet",
+        en: "A line has either a debit or a credit amount, not both",
+        nl: "Een regel heeft een debet- of een creditbedrag, niet beide",
+        fr: "Une ligne a un montant au débit ou au crédit, pas les deux",
+    },
+    Entry {
+        hu: "Egy üzleti év legfeljebb 24 hónapig tarthat",
+        en: "A fiscal year lasts at most 24 months",
+        nl: "Een boekjaar duurt maximaal 24 maanden",
+        fr: "Un exercice dure au maximum 24 mois",
+    },
+    Entry {
         hu: "Egységár",
         en: "Unit price",
         nl: "Eenheidsprijs",
         fr: "Prix unitaire",
+    },
+    Entry {
+        hu: "Ehhez a dátumhoz nincs üzleti év",
+        en: "There is no fiscal year for this date",
+        nl: "Er is geen boekjaar voor deze datum",
+        fr: "Il n'y a pas d'exercice pour cette date",
     },
     Entry {
         hu: "Elfelejtett jelszó",
@@ -600,10 +792,52 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Travaux autorisés",
     },
     Entry {
+        hu: "Ez a könyvelés már sztornózva van",
+        en: "This entry has already been reversed",
+        nl: "Deze boeking is al tegengeboekt",
+        fr: "Cette écriture a déjà été extournée",
+    },
+    Entry {
+        hu: "Ez a könyvelés már véglegesítve van",
+        en: "This entry is already posted",
+        nl: "Deze boeking is al geboekt",
+        fr: "Cette écriture est déjà comptabilisée",
+    },
+    Entry {
+        hu: "Ez a napló nem aktív",
+        en: "This journal is not active",
+        nl: "Dit dagboek is niet actief",
+        fr: "Ce journal n'est pas actif",
+    },
+    Entry {
+        hu: "Ez a számla nem könyvelhető vagy nem aktív",
+        en: "This account is inactive or does not allow posting",
+        nl: "Op deze rekening mag niet geboekt worden of ze is inactief",
+        fr: "Ce compte est inactif ou non imputable",
+    },
+    Entry {
         hu: "Ez az adókategória nem használható ebben az országban",
         en: "This tax category cannot be used in this country",
         nl: "Deze btw-categorie kan in dit land niet worden gebruikt",
         fr: "Cette catégorie de TVA ne peut pas être utilisée dans ce pays",
+    },
+    Entry {
+        hu: "Ezzel a kóddal már létezik napló",
+        en: "A journal with this code already exists",
+        nl: "Er bestaat al een dagboek met deze code",
+        fr: "Un journal avec ce code existe déjà",
+    },
+    Entry {
+        hu: "Ezzel a névvel már létezik üzleti év",
+        en: "A fiscal year with this name already exists",
+        nl: "Er bestaat al een boekjaar met deze naam",
+        fr: "Un exercice portant ce nom existe déjà",
+    },
+    Entry {
+        hu: "Ezzel a számlaszámmal már létezik főkönyvi számla",
+        en: "An account with this number already exists",
+        nl: "Er bestaat al een rekening met dit nummer",
+        fr: "Un compte avec ce numéro existe déjà",
     },
     Entry {
         hu: "Feladat",
@@ -912,6 +1146,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Statut du bon de travail invalide",
     },
     Entry {
+        hu: "Hibás naplótípus",
+        en: "Invalid journal type",
+        nl: "Ongeldig soort dagboek",
+        fr: "Type de journal invalide",
+    },
+    Entry {
         hu: "Hibás név!",
         en: "Invalid name.",
         nl: "Ongeldige naam.",
@@ -1014,6 +1254,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Bâtiment invalide",
     },
     Entry {
+        hu: "Hibás összeg formátum!",
+        en: "Invalid amount.",
+        nl: "Ongeldig bedrag.",
+        fr: "Montant invalide.",
+    },
+    Entry {
         hu: "Hivatkozás azonosító",
         en: "Reference ID",
         nl: "ID van de verwijzing",
@@ -1078,6 +1324,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Unknown status.",
         nl: "Onbekende status.",
         fr: "Statut inconnu.",
+    },
+    Entry {
+        hu: "Ismeretlen számlatükör-sablon",
+        en: "Unknown chart of accounts template",
+        nl: "Onbekend sjabloon voor het rekeningschema",
+        fr: "Modèle de plan comptable inconnu",
     },
     Entry {
         hu: "Ismeretlen típus",
@@ -1188,6 +1440,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Données du mouvement de stock",
     },
     Entry {
+        hu: "Könyveléssel rendelkező napló nem törölhető",
+        en: "A journal with entries cannot be deleted",
+        nl: "Een dagboek met boekingen kan niet worden verwijderd",
+        fr: "Un journal contenant des écritures ne peut pas être supprimé",
+    },
+    Entry {
+        hu: "Könyveléssel rendelkező napló típusa nem módosítható",
+        en: "The type of a journal with entries cannot change",
+        nl: "Het soort van een dagboek met boekingen kan niet wijzigen",
+        fr: "Le type d'un journal contenant des écritures ne peut pas être modifié",
+    },
+    Entry {
+        hu: "Könyveléssel rendelkező üzleti év nem törölhető",
+        en: "A fiscal year with entries cannot be deleted",
+        nl: "Een boekjaar met boekingen kan niet worden verwijderd",
+        fr: "Un exercice contenant des écritures ne peut pas être supprimé",
+    },
+    Entry {
         hu: "Közösségen belüli adómentes termékértékesítés (KBAET)",
         en: "Exempt intra-Community supply of goods (KBAET)",
         nl: "Vrijgestelde intracommunautaire levering van goederen (KBAET)",
@@ -1204,6 +1474,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Reserved until",
         nl: "Gereserveerd tot",
         fr: "Réservé jusqu'au",
+    },
+    Entry {
+        hu: "Legalább egy sor szükséges",
+        en: "At least one line is required",
+        nl: "Minstens één regel is nodig",
+        fr: "Au moins une ligne est nécessaire",
     },
     Entry {
         hu: "Lehetséges vevő",
@@ -1228,6 +1504,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Closed",
         nl: "Afgesloten",
         fr: "Clôturé",
+    },
+    Entry {
+        hu: "Lezárt üzleti év nem módosítható",
+        en: "A closed fiscal year cannot change",
+        nl: "Een afgesloten boekjaar kan niet worden gewijzigd",
+        fr: "Un exercice clôturé ne peut pas être modifié",
+    },
+    Entry {
+        hu: "Lezárt üzleti évben nem lehet könyvelni",
+        en: "Entries cannot be made in a closed fiscal year",
+        nl: "In een afgesloten boekjaar kan niet worden geboekt",
+        fr: "Impossible de comptabiliser dans un exercice clôturé",
     },
     Entry {
         hu: "Leírás",
@@ -1458,6 +1746,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Devise",
     },
     Entry {
+        hu: "Pénzügyi naplóhoz bank- vagy pénztárszámla szükséges",
+        en: "A financial journal needs a bank or cash account",
+        nl: "Een financieel dagboek heeft een bank- of kasrekening nodig",
+        fr: "Un journal financier nécessite un compte de banque ou de caisse",
+    },
+    Entry {
         hu: "Raktár",
         en: "Warehouse",
         nl: "Magazijn",
@@ -1530,6 +1824,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Total des services (HTVA)",
     },
     Entry {
+        hu: "Sztornó: {0}",
+        en: "Reversal of {0}",
+        nl: "Tegenboeking van {0}",
+        fr: "Extourne de {0}",
+    },
+    Entry {
         hu: "Számlázás cím",
         en: "Billing address",
         nl: "Facturatieadres",
@@ -1596,6 +1896,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Trop de tentatives. Réessayez dans {0} minutes.",
     },
     Entry {
+        hu: "VEGY",
+        en: "MISC",
+        nl: "DIV",
+        fr: "OD",
+    },
+    Entry {
+        hu: "Vegyes műveletek",
+        en: "Miscellaneous",
+        nl: "Diverse verrichtingen",
+        fr: "Opérations diverses",
+    },
+    Entry {
         hu: "Vevő",
         en: "Customer",
         nl: "Klant",
@@ -1636,6 +1948,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Permanently closed",
         nl: "Definitief gesloten",
         fr: "Fermé définitivement",
+    },
+    Entry {
+        hu: "Véglegesített könyvelés nem módosítható és nem törölhető",
+        en: "A posted entry cannot be changed or deleted",
+        nl: "Een geboekte boeking kan niet worden gewijzigd of verwijderd",
+        fr: "Une écriture comptabilisée ne peut être ni modifiée ni supprimée",
     },
     Entry {
         hu: "Végösszeg (bruttó)",
@@ -1782,6 +2100,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Données de réception et de contact du client",
     },
     Entry {
+        hu: "ÉRT",
+        en: "SAL",
+        nl: "VER",
+        fr: "VEN",
+    },
+    Entry {
         hu: "Érdeklődő",
         en: "Lead",
         nl: "Geïnteresseerde",
@@ -1792,6 +2116,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Value",
         nl: "Waarde",
         fr: "Valeur",
+    },
+    Entry {
+        hu: "Értékesítés",
+        en: "Sales",
+        nl: "Verkopen",
+        fr: "Ventes",
     },
     Entry {
         hu: "Összeg",

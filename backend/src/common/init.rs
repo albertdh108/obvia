@@ -85,6 +85,17 @@ pub async fn init_default_app(
             .merge(crate::manager::auth::routes::routes(app_state.clone()))
             .merge(crate::manager::users::routes::routes(app_state.clone()))
             .merge(crate::manager::tenants::routes::routes(app_state.clone()))
+            .merge(crate::tenant::accounts::routes::routes(app_state.clone()))
+            .merge(crate::tenant::fiscal_years::routes::routes(
+                app_state.clone(),
+            ))
+            .merge(crate::tenant::journals::routes::routes(app_state.clone()))
+            .merge(crate::tenant::journal_entries::routes::routes(
+                app_state.clone(),
+            ))
+            .merge(crate::tenant::accounting_reports::routes::routes(
+                app_state.clone(),
+            ))
             .merge(crate::tenant::activity_feed::routes::routes(
                 app_state.clone(),
             ))

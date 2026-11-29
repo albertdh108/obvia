@@ -38,13 +38,18 @@ use crate::{
         users::repository::UsersRepository as ManagerUsersRepository,
     },
     tenant::{
+        accounting_reports::repository::AccountingReportsRepository,
+        accounts::repository::AccountsRepository,
         activity_feed::repository::ActivityFeedRepository, address::repository::AddressRepository,
         comments::repository::CommentsRepository, currencies::repository::CurrenciesRepository,
         customers::repository::CustomersRepository,
+        fiscal_years::repository::FiscalYearsRepository,
         handover_and_acceptance::Repository as HandoverAndAcceptanceRepository,
         inventory::repository::InventoryRepository,
         inventory_movements::repository::InventoryMovementsRepository,
         inventory_reservations::repository::InventoryReservationsRepository,
+        journal_entries::repository::JournalEntriesRepository,
+        journals::repository::JournalsRepository,
         owner_profile::repository::OwnerProfileRepository,
         products::repository::ProductsRepository, services::repository::ServicesRepository,
         tasks::repository::TasksRepository, taxes::repository::TaxesRepository,
@@ -105,6 +110,36 @@ pub trait ManagerRepositoryProvider: PoolManager {
 }
 
 pub trait TenantRepositoryProvider: PoolManager {
+    fn accounting_reports_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn AccountingReportsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn journal_entries_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn JournalEntriesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn journals_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn JournalsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn fiscal_years_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn FiscalYearsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn accounts_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn AccountsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
     fn activity_feed_repo(
         &self,
         tenant_id: Uuid,
@@ -437,6 +472,26 @@ pub mod tests {
             ) -> Arc<dyn ManagerUsersRepository + Send + Sync>;
         }
         impl TenantRepositoryProvider for AppState {
+            fn accounting_reports_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn AccountingReportsRepository + Send + Sync>>;
+            fn journal_entries_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn JournalEntriesRepository + Send + Sync>>;
+            fn journals_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn JournalsRepository + Send + Sync>>;
+            fn fiscal_years_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn FiscalYearsRepository + Send + Sync>>;
+            fn accounts_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn AccountsRepository + Send + Sync>>;
             fn activity_feed_repo(
                 &self,
                 tenant_id: Uuid,

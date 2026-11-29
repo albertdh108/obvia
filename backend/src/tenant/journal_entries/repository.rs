@@ -1,0 +1,373 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::dto::PaginatorMeta;
+use crate::common::error::{RepositoryError, RepositoryResult};
+use crate::common::query_parser::ResourceQuery;
+use crate::tenant::journal_entries::dto::user_input::JournalEntryUserInput;
+use crate::tenant::journal_entries::model::{
+    JournalEntry, JournalEntryFull, JournalEntryLineResolved, JournalEntryResolved,
+};
+use crate::tenant::journal_entries::rules::next_number;
+use crate::tenant::journal_entries::types::journal_entry::{
+    JournalEntryFilterBy, JournalEntryOrderBy,
+};
+use async_trait::async_trait;
+use bigdecimal::BigDecimal;
+use chrono::NaiveDate;
+#[cfg(test)]
+use mockall::automock;
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
+use uuid::Uuid;
+
+#[cfg_attr(test, automock)]
+#[async_trait]
+pub trait JournalEntriesRepository: Send + Sync {
+    async fn get_by_id(&self, id: Uuid) -> RepositoryResult<JournalEntry>;
+    async fn get_full(&self, id: Uuid) -> RepositoryResult<JournalEntryFull>;
+    async fn get_paged(
+        &self,
+        query_params: &ResourceQuery<JournalEntryOrderBy, JournalEntryFilterBy>,
+    ) -> RepositoryResult<(PaginatorMeta, Vec<JournalEntryResolved>)>;
+    async fn insert_draft(
+        &self,
+        input: JournalEntryUserInput,
+        fiscal_year_id: Uuid,
+        sub: Uuid,
+    ) -> RepositoryResult<JournalEntry>;
+    /// Replaces the header and the lines of a draft.
+    async fn update_draft(
+        &self,
+        input: JournalEntryUserInput,
+        fiscal_year_id: Uuid,
+    ) -> RepositoryResult<JournalEntry>;
+    async fn delete_draft(&self, id: Uuid) -> RepositoryResult<()>;
+    /// Posts a draft: gives it the next number of its journal and fiscal
+    /// year, in one transaction with the journal row locked.
+    async fn post(&self, id: Uuid, sub: Uuid) -> RepositoryResult<JournalEntry>;
+    /// Creates and posts the reversal of a posted entry (same lines, debit
+    /// and credit swapped) in the same journal.
+    async fn reverse(
+        &self,
+        id: Uuid,
+        entry_date: NaiveDate,
+        fiscal_year_id: Uuid,
+        description: String,
+        sub: Uuid,
+    ) -> RepositoryResult<JournalEntry>;
+}
+
+const RESOLVED_COLUMNS: &str = r#"
+    e.id as id,
+    e.journal_id as journal_id,
+    j.code as journal_code,
+    j.name as journal_name,
+    e.fiscal_year_id as fiscal_year_id,
+    fy.name as fiscal_year_name,
+    e.number as number,
+    CASE WHEN e.number IS NULL THEN NULL
+         ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 4, '0') END as display_number,
+    e.entry_date as entry_date,
+    e.description as description,
+    e.status as status,
+    e.reversal_of_id as reversal_of_id,
+    (SELECT r.id FROM accounting_entries r WHERE r.reversal_of_id = e.id) as reversed_by_id,
+    e.posted_at as posted_at,
+    poster.last_name || ' ' || poster.first_name as posted_by,
+    coalesce(creator.last_name || ' ' || creator.first_name, '') as created_by,
+    e.created_at as created_at,
+    e.updated_at as updated_at,
+    coalesce(t.total_debit, 0)::NUMERIC(15, 2) as total_debit,
+    coalesce(t.total_credit, 0)::NUMERIC(15, 2) as total_credit
+"#;
+
+const RESOLVED_FROM: &str = r#"
+    FROM accounting_entries e
+    JOIN accounting_journals j ON j.id = e.journal_id
+    JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
+    LEFT JOIN users creator ON creator.id = e.created_by_id
+    LEFT JOIN users poster ON poster.id = e.posted_by_id
+    LEFT JOIN LATERAL (
+        SELECT sum(l.debit) as total_debit, sum(l.credit) as total_credit
+        FROM accounting_entry_lines l WHERE l.entry_id = e.id
+    ) t ON TRUE
+"#;
+
+async fn insert_lines(
+    conn: &mut PgConnection,
+    entry_id: Uuid,
+    input: &JournalEntryUserInput,
+) -> RepositoryResult<()> {
+    let line_nos: Vec<i32> = (1..=i32::try_from(input.lines.len())?).collect();
+    let accounts: Vec<Uuid> = input.lines.iter().map(|l| l.account_id).collect();
+    let descriptions: Vec<String> = input.lines.iter().map(|l| l.description.clone()).collect();
+    let debits: Vec<BigDecimal> = input.lines.iter().map(|l| l.debit.clone()).collect();
+    let credits: Vec<BigDecimal> = input.lines.iter().map(|l| l.credit.clone()).collect();
+    let customers: Vec<Option<Uuid>> = input.lines.iter().map(|l| l.customer_id).collect();
+    sqlx::query(
+        "INSERT INTO accounting_entry_lines
+             (entry_id, line_no, account_id, description, debit, credit, customer_id)
+         SELECT $1, t.line_no, t.account_id, t.description, t.debit, t.credit, t.customer_id
+         FROM UNNEST($2::INT[], $3::UUID[], $4::TEXT[], $5::NUMERIC[], $6::NUMERIC[], $7::UUID[])
+             AS t(line_no, account_id, description, debit, credit, customer_id)",
+    )
+    .bind(entry_id)
+    .bind(line_nos)
+    .bind(accounts)
+    .bind(descriptions)
+    .bind(debits)
+    .bind(credits)
+    .bind(customers)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Gives a locked draft the next number and posts it. The journal row is
+/// locked first so that two postings in the same journal wait for each
+/// other and the numbers stay gap-free.
+async fn number_and_post(
+    conn: &mut PgConnection,
+    entry: &JournalEntry,
+    sub: Uuid,
+) -> RepositoryResult<JournalEntry> {
+    sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
+        .bind(entry.journal_id)
+        .execute(&mut *conn)
+        .await?;
+    let (current_max,): (Option<i32>,) = sqlx::query_as(
+        "SELECT max(number) FROM accounting_entries WHERE journal_id = $1 AND fiscal_year_id = $2",
+    )
+    .bind(entry.journal_id)
+    .bind(entry.fiscal_year_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(sqlx::query_as::<_, JournalEntry>(
+        "UPDATE accounting_entries
+         SET status = 'posted', number = $2, posted_at = now(), posted_by_id = $3
+         WHERE id = $1 AND status = 'draft' RETURNING *",
+    )
+    .bind(entry.id)
+    .bind(next_number(current_max))
+    .bind(sub)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+#[async_trait]
+impl JournalEntriesRepository for PgPool {
+    async fn get_by_id(&self, id: Uuid) -> RepositoryResult<JournalEntry> {
+        Ok(
+            sqlx::query_as::<_, JournalEntry>("SELECT * FROM accounting_entries WHERE id = $1")
+                .bind(id)
+                .fetch_one(self)
+                .await?,
+        )
+    }
+
+    async fn get_full(&self, id: Uuid) -> RepositoryResult<JournalEntryFull> {
+        let entry = sqlx::query_as::<_, JournalEntryResolved>(AssertSqlSafe(format!(
+            "SELECT {RESOLVED_COLUMNS} {RESOLVED_FROM} WHERE e.id = $1"
+        )))
+        .bind(id)
+        .fetch_one(self)
+        .await?;
+        let lines = sqlx::query_as::<_, JournalEntryLineResolved>(
+            "SELECT l.id, l.line_no, l.account_id, a.code as account_code, a.name as account_name,
+                    l.description, l.debit, l.credit, l.customer_id, c.name as customer_name
+             FROM accounting_entry_lines l
+             JOIN accounting_accounts a ON a.id = l.account_id
+             LEFT JOIN customers c ON c.id = l.customer_id
+             WHERE l.entry_id = $1
+             ORDER BY l.line_no",
+        )
+        .bind(id)
+        .fetch_all(self)
+        .await?;
+        Ok(JournalEntryFull { entry, lines })
+    }
+
+    async fn get_paged(
+        &self,
+        query_params: &ResourceQuery<JournalEntryOrderBy, JournalEntryFilterBy>,
+    ) -> RepositoryResult<(PaginatorMeta, Vec<JournalEntryResolved>)> {
+        // Security: filter_by and order_by are value objects with a fixed set
+        // of column names; the filter value and paging are bound.
+        let filter = match query_params.filtering().filter_by() {
+            Some(filter_by) => {
+                format!("WHERE ($1::TEXT IS NULL OR e.{filter_by}::TEXT ILIKE '%' || $1 || '%')")
+            }
+            None => "WHERE $1::TEXT IS NULL OR TRUE".to_string(),
+        };
+        let order = match (
+            query_params.ordering().order_by(),
+            query_params.ordering().order(),
+        ) {
+            (Some(order_by), Some(order)) => {
+                format!("ORDER BY e.{order_by} {order}, e.created_at DESC")
+            }
+            _ => "ORDER BY e.entry_date DESC, e.created_at DESC".to_string(),
+        };
+        let value = query_params.filtering().value_unchecked();
+        let total: (i64,) = sqlx::query_as(AssertSqlSafe(format!(
+            "SELECT COUNT(*) FROM accounting_entries e {filter}"
+        )))
+        .bind(value)
+        .fetch_one(self)
+        .await?;
+        let limit = i32::try_from(query_params.paging().limit().unwrap_or(25))?;
+        let rows = sqlx::query_as::<_, JournalEntryResolved>(AssertSqlSafe(format!(
+            "SELECT {RESOLVED_COLUMNS} {RESOLVED_FROM} {filter} {order} LIMIT $2 OFFSET $3"
+        )))
+        .bind(value)
+        .bind(limit)
+        .bind(i32::try_from(query_params.paging().offset().unwrap_or(0))?)
+        .fetch_all(self)
+        .await?;
+        Ok((
+            PaginatorMeta {
+                page: query_params.paging().page().unwrap_or(1).try_into()?,
+                limit,
+                total: total.0,
+            },
+            rows,
+        ))
+    }
+
+    async fn insert_draft(
+        &self,
+        input: JournalEntryUserInput,
+        fiscal_year_id: Uuid,
+        sub: Uuid,
+    ) -> RepositoryResult<JournalEntry> {
+        let mut tx = self.begin().await?;
+        let entry = sqlx::query_as::<_, JournalEntry>(
+            "INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, description, created_by_id)
+             VALUES ($1, $2, $3, $4, $5) RETURNING *",
+        )
+        .bind(input.journal_id)
+        .bind(fiscal_year_id)
+        .bind(input.entry_date)
+        .bind(&input.description)
+        .bind(sub)
+        .fetch_one(&mut *tx)
+        .await?;
+        insert_lines(&mut tx, entry.id, &input).await?;
+        tx.commit().await?;
+        Ok(entry)
+    }
+
+    async fn update_draft(
+        &self,
+        input: JournalEntryUserInput,
+        fiscal_year_id: Uuid,
+    ) -> RepositoryResult<JournalEntry> {
+        let id = input
+            .id
+            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
+        let mut tx = self.begin().await?;
+        let entry = sqlx::query_as::<_, JournalEntry>(
+            "UPDATE accounting_entries
+             SET journal_id = $2, fiscal_year_id = $3, entry_date = $4, description = $5
+             WHERE id = $1 AND status = 'draft' RETURNING *",
+        )
+        .bind(id)
+        .bind(input.journal_id)
+        .bind(fiscal_year_id)
+        .bind(input.entry_date)
+        .bind(&input.description)
+        .fetch_one(&mut *tx)
+        .await?;
+        sqlx::query("DELETE FROM accounting_entry_lines WHERE entry_id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        insert_lines(&mut tx, id, &input).await?;
+        tx.commit().await?;
+        Ok(entry)
+    }
+
+    async fn delete_draft(&self, id: Uuid) -> RepositoryResult<()> {
+        let result =
+            sqlx::query("DELETE FROM accounting_entries WHERE id = $1 AND status = 'draft'")
+                .bind(id)
+                .execute(self)
+                .await?;
+        if result.rows_affected() == 0 {
+            return Err(sqlx::Error::RowNotFound.into());
+        }
+        Ok(())
+    }
+
+    async fn post(&self, id: Uuid, sub: Uuid) -> RepositoryResult<JournalEntry> {
+        let mut tx = self.begin().await?;
+        let entry = sqlx::query_as::<_, JournalEntry>(
+            "SELECT * FROM accounting_entries WHERE id = $1 AND status = 'draft' FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let posted = number_and_post(&mut tx, &entry, sub).await?;
+        tx.commit().await?;
+        Ok(posted)
+    }
+
+    async fn reverse(
+        &self,
+        id: Uuid,
+        entry_date: NaiveDate,
+        fiscal_year_id: Uuid,
+        description: String,
+        sub: Uuid,
+    ) -> RepositoryResult<JournalEntry> {
+        let mut tx = self.begin().await?;
+        let original = sqlx::query_as::<_, JournalEntry>(
+            "SELECT * FROM accounting_entries WHERE id = $1 AND status = 'posted' FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let reversal = sqlx::query_as::<_, JournalEntry>(
+            "INSERT INTO accounting_entries
+                 (journal_id, fiscal_year_id, entry_date, description, reversal_of_id, created_by_id)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+        )
+        .bind(original.journal_id)
+        .bind(fiscal_year_id)
+        .bind(entry_date)
+        .bind(description)
+        .bind(original.id)
+        .bind(sub)
+        .fetch_one(&mut *tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO accounting_entry_lines
+                 (entry_id, line_no, account_id, description, debit, credit, customer_id)
+             SELECT $1, line_no, account_id, description, credit, debit, customer_id
+             FROM accounting_entry_lines WHERE entry_id = $2",
+        )
+        .bind(reversal.id)
+        .bind(original.id)
+        .execute(&mut *tx)
+        .await?;
+        let posted = number_and_post(&mut tx, &reversal, sub).await?;
+        tx.commit().await?;
+        Ok(posted)
+    }
+}
