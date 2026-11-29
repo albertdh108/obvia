@@ -115,7 +115,7 @@ export default function View() {
                                     </TableRow>
                                     <TableRow>
                                         <TableCell>
-                                            Készlet (raktáron)
+                                            {t("inventory.on_hand")}
                                         </TableCell>
                                         <TableCell>
                                             {data.quantity_on_hand}

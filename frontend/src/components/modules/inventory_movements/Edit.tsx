@@ -374,7 +374,7 @@ export default function Edit({
 
                             <Field data-invalid={isInvalidField("unit_price")}>
                                 <FieldLabel htmlFor="unit_price">
-                                    Egységár (nettó)
+                                    {t("common.unit_price_net")}
                                 </FieldLabel>
                                 <Input
                                     id="unit_price"
@@ -395,7 +395,7 @@ export default function Edit({
 
                             <Field data-invalid={isInvalidField("total_price")}>
                                 <FieldLabel htmlFor="total_price">
-                                    Összesen (nettó)
+                                    {t("common.total_net")}
                                 </FieldLabel>
                                 <Input
                                     id="total_price"

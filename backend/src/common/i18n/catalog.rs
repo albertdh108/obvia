@@ -384,6 +384,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Taux (%)",
     },
     Entry {
+        hu: "Adómentes (E)",
+        en: "Exempt (E)",
+        nl: "Vrijgesteld (E)",
+        fr: "Exonéré (E)",
+    },
+    Entry {
+        hu: "Adómentes export (G)",
+        en: "Export outside the EU (G)",
+        nl: "Uitvoer buiten de EU (G)",
+        fr: "Exportation hors UE (G)",
+    },
+    Entry {
         hu: "Adószám",
         en: "VAT number",
         nl: "Btw-nummer",
@@ -588,6 +600,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Travaux autorisés",
     },
     Entry {
+        hu: "Ez az adókategória nem használható ebben az országban",
+        en: "This tax category cannot be used in this country",
+        nl: "Deze btw-categorie kan in dit land niet worden gebruikt",
+        fr: "Cette catégorie de TVA ne peut pas être utilisée dans ce pays",
+    },
+    Entry {
         hu: "Feladat",
         en: "Task",
         nl: "Taak",
@@ -622,6 +640,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "A reservation is only possible for a date after today",
         nl: "Een reservering kan alleen voor een datum na vandaag",
         fr: "Une réservation n'est possible que pour une date postérieure à aujourd'hui",
+    },
+    Entry {
+        hu: "Fordított adózás (AE)",
+        en: "Reverse charge (AE)",
+        nl: "Btw verlegd (AE)",
+        fr: "Autoliquidation (AE)",
     },
     Entry {
         hu: "Frissítve",
@@ -1069,9 +1093,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     },
     Entry {
         hu: "Jelentési kód (NAV)",
-        en: "Reporting code (NAV)",
-        nl: "Rapporteringscode (NAV)",
-        fr: "Code de déclaration (NAV)",
+        en: "Reporting code",
+        nl: "Rapporteringscode",
+        fr: "Code de déclaration",
     },
     Entry {
         hu: "Jogi személy",
@@ -1168,6 +1192,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Exempt intra-Community supply of goods (KBAET)",
         nl: "Vrijgestelde intracommunautaire levering van goederen (KBAET)",
         fr: "Livraison intracommunautaire de biens exonérée (KBAET)",
+    },
+    Entry {
+        hu: "Közösségen belüli adómentes értékesítés (K)",
+        en: "Intra-Community supply (K)",
+        nl: "Intracommunautaire levering (K)",
+        fr: "Livraison intracommunautaire (K)",
     },
     Entry {
         hu: "Lefoglalva eddig",
@@ -1372,6 +1402,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Normal",
         nl: "Normaal",
         fr: "Normale",
+    },
+    Entry {
+        hu: "Nulla százalékos adókulcs (Z)",
+        en: "Zero rate (Z)",
+        nl: "Nultarief (Z)",
+        fr: "Taux zéro (Z)",
     },
     Entry {
         hu: "Nyilvántartási adatok",
@@ -1644,6 +1680,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "étage {0}",
     },
     Entry {
+        hu: "Áfa hatályán kívül (O)",
+        en: "Not subject to VAT (O)",
+        nl: "Niet onderworpen aan btw (O)",
+        fr: "Non soumis à la TVA (O)",
+    },
+    Entry {
         hu: "Áfa tárgyi hatályán kívül (ATK)",
         en: "Outside the scope of VAT (ATK)",
         nl: "Buiten het toepassingsgebied van de btw (ATK)",
@@ -1672,6 +1714,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Standard rate (AK)",
         nl: "Normaal tarief (AK)",
         fr: "Taux normal (AK)",
+    },
+    Entry {
+        hu: "Általános vagy kedvezményes adókulcs (S)",
+        en: "Standard or reduced rate (S)",
+        nl: "Normaal of verlaagd tarief (S)",
+        fr: "Taux normal ou réduit (S)",
     },
     Entry {
         hu: "Ár",

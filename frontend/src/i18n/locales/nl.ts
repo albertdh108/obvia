@@ -91,6 +91,8 @@ export const nl: Translation = {
         example_phone: "+32470123456",
         vat_number: "Btw-nummer",
         example_vat_number: "BE 0123.456.749",
+        unit_price_net: "Eenheidsprijs (excl. btw)",
+        total_net: "Totaal (excl. btw)",
     },
     nav: {
         dashboard: "Overzicht",
@@ -418,6 +420,9 @@ export const nl: Translation = {
         activate: "Activeren",
         confirm_delete: "Ben je hier helemaal zeker van?",
         cancel: "Annuleren",
+        delete_warning_before:
+            "Dit kan niet ongedaan worden gemaakt. Hiermee wordt het bedrijf",
+        delete_warning_after: "definitief van de server verwijderd.",
     },
     handover: {
         title_list: "Opleveringsdocumenten",
@@ -457,6 +462,7 @@ export const nl: Translation = {
             "Dit tijdstip bestaat niet door het verzetten van de klok.",
         choose_offset_repeated:
             "Kies de tijdsverschuiving voor het dubbele tijdstip.",
+        received_at_datetime: "Datum en tijd van ontvangst",
     },
     inventory: {
         title_create: "Voorraad aanmaken",
@@ -467,6 +473,9 @@ export const nl: Translation = {
         discontinued: "Uitgefaseerd",
         min_stock: "Minimale voorraad",
         max_stock: "Maximale voorraad",
+        on_hand: "Voorraad (aanwezig)",
+        stock_movement_action: "Voorraadbeweging",
+        reservation_action: "Voorraadreservering",
     },
     inventory_movements: {
         title_create: "Voorraadbeweging aanmaken",
@@ -560,7 +569,23 @@ export const nl: Translation = {
             HO: "Handeling verricht buiten de EU",
             REFUNDABLE_VAT: "Btw terugbetaald door de begunstigde",
             NONREFUNDABLE_VAT: "Btw niet terugbetaald door de begunstigde",
+            S: "Normaal of verlaagd tarief",
+            Z: "Nultarief",
+            E: "Vrijgesteld",
+            AE: "Btw verlegd",
+            K: "Intracommunautaire levering",
+            G: "Uitvoer buiten de EU",
+            O: "Niet onderworpen aan btw",
         },
+        be_legal_text: {
+            E: "Vrijgesteld van btw – art. 44 W.btw",
+            AE: "Btw verlegd – medecontractant",
+            K: "Vrijgestelde intracommunautaire levering – art. 39bis W.btw",
+            G: "Vrijgesteld – uitvoer, art. 39 W.btw",
+            O: "Niet onderworpen aan btw",
+        },
+        group_exempt_or_reverse: "Vrijgestelde of verlegde handelingen",
+        rate_percent: "Tarief (%)",
     },
     warehouses: {
         title_create: "Magazijn aanmaken",

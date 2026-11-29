@@ -63,6 +63,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { countryName } from "@/i18n/names";
 import { preferredCountry, rememberCountry } from "@/lib/defaults";
+import { HUNGARY } from "@/components/modules/address/lib/utils";
 
 interface EditProps {
     showCard?: boolean;
@@ -72,6 +73,19 @@ interface EditProps {
 }
 
 type TaxFormState = z.infer<typeof taxFormSchema>;
+
+// European VAT categories (EN 16931), used outside Hungary.
+const EUROPEAN_CATEGORIES = ["S", "Z", "E", "AE", "K", "G", "O"];
+const RATED_CATEGORIES = ["S", "Z"];
+const BELGIAN_LEGAL_TEXT_CATEGORIES = ["E", "AE", "K", "G", "O"] as const;
+
+function isBelgianLegalTextCategory(
+    category: string,
+): category is (typeof BELGIAN_LEGAL_TEXT_CATEGORIES)[number] {
+    return (BELGIAN_LEGAL_TEXT_CATEGORIES as readonly string[]).includes(
+        category,
+    );
+}
 
 export default function Edit({
     showCard = true,
@@ -91,6 +105,43 @@ export default function Edit({
         is_default: false,
         status: "active",
     });
+
+    // Outside Hungary the European categories decide whether a rate applies;
+    // for Belgium the usual legal mention is filled in when the field is empty.
+    const chooseCategory = (category: string) => {
+        setForm((previous) => {
+            if (previous.country_code === HUNGARY) {
+                return { ...previous, tax_category: category };
+            }
+            const legalText =
+                previous.country_code === "BE" &&
+                isBelgianLegalTextCategory(category)
+                    ? t(`taxes.be_legal_text.${category}`)
+                    : "";
+            return {
+                ...previous,
+                tax_category: category,
+                is_rate_applicable: RATED_CATEGORIES.includes(category)
+                    ? "true"
+                    : "false",
+                legal_text: previous.legal_text || legalText,
+            };
+        });
+    };
+
+    const changeCountry = (countryCode: string) => {
+        setForm((previous) => {
+            const european = EUROPEAN_CATEGORIES.includes(
+                previous.tax_category,
+            );
+            const fits = european !== (countryCode === HUNGARY);
+            return {
+                ...previous,
+                country_code: countryCode,
+                tax_category: fits ? previous.tax_category : "",
+            };
+        });
+    };
     const [countryList, setCountryList] = React.useState<SelectOptionList>([]);
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
@@ -318,7 +369,7 @@ export default function Edit({
                                         data-invalid={isInvalidField("rate")}
                                     >
                                         <FieldLabel htmlFor="rate">
-                                            Adókulcs (%)
+                                            {t("taxes.rate_percent")}
                                         </FieldLabel>
                                         <Input
                                             id="rate"
@@ -369,7 +420,7 @@ export default function Edit({
                                     value={form.country_code}
                                     onValueChange={(val) => {
                                         resetError("country_code");
-                                        setFormField("country_code", val ?? "");
+                                        changeCountry(val ?? "");
                                         rememberCountry(val ?? "");
                                     }}
                                     items={countryCodes}
@@ -410,7 +461,7 @@ export default function Edit({
                                     value={form.tax_category}
                                     onValueChange={(val) => {
                                         resetError("tax_category");
-                                        setFormField("tax_category", val);
+                                        chooseCategory(val);
                                     }}
                                 >
                                     <SelectTrigger
@@ -426,91 +477,163 @@ export default function Edit({
                                             )}
                                         />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectLabel>
-                                                {t("taxes.group_taxable")}
-                                            </SelectLabel>
-                                            <SelectItem value="AK">
-                                                {t("taxes.categories.AK")}
-                                            </SelectItem>
-                                        </SelectGroup>
-                                        <SelectSeparator />
-                                        <SelectGroup>
-                                            <SelectLabel>
-                                                {t("taxes.group_exempt")}
-                                            </SelectLabel>
-                                            <SelectItem value="AAM">
-                                                {t("taxes.categories.AAM")}{" "}
-                                                (AAM)
-                                            </SelectItem>
-                                            <SelectItem value="TAM">
-                                                {t("taxes.categories.TAM")}{" "}
-                                                (TAM)
-                                            </SelectItem>
-                                            <SelectItem value="KBAET">
-                                                {t("taxes.categories.KBAET")}{" "}
-                                                (KBAET)
-                                            </SelectItem>
-                                            <SelectItem value="KBAUK">
-                                                {t("taxes.categories.KBAUK")}{" "}
-                                                (KBAUK)
-                                            </SelectItem>
-                                            <SelectItem value="EAM">
-                                                {t("taxes.categories.EAM")}{" "}
-                                                (EAM)
-                                            </SelectItem>
-                                            <SelectItem value="NAM">
-                                                {t("taxes.categories.NAM")}{" "}
-                                                (NAM)
-                                            </SelectItem>
-                                        </SelectGroup>
-                                        <SelectSeparator />
-                                        <SelectGroup>
-                                            <SelectLabel>
-                                                {t("taxes.group_out_of_scope")}
-                                            </SelectLabel>
-                                            <SelectItem value="ATK">
-                                                {t("taxes.categories.ATK")}{" "}
-                                                (ATK)
-                                            </SelectItem>
-                                            <SelectItem value="EUFAD37">
-                                                {t("taxes.categories.EUFAD37")}{" "}
-                                                (EUFAD37)
-                                            </SelectItem>
-                                            <SelectItem value="EUFADE">
-                                                {t("taxes.categories.EUFADE")}{" "}
-                                                (EUFADE)
-                                            </SelectItem>
-                                            <SelectItem value="EUE">
-                                                {t("taxes.categories.EUE")}{" "}
-                                                (EUE)
-                                            </SelectItem>
-                                            <SelectItem value="HO">
-                                                {t("taxes.categories.HO")} (HO)
-                                            </SelectItem>
-                                        </SelectGroup>
-                                        <SelectSeparator />
-                                        <SelectGroup>
-                                            <SelectLabel>
-                                                {t(
-                                                    "taxes.group_free_of_charge",
+                                    {form.country_code === HUNGARY ? (
+                                        <SelectContent>
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t("taxes.group_taxable")}
+                                                </SelectLabel>
+                                                <SelectItem value="AK">
+                                                    {t("taxes.categories.AK")}
+                                                </SelectItem>
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t("taxes.group_exempt")}
+                                                </SelectLabel>
+                                                <SelectItem value="AAM">
+                                                    {t("taxes.categories.AAM")}{" "}
+                                                    (AAM)
+                                                </SelectItem>
+                                                <SelectItem value="TAM">
+                                                    {t("taxes.categories.TAM")}{" "}
+                                                    (TAM)
+                                                </SelectItem>
+                                                <SelectItem value="KBAET">
+                                                    {t(
+                                                        "taxes.categories.KBAET",
+                                                    )}{" "}
+                                                    (KBAET)
+                                                </SelectItem>
+                                                <SelectItem value="KBAUK">
+                                                    {t(
+                                                        "taxes.categories.KBAUK",
+                                                    )}{" "}
+                                                    (KBAUK)
+                                                </SelectItem>
+                                                <SelectItem value="EAM">
+                                                    {t("taxes.categories.EAM")}{" "}
+                                                    (EAM)
+                                                </SelectItem>
+                                                <SelectItem value="NAM">
+                                                    {t("taxes.categories.NAM")}{" "}
+                                                    (NAM)
+                                                </SelectItem>
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t(
+                                                        "taxes.group_out_of_scope",
+                                                    )}
+                                                </SelectLabel>
+                                                <SelectItem value="ATK">
+                                                    {t("taxes.categories.ATK")}{" "}
+                                                    (ATK)
+                                                </SelectItem>
+                                                <SelectItem value="EUFAD37">
+                                                    {t(
+                                                        "taxes.categories.EUFAD37",
+                                                    )}{" "}
+                                                    (EUFAD37)
+                                                </SelectItem>
+                                                <SelectItem value="EUFADE">
+                                                    {t(
+                                                        "taxes.categories.EUFADE",
+                                                    )}{" "}
+                                                    (EUFADE)
+                                                </SelectItem>
+                                                <SelectItem value="EUE">
+                                                    {t("taxes.categories.EUE")}{" "}
+                                                    (EUE)
+                                                </SelectItem>
+                                                <SelectItem value="HO">
+                                                    {t("taxes.categories.HO")}{" "}
+                                                    (HO)
+                                                </SelectItem>
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t(
+                                                        "taxes.group_free_of_charge",
+                                                    )}
+                                                </SelectLabel>
+                                                <SelectItem value="REFUNDABLE_VAT">
+                                                    {t(
+                                                        "taxes.categories.REFUNDABLE_VAT",
+                                                    )}{" "}
+                                                    (REFUNDABLE_VAT)
+                                                </SelectItem>
+                                                <SelectItem value="NONREFUNDABLE_VAT">
+                                                    {t(
+                                                        "taxes.categories.NONREFUNDABLE_VAT",
+                                                    )}{" "}
+                                                    (NONREFUNDABLE_VAT)
+                                                </SelectItem>
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    ) : (
+                                        <SelectContent>
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t("taxes.group_taxable")}
+                                                </SelectLabel>
+                                                {(["S", "Z"] as const).map(
+                                                    (code) => (
+                                                        <SelectItem
+                                                            key={code}
+                                                            value={code}
+                                                        >
+                                                            {t(
+                                                                `taxes.categories.${code}`,
+                                                            )}{" "}
+                                                            ({code})
+                                                        </SelectItem>
+                                                    ),
                                                 )}
-                                            </SelectLabel>
-                                            <SelectItem value="REFUNDABLE_VAT">
-                                                {t(
-                                                    "taxes.categories.REFUNDABLE_VAT",
-                                                )}{" "}
-                                                (REFUNDABLE_VAT)
-                                            </SelectItem>
-                                            <SelectItem value="NONREFUNDABLE_VAT">
-                                                {t(
-                                                    "taxes.categories.NONREFUNDABLE_VAT",
-                                                )}{" "}
-                                                (NONREFUNDABLE_VAT)
-                                            </SelectItem>
-                                        </SelectGroup>
-                                    </SelectContent>
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t(
+                                                        "taxes.group_exempt_or_reverse",
+                                                    )}
+                                                </SelectLabel>
+                                                {(
+                                                    [
+                                                        "E",
+                                                        "AE",
+                                                        "K",
+                                                        "G",
+                                                    ] as const
+                                                ).map((code) => (
+                                                    <SelectItem
+                                                        key={code}
+                                                        value={code}
+                                                    >
+                                                        {t(
+                                                            `taxes.categories.${code}`,
+                                                        )}{" "}
+                                                        ({code})
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                            <SelectSeparator />
+                                            <SelectGroup>
+                                                <SelectLabel>
+                                                    {t(
+                                                        "taxes.group_out_of_scope",
+                                                    )}
+                                                </SelectLabel>
+                                                <SelectItem value="O">
+                                                    {t("taxes.categories.O")}{" "}
+                                                    (O)
+                                                </SelectItem>
+                                            </SelectGroup>
+                                        </SelectContent>
+                                    )}
                                 </Select>
                                 <FieldErrorV2 error={errors?.tax_category} />
                             </Field>

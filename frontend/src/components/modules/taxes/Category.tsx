@@ -40,6 +40,14 @@ const TAX_CATEGORIES = [
     "HO",
     "REFUNDABLE_VAT",
     "NONREFUNDABLE_VAT",
+    // European categories (EN 16931), used outside Hungary
+    "S",
+    "Z",
+    "E",
+    "AE",
+    "K",
+    "G",
+    "O",
 ] as const;
 
 type TaxCategoryCode = (typeof TAX_CATEGORIES)[number];

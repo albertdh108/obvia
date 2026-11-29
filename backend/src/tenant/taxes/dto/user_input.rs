@@ -169,6 +169,13 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
                 error.tax_category = Some(e.to_string());
             });
 
+        if let (Ok(category), Ok(country)) = (&tax_category, &country_code)
+            && let (Ok(category), Ok(country)) = (category.as_str(), country.as_str())
+            && !TaxCategory::fits_country(category, country)
+        {
+            error.tax_category = Some(TaxCategory::COUNTRY_ERROR.to_string());
+        }
+
         let legal_text = value
             .legal_text
             .parse::<ValueObjectOptional<LegalText>>()

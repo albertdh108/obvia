@@ -91,6 +91,8 @@ export const fr: Translation = {
         example_phone: "+32470123456",
         vat_number: "Numéro de TVA",
         example_vat_number: "BE 0123.456.749",
+        unit_price_net: "Prix unitaire (HTVA)",
+        total_net: "Total (HTVA)",
     },
     nav: {
         dashboard: "Tableau de bord",
@@ -420,6 +422,9 @@ export const fr: Translation = {
         activate: "Activer",
         confirm_delete: "Êtes-vous vraiment sûr ?",
         cancel: "Annuler",
+        delete_warning_before:
+            "Cette action est irréversible. Elle supprime définitivement l'entreprise",
+        delete_warning_after: "du serveur.",
     },
     handover: {
         title_list: "Documents de réception",
@@ -459,6 +464,7 @@ export const fr: Translation = {
             "Cette heure n'existe pas en raison du changement d'heure.",
         choose_offset_repeated:
             "Choisissez le décalage horaire pour l'heure répétée.",
+        received_at_datetime: "Date et heure de réception",
     },
     inventory: {
         title_create: "Créer un stock",
@@ -469,6 +475,9 @@ export const fr: Translation = {
         discontinued: "Arrêté",
         min_stock: "Stock minimum",
         max_stock: "Stock maximum",
+        on_hand: "Stock (en magasin)",
+        stock_movement_action: "Mouvement de stock",
+        reservation_action: "Réservation de stock",
     },
     inventory_movements: {
         title_create: "Créer un mouvement de stock",
@@ -562,7 +571,23 @@ export const fr: Translation = {
             HO: "Opération effectuée hors UE",
             REFUNDABLE_VAT: "TVA remboursée par le bénéficiaire",
             NONREFUNDABLE_VAT: "TVA non remboursée par le bénéficiaire",
+            S: "Taux normal ou réduit",
+            Z: "Taux zéro",
+            E: "Exonéré",
+            AE: "Autoliquidation",
+            K: "Livraison intracommunautaire",
+            G: "Exportation hors UE",
+            O: "Non soumis à la TVA",
         },
+        be_legal_text: {
+            E: "Exonéré de TVA – art. 44 C.TVA",
+            AE: "Autoliquidation – TVA due par le cocontractant",
+            K: "Livraison intracommunautaire exonérée – art. 39bis C.TVA",
+            G: "Exonération – exportation, art. 39 C.TVA",
+            O: "Non soumis à la TVA",
+        },
+        group_exempt_or_reverse: "Opérations exonérées ou en autoliquidation",
+        rate_percent: "Taux (%)",
     },
     warehouses: {
         title_create: "Créer un entrepôt",

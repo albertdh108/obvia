@@ -91,6 +91,8 @@ export const hu = {
         example_phone: "+36301234567",
         vat_number: "Adószám",
         example_vat_number: "12345678-1-23",
+        unit_price_net: "Egységár (nettó)",
+        total_net: "Összesen (nettó)",
     },
     nav: {
         dashboard: "Vezérlőpult",
@@ -421,6 +423,9 @@ export const hu = {
         activate: "Aktiválás",
         confirm_delete: "Teljesen biztos vagy ebben?",
         cancel: "Mégsem",
+        delete_warning_before:
+            "Ezt a műveletet nem lehet visszavonni. Ez a művelet véglegesen törli a(z)",
+        delete_warning_after: "adatbázist a szerverről.",
     },
     handover: {
         title_list: "Átadás-átvételi dokumentumok",
@@ -459,6 +464,7 @@ export const hu = {
         nonexistent_time: "Ez az időpont az óraátállítás miatt nem létezik.",
         choose_offset_repeated:
             "Válassza ki az időeltolást az ismétlődő időponthoz.",
+        received_at_datetime: "Átvétel dátuma és időpontja",
     },
     inventory: {
         title_create: "Raktárkészlet létrehozás",
@@ -469,6 +475,9 @@ export const hu = {
         discontinued: "Kivezetett",
         min_stock: "Minimum készlet",
         max_stock: "Maximum készlet",
+        on_hand: "Készlet (raktáron)",
+        stock_movement_action: "Készletmozgatás",
+        reservation_action: "Készletfoglalás",
     },
     inventory_movements: {
         title_create: "Készletmozgás létrehozás",
@@ -562,7 +571,23 @@ export const hu = {
             HO: "Harmadik országban teljesített ügylet",
             REFUNDABLE_VAT: "Áfát a kedvezményezett megtéríti",
             NONREFUNDABLE_VAT: "Áfát a kedvezményezett nem téríti meg",
+            S: "Általános vagy kedvezményes adókulcs",
+            Z: "Nulla százalékos adókulcs",
+            E: "Adómentes",
+            AE: "Fordított adózás",
+            K: "Közösségen belüli adómentes értékesítés",
+            G: "Adómentes export",
+            O: "Áfa hatályán kívül",
         },
+        be_legal_text: {
+            E: "Áfamentes – belga áfatörvény 44. cikk",
+            AE: "Fordított adózás – a vevő fizeti az áfát",
+            K: "Adómentes Közösségen belüli értékesítés – belga áfatörvény 39bis cikk",
+            G: "Adómentes export – belga áfatörvény 39. cikk",
+            O: "Nem tartozik az áfa hatálya alá",
+        },
+        group_exempt_or_reverse: "Adómentes vagy fordított adózású ügyletek",
+        rate_percent: "Adókulcs (%)",
     },
     warehouses: {
         title_create: "Raktár létrehozás",

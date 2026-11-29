@@ -555,7 +555,7 @@ export default function Edit({
                             </Field>
                             <Field data-invalid={isInvalidField("price")}>
                                 <FieldLabel htmlFor="price">
-                                    Egységár (nettó)
+                                    {t("common.unit_price_net")}
                                 </FieldLabel>
                                 <Input
                                     id="price"

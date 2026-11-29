@@ -228,7 +228,7 @@ export default function List() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Adókulcs (%)
+                                    {t("taxes.rate_percent")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="description"

@@ -84,7 +84,9 @@ export default function View() {
                                         <TableCell>{data.id}</TableCell>
                                     </TableRow>
                                     <TableRow>
-                                        <TableCell>Adókulcs (%)</TableCell>
+                                        <TableCell>
+                                            {t("taxes.rate_percent")}
+                                        </TableCell>
                                         <TableCell>{data.rate}</TableCell>
                                     </TableRow>
                                     <TableRow>

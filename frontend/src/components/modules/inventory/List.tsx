@@ -242,7 +242,7 @@ export default function List() {
                                     order={order}
                                     onOrderSelect={orderSelect}
                                 >
-                                    Készlet (raktáron)
+                                    {t("inventory.on_hand")}
                                 </SortableTableHead>
                                 <SortableTableHead
                                     field="quantity_reserved"
@@ -358,7 +358,9 @@ export default function List() {
                                                 >
                                                     <DropdownMenuItem>
                                                         <Combine />{" "}
-                                                        Készletmozgatás
+                                                        {t(
+                                                            "inventory.stock_movement_action",
+                                                        )}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <Link
@@ -366,7 +368,9 @@ export default function List() {
                                                 >
                                                     <DropdownMenuItem>
                                                         <Timer />{" "}
-                                                        Készletfoglalás
+                                                        {t(
+                                                            "inventory.reservation_action",
+                                                        )}
                                                     </DropdownMenuItem>
                                                 </Link>
                                                 <DropdownMenuSeparator />

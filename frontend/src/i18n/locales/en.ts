@@ -90,6 +90,8 @@ export const en: Translation = {
         example_phone: "+441234567890",
         vat_number: "VAT number",
         example_vat_number: "GB123456789",
+        unit_price_net: "Unit price (excl. VAT)",
+        total_net: "Total (excl. VAT)",
     },
     nav: {
         dashboard: "Dashboard",
@@ -418,6 +420,9 @@ export const en: Translation = {
         activate: "Activate",
         confirm_delete: "Are you absolutely sure?",
         cancel: "Cancel",
+        delete_warning_before:
+            "This cannot be undone. It permanently deletes the company",
+        delete_warning_after: "from the server.",
     },
     handover: {
         title_list: "Handover documents",
@@ -456,6 +461,7 @@ export const en: Translation = {
         nonexistent_time:
             "This time does not exist because of the clock change.",
         choose_offset_repeated: "Choose the time offset for the repeated time.",
+        received_at_datetime: "Date and time received",
     },
     inventory: {
         title_create: "Create stock",
@@ -466,6 +472,9 @@ export const en: Translation = {
         discontinued: "Discontinued",
         min_stock: "Minimum stock",
         max_stock: "Maximum stock",
+        on_hand: "Stock (on hand)",
+        stock_movement_action: "Stock movement",
+        reservation_action: "Stock reservation",
     },
     inventory_movements: {
         title_create: "Create stock movement",
@@ -559,7 +568,23 @@ export const en: Translation = {
             HO: "Transaction performed outside the EU",
             REFUNDABLE_VAT: "VAT reimbursed by the recipient",
             NONREFUNDABLE_VAT: "VAT not reimbursed by the recipient",
+            S: "Standard or reduced rate",
+            Z: "Zero rate",
+            E: "Exempt",
+            AE: "Reverse charge",
+            K: "Intra-Community supply",
+            G: "Export outside the EU",
+            O: "Not subject to VAT",
         },
+        be_legal_text: {
+            E: "Exempt from VAT – art. 44 Belgian VAT Code",
+            AE: "Reverse charge – VAT payable by the customer",
+            K: "Exempt intra-Community supply – art. 39bis Belgian VAT Code",
+            G: "Exempt export – art. 39 Belgian VAT Code",
+            O: "Not subject to VAT",
+        },
+        group_exempt_or_reverse: "Exempt or reverse-charge transactions",
+        rate_percent: "Rate (%)",
     },
     warehouses: {
         title_create: "Create warehouse",

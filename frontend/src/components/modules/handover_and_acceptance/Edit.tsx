@@ -981,7 +981,7 @@ export default function Edit({
                                 }
                             >
                                 <FieldLabel htmlFor="received_at">
-                                    Átvétel dátuma és időpontja{" "}
+                                    {t("handover.received_at_datetime")}{" "}
                                     {claims?.tz ? `(${claims.tz})` : ""}
                                 </FieldLabel>
                                 <Input

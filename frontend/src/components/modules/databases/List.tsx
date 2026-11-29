@@ -173,10 +173,9 @@ export default function List() {
                             {t("databases.confirm_delete")}
                         </AlertDialogTitle>
                         <AlertDialogDescription>
-                            Ezt a műveletet nem lehet visszavonni. Ez a művelet
-                            véglegesen törli a(z){" "}
+                            {t("databases.delete_warning_before")}{" "}
                             <span className="font-bold">{deleteName}</span>{" "}
-                            adatbázist a szerverről.
+                            {t("databases.delete_warning_after")}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>

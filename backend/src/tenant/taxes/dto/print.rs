@@ -102,6 +102,14 @@ impl TaxResolvedPrint {
             "EUFADE" => "Másik tagállamban teljesített, egyéb fordítottan adózó ügylet (EUFADE)",
             "EUE" => "Másik tagállamban teljesített, nem fordítottan adózó ügylet (EUE)",
             "HO" => "Harmadik országban teljesített ügylet (HO)",
+            // European categories (EN 16931), used outside Hungary
+            "S" => "Általános vagy kedvezményes adókulcs (S)",
+            "Z" => "Nulla százalékos adókulcs (Z)",
+            "E" => "Adómentes (E)",
+            "AE" => "Fordított adózás (AE)",
+            "K" => "Közösségen belüli adómentes értékesítés (K)",
+            "G" => "Adómentes export (G)",
+            "O" => "Áfa hatályán kívül (O)",
             // Ingyenes, de ellenérték fejében végzettnek minősülő ügylet
             "REFUNDABLE_VAT" => {
                 "Ingyenes ügylet – az áfát a kedvezményezett megtéríti (REFUNDABLE_VAT)"
