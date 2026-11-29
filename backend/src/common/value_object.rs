@@ -18,6 +18,7 @@
  */
 
 use axum::http::StatusCode;
+use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde_json::json;
 use std::str::FromStr;
@@ -216,6 +217,27 @@ where
             Some(v) => write!(f, "{}", v),
             None => write!(f, ""),
         }
+    }
+}
+
+impl<T> ValueObjectRequired<T>
+where
+    T: ValueObjectData<DataType = BigDecimal>,
+{
+    pub fn as_decimal(&self) -> ValueObjectResult<&BigDecimal> {
+        self.0
+            .as_ref()
+            .map(|v| v.get_data())
+            .ok_or(ValueObjectError::InvalidState)
+    }
+}
+
+impl<T> ValueObjectOptional<T>
+where
+    T: ValueObjectData<DataType = BigDecimal>,
+{
+    pub fn as_decimal(&self) -> Option<&BigDecimal> {
+        self.0.as_ref().map(|v| v.get_data())
     }
 }
 

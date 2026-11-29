@@ -1,0 +1,141 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Chart of accounts templates. `be_mar` is the Belgian minimum chart of
+//! accounts (MAR/PCMN).
+
+use crate::common::i18n::Lang;
+use serde::Deserialize;
+
+pub const BE_MAR: &str = include_str!("templates/be_mar.json");
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+pub struct TemplateAccount {
+    pub code: String,
+    pub name_nl: String,
+    pub name_fr: String,
+    #[serde(default)]
+    pub name_en: Option<String>,
+    #[serde(default)]
+    pub level: Option<u32>,
+}
+
+/// An account to add from a template.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewAccount {
+    pub code: String,
+    pub name: String,
+    pub allows_posting: bool,
+}
+
+/// The template's JSON text, if `name` is a known template.
+pub fn template_source(name: &str) -> Option<&'static str> {
+    match name {
+        "be_mar" => Some(BE_MAR),
+        _ => None,
+    }
+}
+
+/// The accounts of a template with names in `lang` (French in French,
+/// English when the template has it, otherwise Dutch). Only accounts with a
+/// numeric code are used. An account allows posting when it is a leaf: no
+/// other account of the template has a code that starts with its code.
+pub fn accounts_for(template: &[TemplateAccount], lang: Lang) -> Vec<NewAccount> {
+    let numeric: Vec<&TemplateAccount> = template
+        .iter()
+        .filter(|a| !a.code.is_empty() && a.code.chars().all(|c| c.is_ascii_digit()))
+        .collect();
+    numeric
+        .iter()
+        .map(|account| {
+            let name = match lang {
+                Lang::Fr => account.name_fr.clone(),
+                Lang::En => account
+                    .name_en
+                    .clone()
+                    .unwrap_or_else(|| account.name_nl.clone()),
+                Lang::Nl | Lang::Hu => account.name_nl.clone(),
+            };
+            let allows_posting = !numeric.iter().any(|other| {
+                other.code.len() > account.code.len() && other.code.starts_with(&account.code)
+            });
+            NewAccount {
+                code: account.code.clone(),
+                name,
+                allows_posting,
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    fn account(code: &str) -> TemplateAccount {
+        TemplateAccount {
+            code: code.to_string(),
+            name_nl: format!("nl {code}"),
+            name_fr: format!("fr {code}"),
+            name_en: None,
+            level: None,
+        }
+    }
+
+    #[test]
+    fn test_be_mar_template_parses() {
+        let parsed: Vec<TemplateAccount> = serde_json::from_str(BE_MAR).unwrap();
+        assert!(parsed.iter().all(|a| !a.code.is_empty()));
+    }
+
+    #[test]
+    fn test_leaves_allow_posting() {
+        let template = vec![
+            account("40"),
+            account("400"),
+            account("4000"),
+            account("41"),
+        ];
+        let accounts = accounts_for(&template, Lang::Nl);
+        let posting: Vec<(&str, bool)> = accounts
+            .iter()
+            .map(|a| (a.code.as_str(), a.allows_posting))
+            .collect();
+        assert_eq!(
+            posting,
+            vec![("40", false), ("400", false), ("4000", true), ("41", true)]
+        );
+    }
+
+    #[test]
+    fn test_names_follow_the_language() {
+        let template = vec![account("70")];
+        assert_eq!(accounts_for(&template, Lang::Fr)[0].name, "fr 70");
+        assert_eq!(accounts_for(&template, Lang::Nl)[0].name, "nl 70");
+        assert_eq!(accounts_for(&template, Lang::En)[0].name, "nl 70");
+        assert_eq!(accounts_for(&template, Lang::Hu)[0].name, "nl 70");
+    }
+
+    #[test]
+    fn test_non_numeric_codes_are_skipped() {
+        let template = vec![account("10/11"), account("10")];
+        assert_eq!(accounts_for(&template, Lang::Nl).len(), 1);
+    }
+}

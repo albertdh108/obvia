@@ -86,6 +86,19 @@ impl RepositoryError {
         }
         false
     }
+
+    /// A rule of the database refused the change: a check constraint, an
+    /// exclusion constraint, a foreign key or a trigger raising
+    /// `check_violation` (used by the accounting tables).
+    pub fn is_rule_violation(&self) -> bool {
+        if let RepositoryError::Database(Error::Database(database_error)) = self {
+            return matches!(
+                database_error.code().as_deref(),
+                Some("23514") | Some("23P01") | Some("23503")
+            );
+        }
+        false
+    }
 }
 
 pub type RepositoryResult<T> = Result<T, RepositoryError>;

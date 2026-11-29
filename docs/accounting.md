@@ -280,3 +280,27 @@ journals list offers "Create the standard journals". Amounts are shown with
 
 All texts go through the language files (hu, en, nl, fr); the existing tests
 enforce this.
+
+## Notes on the implementation (server)
+
+Where the server differs from or adds to the design above:
+
+- The five modules share one error type, `tenant/accounting_error.rs`.
+- A draft may have a single line; posting needs at least two.
+- The database also refuses inserting an entry that is already posted, so
+  posting always goes through the checks of the draft-to-posted update.
+- `POST /api/journal_entries/post` reports fewer than two lines, an
+  unbalanced entry or an inactive account in `fields.lines`; a closed fiscal
+  year in `message`. `POST /api/journal_entries/reverse` answers 201.
+- Amounts are always serialized with two decimals, also zero (`"0.00"`).
+- `create_defaults` only adds a journal for a type that has none yet and
+  whose code is still free; codes and names come from the server catalog.
+- `load_template` uses the French names in French, the English names when the
+  template has them, and the Dutch names otherwise. Codes that are not
+  digits only are skipped.
+- The general ledger card has no opening balance yet: balances carried
+  forward from an earlier year come with the year-end closing (section 9).
+  It returns the lines with a running balance, the totals and the closing
+  balance (debit minus credit).
+- `testing/sql/accounting_triggers.sql` proves the database rules on a scratch
+  database; how to run it is written at the top of the file.

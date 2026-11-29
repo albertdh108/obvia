@@ -20,15 +20,21 @@
 use clap::ValueEnum;
 use std::fmt::Display;
 
+pub mod accounting_error;
+pub mod accounting_reports;
+pub mod accounts;
 pub mod activity_feed;
 pub mod address;
 pub mod comments;
 pub mod currencies;
 pub mod customers;
+pub mod fiscal_years;
 pub mod handover_and_acceptance;
 pub mod inventory;
 pub mod inventory_movements;
 pub mod inventory_reservations;
+pub mod journal_entries;
+pub mod journals;
 pub mod owner_profile;
 pub mod products;
 pub mod services;
