@@ -53,7 +53,7 @@ vi.mock("@/components/modules/accounts/lib/slice", () => ({
 vi.mock("@/components/modules/journals/lib/slice", () => ({
     select_list: () => ({ kind: "journals" }),
 }));
-vi.mock("@/components/modules/worksheets/lib/slice", () => ({
+vi.mock("@/components/modules/customers/lib/slice", () => ({
     select_list: () => ({ kind: "customers" }),
 }));
 // A plain select instead of the searchable list, so tests can choose a value.
@@ -105,11 +105,60 @@ function respond(action: { kind: string; payload?: unknown }) {
         return {
             kind: "success",
             status: 200,
-            data: { data: { id: "entry-1" } },
+            data: { data: { id: "entry-1", updated_at: "version-1" } },
         };
     }
     return { kind: "success", status: 200, data: { data: null } };
 }
+
+const draft = {
+    id: "entry-2",
+    journal_id: "jr-old",
+    journal_code: "OLD",
+    journal_name: "Oud dagboek",
+    fiscal_year_id: "fy-1",
+    fiscal_year_name: "2027",
+    number: null,
+    display_number: null,
+    entry_date: "2027-01-15",
+    description: "Concept",
+    status: "draft",
+    reversal_of_id: null,
+    reversed_by_id: null,
+    posted_at: null,
+    posted_by: null,
+    created_by: "Test",
+    created_at: "2027-01-15T10:00:00Z",
+    updated_at: "version-2",
+    total_debit: "10.00",
+    total_credit: "10.00",
+    lines: [
+        {
+            id: "l1",
+            line_no: 1,
+            account_id: "acc-old",
+            account_code: "499999",
+            account_name: "Oude rekening",
+            description: "",
+            debit: "10.00",
+            credit: "0.00",
+            customer_id: "cust-old",
+            customer_name: "Oude klant",
+        },
+        {
+            id: "l2",
+            line_no: 2,
+            account_id: "acc-700",
+            account_code: "700000",
+            account_name: "Verkopen",
+            description: "",
+            debit: "0.00",
+            credit: "10.00",
+            customer_id: null,
+            customer_name: null,
+        },
+    ],
+};
 
 function amountInputs(row: HTMLElement) {
     return {
@@ -264,7 +313,7 @@ describe("journal entry form", () => {
         expect(kinds.slice(-2)).toEqual(["save", "post"]);
         expect(mocks.dispatch).toHaveBeenCalledWith({
             kind: "post",
-            payload: { id: "entry-1" },
+            payload: { id: "entry-1", updated_at: "version-1" },
         });
     });
 
@@ -300,6 +349,114 @@ describe("journal entry form", () => {
         ).toBeInTheDocument();
         expect(screen.getByText("Inaktív számla")).toBeInTheDocument();
         expect(mocks.navigate).not.toHaveBeenCalled();
+    });
+
+    it("posts the version returned by the save, after reloading when the save does not return it", async () => {
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "save"
+                    ? {
+                          kind: "success",
+                          status: 200,
+                          data: { data: { id: "entry-2" } },
+                      }
+                    : action.kind === "get"
+                      ? { kind: "success", status: 200, data: { data: draft } }
+                      : respond(action),
+        }));
+        render(<Edit />);
+        await fillBalancedEntry();
+        fireEvent.click(screen.getByRole("button", { name: "Könyvelés" }));
+        const buttons = await screen.findAllByRole("button", {
+            name: "Könyvelés",
+        });
+        fireEvent.click(buttons[buttons.length - 1]);
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "post",
+                payload: { id: "entry-2", updated_at: "version-2" },
+            }),
+        );
+        expect(mocks.dispatch).toHaveBeenCalledWith({
+            kind: "get",
+            payload: { uuid: "entry-2" },
+        });
+    });
+
+    it("reloads the entry when it changed before posting (409)", async () => {
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "post"
+                    ? {
+                          kind: "http_error",
+                          status: 409,
+                          body: {
+                              error: {
+                                  message: "A tétel időközben megváltozott",
+                              },
+                          },
+                      }
+                    : action.kind === "get"
+                      ? {
+                            kind: "success",
+                            status: 200,
+                            data: { data: { ...draft, id: "entry-1" } },
+                        }
+                      : respond(action),
+        }));
+        render(<Edit />);
+        await fillBalancedEntry();
+        fireEvent.click(screen.getByRole("button", { name: "Könyvelés" }));
+        const buttons = await screen.findAllByRole("button", {
+            name: "Könyvelés",
+        });
+        fireEvent.click(buttons[buttons.length - 1]);
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "get",
+                payload: { uuid: "entry-1" },
+            }),
+        );
+        // The form now shows the current content of the draft.
+        await waitFor(() =>
+            expect(screen.getByPlaceholderText("Számla 2027-001")).toHaveValue(
+                "Concept",
+            ),
+        );
+        expect(mocks.navigate).not.toHaveBeenCalledWith(
+            "/konyveles/reszletek/entry-1",
+        );
+    });
+
+    it("keeps showing an inactive customer, account and journal of a saved draft", async () => {
+        mocks.id = "entry-2";
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "get"
+                    ? { kind: "success", status: 200, data: { data: draft } }
+                    : respond(action),
+        }));
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByTestId("account_0")).toHaveValue("acc-old"),
+        );
+        expect(screen.getByTestId("account_0")).toHaveTextContent(
+            "499999 Oude rekening",
+        );
+        expect(screen.getByTestId("customer_0")).toHaveValue("cust-old");
+        expect(screen.getByTestId("customer_0")).toHaveTextContent(
+            "Oude klant",
+        );
+        expect(screen.getByTestId("journal_id")).toHaveValue("jr-old");
+        expect(screen.getByTestId("journal_id")).toHaveTextContent(
+            "OLD Oud dagboek",
+        );
+        // Accounts that are in the list are not added twice.
+        expect(
+            screen
+                .getByTestId("account_1")
+                .querySelectorAll('option[value="acc-700"]'),
+        ).toHaveLength(1);
     });
 
     it("opens a posted entry read-only", async () => {

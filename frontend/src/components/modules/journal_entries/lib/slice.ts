@@ -43,7 +43,8 @@ export const deleteItem = createApiThunk(
 );
 export const post = createApiThunk(
     "journal_entries/post",
-    (args: { id: string }, token, signal) => api.post(args.id, token, signal),
+    (args: { id: string; updated_at: string }, token, signal) =>
+        api.post(args.id, args.updated_at, token, signal),
 );
 export const reverse = createApiThunk(
     "journal_entries/reverse",

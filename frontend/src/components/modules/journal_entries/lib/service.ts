@@ -78,14 +78,23 @@ export function deleteItem(
     });
 }
 
-export function post(id: string, token: string | null, signal?: AbortSignal) {
+/**
+ * Posts a draft. `updatedAt` is the version the user saw: when the draft
+ * changed since, the server answers 409 and nothing is posted.
+ */
+export function post(
+    id: string,
+    updatedAt: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
     return apiRequest(`${BASE}/post`, {
         method: "POST",
         token,
         signal,
         guard: isAnySuccessResponse,
         formErrorGuard: isEntryError,
-        body: { id },
+        body: { id, updated_at: updatedAt },
     });
 }
 

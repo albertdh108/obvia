@@ -247,7 +247,7 @@ describe("accounting API", () => {
         ],
         [
             "entry post",
-            () => entries.post("en-1", "token"),
+            () => entries.post("en-1", "2027-01-15T10:00:00Z", "token"),
             "/api/journal_entries/post",
             "POST",
         ],
@@ -299,8 +299,13 @@ describe("accounting API", () => {
         expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
             id: "fy-1",
         });
-        await accounts.load_template("be_mar", null);
+        await entries.post("en-1", "2027-01-15T10:00:00Z", null);
         expect(JSON.parse(fetchMock.mock.calls[3][1]?.body as string)).toEqual({
+            id: "en-1",
+            updated_at: "2027-01-15T10:00:00Z",
+        });
+        await accounts.load_template("be_mar", null);
+        expect(JSON.parse(fetchMock.mock.calls[4][1]?.body as string)).toEqual({
             template: "be_mar",
         });
     });
@@ -327,7 +332,10 @@ describe("accounting API", () => {
                 },
             ],
             [() => entries.save(entryInput, null), { data: entry }],
-            [() => entries.post("en-1", null), { data: entry }],
+            [
+                () => entries.post("en-1", "2027-01-15T10:00:00Z", null),
+                { data: entry },
+            ],
             [
                 () => accounts.select_list(null),
                 {

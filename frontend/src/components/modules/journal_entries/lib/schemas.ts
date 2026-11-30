@@ -102,7 +102,7 @@ export const entrySchema = entrySummarySchema.extend({
 
 export const entryResponseSchema = successResponseSchema(entrySchema);
 export const savedEntryResponseSchema = successResponseSchema(
-    z.looseObject({ id: z.string() }),
+    z.looseObject({ id: z.string(), updated_at: z.string().nullish() }),
 );
 export const entryListResponseSchema = paginatedSuccessResponseSchema(
     z.array(entrySummarySchema),

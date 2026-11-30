@@ -92,18 +92,18 @@ export default function View() {
     if (data === null) return null;
     const draft = data.status === "draft";
 
+    // Errors (409 when the draft changed, 422 when it cannot be posted) are
+    // shown by the thunk with the server's message; reloading shows the
+    // current content.
     const handlePost = async () => {
         setDialog(null);
-        const result = await dispatch(post({ id: data.id })).unwrap();
-        handleApiResult(result, {
-            onSuccess: () => {
-                toast.add({
-                    type: "success",
-                    title: t("journal_entries.posted"),
-                });
-                void load();
-            },
-        });
+        const result = await dispatch(
+            post({ id: data.id, updated_at: data.updated_at }),
+        ).unwrap();
+        if (result.kind === "success") {
+            toast.add({ type: "success", title: t("journal_entries.posted") });
+        }
+        if (result.kind !== "aborted") void load();
     };
 
     const handleReverse = async () => {
@@ -111,10 +111,11 @@ export default function View() {
         const result = await dispatch(
             reverse({ id: data.id, entry_date: reverseDate }),
         ).unwrap();
+        if (result.kind === "aborted") return;
+        const reloaded = await load();
         if (result.kind !== "success") return;
         toast.add({ type: "success", title: t("journal_entries.reversed") });
         // The reversal is linked from the original entry.
-        const reloaded = await load();
         if (reloaded?.reversed_by_id)
             navigate(`/konyveles/reszletek/${reloaded.reversed_by_id}`);
     };
