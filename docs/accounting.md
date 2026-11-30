@@ -20,11 +20,13 @@ exact references are collected in `docs/accounting-legal.md`.
 3. **Posted entries never change.** No update or delete of a posted entry or
    its lines, enforced by the database (triggers), not only by the program.
    Corrections are made with a reversal entry (same lines, debit and credit
-   swapped, referring to the original) and a new correct entry.
+   swapped, referring to the original) and a new correct entry. A reversal
+   is never dated before the original.
 4. **Gap-free numbering.** A number is given at posting, per journal and per
    fiscal year, starting at 1, without gaps. Drafts have no number. Shown as
    `{journal code}/{fiscal year name}/{number padded to 4}`, e.g.
-   `VER/2027/0001`.
+   `VER/2027/0001`. Because the number shows them, the code of a journal and
+   the name of a fiscal year cannot change once they have a posted entry.
 5. **Fiscal years.** Each entry date falls in exactly one fiscal year; fiscal
    years do not overlap. A fiscal year lasts at most 24 months (a first year
    may be longer than 12 months). Posting is only allowed in an open fiscal
@@ -33,9 +35,14 @@ exact references are collected in `docs/accounting-legal.md`.
 6. **Accounts.** Codes are digits only, unique. Only accounts that allow
    posting can be used on lines. An account that is used on a line cannot be
    deleted (it can be made inactive). Inactive accounts cannot be used on new
-   lines.
+   lines, and an entry that uses one cannot be posted.
 7. **Audit trail.** Every record keeps who created it and when; posted entries
    keep who posted them and when.
+8. **Customers on lines.** A line may name a customer; that customer must
+   exist and not be deleted (an inactive customer is allowed).
+9. **Amounts.** Digits with an optional comma or dot and at most two
+   decimals, at most 13 digits before the separator; no sign, exponent or
+   thousands separator.
 
 ## Database (tenant migration)
 
@@ -206,7 +213,7 @@ account_name, is_active, created_by, created_at, updated_at }`.
 | POST `/create` | new draft (body below) |
 | PUT `/update` | change a draft; the lines are replaced |
 | DELETE `/delete?uuid=` | delete a draft |
-| POST `/post` | `{ id }`: post a draft |
+| POST `/post` | `{ id, updated_at }`: post a draft that has not changed since it was read (below) |
 | POST `/reverse` | `{ id, entry_date }`: creates and posts the reversal of a posted entry in the same journal; an entry can be reversed once |
 
 Request body for create and update:
@@ -238,8 +245,29 @@ customer_id, customer_name }] }`. The list returns the same without `lines`.
 Field errors use the field names of the body; problems with the lines as a
 whole (fewer than two lines, not balanced, an inactive account) are reported
 in `fields.lines`, and per line in `fields.line_errors`: an array with, for
-each line, `null` or an object with `account_id`, `debit`, `credit` or
-`description` messages.
+each line, `null` or an object with `account_id`, `debit`, `credit`,
+`description` or `customer_id` messages.
+
+#### Posting: `POST /api/journal_entries/post`
+
+Request body:
+
+```json
+{ "id": "uuid", "updated_at": "2027-01-15T09:30:12.345678Z" }
+```
+
+`updated_at` is the entry's `updated_at` exactly as `get`, `list`, `create`
+or `update` returned it (RFC 3339). The server posts the draft only if it is
+still a draft with that same `updated_at`, checked with the entry row locked.
+
+| Answer | When |
+|---|---|
+| 200, `data`: the posted entry (`status` `posted`, `number`, `posted_at`) | posted |
+| 400 | body is not valid JSON or `id` / `updated_at` is missing |
+| 404 | no entry with this `id` |
+| 409, `message` "The entry was changed in the meantime; please reload it" | the draft changed after it was read (different `updated_at`) |
+| 422, `message` | already posted; closed fiscal year |
+| 422, `fields.lines` | fewer than two lines; not balanced; a line uses an inactive account or one that does not allow posting |
 
 ### `/api/accounting_reports`
 
@@ -289,9 +317,23 @@ Where the server differs from or adds to the design above:
 - A draft may have a single line; posting needs at least two.
 - The database also refuses inserting an entry that is already posted, so
   posting always goes through the checks of the draft-to-posted update.
-- `POST /api/journal_entries/post` reports fewer than two lines, an
-  unbalanced entry or an inactive account in `fields.lines`; a closed fiscal
-  year in `message`. `POST /api/journal_entries/reverse` answers 201.
+- `POST /api/journal_entries/post`: see "Posting" above. The checks run
+  once before and again inside the posting transaction, after the entry is
+  locked (`FOR UPDATE`) and the fiscal year and the accounts are read
+  `FOR SHARE`, so a change made in between is still caught.
+  `POST /api/journal_entries/reverse` answers 201; a reversal dated before
+  the original is refused in `fields.entry_date`; when two reversals of the
+  same entry race, the second gets "already reversed".
+- Locking order: posting and reversing lock the journal row (`FOR UPDATE`)
+  before they insert or number anything; closing a fiscal year or changing
+  it locks the year row first. The entry triggers read the fiscal year and
+  the entry `FOR SHARE`.
+- The second tenant migration (`20261202090000_accounting_safeguards`) holds
+  the later database rules: entries only in an open year and within its
+  dates (also when a draft moves), a reversal not before its original, the
+  status, number, `posted_at` and `posted_by_id` set together, usable
+  accounts when posting, journal code and fiscal year name fixed once
+  posted.
 - Amounts are always serialized with two decimals, also zero (`"0.00"`).
 - `create_defaults` only adds a journal for a type that has none yet and
   whose code is still free; codes and names come from the server catalog.

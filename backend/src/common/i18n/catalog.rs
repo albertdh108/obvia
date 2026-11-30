@@ -138,6 +138,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "La vérification en deux étapes est déjà activée.",
     },
     Entry {
+        hu: "A könyvelés időközben módosult, töltse be újra",
+        en: "The entry was changed in the meantime; please reload it",
+        nl: "De boeking is intussen gewijzigd; laad ze opnieuw",
+        fr: "L'écriture a été modifiée entre-temps ; veuillez la recharger",
+    },
+    Entry {
         hu: "A könyvelés törlése sikeresen megtörtént",
         en: "The entry has been deleted",
         nl: "De boeking is verwijderd",
@@ -384,6 +390,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le service a été supprimé",
     },
     Entry {
+        hu: "A sztornó dátuma nem lehet korábbi az eredeti könyvelés dátumánál",
+        en: "A reversal cannot be dated before the original entry",
+        nl: "Een tegenboeking kan niet vroeger gedateerd zijn dan de oorspronkelijke boeking",
+        fr: "Une extourne ne peut pas être datée avant l'écriture d'origine",
+    },
+    Entry {
         hu: "A számla nem található",
         en: "Account not found",
         nl: "Rekening niet gevonden",
@@ -592,6 +604,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The amount is too large",
         nl: "Het bedrag is te groot",
         fr: "Le montant est trop élevé",
+    },
+    Entry {
+        hu: "Az ügyfél nem található",
+        en: "Customer not found",
+        nl: "Klant niet gevonden",
+        fr: "Client introuvable",
     },
     Entry {
         hu: "Az üzleti év dátumai nem módosíthatók, mert már vannak könyvelései",
@@ -1954,6 +1972,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "A posted entry cannot be changed or deleted",
         nl: "Een geboekte boeking kan niet worden gewijzigd of verwijderd",
         fr: "Une écriture comptabilisée ne peut être ni modifiée ni supprimée",
+    },
+    Entry {
+        hu: "Véglegesített könyvelésekkel rendelkező napló kódja nem módosítható",
+        en: "The code of a journal with posted entries cannot change",
+        nl: "De code van een dagboek met geboekte boekingen kan niet wijzigen",
+        fr: "Le code d'un journal contenant des écritures comptabilisées ne peut pas être modifié",
+    },
+    Entry {
+        hu: "Véglegesített könyvelésekkel rendelkező üzleti év neve nem módosítható",
+        en: "The name of a fiscal year with posted entries cannot change",
+        nl: "De naam van een boekjaar met geboekte boekingen kan niet wijzigen",
+        fr: "Le nom d'un exercice contenant des écritures comptabilisées ne peut pas être modifié",
     },
     Entry {
         hu: "Végösszeg (bruttó)",

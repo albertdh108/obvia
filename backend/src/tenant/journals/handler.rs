@@ -341,4 +341,49 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
     }
+
+    /// The code is part of every posted entry's number: it can change only
+    /// while the journal has no posted entries.
+    #[tokio::test]
+    async fn test_code_of_a_journal_with_posted_entries_is_fixed() {
+        use crate::tenant::journals::model::tests::test_journal;
+        let journal = test_journal("VER", "sale");
+        let id = journal.id;
+        let update = json!({"id": id, "code": "VK", "name": "Sales", "journal_type": "sale"});
+
+        let mut repo = MockJournalsRepository::new();
+        let current = journal.clone();
+        repo.expect_get_by_id()
+            .returning(move |_| Ok(current.clone()));
+        repo.expect_has_posted_entries()
+            .withf(move |checked| *checked == id)
+            .returning(|_| Ok(true));
+        repo.expect_update().never();
+        let response = app(repo)
+            .oneshot(request("PUT", "/api/journals/update", update.clone()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(crate::tenant::journals::service::CODE_FIXED)
+        );
+
+        let mut repo = MockJournalsRepository::new();
+        let current = journal.clone();
+        repo.expect_get_by_id()
+            .returning(move |_| Ok(current.clone()));
+        repo.expect_has_posted_entries().returning(|_| Ok(false));
+        let mut renamed = journal.clone();
+        renamed.code = "VK".to_string();
+        let returned = renamed.clone();
+        repo.expect_update()
+            .times(1)
+            .returning(move |_| Ok(returned.clone()));
+        let response = app(repo)
+            .oneshot(request("PUT", "/api/journals/update", update))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }

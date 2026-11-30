@@ -205,13 +205,15 @@ pub async fn delete<A: AppStateInterface>(
 #[utoipa::path(
     post, path = "/api/journal_entries/post", tag = "Accounting",
     summary = "Post a draft journal entry; it can no longer change afterwards",
+    description = "Posts the draft only if its updated_at still equals the one sent (the value from get or list).",
     request_body = PostInput,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Entry posted", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::journal_entries::model::JournalEntry>),
         (status = 401, description = "Authentication required"),
         (status = 404, description = "Journal entry not found"),
-        (status = 422, description = "Not balanced, fewer than two lines, closed fiscal year or already posted")
+        (status = 409, description = "The draft changed after it was read; reload it"),
+        (status = 422, description = "Already posted, not balanced, fewer than two lines, unusable account or closed fiscal year")
     )
 )]
 #[instrument(
@@ -225,7 +227,7 @@ pub async fn post<A: AppStateInterface>(
     ValidJson(payload): ValidJson<PostInput>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.post(payload.id).await, app_state.clone()).await?;
+    let result = map_handler_err(service.post(&payload).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
 
@@ -238,7 +240,7 @@ pub async fn post<A: AppStateInterface>(
         (status = 201, description = "Reversal posted", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::journal_entries::model::JournalEntry>),
         (status = 401, description = "Authentication required"),
         (status = 404, description = "Journal entry not found"),
-        (status = 422, description = "Not posted, already reversed or no open fiscal year for the date")
+        (status = 422, description = "Not posted, already reversed, dated before the original or no open fiscal year for the date")
     )
 )]
 #[instrument(
@@ -272,7 +274,7 @@ mod tests {
         JournalEntry, JournalEntryBuilder, JournalEntryFull, JournalEntryLineResolved,
         JournalEntryResolvedBuilder,
     };
-    use crate::tenant::journal_entries::repository::MockJournalEntriesRepository;
+    use crate::tenant::journal_entries::repository::{MockJournalEntriesRepository, PostOutcome};
     use crate::tenant::journals::model::tests::test_journal;
     use crate::tenant::journals::repository::MockJournalsRepository;
     use axum::Router;
@@ -544,7 +546,7 @@ mod tests {
                 Uuid::now_v7(),
                 "POST",
                 "/api/journal_entries/post",
-                json!({"id": id}),
+                json!({"id": id, "updated_at": *TEST_TIME}),
             ))
             .await
             .unwrap();
@@ -555,23 +557,23 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn test_post_a_balanced_entry() {
+    /// Posts a balanced draft whose checks pass; the repository answers
+    /// `outcome`. Returns the status and the body.
+    async fn post_balanced_draft(outcome: PostOutcome) -> (StatusCode, serde_json::Value) {
         let draft = full("draft", &[("121.00", "0"), ("0", "121.00")]);
         let (id, year_id) = (draft.entry.id, draft.entry.fiscal_year_id);
         let mut year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
         year.id = year_id;
-        let posted = entry("posted");
         let account_ids: Vec<Uuid> = draft.lines.iter().map(|l| l.account_id).collect();
         let mut entries = MockJournalEntriesRepository::new();
         entries
             .expect_get_full()
             .returning(move |_| Ok(draft.clone()));
-        let returned = posted.clone();
         entries
             .expect_post()
+            .withf(move |posted_id, updated_at, _| *posted_id == id && *updated_at == *TEST_TIME)
             .times(1)
-            .returning(move |_, _| Ok(returned.clone()));
+            .returning(move |_, _, _| Ok(outcome.clone()));
         let mut accounts = MockAccountsRepository::new();
         accounts.expect_get_by_ids().returning(move |_| {
             Ok(account_ids
@@ -603,15 +605,188 @@ mod tests {
                 Uuid::now_v7(),
                 "POST",
                 "/api/journal_entries/post",
-                json!({"id": id}),
+                json!({"id": id, "updated_at": *TEST_TIME}),
             ))
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
+        (response.status(), extract_json_response(response).await)
+    }
+
+    #[tokio::test]
+    async fn test_post_a_balanced_entry() {
+        let posted = entry("posted");
+        let (status, body) = post_balanced_draft(PostOutcome::Posted(posted.clone())).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body, json!({"meta": null, "data": posted}));
+    }
+
+    /// What the repository finds with the rows locked overrides the checks
+    /// made before: a concurrent change, posting, or account change.
+    #[tokio::test]
+    async fn test_post_reports_what_changed_while_posting() {
+        use crate::tenant::journal_entries::service::{
+            ALREADY_POSTED, CHANGED_MEANWHILE, CLOSED_FISCAL_YEAR, UNUSABLE_ACCOUNT_ON_LINE,
+        };
+        let (status, body) = post_balanced_draft(PostOutcome::Changed).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["error"]["message"], json!(CHANGED_MEANWHILE));
+
+        let (status, body) = post_balanced_draft(PostOutcome::AlreadyPosted).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error"]["message"], json!(ALREADY_POSTED));
+
+        let (status, body) = post_balanced_draft(PostOutcome::UnusableAccount).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(
-            extract_json_response(response).await,
-            json!({"meta": null, "data": posted})
+            body["error"]["fields"]["lines"],
+            json!(UNUSABLE_ACCOUNT_ON_LINE)
         );
+
+        let (status, body) = post_balanced_draft(PostOutcome::ClosedFiscalYear).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error"]["message"], json!(CLOSED_FISCAL_YEAR));
+    }
+
+    /// Only mocks the entries repository: the outcome is decided before any
+    /// other check.
+    async fn post_with(
+        found: JournalEntryFull,
+        body: serde_json::Value,
+    ) -> (StatusCode, serde_json::Value) {
+        let mut entries = MockJournalEntriesRepository::new();
+        entries
+            .expect_get_full()
+            .returning(move |_| Ok(found.clone()));
+        entries.expect_post().never();
+        let mut state = app_state();
+        let entries = Arc::new(entries);
+        state
+            .expect_journal_entries_repo()
+            .returning(move |_| Ok(entries.clone()));
+        let response = app(state)
+            .oneshot(request(
+                Uuid::now_v7(),
+                "POST",
+                "/api/journal_entries/post",
+                body,
+            ))
+            .await
+            .unwrap();
+        (response.status(), extract_json_response(response).await)
+    }
+
+    #[tokio::test]
+    async fn test_post_a_draft_changed_since_it_was_read() {
+        let draft = full("draft", &[("121.00", "0"), ("0", "121.00")]);
+        let read_earlier = *TEST_TIME - chrono::Duration::seconds(5);
+        let body = json!({"id": draft.entry.id, "updated_at": read_earlier});
+        let (status, body) = post_with(draft, body).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(
+            body["error"]["message"],
+            json!(crate::tenant::journal_entries::service::CHANGED_MEANWHILE)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_post_an_already_posted_entry() {
+        let posted = full("posted", &[("121.00", "0"), ("0", "121.00")]);
+        let body = json!({"id": posted.entry.id, "updated_at": *TEST_TIME});
+        let (status, body) = post_with(posted, body).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["error"]["message"],
+            json!(crate::tenant::journal_entries::service::ALREADY_POSTED)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_post_requires_updated_at() {
+        let response = app(app_state())
+            .oneshot(request(
+                Uuid::now_v7(),
+                "POST",
+                "/api/journal_entries/post",
+                json!({"id": Uuid::now_v7()}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_create_with_an_unknown_customer() {
+        let journal = test_journal("VER", "sale");
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let (customers, sales) = (test_account("400000"), test_account("700000"));
+        let (known, unknown) = (Uuid::now_v7(), Uuid::now_v7());
+
+        let mut journals = MockJournalsRepository::new();
+        journals
+            .expect_get_by_id()
+            .returning(move |_| Ok(journal.clone()));
+        let mut years = MockFiscalYearsRepository::new();
+        years
+            .expect_find_containing()
+            .returning(move |_| Ok(Some(year.clone())));
+        let mut accounts = MockAccountsRepository::new();
+        let found = vec![customers.clone(), sales.clone()];
+        accounts
+            .expect_get_by_ids()
+            .returning(move |_| Ok(found.clone()));
+        let mut entries = MockJournalEntriesRepository::new();
+        entries
+            .expect_existing_customers()
+            .withf(move |ids| ids.len() == 2 && ids.contains(&known) && ids.contains(&unknown))
+            .times(1)
+            .returning(move |_| Ok(vec![known]));
+        entries.expect_insert_draft().never();
+        let mut state = app_state();
+        let (journals, years, accounts, entries) = (
+            Arc::new(journals),
+            Arc::new(years),
+            Arc::new(accounts),
+            Arc::new(entries),
+        );
+        state
+            .expect_journals_repo()
+            .returning(move |_| Ok(journals.clone()));
+        state
+            .expect_fiscal_years_repo()
+            .returning(move |_| Ok(years.clone()));
+        state
+            .expect_accounts_repo()
+            .returning(move |_| Ok(accounts.clone()));
+        state
+            .expect_journal_entries_repo()
+            .returning(move |_| Ok(entries.clone()));
+
+        let mut first = line(customers.id, "121", "");
+        first.customer_id = Some(known.to_string());
+        let mut second = line(sales.id, "", "121");
+        second.customer_id = Some(unknown.to_string());
+        let body = json!({
+            "journal_id": Uuid::now_v7(),
+            "entry_date": "2027-01-15",
+            "lines": [first, second],
+        });
+        let response = app(state)
+            .oneshot(request(
+                Uuid::now_v7(),
+                "POST",
+                "/api/journal_entries/create",
+                body,
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let line_errors = &extract_json_response(response).await["error"]["fields"]["line_errors"];
+        assert_eq!(line_errors[0], json!(null));
+        assert_eq!(
+            line_errors[1]["customer_id"],
+            json!(crate::tenant::journal_entries::service::CUSTOMER_NOT_FOUND)
+        );
+        assert_eq!(line_errors[1]["account_id"], json!(null));
     }
 
     #[tokio::test]
@@ -673,5 +848,96 @@ mod tests {
             extract_json_response(response).await["error"]["message"],
             json!(crate::tenant::journal_entries::service::ALREADY_REVERSED)
         );
+    }
+
+    /// A reversal request for a posted, not yet reversed entry dated
+    /// 2027-01-15; `reverse` sets what the repository answers.
+    async fn reverse_with(
+        entry_date: &str,
+        reverse: impl Fn(&mut MockJournalEntriesRepository),
+    ) -> (StatusCode, serde_json::Value) {
+        let posted = full("posted", &[("1", "0"), ("0", "1")]);
+        let id = posted.entry.id;
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let mut entries = MockJournalEntriesRepository::new();
+        entries
+            .expect_get_full()
+            .returning(move |_| Ok(posted.clone()));
+        reverse(&mut entries);
+        let mut years = MockFiscalYearsRepository::new();
+        years
+            .expect_find_containing()
+            .returning(move |_| Ok(Some(year.clone())));
+        let mut state = app_state();
+        let (entries, years) = (Arc::new(entries), Arc::new(years));
+        state
+            .expect_journal_entries_repo()
+            .returning(move |_| Ok(entries.clone()));
+        state
+            .expect_fiscal_years_repo()
+            .returning(move |_| Ok(years.clone()));
+        let response = app(state)
+            .oneshot(request(
+                Uuid::now_v7(),
+                "POST",
+                "/api/journal_entries/reverse",
+                json!({"id": id, "entry_date": entry_date}),
+            ))
+            .await
+            .unwrap();
+        (response.status(), extract_json_response(response).await)
+    }
+
+    /// Two reversals at the same time: the second hits the unique
+    /// `reversal_of_id` and gets the clear message, not an internal error.
+    #[tokio::test]
+    async fn test_concurrent_second_reversal_is_already_reversed() {
+        use crate::common::error::RepositoryError;
+        use crate::common::handler::tests::MockUniqueViolation;
+        let (status, body) = reverse_with("2027-02-01", |entries| {
+            entries
+                .expect_reverse()
+                .times(1)
+                .returning(|_, _, _, _, _| {
+                    Err(RepositoryError::Database(sqlx::Error::Database(Box::new(
+                        MockUniqueViolation,
+                    ))))
+                });
+        })
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["error"]["message"],
+            json!(crate::tenant::journal_entries::service::ALREADY_REVERSED)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_reversal_cannot_predate_the_original() {
+        let (status, body) = reverse_with("2027-01-14", |entries| {
+            entries.expect_reverse().never();
+        })
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["error"]["fields"]["entry_date"],
+            json!(crate::tenant::journal_entries::service::REVERSAL_BEFORE_ORIGINAL)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_reverse_a_posted_entry() {
+        let reversal = entry("posted");
+        let returned = reversal.clone();
+        let (status, body) = reverse_with("2027-01-15", move |entries| {
+            let returned = returned.clone();
+            entries
+                .expect_reverse()
+                .times(1)
+                .returning(move |_, _, _, _, _| Ok(returned.clone()));
+        })
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert_eq!(body, json!({"meta": null, "data": reversal}));
     }
 }

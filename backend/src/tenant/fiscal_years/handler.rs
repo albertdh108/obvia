@@ -373,4 +373,50 @@ mod tests {
             json!(HAS_DRAFTS)
         );
     }
+
+    /// The name is part of every posted entry's number: it can change only
+    /// while the year has no posted entries.
+    #[tokio::test]
+    async fn test_name_of_a_year_with_posted_entries_is_fixed() {
+        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
+        let id = year.id;
+        let update = json!({
+            "id": id, "name": "FY2027", "start_date": "2027-01-01", "end_date": "2027-12-31"
+        });
+
+        let mut repo = MockFiscalYearsRepository::new();
+        let current = year.clone();
+        repo.expect_get_by_id()
+            .returning(move |_| Ok(current.clone()));
+        repo.expect_has_posted_entries()
+            .withf(move |checked| *checked == id)
+            .returning(|_| Ok(true));
+        repo.expect_update().never();
+        let response = app(repo)
+            .oneshot(request("PUT", "/api/fiscal_years/update", update.clone()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(crate::tenant::fiscal_years::service::NAME_FIXED)
+        );
+
+        let mut repo = MockFiscalYearsRepository::new();
+        let current = year.clone();
+        repo.expect_get_by_id()
+            .returning(move |_| Ok(current.clone()));
+        repo.expect_has_posted_entries().returning(|_| Ok(false));
+        let mut renamed = year.clone();
+        renamed.name = "FY2027".to_string();
+        let returned = renamed.clone();
+        repo.expect_update()
+            .times(1)
+            .returning(move |_| Ok(returned.clone()));
+        let response = app(repo)
+            .oneshot(request("PUT", "/api/fiscal_years/update", update))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }
 }

@@ -50,6 +50,10 @@ pub enum AccountingServiceError {
         field: &'static str,
     },
 
+    /// The record changed after the client read it; the client reloads.
+    #[error("{0}")]
+    Conflict(&'static str),
+
     /// Field errors found by the service (same shape as input errors).
     #[error("Kérjük ellenőrizze a hibás mezőket!")]
     Fields(Value),
@@ -99,6 +103,9 @@ impl From<AccountingServiceError> for AppError {
                     StatusCode::UNPROCESSABLE_ENTITY,
                     json!({"message": value.to_string()}),
                 )
+            }
+            AccountingServiceError::Conflict(_) => {
+                user_facing(StatusCode::CONFLICT, json!({"message": value.to_string()}))
             }
             AccountingServiceError::Duplicate { message, field } => user_facing(
                 StatusCode::CONFLICT,

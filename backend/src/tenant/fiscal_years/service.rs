@@ -34,6 +34,8 @@ pub const CLOSED: &str = "Lezárt üzleti év nem módosítható";
 pub const DATES_FIXED: &str = "Az üzleti év dátumai nem módosíthatók, mert már vannak könyvelései";
 pub const HAS_ENTRIES: &str = "Könyveléssel rendelkező üzleti év nem törölhető";
 pub const ALREADY_CLOSED: &str = "Az üzleti év már le van zárva";
+pub const NAME_FIXED: &str =
+    "Véglegesített könyvelésekkel rendelkező üzleti év neve nem módosítható";
 pub const HAS_DRAFTS: &str = "Az üzleti év nem zárható le, amíg vázlat könyvelések vannak benne";
 const DUPLICATE_NAME: &str = "Ezzel a névvel már létezik üzleti év";
 
@@ -98,6 +100,14 @@ where
         let current = repo.get_by_id(id).await?;
         if !current.is_open() {
             return Err(AccountingServiceError::Rule(CLOSED));
+        }
+        // The name is part of every posted entry's number.
+        let new_name = payload
+            .name
+            .as_str()
+            .map_err(crate::common::error::RepositoryError::from)?;
+        if current.name != new_name && repo.has_posted_entries(id).await? {
+            return Err(AccountingServiceError::Rule(NAME_FIXED));
         }
         let dates_changed =
             current.start_date != payload.start_date || current.end_date != payload.end_date;

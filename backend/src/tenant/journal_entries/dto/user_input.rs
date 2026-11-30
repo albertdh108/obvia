@@ -23,7 +23,7 @@ use crate::common::value_object::{ValueObjectError, ValueObjectOptional, ValueOb
 use crate::tenant::journal_entries::types::journal_entry::EntryDescription;
 use axum::http::StatusCode;
 use bigdecimal::{BigDecimal, Zero};
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::fmt::{Display, Formatter};
@@ -253,9 +253,12 @@ impl TryFrom<JournalEntryUserInputHelper> for JournalEntryUserInput {
     }
 }
 
+/// Posts a draft only if it is still the version the client read.
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct PostInput {
     pub id: Uuid,
+    /// The draft's `updated_at` exactly as the get or list call returned it.
+    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]

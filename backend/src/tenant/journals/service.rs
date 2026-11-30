@@ -33,6 +33,7 @@ use uuid::Uuid;
 pub const ACCOUNT_UNUSABLE: &str = "Ez a számla nem könyvelhető vagy nem aktív";
 pub const HAS_ENTRIES: &str = "Könyveléssel rendelkező napló nem törölhető";
 pub const TYPE_FIXED: &str = "Könyveléssel rendelkező napló típusa nem módosítható";
+pub const CODE_FIXED: &str = "Véglegesített könyvelésekkel rendelkező napló kódja nem módosítható";
 const DUPLICATE_CODE: &str = "Ezzel a kóddal már létezik napló";
 
 /// The standard sale, purchase and miscellaneous journals, with codes and
@@ -141,6 +142,14 @@ where
             .map_err(crate::common::error::RepositoryError::from)?;
         if current.journal_type != new_type && repo.has_entries(id).await? {
             return Err(AccountingServiceError::Rule(TYPE_FIXED));
+        }
+        // The code is part of every posted entry's number.
+        let new_code = payload
+            .code
+            .as_str()
+            .map_err(crate::common::error::RepositoryError::from)?;
+        if current.code != new_code && repo.has_posted_entries(id).await? {
+            return Err(AccountingServiceError::Rule(CODE_FIXED));
         }
         repo.update(payload.clone())
             .await

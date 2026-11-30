@@ -41,6 +41,7 @@ pub trait JournalsRepository: Send + Sync {
     ) -> RepositoryResult<(PaginatorMeta, Vec<JournalResolved>)>;
     async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>>;
     async fn has_entries(&self, id: Uuid) -> RepositoryResult<bool>;
+    async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool>;
     async fn insert(&self, input: JournalUserInput, sub: Uuid) -> RepositoryResult<Journal>;
     async fn update(&self, input: JournalUserInput) -> RepositoryResult<Journal>;
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()>;
@@ -149,6 +150,17 @@ impl JournalsRepository for PgPool {
     async fn has_entries(&self, id: Uuid) -> RepositoryResult<bool> {
         let found: (bool,) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM accounting_entries WHERE journal_id = $1)",
+        )
+        .bind(id)
+        .fetch_one(self)
+        .await?;
+        Ok(found.0)
+    }
+
+    async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool> {
+        let found: (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM accounting_entries
+                            WHERE journal_id = $1 AND status = 'posted')",
         )
         .bind(id)
         .fetch_one(self)

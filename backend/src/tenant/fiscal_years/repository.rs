@@ -28,7 +28,7 @@ use async_trait::async_trait;
 use chrono::NaiveDate;
 #[cfg(test)]
 use mockall::automock;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
 #[cfg_attr(test, automock)]
@@ -52,6 +52,7 @@ pub trait FiscalYearsRepository: Send + Sync {
     ) -> RepositoryResult<bool>;
     async fn has_entries(&self, id: Uuid) -> RepositoryResult<bool>;
     async fn has_drafts(&self, id: Uuid) -> RepositoryResult<bool>;
+    async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool>;
     async fn insert(&self, input: FiscalYearUserInput, sub: Uuid) -> RepositoryResult<FiscalYear>;
     async fn update(&self, input: FiscalYearUserInput) -> RepositoryResult<FiscalYear>;
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()>;
@@ -77,6 +78,17 @@ const RESOLVED_FROM: &str = r#"
     LEFT JOIN users creator ON accounting_fiscal_years.created_by_id = creator.id
     LEFT JOIN users closer ON accounting_fiscal_years.closed_by_id = closer.id
 "#;
+
+/// Locks the fiscal year row before closing it or changing its dates. Entry
+/// writes read the year FOR SHARE, so they wait for this change (and this
+/// change waits for them) and always see the year as it is.
+async fn lock_year(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<()> {
+    sqlx::query("SELECT id FROM accounting_fiscal_years WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
 
 #[async_trait]
 impl FiscalYearsRepository for PgPool {
@@ -206,6 +218,17 @@ impl FiscalYearsRepository for PgPool {
         Ok(found.0)
     }
 
+    async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool> {
+        let found: (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM accounting_entries
+                            WHERE fiscal_year_id = $1 AND status = 'posted')",
+        )
+        .bind(id)
+        .fetch_one(self)
+        .await?;
+        Ok(found.0)
+    }
+
     async fn insert(&self, input: FiscalYearUserInput, sub: Uuid) -> RepositoryResult<FiscalYear> {
         Ok(sqlx::query_as::<_, FiscalYear>(
             "INSERT INTO accounting_fiscal_years (name, start_date, end_date, created_by_id)
@@ -224,7 +247,9 @@ impl FiscalYearsRepository for PgPool {
             .id
             .as_uuid()
             .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
-        Ok(sqlx::query_as::<_, FiscalYear>(
+        let mut tx = self.begin().await?;
+        lock_year(&mut tx, id).await?;
+        let year = sqlx::query_as::<_, FiscalYear>(
             "UPDATE accounting_fiscal_years SET name = $1, start_date = $2, end_date = $3
              WHERE id = $4 RETURNING *",
         )
@@ -232,8 +257,10 @@ impl FiscalYearsRepository for PgPool {
         .bind(input.start_date)
         .bind(input.end_date)
         .bind(id)
-        .fetch_one(self)
-        .await?)
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(year)
     }
 
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
@@ -248,14 +275,18 @@ impl FiscalYearsRepository for PgPool {
     }
 
     async fn close(&self, id: Uuid, sub: Uuid) -> RepositoryResult<FiscalYear> {
-        Ok(sqlx::query_as::<_, FiscalYear>(
+        let mut tx = self.begin().await?;
+        lock_year(&mut tx, id).await?;
+        let year = sqlx::query_as::<_, FiscalYear>(
             "UPDATE accounting_fiscal_years
              SET status = 'closed', closed_at = now(), closed_by_id = $2
              WHERE id = $1 AND status = 'open' RETURNING *",
         )
         .bind(id)
         .bind(sub)
-        .fetch_one(self)
-        .await?)
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(year)
     }
 }
