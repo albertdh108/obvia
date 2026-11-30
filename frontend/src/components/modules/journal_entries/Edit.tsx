@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Plus, Trash } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -59,7 +59,8 @@ import { select_list as selectAccounts } from "@/components/modules/accounts/lib
 import { select_list as selectJournals } from "@/components/modules/journals/lib/slice";
 import { select_list as selectCustomers } from "@/components/modules/customers/lib/slice";
 import { get, post, save } from "./lib/slice";
-import type { EntryError } from "./lib/schemas";
+import type { Entry, EntryError } from "./lib/schemas";
+import type { SelectOptionList } from "@/lib/interface";
 import {
     computeTotals,
     emptyLine,
@@ -76,6 +77,52 @@ interface Header {
 }
 
 type LineErrors = NonNullable<NonNullable<EntryError["line_errors"]>[number]>;
+
+interface EntryOptions {
+    journals: SelectOptionList;
+    accounts: SelectOptionList;
+    customers: SelectOptionList;
+}
+
+interface Saved {
+    id: string;
+    updated_at: string | null;
+}
+
+/** The journal, accounts and customers an entry refers to, as options. */
+function optionsOfEntry(entry: Entry): EntryOptions {
+    return {
+        journals: [
+            {
+                value: entry.journal_id,
+                title: `${entry.journal_code} ${entry.journal_name}`,
+            },
+        ],
+        accounts: entry.lines.map((line) => ({
+            value: line.account_id,
+            title: `${line.account_code} ${line.account_name}`,
+        })),
+        customers: entry.lines.flatMap((line) =>
+            line.customer_id
+                ? [{ value: line.customer_id, title: line.customer_name ?? "" }]
+                : [],
+        ),
+    };
+}
+
+/** The list plus the extra options whose value is not in it. */
+function withMissing(
+    list: SelectOptionList,
+    extra: SelectOptionList,
+): SelectOptionList {
+    const present = new Set(list.map((option) => option.value));
+    const missing = extra.filter((option) => {
+        if (present.has(option.value)) return false;
+        present.add(option.value);
+        return true;
+    });
+    return missing.length === 0 ? list : [...list, ...missing];
+}
 
 export default function Edit() {
     const { t } = useTranslation();
@@ -96,6 +143,16 @@ export default function Edit() {
     const [submittedKeys, setSubmittedKeys] = React.useState<string[]>([]);
     const [confirmPost, setConfirmPost] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
+    // A new entry gets an id at its first save; later saves update that draft.
+    const [draftId, setDraftId] = React.useState<string | null>(null);
+    const entryId = id ?? draftId;
+    // Journal, accounts and customers of the loaded entry, so they stay visible
+    // when they are no longer in the select lists (inactive or deleted).
+    const [entryOptions, setEntryOptions] = React.useState<EntryOptions>({
+        journals: [],
+        accounts: [],
+        customers: [],
+    });
 
     const journals = useSelectOptions(
         useCallback(() => dispatch(selectJournals({})).unwrap(), [dispatch]),
@@ -107,41 +164,66 @@ export default function Edit() {
         useCallback(() => dispatch(selectCustomers({})).unwrap(), [dispatch]),
     );
 
+    const journalOptions = useMemo(
+        () => withMissing(journals, entryOptions.journals),
+        [journals, entryOptions.journals],
+    );
+    const accountOptions = useMemo(
+        () => withMissing(accounts, entryOptions.accounts),
+        [accounts, entryOptions.accounts],
+    );
+    const customerOptions = useMemo(
+        () => withMissing(customers, entryOptions.customers),
+        [customers, entryOptions.customers],
+    );
+
     const totals = computeTotals(lines);
+
+    /** Puts a loaded draft in the form; a posted entry opens read-only instead. */
+    const applyEntry = useCallback(
+        (data: Entry): Entry | null => {
+            if (data.status !== "draft") {
+                // Posted entries cannot be changed.
+                navigate(`/konyveles/reszletek/${data.id}`, { replace: true });
+                return null;
+            }
+            setHeader({
+                journal_id: data.journal_id,
+                entry_date: data.entry_date,
+                description: data.description,
+            });
+            const loaded = data.lines.map(lineFromEntry);
+            setLines(
+                loaded.length >= 2
+                    ? loaded
+                    : [...loaded, emptyLine(), emptyLine()].slice(0, 2),
+            );
+            setEntryOptions(optionsOfEntry(data));
+            return data;
+        },
+        [navigate],
+    );
+
+    /** Loads a draft into the form; returns it, or null when it failed or is posted. */
+    const loadEntry = useCallback(
+        async (uuid: string): Promise<Entry | null> => {
+            const result = await dispatch(get({ uuid })).unwrap();
+            return result.kind === "success"
+                ? applyEntry(result.data.data)
+                : null;
+        },
+        [dispatch, applyEntry],
+    );
 
     useEffect(() => {
         if (id === null) return;
         dispatch(get({ uuid: id }))
             .unwrap()
-            .then((result) =>
-                handleApiResult(result, {
-                    onSuccess: ({ data }) => {
-                        if (data.status !== "draft") {
-                            // Posted entries cannot be changed.
-                            navigate(`/konyveles/reszletek/${data.id}`, {
-                                replace: true,
-                            });
-                            return;
-                        }
-                        setHeader({
-                            journal_id: data.journal_id,
-                            entry_date: data.entry_date,
-                            description: data.description,
-                        });
-                        const loaded = data.lines.map(lineFromEntry);
-                        setLines(
-                            loaded.length >= 2
-                                ? loaded
-                                : [...loaded, emptyLine(), emptyLine()].slice(
-                                      0,
-                                      2,
-                                  ),
-                        );
-                    },
-                }),
-            )
+            .then((result) => {
+                if (result.kind === "success") applyEntry(result.data.data);
+            })
             .catch(() => undefined);
-    }, [dispatch, id, navigate]);
+    }, [dispatch, id, applyEntry]);
 
     const setHeaderField = (field: keyof Header, value: string) => {
         setErrors((previous) =>
@@ -185,57 +267,71 @@ export default function Edit() {
         return index >= 0 ? (errors?.line_errors?.[index] ?? null) : null;
     };
 
-    /** Saves the draft; returns its id, or null when the save failed. */
-    const saveDraft = async (): Promise<string | null> => {
+    /** Saves the draft; returns its id and version, or null when the save failed. */
+    const saveDraft = async (): Promise<Saved | null> => {
         const filled = lines.filter((line) => !isBlank(line));
         setSubmittedKeys(filled.map((line) => line.key));
         const result = await dispatch(
-            save({ input: { ...header, id, lines: toInputLines(lines) } }),
+            save({
+                input: { ...header, id: entryId, lines: toInputLines(lines) },
+            }),
         ).unwrap();
-        let savedId: string | null = null;
+        let saved: Saved | null = null;
         handleApiResult(result, {
             onSuccess: ({ data }) => {
-                savedId = data.id;
+                saved = { id: data.id, updated_at: data.updated_at ?? null };
             },
             onFieldErrors: setErrors,
         });
-        return savedId;
+        if (saved !== null) setDraftId((saved as Saved).id);
+        return saved;
     };
 
     const handleSaveDraft = async (e: React.SubmitEvent) => {
         e.preventDefault();
         setBusy(true);
-        const savedId = await saveDraft();
+        const saved = await saveDraft();
         setBusy(false);
-        if (savedId !== null) {
+        if (saved !== null) {
             toast.add({ type: "success", title: t("common.saved") });
-            navigate(`/konyveles/reszletek/${savedId}`);
+            navigate(`/konyveles/reszletek/${saved.id}`);
         }
     };
 
+    // Posts exactly the version that was just saved: the server refuses
+    // (409) when the draft changed in the meantime.
     const handlePost = async () => {
         setConfirmPost(false);
         setBusy(true);
-        const savedId = await saveDraft();
-        if (savedId === null) {
+        const saved = await saveDraft();
+        if (saved === null) {
             setBusy(false);
             return;
         }
-        const result = await dispatch(post({ id: savedId })).unwrap();
+        const updatedAt =
+            saved.updated_at ?? (await loadEntry(saved.id))?.updated_at ?? null;
+        if (updatedAt === null) {
+            setBusy(false);
+            return;
+        }
+        const result = await dispatch(
+            post({ id: saved.id, updated_at: updatedAt }),
+        ).unwrap();
         setBusy(false);
+        // Errors are shown by the thunk with the server's message.
         handleApiResult(result, {
             onSuccess: () => {
                 toast.add({
                     type: "success",
                     title: t("journal_entries.posted"),
                 });
-                navigate(`/konyveles/reszletek/${savedId}`);
+                navigate(`/konyveles/reszletek/${saved.id}`);
             },
             onFieldErrors: setErrors,
         });
-        if (result.kind !== "success") {
-            // The draft is saved; continue on its own page.
-            navigate(`/konyveles/modositas/${savedId}`, { replace: true });
+        if (result.kind === "http_error" && result.status === 409) {
+            // Someone changed the draft: show its current content.
+            await loadEntry(saved.id);
         }
     };
 
@@ -310,7 +406,7 @@ export default function Edit() {
                                 </FieldLabel>
                                 <OptionCombobox
                                     id="journal_id"
-                                    options={journals}
+                                    options={journalOptions}
                                     value={header.journal_id}
                                     onChange={(value) =>
                                         setHeaderField("journal_id", value)
@@ -395,7 +491,7 @@ export default function Edit() {
                                                 aria-label={t(
                                                     "accounts.entity",
                                                 )}
-                                                options={accounts}
+                                                options={accountOptions}
                                                 value={line.account_id}
                                                 onChange={(value) =>
                                                     setLineField(
@@ -446,7 +542,7 @@ export default function Edit() {
                                                 aria-label={t(
                                                     "entity.customer",
                                                 )}
-                                                options={customers}
+                                                options={customerOptions}
                                                 value={line.customer_id}
                                                 onChange={(value) =>
                                                     setLineField(
