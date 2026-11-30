@@ -30,11 +30,27 @@ use crate::tenant::journal_entries::types::journal_entry::{
 };
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 #[cfg(test)]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
+
+/// What happened when a draft was posted. Everything except `Posted` is
+/// found inside the posting transaction, after the entry row is locked, so
+/// a change made between the service's checks and the posting is caught.
+#[derive(Clone, Debug)]
+pub enum PostOutcome {
+    Posted(JournalEntry),
+    /// The entry is posted already (for example by someone else).
+    AlreadyPosted,
+    /// The entry changed after the client read it (`updated_at` differs).
+    Changed,
+    /// A line uses an account that is inactive or does not allow posting.
+    UnusableAccount,
+    /// The fiscal year is closed or does not contain the entry date.
+    ClosedFiscalYear,
+}
 
 #[cfg_attr(test, automock)]
 #[async_trait]
@@ -58,11 +74,20 @@ pub trait JournalEntriesRepository: Send + Sync {
         fiscal_year_id: Uuid,
     ) -> RepositoryResult<JournalEntry>;
     async fn delete_draft(&self, id: Uuid) -> RepositoryResult<()>;
-    /// Posts a draft: gives it the next number of its journal and fiscal
-    /// year, in one transaction with the journal row locked.
-    async fn post(&self, id: Uuid, sub: Uuid) -> RepositoryResult<JournalEntry>;
+    /// The customers among `ids` that exist and are not deleted.
+    async fn existing_customers(&self, ids: Vec<Uuid>) -> RepositoryResult<Vec<Uuid>>;
+    /// Posts a draft that still has `updated_at`: gives it the next number of
+    /// its journal and fiscal year, in one transaction with the entry and the
+    /// journal row locked.
+    async fn post(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<PostOutcome>;
     /// Creates and posts the reversal of a posted entry (same lines, debit
-    /// and credit swapped) in the same journal.
+    /// and credit swapped) in the same journal. A second reversal of the
+    /// same entry fails on the unique `reversal_of_id`.
     async fn reverse(
         &self,
         id: Uuid,
@@ -139,18 +164,25 @@ async fn insert_lines(
     Ok(())
 }
 
-/// Gives a locked draft the next number and posts it. The journal row is
-/// locked first so that two postings in the same journal wait for each
-/// other and the numbers stay gap-free.
+/// Locks the journal row. Every posting in a journal takes this lock before
+/// it reads the highest number, so postings wait for each other and the
+/// numbers stay gap-free.
+async fn lock_journal(conn: &mut PgConnection, journal_id: Uuid) -> RepositoryResult<()> {
+    sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
+        .bind(journal_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// Gives a locked draft the next number and posts it, provided it is still
+/// the draft that was read (same `updated_at`).
 async fn number_and_post(
     conn: &mut PgConnection,
     entry: &JournalEntry,
     sub: Uuid,
 ) -> RepositoryResult<JournalEntry> {
-    sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
-        .bind(entry.journal_id)
-        .execute(&mut *conn)
-        .await?;
+    lock_journal(conn, entry.journal_id).await?;
     let (current_max,): (Option<i32>,) = sqlx::query_as(
         "SELECT max(number) FROM accounting_entries WHERE journal_id = $1 AND fiscal_year_id = $2",
     )
@@ -161,11 +193,12 @@ async fn number_and_post(
     Ok(sqlx::query_as::<_, JournalEntry>(
         "UPDATE accounting_entries
          SET status = 'posted', number = $2, posted_at = now(), posted_by_id = $3
-         WHERE id = $1 AND status = 'draft' RETURNING *",
+         WHERE id = $1 AND status = 'draft' AND updated_at = $4 RETURNING *",
     )
     .bind(entry.id)
     .bind(next_number(current_max))
     .bind(sub)
+    .bind(entry.updated_at)
     .fetch_one(&mut *conn)
     .await?)
 }
@@ -315,17 +348,61 @@ impl JournalEntriesRepository for PgPool {
         Ok(())
     }
 
-    async fn post(&self, id: Uuid, sub: Uuid) -> RepositoryResult<JournalEntry> {
+    async fn existing_customers(&self, ids: Vec<Uuid>) -> RepositoryResult<Vec<Uuid>> {
+        let rows: Vec<(Uuid,)> =
+            sqlx::query_as("SELECT id FROM customers WHERE id = ANY($1) AND deleted_at IS NULL")
+                .bind(ids)
+                .fetch_all(self)
+                .await?;
+        Ok(rows.into_iter().map(|(id,)| id).collect())
+    }
+
+    async fn post(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<PostOutcome> {
         let mut tx = self.begin().await?;
         let entry = sqlx::query_as::<_, JournalEntry>(
-            "SELECT * FROM accounting_entries WHERE id = $1 AND status = 'draft' FOR UPDATE",
+            "SELECT * FROM accounting_entries WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
+        if entry.is_posted() {
+            return Ok(PostOutcome::AlreadyPosted);
+        }
+        if entry.updated_at != updated_at {
+            return Ok(PostOutcome::Changed);
+        }
+        // FOR SHARE: the year cannot be closed and the accounts cannot be
+        // switched off until this posting is committed.
+        let (year_open,): (bool,) = sqlx::query_as(
+            "SELECT status = 'open' AND $2 BETWEEN start_date AND end_date
+             FROM accounting_fiscal_years WHERE id = $1 FOR SHARE",
+        )
+        .bind(entry.fiscal_year_id)
+        .bind(entry.entry_date)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !year_open {
+            return Ok(PostOutcome::ClosedFiscalYear);
+        }
+        let usable: Vec<(bool,)> = sqlx::query_as(
+            "SELECT a.is_active AND a.allows_posting FROM accounting_accounts a
+             WHERE a.id IN (SELECT account_id FROM accounting_entry_lines WHERE entry_id = $1)
+             FOR SHARE OF a",
+        )
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+        if usable.iter().any(|(ok,)| !ok) {
+            return Ok(PostOutcome::UnusableAccount);
+        }
         let posted = number_and_post(&mut tx, &entry, sub).await?;
         tx.commit().await?;
-        Ok(posted)
+        Ok(PostOutcome::Posted(posted))
     }
 
     async fn reverse(
@@ -343,6 +420,10 @@ impl JournalEntriesRepository for PgPool {
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
+        // Lock the journal before the INSERT: the foreign key of the INSERT
+        // takes a share lock on the journal row, and upgrading that lock
+        // later (in number_and_post) deadlocks with a concurrent reversal.
+        lock_journal(&mut tx, original.journal_id).await?;
         let reversal = sqlx::query_as::<_, JournalEntry>(
             "INSERT INTO accounting_entries
                  (journal_id, fiscal_year_id, entry_date, description, reversal_of_id, created_by_id)

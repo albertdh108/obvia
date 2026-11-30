@@ -27,6 +27,9 @@ use std::str::FromStr;
 #[derive(Debug, PartialEq, Clone)]
 pub struct Amount(BigDecimal);
 
+/// NUMERIC(15, 2): at most 13 digits before the decimal separator.
+const MAX_INTEGER_DIGITS: usize = 13;
+
 impl Amount {
     pub const PARSE_ERROR: &'static str = "Hibás összeg formátum!";
     pub const NEGATIVE_ERROR: &'static str = "Az összeg nem lehet negatív";
@@ -42,7 +45,31 @@ impl ValueObjectData for Amount {
         if data.is_empty() {
             return Ok(None);
         }
-        BigDecimal::from_str(&data.replace(',', "."))
+        // Check the text before parsing: BigDecimal also accepts exponents
+        // ("1e9999999999"), and scaling such a value hangs or runs out of
+        // memory. Only digits, one decimal separator and a minus sign pass.
+        let (negative, unsigned) = match data.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, data),
+        };
+        let (integer, decimals) = match unsigned.split_once(['.', ',']) {
+            Some((integer, decimals)) => (integer, Some(decimals)),
+            None => (unsigned, None),
+        };
+        let digits_only = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
+        if !digits_only(integer) || decimals.is_some_and(|d| !digits_only(d)) {
+            return Err(ValueObjectError::InvalidInput(Self::PARSE_ERROR));
+        }
+        if negative {
+            return Err(ValueObjectError::InvalidInput(Self::NEGATIVE_ERROR));
+        }
+        if integer.len() > MAX_INTEGER_DIGITS {
+            return Err(ValueObjectError::InvalidInput(Self::TOO_LARGE_ERROR));
+        }
+        if decimals.is_some_and(|d| d.len() > 2) {
+            return Err(ValueObjectError::InvalidInput(Self::DECIMALS_ERROR));
+        }
+        BigDecimal::from_str(&unsigned.replace(',', "."))
             .map(|value| Some(Self(value)))
             .map_err(|_| ValueObjectError::InvalidInput(Self::PARSE_ERROR))
     }
@@ -123,5 +150,24 @@ mod tests {
             parse("10000000000000"),
             Err(Amount::TOO_LARGE_ERROR.to_owned())
         );
+        assert_eq!(parse("9999999999999.99"), Ok("9999999999999.99".to_owned()));
+    }
+
+    #[test]
+    fn test_exponents_and_other_notations_are_refused() {
+        for text in [
+            "1e9999999999",
+            "1E5",
+            "1.5e3",
+            "+1",
+            "1.",
+            ".5",
+            "1,2,3",
+            "1 000",
+            "0x10",
+            "NaN",
+        ] {
+            assert_eq!(parse(text), Err(Amount::PARSE_ERROR.to_owned()), "{text}");
+        }
     }
 }

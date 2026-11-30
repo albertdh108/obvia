@@ -25,9 +25,10 @@ use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::journal_entries::dto::user_input::{
-    JournalEntryLineError, JournalEntryUserInput, ReverseInput,
+    JournalEntryLineError, JournalEntryUserInput, PostInput, ReverseInput,
 };
 use crate::tenant::journal_entries::model::{JournalEntry, JournalEntryFull, JournalEntryResolved};
+use crate::tenant::journal_entries::repository::PostOutcome;
 use crate::tenant::journal_entries::rules::check_postable;
 use crate::tenant::journal_entries::types::journal_entry::{
     JournalEntryFilterBy, JournalEntryOrderBy,
@@ -35,7 +36,7 @@ use crate::tenant::journal_entries::types::journal_entry::{
 use crate::tenant::journals::service::ACCOUNT_UNUSABLE;
 use chrono::NaiveDate;
 use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 pub const JOURNAL_NOT_FOUND: &str = "A napló nem található";
@@ -49,6 +50,20 @@ pub const ONLY_POSTED_REVERSIBLE: &str = "Csak véglegesített könyvelés sztor
 pub const ALREADY_REVERSED: &str = "Ez a könyvelés már sztornózva van";
 pub const UNUSABLE_ACCOUNT_ON_LINE: &str = "Egy sor nem könyvelhető vagy inaktív számlát használ";
 pub const REVERSAL_DESCRIPTION: &str = "Sztornó: {0}";
+pub const REVERSAL_BEFORE_ORIGINAL: &str =
+    "A sztornó dátuma nem lehet korábbi az eredeti könyvelés dátumánál";
+pub const CHANGED_MEANWHILE: &str = "A könyvelés időközben módosult, töltse be újra";
+pub const CUSTOMER_NOT_FOUND: &str = "Az ügyfél nem található";
+
+/// A second reversal of the same entry fails on the unique
+/// `reversal_of_id`; say so instead of a generic error.
+fn reversal_error(error: RepositoryError) -> AccountingServiceError {
+    if error.is_unique_violation() {
+        AccountingServiceError::Rule(ALREADY_REVERSED)
+    } else {
+        AccountingServiceError::Repository(error)
+    }
+}
 
 pub trait JournalEntriesService {
     fn insert(
@@ -64,7 +79,10 @@ pub trait JournalEntriesService {
         payload: &JournalEntryUserInput,
     ) -> impl Future<Output = AccountingServiceResult<JournalEntry>> + Send;
     fn delete(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<()>> + Send;
-    fn post(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<JournalEntry>> + Send;
+    fn post(
+        &self,
+        payload: &PostInput,
+    ) -> impl Future<Output = AccountingServiceResult<JournalEntry>> + Send;
     fn reverse(
         &self,
         payload: &ReverseInput,
@@ -123,8 +141,37 @@ where
             .collect())
     }
 
-    /// Checks a draft against the journals, fiscal years and accounts and
-    /// returns the fiscal year it belongs to.
+    /// Per line: none, or why its customer cannot be used. A customer must
+    /// exist and not be deleted; an inactive customer is allowed.
+    async fn customer_problems(
+        &self,
+        payload: &JournalEntryUserInput,
+    ) -> AccountingServiceResult<Vec<Option<&'static str>>> {
+        let mut wanted: Vec<Uuid> = payload.lines.iter().filter_map(|l| l.customer_id).collect();
+        if wanted.is_empty() {
+            return Ok(vec![None; payload.lines.len()]);
+        }
+        wanted.sort();
+        wanted.dedup();
+        let existing: HashSet<Uuid> = self
+            .module()
+            .journal_entries_repo(self.active_tenant()?)?
+            .existing_customers(wanted)
+            .await?
+            .into_iter()
+            .collect();
+        Ok(payload
+            .lines
+            .iter()
+            .map(|line| match line.customer_id {
+                Some(id) if !existing.contains(&id) => Some(CUSTOMER_NOT_FOUND),
+                _ => None,
+            })
+            .collect())
+    }
+
+    /// Checks a draft against the journals, fiscal years, accounts and
+    /// customers and returns the fiscal year it belongs to.
     async fn check_draft(&self, payload: &JournalEntryUserInput) -> AccountingServiceResult<Uuid> {
         let mut fields = Map::new();
         match self
@@ -151,17 +198,21 @@ where
             Err(e) => return Err(e),
         };
         let account_ids: Vec<Uuid> = payload.lines.iter().map(|l| l.account_id).collect();
-        let problems = self.account_problems(&account_ids).await?;
-        if problems.iter().any(Option::is_some) {
-            let line_errors: Vec<Option<JournalEntryLineError>> = problems
-                .into_iter()
-                .map(|problem| {
-                    problem.map(|message| JournalEntryLineError {
-                        account_id: Some(message.to_string()),
-                        ..Default::default()
-                    })
-                })
-                .collect();
+        let account_problems = self.account_problems(&account_ids).await?;
+        let customer_problems = self.customer_problems(payload).await?;
+        let line_errors: Vec<Option<JournalEntryLineError>> = account_problems
+            .into_iter()
+            .zip(customer_problems)
+            .map(|problems| match problems {
+                (None, None) => None,
+                (account, customer) => Some(JournalEntryLineError {
+                    account_id: account.map(str::to_string),
+                    customer_id: customer.map(str::to_string),
+                    ..Default::default()
+                }),
+            })
+            .collect();
+        if line_errors.iter().any(Option::is_some) {
             fields.insert("line_errors".into(), json!(line_errors));
         }
         match fiscal_year {
@@ -220,11 +271,14 @@ where
         Ok(repo.delete_draft(id).await?)
     }
 
-    async fn post(&self, id: Uuid) -> AccountingServiceResult<JournalEntry> {
+    async fn post(&self, payload: &PostInput) -> AccountingServiceResult<JournalEntry> {
         let repo = self.module().journal_entries_repo(self.active_tenant()?)?;
-        let full = repo.get_full(id).await?;
+        let full = repo.get_full(payload.id).await?;
         if full.entry.status == "posted" {
             return Err(AccountingServiceError::Rule(ALREADY_POSTED));
+        }
+        if full.entry.updated_at != payload.updated_at {
+            return Err(AccountingServiceError::Conflict(CHANGED_MEANWHILE));
         }
         if let Err(message) = check_postable(full.lines.iter().map(|l| (&l.debit, &l.credit))) {
             return Err(AccountingServiceError::Fields(json!({"lines": message})));
@@ -248,7 +302,19 @@ where
         if !year.is_open() || !year.contains(full.entry.entry_date) {
             return Err(AccountingServiceError::Rule(CLOSED_FISCAL_YEAR));
         }
-        Ok(repo.post(id, self.claims()?.sub()).await?)
+        // The repository checks the same things again with the rows locked.
+        match repo
+            .post(payload.id, payload.updated_at, self.claims()?.sub())
+            .await?
+        {
+            PostOutcome::Posted(entry) => Ok(entry),
+            PostOutcome::AlreadyPosted => Err(AccountingServiceError::Rule(ALREADY_POSTED)),
+            PostOutcome::Changed => Err(AccountingServiceError::Conflict(CHANGED_MEANWHILE)),
+            PostOutcome::UnusableAccount => Err(AccountingServiceError::Fields(
+                json!({"lines": UNUSABLE_ACCOUNT_ON_LINE}),
+            )),
+            PostOutcome::ClosedFiscalYear => Err(AccountingServiceError::Rule(CLOSED_FISCAL_YEAR)),
+        }
     }
 
     async fn reverse(&self, payload: &ReverseInput) -> AccountingServiceResult<JournalEntry> {
@@ -260,20 +326,25 @@ where
         if original.entry.reversed_by_id.is_some() {
             return Err(AccountingServiceError::Rule(ALREADY_REVERSED));
         }
+        if payload.entry_date < original.entry.entry_date {
+            return Err(AccountingServiceError::Fields(
+                json!({"entry_date": REVERSAL_BEFORE_ORIGINAL}),
+            ));
+        }
         let fiscal_year_id = self.open_fiscal_year_for(payload.entry_date).await?;
         let description = tr_format(
             REVERSAL_DESCRIPTION,
             original.entry.display_number.clone().unwrap_or_default(),
         );
-        Ok(repo
-            .reverse(
-                payload.id,
-                payload.entry_date,
-                fiscal_year_id,
-                description,
-                self.claims()?.sub(),
-            )
-            .await?)
+        repo.reverse(
+            payload.id,
+            payload.entry_date,
+            fiscal_year_id,
+            description,
+            self.claims()?.sub(),
+        )
+        .await
+        .map_err(reversal_error)
     }
 
     async fn get_paged(
