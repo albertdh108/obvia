@@ -168,15 +168,52 @@ calculates every net and total, the client only shows them.
 | `/api/invoices` | `get`, `list` (filter `kind`, customer, status, date, unpaid later), `create`, `update` (draft only), `delete` (draft only), POST `/finalize` (`{ id, updated_at }`, 409 when changed), POST `/credit` (`{ id }`: draft credit note with the lines of a final invoice), GET `/print` (PDF), POST `/send` (`{ id, to }`) |
 
 A document returns its lines with the calculated `net`, `vat_rate`,
-`price_incl` (display), and the totals `total_net`, `total_vat`, `total`,
+`unit_price_incl` and `net_incl` (display), and the totals `total_net`, `total_vat`, `total`,
 `vat_breakdown: [{ tax_id, description, rate, base, vat, legal_text }]`,
 plus `display_number`, `customer_name`, `customer_type`, `language`,
 `structured_reference` and, when final, `journal_entry_id` and
-`journal_entry_display_number`.
+`journal_entry_display_number`; a final invoice also returns `seller_copy`
+and `customer_copy`.
 
 Customer, product and tax endpoints get the new fields (`language`,
 `payment_days`; `sale_price`, `default_tax_id`, `revenue_account_id`;
 `account_id`).
+
+## Implementation notes
+
+Choices made while building the server, beyond or different from the design
+above:
+
+- **Settings.** The migration creates the single settings row. Besides the
+  payment term, quote validity, language, journal and accounts it holds the
+  seller's IBAN and BIC (checked, printed with the structured reference).
+- **Tax copies.** Each line keeps a copy of its tax rate, name and legal
+  mention (`vat_rate`, `tax_label`, `legal_text`) from when it was saved, so
+  a later change of a tax never changes an issued document. Copying a quote
+  to an invoice or an invoice to a credit note keeps those copies.
+- **Numbers.** `document_counters` types `invoice` (shared by invoices and
+  credit notes) and `quote`, per year of the document date.
+- **Defaults.** Empty language: the customer's, else the settings' (default
+  `nl`). Empty due date / valid-until date: document date plus the customer's
+  term (else the settings') / the quote validity.
+- **Making final** also refuses a zero total, an inactive sales journal, an
+  account that is inactive or does not allow posting, a deleted or inactive
+  tax (invoices) and a deleted customer. The seller copy also holds e-mail,
+  phone, website, IBAN and BIC. The copied addresses are written in the
+  document's language.
+- **Credit notes.** Only a final invoice (not a credit note) can be credited,
+  more than once (partial credits: the draft's lines can be edited). The
+  draft is dated today, due today, and keeps the customer of the invoice.
+- **Quotes.** `set_status` moves between issued, accepted and rejected.
+  Deleting the draft invoice made from a quote sets the quote back to
+  accepted.
+- **Lists.** Filters: quotes on `customer_id`, `customer_name`, `status`,
+  `display_number`, `quote_date`; invoices also on `kind`, with
+  `invoice_date`. A date filter matches text, so `2027-01` gives January.
+- **E-mail.** Only an issued quote or a final invoice is sent. Empty `to`:
+  the customer's e-mail. Without mail settings the message is only logged
+  (dry run) and the answer is 422 with "mail is not set up; download the
+  PDF".
 
 ## PDF
 
