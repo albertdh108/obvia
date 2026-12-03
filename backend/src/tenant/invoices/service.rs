@@ -39,7 +39,7 @@ use crate::tenant::sales::print::{
     PrintSource, document_lang, file_name, print_document, render, subject,
 };
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
-use crate::tenant::sales::service::SecondDate;
+use crate::tenant::sales::service::{SecondDate, TaxRule};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -48,6 +48,10 @@ pub const ALREADY_FINAL: &str = "Ez a számla már végleges";
 pub const ZERO_TOTAL: &str = "A számla végösszege nem lehet nulla";
 pub const SETTINGS_INCOMPLETE: &str =
     "A számlázási beállítások hiányosak (értékesítési napló és számlák)";
+pub const CREDIT_EXCEEDS_INVOICE: &str =
+    "A jóváírások ÁFA-kulcsonként nem haladhatják meg a jóváírt számla összegét";
+pub const DATE_BEFORE_LAST_FINAL: &str =
+    "A dátum nem lehet korábbi az év utolsó végleges számlájának vagy jóváírásának dátumánál";
 pub const ONLY_FINAL_CREDITABLE: &str = "Csak végleges számlát lehet jóváírni";
 
 pub trait InvoicesService {
@@ -95,16 +99,21 @@ where
         invoice: &InvoiceFull,
     ) -> AccountingServiceResult<(Vec<u8>, Value)> {
         let i = &invoice.invoice;
+        let lang = document_lang(&i.language);
         let (seller, customer) = match (&invoice.seller_copy, &invoice.customer_copy) {
             (Some(seller), Some(customer)) => (seller.clone(), customer.clone()),
+            // A draft: the addresses as they are now, in the document's language.
             _ => {
-                self.module()
-                    .sales_repo(self.active_tenant()?)?
-                    .parties(i.customer_id, i.language.clone())
-                    .await?
+                i18n::scope(lang, async {
+                    self.module()
+                        .sales_repo(self.active_tenant()?)?
+                        .parties(i.customer_id, i.language.clone())
+                        .await
+                        .map_err(AccountingServiceError::from)
+                })
+                .await?
             }
         };
-        let lang = document_lang(&i.language);
         let document = print_document(
             PrintSource {
                 kind: &i.kind,
@@ -157,7 +166,7 @@ where
 
     async fn create(&self, input: &InvoiceInput) -> AccountingServiceResult<InvoiceFull> {
         let (draft, _) = self
-            .complete_draft(&input.0, SecondDate::PaymentTerm)
+            .complete_draft(&input.0, SecondDate::PaymentTerm, TaxRule::Usable)
             .await?;
         Ok(self
             .module()
@@ -176,11 +185,18 @@ where
             return Err(AccountingServiceError::Rule(ONLY_DRAFT));
         }
         let mut input = input.0.clone();
-        // A credit note stays with the customer of the invoice it credits.
-        if current.kind == "credit_note" {
-            input.customer_id = current.customer_id;
-        }
-        let (draft, _) = self.complete_draft(&input, SecondDate::PaymentTerm).await?;
+        // A credit note stays with the customer of the invoice it credits
+        // and uses only its taxes (with the VAT copies of that invoice).
+        let tax_rule = match current.credited_invoice_id {
+            Some(credited_id) if current.kind == "credit_note" => {
+                input.customer_id = current.customer_id;
+                TaxRule::OneOf(repo.invoice_taxes(credited_id).await?)
+            }
+            _ => TaxRule::Usable,
+        };
+        let (draft, _) = self
+            .complete_draft(&input, SecondDate::PaymentTerm, tax_rule)
+            .await?;
         Ok(repo.update_draft(draft).await?)
     }
 
@@ -215,6 +231,8 @@ where
             FinalizeOutcome::UnusableAccount => rule(ACCOUNT_UNUSABLE),
             FinalizeOutcome::UnusableTax => rule(TAX_UNUSABLE),
             FinalizeOutcome::CustomerNotFound => rule(CUSTOMER_NOT_FOUND),
+            FinalizeOutcome::CreditExceedsInvoice => rule(CREDIT_EXCEEDS_INVOICE),
+            FinalizeOutcome::DateBeforeLastFinal => rule(DATE_BEFORE_LAST_FINAL),
         }
     }
 

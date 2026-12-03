@@ -229,7 +229,11 @@ pub fn print_document(source: PrintSource, lang: Lang) -> PrintDocument {
                 ),
                 discount: match line.discount_type.as_str() {
                     "percent" => format!("{}%", format_quantity(&line.discount_value, lang)),
-                    "amount" => money(&line.discount_value),
+                    "amount" => money(if incl_vat {
+                        &line.discount_value_incl
+                    } else {
+                        &line.discount_value
+                    }),
                     _ => String::new(),
                 },
                 vat_rate: if line.vat_rate.is_some() {

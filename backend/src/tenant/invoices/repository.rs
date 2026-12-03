@@ -29,7 +29,7 @@ use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{
     insert_lines as insert_entry_lines, number_and_post,
 };
-use crate::tenant::sales::calc::structured_reference;
+use crate::tenant::sales::calc::{credits_exceed, structured_reference};
 use crate::tenant::sales::document::{DocumentDraft, customer_copy, customer_facts, seller_copy};
 use crate::tenant::sales::model::{SalesLineRow, content, document_totals};
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
@@ -69,6 +69,12 @@ pub enum FinalizeOutcome {
     /// A tax of a line is deleted or inactive (invoices only).
     UnusableTax,
     CustomerNotFound,
+    /// The credit notes of an invoice would credit more than the invoice
+    /// (base or VAT of a VAT rate).
+    CreditExceedsInvoice,
+    /// The date is before the date of the last final document of the
+    /// year's series: the series must also be chronological.
+    DateBeforeLastFinal,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -100,6 +106,9 @@ pub trait InvoicesRepository: Send + Sync {
         updated_at: DateTime<Utc>,
         sub: Uuid,
     ) -> RepositoryResult<FinalizeOutcome>;
+    /// The taxes used on the lines of an invoice (a credit note may only use
+    /// these).
+    async fn invoice_taxes(&self, id: Uuid) -> RepositoryResult<Vec<Uuid>>;
     /// Creates a draft credit note with the lines of a final invoice.
     async fn credit(&self, id: Uuid, date: NaiveDate, sub: Uuid)
     -> RepositoryResult<CreditOutcome>;
@@ -256,7 +265,7 @@ impl InvoicesRepository for PgPool {
         .bind(sub)
         .fetch_one(&mut *tx)
         .await?;
-        insert_lines(&mut tx, LineTable::Invoice, id, &draft.lines).await?;
+        insert_lines(&mut tx, LineTable::Invoice, id, &draft.lines, None).await?;
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -265,10 +274,10 @@ impl InvoicesRepository for PgPool {
     async fn update_draft(&self, draft: DocumentDraft) -> RepositoryResult<InvoiceFull> {
         let id = draft.id.ok_or(sqlx::Error::RowNotFound)?;
         let mut tx = self.begin().await?;
-        let updated = sqlx::query(
+        let updated: Option<(Option<Uuid>,)> = sqlx::query_as(
             "UPDATE invoices SET customer_id = $2, invoice_date = $3, due_date = $4, language = $5,
                  notes = $6, updated_at = clock_timestamp()
-             WHERE id = $1 AND status = 'draft'",
+             WHERE id = $1 AND status = 'draft' RETURNING credited_invoice_id",
         )
         .bind(id)
         .bind(draft.customer_id)
@@ -276,12 +285,20 @@ impl InvoicesRepository for PgPool {
         .bind(draft.second_date)
         .bind(&draft.language)
         .bind(&draft.notes)
-        .execute(&mut *tx)
+        .fetch_optional(&mut *tx)
         .await?;
-        if updated.rows_affected() == 0 {
+        let Some((credited_invoice_id,)) = updated else {
             return Err(sqlx::Error::RowNotFound.into());
-        }
-        replace_lines(&mut tx, LineTable::Invoice, id, &draft.lines).await?;
+        };
+        // A credit note keeps the VAT copies of the invoice it credits.
+        replace_lines(
+            &mut tx,
+            LineTable::Invoice,
+            id,
+            &draft.lines,
+            credited_invoice_id,
+        )
+        .await?;
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -323,13 +340,14 @@ impl InvoicesRepository for PgPool {
             kind: String,
             status: String,
             customer_id: Uuid,
+            credited_invoice_id: Option<Uuid>,
             invoice_date: NaiveDate,
             language: String,
             updated_at: DateTime<Utc>,
         }
         let mut tx = self.begin().await?;
         let head = sqlx::query_as::<_, Head>(
-            "SELECT kind, status, customer_id, invoice_date, language, updated_at
+            "SELECT kind, status, customer_id, credited_invoice_id, invoice_date, language, updated_at
              FROM invoices WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
@@ -349,6 +367,33 @@ impl InvoicesRepository for PgPool {
         let totals = document_totals(&rows);
         if totals.total.is_zero() {
             return Ok(FinalizeOutcome::ZeroTotal);
+        }
+        if let Some(credited_id) = head.credited_invoice_id {
+            // Locked so two credit notes of one invoice are checked one
+            // after the other.
+            sqlx::query("SELECT id FROM invoices WHERE id = $1 FOR UPDATE")
+                .bind(credited_id)
+                .execute(&mut *tx)
+                .await?;
+            let invoice =
+                document_totals(&get_lines(&mut tx, LineTable::Invoice, credited_id).await?);
+            let others: Vec<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM invoices
+                 WHERE credited_invoice_id = $1 AND status = 'final' AND id <> $2",
+            )
+            .bind(credited_id)
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+            let mut credits = vec![totals.clone()];
+            for other in others {
+                credits.push(document_totals(
+                    &get_lines(&mut tx, LineTable::Invoice, other).await?,
+                ));
+            }
+            if credits_exceed(&invoice, &credits) {
+                return Ok(FinalizeOutcome::CreditExceedsInvoice);
+            }
         }
         if !credit_note {
             let (unusable,): (i64,) = sqlx::query_as(
@@ -372,7 +417,9 @@ impl InvoicesRepository for PgPool {
             return Ok(FinalizeOutcome::SettingsIncomplete);
         };
         let (journal_active,): (bool,) =
-            sqlx::query_as("SELECT is_active FROM accounting_journals WHERE id = $1 FOR SHARE")
+            // FOR UPDATE before the counter: posting locks the journal the
+            // same way, so finalizations queue in one order (no deadlock).
+            sqlx::query_as("SELECT is_active FROM accounting_journals WHERE id = $1 FOR UPDATE")
                 .bind(journal_id)
                 .fetch_one(&mut *tx)
                 .await?;
@@ -450,6 +497,17 @@ impl InvoicesRepository for PgPool {
 
         let year = head.invoice_date.year();
         let number = next_document_number(&mut tx, "invoice", year).await?;
+        // The counter row is now locked: no other document of this series
+        // becomes final until this transaction ends.
+        let (last_date,): (Option<NaiveDate>,) = sqlx::query_as(
+            "SELECT max(invoice_date) FROM invoices WHERE status = 'final' AND year = $1",
+        )
+        .bind(year)
+        .fetch_one(&mut *tx)
+        .await?;
+        if last_date.is_some_and(|last| last > head.invoice_date) {
+            return Ok(FinalizeOutcome::DateBeforeLastFinal);
+        }
         let display = format!("{year}/{number:05}");
         let seller = seller_copy(&mut tx, &settings).await?;
         let customer_json = customer_copy(&mut tx, &customer, &head.language).await?;
@@ -506,6 +564,15 @@ impl InvoicesRepository for PgPool {
         .await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)
+    }
+
+    async fn invoice_taxes(&self, id: Uuid) -> RepositoryResult<Vec<Uuid>> {
+        Ok(
+            sqlx::query_scalar("SELECT DISTINCT tax_id FROM invoice_lines WHERE invoice_id = $1")
+                .bind(id)
+                .fetch_all(self)
+                .await?,
+        )
     }
 
     async fn credit(

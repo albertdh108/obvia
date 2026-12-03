@@ -21,7 +21,9 @@
 
 use crate::common::types::UuidVO;
 use crate::common::value_object::{ValueObjectError, ValueObjectOptional, ValueObjectRequired};
-use crate::tenant::sales::calc::{Discount, QUANTITY_ZERO, line_net, parse_decimal};
+use crate::tenant::sales::calc::{
+    Discount, QUANTITY_ZERO, TOO_LARGE, fits_amount, line_net, parse_decimal,
+};
 use bigdecimal::{BigDecimal, Zero};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -163,6 +165,11 @@ pub fn parse_line(helper: &SalesLineHelper) -> Result<SalesLineInput, SalesLineE
     let net = match (&quantity, &unit_price, discount, &discount_value) {
         (Some(q), Some(p), Some(d), Some(v)) if error.quantity.is_none() => {
             match line_net(q, p, d, v) {
+                // The net is stored as numeric(15, 2).
+                Ok(net) if !fits_amount(&net) => {
+                    error.quantity = Some(TOO_LARGE.to_string());
+                    None
+                }
                 Ok(net) => Some(net),
                 Err(message) => {
                     error.discount_value = Some(message.to_string());
@@ -260,6 +267,17 @@ mod tests {
         })
         .unwrap_err();
         assert!(error.discount_value.is_some());
+    }
+
+    #[test]
+    fn test_a_net_too_large_for_the_database_is_a_field_error() {
+        let error = parse_line(&SalesLineHelper {
+            quantity: "99999999999".into(),
+            unit_price: "99999999999".into(),
+            ..helper()
+        })
+        .unwrap_err();
+        assert_eq!(error.quantity.as_deref(), Some(TOO_LARGE));
     }
 
     #[test]

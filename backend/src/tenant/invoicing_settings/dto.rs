@@ -31,13 +31,18 @@ pub const IBAN_INVALID: &str = "Hibás IBAN";
 pub const BIC_INVALID: &str = "Hibás BIC";
 pub const UUID_INVALID: &str = "Hibás uuid!";
 
+/// A text field; `null` counts as empty (a cleared field in the screen).
+fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct InvoicingSettingsInputHelper {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text")]
     pub payment_days: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text")]
     pub quote_validity_days: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text")]
     pub language: String,
     #[serde(default)]
     pub sales_journal_id: Option<String>,
@@ -47,9 +52,9 @@ pub struct InvoicingSettingsInputHelper {
     pub revenue_account_id: Option<String>,
     #[serde(default)]
     pub vat_account_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text")]
     pub iban: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "text")]
     pub bic: String,
 }
 
@@ -120,7 +125,9 @@ pub fn normalize_iban(text: &str) -> Result<Option<String>, &'static str> {
     if iban.is_empty() {
         return Ok(None);
     }
-    let shape = iban.len() >= 15
+    // ASCII first: the slices below are byte positions.
+    let shape = iban.is_ascii()
+        && iban.len() >= 15
         && iban.len() <= 34
         && iban[..2].bytes().all(|b| b.is_ascii_uppercase())
         && iban[2..4].bytes().all(|b| b.is_ascii_digit())
@@ -148,7 +155,8 @@ pub fn normalize_bic(text: &str) -> Result<Option<String>, &'static str> {
     if bic.is_empty() {
         return Ok(None);
     }
-    let ok = (bic.len() == 8 || bic.len() == 11)
+    let ok = bic.is_ascii()
+        && (bic.len() == 8 || bic.len() == 11)
         && bic[..6].bytes().all(|b| b.is_ascii_uppercase())
         && bic.bytes().all(|b| b.is_ascii_alphanumeric());
     if ok { Ok(Some(bic)) } else { Err(BIC_INVALID) }
@@ -227,12 +235,44 @@ mod tests {
         );
         assert_eq!(normalize_iban("BE72096123456769"), Err(IBAN_INVALID));
         assert_eq!(normalize_iban(""), Ok(None));
+        // As typed in the settings screen, and with no-break spaces from a
+        // bank statement.
+        assert_eq!(
+            normalize_iban("BE68 5390 0754 7034"),
+            Ok(Some("BE68539007547034".to_string()))
+        );
+        assert_eq!(
+            normalize_iban("BE68\u{a0}5390\u{a0}0754\u{a0}7034"),
+            Ok(Some("BE68539007547034".to_string()))
+        );
+        assert_eq!(normalize_iban("ÉE68 5390 0754 7034"), Err(IBAN_INVALID));
+        assert_eq!(normalize_bic("ÉEBABEBB"), Err(BIC_INVALID));
     }
 
     #[test]
     fn test_bic() {
         assert_eq!(normalize_bic("gebabebb"), Ok(Some("GEBABEBB".to_string())));
         assert_eq!(normalize_bic("GEB"), Err(BIC_INVALID));
+    }
+
+    #[test]
+    fn test_input_from_the_screen() {
+        let helper: InvoicingSettingsInputHelper = serde_json::from_value(serde_json::json!({
+            "payment_days": "30", "quote_validity_days": "30", "language": "nl",
+            "sales_journal_id": null, "iban": "BE68 5390 0754 7034", "bic": "gebabebb",
+        }))
+        .unwrap();
+        let input = InvoicingSettingsInput::try_from(helper).unwrap();
+        assert_eq!(input.iban.as_deref(), Some("BE68539007547034"));
+        assert_eq!(input.bic.as_deref(), Some("GEBABEBB"));
+        // A cleared field may come as null.
+        let helper: InvoicingSettingsInputHelper = serde_json::from_value(serde_json::json!({
+            "payment_days": "30", "quote_validity_days": "30", "language": "nl",
+            "iban": null, "bic": null,
+        }))
+        .unwrap();
+        let input = InvoicingSettingsInput::try_from(helper).unwrap();
+        assert_eq!((input.iban, input.bic), (None, None));
     }
 
     #[test]
