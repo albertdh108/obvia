@@ -40,6 +40,8 @@ const LIST_TITLES = {
     naplo: "breadcrumb.journal.list",
     "uzleti-ev": "breadcrumb.fiscal_year.list",
     konyveles: "breadcrumb.journal_entry.list",
+    arajanlat: "breadcrumb.quote.list",
+    szamla: "breadcrumb.invoice.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {

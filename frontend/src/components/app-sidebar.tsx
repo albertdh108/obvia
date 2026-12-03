@@ -41,6 +41,8 @@ import { Button } from "@/components/ui";
 import {
     BookOpen,
     CalendarRange,
+    FileText,
+    Receipt,
     ListTree,
     Notebook,
     Scale,
@@ -247,6 +249,29 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         isActive: location.pathname.includes(
                             "/atadas-atvetel/lista",
                         ),
+                    },
+                ],
+            },
+
+            {
+                title: t("nav.sales"),
+                url: "#",
+                items: [
+                    {
+                        title: t("nav.quotes"),
+                        url: "/arajanlat/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <FileText />,
+                        isActive: location.pathname.includes("/arajanlat/"),
+                    },
+                    {
+                        title: t("nav.invoices"),
+                        url: "/szamla/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Receipt />,
+                        isActive: location.pathname.includes("/szamla/"),
                     },
                 ],
             },
