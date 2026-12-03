@@ -429,3 +429,446 @@ pub async fn delete_attachment<A: AppStateInterface>(
     )
     .await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::accounts::model::tests::test_account;
+    use crate::tenant::accounts::repository::MockAccountsRepository;
+    use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome};
+    use crate::tenant::invoicing_settings::model::tests::test_settings;
+    use crate::tenant::invoicing_settings::repository::MockInvoicingSettingsRepository;
+    use crate::tenant::journals::service::ACCOUNT_UNUSABLE;
+    use crate::tenant::purchase_invoices::model::tests::{test_purchase_invoice, test_supplier};
+    use crate::tenant::purchase_invoices::model::{AttachmentFile, AttachmentInfo, SupplierFacts};
+    use crate::tenant::purchase_invoices::repository::MockPurchaseInvoicesRepository;
+    use crate::tenant::purchase_invoices::service::{
+        ATTACHMENT_TYPE, NOT_A_SUPPLIER, PURCHASE_INVOICE_CHANGED, PURCHASE_SETTINGS_INCOMPLETE,
+    };
+    use crate::tenant::sales::document::ONLY_DRAFT;
+    use crate::tenant::sales::repository::MockSalesRepository;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    fn app_state() -> MockAppState {
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        app_state
+    }
+
+    fn bearer() -> String {
+        format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7())))
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header("Authorization", bearer())
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    fn app(app_state: MockAppState) -> Router {
+        Router::new().nest(
+            "/api",
+            crate::tenant::purchase_invoices::routes::routes(Arc::new(app_state)),
+        )
+    }
+
+    fn with_repo(state: &mut MockAppState, repo: MockPurchaseInvoicesRepository) {
+        let repo = Arc::new(repo);
+        state
+            .expect_purchase_invoices_repo()
+            .returning(move |_| Ok(repo.clone()));
+    }
+
+    /// Taxes `usable`, the accounts given, and the settings.
+    fn with_lookups(
+        state: &mut MockAppState,
+        usable: Vec<Uuid>,
+        accounts: Vec<crate::tenant::accounts::model::Account>,
+    ) {
+        let mut sales = MockSalesRepository::new();
+        sales
+            .expect_usable_taxes()
+            .returning(move |_| Ok(usable.clone()));
+        let sales = Arc::new(sales);
+        state
+            .expect_sales_repo()
+            .returning(move |_| Ok(sales.clone()));
+        let mut accounts_repo = MockAccountsRepository::new();
+        accounts_repo
+            .expect_get_by_ids()
+            .returning(move |_| Ok(accounts.clone()));
+        let accounts_repo = Arc::new(accounts_repo);
+        state
+            .expect_accounts_repo()
+            .returning(move |_| Ok(accounts_repo.clone()));
+        let mut settings = MockInvoicingSettingsRepository::new();
+        settings.expect_get().returning(|| Ok(test_settings()));
+        let settings = Arc::new(settings);
+        state
+            .expect_invoicing_settings_repo()
+            .returning(move |_| Ok(settings.clone()));
+    }
+
+    fn body(supplier_id: Uuid, tax_id: Uuid) -> serde_json::Value {
+        json!({
+            "supplier_id": supplier_id,
+            "supplier_number": "F-2027-15",
+            "invoice_date": "2027-01-15",
+            "lines": [{
+                "description": "Brake pads",
+                "quantity": "2",
+                "unit_price": "50",
+                "tax_id": tax_id,
+                "deductible_percent": "50",
+            }],
+        })
+    }
+
+    fn supplier_with(account_id: Uuid, vat_number: &str) -> SupplierFacts {
+        SupplierFacts {
+            expense_account_id: Some(account_id),
+            vat_number: Some(vat_number.to_string()),
+            payment_days: Some(14),
+            ..test_supplier()
+        }
+    }
+
+    #[tokio::test]
+    async fn test_create_fills_in_due_date_account_and_reverse_charge() {
+        let tax_id = Uuid::now_v7();
+        let account = test_account("604000");
+        let supplier = supplier_with(account.id, "NL123456789B01");
+        let (supplier_id, account_id) = (supplier.id, account.id);
+        let mut state = app_state();
+        with_lookups(&mut state, vec![tax_id], vec![account]);
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_supplier()
+            .returning(move |_| Ok(Some(supplier.clone())));
+        repo.expect_insert_draft()
+            .withf(move |draft, _| {
+                draft.due_date == "2027-01-29".parse().unwrap()
+                    && draft.reverse_charge
+                    && draft.supplier_number == "F-2027-15"
+                    && draft.lines[0].expense_account_id == account_id
+                    && draft.lines[0].net == 100
+                    && draft.lines[0].deductible_percent == 50
+            })
+            .times(1)
+            .returning(|_, _| Ok(test_purchase_invoice("invoice", "draft")));
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/purchase_invoices/create",
+                body(supplier_id, tax_id),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let json = extract_json_response(response).await;
+        assert_eq!(json["data"]["total"], "121.00");
+        assert_eq!(json["data"]["total_payable"], "121.00");
+    }
+
+    #[tokio::test]
+    async fn test_create_refuses_a_contact_that_is_not_a_supplier() {
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_supplier().returning(|_| {
+            Ok(Some(SupplierFacts {
+                is_supplier: false,
+                ..test_supplier()
+            }))
+        });
+        repo.expect_insert_draft().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/purchase_invoices/create",
+                body(Uuid::now_v7(), Uuid::now_v7()),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let json = extract_json_response(response).await;
+        assert_eq!(json["error"]["fields"]["supplier_id"], NOT_A_SUPPLIER);
+    }
+
+    #[tokio::test]
+    async fn test_create_needs_a_usable_expense_account() {
+        let tax_id = Uuid::now_v7();
+        let mut account = test_account("604000");
+        account.is_active = false;
+        let supplier = supplier_with(account.id, "BE0123456749");
+        let supplier_id = supplier.id;
+        let mut state = app_state();
+        with_lookups(&mut state, vec![tax_id], vec![account]);
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_supplier()
+            .returning(move |_| Ok(Some(supplier.clone())));
+        repo.expect_insert_draft().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/purchase_invoices/create",
+                body(supplier_id, tax_id),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let json = extract_json_response(response).await;
+        assert_eq!(
+            json["error"]["fields"]["line_errors"][0]["expense_account_id"],
+            ACCOUNT_UNUSABLE
+        );
+    }
+
+    #[tokio::test]
+    async fn test_finalize_outcomes() {
+        for (outcome, status, message) in [
+            (
+                FinalizeOutcome::Changed,
+                StatusCode::CONFLICT,
+                PURCHASE_INVOICE_CHANGED,
+            ),
+            (
+                FinalizeOutcome::SettingsIncomplete,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                PURCHASE_SETTINGS_INCOMPLETE,
+            ),
+        ] {
+            let mut state = app_state();
+            let mut repo = MockPurchaseInvoicesRepository::new();
+            repo.expect_finalize()
+                .returning(move |_, _, _| Ok(outcome.clone()));
+            with_repo(&mut state, repo);
+            let response = app(state)
+                .oneshot(request(
+                    "POST",
+                    "/api/purchase_invoices/finalize",
+                    json!({"id": Uuid::now_v7(), "updated_at": "2027-01-15T10:00:00Z"}),
+                ))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status);
+            let json = extract_json_response(response).await;
+            assert_eq!(json["error"]["message"], message);
+        }
+    }
+
+    #[tokio::test]
+    async fn test_credit_needs_the_supplier_number() {
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_credit().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/purchase_invoices/credit",
+                json!({"id": Uuid::now_v7(), "supplier_number": " "}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        let credit_id = Uuid::now_v7();
+        repo.expect_credit()
+            .withf(|_, number, _, _| number == "CN-7")
+            .returning(move |_, _, _, _| Ok(CreditOutcome::Created(credit_id)));
+        repo.expect_get_full()
+            .returning(|_| Ok(test_purchase_invoice("credit_note", "draft")));
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/purchase_invoices/credit",
+                json!({"id": Uuid::now_v7(), "supplier_number": "CN-7"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+    }
+
+    fn multipart(id: &str, file_name: &str, data: &[u8]) -> Request<Body> {
+        let boundary = "XyZboundary";
+        let mut body = Vec::new();
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"purchase_invoice_id\"\r\n\r\n{id}\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{file_name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        body.extend_from_slice(data);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        Request::builder()
+            .header("Authorization", bearer())
+            .header(
+                "Content-Type",
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .method("POST")
+            .uri("/api/purchase_invoices/attachments/upload")
+            .body(Body::from(body))
+            .unwrap()
+    }
+
+    fn info(invoice_id: Uuid) -> AttachmentInfo {
+        AttachmentInfo {
+            id: Uuid::now_v7(),
+            purchase_invoice_id: invoice_id,
+            file_name: "factuur.pdf".to_string(),
+            content_type: "application/pdf".to_string(),
+            size: 9,
+            sha256: "0".repeat(64),
+            created_at: *crate::common::TEST_TIME,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_upload_reads_the_type_from_the_content() {
+        let invoice_id = Uuid::now_v7();
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_get_full()
+            .returning(|_| Ok(test_purchase_invoice("invoice", "draft")));
+        repo.expect_add_attachment()
+            .withf(move |id, file, _| {
+                *id == invoice_id
+                    && file.content_type == "application/pdf"
+                    && file.file_name == "factuur.pdf"
+                    && file.data == b"%PDF-1.7\n"
+            })
+            .times(1)
+            .returning(move |_, _, _| Ok(info(invoice_id)));
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(multipart(
+                &invoice_id.to_string(),
+                "factuur.pdf",
+                b"%PDF-1.7\n",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        let json = extract_json_response(response).await;
+        assert_eq!(json["data"]["file_name"], "factuur.pdf");
+    }
+
+    #[tokio::test]
+    async fn test_upload_refuses_other_files_and_final_invoices() {
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_add_attachment().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(multipart(
+                &Uuid::now_v7().to_string(),
+                "evil.pdf",
+                b"<html></html>",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let json = extract_json_response(response).await;
+        assert_eq!(json["error"]["fields"]["file"], ATTACHMENT_TYPE);
+
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_get_full()
+            .returning(|_| Ok(test_purchase_invoice("invoice", "final")));
+        repo.expect_add_attachment().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(multipart(&Uuid::now_v7().to_string(), "a.pdf", b"%PDF-1.4"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let json = extract_json_response(response).await;
+        assert_eq!(json["error"]["message"], ONLY_DRAFT);
+    }
+
+    #[tokio::test]
+    async fn test_get_attachment_returns_the_file() {
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_get_attachment().returning(|_| {
+            Ok(AttachmentFile {
+                purchase_invoice_id: Uuid::now_v7(),
+                file_name: "fäctuur 1.pdf".to_string(),
+                content_type: "application/pdf".to_string(),
+                data: b"%PDF-1.7\n".to_vec(),
+            })
+        });
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "GET",
+                &format!(
+                    "/api/purchase_invoices/attachments/get?uuid={}",
+                    Uuid::now_v7()
+                ),
+                json!({}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/pdf");
+        assert_eq!(
+            response.headers()[header::CONTENT_DISPOSITION],
+            "inline; filename=\"fctuur 1.pdf\"; filename*=UTF-8''f%C3%A4ctuur%201.pdf"
+        );
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&bytes[..], b"%PDF-1.7\n");
+    }
+
+    #[tokio::test]
+    async fn test_delete_attachment_of_a_final_invoice_is_refused() {
+        let mut state = app_state();
+        let mut repo = MockPurchaseInvoicesRepository::new();
+        repo.expect_get_attachment().returning(|_| {
+            Ok(AttachmentFile {
+                purchase_invoice_id: Uuid::now_v7(),
+                file_name: "a.pdf".to_string(),
+                content_type: "application/pdf".to_string(),
+                data: Vec::new(),
+            })
+        });
+        repo.expect_get_full()
+            .returning(|_| Ok(test_purchase_invoice("invoice", "final")));
+        repo.expect_delete_attachment().never();
+        with_repo(&mut state, repo);
+        let response = app(state)
+            .oneshot(request(
+                "DELETE",
+                &format!(
+                    "/api/purchase_invoices/attachments/delete?uuid={}",
+                    Uuid::now_v7()
+                ),
+                json!({}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
