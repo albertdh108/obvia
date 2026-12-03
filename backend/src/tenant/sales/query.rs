@@ -110,6 +110,34 @@ column_names!(
     ]
 );
 
+column_names!(
+    PurchaseInvoiceFilterBy,
+    "Hibás szűrő formátum",
+    [
+        "kind",
+        "supplier_id",
+        "supplier_name",
+        "supplier_number",
+        "status",
+        "display_number",
+        "invoice_date",
+    ]
+);
+column_names!(
+    PurchaseInvoiceOrderBy,
+    "Hibás sorrend formátum",
+    [
+        "invoice_date",
+        "display_number",
+        "supplier_name",
+        "supplier_number",
+        "status",
+        "due_date",
+        "total",
+        "created_at",
+    ]
+);
+
 #[cfg(test)]
 mod tests {
     use super::*;
