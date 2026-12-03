@@ -53,7 +53,7 @@ export async function create(
         signal,
         guard: isCreateCustomerResponse,
         formErrorGuard: isCustomerErrors,
-        body: input,
+        body: withTextFields(input),
     });
 }
 
@@ -68,7 +68,7 @@ export async function update(
         signal,
         guard: isUpdateCustomerResponse,
         formErrorGuard: isCustomerErrors,
-        body: input,
+        body: withTextFields(input),
     });
 }
 
@@ -150,4 +150,16 @@ export async function select_list(token: string | null, signal?: AbortSignal) {
         signal,
         guard: isSelectListResponse,
     });
+}
+
+// The server reads every field as text; the payment term is a number here.
+function withTextFields<T extends { payment_days?: number | null }>(input: T) {
+    if (input.payment_days === undefined) {
+        return input;
+    }
+    return {
+        ...input,
+        payment_days:
+            input.payment_days === null ? "" : String(input.payment_days),
+    };
 }

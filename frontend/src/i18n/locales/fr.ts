@@ -860,5 +860,7 @@ export const fr: Translation = {
         vat_account: "Compte TVA à payer",
         choose_account: "Choisissez un compte",
         choose_journal: "Choisissez un journal",
+        iban: "IBAN (compte bancaire)",
+        bic: "BIC",
     },
 };

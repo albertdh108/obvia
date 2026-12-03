@@ -857,5 +857,7 @@ export const en: Translation = {
         vat_account: "VAT payable account",
         choose_account: "Choose an account",
         choose_journal: "Choose a journal",
+        iban: "IBAN (bank account)",
+        bic: "BIC",
     },
 };

@@ -861,6 +861,8 @@ export const hu = {
         vat_account: "Fizetendő áfa számla",
         choose_account: "Válasszon számlát",
         choose_journal: "Válasszon naplót",
+        iban: "IBAN (bankszámlaszám)",
+        bic: "BIC",
     },
 };
 

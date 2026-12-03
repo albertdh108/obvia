@@ -858,5 +858,7 @@ export const nl: Translation = {
         vat_account: "Rekening te betalen btw",
         choose_account: "Kies een rekening",
         choose_journal: "Kies een dagboek",
+        iban: "IBAN (bankrekening)",
+        bic: "BIC",
     },
 };

@@ -84,7 +84,8 @@ const line = {
     tax_id: "tax-21",
     net: "200.00",
     vat_rate: "21",
-    price_incl: null,
+    unit_price_incl: null,
+    net_incl: null,
 };
 
 const common = {

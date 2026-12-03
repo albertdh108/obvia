@@ -249,7 +249,12 @@ export function updateSettings(
         signal,
         guard: isAnySuccessResponse,
         formErrorGuard: isInvoicingSettingsError,
-        body: input,
+        // The server reads the numbers as text.
+        body: {
+            ...input,
+            payment_days: String(input.payment_days),
+            quote_validity_days: String(input.quote_validity_days),
+        },
     });
 }
 

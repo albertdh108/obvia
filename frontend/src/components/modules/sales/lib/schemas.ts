@@ -98,7 +98,8 @@ export const documentLineSchema = z.looseObject({
     tax_id: z.string(),
     net: z.string(),
     vat_rate: nullableString,
-    price_incl: nullableString,
+    unit_price_incl: nullableString.optional(),
+    net_incl: nullableString.optional(),
 });
 
 export const vatBreakdownSchema = z.looseObject({
@@ -168,6 +169,8 @@ export const invoicingSettingsSchema = z.looseObject({
     receivable_account_id: nullableString,
     revenue_account_id: nullableString,
     vat_account_id: nullableString,
+    iban: nullableString.optional(),
+    bic: nullableString.optional(),
     updated_at: nullableString,
 });
 
@@ -179,6 +182,8 @@ export const invoicingSettingsInputSchema = z.looseObject({
     receivable_account_id: z.string().nullable(),
     revenue_account_id: z.string().nullable(),
     vat_account_id: z.string().nullable(),
+    iban: z.string().optional(),
+    bic: z.string().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -189,6 +194,8 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     receivable_account_id: nullableString,
     revenue_account_id: nullableString,
     vat_account_id: nullableString,
+    iban: nullableString.optional(),
+    bic: nullableString.optional(),
 });
 
 /** The customer fields a document needs when the customer is chosen. */

@@ -48,6 +48,8 @@ interface FormState {
     receivable_account_id: string;
     revenue_account_id: string;
     vat_account_id: string;
+    iban: string;
+    bic: string;
 }
 
 const EMPTY: FormState = {
@@ -58,6 +60,8 @@ const EMPTY: FormState = {
     receivable_account_id: "",
     revenue_account_id: "",
     vat_account_id: "",
+    iban: "",
+    bic: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -69,6 +73,8 @@ function toForm(settings: Settings): FormState {
         receivable_account_id: settings.receivable_account_id ?? "",
         revenue_account_id: settings.revenue_account_id ?? "",
         vat_account_id: settings.vat_account_id ?? "",
+        iban: settings.iban ?? "",
+        bic: settings.bic ?? "",
     };
 }
 
@@ -134,6 +140,8 @@ export default function InvoicingSettings() {
                     receivable_account_id: form.receivable_account_id || null,
                     revenue_account_id: form.revenue_account_id || null,
                     vat_account_id: form.vat_account_id || null,
+                    iban: form.iban,
+                    bic: form.bic,
                 },
             }),
         ).unwrap();
@@ -194,6 +202,32 @@ export default function InvoicingSettings() {
                         aria-invalid={!!errors?.quote_validity_days}
                     />
                     <FieldErrorV2 error={errors?.quote_validity_days} />
+                </Field>
+                <Field data-invalid={!!errors?.iban}>
+                    <FieldLabel htmlFor="iban">
+                        {t("invoicing_settings.iban")}
+                    </FieldLabel>
+                    <Input
+                        id="iban"
+                        type="text"
+                        value={form.iban}
+                        onChange={(e) => set("iban", e.target.value)}
+                        aria-invalid={!!errors?.iban}
+                    />
+                    <FieldErrorV2 error={errors?.iban} />
+                </Field>
+                <Field data-invalid={!!errors?.bic}>
+                    <FieldLabel htmlFor="bic">
+                        {t("invoicing_settings.bic")}
+                    </FieldLabel>
+                    <Input
+                        id="bic"
+                        type="text"
+                        value={form.bic}
+                        onChange={(e) => set("bic", e.target.value)}
+                        aria-invalid={!!errors?.bic}
+                    />
+                    <FieldErrorV2 error={errors?.bic} />
                 </Field>
                 <Field data-invalid={!!errors?.language}>
                     <FieldLabel htmlFor="invoicing_language">
