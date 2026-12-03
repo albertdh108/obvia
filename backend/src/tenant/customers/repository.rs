@@ -46,6 +46,7 @@ pub trait CustomersRepository: Send + Sync {
     async fn get_paged(
         &self,
         query_params: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> RepositoryResult<(PaginatorMeta, Vec<CustomerResolved>)>;
     async fn get_select_list_items(&self, role: ContactRole)
     -> RepositoryResult<Vec<SelectOption>>;
@@ -89,7 +90,14 @@ impl CustomersRepository for PgPool {
     async fn get_paged(
         &self,
         query_params: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> RepositoryResult<(PaginatorMeta, Vec<CustomerResolved>)> {
+        // Security: a fixed text per role.
+        let role_clause = match role {
+            ContactRole::Any => "",
+            ContactRole::Customer => " AND customers.is_customer",
+            ContactRole::Supplier => " AND customers.is_supplier",
+        };
         let total: (i64,) = match (
             query_params.filtering().filter_by(), // Security: ValueObject
             query_params.filtering().value_unchecked(), // Security: bind
@@ -98,7 +106,7 @@ impl CustomersRepository for PgPool {
                 // TODO: check pg_trgm
                 sqlx::query_as(AssertSqlSafe(format!(
                     r#"SELECT COUNT(*) FROM customers
-                           WHERE deleted_at IS NULL
+                           WHERE deleted_at IS NULL{role_clause}
                                AND ($1::TEXT IS NULL OR customers.{filter_by}::TEXT ILIKE '%' || $1 || '%')"#
                 )))
                 .bind(value_unchecked)
@@ -106,9 +114,11 @@ impl CustomersRepository for PgPool {
                 .await?
             }
             (_, _) => {
-                sqlx::query_as("SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL")
-                    .fetch_one(self)
-                    .await?
+                sqlx::query_as(AssertSqlSafe(format!(
+                    "SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL{role_clause}"
+                )))
+                .fetch_one(self)
+                .await?
             }
         };
 
@@ -154,7 +164,7 @@ impl CustomersRepository for PgPool {
                             customers.mailing_address as mailing_address
                         FROM customers
                         LEFT JOIN users ON customers.created_by_id = users.id
-                        WHERE customers.deleted_at IS NULL
+                        WHERE customers.deleted_at IS NULL{role_clause}
                             AND ($1::TEXT IS NULL OR customers.{filter_by}::TEXT ILIKE '%' || $1 || '%')
                         {order_by_clause}
                         LIMIT $2
@@ -197,7 +207,7 @@ impl CustomersRepository for PgPool {
                             customers.mailing_address as mailing_address
                         FROM customers
                         LEFT JOIN users ON customers.created_by_id = users.id
-                        WHERE customers.deleted_at IS NULL
+                        WHERE customers.deleted_at IS NULL{role_clause}
                         {order_by_clause}
                         LIMIT $1
                         OFFSET $2

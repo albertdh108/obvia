@@ -144,6 +144,7 @@ pub trait CustomerService {
     fn get_paged(
         &self,
         get_query: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> impl Future<Output = CustomersServiceResult<(PaginatorMeta, Vec<CustomerFull>)>> + Send;
     fn print(
         &self,
@@ -219,11 +220,12 @@ where
     async fn get_paged(
         &self,
         query: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> CustomersServiceResult<(PaginatorMeta, Vec<CustomerFull>)> {
         let (meta, customers) = self
             .module()
             .customers_repo(self.active_tenant()?)?
-            .get_paged(query)
+            .get_paged(query, role)
             .await?;
         let mut address_ids = vec![];
         for customer in customers.iter() {

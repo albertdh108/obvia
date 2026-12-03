@@ -41,6 +41,18 @@ use std::sync::Arc;
 use tracing::Level;
 use tracing::instrument;
 
+/// The `role` of a contact list: customer, supplier or empty for all.
+fn parse_role(query: &SelectListQuery) -> Result<ContactRole, AppError> {
+    ContactRole::from_str(&query.role).map_err(|e| {
+        AppError::new(
+            Level::DEBUG,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            AppErrorVisibility::UserFacing,
+            json!({"message": "Kérjük ellenőrizze a hibás mezőket!", "fields": {"role": e}}),
+        )
+    })
+}
+
 #[utoipa::path(
     get, path = "/api/customers/get_resolved", tag = "Customers",
     summary = "Get a customer with the creator's name",
@@ -99,14 +111,7 @@ pub async fn select_list<A: AppStateInterface>(
     _client_context: ClientContext,
     Query(query): Query<SelectListQuery>,
 ) -> HandlerResult {
-    let role = ContactRole::from_str(&query.role).map_err(|e| {
-        AppError::new(
-            Level::DEBUG,
-            StatusCode::UNPROCESSABLE_ENTITY,
-            AppErrorVisibility::UserFacing,
-            json!({"message": "Kérjük ellenőrizze a hibás mezőket!", "fields": {"role": e}}),
-        )
-    })?;
+    let role = parse_role(&query)?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result =
         map_handler_err(service.get_select_list_items(role).await, app_state.clone()).await?;
@@ -295,7 +300,7 @@ pub async fn delete<A: AppStateInterface>(
 #[utoipa::path(
     get, path = "/api/customers/list", tag = "Customers",
     summary = "List customers",
-    params(("q" = Option<String>, Query, description = "Optional space-separated query clauses, for example: ordering:name-asc paging:1-25 filtering:name-|Example Customer|. Ordering directions are asc and desc. Ordering and filtering fields are name, customer_type, status, created_at and updated_at.")),
+    params(("q" = Option<String>, Query, description = "Optional space-separated query clauses, for example: ordering:name-asc paging:1-25 filtering:name-|Example Customer|. Ordering directions are asc and desc. Ordering and filtering fields are name, customer_type, status, created_at and updated_at."), SelectListQuery),
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Page of customers", body = SuccessResponse<crate::common::dto::PaginatorMeta, Vec<crate::tenant::customers::model::CustomerFull>>),
@@ -311,15 +316,20 @@ pub async fn list<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<CommonRawQuery>,
+    Query(role): Query<SelectListQuery>,
 ) -> HandlerResult {
+    let role = parse_role(&role)?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let resource_query = map_handler_err(
         ResourceQuery::<CustomerOrderBy, CustomerFilterBy>::from_str(payload.q()),
         app_state.clone(),
     )
     .await?;
-    let (meta, data) =
-        map_handler_err(service.get_paged(&resource_query).await, app_state.clone()).await?;
+    let (meta, data) = map_handler_err(
+        service.get_paged(&resource_query, role).await,
+        app_state.clone(),
+    )
+    .await?;
 
     Ok(map_handler_err(
         SuccessResponseBuilder::new()
@@ -1115,12 +1125,15 @@ mod tests {
         customers_repo
             .expect_get_paged()
             .times(1)
-            .with(eq(""
-                .parse::<ResourceQuery<CustomerOrderBy, CustomerFilterBy>>()
-                .unwrap()))
+            .with(
+                eq(""
+                    .parse::<ResourceQuery<CustomerOrderBy, CustomerFilterBy>>()
+                    .unwrap()),
+                eq(ContactRole::Any),
+            )
             .returning({
                 let customer_resolved = customer_resolved.clone();
-                move |_| Ok((paginator_meta, vec![customer_resolved.clone()]))
+                move |_, _| Ok((paginator_meta, vec![customer_resolved.clone()]))
             });
 
         let mut address_repo = MockAddressRepository::new();
@@ -1408,10 +1421,13 @@ mod tests {
         let mut repo = MockCustomersRepository::new();
         repo.expect_get_paged()
             .times(1)
-            .with(eq(""
-                .parse::<ResourceQuery<CustomerOrderBy, CustomerFilterBy>>()
-                .unwrap()))
-            .returning(|_| Err(RepositoryError::Database(sqlx::Error::RowNotFound)));
+            .with(
+                eq(""
+                    .parse::<ResourceQuery<CustomerOrderBy, CustomerFilterBy>>()
+                    .unwrap()),
+                eq(ContactRole::Any),
+            )
+            .returning(|_, _| Err(RepositoryError::Database(sqlx::Error::RowNotFound)));
 
         let mut app_state = MockAppState::new();
         let repo = Arc::new(repo);
