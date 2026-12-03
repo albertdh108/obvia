@@ -30,6 +30,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le taux doit être compris entre 0 et 100.",
     },
     Entry {
+        hu: "A beszerzési számla időközben módosult, töltse be újra",
+        en: "The purchase invoice changed in the meantime; reload it",
+        nl: "De aankoopfactuur is intussen gewijzigd; laad ze opnieuw",
+        fr: "La facture d’achat a été modifiée entre-temps ; rechargez-la",
+    },
+    Entry {
         hu: "A dokumentum előtag 1–10 karakterből állhat, és csak nagybetűket (A–Z) és számokat (0–9) tartalmazhat",
         en: "The document prefix must be 1–10 characters and may only contain capital letters (A–Z) and digits (0–9)",
         nl: "Het voorvoegsel van documenten moet 1–10 tekens lang zijn en mag alleen hoofdletters (A–Z) en cijfers (0–9) bevatten",
@@ -52,6 +58,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The user has been created",
         nl: "De gebruiker is aangemaakt",
         fr: "L'utilisateur a été créé",
+    },
+    Entry {
+        hu: "A fájl legfeljebb 10 MB lehet",
+        en: "The file may be at most 10 MB",
+        nl: "Het bestand mag hoogstens 10 MB zijn",
+        fr: "Le fichier ne peut pas dépasser 10 Mo",
+    },
+    Entry {
+        hu: "A fájl üres",
+        en: "The file is empty",
+        nl: "Het bestand is leeg",
+        fr: "Le fichier est vide",
     },
     Entry {
         hu: "A főkönyvi számla törlése sikeresen megtörtént",
@@ -202,6 +220,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The street name may not be longer than 255 characters",
         nl: "De straatnaam mag niet langer zijn dan 255 tekens",
         fr: "Le nom de la rue ne peut pas dépasser 255 caractères",
+    },
+    Entry {
+        hu: "A levonható rész legfeljebb 100% lehet",
+        en: "The deductible part may be at most 100%",
+        nl: "Het aftrekbare deel mag hoogstens 100% zijn",
+        fr: "La part déductible ne peut pas dépasser 100 %",
     },
     Entry {
         hu: "A leírás legfeljebb 500 karakter lehet",
@@ -396,6 +420,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Un contact doit être client, fournisseur ou les deux",
     },
     Entry {
+        hu: "A partner nincs szállítóként megjelölve",
+        en: "This contact is not marked as a supplier",
+        nl: "Dit contact is niet als leverancier aangeduid",
+        fr: "Ce contact n’est pas indiqué comme fournisseur",
+    },
+    Entry {
         hu: "A postafiók nem lehet hosszabb 100 karakternél",
         en: "The PO box may not be longer than 100 characters",
         nl: "De postbus mag niet langer zijn dan 100 tekens",
@@ -444,6 +474,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Une extourne ne peut pas être datée avant l'écriture d'origine",
     },
     Entry {
+        hu: "A szállító nem található",
+        en: "Supplier not found",
+        nl: "Leverancier niet gevonden",
+        fr: "Fournisseur introuvable",
+    },
+    Entry {
+        hu: "A szállítói számlaszám legfeljebb 100 karakter lehet",
+        en: "The supplier number may be at most 100 characters",
+        nl: "Het nummer van de leverancier mag hoogstens 100 tekens hebben",
+        fr: "Le numéro du fournisseur ne peut pas dépasser 100 caractères",
+    },
+    Entry {
         hu: "A számla időközben módosult, töltse be újra",
         en: "The invoice was changed in the meantime; reload it",
         nl: "De factuur is intussen gewijzigd; laad ze opnieuw",
@@ -472,6 +514,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "An account number consists of digits only, at most 20",
         nl: "Een rekeningnummer bestaat alleen uit cijfers, maximaal 20",
         fr: "Un numéro de compte ne comprend que des chiffres, 20 au maximum",
+    },
+    Entry {
+        hu: "A számlázási beállítások hiányosak (beszerzési napló és számlák)",
+        en: "The invoicing settings are incomplete (purchase journal and accounts)",
+        nl: "De facturatie-instellingen zijn onvolledig (aankoopdagboek en rekeningen)",
+        fr: "Les paramètres de facturation sont incomplets (journal d’achats et comptes)",
     },
     Entry {
         hu: "A számlázási beállítások hiányosak (értékesítési napló és számlák)",
@@ -864,6 +912,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Main-d'œuvre TVAC",
     },
     Entry {
+        hu: "Csak PDF, PNG vagy JPEG fájl tölthető fel",
+        en: "Only PDF, PNG or JPEG files can be uploaded",
+        nl: "Alleen PDF-, PNG- of JPEG-bestanden kunnen worden opgeladen",
+        fr: "Seuls les fichiers PDF, PNG ou JPEG peuvent être téléversés",
+    },
+    Entry {
         hu: "Csak kiadott dokumentum küldhető el",
         en: "Only an issued document can be sent",
         nl: "Alleen een uitgegeven document kan worden verzonden",
@@ -1018,6 +1072,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "This journal is not active",
         nl: "Dit dagboek is niet actief",
         fr: "Ce journal n'est pas actif",
+    },
+    Entry {
+        hu: "Ez a szállítói számlaszám ennél a szállítónál már szerepel",
+        en: "This supplier number has already been entered for this supplier",
+        nl: "Dit factuurnummer van de leverancier is al ingevoerd voor deze leverancier",
+        fr: "Ce numéro de facture du fournisseur a déjà été saisi pour ce fournisseur",
     },
     Entry {
         hu: "Ez a számla már végleges",
