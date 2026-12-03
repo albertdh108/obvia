@@ -140,9 +140,35 @@ describe("product editor", () => {
                 input: expect.objectContaining({
                     id: "product-id",
                     unit_of_measure_id: "unit-id",
+                    // The server reads the price as text: empty is none.
+                    sale_price: "",
+                    default_tax_id: null,
+                    revenue_account_id: null,
                 }),
             },
         });
+    });
+
+    it("sends a typed sale price as the API expects it", async () => {
+        mocks.id = "product-id";
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue(
+                "Existing product",
+            ),
+        );
+        fireEvent.change(document.getElementById("sale_price")!, {
+            target: { value: "1.234,5" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "update",
+                payload: {
+                    input: expect.objectContaining({ sale_price: "1234.5" }),
+                },
+            }),
+        );
     });
 
     it("shows and clears backend field errors", async () => {

@@ -152,14 +152,23 @@ export async function select_list(token: string | null, signal?: AbortSignal) {
     });
 }
 
-// The server reads every field as text; the payment term is a number here.
-function withTextFields<T extends { payment_days?: number | null }>(input: T) {
-    if (input.payment_days === undefined) {
-        return input;
-    }
+// The server reads every field as text: the payment term is a number here
+// and an empty language is null; both are sent as text ("" = none).
+function withTextFields<
+    T extends { payment_days?: number | null; language?: string | null },
+>(input: T) {
     return {
         ...input,
-        payment_days:
-            input.payment_days === null ? "" : String(input.payment_days),
+        ...(input.payment_days === undefined
+            ? {}
+            : {
+                  payment_days:
+                      input.payment_days === null
+                          ? ""
+                          : String(input.payment_days),
+              }),
+        ...(input.language === undefined
+            ? {}
+            : { language: input.language ?? "" }),
     };
 }
