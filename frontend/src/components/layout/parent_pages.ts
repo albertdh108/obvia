@@ -42,6 +42,7 @@ const LIST_TITLES = {
     konyveles: "breadcrumb.journal_entry.list",
     arajanlat: "breadcrumb.quote.list",
     szamla: "breadcrumb.invoice.list",
+    "bejovo-szamla": "breadcrumb.purchase_invoice.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {
