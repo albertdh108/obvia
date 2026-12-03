@@ -134,7 +134,7 @@ const RESOLVED_FROM: &str = r#"
     ) t ON TRUE
 "#;
 
-async fn insert_lines(
+pub(crate) async fn insert_lines(
     conn: &mut PgConnection,
     entry_id: Uuid,
     input: &JournalEntryUserInput,
@@ -177,7 +177,7 @@ async fn lock_journal(conn: &mut PgConnection, journal_id: Uuid) -> RepositoryRe
 
 /// Gives a locked draft the next number and posts it, provided it is still
 /// the draft that was read (same `updated_at`).
-async fn number_and_post(
+pub(crate) async fn number_and_post(
     conn: &mut PgConnection,
     entry: &JournalEntry,
     sub: Uuid,

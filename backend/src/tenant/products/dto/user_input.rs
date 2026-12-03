@@ -36,6 +36,12 @@ pub struct ProductUserInputHelper {
     pub unit_of_measure_id: String,
     pub new_unit_of_measure: String,
     pub status: String,
+    #[serde(default)]
+    pub sale_price: String,
+    #[serde(default)]
+    pub default_tax_id: Option<String>,
+    #[serde(default)]
+    pub revenue_account_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Default, PartialEq)]
@@ -46,6 +52,9 @@ pub struct ProductUserInputError {
     pub unit_of_measure_id: Option<String>,
     pub new_unit_of_measure: Option<String>,
     pub status: Option<String>,
+    pub sale_price: Option<String>,
+    pub default_tax_id: Option<String>,
+    pub revenue_account_id: Option<String>,
 }
 
 impl ProductUserInputError {
@@ -56,6 +65,9 @@ impl ProductUserInputError {
             && self.unit_of_measure_id.is_none()
             && self.new_unit_of_measure.is_none()
             && self.status.is_none()
+            && self.sale_price.is_none()
+            && self.default_tax_id.is_none()
+            && self.revenue_account_id.is_none()
     }
 }
 
@@ -96,6 +108,9 @@ pub struct ProductUserInput {
     pub unit_of_measure_id: Option<ValueObjectRequired<UuidVO>>,
     pub new_unit_of_measure: Option<ValueObjectRequired<UnitsOfMeasure>>,
     pub status: ValueObjectRequired<ProductStatus>,
+    pub sale_price: Option<bigdecimal::BigDecimal>,
+    pub default_tax_id: Option<uuid::Uuid>,
+    pub revenue_account_id: Option<uuid::Uuid>,
 }
 
 impl TryFrom<ProductUserInputHelper> for ProductUserInput {
@@ -156,6 +171,22 @@ impl TryFrom<ProductUserInputHelper> for ProductUserInput {
             Ok(None)
         };
 
+        let sale_price = crate::tenant::sales::calc::parse_decimal(&value.sale_price, 11, 4)
+            .map_err(|e| error.sale_price = Some(e.to_string()))
+            .ok()
+            .flatten();
+        let optional_uuid = |text: &Option<String>, slot: &mut Option<String>| {
+            text.clone()
+                .unwrap_or_default()
+                .parse::<ValueObjectOptional<UuidVO>>()
+                .map_err(|e| *slot = Some(e.to_string()))
+                .ok()
+                .and_then(|v| v.as_uuid())
+        };
+        let default_tax_id = optional_uuid(&value.default_tax_id, &mut error.default_tax_id);
+        let revenue_account_id =
+            optional_uuid(&value.revenue_account_id, &mut error.revenue_account_id);
+
         if error.is_empty() {
             Ok(ProductUserInput {
                 id: id?,
@@ -164,6 +195,9 @@ impl TryFrom<ProductUserInputHelper> for ProductUserInput {
                 unit_of_measure_id: unit_of_measure_id?,
                 new_unit_of_measure: new_unit_of_measure?,
                 status: status?,
+                sale_price,
+                default_tax_id,
+                revenue_account_id,
             })
         } else {
             Err(error)
@@ -186,6 +220,9 @@ mod tests {
             unit_of_measure_id: String::from("other"),
             new_unit_of_measure: String::from("cm"),
             status: String::from("active"),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         });
 
         let expected_product_user_input = ProductUserInput {
@@ -195,6 +232,9 @@ mod tests {
             unit_of_measure_id: None,
             new_unit_of_measure: Some("cm".parse().unwrap()),
             status: "active".parse().unwrap(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
         };
 
         assert!(product_user_input.is_ok());
@@ -211,6 +251,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: String::from(""),
             status: String::from("active"),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         });
 
         let expected_product_user_input = ProductUserInput {
@@ -220,6 +263,9 @@ mod tests {
             unit_of_measure_id: Some(unit_of_measure_id.to_string().parse().unwrap()),
             new_unit_of_measure: None,
             status: "active".parse().unwrap(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
         };
 
         assert!(product_user_input.is_ok());
@@ -236,6 +282,9 @@ mod tests {
             unit_of_measure_id: String::from(""),
             new_unit_of_measure: String::from(""),
             status: String::from("activeee"),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         });
 
         let expected_product_user_input_error = ProductUserInputError {
@@ -245,6 +294,9 @@ mod tests {
             unit_of_measure_id: Some(ValueObjectError::REQUIRED.to_string()),
             new_unit_of_measure: None,
             status: Some(ProductStatus::VALIDATION_ERROR.to_string()),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
         };
 
         assert!(product_user_input.is_err());
@@ -263,6 +315,9 @@ mod tests {
             unit_of_measure_id: String::from("other"),
             new_unit_of_measure: String::from(""),
             status: String::from("active"),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         });
 
         let expected_product_user_input_error = ProductUserInputError {
@@ -272,6 +327,9 @@ mod tests {
             unit_of_measure_id: None,
             new_unit_of_measure: Some(ValueObjectError::REQUIRED.to_string()),
             status: None,
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
         };
 
         assert!(product_user_input.is_err());

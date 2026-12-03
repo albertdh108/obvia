@@ -351,6 +351,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,
@@ -589,6 +590,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,
@@ -833,6 +835,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,
@@ -1070,6 +1073,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,
@@ -1087,6 +1091,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1174,6 +1179,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "activee".to_string(),
         };
@@ -1232,6 +1238,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1284,6 +1291,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1336,6 +1344,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1380,6 +1389,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1393,6 +1403,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,
@@ -1469,6 +1480,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1526,6 +1538,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1580,6 +1593,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1633,6 +1647,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: "".to_string(),
             reporting_code: "".to_string(),
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
         };
@@ -1882,6 +1897,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,

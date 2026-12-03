@@ -73,6 +73,7 @@ impl TaxesRepository for PgPool {
                 taxes.is_rate_applicable as is_rate_applicable,
                 taxes.legal_text as legal_text,
                 taxes.reporting_code as reporting_code,
+                taxes.account_id as account_id,
                 taxes.is_default as is_default,
                 taxes.status as status,
                 taxes.created_by_id as created_by_id,
@@ -157,6 +158,7 @@ impl TaxesRepository for PgPool {
                         taxes.is_rate_applicable as is_rate_applicable,
                         taxes.legal_text as legal_text,
                         taxes.reporting_code as reporting_code,
+                taxes.account_id as account_id,
                         taxes.is_default as is_default,
                         taxes.status as status,
                         taxes.created_by_id as created_by_id,
@@ -195,6 +197,7 @@ impl TaxesRepository for PgPool {
                         taxes.is_rate_applicable as is_rate_applicable,
                         taxes.legal_text as legal_text,
                         taxes.reporting_code as reporting_code,
+                taxes.account_id as account_id,
                         taxes.is_default as is_default,
                         taxes.status as status,
                         taxes.created_by_id as created_by_id,
@@ -245,9 +248,10 @@ impl TaxesRepository for PgPool {
                 reporting_code,
                 is_default,
                 status,
-                created_by_id
+                created_by_id,
+                account_id
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *",
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *",
         )
         .bind(rate)
         .bind(tax_user_input.description.as_str()?)
@@ -259,6 +263,7 @@ impl TaxesRepository for PgPool {
         .bind(tax_user_input.is_default)
         .bind(tax_user_input.status.as_str()?)
         .bind(sub)
+        .bind(tax_user_input.account_id)
         .fetch_one(self)
         .await?)
     }
@@ -283,7 +288,8 @@ impl TaxesRepository for PgPool {
                 legal_text = $6,
                 reporting_code = $7,
                 is_default = $8,
-                status = $9
+                status = $9,
+                account_id = $11
             WHERE id = $10
                 AND deleted_at IS NULL
             RETURNING *
@@ -299,6 +305,7 @@ impl TaxesRepository for PgPool {
         .bind(tax_user_input.is_default)
         .bind(tax_user_input.status.as_str()?)
         .bind(id)
+        .bind(tax_user_input.account_id)
         .fetch_one(self)
         .await?)
     }

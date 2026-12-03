@@ -357,6 +357,9 @@ mod tests {
             description: None,
             unit_of_measure_id,
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_at: utc_now,
             updated_at: utc_now,
@@ -591,6 +594,9 @@ mod tests {
             unit_of_measure_id,
             unit_of_measure: "cm".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_by: "Test User".to_string(),
             created_at: utc_now,
@@ -831,6 +837,9 @@ mod tests {
             unit_of_measure_id,
             unit_of_measure: "cm".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_by: "Test User".to_string(),
             created_at: utc_now,
@@ -1064,6 +1073,9 @@ mod tests {
             description: None,
             unit_of_measure_id,
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_at: utc_now,
             updated_at: utc_now,
@@ -1077,6 +1089,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
         let user_input = ProductUserInput::try_from(user_input_helper.clone()).unwrap();
 
@@ -1157,6 +1172,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "activee".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1213,6 +1231,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1263,6 +1284,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1313,6 +1337,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let app_state = MockAppState::new();
@@ -1352,6 +1379,9 @@ mod tests {
             description: None,
             unit_of_measure_id,
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_at: utc_now,
             updated_at: utc_now,
@@ -1365,6 +1395,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
         let user_input = ProductUserInput::try_from(user_input_helper.clone()).unwrap();
 
@@ -1435,6 +1468,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1489,6 +1525,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1540,6 +1579,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let mut app_state = MockAppState::new();
@@ -1591,6 +1633,9 @@ mod tests {
             unit_of_measure_id: unit_of_measure_id.to_string(),
             new_unit_of_measure: "".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: String::new(),
         };
 
         let app_state = MockAppState::new();
@@ -1836,6 +1881,9 @@ mod tests {
             unit_of_measure_id,
             unit_of_measure: "cm".to_string(),
             status: "active".to_string(),
+            default_tax_id: None,
+            revenue_account_id: None,
+            sale_price: None,
             created_by_id,
             created_by: "Test User".to_string(),
             created_at: test_time,

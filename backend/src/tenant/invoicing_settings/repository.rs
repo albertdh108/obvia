@@ -1,0 +1,87 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::error::RepositoryResult;
+use crate::tenant::invoicing_settings::dto::InvoicingSettingsInput;
+use crate::tenant::invoicing_settings::model::InvoicingSettings;
+use async_trait::async_trait;
+#[cfg(test)]
+use mockall::automock;
+use sqlx::{PgConnection, PgPool};
+
+pub(crate) const SETTINGS_SELECT: &str = r#"
+    SELECT s.id, s.payment_days, s.quote_validity_days, s.language,
+        s.sales_journal_id, j.code || ' ' || j.name as sales_journal,
+        s.receivable_account_id, ra.code || ' ' || ra.name as receivable_account,
+        s.revenue_account_id, rv.code || ' ' || rv.name as revenue_account,
+        s.vat_account_id, va.code || ' ' || va.name as vat_account,
+        s.iban, s.bic, s.updated_at
+    FROM invoicing_settings s
+    LEFT JOIN accounting_journals j ON j.id = s.sales_journal_id
+    LEFT JOIN accounting_accounts ra ON ra.id = s.receivable_account_id
+    LEFT JOIN accounting_accounts rv ON rv.id = s.revenue_account_id
+    LEFT JOIN accounting_accounts va ON va.id = s.vat_account_id
+    ORDER BY s.id LIMIT 1
+"#;
+
+/// The settings, read on an open connection (inside a transaction).
+pub(crate) async fn settings_on(conn: &mut PgConnection) -> RepositoryResult<InvoicingSettings> {
+    Ok(sqlx::query_as::<_, InvoicingSettings>(SETTINGS_SELECT)
+        .fetch_one(&mut *conn)
+        .await?)
+}
+
+#[cfg_attr(test, automock)]
+#[async_trait]
+pub trait InvoicingSettingsRepository: Send + Sync {
+    async fn get(&self) -> RepositoryResult<InvoicingSettings>;
+    async fn update(&self, input: InvoicingSettingsInput) -> RepositoryResult<InvoicingSettings>;
+}
+
+#[async_trait]
+impl InvoicingSettingsRepository for PgPool {
+    async fn get(&self) -> RepositoryResult<InvoicingSettings> {
+        let mut conn = self.acquire().await?;
+        settings_on(&mut conn).await
+    }
+
+    async fn update(&self, input: InvoicingSettingsInput) -> RepositoryResult<InvoicingSettings> {
+        let mut tx = self.begin().await?;
+        sqlx::query(
+            "UPDATE invoicing_settings SET payment_days = $1, quote_validity_days = $2,
+                 language = $3, sales_journal_id = $4, receivable_account_id = $5,
+                 revenue_account_id = $6, vat_account_id = $7, iban = $8, bic = $9,
+                 updated_at = now()",
+        )
+        .bind(input.payment_days)
+        .bind(input.quote_validity_days)
+        .bind(&input.language)
+        .bind(input.sales_journal_id)
+        .bind(input.receivable_account_id)
+        .bind(input.revenue_account_id)
+        .bind(input.vat_account_id)
+        .bind(&input.iban)
+        .bind(&input.bic)
+        .execute(&mut *tx)
+        .await?;
+        let settings = settings_on(&mut tx).await?;
+        tx.commit().await?;
+        Ok(settings)
+    }
+}

@@ -33,6 +33,8 @@ pub struct Tax {
     pub is_rate_applicable: bool,
     pub legal_text: Option<String>,
     pub reporting_code: Option<String>,
+    #[sqlx(default)]
+    pub account_id: Option<Uuid>,
     pub is_default: bool,
     pub status: String,
     pub created_by_id: Uuid,
@@ -52,6 +54,8 @@ pub struct TaxResolved {
     pub is_rate_applicable: bool,
     pub legal_text: Option<String>,
     pub reporting_code: Option<String>,
+    #[sqlx(default)]
+    pub account_id: Option<Uuid>,
     pub is_default: bool,
     pub status: String,
     pub created_by_id: Uuid,

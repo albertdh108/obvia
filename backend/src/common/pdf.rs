@@ -55,6 +55,8 @@ pub enum PdfTemplates {
     TaskView,
     WorksheetView,
     HandoverAndAcceptanceView,
+    QuoteView,
+    InvoiceView,
 }
 
 impl Display for PdfTemplates {
@@ -72,6 +74,8 @@ impl Display for PdfTemplates {
             Self::TaskView => "task_view",
             Self::WorksheetView => "worksheet_view",
             Self::HandoverAndAcceptanceView => "handover_and_acceptance_view",
+            Self::QuoteView => "quote_view",
+            Self::InvoiceView => "invoice_view",
         };
         write!(f, "templates/{template}.typ")
     }

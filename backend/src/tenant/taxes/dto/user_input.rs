@@ -42,6 +42,8 @@ pub struct TaxUserInputHelper {
     pub is_rate_applicable: Option<bool>,
     pub legal_text: String,
     pub reporting_code: String,
+    #[serde(default)]
+    pub account_id: Option<String>,
     pub is_default: bool,
     pub status: String,
 }
@@ -56,6 +58,7 @@ pub struct TaxUserInputError {
     pub is_rate_applicable: Option<String>,
     pub legal_text: Option<String>,
     pub reporting_code: Option<String>,
+    pub account_id: Option<String>,
     pub is_default: Option<String>,
     pub status: Option<String>,
 }
@@ -70,6 +73,7 @@ impl TaxUserInputError {
             && self.is_rate_applicable.is_none()
             && self.legal_text.is_none()
             && self.reporting_code.is_none()
+            && self.account_id.is_none()
             && self.is_default.is_none()
             && self.status.is_none()
     }
@@ -114,6 +118,7 @@ pub struct TaxUserInput {
     pub is_rate_applicable: bool,
     pub legal_text: ValueObjectOptional<TaxLegalText>,
     pub reporting_code: ValueObjectOptional<TaxReportingCode>,
+    pub account_id: Option<uuid::Uuid>,
     pub is_default: bool,
     pub status: ValueObjectRequired<TaxStatus>,
 }
@@ -190,6 +195,15 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
                 error.reporting_code = Some(e.to_string());
             });
 
+        let account_id = value
+            .account_id
+            .clone()
+            .unwrap_or_default()
+            .parse::<ValueObjectOptional<UuidVO>>()
+            .map_err(|e| error.account_id = Some(e.to_string()))
+            .ok()
+            .and_then(|v| v.as_uuid());
+
         let status = value
             .status
             .parse::<ValueObjectRequired<TaxStatus>>()
@@ -207,6 +221,7 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
                 is_rate_applicable,
                 legal_text: legal_text?,
                 reporting_code: reporting_code?,
+                account_id,
                 is_default: value.is_default,
                 status: status?,
             })
@@ -231,6 +246,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: String::from("legal text"),
             reporting_code: String::from("reporting code"),
+            account_id: None,
             is_default: false,
             status: String::from("active"),
         })
@@ -263,6 +279,7 @@ mod tests {
             is_rate_applicable: Some(true),
             legal_text: invalid_legal_text,
             reporting_code: invalid_reporting_code,
+            account_id: None,
             is_default: false,
             status: String::from("activee"),
         })
