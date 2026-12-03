@@ -52,6 +52,7 @@ import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatAmount } from "@/lib/amount";
 import type { SelectOptionList } from "@/lib/interface";
+import { currentLocale } from "@/i18n";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
 import { OptionSelect } from "@/components/modules/accounting_shared/OptionSelect";
@@ -60,6 +61,7 @@ import {
     calculate,
     centsNumber,
     type DiscountType,
+    formatPrice,
     parseDecimal,
 } from "./lib/calc";
 import {
@@ -75,6 +77,7 @@ import {
 import type {
     DocumentCustomer,
     DocumentError,
+    DocumentLine,
     DocumentTax,
     Invoice,
     Quote,
@@ -113,6 +116,29 @@ type LineErrors = NonNullable<
 >;
 
 /** The customer as known from a loaded document, before it is fetched. */
+/** The VAT rate of a stored line, as the server reported it. */
+function taxOfLine(line: DocumentLine): DocumentTax {
+    const rate = line.vat_rate ?? null;
+    return {
+        id: line.tax_id,
+        rate,
+        description:
+            line.tax_label || (rate === null ? "" : `${Number(rate)} %`),
+        is_rate_applicable: rate !== null,
+        legal_text: null,
+        status: "inactive",
+    };
+}
+
+function withoutDuplicates(list: DocumentTax[]): DocumentTax[] {
+    const seen = new Set<string>();
+    return list.filter((tax) => {
+        if (seen.has(tax.id)) return false;
+        seen.add(tax.id);
+        return true;
+    });
+}
+
 function customerOfDocument(document: Quote | Invoice): DocumentCustomer {
     return {
         id: document.customer_id,
@@ -129,7 +155,26 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
     const id = useParams()["id"] ?? null;
     const route = DOCUMENT_ROUTE[kind];
     const options = useDocumentOptions();
-    const { settings, taxes } = options;
+    const { settings } = options;
+    // VAT rates of the loaded lines: one that is no longer active is not in
+    // the options, but the line keeps it (with its rate) until it is changed.
+    const [lineTaxes, setLineTaxes] = React.useState<DocumentTax[]>([]);
+    const activeTaxIds = useMemo(
+        () => new Set(options.taxes.map((tax) => tax.id)),
+        [options.taxes],
+    );
+    const inactiveTaxes = useMemo(
+        () =>
+            withoutDuplicates(
+                lineTaxes.filter((tax) => !activeTaxIds.has(tax.id)),
+            ),
+        [lineTaxes, activeTaxIds],
+    );
+    const taxes = useMemo(
+        () => [...options.taxes, ...inactiveTaxes],
+        [options.taxes, inactiveTaxes],
+    );
+    const inactiveTaxIds = new Set(inactiveTaxes.map((tax) => tax.id));
     const [header, setHeader] = React.useState<Header>({
         customer_id: "",
         date: today(),
@@ -195,6 +240,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                 language: document.language,
                 notes: document.notes ?? "",
             });
+            setLineTaxes(document.lines.map(taxOfLine));
             setLines(
                 document.lines.length > 0
                     ? document.lines.map(lineFromDocument)
@@ -482,6 +528,20 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
         }
     };
 
+    // Private customers see what the unit price and an amount discount are
+    // incl. VAT, so that they add up to the amount incl. VAT.
+    const inclHint = (value: bigint | null | undefined, testId: string) =>
+        isPrivate && value !== null && value !== undefined ? (
+            <p
+                className="text-xs text-muted-foreground text-right"
+                data-testid={testId}
+            >
+                {t("sales.incl_vat", {
+                    value: formatPrice(value, currentLocale()),
+                })}
+            </p>
+        ) : null;
+
     const numberCell = (
         line: LineForm,
         field: "quantity" | "unit_price",
@@ -505,6 +565,12 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                     }
                     aria-invalid={invalid || !!serverError}
                 />
+                {field === "unit_price"
+                    ? inclHint(
+                          previewByKey.get(line.key)?.unitPriceIncl,
+                          "unit-price-incl",
+                      )
+                    : null}
                 <FieldErrorV2
                     error={invalid ? t("sales.invalid_number") : serverError}
                 />
@@ -866,6 +932,10 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                                                         />
                                                     ) : null}
                                                 </div>
+                                                {inclHint(
+                                                    result?.discountIncl,
+                                                    "discount-incl",
+                                                )}
                                                 <FieldErrorV2
                                                     error={
                                                         errorsOfLine?.discount_value ??
@@ -889,6 +959,19 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                                                         "sales.choose_vat_rate",
                                                     )}
                                                 />
+                                                {inactiveTaxIds.has(
+                                                    line.tax_id,
+                                                ) ? (
+                                                    <p
+                                                        className="text-sm text-destructive"
+                                                        role="alert"
+                                                        data-testid="inactive-tax"
+                                                    >
+                                                        {t(
+                                                            "sales.inactive_tax",
+                                                        )}
+                                                    </p>
+                                                ) : null}
                                                 <FieldErrorV2
                                                     error={errorsOfLine?.tax_id}
                                                 />

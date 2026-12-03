@@ -223,6 +223,25 @@ describe("customer API", () => {
         },
     );
 
+    it("sends the language and payment term as text", async () => {
+        fetchMock.mockResolvedValue(
+            jsonResponse({ error: { message: "Invalid", fields } }, 422),
+        );
+        await api.update(
+            { ...input, language: null, payment_days: 14 },
+            "token",
+        );
+        await api.update(
+            { ...input, language: "fr", payment_days: null },
+            "token",
+        );
+        const bodies = fetchMock.mock.calls.map(([, options]) =>
+            JSON.parse(options?.body as string),
+        );
+        expect(bodies[0]).toMatchObject({ language: "", payment_days: "14" });
+        expect(bodies[1]).toMatchObject({ language: "fr", payment_days: "" });
+    });
+
     it("accepts error bodies without fields and rejects malformed fields", async () => {
         fetchMock.mockResolvedValueOnce(
             jsonResponse({ error: { message: "Invalid" } }, 422),

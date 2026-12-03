@@ -315,6 +315,48 @@ describe("document view", () => {
         });
     });
 
+    it("shows the server's rounding of prices incl. VAT", async () => {
+        mocks.document = quote({
+            customer_type: "natural",
+            lines: [
+                {
+                    ...line,
+                    quantity: "1.000",
+                    unit_price: "9.9999",
+                    discount_type: "amount",
+                    discount_value: "1.0000",
+                    net: "9.00",
+                    unit_price_incl: "12.10",
+                    net_incl: "10.89",
+                },
+            ],
+        });
+        render(<DocumentView kind="quote" />);
+        const [row] = await screen.findAllByTestId("view-line");
+        const cells = row.querySelectorAll("td");
+        // unit price, discount and amount incl. VAT: 12.10 − 1.21 = 10.89
+        expect(cells[2]).toHaveTextContent("12,10");
+        expect(cells[3]).toHaveTextContent("1,21");
+        expect(cells[5]).toHaveTextContent("10,89");
+    });
+
+    it("keeps a percentage discount a percentage", async () => {
+        mocks.document = quote({
+            customer_type: "natural",
+            lines: [
+                {
+                    ...line,
+                    discount_type: "percent",
+                    discount_value: "10.0000",
+                    net: "180.00",
+                },
+            ],
+        });
+        render(<DocumentView kind="quote" />);
+        const [row] = await screen.findAllByTestId("view-line");
+        expect(row.querySelectorAll("td")[3]).toHaveTextContent("10 %");
+    });
+
     it("shows prices including VAT for a private customer", async () => {
         mocks.document = quote({ customer_type: "natural" });
         render(<DocumentView kind="quote" />);

@@ -98,6 +98,7 @@ export const documentLineSchema = z.looseObject({
     tax_id: z.string(),
     net: z.string(),
     vat_rate: nullableString,
+    tax_label: nullableString.optional(),
     unit_price_incl: nullableString.optional(),
     net_incl: nullableString.optional(),
 });

@@ -99,6 +99,12 @@ export interface LineResult {
     incl: bigint | null;
     /** Unit price plus VAT in ten-thousandths (for display), or null. */
     unitPriceIncl: bigint | null;
+    /**
+     * An amount discount plus VAT in ten-thousandths (for display), so that
+     * unit price, discount and amount incl. VAT add up; null for a percentage
+     * or no discount.
+     */
+    discountIncl: bigint | null;
 }
 
 export interface VatLine {
@@ -165,7 +171,12 @@ export function calculate(lines: CalcLine[], taxes: CalcTax[]): CalcResult {
         const net = lineNet(line);
         if (net === null) {
             valid = false;
-            return { net: null, incl: null, unitPriceIncl: null };
+            return {
+                net: null,
+                incl: null,
+                unitPriceIncl: null,
+                discountIncl: null,
+            };
         }
         if (line.tax_id !== "") {
             bases.set(line.tax_id, (bases.get(line.tax_id) ?? 0n) + net);
@@ -176,6 +187,15 @@ export function calculate(lines: CalcLine[], taxes: CalcTax[]): CalcResult {
             net,
             incl: divideRounded(net * (10000n + rate), 10000n),
             unitPriceIncl: divideRounded(price * (10000n + rate), 10000n),
+            discountIncl:
+                line.discount_type === "amount"
+                    ? divideRounded(
+                          (parseDecimal(line.discount_value, PRICE_DECIMALS) ??
+                              0n) *
+                              (10000n + rate),
+                          10000n,
+                      )
+                    : null,
         };
     });
     const vat: VatLine[] = [...bases.entries()].map(([taxId, base]) => {
@@ -200,6 +220,15 @@ export function calculate(lines: CalcLine[], taxes: CalcTax[]): CalcResult {
         total: totalNet + totalVat,
         valid,
     };
+}
+
+/**
+ * A price or amount in ten-thousandths plus VAT at `rate` ("21"), rounded to
+ * cents like the server does for display (result still in ten-thousandths).
+ */
+export function inclVatCents(value: bigint, rate: string | null): bigint {
+    const rateValue = rate ? (parseDecimal(rate, RATE_DECIMALS) ?? 0n) : 0n;
+    return divideRounded(value * (10000n + rateValue), 1_000_000n) * 100n;
 }
 
 /** Cents as a number, for the amount formatter. */

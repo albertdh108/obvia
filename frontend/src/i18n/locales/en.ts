@@ -813,6 +813,8 @@ export const en: Translation = {
         journal_entry: "Journal entry",
         structured_reference: "Structured reference",
         save_and_finalize: "Save and make final",
+        incl_vat: "incl. VAT: {{value}}",
+        inactive_tax: "This VAT rate is no longer active. Choose another one.",
         no_lines: "Add at least one line.",
     },
     quotes: {

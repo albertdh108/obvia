@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
     navigate: vi.fn(),
     toast: vi.fn(),
     finalize: null as null | ((payload: unknown) => unknown),
+    draft: null as unknown,
 }));
 
 vi.mock("react-router", () => ({
@@ -203,7 +204,7 @@ function respond(action: { kind: string; payload?: { uuid?: string } }) {
                 default_tax_id: "tax-6",
             });
         case "getInvoice":
-            return ok(CHANGED_DRAFT);
+            return ok(mocks.draft ?? CHANGED_DRAFT);
         case "save":
             return ok({ id: "inv-1", updated_at: "version-1" });
         case "finalize":
@@ -252,6 +253,7 @@ describe("document form", () => {
     beforeEach(() => {
         mocks.id = undefined;
         mocks.finalize = null;
+        mocks.draft = null;
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.toast.mockReset();
@@ -350,6 +352,72 @@ describe("document form", () => {
             "242,00",
         );
         expect(screen.getByTestId("total-net")).toHaveTextContent("200,00");
+    });
+
+    it("shows unit price and amount discount incl. VAT to a private customer", async () => {
+        render(<DocumentForm kind="quote" />);
+        await chooseCustomer("cust-private");
+        await fillLine(0, "2", "9,9999");
+        expect(screen.getByTestId("unit-price-incl")).toHaveTextContent(
+            "12,0999",
+        );
+        fireEvent.change(screen.getByTestId("discount_type_0"), {
+            target: { value: "amount" },
+        });
+        fireEvent.change(screen.getByLabelText("Kedvezmény"), {
+            target: { value: "10" },
+        });
+        expect(screen.getByTestId("discount-incl")).toHaveTextContent("12,10");
+        // (19.9998 − 10) × 1.21 = 12.0978 → 12.10
+        expect(screen.getAllByTestId("line-amount")[0]).toHaveTextContent(
+            "12,10",
+        );
+
+        fireEvent.change(screen.getByTestId("discount_type_0"), {
+            target: { value: "percent" },
+        });
+        expect(screen.queryByTestId("discount-incl")).not.toBeInTheDocument();
+    });
+
+    it("shows no incl. VAT hints to a business customer", async () => {
+        render(<DocumentForm kind="quote" />);
+        await chooseCustomer("cust-business");
+        await fillLine(0, "1", "100");
+        expect(screen.queryByTestId("unit-price-incl")).not.toBeInTheDocument();
+    });
+
+    it("keeps the rate of a VAT rate that is no longer active", async () => {
+        mocks.id = "inv-1";
+        mocks.draft = {
+            ...CHANGED_DRAFT,
+            lines: [
+                {
+                    ...CHANGED_DRAFT.lines[0],
+                    tax_id: "tax-12-old",
+                    tax_label: "Btw 12 % (oud)",
+                    vat_rate: "12",
+                },
+            ],
+        };
+        render(<DocumentForm kind="invoice" />);
+        await waitFor(() =>
+            expect(screen.getByTestId("tax_0")).toHaveValue("tax-12-old"),
+        );
+        await waitFor(() =>
+            expect(screen.getByTestId("tax_0")).toHaveTextContent("Btw 21 %"),
+        );
+        expect(screen.getByTestId("tax_0")).toHaveTextContent("Btw 12 % (oud)");
+        expect(screen.getByTestId("inactive-tax")).toHaveTextContent(
+            "már nem aktív",
+        );
+        // 300 + 12 %, not 0 % VAT
+        expect(screen.getByTestId("total")).toHaveTextContent("336,00");
+
+        fireEvent.change(screen.getByTestId("tax_0"), {
+            target: { value: "tax-21" },
+        });
+        expect(screen.queryByTestId("inactive-tax")).not.toBeInTheDocument();
+        expect(screen.getByTestId("total")).toHaveTextContent("363,00");
     });
 
     it("fills a line from the chosen product", async () => {

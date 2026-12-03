@@ -70,12 +70,15 @@ interface EditProps {
 
 type ProductFormState = z.infer<typeof productFormSchema>;
 
-/** Empty sales fields are sent as null: the defaults then apply. */
+/**
+ * The server reads the sale price as text (empty: none) and the VAT rate and
+ * revenue account as optional (null: the defaults apply).
+ */
 function toInput(form: ProductFormState): ProductFormState {
     const salePrice = (form.sale_price ?? "").trim();
     return {
         ...form,
-        sale_price: salePrice === "" ? null : priceToApi(salePrice),
+        sale_price: salePrice === "" ? "" : priceToApi(salePrice),
         default_tax_id: form.default_tax_id || null,
         revenue_account_id: form.revenue_account_id || null,
     };

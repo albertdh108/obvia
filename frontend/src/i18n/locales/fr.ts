@@ -816,6 +816,9 @@ export const fr: Translation = {
         journal_entry: "Écriture",
         structured_reference: "Communication structurée",
         save_and_finalize: "Enregistrer et rendre définitive",
+        incl_vat: "TVAC : {{value}}",
+        inactive_tax:
+            "Ce taux de TVA n'est plus actif. Choisissez-en un autre.",
         no_lines: "Ajoutez au moins une ligne.",
     },
     quotes: {
