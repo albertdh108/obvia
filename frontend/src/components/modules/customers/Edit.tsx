@@ -33,8 +33,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select.tsx";
-import { useNavigate } from "react-router";
-import { useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { ConditionalCard } from "@/components/ui/card.tsx";
 import type {
     Customer,
@@ -59,6 +58,9 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES } from "@/components/modules/sales/lib/schemas";
+import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
+import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
+import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
 
 /** Select value for "no language of its own: use the company language". */
 const NO_LANGUAGE = "default";
@@ -81,6 +83,10 @@ export default function Edit({
     const { t } = useTranslation();
     const params = useParams();
     const id = createOnly ? null : (params["id"] ?? null);
+    const [searchParams] = useSearchParams();
+    // A new contact made from the supplier list starts as a supplier.
+    const newSupplier = searchParams.get("role") === "supplier";
+    const listPath = newSupplier ? "/beszallito/lista" : "/vevo/lista";
     const [form, setForm] = React.useState<CustomerFormState>({
         customer_type: "natural",
         name: "",
@@ -91,11 +97,19 @@ export default function Edit({
         status: "active",
         language: null,
         payment_days: null,
+        is_customer: !newSupplier,
+        is_supplier: newSupplier,
+        iban: "",
+        bic: "",
+        expense_account_id: null,
         billing_address: defaultAddress(),
         mailing_address: undefined,
     });
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
+    const accounts = useSelectOptions(
+        useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
+    );
     const [errors, setErrors] = React.useState<CustomerErrors | null>(null);
 
     function setFormField<Key extends keyof CustomerFormState>(
@@ -138,7 +152,7 @@ export default function Edit({
                 ) {
                     onSuccess(data);
                 } else {
-                    navigate("/vevo/lista");
+                    navigate(listPath);
                 }
             },
             onFieldErrors: setErrors,
@@ -173,7 +187,7 @@ export default function Edit({
                     type: "success",
                     title: t("common.saved"),
                 });
-                navigate("/vevo/lista");
+                navigate(listPath);
             },
             onFieldErrors: setErrors,
         });
@@ -197,6 +211,11 @@ export default function Edit({
                                     status,
                                     language,
                                     payment_days,
+                                    is_customer,
+                                    is_supplier,
+                                    iban,
+                                    bic,
+                                    expense_account_id,
                                     billing_address,
                                     mailing_address,
                                 } = data;
@@ -211,6 +230,12 @@ export default function Edit({
                                     status,
                                     language: language ?? null,
                                     payment_days: payment_days ?? null,
+                                    is_customer: is_customer ?? true,
+                                    is_supplier: is_supplier ?? false,
+                                    iban: iban ?? "",
+                                    bic: bic ?? "",
+                                    expense_account_id:
+                                        expense_account_id ?? null,
                                     billing_address:
                                         normalizeAddress(billing_address) ??
                                         defaultAddress(),
@@ -533,6 +558,111 @@ export default function Edit({
                                     {t("customers.payment_days_hint")}
                                 </FieldDescription>
                                 <FieldErrorV2 error={errors?.payment_days} />
+                            </Field>
+                        </FieldGroup>
+                    </FieldSet>
+                    <FieldSet className="mt-8">
+                        <FieldLegend>{t("customers.roles")}</FieldLegend>
+                        <FieldGroup>
+                            <Field orientation="horizontal">
+                                <Checkbox
+                                    id="is_customer"
+                                    checked={form.is_customer ?? true}
+                                    onCheckedChange={(checked) =>
+                                        setFormField(
+                                            "is_customer",
+                                            checked === true,
+                                        )
+                                    }
+                                />
+                                <FieldLabel htmlFor="is_customer">
+                                    {t("customers.is_customer")}
+                                </FieldLabel>
+                            </Field>
+                            <Field orientation="horizontal">
+                                <Checkbox
+                                    id="is_supplier"
+                                    checked={form.is_supplier ?? false}
+                                    onCheckedChange={(checked) =>
+                                        setFormField(
+                                            "is_supplier",
+                                            checked === true,
+                                        )
+                                    }
+                                />
+                                <FieldLabel htmlFor="is_supplier">
+                                    {t("customers.is_supplier")}
+                                </FieldLabel>
+                            </Field>
+                            <FieldErrorV2
+                                error={
+                                    errors?.is_customer ?? errors?.is_supplier
+                                }
+                            />
+                            <Field data-invalid={isInvalidField("iban")}>
+                                <FieldLabel htmlFor="iban">
+                                    {t("customers.iban")}
+                                </FieldLabel>
+                                <Input
+                                    id="iban"
+                                    type="text"
+                                    value={form.iban ?? ""}
+                                    onChange={(e) => {
+                                        clearError("iban");
+                                        setFormField("iban", e.target.value);
+                                    }}
+                                    aria-invalid={isInvalidField("iban")}
+                                />
+                                <FieldErrorV2 error={errors?.iban} />
+                            </Field>
+                            <Field data-invalid={isInvalidField("bic")}>
+                                <FieldLabel htmlFor="bic">
+                                    {t("customers.bic")}
+                                </FieldLabel>
+                                <Input
+                                    id="bic"
+                                    type="text"
+                                    value={form.bic ?? ""}
+                                    onChange={(e) => {
+                                        clearError("bic");
+                                        setFormField("bic", e.target.value);
+                                    }}
+                                    aria-invalid={isInvalidField("bic")}
+                                />
+                                <FieldErrorV2 error={errors?.bic} />
+                            </Field>
+                            <Field
+                                data-invalid={isInvalidField(
+                                    "expense_account_id",
+                                )}
+                            >
+                                <FieldLabel htmlFor="expense_account_id">
+                                    {t("customers.expense_account")}
+                                </FieldLabel>
+                                <OptionCombobox
+                                    id="expense_account_id"
+                                    options={accounts}
+                                    value={form.expense_account_id ?? ""}
+                                    onChange={(value) => {
+                                        clearError("expense_account_id");
+                                        setFormField(
+                                            "expense_account_id",
+                                            value === "" ? null : value,
+                                        );
+                                    }}
+                                    placeholder={t(
+                                        "invoicing_settings.choose_account",
+                                    )}
+                                    invalid={isInvalidField(
+                                        "expense_account_id",
+                                    )}
+                                />
+                                <FieldDescription>
+                                    {t("customers.expense_account_hint")}
+                                </FieldDescription>
+                                <FieldErrorV2
+                                    error={errors?.expense_account_id}
+                                />
                             </Field>
                         </FieldGroup>
                     </FieldSet>

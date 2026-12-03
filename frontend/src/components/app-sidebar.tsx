@@ -58,6 +58,8 @@ import {
     NotebookText,
     Package,
     UsersRound,
+    Truck,
+    ReceiptText,
     Warehouse,
     UserRoundCog,
     House,
@@ -272,6 +274,29 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         needActiveDatabase: true,
                         icon: <Receipt />,
                         isActive: location.pathname.includes("/szamla/"),
+                    },
+                ],
+            },
+
+            {
+                title: t("nav.purchases"),
+                url: "#",
+                items: [
+                    {
+                        title: t("nav.suppliers"),
+                        url: "/beszallito/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Truck />,
+                        isActive: location.pathname.includes("/beszallito/"),
+                    },
+                    {
+                        title: t("nav.purchase_invoices"),
+                        url: "/bejovo-szamla/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <ReceiptText />,
+                        isActive: location.pathname.includes("/bejovo-szamla/"),
                     },
                 ],
             },

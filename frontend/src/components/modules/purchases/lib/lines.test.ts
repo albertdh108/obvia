@@ -1,0 +1,66 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+import { describe, expect, it } from "vitest";
+import {
+    emptyPurchaseLine,
+    reverseChargeByDefault,
+    toPurchaseInputLines,
+} from "./lines";
+
+describe("purchase lines", () => {
+    it("sends the filled-in lines with numbers as text", () => {
+        const line = {
+            ...emptyPurchaseLine("tax-21", "acc-61"),
+            description: "Huur",
+            quantity: "2",
+            unit_price: "1.250,50",
+            deductible_percent: "50",
+        };
+        expect(
+            toPurchaseInputLines([line, emptyPurchaseLine("tax-21")]),
+        ).toEqual([
+            {
+                description: "Huur",
+                quantity: "2",
+                unit_price: "1250.5",
+                tax_id: "tax-21",
+                deductible_percent: "50",
+                expense_account_id: "acc-61",
+            },
+        ]);
+    });
+
+    it("takes 100 % deductible when the percentage is left empty", () => {
+        const line = {
+            ...emptyPurchaseLine("tax-21", "acc-61"),
+            description: "Papier",
+            unit_price: "10",
+            deductible_percent: " ",
+        };
+        expect(toPurchaseInputLines([line])[0].deductible_percent).toBe("100");
+    });
+
+    it("proposes reverse charge for a supplier in another EU country", () => {
+        expect(reverseChargeByDefault("NL")).toBe(true);
+        expect(reverseChargeByDefault("de")).toBe(true);
+        expect(reverseChargeByDefault("BE")).toBe(false);
+        expect(reverseChargeByDefault("US")).toBe(false);
+        expect(reverseChargeByDefault(null)).toBe(false);
+    });
+});

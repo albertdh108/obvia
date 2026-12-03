@@ -50,6 +50,9 @@ interface FormState {
     vat_account_id: string;
     iban: string;
     bic: string;
+    purchase_journal_id: string;
+    payable_account_id: string;
+    deductible_vat_account_id: string;
 }
 
 const EMPTY: FormState = {
@@ -62,6 +65,9 @@ const EMPTY: FormState = {
     vat_account_id: "",
     iban: "",
     bic: "",
+    purchase_journal_id: "",
+    payable_account_id: "",
+    deductible_vat_account_id: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -75,11 +81,18 @@ function toForm(settings: Settings): FormState {
         vat_account_id: settings.vat_account_id ?? "",
         iban: settings.iban ?? "",
         bic: settings.bic ?? "",
+        purchase_journal_id: settings.purchase_journal_id ?? "",
+        payable_account_id: settings.payable_account_id ?? "",
+        deductible_vat_account_id: settings.deductible_vat_account_id ?? "",
     };
 }
 
 type AccountField =
-    "receivable_account_id" | "revenue_account_id" | "vat_account_id";
+    | "receivable_account_id"
+    | "revenue_account_id"
+    | "vat_account_id"
+    | "payable_account_id"
+    | "deductible_vat_account_id";
 
 /** Company-wide defaults for quotes and invoices. */
 export default function InvoicingSettings() {
@@ -142,6 +155,10 @@ export default function InvoicingSettings() {
                     vat_account_id: form.vat_account_id || null,
                     iban: form.iban,
                     bic: form.bic,
+                    purchase_journal_id: form.purchase_journal_id || null,
+                    payable_account_id: form.payable_account_id || null,
+                    deductible_vat_account_id:
+                        form.deductible_vat_account_id || null,
                 },
             }),
         ).unwrap();
@@ -266,6 +283,28 @@ export default function InvoicingSettings() {
                 {accountField(
                     "vat_account_id",
                     t("invoicing_settings.vat_account"),
+                )}
+                <Field data-invalid={!!errors?.purchase_journal_id}>
+                    <FieldLabel htmlFor="purchase_journal_id">
+                        {t("invoicing_settings.purchase_journal")}
+                    </FieldLabel>
+                    <OptionCombobox
+                        id="purchase_journal_id"
+                        options={journals}
+                        value={form.purchase_journal_id}
+                        onChange={(value) => set("purchase_journal_id", value)}
+                        placeholder={t("invoicing_settings.choose_journal")}
+                        invalid={!!errors?.purchase_journal_id}
+                    />
+                    <FieldErrorV2 error={errors?.purchase_journal_id} />
+                </Field>
+                {accountField(
+                    "payable_account_id",
+                    t("invoicing_settings.payable_account"),
+                )}
+                {accountField(
+                    "deductible_vat_account_id",
+                    t("invoicing_settings.deductible_vat_account"),
                 )}
             </FieldGroup>
             <Button type="submit" disabled={busy}>

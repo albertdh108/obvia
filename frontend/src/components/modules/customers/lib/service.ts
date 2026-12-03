@@ -76,11 +76,16 @@ export async function list(
     query: string | null,
     token: string | null,
     signal?: AbortSignal,
+    role?: "customer" | "supplier",
 ): Promise<ApiResult<PaginatedCustomerResolvedListResponse>> {
+    const params = [
+        ...(query === null ? [] : [`q=${query}`]),
+        ...(role ? [`role=${role}`] : []),
+    ];
     const uri =
-        query === null
+        params.length === 0
             ? `/api/customers/list`
-            : `/api/customers/list?q=${query}`;
+            : `/api/customers/list?${params.join("&")}`;
     return apiRequest(uri, {
         method: "GET",
         token,
@@ -142,9 +147,14 @@ export async function print(
     });
 }
 
-/** Active customers, for selection lists. */
-export async function select_list(token: string | null, signal?: AbortSignal) {
-    return apiRequest(`/api/customers/select_list`, {
+/** Active contacts, for selection lists; `role` limits them to customers or suppliers. */
+export async function select_list(
+    token: string | null,
+    signal?: AbortSignal,
+    role?: "customer" | "supplier",
+) {
+    const query = role ? `?role=${role}` : "";
+    return apiRequest(`/api/customers/select_list${query}`, {
         method: "GET",
         token,
         signal,
@@ -152,13 +162,29 @@ export async function select_list(token: string | null, signal?: AbortSignal) {
     });
 }
 
-// The server reads every field as text: the payment term is a number here
-// and an empty language is null; both are sent as text ("" = none).
+// The server reads every field as text: the payment term is a number here,
+// the flags are booleans and an empty language or expense account is null;
+// they are sent as text ("true"/"false", "" = none).
 function withTextFields<
-    T extends { payment_days?: number | null; language?: string | null },
+    T extends {
+        payment_days?: number | null;
+        language?: string | null;
+        expense_account_id?: string | null;
+        is_customer?: boolean;
+        is_supplier?: boolean;
+    },
 >(input: T) {
     return {
         ...input,
+        ...(input.is_customer === undefined
+            ? {}
+            : { is_customer: String(input.is_customer) }),
+        ...(input.is_supplier === undefined
+            ? {}
+            : { is_supplier: String(input.is_supplier) }),
+        ...(input.expense_account_id === undefined
+            ? {}
+            : { expense_account_id: input.expense_account_id ?? "" }),
         ...(input.payment_days === undefined
             ? {}
             : {

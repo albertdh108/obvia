@@ -125,6 +125,9 @@ export const nl: Translation = {
         sales: "Verkoop",
         quotes: "Offertes",
         invoices: "Facturen",
+        purchases: "Aankoop",
+        suppliers: "Leveranciers",
+        purchase_invoices: "Aankoopfacturen",
     },
     breadcrumb: {
         database: {
@@ -252,6 +255,15 @@ export const nl: Translation = {
             edit: "Factuur wijzigen",
             list: "Facturen",
             view: "Factuur bekijken",
+        },
+        supplier: {
+            list: "Leveranciers",
+        },
+        purchase_invoice: {
+            create: "Aankoopfactuur invoeren",
+            edit: "Aankoopfactuur wijzigen",
+            list: "Aankoopfacturen",
+            view: "Aankoopfactuur bekijken",
         },
     },
     auth: {
@@ -455,6 +467,14 @@ export const nl: Translation = {
         no_language: "Taal van het bedrijf",
         payment_days: "Betalingstermijn (dagen)",
         payment_days_hint: "Leeg laten = standaardtermijn van het bedrijf.",
+        roles: "Rol",
+        is_customer: "Klant",
+        is_supplier: "Leverancier",
+        iban: "IBAN (bankrekening)",
+        bic: "BIC",
+        expense_account: "Standaard kostenrekening",
+        expense_account_hint:
+            "Wordt ingevuld op de regels van aankoopfacturen; per regel te wijzigen.",
     },
     databases: {
         entity: "Bedrijf",
@@ -863,5 +883,41 @@ export const nl: Translation = {
         choose_journal: "Kies een dagboek",
         iban: "IBAN (bankrekening)",
         bic: "BIC",
+        purchase_journal: "Aankoopdagboek",
+        payable_account: "Rekening leveranciers",
+        deductible_vat_account: "Rekening aftrekbare btw",
+    },
+    purchases: {
+        supplier: "Leverancier",
+        choose_supplier: "Kies een leverancier",
+        supplier_number: "Factuurnummer leverancier",
+        own_number: "Eigen nummer",
+        reverse_charge: "Btw verlegd",
+        reverse_charge_hint:
+            "Intracommunautaire verwerving: de leverancier krijgt alleen het bedrag excl. btw; wij boeken de btw.",
+        reverse_charge_note: "Btw verlegd (art. 25ter W.btw)",
+        deductible_percent: "Aftrekbaar %",
+        expense_account: "Kostenrekening",
+        choose_expense_account: "Kies een kostenrekening",
+        deductible_vat: "Aftrekbare btw",
+        total_payable: "Te betalen",
+        attachments: "Bijlagen",
+        attachment_upload: "Bijlage toevoegen",
+        attachment_hint: "PDF of afbeelding, maximaal 10 MB.",
+        attachment_uploaded: "De bijlage is toegevoegd.",
+        attachment_too_large: "Het bestand is groter dan 10 MB.",
+        attachment_remove: "Bijlage verwijderen",
+        attachment_save_first:
+            "Sla de factuur eerst op, voeg daarna bijlagen toe.",
+        no_attachments: "Geen bijlagen.",
+        finalize_confirm_title: "Deze aankoopfactuur definitief maken?",
+        finalize_confirm_text:
+            "Een definitieve aankoopfactuur krijgt een eigen nummer, wordt geboekt en kan niet meer gewijzigd worden; corrigeren kan alleen met een creditnota.",
+        finalized: "De aankoopfactuur is definitief.",
+        credited: "Er is een conceptcreditnota gemaakt.",
+        credited_invoice: "Gecrediteerde factuur",
+        filter_supplier: "Leverancier",
+        filter_status: "Status",
+        all: "Alle",
     },
 };

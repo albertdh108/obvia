@@ -44,6 +44,9 @@ const Settings = lazy(() => import("@/components/modules/settings/Settings"));
 const CustomerEdit = lazy(() => import("@/components/modules/customers/Edit"));
 const CustomerList = lazy(() => import("@/components/modules/customers/List"));
 const CustomerView = lazy(() => import("@/components/modules/customers/View"));
+const PurchaseList = lazy(() => import("@/components/modules/purchases/List"));
+const PurchaseEdit = lazy(() => import("@/components/modules/purchases/Edit"));
+const PurchaseView = lazy(() => import("@/components/modules/purchases/View"));
 
 const InventoryEdit = lazy(() => import("@/components/modules/inventory/Edit"));
 const InventoryList = lazy(() => import("@/components/modules/inventory/List"));
@@ -203,6 +206,12 @@ const ROUTE_CONFIGS: RouteConfig[] = [
 
     ...crudRoutes("adatbazis", TenantsEdit, TenantsList, TenantsView),
     ...crudRoutes("vevo", CustomerEdit, CustomerList, CustomerView),
+    {
+        path: "/beszallito/lista",
+        element: () => <CustomerList role="supplier" />,
+        isPrivate: true,
+    },
+    ...crudRoutes("bejovo-szamla", PurchaseEdit, PurchaseList, PurchaseView),
     ...crudRoutes("raktarkeszlet", InventoryEdit, InventoryList, InventoryView),
     ...crudRoutes("termek", ProductsEdit, ProductsList, ProductsView),
     ...crudRoutes("feladat", TasksEdit, TasksList, TasksView),
