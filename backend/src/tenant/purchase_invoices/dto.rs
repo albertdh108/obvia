@@ -1,0 +1,395 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Input of purchase documents. Every field is read as text.
+
+use crate::common::types::{IsoDate, UuidVO};
+use crate::common::value_object::{ValueObjectOptional, ValueObjectRequired};
+use crate::tenant::customers::dto::user_input::FLAG_INVALID;
+use crate::tenant::sales::calc::{QUANTITY_ZERO, TOO_LARGE, cents, fits_amount, parse_decimal};
+use crate::tenant::sales::document::{DocumentInputError, NOTES_TOO_LONG, SECOND_DATE_BEFORE};
+use crate::tenant::sales::lines::{DESCRIPTION_TOO_LONG, MAX_LINES, REQUIRED, TOO_MANY_LINES};
+use bigdecimal::{BigDecimal, Zero};
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+pub const SUPPLIER_NUMBER_TOO_LONG: &str = "A szállítói számlaszám legfeljebb 100 karakter lehet";
+pub const DEDUCTIBLE_TOO_LARGE: &str = "A levonható rész legfeljebb 100% lehet";
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct PurchaseLineHelper {
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub quantity: String,
+    /// Excl. VAT, at most four decimals.
+    #[serde(default)]
+    pub unit_price: String,
+    #[serde(default)]
+    pub tax_id: String,
+    /// Empty: 100.
+    #[serde(default)]
+    pub deductible_percent: String,
+    /// Empty: the supplier's expense account.
+    #[serde(default)]
+    pub expense_account_id: String,
+}
+
+/// A purchase invoice as the client sends it. Empty `due_date`: the invoice
+/// date plus the supplier's payment term (else the settings'); empty
+/// `reverse_charge`: on for a supplier with a VAT number of another EU
+/// country.
+#[derive(Clone, Debug, Default, Deserialize, utoipa::ToSchema)]
+pub struct PurchaseInvoiceInputHelper {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub supplier_id: String,
+    #[serde(default)]
+    pub supplier_number: String,
+    #[serde(default)]
+    pub invoice_date: String,
+    #[serde(default)]
+    pub due_date: String,
+    /// "true", "false" or empty.
+    #[serde(default)]
+    pub reverse_charge: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub lines: Vec<PurchaseLineHelper>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PurchaseLineInput {
+    pub description: String,
+    pub quantity: BigDecimal,
+    pub unit_price: BigDecimal,
+    pub tax_id: Uuid,
+    pub deductible_percent: BigDecimal,
+    pub expense_account_id: Option<Uuid>,
+    /// Quantity × unit price, rounded to cents.
+    pub net: BigDecimal,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PurchaseInvoiceInput {
+    pub id: Option<Uuid>,
+    pub supplier_id: Uuid,
+    pub supplier_number: String,
+    pub invoice_date: NaiveDate,
+    pub due_date: Option<NaiveDate>,
+    pub reverse_charge: Option<bool>,
+    pub notes: String,
+    pub lines: Vec<PurchaseLineInput>,
+}
+
+/// Ready to be stored: due date, reverse charge and expense accounts filled
+/// in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PurchaseDraft {
+    pub id: Option<Uuid>,
+    pub supplier_id: Uuid,
+    pub supplier_number: String,
+    pub invoice_date: NaiveDate,
+    pub due_date: NaiveDate,
+    pub reverse_charge: bool,
+    pub notes: String,
+    pub lines: Vec<PurchaseDraftLine>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PurchaseDraftLine {
+    pub description: String,
+    pub quantity: BigDecimal,
+    pub unit_price: BigDecimal,
+    pub tax_id: Uuid,
+    pub deductible_percent: BigDecimal,
+    pub expense_account_id: Uuid,
+    pub net: BigDecimal,
+}
+
+/// `{ id, supplier_number }`: a draft credit note for a final purchase
+/// invoice, with the number of the supplier's credit note.
+#[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
+pub struct CreditInput {
+    pub id: Uuid,
+    #[serde(default)]
+    pub supplier_number: String,
+}
+
+/// The form of `/attachments/upload` (multipart/form-data).
+#[allow(dead_code)]
+#[derive(utoipa::ToSchema)]
+pub struct AttachmentUploadForm {
+    /// The purchase invoice (a draft).
+    pub purchase_invoice_id: String,
+    /// A PDF, PNG or JPEG file of at most 10 MB.
+    #[schema(value_type = String, format = Binary)]
+    pub file: Vec<u8>,
+}
+
+/// The supplier's number: required, at most 100 characters.
+pub fn parse_supplier_number(text: &str) -> Result<String, &'static str> {
+    let number = text.trim().to_string();
+    if number.is_empty() {
+        Err(REQUIRED)
+    } else if number.chars().count() > 100 {
+        Err(SUPPLIER_NUMBER_TOO_LONG)
+    } else {
+        Ok(number)
+    }
+}
+
+fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
+    let mut error = Map::new();
+    let description = helper.description.trim().to_string();
+    if description.is_empty() {
+        error.insert("description".into(), REQUIRED.into());
+    } else if description.chars().count() > 500 {
+        error.insert("description".into(), DESCRIPTION_TOO_LONG.into());
+    }
+    let mut decimal = |field: &str, text: &str, int: usize, dec: usize, default: Option<i32>| {
+        match parse_decimal(text, int, dec) {
+            Ok(Some(value)) => Some(value),
+            Ok(None) => match default {
+                Some(value) => Some(BigDecimal::from(value)),
+                None => {
+                    error.insert(field.into(), REQUIRED.into());
+                    None
+                }
+            },
+            Err(message) => {
+                error.insert(field.into(), message.into());
+                None
+            }
+        }
+    };
+    let quantity = decimal("quantity", &helper.quantity, 12, 3, None);
+    let unit_price = decimal("unit_price", &helper.unit_price, 11, 4, None);
+    let deductible_percent = decimal(
+        "deductible_percent",
+        &helper.deductible_percent,
+        3,
+        2,
+        Some(100),
+    );
+    if quantity.as_ref().is_some_and(|q| *q <= BigDecimal::zero()) {
+        error.insert("quantity".into(), QUANTITY_ZERO.into());
+    }
+    let hundred = BigDecimal::from(100);
+    if deductible_percent.as_ref().is_some_and(|p| *p > hundred) {
+        error.insert("deductible_percent".into(), DEDUCTIBLE_TOO_LARGE.into());
+    }
+    let tax_id = helper
+        .tax_id
+        .parse::<ValueObjectRequired<UuidVO>>()
+        .map_err(|e| error.insert("tax_id".into(), e.to_string().into()))
+        .ok()
+        .and_then(|v| v.as_uuid().ok());
+    let expense_account_id = helper
+        .expense_account_id
+        .parse::<ValueObjectOptional<UuidVO>>()
+        .map_err(|e| error.insert("expense_account_id".into(), e.to_string().into()))
+        .ok()
+        .and_then(|v| v.as_uuid());
+    let net = match (&quantity, &unit_price) {
+        (Some(q), Some(p)) => {
+            let net = cents(&(q * p));
+            if !fits_amount(&net) {
+                error.insert("quantity".into(), TOO_LARGE.into());
+            }
+            Some(net)
+        }
+        _ => None,
+    };
+    match (quantity, unit_price, deductible_percent, tax_id, net) {
+        (Some(quantity), Some(unit_price), Some(deductible_percent), Some(tax_id), Some(net))
+            if error.is_empty() =>
+        {
+            Ok(PurchaseLineInput {
+                description,
+                quantity,
+                unit_price,
+                tax_id,
+                deductible_percent,
+                expense_account_id,
+                net,
+            })
+        }
+        _ => Err(Value::Object(error)),
+    }
+}
+
+impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
+    type Error = DocumentInputError;
+
+    fn try_from(value: PurchaseInvoiceInputHelper) -> Result<Self, Self::Error> {
+        let mut fields = Map::new();
+        let id = value
+            .id
+            .clone()
+            .unwrap_or_default()
+            .parse::<ValueObjectOptional<UuidVO>>()
+            .map_err(|e| fields.insert("id".into(), e.to_string().into()))
+            .ok()
+            .and_then(|v| v.as_uuid());
+        let supplier_id = value
+            .supplier_id
+            .parse::<ValueObjectRequired<UuidVO>>()
+            .map_err(|e| fields.insert("supplier_id".into(), e.to_string().into()))
+            .ok()
+            .and_then(|v| v.as_uuid().ok());
+        let supplier_number = parse_supplier_number(&value.supplier_number)
+            .map_err(|e| fields.insert("supplier_number".into(), e.into()))
+            .ok();
+        let invoice_date = value
+            .invoice_date
+            .parse::<ValueObjectRequired<IsoDate>>()
+            .map_err(|e| fields.insert("invoice_date".into(), e.to_string().into()))
+            .ok()
+            .and_then(|v| v.as_date_naive().ok().copied());
+        let due_date = value
+            .due_date
+            .parse::<ValueObjectOptional<IsoDate>>()
+            .map_err(|e| fields.insert("due_date".into(), e.to_string().into()))
+            .ok()
+            .and_then(|v| v.as_date_naive().copied());
+        if let (Some(date), Some(due)) = (invoice_date, due_date)
+            && due < date
+        {
+            fields.insert("due_date".into(), SECOND_DATE_BEFORE.into());
+        }
+        let reverse_charge = match value.reverse_charge.trim() {
+            "" => None,
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => {
+                fields.insert("reverse_charge".into(), FLAG_INVALID.into());
+                None
+            }
+        };
+        let notes = value.notes.trim().to_string();
+        if notes.chars().count() > 2000 {
+            fields.insert("notes".into(), NOTES_TOO_LONG.into());
+        }
+        let lines = if value.lines.len() > MAX_LINES {
+            fields.insert("lines".into(), TOO_MANY_LINES.into());
+            None
+        } else {
+            let parsed: Vec<Result<PurchaseLineInput, Value>> =
+                value.lines.iter().map(parse_line).collect();
+            if parsed.iter().all(Result::is_ok) {
+                Some(
+                    parsed
+                        .into_iter()
+                        .filter_map(Result::ok)
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                let errors: Vec<Value> = parsed
+                    .into_iter()
+                    .map(|r| r.err().unwrap_or(Value::Null))
+                    .collect();
+                fields.insert("line_errors".into(), json!(errors));
+                None
+            }
+        };
+        // Totals are numeric(15, 2); VAT at most doubles the net.
+        if let Some(lines) = &lines {
+            let total: BigDecimal = lines.iter().map(|l| &l.net).sum();
+            if !fits_amount(&(total * BigDecimal::from(2))) {
+                fields.insert("lines".into(), TOO_LARGE.into());
+            }
+        }
+        match (supplier_id, supplier_number, invoice_date, lines) {
+            (Some(supplier_id), Some(supplier_number), Some(invoice_date), Some(lines))
+                if fields.is_empty() =>
+            {
+                Ok(PurchaseInvoiceInput {
+                    id,
+                    supplier_id,
+                    supplier_number,
+                    invoice_date,
+                    due_date,
+                    reverse_charge,
+                    notes,
+                    lines,
+                })
+            }
+            _ => Err(DocumentInputError(Value::Object(fields))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use std::str::FromStr;
+
+    pub fn helper() -> PurchaseInvoiceInputHelper {
+        PurchaseInvoiceInputHelper {
+            supplier_id: Uuid::now_v7().to_string(),
+            supplier_number: " F-2027-15 ".to_string(),
+            invoice_date: "2027-01-15".to_string(),
+            lines: vec![PurchaseLineHelper {
+                description: "Brake pads".to_string(),
+                quantity: "3".to_string(),
+                unit_price: "10,005".to_string(),
+                tax_id: Uuid::now_v7().to_string(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn test_parse() {
+        let input = PurchaseInvoiceInput::try_from(helper()).unwrap();
+        assert_eq!(input.supplier_number, "F-2027-15");
+        assert_eq!(input.due_date, None);
+        assert_eq!(input.reverse_charge, None);
+        let line = &input.lines[0];
+        assert_eq!(line.net, BigDecimal::from_str("30.02").unwrap());
+        assert_eq!(line.deductible_percent, BigDecimal::from(100));
+        assert_eq!(line.expense_account_id, None);
+    }
+
+    #[test]
+    fn test_errors() {
+        let mut h = helper();
+        h.supplier_number = " ".to_string();
+        h.due_date = "2027-01-01".to_string();
+        h.reverse_charge = "yes".to_string();
+        h.lines[0].deductible_percent = "100,5".to_string();
+        h.lines[0].expense_account_id = "x".to_string();
+        let error = PurchaseInvoiceInput::try_from(h).unwrap_err().0;
+        assert_eq!(error["supplier_number"], REQUIRED);
+        assert_eq!(error["due_date"], SECOND_DATE_BEFORE);
+        assert_eq!(error["reverse_charge"], FLAG_INVALID);
+        assert_eq!(
+            error["line_errors"][0]["deductible_percent"],
+            DEDUCTIBLE_TOO_LARGE
+        );
+        assert!(error["line_errors"][0]["expense_account_id"].is_string());
+    }
+}

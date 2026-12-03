@@ -39,6 +39,7 @@ pub mod journal_entries;
 pub mod journals;
 pub mod owner_profile;
 pub mod products;
+pub mod purchase_invoices;
 pub mod quotes;
 pub mod sales;
 pub mod services;

@@ -53,9 +53,11 @@ use crate::{
         journal_entries::repository::JournalEntriesRepository,
         journals::repository::JournalsRepository,
         owner_profile::repository::OwnerProfileRepository,
-        products::repository::ProductsRepository, quotes::repository::QuotesRepository,
-        sales::repository::SalesRepository, services::repository::ServicesRepository,
-        tasks::repository::TasksRepository, taxes::repository::TaxesRepository,
+        products::repository::ProductsRepository,
+        purchase_invoices::repository::PurchaseInvoicesRepository,
+        quotes::repository::QuotesRepository, sales::repository::SalesRepository,
+        services::repository::ServicesRepository, tasks::repository::TasksRepository,
+        taxes::repository::TaxesRepository,
         users::repository::UsersRepository as TenantUsersRepository,
         warehouses::repository::WarehousesRepository, worksheets::repository::WorksheetsRepository,
     },
@@ -147,6 +149,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn purchase_invoices_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn PurchaseInvoicesRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn journals_repo(
@@ -523,6 +531,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>>;
+            fn purchase_invoices_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn PurchaseInvoicesRepository + Send + Sync>>;
             fn journals_repo(
                 &self,
                 tenant_id: Uuid,

@@ -4,7 +4,7 @@ version = "0.36.0"
 edition = "2024"
 
 [dependencies]
-axum = { version = "0.8.4", features = ["macros"] }
+axum = { version = "0.8.4", features = ["macros", "multipart"] }
 axum-extra = { version = "0.12.2", features = ["cookie", "cookie-key-expansion", "cookie-private", "cookie-signed", "typed-header"] }
 jsonwebtoken = { version = "11.1.0", features = ["aws_lc_rs"] }
 serde = { version = "1.0.219", features = ["derive"] }

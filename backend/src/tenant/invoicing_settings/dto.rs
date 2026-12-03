@@ -52,6 +52,12 @@ pub struct InvoicingSettingsInputHelper {
     pub revenue_account_id: Option<String>,
     #[serde(default)]
     pub vat_account_id: Option<String>,
+    #[serde(default)]
+    pub purchase_journal_id: Option<String>,
+    #[serde(default)]
+    pub payable_account_id: Option<String>,
+    #[serde(default)]
+    pub deductible_vat_account_id: Option<String>,
     #[serde(default, deserialize_with = "text")]
     pub iban: String,
     #[serde(default, deserialize_with = "text")]
@@ -67,6 +73,9 @@ pub struct InvoicingSettingsInputError {
     pub receivable_account_id: Option<String>,
     pub revenue_account_id: Option<String>,
     pub vat_account_id: Option<String>,
+    pub purchase_journal_id: Option<String>,
+    pub payable_account_id: Option<String>,
+    pub deductible_vat_account_id: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
 }
@@ -97,6 +106,9 @@ pub struct InvoicingSettingsInput {
     pub receivable_account_id: Option<Uuid>,
     pub revenue_account_id: Option<Uuid>,
     pub vat_account_id: Option<Uuid>,
+    pub purchase_journal_id: Option<Uuid>,
+    pub payable_account_id: Option<Uuid>,
+    pub deductible_vat_account_id: Option<Uuid>,
     pub iban: Option<String>,
     pub bic: Option<String>,
 }
@@ -197,6 +209,12 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
         );
         let revenue_account_id = id(&value.revenue_account_id, &mut error.revenue_account_id);
         let vat_account_id = id(&value.vat_account_id, &mut error.vat_account_id);
+        let purchase_journal_id = id(&value.purchase_journal_id, &mut error.purchase_journal_id);
+        let payable_account_id = id(&value.payable_account_id, &mut error.payable_account_id);
+        let deductible_vat_account_id = id(
+            &value.deductible_vat_account_id,
+            &mut error.deductible_vat_account_id,
+        );
         let iban = normalize_iban(&value.iban)
             .map_err(|e| error.iban = Some(e.to_string()))
             .ok()
@@ -216,6 +234,9 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             receivable_account_id,
             revenue_account_id,
             vat_account_id,
+            purchase_journal_id,
+            payable_account_id,
+            deductible_vat_account_id,
             iban,
             bic,
         })

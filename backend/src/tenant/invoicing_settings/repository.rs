@@ -31,12 +31,19 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
         s.receivable_account_id, ra.code || ' ' || ra.name as receivable_account,
         s.revenue_account_id, rv.code || ' ' || rv.name as revenue_account,
         s.vat_account_id, va.code || ' ' || va.name as vat_account,
+        s.purchase_journal_id, pj.code || ' ' || pj.name as purchase_journal,
+        s.payable_account_id, pa.code || ' ' || pa.name as payable_account,
+        s.deductible_vat_account_id,
+        da.code || ' ' || da.name as deductible_vat_account,
         s.iban, s.bic, s.updated_at
     FROM invoicing_settings s
     LEFT JOIN accounting_journals j ON j.id = s.sales_journal_id
     LEFT JOIN accounting_accounts ra ON ra.id = s.receivable_account_id
     LEFT JOIN accounting_accounts rv ON rv.id = s.revenue_account_id
     LEFT JOIN accounting_accounts va ON va.id = s.vat_account_id
+    LEFT JOIN accounting_journals pj ON pj.id = s.purchase_journal_id
+    LEFT JOIN accounting_accounts pa ON pa.id = s.payable_account_id
+    LEFT JOIN accounting_accounts da ON da.id = s.deductible_vat_account_id
     ORDER BY s.id LIMIT 1
 "#;
 
@@ -67,7 +74,8 @@ impl InvoicingSettingsRepository for PgPool {
             "UPDATE invoicing_settings SET payment_days = $1, quote_validity_days = $2,
                  language = $3, sales_journal_id = $4, receivable_account_id = $5,
                  revenue_account_id = $6, vat_account_id = $7, iban = $8, bic = $9,
-                 updated_at = now()",
+                 purchase_journal_id = $10, payable_account_id = $11,
+                 deductible_vat_account_id = $12, updated_at = now()",
         )
         .bind(input.payment_days)
         .bind(input.quote_validity_days)
@@ -78,6 +86,9 @@ impl InvoicingSettingsRepository for PgPool {
         .bind(input.vat_account_id)
         .bind(&input.iban)
         .bind(&input.bic)
+        .bind(input.purchase_journal_id)
+        .bind(input.payable_account_id)
+        .bind(input.deductible_vat_account_id)
         .execute(&mut *tx)
         .await?;
         let settings = settings_on(&mut tx).await?;

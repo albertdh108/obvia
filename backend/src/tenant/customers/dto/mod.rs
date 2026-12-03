@@ -19,3 +19,34 @@
 
 pub mod print;
 pub mod user_input;
+
+/// Which contacts a selection list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContactRole {
+    Any,
+    Customer,
+    Supplier,
+}
+
+pub const ROLE_INVALID: &str = "Hibás partner szerep";
+
+impl std::str::FromStr for ContactRole {
+    type Err = &'static str;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text.trim() {
+            "" => Ok(ContactRole::Any),
+            "customer" => Ok(ContactRole::Customer),
+            "supplier" => Ok(ContactRole::Supplier),
+            _ => Err(ROLE_INVALID),
+        }
+    }
+}
+
+/// The query of `/api/customers/select_list`; read as text.
+#[derive(Debug, Default, serde::Deserialize, utoipa::IntoParams)]
+pub struct SelectListQuery {
+    /// `customer`, `supplier` or empty for all contacts
+    #[serde(default)]
+    pub role: String,
+}

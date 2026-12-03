@@ -89,6 +89,16 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::invoices::handler::credit,
         crate::tenant::invoices::handler::print,
         crate::tenant::invoices::handler::send,
+        crate::tenant::purchase_invoices::handler::get,
+        crate::tenant::purchase_invoices::handler::list,
+        crate::tenant::purchase_invoices::handler::create,
+        crate::tenant::purchase_invoices::handler::update,
+        crate::tenant::purchase_invoices::handler::delete,
+        crate::tenant::purchase_invoices::handler::finalize,
+        crate::tenant::purchase_invoices::handler::credit,
+        crate::tenant::purchase_invoices::handler::upload_attachment,
+        crate::tenant::purchase_invoices::handler::get_attachment,
+        crate::tenant::purchase_invoices::handler::delete_attachment,
         crate::tenant::journal_entries::handler::get,
         crate::tenant::journal_entries::handler::list,
         crate::tenant::journal_entries::handler::create,
@@ -353,7 +363,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 162);
+        assert_eq!(paths.len(), 172);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -422,7 +432,13 @@ mod tests {
                         "{path}"
                     );
                 }
-                if method == "put"
+                if path == "/api/purchase_invoices/attachments/upload" {
+                    assert!(
+                        operation["requestBody"]["content"]["multipart/form-data"]["schema"]
+                            .is_object(),
+                        "missing multipart schema: {path}"
+                    );
+                } else if method == "put"
                     || (method == "post"
                         && path != "/api/auth/t/refresh"
                         && path != "/api/auth/t/logout")

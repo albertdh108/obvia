@@ -26,6 +26,7 @@ use crate::common::query_parser::ResourceQuery;
 use crate::tenant::address::repository::{
     delete_address_by_id, get_resolved_addresses_by_ids, insert_address, update_address,
 };
+use crate::tenant::customers::dto::ContactRole;
 use crate::tenant::customers::dto::user_input::CustomerUserInput;
 use crate::tenant::customers::model::{Customer, CustomerFull, CustomerResolved};
 use crate::tenant::customers::types::customer::{CustomerFilterBy, CustomerOrderBy};
@@ -45,8 +46,10 @@ pub trait CustomersRepository: Send + Sync {
     async fn get_paged(
         &self,
         query_params: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> RepositoryResult<(PaginatorMeta, Vec<CustomerResolved>)>;
-    async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>>;
+    async fn get_select_list_items(&self, role: ContactRole)
+    -> RepositoryResult<Vec<SelectOption>>;
     async fn insert(
         &self,
         customer_user_input: &CustomerUserInput,
@@ -87,7 +90,14 @@ impl CustomersRepository for PgPool {
     async fn get_paged(
         &self,
         query_params: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
+        role: ContactRole,
     ) -> RepositoryResult<(PaginatorMeta, Vec<CustomerResolved>)> {
+        // Security: a fixed text per role.
+        let role_clause = match role {
+            ContactRole::Any => "",
+            ContactRole::Customer => " AND customers.is_customer",
+            ContactRole::Supplier => " AND customers.is_supplier",
+        };
         let total: (i64,) = match (
             query_params.filtering().filter_by(), // Security: ValueObject
             query_params.filtering().value_unchecked(), // Security: bind
@@ -96,7 +106,7 @@ impl CustomersRepository for PgPool {
                 // TODO: check pg_trgm
                 sqlx::query_as(AssertSqlSafe(format!(
                     r#"SELECT COUNT(*) FROM customers
-                           WHERE deleted_at IS NULL
+                           WHERE deleted_at IS NULL{role_clause}
                                AND ($1::TEXT IS NULL OR customers.{filter_by}::TEXT ILIKE '%' || $1 || '%')"#
                 )))
                 .bind(value_unchecked)
@@ -104,9 +114,11 @@ impl CustomersRepository for PgPool {
                 .await?
             }
             (_, _) => {
-                sqlx::query_as("SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL")
-                    .fetch_one(self)
-                    .await?
+                sqlx::query_as(AssertSqlSafe(format!(
+                    "SELECT COUNT(*) FROM customers WHERE deleted_at IS NULL{role_clause}"
+                )))
+                .fetch_one(self)
+                .await?
             }
         };
 
@@ -136,6 +148,11 @@ impl CustomersRepository for PgPool {
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -147,7 +164,7 @@ impl CustomersRepository for PgPool {
                             customers.mailing_address as mailing_address
                         FROM customers
                         LEFT JOIN users ON customers.created_by_id = users.id
-                        WHERE customers.deleted_at IS NULL
+                        WHERE customers.deleted_at IS NULL{role_clause}
                             AND ($1::TEXT IS NULL OR customers.{filter_by}::TEXT ILIKE '%' || $1 || '%')
                         {order_by_clause}
                         LIMIT $2
@@ -174,6 +191,11 @@ impl CustomersRepository for PgPool {
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -185,7 +207,7 @@ impl CustomersRepository for PgPool {
                             customers.mailing_address as mailing_address
                         FROM customers
                         LEFT JOIN users ON customers.created_by_id = users.id
-                        WHERE customers.deleted_at IS NULL
+                        WHERE customers.deleted_at IS NULL{role_clause}
                         {order_by_clause}
                         LIMIT $1
                         OFFSET $2
@@ -210,12 +232,23 @@ impl CustomersRepository for PgPool {
         ))
     }
 
-    async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>> {
+    async fn get_select_list_items(
+        &self,
+        role: ContactRole,
+    ) -> RepositoryResult<Vec<SelectOption>> {
         Ok(sqlx::query_as::<_, SelectOption>(
-            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers WHERE deleted_at IS NULL AND status <> 'inactive' ORDER BY name",
+            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers
+             WHERE deleted_at IS NULL AND status <> 'inactive'
+               AND ($1 <> 'customer' OR is_customer) AND ($1 <> 'supplier' OR is_supplier)
+             ORDER BY name",
         )
-            .fetch_all(self)
-            .await?)
+        .bind(match role {
+            ContactRole::Any => "",
+            ContactRole::Customer => "customer",
+            ContactRole::Supplier => "supplier",
+        })
+        .fetch_all(self)
+        .await?)
     }
 
     async fn insert(
@@ -254,7 +287,12 @@ impl CustomersRepository for PgPool {
                     mailing_address,
                     vat_number,
                     language,
-                    payment_days
+                    payment_days,
+                    is_customer,
+                    is_supplier,
+                    iban,
+                    bic,
+                    expense_account_id
                 ) VALUES (
                     $1,
                     $2,
@@ -267,7 +305,12 @@ impl CustomersRepository for PgPool {
                     $9,
                     $10,
                     $11,
-                    $12
+                    $12,
+                    $13,
+                    $14,
+                    $15,
+                    $16,
+                    $17
                 ) RETURNING *
             "#,
         )
@@ -283,6 +326,11 @@ impl CustomersRepository for PgPool {
         .bind(customer_user_input.vat_number.as_str())
         .bind(&customer_user_input.language)
         .bind(customer_user_input.payment_days)
+        .bind(customer_user_input.is_customer)
+        .bind(customer_user_input.is_supplier)
+        .bind(&customer_user_input.iban)
+        .bind(&customer_user_input.bic)
+        .bind(customer_user_input.expense_account_id)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -372,7 +420,12 @@ impl CustomersRepository for PgPool {
                 mailing_address = $8,
                 vat_number = $10,
                 language = $11,
-                payment_days = $12
+                payment_days = $12,
+                is_customer = $13,
+                is_supplier = $14,
+                iban = $15,
+                bic = $16,
+                expense_account_id = $17
             WHERE id = $9
                 AND deleted_at IS NULL
             RETURNING *
@@ -390,6 +443,11 @@ impl CustomersRepository for PgPool {
         .bind(customer_user_input.vat_number.as_str())
         .bind(&customer_user_input.language)
         .bind(customer_user_input.payment_days)
+        .bind(customer_user_input.is_customer)
+        .bind(customer_user_input.is_supplier)
+        .bind(&customer_user_input.iban)
+        .bind(&customer_user_input.bic)
+        .bind(customer_user_input.expense_account_id)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -439,6 +497,11 @@ where
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,
@@ -526,6 +589,11 @@ where
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,
