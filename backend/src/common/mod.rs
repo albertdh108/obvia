@@ -48,10 +48,13 @@ use crate::{
         inventory::repository::InventoryRepository,
         inventory_movements::repository::InventoryMovementsRepository,
         inventory_reservations::repository::InventoryReservationsRepository,
+        invoices::repository::InvoicesRepository,
+        invoicing_settings::repository::InvoicingSettingsRepository,
         journal_entries::repository::JournalEntriesRepository,
         journals::repository::JournalsRepository,
         owner_profile::repository::OwnerProfileRepository,
-        products::repository::ProductsRepository, services::repository::ServicesRepository,
+        products::repository::ProductsRepository, quotes::repository::QuotesRepository,
+        sales::repository::SalesRepository, services::repository::ServicesRepository,
         tasks::repository::TasksRepository, taxes::repository::TaxesRepository,
         users::repository::UsersRepository as TenantUsersRepository,
         warehouses::repository::WarehousesRepository, worksheets::repository::WorksheetsRepository,
@@ -120,6 +123,30 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn JournalEntriesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn invoicing_settings_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn sales_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn SalesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn quotes_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn QuotesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn invoices_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn journals_repo(
@@ -480,6 +507,22 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn JournalEntriesRepository + Send + Sync>>;
+            fn invoicing_settings_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>>;
+            fn sales_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn SalesRepository + Send + Sync>>;
+            fn quotes_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn QuotesRepository + Send + Sync>>;
+            fn invoices_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>>;
             fn journals_repo(
                 &self,
                 tenant_id: Uuid,

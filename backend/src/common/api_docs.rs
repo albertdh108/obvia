@@ -68,6 +68,27 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::journals::handler::delete,
         crate::tenant::journals::handler::create_defaults,
         crate::tenant::journals::handler::select_list,
+        crate::tenant::invoicing_settings::handler::get,
+        crate::tenant::invoicing_settings::handler::update,
+        crate::tenant::quotes::handler::get,
+        crate::tenant::quotes::handler::list,
+        crate::tenant::quotes::handler::create,
+        crate::tenant::quotes::handler::update,
+        crate::tenant::quotes::handler::delete,
+        crate::tenant::quotes::handler::issue,
+        crate::tenant::quotes::handler::set_status,
+        crate::tenant::quotes::handler::to_invoice,
+        crate::tenant::quotes::handler::print,
+        crate::tenant::quotes::handler::send,
+        crate::tenant::invoices::handler::get,
+        crate::tenant::invoices::handler::list,
+        crate::tenant::invoices::handler::create,
+        crate::tenant::invoices::handler::update,
+        crate::tenant::invoices::handler::delete,
+        crate::tenant::invoices::handler::finalize,
+        crate::tenant::invoices::handler::credit,
+        crate::tenant::invoices::handler::print,
+        crate::tenant::invoices::handler::send,
         crate::tenant::journal_entries::handler::get,
         crate::tenant::journal_entries::handler::list,
         crate::tenant::journal_entries::handler::create,
@@ -332,7 +353,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 141);
+        assert_eq!(paths.len(), 162);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -341,6 +362,9 @@ mod tests {
             ("/api/fiscal_years/", 7),
             ("/api/journals/", 7),
             ("/api/journal_entries/", 7),
+            ("/api/invoicing_settings/", 2),
+            ("/api/quotes/", 10),
+            ("/api/invoices/", 9),
             ("/api/accounting_reports/", 2),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),

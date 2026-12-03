@@ -25,6 +25,8 @@ use crate::tenant::address::dto::user_input::{
     AddressUserInput, AddressUserInputError, AddressUserInputHelper,
 };
 use crate::tenant::customers::types::customer::*;
+use crate::tenant::invoicing_settings::dto::DAYS_INVALID;
+use crate::tenant::sales::lines::parse_language;
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -40,6 +42,10 @@ pub struct CustomerUserInputHelper {
     pub phone_number: String,
     #[serde(default)]
     pub vat_number: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default)]
+    pub payment_days: String,
     pub status: String,
     pub customer_type: String,
     pub billing_address: Option<AddressUserInputHelper>,
@@ -54,6 +60,8 @@ pub struct CustomerUserInputError {
     pub email: Option<String>,
     pub phone_number: Option<String>,
     pub vat_number: Option<String>,
+    pub language: Option<String>,
+    pub payment_days: Option<String>,
     pub status: Option<String>,
     pub customer_type: Option<String>,
     pub billing_address: AddressUserInputError,
@@ -68,6 +76,8 @@ impl CustomerUserInputError {
             && self.email.is_none()
             && self.phone_number.is_none()
             && self.vat_number.is_none()
+            && self.language.is_none()
+            && self.payment_days.is_none()
             && self.status.is_none()
             && self.customer_type.is_none()
             && self.billing_address.is_empty()
@@ -118,6 +128,8 @@ pub struct CustomerUserInput {
     pub email: ValueObjectOptional<Email>,
     pub phone_number: ValueObjectOptional<CustomerPhoneNumber>,
     pub vat_number: ValueObjectOptional<VatNumber>,
+    pub language: Option<String>,
+    pub payment_days: Option<i32>,
     pub status: ValueObjectRequired<CustomerStatus>,
     pub customer_type: ValueObjectRequired<CustomerType>,
     pub billing_address: Option<AddressUserInput>,
@@ -164,6 +176,21 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
             .inspect_err(|e| {
                 error.vat_number = Some(e.to_string());
             });
+
+        let language = parse_language(&value.language)
+            .map_err(|e| error.language = Some(e.to_string()))
+            .ok()
+            .flatten();
+        let payment_days = match value.payment_days.trim() {
+            "" => None,
+            text => match text.parse::<i32>() {
+                Ok(days) if (0..=365).contains(&days) => Some(days),
+                _ => {
+                    error.payment_days = Some(DAYS_INVALID.to_string());
+                    None
+                }
+            },
+        };
 
         let status = value
             .status
@@ -220,6 +247,8 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
                 email: email?,
                 phone_number: phone_number?,
                 vat_number: vat_number?,
+                language,
+                payment_days,
                 status: status?,
                 customer_type: customer_type?,
                 billing_address,
@@ -254,6 +283,8 @@ mod tests {
             email: String::from("teszt.elek@example.com"),
             phone_number: String::from("+36301234567"),
             vat_number: String::new(),
+            language: String::new(),
+            payment_days: String::new(),
             status: String::from("active"),
             customer_type: String::from("natural"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -266,6 +297,8 @@ mod tests {
             email: "teszt.elek@example.com".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
             vat_number: "".parse().unwrap(),
+            language: None,
+            payment_days: None,
             status: "active".parse().unwrap(),
             customer_type: "natural".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -285,6 +318,8 @@ mod tests {
             email: String::from("teszt.elek@example.com"),
             phone_number: String::from("+36301234567"),
             vat_number: String::new(),
+            language: String::new(),
+            payment_days: String::new(),
             status: String::from("active"),
             customer_type: String::from("legal"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -297,6 +332,8 @@ mod tests {
             email: "teszt.elek@example.com".parse().unwrap(),
             phone_number: "+36301234567".parse().unwrap(),
             vat_number: "".parse().unwrap(),
+            language: None,
+            payment_days: None,
             status: "active".parse().unwrap(),
             customer_type: "legal".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -314,6 +351,8 @@ mod tests {
             email: String::from("teszt.elekexample.com"),
             phone_number: String::from("+36@301234567"),
             vat_number: String::new(),
+            language: String::new(),
+            payment_days: String::new(),
             status: String::from("activee"),
             customer_type: String::from("natural"),
             billing_address: Some(
@@ -332,6 +371,8 @@ mod tests {
             email: Some(Email::VALIDATION_ERROR.to_string()),
             phone_number: Some(CustomerPhoneNumber::VALIDATION_ERROR.to_string()),
             vat_number: None,
+            language: None,
+            payment_days: None,
             status: Some(CustomerStatus::VALIDATION_ERROR.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {
@@ -383,6 +424,8 @@ mod tests {
             email: String::from("teszt.elekexample.com"),
             phone_number: String::from("+3630a234567"),
             vat_number: String::new(),
+            language: String::new(),
+            payment_days: String::new(),
             status: String::from(""),
             customer_type: String::from("legal"),
             billing_address: Some(
@@ -401,6 +444,8 @@ mod tests {
             email: Some(Email::VALIDATION_ERROR.to_string()),
             phone_number: Some(CustomerPhoneNumber::VALIDATION_ERROR.to_string()),
             vat_number: None,
+            language: None,
+            payment_days: None,
             status: Some(ValueObjectError::REQUIRED.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {

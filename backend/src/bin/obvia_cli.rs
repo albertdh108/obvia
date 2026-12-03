@@ -95,6 +95,16 @@ fn init_dev_claims(config: &AppConfig) -> anyhow::Result<Claims> {
 }
 
 async fn gen_pdf_test_snapshot(module: &Modules, folder: &str) -> anyhow::Result<()> {
+    // Quotes and invoices print fixed data; they need no database.
+    if let Modules::Quotes | Modules::Invoices = module {
+        let kind = if *module == Modules::Quotes {
+            "quote"
+        } else {
+            "invoice"
+        };
+        let path = format!("{folder}/{module}_test.pdf");
+        return Ok(obvia::tenant::sales::print::write_snapshot(kind, Path::new(&path)).await?);
+    }
     let config = AppConfig::from_env()?;
     let claims = init_dev_claims(&config)?;
     let app_state = init_default_app_state(config).await?;
@@ -119,6 +129,7 @@ async fn gen_pdf_test_snapshot(module: &Modules, folder: &str) -> anyhow::Result
         Modules::HandoverAndAcceptance => {
             Ok(HandoverAndAcceptanceService::print_snapshot(&service, path).await?)
         }
+        Modules::Quotes | Modules::Invoices => Ok(()),
     }
 }
 

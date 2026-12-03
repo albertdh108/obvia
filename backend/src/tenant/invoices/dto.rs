@@ -1,0 +1,65 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::tenant::sales::document::{
+    DocumentInput, DocumentInputError, RawHeader, parse_document,
+};
+use crate::tenant::sales::lines::SalesLineHelper;
+use serde::Deserialize;
+
+/// An invoice or credit note as the client sends it. Empty `due_date`: the
+/// invoice date plus the customer's payment term (else the settings');
+/// empty `language`: the customer's.
+#[derive(Clone, Debug, Default, Deserialize, utoipa::ToSchema)]
+pub struct InvoiceInputHelper {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub customer_id: String,
+    #[serde(default)]
+    pub invoice_date: String,
+    #[serde(default)]
+    pub due_date: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default)]
+    pub notes: String,
+    #[serde(default)]
+    pub lines: Vec<SalesLineHelper>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct InvoiceInput(pub DocumentInput);
+
+impl TryFrom<InvoiceInputHelper> for InvoiceInput {
+    type Error = DocumentInputError;
+
+    fn try_from(value: InvoiceInputHelper) -> Result<Self, Self::Error> {
+        parse_document(RawHeader {
+            id: &value.id,
+            customer_id: &value.customer_id,
+            date: ("invoice_date", &value.invoice_date),
+            second_date: ("due_date", &value.due_date),
+            language: &value.language,
+            notes: &value.notes,
+            lines: &value.lines,
+        })
+        .map(InvoiceInput)
+    }
+}

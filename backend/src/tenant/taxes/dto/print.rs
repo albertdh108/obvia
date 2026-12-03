@@ -145,6 +145,7 @@ mod tests {
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,
+            account_id: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,

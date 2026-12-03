@@ -134,6 +134,8 @@ impl CustomersRepository for PgPool {
                             customers.email as email,
                             customers.phone_number as phone_number,
                             customers.vat_number as vat_number,
+                            customers.language as language,
+                            customers.payment_days as payment_days,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -170,6 +172,8 @@ impl CustomersRepository for PgPool {
                             customers.email as email,
                             customers.phone_number as phone_number,
                             customers.vat_number as vat_number,
+                            customers.language as language,
+                            customers.payment_days as payment_days,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -248,7 +252,9 @@ impl CustomersRepository for PgPool {
                     created_by_id,
                     billing_address,
                     mailing_address,
-                    vat_number
+                    vat_number,
+                    language,
+                    payment_days
                 ) VALUES (
                     $1,
                     $2,
@@ -259,7 +265,9 @@ impl CustomersRepository for PgPool {
                     $7,
                     $8,
                     $9,
-                    $10
+                    $10,
+                    $11,
+                    $12
                 ) RETURNING *
             "#,
         )
@@ -273,6 +281,8 @@ impl CustomersRepository for PgPool {
         .bind(billing_address.map(|v| v.id))
         .bind(mailing_address.map(|v| v.id))
         .bind(customer_user_input.vat_number.as_str())
+        .bind(&customer_user_input.language)
+        .bind(customer_user_input.payment_days)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -360,7 +370,9 @@ impl CustomersRepository for PgPool {
                 customer_type = $6,
                 billing_address = $7,
                 mailing_address = $8,
-                vat_number = $10
+                vat_number = $10,
+                language = $11,
+                payment_days = $12
             WHERE id = $9
                 AND deleted_at IS NULL
             RETURNING *
@@ -376,6 +388,8 @@ impl CustomersRepository for PgPool {
         .bind(mailing_address.map(|v| v.id))
         .bind(id)
         .bind(customer_user_input.vat_number.as_str())
+        .bind(&customer_user_input.language)
+        .bind(customer_user_input.payment_days)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -423,6 +437,8 @@ where
             customers.email as email,
             customers.phone_number as phone_number,
                             customers.vat_number as vat_number,
+                            customers.language as language,
+                            customers.payment_days as payment_days,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,
@@ -508,6 +524,8 @@ where
             customers.email as email,
             customers.phone_number as phone_number,
                             customers.vat_number as vat_number,
+                            customers.language as language,
+                            customers.payment_days as payment_days,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,

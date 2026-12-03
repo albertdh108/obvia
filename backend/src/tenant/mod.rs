@@ -33,10 +33,14 @@ pub mod handover_and_acceptance;
 pub mod inventory;
 pub mod inventory_movements;
 pub mod inventory_reservations;
+pub mod invoices;
+pub mod invoicing_settings;
 pub mod journal_entries;
 pub mod journals;
 pub mod owner_profile;
 pub mod products;
+pub mod quotes;
+pub mod sales;
 pub mod services;
 pub mod tasks;
 pub mod taxes;
@@ -57,6 +61,8 @@ pub enum Modules {
     Tasks,
     Worksheets,
     HandoverAndAcceptance,
+    Quotes,
+    Invoices,
 }
 
 impl Display for Modules {
@@ -73,6 +79,8 @@ impl Display for Modules {
             Modules::Tasks => write!(f, "tasks"),
             Modules::Worksheets => write!(f, "worksheets"),
             Modules::HandoverAndAcceptance => write!(f, "handover_and_acceptance"),
+            Modules::Quotes => write!(f, "quotes"),
+            Modules::Invoices => write!(f, "invoices"),
         }
     }
 }

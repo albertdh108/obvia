@@ -29,6 +29,17 @@ pub struct Product {
     pub name: String,
     pub description: Option<String>,
     pub unit_of_measure_id: Uuid,
+    #[serde(
+        default,
+        serialize_with = "crate::tenant::sales::model::serialize_optional_decimal"
+    )]
+    #[schema(value_type = Option<String>)]
+    #[sqlx(default)]
+    pub sale_price: Option<bigdecimal::BigDecimal>,
+    #[sqlx(default)]
+    pub default_tax_id: Option<Uuid>,
+    #[sqlx(default)]
+    pub revenue_account_id: Option<Uuid>,
     pub status: String,
     pub created_by_id: Uuid,
     pub created_at: DateTime<Utc>,
@@ -42,6 +53,20 @@ pub struct ProductResolved {
     pub name: String,
     pub description: Option<String>,
     pub unit_of_measure_id: Uuid,
+    #[serde(
+        default,
+        serialize_with = "crate::tenant::sales::model::serialize_optional_decimal"
+    )]
+    #[schema(value_type = Option<String>)]
+    #[sqlx(default)]
+    #[builder(default)]
+    pub sale_price: Option<bigdecimal::BigDecimal>,
+    #[sqlx(default)]
+    #[builder(default)]
+    pub default_tax_id: Option<Uuid>,
+    #[sqlx(default)]
+    #[builder(default)]
+    pub revenue_account_id: Option<Uuid>,
     pub unit_of_measure: String,
     pub status: String,
     pub created_by_id: Uuid,

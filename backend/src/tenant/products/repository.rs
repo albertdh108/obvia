@@ -84,6 +84,9 @@ impl ProductsRepository for PgPool {
                 products.name as name,
                 products.description as description,
                 products.unit_of_measure_id as unit_of_measure_id,
+                products.sale_price as sale_price,
+                products.default_tax_id as default_tax_id,
+                products.revenue_account_id as revenue_account_id,
                 units_of_measure.unit_of_measure as unit_of_measure,
                 products.status as status,
                 products.created_by_id as created_by_id,
@@ -110,6 +113,9 @@ impl ProductsRepository for PgPool {
                 products.name as name,
                 products.description as description,
                 products.unit_of_measure_id as unit_of_measure_id,
+                products.sale_price as sale_price,
+                products.default_tax_id as default_tax_id,
+                products.revenue_account_id as revenue_account_id,
                 units_of_measure.unit_of_measure as unit_of_measure,
                 products.status as status,
                 products.created_by_id as created_by_id,
@@ -188,6 +194,12 @@ impl ProductsRepository for PgPool {
                         products.name as name,
                         products.description as description,
                         products.unit_of_measure_id as unit_of_measure_id,
+                        products.sale_price as sale_price,
+                        products.default_tax_id as default_tax_id,
+                        products.revenue_account_id as revenue_account_id,
+                products.sale_price as sale_price,
+                products.default_tax_id as default_tax_id,
+                products.revenue_account_id as revenue_account_id,
                         units_of_measure.unit_of_measure as unit_of_measure,
                         products.status as status,
                         products.created_by_id as created_by_id,
@@ -221,6 +233,12 @@ impl ProductsRepository for PgPool {
                         products.name as name,
                         products.description as description,
                         products.unit_of_measure_id as unit_of_measure_id,
+                        products.sale_price as sale_price,
+                        products.default_tax_id as default_tax_id,
+                        products.revenue_account_id as revenue_account_id,
+                products.sale_price as sale_price,
+                products.default_tax_id as default_tax_id,
+                products.revenue_account_id as revenue_account_id,
                         units_of_measure.unit_of_measure as unit_of_measure,
                         products.status as status,
                         products.created_by_id as created_by_id,
@@ -292,14 +310,20 @@ impl ProductsRepository for PgPool {
                 description,
                 unit_of_measure_id,
                 status,
-                created_by_id
+                created_by_id,
+                sale_price,
+                default_tax_id,
+                revenue_account_id
             )
             VALUES (
                 $1,
                 $2,
                 $3,
                 $4,
-                $5
+                $5,
+                $6,
+                $7,
+                $8
             ) RETURNING *",
         )
         .bind(product_user_input.name.as_str()?)
@@ -307,6 +331,9 @@ impl ProductsRepository for PgPool {
         .bind(unit_of_measure_id)
         .bind(product_user_input.status.as_str()?)
         .bind(sub)
+        .bind(&product_user_input.sale_price)
+        .bind(product_user_input.default_tax_id)
+        .bind(product_user_input.revenue_account_id)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -355,7 +382,10 @@ impl ProductsRepository for PgPool {
             SET name = $1,
                 description = $2,
                 unit_of_measure_id = $3,
-                status = $4
+                status = $4,
+                sale_price = $6,
+                default_tax_id = $7,
+                revenue_account_id = $8
             WHERE id = $5
                 AND deleted_at IS NULL
             RETURNING *
@@ -366,6 +396,9 @@ impl ProductsRepository for PgPool {
         .bind(unit_of_measure_id)
         .bind(product_user_input.status.as_str()?)
         .bind(id)
+        .bind(&product_user_input.sale_price)
+        .bind(product_user_input.default_tax_id)
+        .bind(product_user_input.revenue_account_id)
         .fetch_one(&mut *tx)
         .await?;
 

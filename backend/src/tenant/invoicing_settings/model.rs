@@ -1,0 +1,79 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+use uuid::Uuid;
+
+/// The settings with the codes and names of the journal and accounts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, FromRow, utoipa::ToSchema)]
+pub struct InvoicingSettings {
+    pub id: Uuid,
+    pub payment_days: i32,
+    pub quote_validity_days: i32,
+    pub language: String,
+    pub sales_journal_id: Option<Uuid>,
+    pub sales_journal: Option<String>,
+    pub receivable_account_id: Option<Uuid>,
+    pub receivable_account: Option<String>,
+    pub revenue_account_id: Option<Uuid>,
+    pub revenue_account: Option<String>,
+    pub vat_account_id: Option<Uuid>,
+    pub vat_account: Option<String>,
+    pub iban: Option<String>,
+    pub bic: Option<String>,
+    pub updated_at: DateTime<Utc>,
+}
+
+impl InvoicingSettings {
+    /// Everything needed to make an invoice final is filled in.
+    pub fn is_complete(&self) -> bool {
+        self.sales_journal_id.is_some()
+            && self.receivable_account_id.is_some()
+            && self.revenue_account_id.is_some()
+            && self.vat_account_id.is_some()
+    }
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::common::TEST_TIME;
+
+    pub fn test_settings() -> InvoicingSettings {
+        InvoicingSettings {
+            id: Uuid::now_v7(),
+            payment_days: 30,
+            quote_validity_days: 30,
+            language: "nl".to_string(),
+            sales_journal_id: Some(Uuid::now_v7()),
+            sales_journal: Some("VER Verkopen".to_string()),
+            receivable_account_id: Some(Uuid::now_v7()),
+            receivable_account: Some("400 Handelsdebiteuren".to_string()),
+            revenue_account_id: Some(Uuid::now_v7()),
+            revenue_account: Some("700 Verkopen".to_string()),
+            vat_account_id: Some(Uuid::now_v7()),
+            vat_account: Some("451 Te betalen btw".to_string()),
+            iban: None,
+            bic: None,
+            updated_at: *TEST_TIME,
+        }
+    }
+}

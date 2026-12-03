@@ -1,0 +1,259 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::error::v2::{AppError, AppErrorVisibility};
+use crate::tenant::sales::lines::parse_language;
+use axum::http::StatusCode;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use tracing::Level;
+use uuid::Uuid;
+
+pub const DAYS_INVALID: &str = "Adjon meg egy egész számot 0 és 365 között";
+pub const VALIDITY_INVALID: &str = "Adjon meg egy egész számot 1 és 365 között";
+pub const IBAN_INVALID: &str = "Hibás IBAN";
+pub const BIC_INVALID: &str = "Hibás BIC";
+pub const UUID_INVALID: &str = "Hibás uuid!";
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct InvoicingSettingsInputHelper {
+    #[serde(default)]
+    pub payment_days: String,
+    #[serde(default)]
+    pub quote_validity_days: String,
+    #[serde(default)]
+    pub language: String,
+    #[serde(default)]
+    pub sales_journal_id: Option<String>,
+    #[serde(default)]
+    pub receivable_account_id: Option<String>,
+    #[serde(default)]
+    pub revenue_account_id: Option<String>,
+    #[serde(default)]
+    pub vat_account_id: Option<String>,
+    #[serde(default)]
+    pub iban: String,
+    #[serde(default)]
+    pub bic: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct InvoicingSettingsInputError {
+    pub payment_days: Option<String>,
+    pub quote_validity_days: Option<String>,
+    pub language: Option<String>,
+    pub sales_journal_id: Option<String>,
+    pub receivable_account_id: Option<String>,
+    pub revenue_account_id: Option<String>,
+    pub vat_account_id: Option<String>,
+    pub iban: Option<String>,
+    pub bic: Option<String>,
+}
+
+impl std::fmt::Display for InvoicingSettingsInputError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "InvoicingSettingsInputError: {}", json!(self))
+    }
+}
+
+impl From<InvoicingSettingsInputError> for AppError {
+    fn from(value: InvoicingSettingsInputError) -> Self {
+        AppError::new(
+            Level::DEBUG,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            AppErrorVisibility::UserFacing,
+            json!({"message": "Kérjük ellenőrizze a hibás mezőket!", "fields": value}),
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct InvoicingSettingsInput {
+    pub payment_days: i32,
+    pub quote_validity_days: i32,
+    pub language: String,
+    pub sales_journal_id: Option<Uuid>,
+    pub receivable_account_id: Option<Uuid>,
+    pub revenue_account_id: Option<Uuid>,
+    pub vat_account_id: Option<Uuid>,
+    pub iban: Option<String>,
+    pub bic: Option<String>,
+}
+
+fn days(text: &str, min: i32, message: &'static str) -> Result<i32, String> {
+    match text.trim().parse::<i32>() {
+        Ok(days) if (min..=365).contains(&days) => Ok(days),
+        _ => Err(message.to_string()),
+    }
+}
+
+fn optional_id(text: &Option<String>) -> Result<Option<Uuid>, String> {
+    match text.as_deref().map(str::trim) {
+        None | Some("") => Ok(None),
+        Some(id) => id.parse().map(Some).map_err(|_| UUID_INVALID.to_string()),
+    }
+}
+
+/// An IBAN without spaces, capitalised, with valid check digits (ISO 13616).
+pub fn normalize_iban(text: &str) -> Result<Option<String>, &'static str> {
+    let iban: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_uppercase();
+    if iban.is_empty() {
+        return Ok(None);
+    }
+    let shape = iban.len() >= 15
+        && iban.len() <= 34
+        && iban[..2].bytes().all(|b| b.is_ascii_uppercase())
+        && iban[2..4].bytes().all(|b| b.is_ascii_digit())
+        && iban.bytes().all(|b| b.is_ascii_alphanumeric());
+    if !shape {
+        return Err(IBAN_INVALID);
+    }
+    let rearranged = format!("{}{}", &iban[4..], &iban[..4]);
+    let mut rest: u32 = 0;
+    for c in rearranged.chars() {
+        let value = c.to_digit(36).ok_or(IBAN_INVALID)?;
+        for digit in value.to_string().chars() {
+            rest = (rest * 10 + digit.to_digit(10).ok_or(IBAN_INVALID)?) % 97;
+        }
+    }
+    if rest == 1 {
+        Ok(Some(iban))
+    } else {
+        Err(IBAN_INVALID)
+    }
+}
+
+pub fn normalize_bic(text: &str) -> Result<Option<String>, &'static str> {
+    let bic = text.trim().to_uppercase();
+    if bic.is_empty() {
+        return Ok(None);
+    }
+    let ok = (bic.len() == 8 || bic.len() == 11)
+        && bic[..6].bytes().all(|b| b.is_ascii_uppercase())
+        && bic.bytes().all(|b| b.is_ascii_alphanumeric());
+    if ok { Ok(Some(bic)) } else { Err(BIC_INVALID) }
+}
+
+impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
+    type Error = InvoicingSettingsInputError;
+
+    fn try_from(value: InvoicingSettingsInputHelper) -> Result<Self, Self::Error> {
+        let mut error = InvoicingSettingsInputError::default();
+        let payment_days = days(&value.payment_days, 0, DAYS_INVALID)
+            .map_err(|e| error.payment_days = Some(e))
+            .ok();
+        let quote_validity_days = days(&value.quote_validity_days, 1, VALIDITY_INVALID)
+            .map_err(|e| error.quote_validity_days = Some(e))
+            .ok();
+        let language = match parse_language(&value.language) {
+            Ok(Some(language)) => Some(language),
+            Ok(None) => {
+                error.language = Some(crate::tenant::sales::lines::REQUIRED.to_string());
+                None
+            }
+            Err(e) => {
+                error.language = Some(e.to_string());
+                None
+            }
+        };
+        let id = |text: &Option<String>, slot: &mut Option<String>| {
+            optional_id(text)
+                .map_err(|e| *slot = Some(e))
+                .ok()
+                .flatten()
+        };
+        let sales_journal_id = id(&value.sales_journal_id, &mut error.sales_journal_id);
+        let receivable_account_id = id(
+            &value.receivable_account_id,
+            &mut error.receivable_account_id,
+        );
+        let revenue_account_id = id(&value.revenue_account_id, &mut error.revenue_account_id);
+        let vat_account_id = id(&value.vat_account_id, &mut error.vat_account_id);
+        let iban = normalize_iban(&value.iban)
+            .map_err(|e| error.iban = Some(e.to_string()))
+            .ok()
+            .flatten();
+        let bic = normalize_bic(&value.bic)
+            .map_err(|e| error.bic = Some(e.to_string()))
+            .ok()
+            .flatten();
+        if error != InvoicingSettingsInputError::default() {
+            return Err(error);
+        }
+        Ok(InvoicingSettingsInput {
+            payment_days: payment_days.unwrap_or_default(),
+            quote_validity_days: quote_validity_days.unwrap_or_default(),
+            language: language.unwrap_or_default(),
+            sales_journal_id,
+            receivable_account_id,
+            revenue_account_id,
+            vat_account_id,
+            iban,
+            bic,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn test_iban() {
+        assert_eq!(
+            normalize_iban("be71 0961 2345 6769"),
+            Ok(Some("BE71096123456769".to_string()))
+        );
+        assert_eq!(normalize_iban("BE72096123456769"), Err(IBAN_INVALID));
+        assert_eq!(normalize_iban(""), Ok(None));
+    }
+
+    #[test]
+    fn test_bic() {
+        assert_eq!(normalize_bic("gebabebb"), Ok(Some("GEBABEBB".to_string())));
+        assert_eq!(normalize_bic("GEB"), Err(BIC_INVALID));
+    }
+
+    #[test]
+    fn test_input() {
+        let input = InvoicingSettingsInput::try_from(InvoicingSettingsInputHelper {
+            payment_days: "30".into(),
+            quote_validity_days: "14".into(),
+            language: "fr".into(),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(input.payment_days, 30);
+        assert_eq!(input.language, "fr");
+        let error = InvoicingSettingsInput::try_from(InvoicingSettingsInputHelper {
+            payment_days: "400".into(),
+            quote_validity_days: "0".into(),
+            language: "de".into(),
+            ..Default::default()
+        })
+        .unwrap_err();
+        assert!(error.payment_days.is_some() && error.quote_validity_days.is_some());
+        assert!(error.language.is_some());
+    }
+}

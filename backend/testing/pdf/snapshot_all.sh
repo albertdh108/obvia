@@ -14,6 +14,8 @@ snapshots=(
   services
   tasks
   worksheets
+  quotes
+  invoices
 )
 
 for snapshot in "${snapshots[@]}"; do

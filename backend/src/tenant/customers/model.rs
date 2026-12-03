@@ -35,6 +35,12 @@ pub struct Customer {
     #[builder(default)]
     #[sqlx(default)]
     pub vat_number: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub language: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub payment_days: Option<i32>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -55,6 +61,12 @@ pub struct CustomerResolved {
     #[builder(default)]
     #[sqlx(default)]
     pub vat_number: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub language: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub payment_days: Option<i32>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -80,6 +92,8 @@ impl CustomerResolved {
             email: self.email,
             phone_number: self.phone_number,
             vat_number: self.vat_number,
+            language: self.language,
+            payment_days: self.payment_days,
             status: self.status,
             customer_type: self.customer_type,
             created_by_id: self.created_by_id,
@@ -102,6 +116,10 @@ pub struct CustomerFull {
     pub phone_number: Option<String>,
     #[builder(default)]
     pub vat_number: Option<String>,
+    #[builder(default)]
+    pub language: Option<String>,
+    #[builder(default)]
+    pub payment_days: Option<i32>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
