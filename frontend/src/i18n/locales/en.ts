@@ -847,6 +847,7 @@ export const en: Translation = {
         credited: "A draft credit note has been created.",
         credited_invoice: "Credited invoice",
         quote: "Quote",
+        credit_note_finalized: "The credit note is final.",
     },
     invoicing_settings: {
         title: "Invoicing",

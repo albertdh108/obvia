@@ -159,7 +159,9 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                 title:
                     kind === "quote"
                         ? t("quotes.issued")
-                        : t("invoices.finalized"),
+                        : "kind" in data && data.kind === "credit_note"
+                          ? t("invoices.credit_note_finalized")
+                          : t("invoices.finalized"),
             });
         }
         // Errors (409 changed, 422 not possible) are shown by the thunk;

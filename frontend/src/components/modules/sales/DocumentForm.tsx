@@ -516,7 +516,9 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                     title:
                         kind === "quote"
                             ? t("quotes.issued")
-                            : t("invoices.finalized"),
+                            : isCreditNote
+                              ? t("invoices.credit_note_finalized")
+                              : t("invoices.finalized"),
                 });
                 navigate(`${route}/reszletek/${saved.id}`);
             },
@@ -1034,7 +1036,6 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                                     {preview.vat.map((vat) => (
                                         <TableRow key={vat.tax_id}>
                                             <TableCell className="text-muted-foreground">
-                                                {t("sales.total_vat")}{" "}
                                                 {taxById.get(vat.tax_id)
                                                     ? taxTitle(
                                                           taxById.get(

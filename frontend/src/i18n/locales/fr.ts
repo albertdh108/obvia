@@ -851,6 +851,7 @@ export const fr: Translation = {
         credited: "Un brouillon de note de crédit a été créé.",
         credited_invoice: "Facture créditée",
         quote: "Offre",
+        credit_note_finalized: "La note de crédit est définitive.",
     },
     invoicing_settings: {
         title: "Facturation",

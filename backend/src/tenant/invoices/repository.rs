@@ -75,6 +75,8 @@ pub enum FinalizeOutcome {
     /// The date is before the date of the last final document of the
     /// year's series: the series must also be chronological.
     DateBeforeLastFinal,
+    /// The company's name, address or VAT number is missing.
+    SellerIncomplete,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -510,6 +512,15 @@ impl InvoicesRepository for PgPool {
         }
         let display = format!("{year}/{number:05}");
         let seller = seller_copy(&mut tx, &settings).await?;
+        let filled = |key: &str| {
+            seller
+                .get(key)
+                .and_then(|v| v.as_str())
+                .is_some_and(|v| !v.trim().is_empty())
+        };
+        if !(filled("name") && filled("address") && filled("vat_number")) {
+            return Ok(FinalizeOutcome::SellerIncomplete);
+        }
         let customer_json = customer_copy(&mut tx, &customer, &head.language).await?;
         let description: String = format!("{display} {}", customer.name)
             .chars()

@@ -848,6 +848,7 @@ export const nl: Translation = {
         credited: "Er is een conceptcreditnota gemaakt.",
         credited_invoice: "Gecrediteerde factuur",
         quote: "Offerte",
+        credit_note_finalized: "De creditnota is definitief.",
     },
     invoicing_settings: {
         title: "Facturatie",

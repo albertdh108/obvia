@@ -851,6 +851,7 @@ export const hu = {
         credited: "A jóváírás piszkozata elkészült.",
         credited_invoice: "Jóváírt számla",
         quote: "Árajánlat",
+        credit_note_finalized: "A jóváírás végleges.",
     },
     invoicing_settings: {
         title: "Számlázás",

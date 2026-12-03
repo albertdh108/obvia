@@ -293,7 +293,7 @@ mod tests {
     };
     use crate::tenant::invoices::service::{
         CREDIT_EXCEEDS_INVOICE, DATE_BEFORE_LAST_FINAL, INVOICE_CHANGED, ONLY_FINAL_CREDITABLE,
-        SETTINGS_INCOMPLETE,
+        SELLER_INCOMPLETE, SETTINGS_INCOMPLETE,
     };
     use crate::tenant::invoicing_settings::model::tests::test_settings;
     use crate::tenant::invoicing_settings::repository::MockInvoicingSettingsRepository;
@@ -543,6 +543,10 @@ mod tests {
         let (status, body) = finalize(FinalizeOutcome::DateBeforeLastFinal).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(body["error"]["message"], json!(DATE_BEFORE_LAST_FINAL));
+
+        let (status, body) = finalize(FinalizeOutcome::SellerIncomplete).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error"]["message"], json!(SELLER_INCOMPLETE));
     }
 
     #[tokio::test]
