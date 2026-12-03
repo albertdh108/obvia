@@ -48,7 +48,8 @@ export const finalize = createApiThunk(
 );
 export const credit = createApiThunk(
     "purchases/credit",
-    (args: { id: string }, token, signal) => api.credit(args.id, token, signal),
+    (args: { id: string; supplier_number: string }, token, signal) =>
+        api.credit(args.id, args.supplier_number, token, signal),
 );
 export const getAttachment = createApiThunk(
     "purchases/getAttachment",

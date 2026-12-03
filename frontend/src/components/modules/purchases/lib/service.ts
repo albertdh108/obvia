@@ -99,13 +99,20 @@ export function finalize(
     });
 }
 
-export function credit(id: string, token: string | null, signal?: AbortSignal) {
+/** A draft credit note; `supplier_number` is the number of the supplier's credit note. */
+export function credit(
+    id: string,
+    supplier_number: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
     return apiRequest(`${BASE}/credit`, {
         method: "POST",
         token,
         signal,
         guard: isSavedPurchaseResponse,
-        body: { id },
+        formErrorGuard: isPurchaseInvoiceError,
+        body: { id, supplier_number },
     });
 }
 

@@ -921,6 +921,10 @@ export const hu = {
         filter_supplier: "Beszállító",
         filter_status: "Állapot",
         all: "Mind",
+        credit_title: "Jóváírás létrehozása",
+        credit_text: "Add meg a szállító jóváírásának számát.",
+        credit_supplier_number: "A szállító jóváírásának száma",
+        credit_create: "Létrehozás",
     },
 };
 

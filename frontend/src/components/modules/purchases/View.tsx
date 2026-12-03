@@ -20,7 +20,7 @@ import React, { useCallback, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText, Trash, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui";
+import { Button, FieldErrorV2, Input } from "@/components/ui";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -223,6 +223,9 @@ export default function View() {
     const id = useParams()["id"];
     const [data, setData] = React.useState<PurchaseInvoice | null>(null);
     const [confirm, setConfirm] = React.useState(false);
+    const [creditOpen, setCreditOpen] = React.useState(false);
+    const [creditNumber, setCreditNumber] = React.useState("");
+    const [creditError, setCreditError] = React.useState<string | null>(null);
 
     const load = useCallback(async () => {
         if (typeof id !== "string") return;
@@ -257,9 +260,14 @@ export default function View() {
     };
 
     const handleCredit = async () => {
-        const result = await dispatch(credit({ id: data.id })).unwrap();
+        const result = await dispatch(
+            credit({ id: data.id, supplier_number: creditNumber }),
+        ).unwrap();
         handleApiResult(result, {
+            onFieldErrors: (fields) =>
+                setCreditError(fields.supplier_number ?? null),
             onSuccess: ({ data: created }) => {
+                setCreditOpen(false);
                 toast.add({ type: "success", title: t("purchases.credited") });
                 navigate(`${PURCHASE_ROUTE}/modositas/${created.id}`);
             },
@@ -332,6 +340,40 @@ export default function View() {
 
     return (
         <>
+            <AlertDialog open={creditOpen}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {t("purchases.credit_title")}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {t("purchases.credit_text")}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <Input
+                        aria-label={t("purchases.credit_supplier_number")}
+                        placeholder={t("purchases.credit_supplier_number")}
+                        value={creditNumber}
+                        onChange={(e) => {
+                            setCreditNumber(e.target.value);
+                            setCreditError(null);
+                        }}
+                        aria-invalid={creditError !== null}
+                    />
+                    <FieldErrorV2 error={creditError} />
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setCreditOpen(false)}>
+                            {t("common.cancel")}
+                        </AlertDialogCancel>
+                        <Button
+                            onClick={() => void handleCredit()}
+                            disabled={creditNumber.trim() === ""}
+                        >
+                            {t("purchases.credit_create")}
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <AlertDialog open={confirm}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
@@ -556,7 +598,10 @@ export default function View() {
                             </>
                         ) : null}
                         {data.status === "final" && data.kind === "invoice" ? (
-                            <Button variant="outline" onClick={handleCredit}>
+                            <Button
+                                variant="outline"
+                                onClick={() => setCreditOpen(true)}
+                            >
                                 {t("invoices.credit")}
                             </Button>
                         ) : null}

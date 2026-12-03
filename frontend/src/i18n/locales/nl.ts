@@ -919,5 +919,9 @@ export const nl: Translation = {
         filter_supplier: "Leverancier",
         filter_status: "Status",
         all: "Alle",
+        credit_title: "Creditnota maken",
+        credit_text: "Geef het nummer van de creditnota van de leverancier in.",
+        credit_supplier_number: "Nummer creditnota leverancier",
+        credit_create: "Aanmaken",
     },
 };

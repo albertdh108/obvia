@@ -922,5 +922,9 @@ export const fr: Translation = {
         filter_supplier: "Fournisseur",
         filter_status: "Statut",
         all: "Toutes",
+        credit_title: "Créer une note de crédit",
+        credit_text: "Indiquez le numéro de la note de crédit du fournisseur.",
+        credit_supplier_number: "Numéro de la note de crédit du fournisseur",
+        credit_create: "Créer",
     },
 };

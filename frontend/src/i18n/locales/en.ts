@@ -917,5 +917,9 @@ export const en: Translation = {
         filter_supplier: "Supplier",
         filter_status: "Status",
         all: "All",
+        credit_title: "Create credit note",
+        credit_text: "Enter the number of the supplier's credit note.",
+        credit_supplier_number: "Supplier's credit note number",
+        credit_create: "Create",
     },
 };

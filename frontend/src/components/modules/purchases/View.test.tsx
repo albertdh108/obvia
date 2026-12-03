@@ -178,12 +178,21 @@ describe("purchase invoice view", () => {
         fireEvent.click(
             screen.getByRole("button", { name: "Jóváírás készítése" }),
         );
+        // The supplier's credit note number is asked first.
+        fireEvent.change(
+            screen.getByLabelText("A szállító jóváírásának száma"),
+            { target: { value: "CN-17" } },
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Létrehozás" }));
         await waitFor(() =>
             expect(mocks.navigate).toHaveBeenCalledWith(
                 "/bejovo-szamla/modositas/cn-1",
             ),
         );
-        expect(calls("credit")[0].payload).toEqual({ id: "p-1" });
+        expect(calls("credit")[0].payload).toEqual({
+            id: "p-1",
+            supplier_number: "CN-17",
+        });
     });
 
     it("shows what is owed under reverse charge", async () => {
