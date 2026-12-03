@@ -64,6 +64,12 @@ import { useTranslation } from "react-i18next";
 import { countryName } from "@/i18n/names";
 import { preferredCountry, rememberCountry } from "@/lib/defaults";
 import { HUNGARY } from "@/components/modules/address/lib/utils";
+import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
+import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
+import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
+
+/** Option value for "use the VAT account from the invoicing settings". */
+const DEFAULT_OPTION = "default";
 
 interface EditProps {
     showCard?: boolean;
@@ -104,6 +110,7 @@ export default function Edit({
         reporting_code: "",
         is_default: false,
         status: "active",
+        account_id: "",
     });
 
     // Outside Hungary the European categories decide whether a rate applies;
@@ -146,6 +153,9 @@ export default function Edit({
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const [errors, setErrors] = React.useState<TaxError | null>(null);
+    const accountOptions = useSelectOptions(
+        useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
+    );
     const params = useParams();
     const id = createOnly ? null : (params["id"] ?? null);
 
@@ -176,6 +186,7 @@ export default function Edit({
                     is_rate_applicable: evalIsRateApplicable(
                         form.is_rate_applicable,
                     ),
+                    account_id: form.account_id || null,
                 },
             }),
         ).unwrap();
@@ -217,6 +228,7 @@ export default function Edit({
                     is_rate_applicable: evalIsRateApplicable(
                         form.is_rate_applicable,
                     ),
+                    account_id: form.account_id || null,
                 },
             }),
         ).unwrap();
@@ -261,6 +273,7 @@ export default function Edit({
                                     reporting_code: data.reporting_code ?? "",
                                     is_default: data.is_default,
                                     status: data.status,
+                                    account_id: data.account_id ?? "",
                                 });
                             }
                         },
@@ -656,6 +669,35 @@ export default function Edit({
                                     aria-invalid={isInvalidField("legal_text")}
                                 />
                                 <FieldErrorV2 error={errors?.legal_text} />
+                            </Field>
+                            <Field data-invalid={isInvalidField("account_id")}>
+                                <FieldLabel htmlFor="account_id">
+                                    {t("taxes.vat_account")}
+                                </FieldLabel>
+                                <OptionCombobox
+                                    id="account_id"
+                                    options={[
+                                        {
+                                            value: DEFAULT_OPTION,
+                                            title: t(
+                                                "products.default_account",
+                                            ),
+                                        },
+                                        ...accountOptions,
+                                    ]}
+                                    value={form.account_id || DEFAULT_OPTION}
+                                    onChange={(value) => {
+                                        resetError("account_id");
+                                        setFormField(
+                                            "account_id",
+                                            value === DEFAULT_OPTION
+                                                ? ""
+                                                : value,
+                                        );
+                                    }}
+                                    invalid={isInvalidField("account_id")}
+                                />
+                                <FieldErrorV2 error={errors?.account_id} />
                             </Field>
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">

@@ -36,6 +36,7 @@ export const taxUserInputSchema = z.looseObject({
     reporting_code: nullableString,
     is_default: z.boolean(),
     status: z.string(),
+    account_id: nullableString.optional(),
 });
 
 export const taxFormSchema = z
@@ -46,6 +47,7 @@ export const taxFormSchema = z
         is_rate_applicable: z.string(),
         legal_text: z.string(),
         reporting_code: z.string(),
+        account_id: z.string(),
     });
 
 export const taxErrorSchema = z.looseObject({
@@ -59,6 +61,7 @@ export const taxErrorSchema = z.looseObject({
     reporting_code: nullableString,
     is_default: nullableString,
     status: nullableString,
+    account_id: nullableString.optional(),
 });
 
 export const taxSchema = z.looseObject({
@@ -72,6 +75,7 @@ export const taxSchema = z.looseObject({
     reporting_code: nullableString,
     is_default: z.boolean(),
     status: z.string(),
+    account_id: nullableString.optional(),
     created_by_id: z.string(),
     created_at: z.string(),
     updated_at: z.string(),

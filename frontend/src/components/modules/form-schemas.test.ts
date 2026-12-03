@@ -71,6 +71,7 @@ describe("derived form schemas", () => {
             reporting_code: "",
             is_default: false,
             status: "active",
+            account_id: "",
         };
         expect(taxFormSchema.safeParse(form).success).toBe(true);
         expect(

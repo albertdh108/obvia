@@ -42,6 +42,7 @@ import type {
 } from "@/components/modules/customers/lib/interface.ts";
 import {
     Field,
+    FieldDescription,
     FieldGroup,
     FieldLabel,
     FieldLegend,
@@ -57,6 +58,10 @@ import {
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { toast } from "@/components/ui/toast-lib";
 import { useTranslation } from "react-i18next";
+import { LANGUAGES } from "@/components/modules/sales/lib/schemas";
+
+/** Select value for "no language of its own: use the company language". */
+const NO_LANGUAGE = "default";
 
 interface EditProps {
     showCard?: boolean;
@@ -84,6 +89,8 @@ export default function Edit({
         phone_number: "",
         vat_number: "",
         status: "active",
+        language: null,
+        payment_days: null,
         billing_address: defaultAddress(),
         mailing_address: undefined,
     });
@@ -188,6 +195,8 @@ export default function Edit({
                                     phone_number,
                                     vat_number,
                                     status,
+                                    language,
+                                    payment_days,
                                     billing_address,
                                     mailing_address,
                                 } = data;
@@ -200,6 +209,8 @@ export default function Edit({
                                     phone_number: phone_number ?? "",
                                     vat_number: vat_number ?? "",
                                     status,
+                                    language: language ?? null,
+                                    payment_days: payment_days ?? null,
                                     billing_address:
                                         normalizeAddress(billing_address) ??
                                         defaultAddress(),
@@ -456,6 +467,72 @@ export default function Edit({
                                     </SelectContent>
                                 </Select>
                                 <FieldErrorV2 error={errors?.status} />
+                            </Field>
+                            <Field data-invalid={isInvalidField("language")}>
+                                <FieldLabel htmlFor="language">
+                                    {t("customers.language")}
+                                </FieldLabel>
+                                <Select
+                                    value={form.language ?? NO_LANGUAGE}
+                                    onValueChange={(val) => {
+                                        clearError("language");
+                                        setFormField(
+                                            "language",
+                                            val === NO_LANGUAGE ? null : val,
+                                        );
+                                    }}
+                                >
+                                    <SelectTrigger
+                                        id="language"
+                                        className={"w-full"}
+                                        aria-invalid={isInvalidField(
+                                            "language",
+                                        )}
+                                    >
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value={NO_LANGUAGE}>
+                                            {t("customers.no_language")}
+                                        </SelectItem>
+                                        {LANGUAGES.map((code) => (
+                                            <SelectItem key={code} value={code}>
+                                                {t(`sales.languages.${code}`)}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FieldErrorV2 error={errors?.language} />
+                            </Field>
+                            <Field
+                                data-invalid={isInvalidField("payment_days")}
+                            >
+                                <FieldLabel htmlFor="payment_days">
+                                    {t("customers.payment_days")}
+                                </FieldLabel>
+                                <Input
+                                    id="payment_days"
+                                    type="number"
+                                    min={0}
+                                    max={365}
+                                    value={form.payment_days ?? ""}
+                                    onChange={(e) => {
+                                        clearError("payment_days");
+                                        setFormField(
+                                            "payment_days",
+                                            e.target.value === ""
+                                                ? null
+                                                : Number(e.target.value),
+                                        );
+                                    }}
+                                    aria-invalid={isInvalidField(
+                                        "payment_days",
+                                    )}
+                                />
+                                <FieldDescription>
+                                    {t("customers.payment_days_hint")}
+                                </FieldDescription>
+                                <FieldErrorV2 error={errors?.payment_days} />
                             </Field>
                         </FieldGroup>
                     </FieldSet>

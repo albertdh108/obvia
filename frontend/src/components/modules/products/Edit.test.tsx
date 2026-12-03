@@ -39,6 +39,13 @@ vi.mock("react-router", () => ({
     useNavigate: () => mocks.navigate,
     useParams: () => ({ id: mocks.id }),
 }));
+// The sales fields load their own pick lists; these tests do not cover them.
+vi.mock("@/components/modules/accounting_shared/use_select_options", () => ({
+    useSelectOptions: () => [],
+}));
+vi.mock("@/components/modules/sales/use_document_options", () => ({
+    useTaxOptions: () => [],
+}));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
 vi.mock("@/components/modules/products/lib/slice.ts", () => ({
     create: (payload: unknown) => ({ kind: "create", payload }),
