@@ -53,7 +53,14 @@ import { formatAmount } from "@/lib/amount";
 import { formatDateLocal } from "@/lib/utils.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { formatDate } from "@/components/modules/accounting_shared/format";
-import { calculate, centsNumber, formatPrice, parseDecimal } from "./lib/calc";
+import {
+    calculate,
+    centsNumber,
+    formatPrice,
+    inclVatCents,
+    parseDecimal,
+} from "./lib/calc";
+import type { DocumentLine } from "./lib/schemas";
 import type { Invoice, Quote } from "./lib/schemas";
 import type { DocumentKind } from "./lib/service";
 import {
@@ -287,14 +294,35 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
         formatDateLocal(data.created_at, claims?.tz),
     ]);
 
-    const priceText = (unitPrice: string, rate: string | null | undefined) => {
-        const price = parseDecimal(unitPrice, 4) ?? 0n;
-        const rateValue = rate ? (parseDecimal(rate, 2) ?? 0n) : 0n;
-        const shown = isPrivate
-            ? (price * (10000n + rateValue) + 5000n) / 10000n
-            : price;
-        return formatPrice(shown, currentLocale());
+    // Private customers see prices incl. VAT as the server rounds them
+    // (cents): its unit_price_incl and net_incl, else the same calculation.
+    const priceText = (line: DocumentLine) => {
+        const price = parseDecimal(line.unit_price, 4) ?? 0n;
+        if (!isPrivate) return formatPrice(price, currentLocale());
+        const fromServer = line.unit_price_incl
+            ? parseDecimal(line.unit_price_incl, 4)
+            : null;
+        return formatPrice(
+            fromServer ?? inclVatCents(price, line.vat_rate ?? null),
+            currentLocale(),
+        );
     };
+    const discountText = (line: DocumentLine) => {
+        if (line.discount_type === "percent")
+            return `${Number(line.discount_value).toLocaleString(currentLocale())} %`;
+        if (line.discount_type !== "amount") return "";
+        const amount = parseDecimal(line.discount_value, 4) ?? 0n;
+        return formatPrice(
+            isPrivate ? inclVatCents(amount, line.vat_rate ?? null) : amount,
+            currentLocale(),
+        );
+    };
+    const amountText = (line: DocumentLine, index: number) =>
+        !isPrivate
+            ? formatAmount(line.net)
+            : line.net_incl
+              ? formatAmount(line.net_incl)
+              : formatAmount(centsNumber(preview.lines[index]?.incl ?? null));
 
     const finalizable = draft;
     const showSend = !draft;
@@ -397,23 +425,10 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                                         )}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {priceText(
-                                            line.unit_price,
-                                            line.vat_rate,
-                                        )}
+                                        {priceText(line)}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {line.discount_type === "percent"
-                                            ? `${Number(line.discount_value).toLocaleString(currentLocale())} %`
-                                            : line.discount_type === "amount"
-                                              ? formatAmount(
-                                                    Math.round(
-                                                        Number(
-                                                            line.discount_value,
-                                                        ) * 100,
-                                                    ),
-                                                )
-                                              : ""}
+                                        {discountText(line)}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {line.vat_rate
@@ -421,14 +436,7 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                                             : "–"}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        {isPrivate
-                                            ? formatAmount(
-                                                  centsNumber(
-                                                      preview.lines[index]
-                                                          ?.incl ?? null,
-                                                  ),
-                                              )
-                                            : formatAmount(line.net)}
+                                        {amountText(line, index)}
                                     </TableCell>
                                 </TableRow>
                             ))}

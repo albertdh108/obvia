@@ -814,6 +814,8 @@ export const nl: Translation = {
         journal_entry: "Boeking",
         structured_reference: "Gestructureerde mededeling",
         save_and_finalize: "Opslaan en definitief maken",
+        incl_vat: "incl. btw: {{value}}",
+        inactive_tax: "Dit btw-tarief is niet meer actief. Kies een ander.",
         no_lines: "Voeg minstens één regel toe.",
     },
     quotes: {

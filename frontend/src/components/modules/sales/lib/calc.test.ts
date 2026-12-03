@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import {
     calculate,
     type CalcLine,
+    inclVatCents,
     lineNet,
     parseDecimal,
     priceToApi,
@@ -157,5 +158,40 @@ describe("calculate", () => {
         const result = calculate([line({ quantity: "x" })], taxes);
         expect(result.valid).toBe(false);
         expect(result.lines[0].net).toBeNull();
+    });
+});
+
+describe("amounts incl. VAT", () => {
+    it("shows an amount discount incl. VAT, not a percentage", () => {
+        const result = calculate(
+            [
+                line({
+                    quantity: "2",
+                    unit_price: "100",
+                    discount_type: "amount",
+                    discount_value: "10",
+                }),
+                line({
+                    quantity: "2",
+                    unit_price: "100",
+                    discount_type: "percent",
+                    discount_value: "10",
+                }),
+            ],
+            taxes,
+        );
+        // 2 × 121 − 12.10 = 229.90 = (200 − 10) × 1.21
+        expect(result.lines[0]).toMatchObject({
+            unitPriceIncl: 1210000n,
+            discountIncl: 121000n,
+            incl: 22990n,
+        });
+        expect(result.lines[1].discountIncl).toBeNull();
+    });
+
+    it("rounds a price incl. VAT to cents like the server", () => {
+        // 9.9999 × 1.21 = 12.099879 → 12.10
+        expect(inclVatCents(99999n, "21")).toBe(121000n);
+        expect(inclVatCents(99999n, null)).toBe(100000n);
     });
 });

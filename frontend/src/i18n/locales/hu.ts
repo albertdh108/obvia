@@ -817,6 +817,8 @@ export const hu = {
         journal_entry: "Könyvelési tétel",
         structured_reference: "Strukturált közlemény",
         save_and_finalize: "Mentés és véglegesítés",
+        incl_vat: "bruttó: {{value}}",
+        inactive_tax: "Ez az áfakulcs már nem aktív. Válasszon másikat.",
         no_lines: "Adjon meg legalább egy tételt.",
     },
     quotes: {
