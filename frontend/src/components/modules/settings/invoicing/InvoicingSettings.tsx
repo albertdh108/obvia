@@ -1,0 +1,242 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import { Button, FieldErrorV2, Input } from "@/components/ui";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { toast } from "@/components/ui/toast-lib";
+import { handleApiResult } from "@/lib/api/handleApiResult";
+import type { SelectOptionList } from "@/lib/interface";
+import { useAppDispatch } from "@/store/hooks.ts";
+import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
+import { OptionSelect } from "@/components/modules/accounting_shared/OptionSelect";
+import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
+import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
+import { select_list as selectJournals } from "@/components/modules/journals/lib/slice";
+import {
+    getSettings,
+    updateSettings,
+} from "@/components/modules/sales/lib/slice";
+import {
+    type InvoicingSettings as Settings,
+    type InvoicingSettingsError,
+    LANGUAGES,
+} from "@/components/modules/sales/lib/schemas";
+
+interface FormState {
+    payment_days: string;
+    quote_validity_days: string;
+    language: string;
+    sales_journal_id: string;
+    receivable_account_id: string;
+    revenue_account_id: string;
+    vat_account_id: string;
+}
+
+const EMPTY: FormState = {
+    payment_days: "30",
+    quote_validity_days: "30",
+    language: "nl",
+    sales_journal_id: "",
+    receivable_account_id: "",
+    revenue_account_id: "",
+    vat_account_id: "",
+};
+
+function toForm(settings: Settings): FormState {
+    return {
+        payment_days: String(settings.payment_days),
+        quote_validity_days: String(settings.quote_validity_days),
+        language: settings.language,
+        sales_journal_id: settings.sales_journal_id ?? "",
+        receivable_account_id: settings.receivable_account_id ?? "",
+        revenue_account_id: settings.revenue_account_id ?? "",
+        vat_account_id: settings.vat_account_id ?? "",
+    };
+}
+
+type AccountField =
+    "receivable_account_id" | "revenue_account_id" | "vat_account_id";
+
+/** Company-wide defaults for quotes and invoices. */
+export default function InvoicingSettings() {
+    const { t } = useTranslation();
+    const dispatch = useAppDispatch();
+    const [form, setForm] = React.useState<FormState>(EMPTY);
+    const [errors, setErrors] = React.useState<InvoicingSettingsError | null>(
+        null,
+    );
+    const [busy, setBusy] = React.useState(false);
+
+    const journals = useSelectOptions(
+        useCallback(() => dispatch(selectJournals({})).unwrap(), [dispatch]),
+    );
+    const accounts = useSelectOptions(
+        useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
+    );
+
+    useEffect(() => {
+        let active = true;
+        dispatch(getSettings({}))
+            .unwrap()
+            .then((result) =>
+                handleApiResult(result, {
+                    onSuccess: ({ data }) => {
+                        if (active) setForm(toForm(data));
+                    },
+                }),
+            )
+            .catch(() => undefined);
+        return () => {
+            active = false;
+        };
+    }, [dispatch]);
+
+    const set = (field: keyof FormState, value: string) => {
+        setForm((previous) => ({ ...previous, [field]: value }));
+        setErrors((previous) =>
+            previous ? { ...previous, [field]: null } : previous,
+        );
+    };
+
+    const languageOptions: SelectOptionList = LANGUAGES.map((code) => ({
+        value: code,
+        title: t(`sales.languages.${code}`),
+    }));
+
+    const handleSubmit = async (e: React.SubmitEvent) => {
+        e.preventDefault();
+        setBusy(true);
+        const result = await dispatch(
+            updateSettings({
+                input: {
+                    payment_days: Number(form.payment_days),
+                    quote_validity_days: Number(form.quote_validity_days),
+                    language: form.language,
+                    sales_journal_id: form.sales_journal_id || null,
+                    receivable_account_id: form.receivable_account_id || null,
+                    revenue_account_id: form.revenue_account_id || null,
+                    vat_account_id: form.vat_account_id || null,
+                },
+            }),
+        ).unwrap();
+        setBusy(false);
+        handleApiResult(result, {
+            onSuccess: () => {
+                setErrors(null);
+                toast.add({ type: "success", title: t("common.saved") });
+            },
+            onFieldErrors: setErrors,
+        });
+    };
+
+    const accountField = (field: AccountField, label: string) => (
+        <Field data-invalid={!!errors?.[field]}>
+            <FieldLabel htmlFor={field}>{label}</FieldLabel>
+            <OptionCombobox
+                id={field}
+                options={accounts}
+                value={form[field]}
+                onChange={(value) => set(field, value)}
+                placeholder={t("invoicing_settings.choose_account")}
+                invalid={!!errors?.[field]}
+            />
+            <FieldErrorV2 error={errors?.[field]} />
+        </Field>
+    );
+
+    return (
+        <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
+            <FieldGroup className="grid gap-4">
+                <Field data-invalid={!!errors?.payment_days}>
+                    <FieldLabel htmlFor="payment_days">
+                        {t("invoicing_settings.payment_days")}
+                    </FieldLabel>
+                    <Input
+                        id="payment_days"
+                        type="number"
+                        min={0}
+                        value={form.payment_days}
+                        onChange={(e) => set("payment_days", e.target.value)}
+                        aria-invalid={!!errors?.payment_days}
+                    />
+                    <FieldErrorV2 error={errors?.payment_days} />
+                </Field>
+                <Field data-invalid={!!errors?.quote_validity_days}>
+                    <FieldLabel htmlFor="quote_validity_days">
+                        {t("invoicing_settings.quote_validity_days")}
+                    </FieldLabel>
+                    <Input
+                        id="quote_validity_days"
+                        type="number"
+                        min={0}
+                        value={form.quote_validity_days}
+                        onChange={(e) =>
+                            set("quote_validity_days", e.target.value)
+                        }
+                        aria-invalid={!!errors?.quote_validity_days}
+                    />
+                    <FieldErrorV2 error={errors?.quote_validity_days} />
+                </Field>
+                <Field data-invalid={!!errors?.language}>
+                    <FieldLabel htmlFor="invoicing_language">
+                        {t("invoicing_settings.language")}
+                    </FieldLabel>
+                    <OptionSelect
+                        id="invoicing_language"
+                        options={languageOptions}
+                        value={form.language}
+                        onChange={(value) => set("language", value)}
+                    />
+                    <FieldErrorV2 error={errors?.language} />
+                </Field>
+                <Field data-invalid={!!errors?.sales_journal_id}>
+                    <FieldLabel htmlFor="sales_journal_id">
+                        {t("invoicing_settings.sales_journal")}
+                    </FieldLabel>
+                    <OptionCombobox
+                        id="sales_journal_id"
+                        options={journals}
+                        value={form.sales_journal_id}
+                        onChange={(value) => set("sales_journal_id", value)}
+                        placeholder={t("invoicing_settings.choose_journal")}
+                        invalid={!!errors?.sales_journal_id}
+                    />
+                    <FieldErrorV2 error={errors?.sales_journal_id} />
+                </Field>
+                {accountField(
+                    "receivable_account_id",
+                    t("invoicing_settings.receivable_account"),
+                )}
+                {accountField(
+                    "revenue_account_id",
+                    t("invoicing_settings.revenue_account"),
+                )}
+                {accountField(
+                    "vat_account_id",
+                    t("invoicing_settings.vat_account"),
+                )}
+            </FieldGroup>
+            <Button type="submit" disabled={busy}>
+                {t("common.save")}
+            </Button>
+        </form>
+    );
+}
