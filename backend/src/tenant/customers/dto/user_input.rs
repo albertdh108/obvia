@@ -25,7 +25,15 @@ use crate::tenant::address::dto::user_input::{
     AddressUserInput, AddressUserInputError, AddressUserInputHelper,
 };
 use crate::tenant::customers::types::customer::*;
-use crate::tenant::invoicing_settings::dto::DAYS_INVALID;
+use crate::tenant::invoicing_settings::dto::{
+    DAYS_INVALID, UUID_INVALID, normalize_bic, normalize_iban,
+};
+use uuid::Uuid;
+
+/// A yes/no field that is neither "true" nor "false".
+pub const FLAG_INVALID: &str = "Hibás igen/nem érték";
+/// A contact must be a customer, a supplier or both.
+pub const ROLE_REQUIRED: &str = "A partner legyen vevő, szállító vagy mindkettő";
 use crate::tenant::sales::lines::parse_language;
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -46,6 +54,16 @@ pub struct CustomerUserInputHelper {
     pub language: String,
     #[serde(default)]
     pub payment_days: String,
+    #[serde(default)]
+    pub is_customer: String,
+    #[serde(default)]
+    pub is_supplier: String,
+    #[serde(default)]
+    pub iban: String,
+    #[serde(default)]
+    pub bic: String,
+    #[serde(default)]
+    pub expense_account_id: String,
     pub status: String,
     pub customer_type: String,
     pub billing_address: Option<AddressUserInputHelper>,
@@ -62,6 +80,11 @@ pub struct CustomerUserInputError {
     pub vat_number: Option<String>,
     pub language: Option<String>,
     pub payment_days: Option<String>,
+    pub is_customer: Option<String>,
+    pub is_supplier: Option<String>,
+    pub iban: Option<String>,
+    pub bic: Option<String>,
+    pub expense_account_id: Option<String>,
     pub status: Option<String>,
     pub customer_type: Option<String>,
     pub billing_address: AddressUserInputError,
@@ -78,6 +101,11 @@ impl CustomerUserInputError {
             && self.vat_number.is_none()
             && self.language.is_none()
             && self.payment_days.is_none()
+            && self.is_customer.is_none()
+            && self.is_supplier.is_none()
+            && self.iban.is_none()
+            && self.bic.is_none()
+            && self.expense_account_id.is_none()
             && self.status.is_none()
             && self.customer_type.is_none()
             && self.billing_address.is_empty()
@@ -130,6 +158,11 @@ pub struct CustomerUserInput {
     pub vat_number: ValueObjectOptional<VatNumber>,
     pub language: Option<String>,
     pub payment_days: Option<i32>,
+    pub is_customer: bool,
+    pub is_supplier: bool,
+    pub iban: Option<String>,
+    pub bic: Option<String>,
+    pub expense_account_id: Option<Uuid>,
     pub status: ValueObjectRequired<CustomerStatus>,
     pub customer_type: ValueObjectRequired<CustomerType>,
     pub billing_address: Option<AddressUserInput>,
@@ -192,6 +225,39 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
             },
         };
 
+        let mut flag = |text: &str, default: bool, field: &mut Option<String>| match text.trim() {
+            "" => default,
+            "true" => true,
+            "false" => false,
+            _ => {
+                *field = Some(FLAG_INVALID.to_string());
+                default
+            }
+        };
+        let is_customer = flag(&value.is_customer, true, &mut error.is_customer);
+        let is_supplier = flag(&value.is_supplier, false, &mut error.is_supplier);
+        if !is_customer && !is_supplier {
+            error.is_customer = Some(ROLE_REQUIRED.to_string());
+        }
+        let iban = normalize_iban(&value.iban)
+            .map_err(|e| error.iban = Some(e.to_string()))
+            .ok()
+            .flatten();
+        let bic = normalize_bic(&value.bic)
+            .map_err(|e| error.bic = Some(e.to_string()))
+            .ok()
+            .flatten();
+        let expense_account_id = match value.expense_account_id.trim() {
+            "" => None,
+            text => match text.parse::<Uuid>() {
+                Ok(id) => Some(id),
+                Err(_) => {
+                    error.expense_account_id = Some(UUID_INVALID.to_string());
+                    None
+                }
+            },
+        };
+
         let status = value
             .status
             .parse::<ValueObjectRequired<CustomerStatus>>()
@@ -249,6 +315,11 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
                 vat_number: vat_number?,
                 language,
                 payment_days,
+                is_customer,
+                is_supplier,
+                iban,
+                bic,
+                expense_account_id,
                 status: status?,
                 customer_type: customer_type?,
                 billing_address,
@@ -285,6 +356,11 @@ mod tests {
             vat_number: String::new(),
             language: String::new(),
             payment_days: String::new(),
+            is_customer: String::new(),
+            is_supplier: String::new(),
+            iban: String::new(),
+            bic: String::new(),
+            expense_account_id: String::new(),
             status: String::from("active"),
             customer_type: String::from("natural"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -299,6 +375,11 @@ mod tests {
             vat_number: "".parse().unwrap(),
             language: None,
             payment_days: None,
+            is_customer: true,
+            is_supplier: false,
+            iban: None,
+            bic: None,
+            expense_account_id: None,
             status: "active".parse().unwrap(),
             customer_type: "natural".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -320,6 +401,11 @@ mod tests {
             vat_number: String::new(),
             language: String::new(),
             payment_days: String::new(),
+            is_customer: String::new(),
+            is_supplier: String::new(),
+            iban: String::new(),
+            bic: String::new(),
+            expense_account_id: String::new(),
             status: String::from("active"),
             customer_type: String::from("legal"),
             billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
@@ -334,6 +420,11 @@ mod tests {
             vat_number: "".parse().unwrap(),
             language: None,
             payment_days: None,
+            is_customer: true,
+            is_supplier: false,
+            iban: None,
+            bic: None,
+            expense_account_id: None,
             status: "active".parse().unwrap(),
             customer_type: "legal".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
@@ -353,6 +444,11 @@ mod tests {
             vat_number: String::new(),
             language: String::new(),
             payment_days: String::new(),
+            is_customer: String::new(),
+            is_supplier: String::new(),
+            iban: String::new(),
+            bic: String::new(),
+            expense_account_id: String::new(),
             status: String::from("activee"),
             customer_type: String::from("natural"),
             billing_address: Some(
@@ -373,6 +469,11 @@ mod tests {
             vat_number: None,
             language: None,
             payment_days: None,
+            is_customer: None,
+            is_supplier: None,
+            iban: None,
+            bic: None,
+            expense_account_id: None,
             status: Some(CustomerStatus::VALIDATION_ERROR.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {
@@ -426,6 +527,11 @@ mod tests {
             vat_number: String::new(),
             language: String::new(),
             payment_days: String::new(),
+            is_customer: String::new(),
+            is_supplier: String::new(),
+            iban: String::new(),
+            bic: String::new(),
+            expense_account_id: String::new(),
             status: String::from(""),
             customer_type: String::from("legal"),
             billing_address: Some(
@@ -446,6 +552,11 @@ mod tests {
             vat_number: None,
             language: None,
             payment_days: None,
+            is_customer: None,
+            is_supplier: None,
+            iban: None,
+            bic: None,
+            expense_account_id: None,
             status: Some(ValueObjectError::REQUIRED.to_string()),
             customer_type: None,
             billing_address: AddressUserInputError {

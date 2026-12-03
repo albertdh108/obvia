@@ -136,6 +136,11 @@ impl CustomersRepository for PgPool {
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -174,6 +179,11 @@ impl CustomersRepository for PgPool {
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
                             customers.status as status,
                             customers.customer_type as customer_type,
                             customers.created_by_id as created_by_id,
@@ -254,7 +264,12 @@ impl CustomersRepository for PgPool {
                     mailing_address,
                     vat_number,
                     language,
-                    payment_days
+                    payment_days,
+                    is_customer,
+                    is_supplier,
+                    iban,
+                    bic,
+                    expense_account_id
                 ) VALUES (
                     $1,
                     $2,
@@ -267,7 +282,12 @@ impl CustomersRepository for PgPool {
                     $9,
                     $10,
                     $11,
-                    $12
+                    $12,
+                    $13,
+                    $14,
+                    $15,
+                    $16,
+                    $17
                 ) RETURNING *
             "#,
         )
@@ -283,6 +303,11 @@ impl CustomersRepository for PgPool {
         .bind(customer_user_input.vat_number.as_str())
         .bind(&customer_user_input.language)
         .bind(customer_user_input.payment_days)
+        .bind(customer_user_input.is_customer)
+        .bind(customer_user_input.is_supplier)
+        .bind(&customer_user_input.iban)
+        .bind(&customer_user_input.bic)
+        .bind(customer_user_input.expense_account_id)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -372,7 +397,12 @@ impl CustomersRepository for PgPool {
                 mailing_address = $8,
                 vat_number = $10,
                 language = $11,
-                payment_days = $12
+                payment_days = $12,
+                is_customer = $13,
+                is_supplier = $14,
+                iban = $15,
+                bic = $16,
+                expense_account_id = $17
             WHERE id = $9
                 AND deleted_at IS NULL
             RETURNING *
@@ -390,6 +420,11 @@ impl CustomersRepository for PgPool {
         .bind(customer_user_input.vat_number.as_str())
         .bind(&customer_user_input.language)
         .bind(customer_user_input.payment_days)
+        .bind(customer_user_input.is_customer)
+        .bind(customer_user_input.is_supplier)
+        .bind(&customer_user_input.iban)
+        .bind(&customer_user_input.bic)
+        .bind(customer_user_input.expense_account_id)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -439,6 +474,11 @@ where
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,
@@ -526,6 +566,11 @@ where
                             customers.vat_number as vat_number,
                             customers.language as language,
                             customers.payment_days as payment_days,
+                            customers.is_customer as is_customer,
+                            customers.is_supplier as is_supplier,
+                            customers.iban as iban,
+                            customers.bic as bic,
+                            customers.expense_account_id as expense_account_id,
             customers.status as status,
             customers.customer_type as customer_type,
             customers.created_by_id as created_by_id,

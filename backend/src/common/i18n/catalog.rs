@@ -390,6 +390,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le nom ne peut pas dépasser 255 caractères",
     },
     Entry {
+        hu: "A partner legyen vevő, szállító vagy mindkettő",
+        en: "A contact must be a customer, a supplier or both",
+        nl: "Een contact moet klant, leverancier of beide zijn",
+        fr: "Un contact doit être client, fournisseur ou les deux",
+    },
+    Entry {
         hu: "A postafiók nem lehet hosszabb 100 karakternél",
         en: "The PO box may not be longer than 100 characters",
         nl: "De postbus mag niet langer zijn dan 100 tekens",
@@ -1348,6 +1354,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Invalid house number",
         nl: "Ongeldig huisnummer",
         fr: "Numéro invalide",
+    },
+    Entry {
+        hu: "Hibás igen/nem érték",
+        en: "Invalid yes/no value",
+        nl: "Ongeldige ja/nee-waarde",
+        fr: "Valeur oui/non invalide",
     },
     Entry {
         hu: "Hibás irányítószám formátum",

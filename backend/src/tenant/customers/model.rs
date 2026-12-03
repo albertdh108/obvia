@@ -41,6 +41,21 @@ pub struct Customer {
     #[builder(default)]
     #[sqlx(default)]
     pub payment_days: Option<i32>,
+    #[builder(default = "true")]
+    #[sqlx(default)]
+    pub is_customer: bool,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub is_supplier: bool,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub iban: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub bic: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub expense_account_id: Option<Uuid>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -67,6 +82,21 @@ pub struct CustomerResolved {
     #[builder(default)]
     #[sqlx(default)]
     pub payment_days: Option<i32>,
+    #[builder(default = "true")]
+    #[sqlx(default)]
+    pub is_customer: bool,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub is_supplier: bool,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub iban: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub bic: Option<String>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub expense_account_id: Option<Uuid>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -94,6 +124,11 @@ impl CustomerResolved {
             vat_number: self.vat_number,
             language: self.language,
             payment_days: self.payment_days,
+            is_customer: self.is_customer,
+            is_supplier: self.is_supplier,
+            iban: self.iban,
+            bic: self.bic,
+            expense_account_id: self.expense_account_id,
             status: self.status,
             customer_type: self.customer_type,
             created_by_id: self.created_by_id,
@@ -120,6 +155,16 @@ pub struct CustomerFull {
     pub language: Option<String>,
     #[builder(default)]
     pub payment_days: Option<i32>,
+    #[builder(default = "true")]
+    pub is_customer: bool,
+    #[builder(default)]
+    pub is_supplier: bool,
+    #[builder(default)]
+    pub iban: Option<String>,
+    #[builder(default)]
+    pub bic: Option<String>,
+    #[builder(default)]
+    pub expense_account_id: Option<Uuid>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
