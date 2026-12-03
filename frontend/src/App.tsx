@@ -139,6 +139,12 @@ const JournalEntriesList = lazy(
 const JournalEntriesView = lazy(
     () => import("@/components/modules/journal_entries/View"),
 );
+const QuotesEdit = lazy(() => import("@/components/modules/quotes/Edit"));
+const QuotesList = lazy(() => import("@/components/modules/quotes/List"));
+const QuotesView = lazy(() => import("@/components/modules/quotes/View"));
+const InvoicesEdit = lazy(() => import("@/components/modules/invoices/Edit"));
+const InvoicesList = lazy(() => import("@/components/modules/invoices/List"));
+const InvoicesView = lazy(() => import("@/components/modules/invoices/View"));
 const TrialBalance = lazy(
     () => import("@/components/modules/accounting_reports/TrialBalance"),
 );
@@ -210,6 +216,8 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         JournalEntriesList,
         JournalEntriesView,
     ),
+    ...crudRoutes("arajanlat", QuotesEdit, QuotesList, QuotesView),
+    ...crudRoutes("szamla", InvoicesEdit, InvoicesList, InvoicesView),
     { path: "/naplo/letrehozas", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/modositas/:id", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/lista", element: JournalsList, isPrivate: true },

@@ -38,6 +38,8 @@ export const customerUserInputSchema = z.looseObject({
     vat_number: z.string().optional(),
     status: z.string().optional(),
     customer_type: z.string().optional(),
+    language: z.string().nullish(),
+    payment_days: z.number().nullish(),
     billing_address: addressSchema.nullish(),
     mailing_address: addressSchema.nullish(),
 });
@@ -55,6 +57,8 @@ export const customerSchema = z.looseObject({
     vat_number: nullableString.optional(),
     status: z.string(),
     customer_type: z.string(),
+    language: nullableString.optional(),
+    payment_days: z.number().nullish(),
     created_by_id: z.string(),
     created_at: z.string(),
     updated_at: z.string(),
@@ -78,6 +82,8 @@ export const customerErrorsSchema = z.looseObject({
     vat_number: nullableString.optional(),
     status: nullableString,
     customer_type: nullableString,
+    language: nullableString.optional(),
+    payment_days: nullableString.optional(),
     billing_address: addressErrorsSchema,
     mailing_address: addressErrorsSchema,
 });

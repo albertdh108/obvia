@@ -1,0 +1,590 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useCallback, useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+    Card,
+    CardContent,
+    CardHeader,
+    CardTitle,
+} from "@/components/ui/card.tsx";
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table.tsx";
+import { toast } from "@/components/ui/toast-lib";
+import { useAuth } from "@/hooks/use_auth";
+import { currentLocale } from "@/i18n";
+import { handleApiResult } from "@/lib/api/handleApiResult";
+import { formatAmount } from "@/lib/amount";
+import { formatDateLocal } from "@/lib/utils.ts";
+import { useAppDispatch } from "@/store/hooks.ts";
+import { formatDate } from "@/components/modules/accounting_shared/format";
+import { calculate, centsNumber, formatPrice, parseDecimal } from "./lib/calc";
+import type { Invoice, Quote } from "./lib/schemas";
+import type { DocumentKind } from "./lib/service";
+import {
+    creditInvoice,
+    deleteDocument,
+    finalizeDocument,
+    getCustomer,
+    getInvoice,
+    getQuote,
+    quoteToInvoice,
+    setQuoteStatus,
+} from "./lib/slice";
+import { DOCUMENT_ROUTE } from "./document_helpers";
+import { DocumentStatus, KindBadge } from "./DocumentStatus";
+import { openDocumentPdf } from "./print";
+import { SendDialog } from "./SendDialog";
+
+type Document = Quote | Invoice;
+
+function isInvoice(document: Document): document is Invoice {
+    return "invoice_date" in document;
+}
+
+export function DocumentView({ kind }: { kind: DocumentKind }) {
+    const { t } = useTranslation();
+    const dispatch = useAppDispatch();
+    const navigate = useNavigate();
+    const { claims } = useAuth();
+    const id = useParams()["id"];
+    const route = DOCUMENT_ROUTE[kind];
+    const [data, setData] = React.useState<Document | null>(null);
+    const [confirm, setConfirm] = React.useState(false);
+    const [sendOpen, setSendOpen] = React.useState(false);
+    const [sendKey, setSendKey] = React.useState(0);
+    const [sendTo, setSendTo] = React.useState("");
+
+    const load = useCallback(async (): Promise<Document | null> => {
+        if (typeof id !== "string") return null;
+        let loaded: Document | null = null;
+        const keep = ({ data }: { data: Document }) => {
+            loaded = data;
+            setData(data);
+        };
+        if (kind === "quote") {
+            const result = await dispatch(getQuote({ uuid: id })).unwrap();
+            handleApiResult(result, { onSuccess: keep });
+        } else {
+            const result = await dispatch(getInvoice({ uuid: id })).unwrap();
+            handleApiResult(result, { onSuccess: keep });
+        }
+        return loaded;
+    }, [dispatch, id, kind]);
+
+    useEffect(() => {
+        load().catch(() => undefined);
+    }, [load]);
+
+    if (data === null) return null;
+    const draft = data.status === "draft";
+    const invoice = isInvoice(data) ? data : null;
+    const quote = isInvoice(data) ? null : (data as Quote);
+    const isPrivate = data.customer_type === "natural";
+
+    // Per-line amounts including VAT for private customers, with the same
+    // rules as the server (the totals below are the server's).
+    const preview = calculate(
+        data.lines.map((line) => ({
+            quantity: line.quantity,
+            unit_price: line.unit_price,
+            discount_type:
+                line.discount_type === "percent" ||
+                line.discount_type === "amount"
+                    ? line.discount_type
+                    : "none",
+            discount_value: line.discount_value,
+            tax_id: line.tax_id,
+        })),
+        data.lines.map((line) => ({
+            id: line.tax_id,
+            rate: line.vat_rate ?? null,
+        })),
+    );
+
+    const handleFinalize = async () => {
+        setConfirm(false);
+        const result = await dispatch(
+            finalizeDocument({
+                kind,
+                id: data.id,
+                updated_at: data.updated_at,
+            }),
+        ).unwrap();
+        if (result.kind === "success") {
+            toast.add({
+                type: "success",
+                title:
+                    kind === "quote"
+                        ? t("quotes.issued")
+                        : t("invoices.finalized"),
+            });
+        }
+        // Errors (409 changed, 422 not possible) are shown by the thunk;
+        // reloading shows the current content.
+        if (result.kind !== "aborted") void load();
+    };
+
+    const handleStatus = async (status: "accepted" | "rejected") => {
+        const result = await dispatch(
+            setQuoteStatus({ id: data.id, status }),
+        ).unwrap();
+        if (result.kind === "success")
+            toast.add({ type: "success", title: t("quotes.status_changed") });
+        if (result.kind !== "aborted") void load();
+    };
+
+    const handleToInvoice = async () => {
+        const result = await dispatch(quoteToInvoice({ id: data.id })).unwrap();
+        handleApiResult(result, {
+            onSuccess: ({ data: created }) => {
+                toast.add({ type: "success", title: t("quotes.converted") });
+                navigate(`${DOCUMENT_ROUTE.invoice}/modositas/${created.id}`);
+            },
+        });
+    };
+
+    const handleCredit = async () => {
+        const result = await dispatch(creditInvoice({ id: data.id })).unwrap();
+        handleApiResult(result, {
+            onSuccess: ({ data: created }) => {
+                toast.add({ type: "success", title: t("invoices.credited") });
+                navigate(`${DOCUMENT_ROUTE.invoice}/modositas/${created.id}`);
+            },
+        });
+    };
+
+    const handleDelete = async () => {
+        const result = await dispatch(
+            deleteDocument({ kind, uuid: data.id }),
+        ).unwrap();
+        handleApiResult(result, {
+            onSuccess: () => navigate(`${route}/lista`),
+        });
+    };
+
+    // The address starts as the customer's current e-mail.
+    const openSend = async () => {
+        const result = await dispatch(
+            getCustomer({ uuid: data.customer_id, silent: true }),
+        ).unwrap();
+        setSendTo(
+            result.kind === "success" ? (result.data.data.email ?? "") : "",
+        );
+        setSendKey((key) => key + 1);
+        setSendOpen(true);
+    };
+
+    const info: [string, React.ReactNode][] = [
+        [t("sales.number"), data.display_number ?? t("sales.draft_number")],
+        [
+            t("common.status"),
+            <span className="flex gap-2">
+                <DocumentStatus status={data.status} />
+                {invoice ? <KindBadge kind={invoice.kind} /> : null}
+            </span>,
+        ],
+        [
+            t("sales.customer"),
+            <Link
+                className="underline"
+                to={`/vevo/reszletek/${data.customer_id}`}
+            >
+                {data.customer_name ?? ""}
+            </Link>,
+        ],
+    ];
+    if (quote) {
+        info.push([t("sales.quote_date"), formatDate(quote.quote_date)]);
+        info.push([t("sales.valid_until"), formatDate(quote.valid_until)]);
+    }
+    if (invoice) {
+        info.push([t("sales.invoice_date"), formatDate(invoice.invoice_date)]);
+        info.push([t("sales.due_date"), formatDate(invoice.due_date)]);
+        if (invoice.structured_reference)
+            info.push([
+                t("sales.structured_reference"),
+                <span className="font-mono">
+                    {invoice.structured_reference}
+                </span>,
+            ]);
+        if (invoice.journal_entry_id)
+            info.push([
+                t("sales.journal_entry"),
+                <Link
+                    className="underline font-mono"
+                    to={`/konyveles/reszletek/${invoice.journal_entry_id}`}
+                >
+                    {invoice.journal_entry_display_number ??
+                        t("common.details")}
+                </Link>,
+            ]);
+        if (invoice.credited_invoice_id)
+            info.push([
+                t("invoices.credited_invoice"),
+                <Link
+                    className="underline font-mono"
+                    to={`${DOCUMENT_ROUTE.invoice}/reszletek/${invoice.credited_invoice_id}`}
+                >
+                    {invoice.credited_invoice_display_number ??
+                        t("common.details")}
+                </Link>,
+            ]);
+        if (invoice.quote_id)
+            info.push([
+                t("invoices.quote"),
+                <Link
+                    className="underline"
+                    to={`${DOCUMENT_ROUTE.quote}/reszletek/${invoice.quote_id}`}
+                >
+                    {t("common.details")}
+                </Link>,
+            ]);
+    }
+    info.push([
+        t("sales.language"),
+        t(`sales.languages.${languageCode(data.language)}`),
+    ]);
+    if (data.notes) info.push([t("sales.notes"), data.notes]);
+    info.push([t("common.created_by"), data.created_by ?? ""]);
+    info.push([
+        t("common.created_at"),
+        formatDateLocal(data.created_at, claims?.tz),
+    ]);
+
+    const priceText = (unitPrice: string, rate: string | null | undefined) => {
+        const price = parseDecimal(unitPrice, 4) ?? 0n;
+        const rateValue = rate ? (parseDecimal(rate, 2) ?? 0n) : 0n;
+        const shown = isPrivate
+            ? (price * (10000n + rateValue) + 5000n) / 10000n
+            : price;
+        return formatPrice(shown, currentLocale());
+    };
+
+    const finalizable = draft;
+    const showSend = !draft;
+
+    return (
+        <>
+            <AlertDialog open={confirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            {kind === "quote"
+                                ? t("quotes.issue_confirm_title")
+                                : t("invoices.finalize_confirm_title")}
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {kind === "quote"
+                                ? t("quotes.issue_confirm_text")
+                                : t("invoices.finalize_confirm_text")}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setConfirm(false)}>
+                            {t("common.cancel")}
+                        </AlertDialogCancel>
+                        <AlertDialogAction onClick={handleFinalize}>
+                            {kind === "quote"
+                                ? t("quotes.issue")
+                                : t("invoices.finalize")}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <SendDialog
+                key={sendKey}
+                kind={kind}
+                id={data.id}
+                open={sendOpen}
+                defaultTo={sendTo}
+                onClose={() => setSendOpen(false)}
+            />
+            <Card>
+                <CardHeader>
+                    <CardTitle>
+                        {kind === "quote"
+                            ? t("breadcrumb.quote.view")
+                            : t("breadcrumb.invoice.view")}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <Table>
+                        <TableBody>
+                            {info.map(([label, value]) => (
+                                <TableRow key={label}>
+                                    <TableCell className="w-56">
+                                        {label}
+                                    </TableCell>
+                                    <TableCell>{value}</TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+
+                    <p className="text-sm text-muted-foreground">
+                        {isPrivate
+                            ? t("sales.private_prices")
+                            : t("sales.business_prices")}
+                    </p>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>{t("common.description")}</TableHead>
+                                <TableHead className="text-right">
+                                    {t("common.quantity")}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    {isPrivate
+                                        ? t("sales.unit_price_incl")
+                                        : t("sales.unit_price_excl")}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    {t("sales.discount")}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    {t("sales.vat_rate")}
+                                </TableHead>
+                                <TableHead className="text-right">
+                                    {isPrivate
+                                        ? t("sales.amount_incl")
+                                        : t("sales.amount_excl")}
+                                </TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {data.lines.map((line, index) => (
+                                <TableRow key={line.id} data-testid="view-line">
+                                    <TableCell>{line.description}</TableCell>
+                                    <TableCell className="text-right">
+                                        {Number(line.quantity).toLocaleString(
+                                            currentLocale(),
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {priceText(
+                                            line.unit_price,
+                                            line.vat_rate,
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {line.discount_type === "percent"
+                                            ? `${Number(line.discount_value).toLocaleString(currentLocale())} %`
+                                            : line.discount_type === "amount"
+                                              ? formatAmount(
+                                                    Math.round(
+                                                        Number(
+                                                            line.discount_value,
+                                                        ) * 100,
+                                                    ),
+                                                )
+                                              : ""}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {line.vat_rate
+                                            ? `${Number(line.vat_rate).toLocaleString(currentLocale())} %`
+                                            : "–"}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {isPrivate
+                                            ? formatAmount(
+                                                  centsNumber(
+                                                      preview.lines[index]
+                                                          ?.incl ?? null,
+                                                  ),
+                                              )
+                                            : formatAmount(line.net)}
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+
+                    <div className="flex flex-wrap justify-between gap-6">
+                        <Table className="w-auto">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>
+                                        {t("sales.vat_breakdown")}
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        {t("sales.base")}
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        {t("sales.total_vat")}
+                                    </TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {(data.vat_breakdown ?? []).map((vat) => (
+                                    <TableRow key={vat.tax_id}>
+                                        <TableCell>
+                                            {vat.description}
+                                            {vat.legal_text ? (
+                                                <div className="text-xs text-muted-foreground">
+                                                    {vat.legal_text}
+                                                </div>
+                                            ) : null}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {formatAmount(vat.base)}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {formatAmount(vat.vat)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                        <Table className="w-auto min-w-72">
+                            <TableBody>
+                                <TableRow>
+                                    <TableCell>
+                                        {t("sales.total_excl")}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {formatAmount(data.total_net)}
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow>
+                                    <TableCell>
+                                        {t("sales.total_vat")}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {formatAmount(data.total_vat)}
+                                    </TableCell>
+                                </TableRow>
+                                <TableRow className="font-semibold">
+                                    <TableCell>
+                                        {t("sales.total_incl")}
+                                    </TableCell>
+                                    <TableCell
+                                        className="text-right"
+                                        data-testid="view-total"
+                                    >
+                                        {formatAmount(data.total)}
+                                    </TableCell>
+                                </TableRow>
+                            </TableBody>
+                        </Table>
+                    </div>
+
+                    <div className="flex flex-wrap justify-end gap-3">
+                        <Button variant="outline" onClick={() => navigate(-1)}>
+                            {t("common.back")}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            onClick={() =>
+                                openDocumentPdf(dispatch, kind, data.id)
+                            }
+                        >
+                            {t("sales.pdf")}
+                        </Button>
+                        {showSend ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => {
+                                    void openSend();
+                                }}
+                            >
+                                {t("sales.send")}
+                            </Button>
+                        ) : null}
+                        {draft ? (
+                            <>
+                                <Button
+                                    variant="outline"
+                                    onClick={handleDelete}
+                                >
+                                    {t("common.delete")}
+                                </Button>
+                                <Button variant="outline" asChild>
+                                    <Link to={`${route}/modositas/${data.id}`}>
+                                        {t("common.edit")}
+                                    </Link>
+                                </Button>
+                            </>
+                        ) : null}
+                        {quote && quote.status === "issued" ? (
+                            <>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => handleStatus("rejected")}
+                                >
+                                    {t("quotes.reject")}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => handleStatus("accepted")}
+                                >
+                                    {t("quotes.accept")}
+                                </Button>
+                            </>
+                        ) : null}
+                        {quote &&
+                        (quote.status === "issued" ||
+                            quote.status === "accepted") ? (
+                            <Button onClick={handleToInvoice}>
+                                {t("quotes.to_invoice")}
+                            </Button>
+                        ) : null}
+                        {invoice &&
+                        invoice.status === "final" &&
+                        invoice.kind === "invoice" ? (
+                            <Button variant="outline" onClick={handleCredit}>
+                                {t("invoices.credit")}
+                            </Button>
+                        ) : null}
+                        {finalizable ? (
+                            <Button onClick={() => setConfirm(true)}>
+                                {kind === "quote"
+                                    ? t("quotes.issue")
+                                    : t("invoices.finalize")}
+                            </Button>
+                        ) : null}
+                    </div>
+                </CardContent>
+            </Card>
+        </>
+    );
+}
+
+function languageCode(value: string): "hu" | "en" | "nl" | "fr" {
+    return value === "hu" || value === "en" || value === "fr" ? value : "nl";
+}

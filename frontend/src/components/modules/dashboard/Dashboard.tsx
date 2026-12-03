@@ -23,11 +23,13 @@ import {
     BookOpen,
     Boxes,
     Database,
+    FileText,
     HandCoins,
     HandPlatter,
     ListTodo,
     NotebookText,
     Package,
+    Receipt,
     UsersRound,
     Warehouse,
 } from "lucide-react";
@@ -121,6 +123,22 @@ export default function Dashboard() {
                     className="p-8 mb-5 w-full"
                 >
                     <NotebookText /> {t("nav.worksheets")}
+                </Button>
+                <Button
+                    onClick={() => navigate("/arajanlat/lista")}
+                    disabled={!hasActiveDatabase}
+                    variant={"outline"}
+                    className="p-8 mb-5 w-full"
+                >
+                    <FileText /> {t("nav.quotes")}
+                </Button>
+                <Button
+                    onClick={() => navigate("/szamla/lista")}
+                    disabled={!hasActiveDatabase}
+                    variant={"outline"}
+                    className="p-8 mb-5 w-full"
+                >
+                    <Receipt /> {t("nav.invoices")}
                 </Button>
                 <Button
                     onClick={() => navigate("/konyveles/lista")}

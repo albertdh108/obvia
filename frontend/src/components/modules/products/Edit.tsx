@@ -50,6 +50,16 @@ import {
     FieldSet,
 } from "@/components/ui/field";
 import { useTranslation } from "react-i18next";
+import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
+import { OptionSelect } from "@/components/modules/accounting_shared/OptionSelect";
+import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
+import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
+import { useTaxOptions } from "@/components/modules/sales/use_document_options";
+import { priceToApi } from "@/components/modules/sales/lib/calc";
+import { apiDecimalToInput } from "@/components/modules/sales/lib/lines";
+
+/** Option value for "use the default from the invoicing settings". */
+const DEFAULT_OPTION = "default";
 
 interface EditProps {
     showCard?: boolean;
@@ -59,6 +69,17 @@ interface EditProps {
 }
 
 type ProductFormState = z.infer<typeof productFormSchema>;
+
+/** Empty sales fields are sent as null: the defaults then apply. */
+function toInput(form: ProductFormState): ProductFormState {
+    const salePrice = (form.sale_price ?? "").trim();
+    return {
+        ...form,
+        sale_price: salePrice === "" ? null : priceToApi(salePrice),
+        default_tax_id: form.default_tax_id || null,
+        revenue_account_id: form.revenue_account_id || null,
+    };
+}
 
 export default function Edit({
     showCard = true,
@@ -73,6 +94,9 @@ export default function Edit({
         unit_of_measure_id: "",
         new_unit_of_measure: "",
         status: "active",
+        sale_price: "",
+        default_tax_id: "",
+        revenue_account_id: "",
     });
     const [unitsOfMeasureList, setUnitsOfMeasureList] =
         React.useState<SelectOptionList>([]);
@@ -80,6 +104,10 @@ export default function Edit({
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const params = useParams();
+    const taxOptions = useTaxOptions();
+    const accountOptions = useSelectOptions(
+        useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
+    );
     const id = createOnly ? null : (params["id"] ?? null);
 
     function setFormField<Key extends keyof ProductFormState>(
@@ -93,7 +121,7 @@ export default function Edit({
         const result = await dispatch(
             create({
                 input: {
-                    ...form,
+                    ...toInput(form),
                     id,
                 },
             }),
@@ -127,7 +155,7 @@ export default function Edit({
         const result = await dispatch(
             update({
                 input: {
-                    ...form,
+                    ...toInput(form),
                     id,
                 },
             }),
@@ -168,6 +196,12 @@ export default function Edit({
                                 description: data.description ?? "",
                                 unit_of_measure_id: data.unit_of_measure_id,
                                 status: data.status,
+                                sale_price: data.sale_price
+                                    ? apiDecimalToInput(data.sale_price)
+                                    : "",
+                                default_tax_id: data.default_tax_id ?? "",
+                                revenue_account_id:
+                                    data.revenue_account_id ?? "",
                             }));
                         }
                     },
@@ -359,6 +393,98 @@ export default function Edit({
                                     </SelectContent>
                                 </Select>
                                 <FieldErrorV2 error={errors?.status} />
+                            </Field>
+                            <Field data-invalid={isInvalidField("sale_price")}>
+                                <FieldLabel htmlFor="sale_price">
+                                    {t("products.sale_price")}
+                                </FieldLabel>
+                                <Input
+                                    id="sale_price"
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={form.sale_price ?? ""}
+                                    onChange={(e) => {
+                                        resetError("sale_price");
+                                        setFormField(
+                                            "sale_price",
+                                            e.target.value,
+                                        );
+                                    }}
+                                    aria-invalid={isInvalidField("sale_price")}
+                                />
+                                <FieldErrorV2 error={errors?.sale_price} />
+                            </Field>
+                            <Field
+                                data-invalid={isInvalidField("default_tax_id")}
+                            >
+                                <FieldLabel htmlFor="default_tax_id">
+                                    {t("products.vat_rate")}
+                                </FieldLabel>
+                                <OptionSelect
+                                    id="default_tax_id"
+                                    options={[
+                                        {
+                                            value: DEFAULT_OPTION,
+                                            title: t(
+                                                "products.default_account",
+                                            ),
+                                        },
+                                        ...taxOptions,
+                                    ]}
+                                    value={
+                                        form.default_tax_id || DEFAULT_OPTION
+                                    }
+                                    onChange={(value) => {
+                                        resetError("default_tax_id");
+                                        setFormField(
+                                            "default_tax_id",
+                                            value === DEFAULT_OPTION
+                                                ? ""
+                                                : value,
+                                        );
+                                    }}
+                                />
+                                <FieldErrorV2 error={errors?.default_tax_id} />
+                            </Field>
+                            <Field
+                                data-invalid={isInvalidField(
+                                    "revenue_account_id",
+                                )}
+                            >
+                                <FieldLabel htmlFor="revenue_account_id">
+                                    {t("products.revenue_account")}
+                                </FieldLabel>
+                                <OptionCombobox
+                                    id="revenue_account_id"
+                                    options={[
+                                        {
+                                            value: DEFAULT_OPTION,
+                                            title: t(
+                                                "products.default_account",
+                                            ),
+                                        },
+                                        ...accountOptions,
+                                    ]}
+                                    value={
+                                        form.revenue_account_id ||
+                                        DEFAULT_OPTION
+                                    }
+                                    onChange={(value) => {
+                                        resetError("revenue_account_id");
+                                        setFormField(
+                                            "revenue_account_id",
+                                            value === DEFAULT_OPTION
+                                                ? ""
+                                                : value,
+                                        );
+                                    }}
+                                    invalid={isInvalidField(
+                                        "revenue_account_id",
+                                    )}
+                                />
+                                <FieldErrorV2
+                                    error={errors?.revenue_account_id}
+                                />
                             </Field>
                         </FieldGroup>
                     </FieldSet>

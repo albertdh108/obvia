@@ -1,0 +1,275 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { z } from "zod";
+import {
+    anySuccessResponseSchema,
+    paginatedSuccessResponseSchema,
+    schemaGuard,
+    successResponseSchema,
+} from "@/lib/api/schemas";
+
+const nullableString = z.string().nullish();
+
+export const DISCOUNT_TYPES = ["none", "percent", "amount"] as const;
+export const LANGUAGES = ["hu", "en", "nl", "fr"] as const;
+
+export const documentLineInputSchema = z.looseObject({
+    product_id: z.string().nullable(),
+    service_id: z.string().nullable(),
+    description: z.string(),
+    quantity: z.string(),
+    unit_price: z.string(),
+    discount_type: z.enum(DISCOUNT_TYPES),
+    discount_value: z.string(),
+    tax_id: z.string(),
+});
+
+export const quoteUserInputSchema = z.looseObject({
+    id: z.string().nullable(),
+    customer_id: z.string(),
+    quote_date: z.string(),
+    valid_until: z.string(),
+    language: z.string(),
+    notes: z.string(),
+    lines: z.array(documentLineInputSchema),
+});
+
+export const invoiceUserInputSchema = z.looseObject({
+    id: z.string().nullable(),
+    customer_id: z.string(),
+    invoice_date: z.string(),
+    due_date: z.string(),
+    language: z.string(),
+    notes: z.string(),
+    lines: z.array(documentLineInputSchema),
+});
+
+const lineErrorSchema = z.looseObject({
+    product_id: nullableString,
+    service_id: nullableString,
+    description: nullableString,
+    quantity: nullableString,
+    unit_price: nullableString,
+    discount_type: nullableString,
+    discount_value: nullableString,
+    tax_id: nullableString,
+});
+
+export const documentErrorSchema = z.looseObject({
+    id: nullableString,
+    customer_id: nullableString,
+    quote_date: nullableString,
+    valid_until: nullableString,
+    invoice_date: nullableString,
+    due_date: nullableString,
+    language: nullableString,
+    notes: nullableString,
+    lines: nullableString,
+    line_errors: z.array(lineErrorSchema.nullable()).nullish(),
+});
+
+export const documentLineSchema = z.looseObject({
+    id: z.string(),
+    line_no: z.number(),
+    product_id: nullableString,
+    service_id: nullableString,
+    description: z.string(),
+    quantity: z.string(),
+    unit_price: z.string(),
+    discount_type: z.string(),
+    discount_value: z.string(),
+    tax_id: z.string(),
+    net: z.string(),
+    vat_rate: nullableString,
+    price_incl: nullableString,
+});
+
+export const vatBreakdownSchema = z.looseObject({
+    tax_id: z.string(),
+    description: z.string(),
+    rate: nullableString,
+    base: z.string(),
+    vat: z.string(),
+    legal_text: nullableString,
+});
+
+const documentCommon = {
+    id: z.string(),
+    number: z.number().nullish(),
+    year: z.number().nullish(),
+    display_number: nullableString,
+    customer_id: z.string(),
+    customer_name: nullableString,
+    customer_type: nullableString,
+    language: z.string(),
+    status: z.string(),
+    notes: nullableString,
+    total_net: z.string(),
+    total_vat: z.string(),
+    total: z.string(),
+    created_by: nullableString,
+    created_at: z.string(),
+    updated_at: z.string(),
+};
+
+export const quoteSummarySchema = z.looseObject({
+    ...documentCommon,
+    quote_date: z.string(),
+    valid_until: z.string(),
+});
+
+export const quoteSchema = quoteSummarySchema.extend({
+    lines: z.array(documentLineSchema),
+    vat_breakdown: z.array(vatBreakdownSchema).nullish(),
+});
+
+export const invoiceSummarySchema = z.looseObject({
+    ...documentCommon,
+    kind: z.string(),
+    invoice_date: z.string(),
+    due_date: z.string(),
+    credited_invoice_id: nullableString,
+    credited_invoice_display_number: nullableString,
+    quote_id: nullableString,
+    structured_reference: nullableString,
+    journal_entry_id: nullableString,
+    journal_entry_display_number: nullableString,
+    finalized_at: nullableString,
+    finalized_by: nullableString,
+});
+
+export const invoiceSchema = invoiceSummarySchema.extend({
+    lines: z.array(documentLineSchema),
+    vat_breakdown: z.array(vatBreakdownSchema).nullish(),
+});
+
+export const invoicingSettingsSchema = z.looseObject({
+    payment_days: z.number(),
+    quote_validity_days: z.number(),
+    language: z.string(),
+    sales_journal_id: nullableString,
+    receivable_account_id: nullableString,
+    revenue_account_id: nullableString,
+    vat_account_id: nullableString,
+    updated_at: nullableString,
+});
+
+export const invoicingSettingsInputSchema = z.looseObject({
+    payment_days: z.number(),
+    quote_validity_days: z.number(),
+    language: z.string(),
+    sales_journal_id: z.string().nullable(),
+    receivable_account_id: z.string().nullable(),
+    revenue_account_id: z.string().nullable(),
+    vat_account_id: z.string().nullable(),
+});
+
+export const invoicingSettingsErrorSchema = z.looseObject({
+    payment_days: nullableString,
+    quote_validity_days: nullableString,
+    language: nullableString,
+    sales_journal_id: nullableString,
+    receivable_account_id: nullableString,
+    revenue_account_id: nullableString,
+    vat_account_id: nullableString,
+});
+
+/** The customer fields a document needs when the customer is chosen. */
+export const documentCustomerSchema = z.looseObject({
+    id: z.string(),
+    name: z.string(),
+    email: nullableString,
+    customer_type: z.string(),
+    language: nullableString,
+    payment_days: z.number().nullish(),
+});
+
+/** A product or service as a line source: its price and VAT rate. */
+export const lineSourceSchema = z.looseObject({
+    id: z.string(),
+    name: z.string(),
+    sale_price: nullableString,
+    default_price: nullableString,
+    default_tax_id: nullableString,
+});
+
+/** A VAT rate with what the preview needs. */
+export const documentTaxSchema = z.looseObject({
+    id: z.string(),
+    rate: nullableString,
+    description: z.string(),
+    is_rate_applicable: z.boolean(),
+    legal_text: nullableString,
+    status: z.string(),
+});
+
+export const savedDocumentResponseSchema = successResponseSchema(
+    z.looseObject({ id: z.string(), updated_at: z.string().nullish() }),
+);
+
+export const isDocumentError = schemaGuard(documentErrorSchema);
+export const isQuoteResponse = schemaGuard(successResponseSchema(quoteSchema));
+export const isInvoiceResponse = schemaGuard(
+    successResponseSchema(invoiceSchema),
+);
+export const isQuoteListResponse = schemaGuard(
+    paginatedSuccessResponseSchema(z.array(quoteSummarySchema)),
+);
+export const isInvoiceListResponse = schemaGuard(
+    paginatedSuccessResponseSchema(z.array(invoiceSummarySchema)),
+);
+export const isSavedDocumentResponse = schemaGuard(savedDocumentResponseSchema);
+export const isAnySuccessResponse = schemaGuard(anySuccessResponseSchema);
+export const isInvoicingSettingsResponse = schemaGuard(
+    successResponseSchema(invoicingSettingsSchema),
+);
+export const isInvoicingSettingsError = schemaGuard(
+    invoicingSettingsErrorSchema,
+);
+export const isDocumentCustomerResponse = schemaGuard(
+    successResponseSchema(documentCustomerSchema),
+);
+export const isLineSourceResponse = schemaGuard(
+    successResponseSchema(lineSourceSchema),
+);
+export const isDocumentTaxListResponse = schemaGuard(
+    paginatedSuccessResponseSchema(z.array(documentTaxSchema)),
+);
+
+export type DocumentLineInput = z.infer<typeof documentLineInputSchema>;
+export type QuoteUserInput = z.infer<typeof quoteUserInputSchema>;
+export type InvoiceUserInput = z.infer<typeof invoiceUserInputSchema>;
+export type DocumentError = z.infer<typeof documentErrorSchema>;
+export type DocumentLine = z.infer<typeof documentLineSchema>;
+export type VatBreakdown = z.infer<typeof vatBreakdownSchema>;
+export type QuoteSummary = z.infer<typeof quoteSummarySchema>;
+export type Quote = z.infer<typeof quoteSchema>;
+export type InvoiceSummary = z.infer<typeof invoiceSummarySchema>;
+export type Invoice = z.infer<typeof invoiceSchema>;
+export type InvoicingSettings = z.infer<typeof invoicingSettingsSchema>;
+export type InvoicingSettingsInput = z.infer<
+    typeof invoicingSettingsInputSchema
+>;
+export type InvoicingSettingsError = z.infer<
+    typeof invoicingSettingsErrorSchema
+>;
+export type DocumentCustomer = z.infer<typeof documentCustomerSchema>;
+export type LineSource = z.infer<typeof lineSourceSchema>;
+export type DocumentTax = z.infer<typeof documentTaxSchema>;

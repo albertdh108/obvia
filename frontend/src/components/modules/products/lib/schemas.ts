@@ -32,6 +32,9 @@ export const productUserInputSchema = z.looseObject({
     unit_of_measure_id: z.string(),
     new_unit_of_measure: z.string(),
     status: z.string(),
+    sale_price: z.string().nullish(),
+    default_tax_id: z.string().nullish(),
+    revenue_account_id: z.string().nullish(),
 });
 
 export const productFormSchema = z.object(productUserInputSchema.shape).omit({
@@ -45,6 +48,9 @@ export const productErrorSchema = z.looseObject({
     unit_of_measure_id: nullableString,
     new_unit_of_measure: nullableString,
     status: nullableString,
+    sale_price: nullableString.optional(),
+    default_tax_id: nullableString.optional(),
+    revenue_account_id: nullableString.optional(),
 });
 
 export const productSchema = z.looseObject({
@@ -53,6 +59,9 @@ export const productSchema = z.looseObject({
     description: nullableString,
     unit_of_measure_id: z.string(),
     status: z.string(),
+    sale_price: nullableString.optional(),
+    default_tax_id: nullableString.optional(),
+    revenue_account_id: nullableString.optional(),
     created_by_id: z.string(),
     created_at: z.string(),
     updated_at: z.string(),

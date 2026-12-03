@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/card.tsx";
 import MfaSettings from "@/components/modules/settings/MfaSettings";
 import OwnerProfile from "@/components/modules/settings/owner_profile/OwnerProfile";
+import InvoicingSettings from "@/components/modules/settings/invoicing/InvoicingSettings";
 import {
     Accordion,
     AccordionContent,
@@ -57,6 +58,14 @@ export default function Settings() {
                             </AccordionTrigger>
                             <AccordionContent>
                                 <MfaSettings />
+                            </AccordionContent>
+                        </AccordionItem>
+                        <AccordionItem value="item-3">
+                            <AccordionTrigger>
+                                {t("invoicing_settings.title")}
+                            </AccordionTrigger>
+                            <AccordionContent>
+                                <InvoicingSettings />
                             </AccordionContent>
                         </AccordionItem>
                     </Accordion>

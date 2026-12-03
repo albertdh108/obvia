@@ -1,0 +1,99 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { afterEach, describe, expect, it } from "vitest";
+import i18n, { DEFAULT_LANGUAGE } from "@/i18n";
+import {
+    addDays,
+    apiDecimalToInput,
+    emptyLine,
+    isBlank,
+    lineFromDocument,
+    toInputLines,
+} from "./lines";
+
+describe("document lines", () => {
+    afterEach(async () => {
+        await i18n.changeLanguage(DEFAULT_LANGUAGE);
+    });
+
+    it("skips blank lines and sends numbers with a dot", () => {
+        const filled = {
+            ...emptyLine("t21"),
+            description: "Filter",
+            quantity: "2,5",
+            unit_price: "12,30",
+            discount_type: "percent" as const,
+            discount_value: "10",
+        };
+        expect(isBlank(emptyLine())).toBe(true);
+        expect(toInputLines([emptyLine(), filled])).toEqual([
+            {
+                product_id: null,
+                service_id: null,
+                description: "Filter",
+                quantity: "2.5",
+                unit_price: "12.3",
+                discount_type: "percent",
+                discount_value: "10",
+                tax_id: "t21",
+            },
+        ]);
+    });
+
+    it("sends the product only for product lines", () => {
+        const line = {
+            ...emptyLine("t21"),
+            source: "free" as const,
+            product_id: "p1",
+            unit_price: "1",
+        };
+        expect(toInputLines([line])[0].product_id).toBeNull();
+        expect(
+            toInputLines([{ ...line, source: "product" }])[0].product_id,
+        ).toBe("p1");
+    });
+
+    it("shows API numbers in the interface language", async () => {
+        await i18n.changeLanguage("nl");
+        expect(apiDecimalToInput("12.5000")).toBe("12,5");
+        expect(apiDecimalToInput("3.000")).toBe("3");
+        const line = lineFromDocument({
+            id: "l1",
+            line_no: 1,
+            product_id: null,
+            service_id: "s1",
+            description: "Montage",
+            quantity: "1.500",
+            unit_price: "40.0000",
+            discount_type: "amount",
+            discount_value: "5.0000",
+            tax_id: "t21",
+            net: "55.00",
+        });
+        expect(line.source).toBe("service");
+        expect(line.quantity).toBe("1,5");
+        expect(line.discount_value).toBe("5");
+    });
+
+    it("adds days to a date", () => {
+        expect(addDays("2027-01-15", 30)).toBe("2027-02-14");
+        expect(addDays("2027-12-20", 30)).toBe("2028-01-19");
+    });
+});
