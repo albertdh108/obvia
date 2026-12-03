@@ -1,0 +1,13 @@
+# Open points
+
+Features agreed with the owner that are postponed. Check this list when a
+new section starts.
+
+| Since | Point | When |
+|---|---|---|
+| 3 Dec 2026 | Read purchase invoices automatically via Peppol | section 7 (Peppol) |
+| 3 Dec 2026 | Approval of a purchase invoice before it is posted | after section 5, when needed |
+| 3 Dec 2026 | Link a purchase invoice to stock (receipt in a warehouse) | after section 5 |
+| 3 Dec 2026 | Import VAT for purchases from outside the EU (customs), with the accountant | section 5 follow-up |
+| 30 Nov 2026 | Simplified (single-entry) bookkeeping as an option | later |
+| 30 Nov 2026 | Opening balances and year-end closing | section 9 |
