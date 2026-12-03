@@ -20,7 +20,7 @@
 //! Lines and totals of quotes and invoices as stored and as shown.
 
 use crate::common::types::amount::serialize_money;
-use crate::tenant::sales::calc::{Totals, VatInput, incl_vat, totals};
+use crate::tenant::sales::calc::{Totals, VatInput, incl_vat, incl_vat_at, totals};
 use bigdecimal::BigDecimal;
 use serde::{Serialize, Serializer};
 use sqlx::FromRow;
@@ -32,6 +32,14 @@ pub fn serialize_decimal<S: Serializer>(
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serializer.serialize_str(&value.normalized().to_plain_string())
+}
+
+/// A unit price with its four decimals ("60.5000").
+pub fn serialize_price<S: Serializer>(
+    value: &BigDecimal,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&value.with_scale(4).to_plain_string())
 }
 
 pub fn serialize_optional_decimal<S: Serializer>(
@@ -90,9 +98,15 @@ pub struct SalesLineView {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub net: BigDecimal,
-    #[serde(serialize_with = "serialize_money")]
+    /// Unit price incl. VAT, four decimals.
+    #[serde(serialize_with = "serialize_price")]
     #[schema(value_type = String)]
     pub unit_price_incl: BigDecimal,
+    /// The discount incl. VAT: an amount discount with VAT (cents), a
+    /// percentage unchanged.
+    #[serde(serialize_with = "serialize_decimal")]
+    #[schema(value_type = String)]
+    pub discount_value_incl: BigDecimal,
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub net_incl: BigDecimal,
@@ -164,7 +178,12 @@ pub fn content(rows: &[SalesLineRow]) -> SalesContent {
                 tax_label: row.tax_label.clone(),
                 vat_rate: row.vat_rate.clone(),
                 net: row.net.clone(),
-                unit_price_incl: incl_vat(&row.unit_price, row.vat_rate.as_ref()),
+                unit_price_incl: incl_vat_at(&row.unit_price, row.vat_rate.as_ref(), 4),
+                discount_value_incl: if row.discount_type == "amount" {
+                    incl_vat(&row.discount_value, row.vat_rate.as_ref())
+                } else {
+                    row.discount_value.clone()
+                },
                 net_incl: incl_vat(&row.net, row.vat_rate.as_ref()),
             })
             .collect(),
@@ -186,5 +205,45 @@ pub fn content(rows: &[SalesLineRow]) -> SalesContent {
                 }
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn test_prices_incl_vat_for_private_customers() {
+        let row = SalesLineRow {
+            id: Uuid::now_v7(),
+            line_no: 1,
+            product_id: None,
+            service_id: None,
+            description: "Training".to_string(),
+            quantity: "1.5".parse().unwrap(),
+            unit_price: "33.3333".parse().unwrap(),
+            discount_type: "amount".to_string(),
+            discount_value: "0.50".parse().unwrap(),
+            tax_id: Uuid::now_v7(),
+            net: "49.50".parse().unwrap(),
+            vat_rate: Some(BigDecimal::from(21)),
+            tax_label: "VAT 21%".to_string(),
+            legal_text: String::new(),
+        };
+        let line = &content(&[row]).lines[0];
+        // Four decimals for the unit price, as the screen shows it.
+        assert_eq!(
+            line.unit_price_incl,
+            "40.3333".parse::<BigDecimal>().unwrap()
+        );
+        assert_eq!(
+            line.discount_value_incl,
+            "0.61".parse::<BigDecimal>().unwrap()
+        );
+        assert_eq!(line.net_incl, "59.90".parse::<BigDecimal>().unwrap());
+        let json = serde_json::to_value(line).unwrap();
+        assert_eq!(json["unit_price_incl"], "40.3333");
+        assert_eq!(json["discount_value_incl"], "0.61");
     }
 }

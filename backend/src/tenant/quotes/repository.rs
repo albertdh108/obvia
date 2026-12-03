@@ -166,7 +166,7 @@ impl QuotesRepository for PgPool {
         .bind(sub)
         .fetch_one(&mut *tx)
         .await?;
-        insert_lines(&mut tx, LineTable::Quote, id, &draft.lines).await?;
+        insert_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)
@@ -191,7 +191,7 @@ impl QuotesRepository for PgPool {
         if updated.rows_affected() == 0 {
             return Err(sqlx::Error::RowNotFound.into());
         }
-        replace_lines(&mut tx, LineTable::Quote, id, &draft.lines).await?;
+        replace_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)

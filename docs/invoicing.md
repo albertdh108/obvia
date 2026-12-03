@@ -168,7 +168,7 @@ calculates every net and total, the client only shows them.
 | `/api/invoices` | `get`, `list` (filter `kind`, customer, status, date, unpaid later), `create`, `update` (draft only), `delete` (draft only), POST `/finalize` (`{ id, updated_at }`, 409 when changed), POST `/credit` (`{ id }`: draft credit note with the lines of a final invoice), GET `/print` (PDF), POST `/send` (`{ id, to }`) |
 
 A document returns its lines with the calculated `net`, `vat_rate`,
-`unit_price_incl` and `net_incl` (display), and the totals `total_net`, `total_vat`, `total`,
+`unit_price_incl`, `discount_value_incl` and `net_incl` (display), and the totals `total_net`, `total_vat`, `total`,
 `vat_breakdown: [{ tax_id, description, rate, base, vat, legal_text }]`,
 plus `display_number`, `customer_name`, `customer_type`, `language`,
 `structured_reference` and, when final, `journal_entry_id` and
@@ -201,9 +201,22 @@ above:
   tax (invoices) and a deleted customer. The seller copy also holds e-mail,
   phone, website, IBAN and BIC. The copied addresses are written in the
   document's language.
-- **Credit notes.** Only a final invoice (not a credit note) can be credited,
-  more than once (partial credits: the draft's lines can be edited). The
-  draft is dated today, due today, and keeps the customer of the invoice.
+- **Credit notes.** Only a final invoice (not a credit note) can be credited
+  (also enforced by the trigger), more than once (partial credits: the
+  draft's lines can be edited). The draft is dated today, due today, and
+  keeps the customer of the invoice. Its lines may only use the taxes of the
+  invoice, with the invoice's VAT copies (even when the tax was changed or
+  switched off since). Making it final fails when the final credit notes of
+  the invoice, this one included, exceed the invoice per VAT rate (base or
+  VAT).
+- **Chronological series.** Making final fails when the date is before the
+  date of the last final invoice or credit note of that year; the trigger
+  refuses a higher number with an earlier date.
+- **Amount limits.** A line net or document total that does not fit
+  `numeric(15, 2)` is a field error (`line_errors[i].quantity`, `lines`).
+- **Private customers.** `unit_price_incl` has four decimals;
+  `discount_value_incl` is an amount discount with VAT (a percentage stays
+  as is); `net_incl` has cents. The PDF prints these for private customers.
 - **Quotes.** `set_status` moves between issued, accepted and rejected.
   Deleting the draft invoice made from a quote sets the quote back to
   accepted.

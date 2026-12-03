@@ -79,12 +79,14 @@ pub async fn get_lines(
     )
 }
 
-/// Replaces the lines of a draft (deletes the old ones first).
+/// Replaces the lines of a draft (deletes the old ones first). See
+/// [`insert_lines`] for `copies_from`.
 pub async fn replace_lines(
     conn: &mut PgConnection,
     table: LineTable,
     parent_id: Uuid,
     lines: &[SalesLineInput],
+    copies_from: Option<Uuid>,
 ) -> RepositoryResult<()> {
     let delete = format!(
         "DELETE FROM {} WHERE {} = $1",
@@ -95,14 +97,19 @@ pub async fn replace_lines(
         .bind(parent_id)
         .execute(&mut *conn)
         .await?;
-    insert_lines(conn, table, parent_id, lines).await
+    insert_lines(conn, table, parent_id, lines, copies_from).await
 }
 
+/// Inserts lines with a copy of their tax rate, name and legal mention:
+/// from the tax itself, or, for a credit note (`copies_from` = the credited
+/// invoice), from the line of that invoice with the same tax, so the credit
+/// note keeps the VAT of the invoice even when the tax changed since.
 pub async fn insert_lines(
     conn: &mut PgConnection,
     table: LineTable,
     parent_id: Uuid,
     lines: &[SalesLineInput],
+    copies_from: Option<Uuid>,
 ) -> RepositoryResult<()> {
     if lines.is_empty() {
         return Ok(());
@@ -125,12 +132,19 @@ pub async fn insert_lines(
              discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text)
          SELECT $1, t.line_no, t.product_id, t.service_id, t.description, t.quantity, t.unit_price,
              t.discount_type, t.discount_value, t.tax_id, t.net,
-             CASE WHEN tx.is_rate_applicable THEN tx.rate END, tx.description, coalesce(tx.legal_text, '')
+             tx.vat_rate, tx.tax_label, tx.legal_text
          FROM UNNEST($2::INT[], $3::UUID[], $4::UUID[], $5::TEXT[], $6::NUMERIC[], $7::NUMERIC[],
                      $8::TEXT[], $9::NUMERIC[], $10::UUID[], $11::NUMERIC[])
              AS t(line_no, product_id, service_id, description, quantity, unit_price,
                   discount_type, discount_value, tax_id, net)
-         JOIN taxes tx ON tx.id = t.tax_id",
+         JOIN (
+             SELECT id as tax_id, CASE WHEN is_rate_applicable THEN rate END as vat_rate,
+                 description as tax_label, coalesce(legal_text, '') as legal_text
+             FROM taxes WHERE $12::UUID IS NULL
+             UNION ALL
+             (SELECT DISTINCT ON (tax_id) tax_id, vat_rate, tax_label, legal_text
+              FROM invoice_lines WHERE invoice_id = $12 ORDER BY tax_id, line_no)
+         ) tx ON tx.tax_id = t.tax_id",
         table.table(),
         table.parent()
     );
@@ -146,6 +160,7 @@ pub async fn insert_lines(
         .bind(discount_values)
         .bind(taxes)
         .bind(nets)
+        .bind(copies_from)
         .execute(&mut *conn)
         .await?;
     Ok(())

@@ -292,13 +292,15 @@ mod tests {
         CreditOutcome, FinalizeOutcome, MockInvoicesRepository,
     };
     use crate::tenant::invoices::service::{
-        INVOICE_CHANGED, ONLY_FINAL_CREDITABLE, SETTINGS_INCOMPLETE,
+        CREDIT_EXCEEDS_INVOICE, DATE_BEFORE_LAST_FINAL, INVOICE_CHANGED, ONLY_FINAL_CREDITABLE,
+        SETTINGS_INCOMPLETE,
     };
     use crate::tenant::invoicing_settings::model::tests::test_settings;
     use crate::tenant::invoicing_settings::repository::MockInvoicingSettingsRepository;
     use crate::tenant::sales::document::{CustomerFacts, MAIL_OFF, ONLY_DRAFT, TAX_UNUSABLE};
     use crate::tenant::sales::model::{SalesLineView, VatBreakdownView};
     use crate::tenant::sales::repository::MockSalesRepository;
+    use crate::tenant::sales::service::TAX_NOT_ON_INVOICE;
     use axum::Router;
     use axum::body::Body;
     use axum::http::{Request, header};
@@ -533,6 +535,14 @@ mod tests {
         let (status, body) = finalize(FinalizeOutcome::SettingsIncomplete).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(body["error"]["message"], json!(SETTINGS_INCOMPLETE));
+
+        let (status, body) = finalize(FinalizeOutcome::CreditExceedsInvoice).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error"]["message"], json!(CREDIT_EXCEEDS_INVOICE));
+
+        let (status, body) = finalize(FinalizeOutcome::DateBeforeLastFinal).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error"]["message"], json!(DATE_BEFORE_LAST_FINAL));
     }
 
     #[tokio::test]
@@ -562,6 +572,8 @@ mod tests {
         let mut invoice = test_invoice("invoice", "final");
         let tax_id = Uuid::now_v7();
         invoice.invoice.customer_type = "natural".to_string();
+        // 1 × 100.00 with a discount of 10.00, VAT 21%: incl. VAT the reader
+        // sees 121.00 − 12.10 = 108.90.
         invoice.lines = vec![SalesLineView {
             id: Uuid::now_v7(),
             line_no: 1,
@@ -570,23 +582,27 @@ mod tests {
             description: "Consultancy".to_string(),
             quantity: BigDecimal::from(1),
             unit_price: BigDecimal::from(100),
-            discount_type: "none".to_string(),
-            discount_value: BigDecimal::from(0),
+            discount_type: "amount".to_string(),
+            discount_value: BigDecimal::from(10),
             tax_id,
             tax_label: "BTW 21%".to_string(),
             vat_rate: Some(BigDecimal::from(21)),
-            net: BigDecimal::from(100),
+            net: BigDecimal::from(90),
             unit_price_incl: BigDecimal::from(121),
-            net_incl: BigDecimal::from(121),
+            discount_value_incl: "12.10".parse().unwrap(),
+            net_incl: "108.90".parse().unwrap(),
         }];
         invoice.vat_breakdown = vec![VatBreakdownView {
             tax_id,
             description: "BTW 21%".to_string(),
             rate: Some(BigDecimal::from(21)),
-            base: BigDecimal::from(100),
-            vat: BigDecimal::from(21),
+            base: BigDecimal::from(90),
+            vat: "18.90".parse().unwrap(),
             legal_text: String::new(),
         }];
+        invoice.invoice.total_net = BigDecimal::from(90);
+        invoice.invoice.total_vat = "18.90".parse().unwrap();
+        invoice.invoice.total = "108.90".parse().unwrap();
         invoice.seller_copy = Some(json!({
             "name": "Example BV", "address": "Kerkstraat 1, BE-1000 Brussel",
             "vat_number": "BE0123456789", "email": "info@example.com",
@@ -701,5 +717,113 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    /// Edits a draft credit note whose invoice used `invoice_tax`, with a
+    /// line on `line_tax`.
+    async fn edit_credit_note(
+        invoice_tax: Uuid,
+        line_tax: Uuid,
+    ) -> (StatusCode, serde_json::Value) {
+        let credit_note = test_invoice("credit_note", "draft");
+        let (id, customer_id) = (credit_note.invoice.id, credit_note.invoice.customer_id);
+        let mut repo = MockInvoicesRepository::new();
+        repo.expect_get_full()
+            .returning(move |_| Ok(credit_note.clone()));
+        repo.expect_invoice_taxes()
+            .times(1)
+            .returning(move |_| Ok(vec![invoice_tax]));
+        repo.expect_update_draft()
+            .withf(move |draft| draft.customer_id == customer_id)
+            .returning(|_| Ok(test_invoice("credit_note", "draft")));
+        let mut state = app_state();
+        let mut sales = MockSalesRepository::new();
+        sales
+            .expect_customer()
+            .returning(|id| Ok(Some(customer(id, None, None))));
+        // The tax of the invoice may be inactive by now: not checked.
+        sales.expect_usable_taxes().never();
+        let sales = Arc::new(sales);
+        state
+            .expect_sales_repo()
+            .returning(move |_| Ok(sales.clone()));
+        let mut settings = MockInvoicingSettingsRepository::new();
+        settings.expect_get().returning(|| Ok(test_settings()));
+        let settings = Arc::new(settings);
+        state
+            .expect_invoicing_settings_repo()
+            .returning(move |_| Ok(settings.clone()));
+        with_invoices(&mut state, repo);
+        // Another customer is sent; the credit note keeps its own.
+        let mut input = body(Uuid::now_v7(), line_tax);
+        input["id"] = json!(id);
+        let response = app(state)
+            .oneshot(request("PUT", "/api/invoices/update", input))
+            .await
+            .unwrap();
+        let status = response.status();
+        (status, extract_json_response(response).await)
+    }
+
+    #[tokio::test]
+    async fn test_a_credit_note_uses_the_taxes_of_its_invoice() {
+        let tax = Uuid::now_v7();
+        let (status, _) = edit_credit_note(tax, tax).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, body) = edit_credit_note(tax, Uuid::now_v7()).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["error"]["fields"]["line_errors"][0]["tax_id"],
+            json!(TAX_NOT_ON_INVOICE)
+        );
+    }
+
+    #[tokio::test]
+    async fn test_a_draft_pdf_reads_the_addresses_in_the_document_language() {
+        let mut draft = final_invoice();
+        draft.invoice.status = "draft".to_string();
+        draft.invoice.display_number = None;
+        draft.invoice.language = "fr".to_string();
+        draft.seller_copy = None;
+        draft.customer_copy = None;
+        let mut repo = MockInvoicesRepository::new();
+        repo.expect_get_full().returning(move |_| Ok(draft.clone()));
+        let mut sales = MockSalesRepository::new();
+        sales.expect_parties().times(1).returning(|_, language| {
+            assert_eq!(language, "fr");
+            assert_eq!(
+                crate::common::i18n::current(),
+                crate::common::i18n::Lang::Fr
+            );
+            Ok((json!({"name": "Example BV"}), json!({"name": "Client SA"})))
+        });
+        let sales = Arc::new(sales);
+        let mut state = app_state();
+        state
+            .expect_sales_repo()
+            .returning(move |_| Ok(sales.clone()));
+        with_invoices(&mut state, repo);
+        let response = app(state)
+            .oneshot(
+                Request::builder()
+                    .header(
+                        "Authorization",
+                        format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+                    )
+                    .uri(format!("/api/invoices/print?uuid={}", Uuid::now_v7()))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let text = extract_pdf_text(&bytes).unwrap();
+        assert!(
+            text.contains("Facture") && text.contains("Brouillon"),
+            "{text}"
+        );
     }
 }

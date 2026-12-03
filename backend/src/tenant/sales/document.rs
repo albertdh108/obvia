@@ -27,11 +27,13 @@ use crate::common::types::{IsoDate, UuidVO};
 use crate::common::value_object::{ValueObjectOptional, ValueObjectRequired};
 use crate::tenant::address::model::Address;
 use crate::tenant::invoicing_settings::model::InvoicingSettings;
+use crate::tenant::sales::calc::{TOO_LARGE, fits_amount};
 use crate::tenant::sales::lines::{
     MAX_LINES, REQUIRED, SalesLineHelper, SalesLineInput, TOO_MANY_LINES, parse_language,
     parse_lines,
 };
 use axum::http::StatusCode;
+use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -180,6 +182,13 @@ pub fn parse_document(raw: RawHeader) -> Result<DocumentInput, DocumentInputErro
             .map_err(|errors| fields.insert("line_errors".into(), json!(errors)))
             .ok()
     };
+    // The totals are stored as numeric(15, 2); VAT at most doubles the net.
+    if let Some(lines) = &lines {
+        let total: BigDecimal = lines.iter().map(|l| &l.net).sum();
+        if !fits_amount(&(total * BigDecimal::from(2))) {
+            fields.insert("lines".into(), TOO_LARGE.into());
+        }
+    }
     match (customer_id, date, lines) {
         (Some(customer_id), Some(date), Some(lines)) if fields.is_empty() => Ok(DocumentInput {
             id,
@@ -347,5 +356,27 @@ mod tests {
         assert!(fields.contains_key("customer_id"));
         assert_eq!(fields["valid_until"], SECOND_DATE_BEFORE);
         assert!(fields.contains_key("line_errors"));
+    }
+
+    #[test]
+    fn test_totals_too_large_for_the_database() {
+        let customer = Uuid::now_v7().to_string();
+        let big = SalesLineHelper {
+            quantity: "4000000000".into(),
+            unit_price: "1000".into(),
+            ..line()
+        };
+        let lines = vec![big.clone(), big];
+        let error = parse_document(RawHeader {
+            id: &None,
+            customer_id: &customer,
+            date: ("invoice_date", "2027-01-15"),
+            second_date: ("due_date", ""),
+            language: "",
+            notes: "",
+            lines: &lines,
+        })
+        .unwrap_err();
+        assert_eq!(error.0["lines"], TOO_LARGE);
     }
 }

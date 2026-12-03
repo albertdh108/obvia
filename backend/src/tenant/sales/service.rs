@@ -36,6 +36,17 @@ use tracing::error;
 use uuid::Uuid;
 
 pub const MAIL_FAILED: &str = "Az e-mail küldése nem sikerült";
+pub const TAX_NOT_ON_INVOICE: &str = "Ez az adókulcs nem szerepel a jóváírt számlán";
+
+/// Which taxes a draft may use.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TaxRule {
+    /// Any tax that is active and not deleted.
+    Usable,
+    /// Only these (a credit note: the taxes of the invoice it credits,
+    /// active or not).
+    OneOf(Vec<Uuid>),
+}
 
 /// How the second date of a draft is found when it is left empty.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,6 +75,7 @@ where
         &self,
         input: &DocumentInput,
         second: SecondDate,
+        tax_rule: TaxRule,
     ) -> AccountingServiceResult<(DocumentDraft, CustomerFacts)> {
         let tenant = self.active_tenant()?;
         let sales = self.module().sales_repo(tenant)?;
@@ -75,7 +87,10 @@ where
         let mut wanted: Vec<Uuid> = input.lines.iter().map(|l| l.tax_id).collect();
         wanted.sort();
         wanted.dedup();
-        let usable = sales.usable_taxes(wanted).await?;
+        let (usable, message) = match tax_rule {
+            TaxRule::Usable => (sales.usable_taxes(wanted).await?, TAX_UNUSABLE),
+            TaxRule::OneOf(allowed) => (allowed, TAX_NOT_ON_INVOICE),
+        };
         let line_errors: Vec<Value> = input
             .lines
             .iter()
@@ -83,7 +98,7 @@ where
                 if usable.contains(&line.tax_id) {
                     Value::Null
                 } else {
-                    json!({"tax_id": TAX_UNUSABLE})
+                    json!({"tax_id": message})
                 }
             })
             .collect();

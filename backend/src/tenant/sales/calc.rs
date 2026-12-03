@@ -195,10 +195,48 @@ pub fn totals(lines: &[VatInput]) -> Totals {
 
 /// A price including VAT, for showing to private customers only.
 pub fn incl_vat(amount: &BigDecimal, rate: Option<&BigDecimal>) -> BigDecimal {
-    match rate {
-        Some(rate) => cents(&(amount * (BigDecimal::from(100) + rate) / BigDecimal::from(100))),
-        None => cents(amount),
+    incl_vat_at(amount, rate, 2)
+}
+
+/// `amount` including VAT, rounded half away from zero to `decimals`
+/// (4 for a unit price, 2 for amounts).
+pub fn incl_vat_at(amount: &BigDecimal, rate: Option<&BigDecimal>, decimals: i64) -> BigDecimal {
+    let value = match rate {
+        Some(rate) => amount * (BigDecimal::from(100) + rate) / BigDecimal::from(100),
+        None => amount.clone(),
+    };
+    value.with_scale_round(decimals, RoundingMode::HalfUp)
+}
+
+/// An amount must stay below this to fit `numeric(15, 2)` (13 digits
+/// before the decimal point).
+pub fn fits_amount(value: &BigDecimal) -> bool {
+    value.abs() < 10_000_000_000_000_i64
+}
+
+/// Whether credit notes together credit more than their invoice: per VAT
+/// rate, the sum of their bases or of their VAT is larger than the
+/// invoice's.
+pub fn credits_exceed(invoice: &Totals, credits: &[Totals]) -> bool {
+    let key = |rate: &Option<BigDecimal>| rate.as_ref().map(|r| r.normalized().to_string());
+    let mut sums: BTreeMap<Option<String>, (BigDecimal, BigDecimal)> = BTreeMap::new();
+    for line in &invoice.breakdown {
+        let entry = sums.entry(key(&line.rate)).or_default();
+        entry.0 += &line.base;
+        entry.1 += &line.vat;
     }
+    let mut credited: BTreeMap<Option<String>, (BigDecimal, BigDecimal)> = BTreeMap::new();
+    for line in credits.iter().flat_map(|c| &c.breakdown) {
+        let entry = credited.entry(key(&line.rate)).or_default();
+        entry.0 += &line.base;
+        entry.1 += &line.vat;
+    }
+    credited
+        .iter()
+        .any(|(rate, (base, vat))| match sums.get(rate) {
+            Some((max_base, max_vat)) => base > max_base || vat > max_vat,
+            None => !base.is_zero() || !vat.is_zero(),
+        })
 }
 
 /// Belgian structured reference ("OGM") for a document number: ten digits
@@ -317,6 +355,51 @@ mod tests {
         assert_eq!(incl_vat(&d("100"), Some(&d("21"))), d("121.00"));
         assert_eq!(incl_vat(&d("9.99"), Some(&d("6"))), d("10.59"));
         assert_eq!(incl_vat(&d("100"), None), d("100.00"));
+        // Unit prices keep four decimals, as the screen shows them.
+        assert_eq!(incl_vat_at(&d("33.3333"), Some(&d("21")), 4), d("40.3333"));
+        assert_eq!(incl_vat_at(&d("0.0125"), Some(&d("6")), 4), d("0.0133"));
+    }
+
+    #[test]
+    fn test_fits_amount() {
+        assert!(fits_amount(&d("9999999999999.99")));
+        assert!(!fits_amount(&d("10000000000000")));
+    }
+
+    #[test]
+    fn test_credits_may_not_exceed_the_invoice_per_rate() {
+        let (t21, t6, t0) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+        let doc = |lines: &[(Uuid, Option<&str>, &str)]| {
+            totals(
+                &lines
+                    .iter()
+                    .map(|(tax_id, rate, net)| VatInput {
+                        tax_id: *tax_id,
+                        rate: rate.map(d),
+                        net: d(net),
+                    })
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let invoice = doc(&[
+            (t21, Some("21"), "100"),
+            (t6, Some("6"), "50"),
+            (t0, None, "20"),
+        ]);
+        // Everything once, in two credit notes: fine.
+        let first = doc(&[(t21, Some("21"), "60"), (t0, None, "20")]);
+        let second = doc(&[(t21, Some("21"), "40"), (t6, Some("6"), "50")]);
+        assert!(!credits_exceed(&invoice, &[first.clone(), second]));
+        // More of the 21% rate than invoiced, even though the total is lower.
+        let too_much = doc(&[(t21, Some("21"), "40.01")]);
+        assert!(credits_exceed(&invoice, &[first.clone(), too_much]));
+        // A rate the invoice does not have.
+        let other_rate = doc(&[(Uuid::now_v7(), Some("12"), "1")]);
+        assert!(credits_exceed(&invoice, &[other_rate]));
+        // Crediting 0.10 at 21% in two halves: 0.01 + 0.01 VAT, as invoiced.
+        let small = doc(&[(t21, Some("21"), "0.10")]);
+        let half = doc(&[(t21, Some("21"), "0.05")]);
+        assert!(!credits_exceed(&small, &[half.clone(), half]));
     }
 
     #[test]

@@ -18,10 +18,12 @@
  */
 
 -- Proves that the database itself enforces the rules of quotes, invoices
--- and credit notes (migrations/tenant/20261203090000_sales_documents.up.sql):
+-- and credit notes (migrations/tenant/20261203090000_sales_documents.up.sql and
+-- 20261203100000_sales_documents_guards.up.sql):
 -- a final invoice and its lines never change, an invoice becomes final only
--- with lines and a posted journal entry, numbers are unique per year, and an
--- issued quote keeps its content.
+-- with lines and a posted journal entry, numbers are unique per year and
+-- follow the dates, a credit note credits a final invoice, and an issued
+-- quote keeps its content.
 --
 -- Run it on a scratch database that has all tenant migrations applied, never
 -- on a real tenant database:
@@ -185,6 +187,53 @@ SELECT pg_temp.must_fail('two documents with one journal entry',
        WHERE id = '00000000-0000-0000-0000-0000000d0002'$q$);
 -- A draft credit note can still be deleted.
 DELETE FROM invoices WHERE id = '00000000-0000-0000-0000-0000000d0002';
+
+-- A credit note credits a final invoice: not a draft, not a credit note.
+INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language, created_by_id)
+VALUES ('00000000-0000-0000-0000-0000000d0003', 'invoice', '00000000-0000-0000-0000-0000000c0001',
+        '2027-01-10', '2027-02-10', 'nl', '00000000-0000-0000-0000-000000000001');
+INSERT INTO invoice_lines (invoice_id, line_no, description, quantity, unit_price, tax_id, net, vat_rate)
+VALUES ('00000000-0000-0000-0000-0000000d0003', 1, 'Service', 1, 100, '00000000-0000-0000-0000-000000000021', 100, 21);
+SELECT pg_temp.must_fail('crediting a draft invoice',
+    $q$INSERT INTO invoices (kind, customer_id, invoice_date, due_date, language, credited_invoice_id, created_by_id)
+       VALUES ('credit_note', '00000000-0000-0000-0000-0000000c0001', '2027-01-20', '2027-01-20', 'nl',
+               '00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-000000000001')$q$);
+
+-- The series follows the dates: number 2 cannot be dated before number 1.
+SELECT pg_temp.must_fail('a higher number with an earlier date',
+    $q$UPDATE invoices SET status = 'final', number = 2, year = 2027, structured_reference = '+++202/7000/00225+++',
+           seller = '{}', customer = '{}', total_net = 100, total_vat = 21, total = 121,
+           journal_entry_id = '00000000-0000-0000-0000-0000000e0002', finalized_at = now()
+       WHERE id = '00000000-0000-0000-0000-0000000d0003'$q$);
+UPDATE invoices SET invoice_date = '2027-01-25' WHERE id = '00000000-0000-0000-0000-0000000d0003';
+UPDATE invoices SET status = 'final', number = 2, year = 2027, structured_reference = '+++202/7000/00225+++',
+       seller = '{}', customer = '{}', total_net = 100, total_vat = 21, total = 121,
+       journal_entry_id = '00000000-0000-0000-0000-0000000e0002', finalized_at = now()
+WHERE id = '00000000-0000-0000-0000-0000000d0003';
+
+-- A final credit note cannot be credited.
+INSERT INTO accounting_entries (id, journal_id, fiscal_year_id, entry_date, created_by_id)
+VALUES ('00000000-0000-0000-0000-0000000e0003', '00000000-0000-0000-0000-00000000000a',
+        '00000000-0000-0000-0000-0000000f2027', '2027-01-26', '00000000-0000-0000-0000-000000000001');
+INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit)
+VALUES ('00000000-0000-0000-0000-0000000e0003', 1, '00000000-0000-0000-0000-00000000a700', 121.00, 0),
+       ('00000000-0000-0000-0000-0000000e0003', 2, '00000000-0000-0000-0000-00000000a400', 0, 121.00);
+UPDATE accounting_entries SET status = 'posted', number = 3, posted_at = now(),
+       posted_by_id = '00000000-0000-0000-0000-000000000001'
+WHERE id = '00000000-0000-0000-0000-0000000e0003';
+INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language, credited_invoice_id, created_by_id)
+VALUES ('00000000-0000-0000-0000-0000000d0004', 'credit_note', '00000000-0000-0000-0000-0000000c0001',
+        '2027-01-26', '2027-01-26', 'nl', '00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-000000000001');
+INSERT INTO invoice_lines (invoice_id, line_no, description, quantity, unit_price, tax_id, net, vat_rate)
+VALUES ('00000000-0000-0000-0000-0000000d0004', 1, 'Service', 1, 100, '00000000-0000-0000-0000-000000000021', 100, 21);
+UPDATE invoices SET status = 'final', number = 3, year = 2027, structured_reference = '+++202/7000/00328+++',
+       seller = '{}', customer = '{}', total_net = 100, total_vat = 21, total = 121,
+       journal_entry_id = '00000000-0000-0000-0000-0000000e0003', finalized_at = now()
+WHERE id = '00000000-0000-0000-0000-0000000d0004';
+SELECT pg_temp.must_fail('crediting a credit note',
+    $q$INSERT INTO invoices (kind, customer_id, invoice_date, due_date, language, credited_invoice_id, created_by_id)
+       VALUES ('credit_note', '00000000-0000-0000-0000-0000000c0001', '2027-01-27', '2027-01-27', 'nl',
+               '00000000-0000-0000-0000-0000000d0004', '00000000-0000-0000-0000-000000000001')$q$);
 
 -- The counter gives gap-free numbers per type and year.
 DO $$

@@ -2561,4 +2561,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Kies een actief verkoopdagboek",
         fr: "Choisissez un journal des ventes actif",
     },
+    Entry {
+        hu: "Ez az adókulcs nem szerepel a jóváírt számlán",
+        en: "This VAT rate is not on the credited invoice",
+        nl: "Dit btw-tarief staat niet op de gecrediteerde factuur",
+        fr: "Ce taux de TVA ne figure pas sur la facture créditée",
+    },
+    Entry {
+        hu: "A jóváírások ÁFA-kulcsonként nem haladhatják meg a jóváírt számla összegét",
+        en: "Per VAT rate, the credit notes may not exceed the amount of the credited invoice",
+        nl: "Per btw-tarief mogen de creditnota's niet meer bedragen dan de gecrediteerde factuur",
+        fr: "Par taux de TVA, les notes de crédit ne peuvent pas dépasser le montant de la facture créditée",
+    },
+    Entry {
+        hu: "A dátum nem lehet korábbi az év utolsó végleges számlájának vagy jóváírásának dátumánál",
+        en: "The date cannot be before the date of the last final invoice or credit note of the year",
+        nl: "De datum mag niet voor de datum van de laatste definitieve factuur of creditnota van het jaar liggen",
+        fr: "La date ne peut pas précéder celle de la dernière facture ou note de crédit définitive de l'année",
+    },
 ];

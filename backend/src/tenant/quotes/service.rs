@@ -35,7 +35,7 @@ use crate::tenant::sales::print::{
     PrintSource, document_lang, file_name, print_document, render, subject,
 };
 use crate::tenant::sales::query::{QuoteFilterBy, QuoteOrderBy};
-use crate::tenant::sales::service::SecondDate;
+use crate::tenant::sales::service::{SecondDate, TaxRule};
 use chrono::Days;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -86,12 +86,16 @@ where
     /// The PDF of a quote, with the seller and customer as they are now.
     async fn quote_pdf(&self, quote: &QuoteFull) -> AccountingServiceResult<(Vec<u8>, Value)> {
         let q = &quote.quote;
-        let (seller, customer) = self
-            .module()
-            .sales_repo(self.active_tenant()?)?
-            .parties(q.customer_id, q.language.clone())
-            .await?;
         let lang = document_lang(&q.language);
+        // The addresses are written in the document's language.
+        let (seller, customer) = i18n::scope(lang, async {
+            self.module()
+                .sales_repo(self.active_tenant()?)?
+                .parties(q.customer_id, q.language.clone())
+                .await
+                .map_err(AccountingServiceError::from)
+        })
+        .await?;
         let document = print_document(
             PrintSource {
                 kind: "quote",
@@ -144,7 +148,7 @@ where
 
     async fn create(&self, input: &QuoteInput) -> AccountingServiceResult<QuoteFull> {
         let (draft, _) = self
-            .complete_draft(&input.0, SecondDate::QuoteValidity)
+            .complete_draft(&input.0, SecondDate::QuoteValidity, TaxRule::Usable)
             .await?;
         Ok(self
             .module()
@@ -162,7 +166,7 @@ where
             return Err(AccountingServiceError::Rule(ONLY_DRAFT));
         }
         let (draft, _) = self
-            .complete_draft(&input.0, SecondDate::QuoteValidity)
+            .complete_draft(&input.0, SecondDate::QuoteValidity, TaxRule::Usable)
             .await?;
         Ok(repo.update_draft(draft).await?)
     }
