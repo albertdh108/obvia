@@ -36,6 +36,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "La facture d’achat a été modifiée entre-temps ; rechargez-la",
     },
     Entry {
+        hu: "A beszerzési számla törlése sikeresen megtörtént",
+        en: "The purchase invoice was deleted",
+        nl: "De aankoopfactuur is verwijderd",
+        fr: "La facture d’achat a été supprimée",
+    },
+    Entry {
         hu: "A dokumentum előtag 1–10 karakterből állhat, és csak nagybetűket (A–Z) és számokat (0–9) tartalmazhat",
         en: "The document prefix must be 1–10 characters and may only contain capital letters (A–Z) and digits (0–9)",
         nl: "Het voorvoegsel van documenten moet 1–10 tekens lang zijn en mag alleen hoofdletters (A–Z) en cijfers (0–9) bevatten",
@@ -322,6 +328,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The comment has been deleted",
         nl: "De opmerking is verwijderd",
         fr: "Le commentaire a été supprimé",
+    },
+    Entry {
+        hu: "A melléklet törölve",
+        en: "The attachment was removed",
+        nl: "De bijlage is verwijderd",
+        fr: "La pièce jointe a été supprimée",
     },
     Entry {
         hu: "A mennyiségnek nagyobbnak kell lennie nullánál",
@@ -1390,6 +1402,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Invalid user name",
         nl: "Ongeldige gebruikersnaam",
         fr: "Nom d'utilisateur invalide",
+    },
+    Entry {
+        hu: "Hibás feltöltés",
+        en: "Invalid upload",
+        nl: "Ongeldige upload",
+        fr: "Téléversement non valide",
     },
     Entry {
         hu: "Hibás foglalás státusz",
