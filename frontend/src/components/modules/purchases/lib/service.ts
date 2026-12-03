@@ -17,7 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { apiRequest } from "@/lib/api/request";
+import { currentLocale } from "@/i18n";
+import { apiRequest, isApiErrorBody } from "@/lib/api/request";
+import type { ApiResult } from "@/lib/api/types";
 import {
     type PurchaseInvoiceUserInput,
     isAnySuccessResponse,
@@ -28,9 +30,6 @@ import {
 } from "./schemas";
 
 const BASE = "/api/purchase_invoices";
-
-const isFile = (data: unknown): data is Uint8Array<ArrayBuffer> =>
-    data instanceof Uint8Array;
 
 export function get(uuid: string, token: string | null, signal?: AbortSignal) {
     return apiRequest(`${BASE}/get?uuid=${uuid}`, {
@@ -109,42 +108,90 @@ export function credit(id: string, token: string | null, signal?: AbortSignal) {
     });
 }
 
-/** Uploads one file to a draft purchase invoice (multipart). */
+/** The JSON error body of a failed upload or download, if there is one. */
+async function errorBody(response: Response) {
+    try {
+        const body: unknown = await response.json();
+        return isApiErrorBody(body, noFieldErrors) ? body : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+const noFieldErrors = (_value: unknown): _value is never => false;
+
+/**
+ * Uploads one file to a draft purchase invoice (multipart; apiRequest only
+ * sends JSON).
+ */
 export async function uploadAttachment(
     purchaseInvoiceId: string,
     file: File,
     token: string | null,
-): Promise<{ ok: boolean; message: string | null }> {
+    signal?: AbortSignal,
+): Promise<ApiResult<true>> {
     const form = new FormData();
     form.append("purchase_invoice_id", purchaseInvoiceId);
     form.append("file", file, file.name);
-    const response = await fetch(`${BASE}/attachments/upload`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: form,
-    });
-    if (response.ok) return { ok: true, message: null };
+    let response: Response;
     try {
-        const body = (await response.json()) as {
-            error?: { message?: string };
-        };
-        return { ok: false, message: body.error?.message ?? null };
+        response = await fetch(`${BASE}/attachments/upload`, {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Accept-Language": currentLocale(),
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: form,
+            signal,
+        });
     } catch {
-        return { ok: false, message: null };
+        return signal?.aborted
+            ? { kind: "aborted" }
+            : { kind: "network_error", offline: !navigator.onLine };
     }
+    if (response.ok)
+        return { kind: "success", status: response.status, data: true };
+    return {
+        kind: "http_error",
+        status: response.status,
+        body: await errorBody(response),
+    };
 }
 
-export function getAttachment(
+/** Downloads an attachment as it was uploaded (PDF or image). */
+export async function getAttachment(
     uuid: string,
     token: string | null,
     signal?: AbortSignal,
-) {
-    return apiRequest(`${BASE}/attachments/get?uuid=${uuid}`, {
-        method: "GET",
-        token,
-        signal,
-        guard: isFile,
-    });
+): Promise<ApiResult<Blob>> {
+    let response: Response;
+    try {
+        response = await fetch(`${BASE}/attachments/get?uuid=${uuid}`, {
+            method: "GET",
+            headers: {
+                "Accept-Language": currentLocale(),
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            signal,
+        });
+        if (response.ok) {
+            return {
+                kind: "success",
+                status: response.status,
+                data: await response.blob(),
+            };
+        }
+    } catch {
+        return signal?.aborted
+            ? { kind: "aborted" }
+            : { kind: "network_error", offline: !navigator.onLine };
+    }
+    return {
+        kind: "http_error",
+        status: response.status,
+        body: await errorBody(response),
+    };
 }
 
 export function removeAttachment(

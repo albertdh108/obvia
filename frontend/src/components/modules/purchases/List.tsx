@@ -72,9 +72,7 @@ import {
 } from "@/components/modules/sales/DocumentStatus";
 import type { PurchaseInvoiceSummary } from "./lib/schemas";
 import { list, remove } from "./lib/slice";
-
-/** The route base of the purchase invoices. */
-export const PURCHASE_ROUTE = "/bejovo-szamla";
+import { PURCHASE_ROUTE } from "./lib/route";
 
 const STATUSES = ["draft", "final"] as const;
 const KIND_FILTERS = ["all", "invoice", "credit_note"] as const;

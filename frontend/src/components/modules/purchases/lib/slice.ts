@@ -55,6 +55,11 @@ export const getAttachment = createApiThunk(
     (args: { uuid: string }, token, signal) =>
         api.getAttachment(args.uuid, token, signal),
 );
+export const uploadAttachment = createApiThunk(
+    "purchases/uploadAttachment",
+    (args: { purchaseInvoiceId: string; file: File }, token, signal) =>
+        api.uploadAttachment(args.purchaseInvoiceId, args.file, token, signal),
+);
 export const removeAttachment = createApiThunk(
     "purchases/removeAttachment",
     (args: { uuid: string }, token, signal) =>
