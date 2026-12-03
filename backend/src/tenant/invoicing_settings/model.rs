@@ -37,6 +37,12 @@ pub struct InvoicingSettings {
     pub revenue_account: Option<String>,
     pub vat_account_id: Option<Uuid>,
     pub vat_account: Option<String>,
+    pub purchase_journal_id: Option<Uuid>,
+    pub purchase_journal: Option<String>,
+    pub payable_account_id: Option<Uuid>,
+    pub payable_account: Option<String>,
+    pub deductible_vat_account_id: Option<Uuid>,
+    pub deductible_vat_account: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
     pub updated_at: DateTime<Utc>,
@@ -48,6 +54,14 @@ impl InvoicingSettings {
         self.sales_journal_id.is_some()
             && self.receivable_account_id.is_some()
             && self.revenue_account_id.is_some()
+            && self.vat_account_id.is_some()
+    }
+
+    /// Everything needed to make a purchase invoice final is filled in.
+    pub fn is_purchase_complete(&self) -> bool {
+        self.purchase_journal_id.is_some()
+            && self.payable_account_id.is_some()
+            && self.deductible_vat_account_id.is_some()
             && self.vat_account_id.is_some()
     }
 }
@@ -71,6 +85,12 @@ pub mod tests {
             revenue_account: Some("700 Verkopen".to_string()),
             vat_account_id: Some(Uuid::now_v7()),
             vat_account: Some("451 Te betalen btw".to_string()),
+            purchase_journal_id: Some(Uuid::now_v7()),
+            purchase_journal: Some("AAN Aankopen".to_string()),
+            payable_account_id: Some(Uuid::now_v7()),
+            payable_account: Some("440 Leveranciers".to_string()),
+            deductible_vat_account_id: Some(Uuid::now_v7()),
+            deductible_vat_account: Some("411 Terug te vorderen btw".to_string()),
             iban: None,
             bic: None,
             updated_at: *TEST_TIME,

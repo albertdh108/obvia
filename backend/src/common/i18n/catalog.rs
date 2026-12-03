@@ -2292,6 +2292,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "de la Gare",
     },
     Entry {
+        hu: "Válasszon egy aktív beszerzési naplót",
+        en: "Choose an active purchase journal",
+        nl: "Kies een actief aankoopdagboek",
+        fr: "Choisissez un journal d’achats actif",
+    },
+    Entry {
         hu: "Válasszon egy aktív értékesítési naplót",
         en: "Choose an active sales journal",
         nl: "Kies een actief verkoopdagboek",

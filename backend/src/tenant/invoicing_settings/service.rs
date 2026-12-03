@@ -28,6 +28,7 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 pub const NOT_A_SALES_JOURNAL: &str = "Válasszon egy aktív értékesítési naplót";
+pub const NOT_A_PURCHASE_JOURNAL: &str = "Válasszon egy aktív beszerzési naplót";
 pub const ACCOUNT_NOT_FOUND: &str = "A számla nem található";
 
 pub trait InvoicingSettingsService {
@@ -72,10 +73,29 @@ where
                 Err(e) => return Err(e.into()),
             }
         }
+        if let Some(journal_id) = payload.purchase_journal_id {
+            match self
+                .module()
+                .journals_repo(tenant)?
+                .get_by_id(journal_id)
+                .await
+            {
+                Ok(journal) if journal.is_active && journal.journal_type == "purchase" => {}
+                Ok(_) | Err(RepositoryError::Database(sqlx::Error::RowNotFound)) => {
+                    fields.insert("purchase_journal_id".into(), NOT_A_PURCHASE_JOURNAL.into());
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
         let wanted: Vec<(&str, Uuid)> = [
             ("receivable_account_id", payload.receivable_account_id),
             ("revenue_account_id", payload.revenue_account_id),
             ("vat_account_id", payload.vat_account_id),
+            ("payable_account_id", payload.payable_account_id),
+            (
+                "deductible_vat_account_id",
+                payload.deductible_vat_account_id,
+            ),
         ]
         .into_iter()
         .filter_map(|(field, id)| id.map(|id| (field, id)))
