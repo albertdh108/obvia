@@ -65,7 +65,8 @@ export function save(
         signal,
         guard: isSavedPurchaseResponse,
         formErrorGuard: isPurchaseInvoiceError,
-        body: input,
+        // The server reads every field as text, the flag as "true"/"false".
+        body: { ...input, reverse_charge: String(input.reverse_charge) },
     });
 }
 

@@ -162,18 +162,26 @@ export async function select_list(
     });
 }
 
-// The server reads every field as text: the payment term is a number here
-// and an empty language or expense account is null; they are sent as text
-// ("" = none).
+// The server reads every field as text: the payment term is a number here,
+// the flags are booleans and an empty language or expense account is null;
+// they are sent as text ("true"/"false", "" = none).
 function withTextFields<
     T extends {
         payment_days?: number | null;
         language?: string | null;
         expense_account_id?: string | null;
+        is_customer?: boolean;
+        is_supplier?: boolean;
     },
 >(input: T) {
     return {
         ...input,
+        ...(input.is_customer === undefined
+            ? {}
+            : { is_customer: String(input.is_customer) }),
+        ...(input.is_supplier === undefined
+            ? {}
+            : { is_supplier: String(input.is_supplier) }),
         ...(input.expense_account_id === undefined
             ? {}
             : { expense_account_id: input.expense_account_id ?? "" }),
