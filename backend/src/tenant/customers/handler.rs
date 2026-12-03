@@ -21,6 +21,7 @@ use crate::common::AppStateInterface;
 use crate::common::dto::{
     EmptyType, SimpleMessageResponse, SuccessResponse, SuccessResponseBuilder, UuidParam,
 };
+use crate::common::error::v2::{AppError, AppErrorVisibility};
 use crate::common::extractors::{ClientContext, UserInput};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
@@ -28,13 +29,16 @@ use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::customers::dto::print::CustomerFullPrint;
 use crate::tenant::customers::dto::user_input::{CustomerUserInput, CustomerUserInputHelper};
+use crate::tenant::customers::dto::{ContactRole, SelectListQuery};
 use crate::tenant::customers::service::CustomerService;
 use crate::tenant::customers::types::customer::{CustomerFilterBy, CustomerOrderBy};
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
+use serde_json::json;
 use std::str::FromStr;
 use std::sync::Arc;
+use tracing::Level;
 use tracing::instrument;
 
 #[utoipa::path(
@@ -76,11 +80,13 @@ pub async fn get_resolved<A: AppStateInterface>(
 
 #[utoipa::path(
     get, path = "/api/customers/select_list", tag = "Customers",
-    summary = "Get the active customers for selection lists",
+    summary = "Get the active contacts for selection lists",
+    params(SelectListQuery),
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Select-list items", body = SuccessResponse<EmptyType, Vec<crate::common::model::SelectOption>>),
-        (status = 401, description = "Authentication required")
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "Unknown role")
     )
 )]
 #[instrument(
@@ -91,9 +97,19 @@ pub async fn select_list<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    Query(query): Query<SelectListQuery>,
 ) -> HandlerResult {
+    let role = ContactRole::from_str(&query.role).map_err(|e| {
+        AppError::new(
+            Level::DEBUG,
+            StatusCode::UNPROCESSABLE_ENTITY,
+            AppErrorVisibility::UserFacing,
+            json!({"message": "Kérjük ellenőrizze a hibás mezőket!", "fields": {"role": e}}),
+        )
+    })?;
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.get_select_list_items().await, app_state.clone()).await?;
+    let result =
+        map_handler_err(service.get_select_list_items(role).await, app_state.clone()).await?;
     Ok(map_handler_err(
         SuccessResponseBuilder::<EmptyType, _>::new()
             .status_code(StatusCode::OK)
@@ -1186,7 +1202,7 @@ mod tests {
             .times(1)
             .returning({
                 let options = options.clone();
-                move || Ok(options.clone())
+                move |_| Ok(options.clone())
             });
 
         let mut app_state = MockAppState::new();
@@ -1211,6 +1227,63 @@ mod tests {
             )
             .method("GET")
             .uri("/api/customers/select_list")
+            .body("".to_string())
+            .unwrap();
+
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(customers::routes::routes(Arc::new(app_state))),
+        );
+
+        let response = app.oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            extract_json_response(response).await,
+            json!({ "meta": null, "data": options })
+        );
+    }
+
+    #[tokio::test]
+    async fn test_select_list_suppliers() {
+        let active_tenant_id = Uuid::now_v7();
+        let options = vec![SelectOption {
+            value: Uuid::now_v7().to_string(),
+            title: "Example Ltd".to_string(),
+        }];
+
+        let mut customers_repo = MockCustomersRepository::new();
+        customers_repo
+            .expect_get_select_list_items()
+            .with(eq(ContactRole::Supplier))
+            .times(1)
+            .returning({
+                let options = options.clone();
+                move |_| Ok(options.clone())
+            });
+
+        let mut app_state = MockAppState::new();
+        let customers_repo = Arc::new(customers_repo);
+        let test_config = test_app_config_builder().build().unwrap();
+        app_state
+            .expect_customers_repo()
+            .with(eq(active_tenant_id))
+            .times(1)
+            .returning(move |_| Ok(customers_repo.clone()));
+        app_state
+            .expect_config()
+            .times(1)
+            .return_const(test_config.clone());
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    generate_valid_jwt(None, Some(active_tenant_id))
+                ),
+            )
+            .method("GET")
+            .uri("/api/customers/select_list?role=supplier")
             .body("".to_string())
             .unwrap();
 

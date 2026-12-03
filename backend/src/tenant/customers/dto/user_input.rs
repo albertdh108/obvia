@@ -225,7 +225,7 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
             },
         };
 
-        let mut flag = |text: &str, default: bool, field: &mut Option<String>| match text.trim() {
+        let flag = |text: &str, default: bool, field: &mut Option<String>| match text.trim() {
             "" => default,
             "true" => true,
             "false" => false,

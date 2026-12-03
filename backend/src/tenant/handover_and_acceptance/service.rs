@@ -211,7 +211,7 @@ where
             SelectLists::Customers => {
                 self.module()
                     .customers_repo(active_tenant)?
-                    .get_select_list_items()
+                    .get_select_list_items(crate::tenant::customers::dto::ContactRole::Customer)
                     .await?
             }
             SelectLists::ItemMakes => {

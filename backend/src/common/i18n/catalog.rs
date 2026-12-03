@@ -1440,6 +1440,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Code pays invalide",
     },
     Entry {
+        hu: "Hibás partner szerep",
+        en: "Invalid contact role",
+        nl: "Ongeldige rol van het contact",
+        fr: "Rôle du contact non valide",
+    },
+    Entry {
         hu: "Hibás prioritás!",
         en: "Invalid priority.",
         nl: "Ongeldige prioriteit.",

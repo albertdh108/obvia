@@ -27,6 +27,7 @@ use crate::common::pdf::{PdfGenError, PdfTemplates};
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::{BaseService, BaseServiceError};
 use crate::common::{AppStateInterface, CommonBuilderError};
+use crate::tenant::customers::dto::ContactRole;
 use crate::tenant::customers::dto::print::{CustomerFullPrint, test_customer_full_print_builder};
 use crate::tenant::customers::dto::user_input::CustomerUserInput;
 use crate::tenant::customers::model::{Customer, CustomerFull, CustomerResolved};
@@ -154,6 +155,7 @@ pub trait CustomerService {
     ) -> impl Future<Output = CustomersServiceResult<()>> + Sync;
     fn get_select_list_items(
         &self,
+        role: ContactRole,
     ) -> impl Future<Output = CustomersServiceResult<Vec<SelectOption>>> + Send;
 }
 
@@ -280,11 +282,14 @@ where
         Ok(())
     }
 
-    async fn get_select_list_items(&self) -> CustomersServiceResult<Vec<SelectOption>> {
+    async fn get_select_list_items(
+        &self,
+        role: ContactRole,
+    ) -> CustomersServiceResult<Vec<SelectOption>> {
         Ok(self
             .module()
             .customers_repo(self.active_tenant()?)?
-            .get_select_list_items()
+            .get_select_list_items(role)
             .await?)
     }
 }

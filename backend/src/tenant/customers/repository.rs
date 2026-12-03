@@ -26,6 +26,7 @@ use crate::common::query_parser::ResourceQuery;
 use crate::tenant::address::repository::{
     delete_address_by_id, get_resolved_addresses_by_ids, insert_address, update_address,
 };
+use crate::tenant::customers::dto::ContactRole;
 use crate::tenant::customers::dto::user_input::CustomerUserInput;
 use crate::tenant::customers::model::{Customer, CustomerFull, CustomerResolved};
 use crate::tenant::customers::types::customer::{CustomerFilterBy, CustomerOrderBy};
@@ -46,7 +47,8 @@ pub trait CustomersRepository: Send + Sync {
         &self,
         query_params: &ResourceQuery<CustomerOrderBy, CustomerFilterBy>,
     ) -> RepositoryResult<(PaginatorMeta, Vec<CustomerResolved>)>;
-    async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>>;
+    async fn get_select_list_items(&self, role: ContactRole)
+    -> RepositoryResult<Vec<SelectOption>>;
     async fn insert(
         &self,
         customer_user_input: &CustomerUserInput,
@@ -220,12 +222,23 @@ impl CustomersRepository for PgPool {
         ))
     }
 
-    async fn get_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>> {
+    async fn get_select_list_items(
+        &self,
+        role: ContactRole,
+    ) -> RepositoryResult<Vec<SelectOption>> {
         Ok(sqlx::query_as::<_, SelectOption>(
-            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers WHERE deleted_at IS NULL AND status <> 'inactive' ORDER BY name",
+            "SELECT customers.id::VARCHAR as value, customers.name as title FROM customers
+             WHERE deleted_at IS NULL AND status <> 'inactive'
+               AND ($1 <> 'customer' OR is_customer) AND ($1 <> 'supplier' OR is_supplier)
+             ORDER BY name",
         )
-            .fetch_all(self)
-            .await?)
+        .bind(match role {
+            ContactRole::Any => "",
+            ContactRole::Customer => "customer",
+            ContactRole::Supplier => "supplier",
+        })
+        .fetch_all(self)
+        .await?)
     }
 
     async fn insert(
