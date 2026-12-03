@@ -125,6 +125,9 @@ export const fr: Translation = {
         sales: "Ventes",
         quotes: "Offres",
         invoices: "Factures",
+        purchases: "Achats",
+        suppliers: "Fournisseurs",
+        purchase_invoices: "Factures d'achat",
     },
     breadcrumb: {
         database: {
@@ -252,6 +255,15 @@ export const fr: Translation = {
             edit: "Modifier la facture",
             list: "Factures",
             view: "Détails de la facture",
+        },
+        supplier: {
+            list: "Fournisseurs",
+        },
+        purchase_invoice: {
+            create: "Saisir une facture d'achat",
+            edit: "Modifier la facture d'achat",
+            list: "Factures d'achat",
+            view: "Facture d'achat",
         },
     },
     auth: {
@@ -457,6 +469,14 @@ export const fr: Translation = {
         no_language: "Langue de l'entreprise",
         payment_days: "Délai de paiement (jours)",
         payment_days_hint: "Vide = délai par défaut de l'entreprise.",
+        roles: "Rôle",
+        is_customer: "Client",
+        is_supplier: "Fournisseur",
+        iban: "IBAN (compte bancaire)",
+        bic: "BIC",
+        expense_account: "Compte de charges par défaut",
+        expense_account_hint:
+            "Repris sur les lignes des factures d'achat ; modifiable par ligne.",
     },
     databases: {
         entity: "Entreprise",
@@ -866,5 +886,41 @@ export const fr: Translation = {
         choose_journal: "Choisissez un journal",
         iban: "IBAN (compte bancaire)",
         bic: "BIC",
+        purchase_journal: "Journal des achats",
+        payable_account: "Compte fournisseurs",
+        deductible_vat_account: "Compte TVA déductible",
+    },
+    purchases: {
+        supplier: "Fournisseur",
+        choose_supplier: "Choisissez un fournisseur",
+        supplier_number: "Numéro de facture du fournisseur",
+        own_number: "Numéro interne",
+        reverse_charge: "Autoliquidation",
+        reverse_charge_hint:
+            "Acquisition intracommunautaire : le fournisseur ne reçoit que le montant HTVA ; nous comptabilisons la TVA.",
+        reverse_charge_note: "Autoliquidation (art. 25ter C.TVA)",
+        deductible_percent: "% déductible",
+        expense_account: "Compte de charges",
+        choose_expense_account: "Choisissez un compte de charges",
+        deductible_vat: "TVA déductible",
+        total_payable: "À payer",
+        attachments: "Pièces jointes",
+        attachment_upload: "Joindre un fichier",
+        attachment_hint: "PDF ou image, 10 Mo maximum.",
+        attachment_uploaded: "Le fichier est joint.",
+        attachment_too_large: "Le fichier dépasse 10 Mo.",
+        attachment_remove: "Supprimer la pièce jointe",
+        attachment_save_first:
+            "Enregistrez d'abord la facture, puis joignez les fichiers.",
+        no_attachments: "Aucune pièce jointe.",
+        finalize_confirm_title: "Rendre cette facture d'achat définitive ?",
+        finalize_confirm_text:
+            "Une facture d'achat définitive reçoit son propre numéro, est comptabilisée et ne peut plus être modifiée ; seule une note de crédit peut la corriger.",
+        finalized: "La facture d'achat est définitive.",
+        credited: "Une note de crédit en brouillon a été créée.",
+        credited_invoice: "Facture créditée",
+        filter_supplier: "Fournisseur",
+        filter_status: "Statut",
+        all: "Toutes",
     },
 };

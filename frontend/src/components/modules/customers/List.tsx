@@ -78,7 +78,8 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
 
-export default function List() {
+/** The contact list; with `role="supplier"` only the suppliers. */
+export default function List({ role }: { role?: "supplier" } = {}) {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<CustomerResolvedList>([]);
@@ -101,7 +102,7 @@ export default function List() {
     } = useDataDisplayCommon(null);
 
     const refresh = useCallback(async () => {
-        const result = await dispatch(list({ query: rawQuery })).unwrap();
+        const result = await dispatch(list({ query: rawQuery, role })).unwrap();
 
         handleApiResult(result, {
             onSuccess: ({ meta, data }) => {
@@ -115,7 +116,7 @@ export default function List() {
                 }
             },
         });
-    }, [dispatch, rawQuery, setLimit, setPage, setTotal]);
+    }, [dispatch, rawQuery, role, setLimit, setPage, setTotal]);
 
     const handleDelete = async (id: string) => {
         const result = await dispatch(deleteItem({ uuid: id })).unwrap();
@@ -166,7 +167,11 @@ export default function List() {
         <>
             <Card>
                 <CardHeader>
-                    <CardTitle>{t("nav.customers")}</CardTitle>
+                    <CardTitle>
+                        {role === "supplier"
+                            ? t("nav.suppliers")
+                            : t("nav.customers")}
+                    </CardTitle>
                 </CardHeader>
                 <CardContent>
                     <ButtonGroup
@@ -220,7 +225,13 @@ export default function List() {
                             variant="outline"
                             asChild
                         >
-                            <Link to={"/vevo/letrehozas"}>
+                            <Link
+                                to={
+                                    role === "supplier"
+                                        ? "/vevo/letrehozas?role=supplier"
+                                        : "/vevo/letrehozas"
+                                }
+                            >
                                 {t("common.new")} <Plus color="green" />
                             </Link>
                         </Button>

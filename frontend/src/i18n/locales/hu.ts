@@ -125,6 +125,9 @@ export const hu = {
         sales: "Értékesítés",
         quotes: "Árajánlatok",
         invoices: "Számlák",
+        purchases: "Beszerzés",
+        suppliers: "Beszállítók",
+        purchase_invoices: "Bejövő számlák",
     },
     breadcrumb: {
         database: {
@@ -252,6 +255,15 @@ export const hu = {
             edit: "Számla módosítás",
             list: "Számlák",
             view: "Számla részletek",
+        },
+        supplier: {
+            list: "Beszállítók",
+        },
+        purchase_invoice: {
+            create: "Bejövő számla rögzítése",
+            edit: "Bejövő számla módosítása",
+            list: "Bejövő számlák",
+            view: "Bejövő számla",
         },
     },
     auth: {
@@ -459,6 +471,14 @@ export const hu = {
         payment_days: "Fizetési határidő (nap)",
         payment_days_hint:
             "Üresen hagyva a cég alapértelmezett határideje érvényes.",
+        roles: "Szerep",
+        is_customer: "Vevő",
+        is_supplier: "Beszállító",
+        iban: "IBAN (bankszámla)",
+        bic: "BIC",
+        expense_account: "Alapértelmezett költségszámla",
+        expense_account_hint:
+            "A bejövő számlák soraiba kerül, soronként módosítható.",
     },
     databases: {
         entity: "Adatbázis",
@@ -866,6 +886,41 @@ export const hu = {
         choose_journal: "Válasszon naplót",
         iban: "IBAN (bankszámlaszám)",
         bic: "BIC",
+        purchase_journal: "Beszerzési napló",
+        payable_account: "Szállítók számla",
+        deductible_vat_account: "Levonható ÁFA számla",
+    },
+    purchases: {
+        supplier: "Beszállító",
+        choose_supplier: "Válasszon beszállítót",
+        supplier_number: "Beszállító számlaszáma",
+        own_number: "Saját sorszám",
+        reverse_charge: "Fordított adózás",
+        reverse_charge_hint:
+            "Közösségen belüli beszerzés: a beszállítónak csak a nettó összeg jár, az ÁFÁ-t mi számoljuk el.",
+        reverse_charge_note: "Fordított adózás (belga ÁFA-törvény 25ter cikk)",
+        deductible_percent: "Levonható %",
+        expense_account: "Költségszámla",
+        choose_expense_account: "Válasszon költségszámlát",
+        deductible_vat: "Levonható ÁFA",
+        total_payable: "Fizetendő",
+        attachments: "Mellékletek",
+        attachment_upload: "Fájl feltöltése",
+        attachment_hint: "PDF vagy kép, legfeljebb 10 MB.",
+        attachment_uploaded: "A fájl feltöltve.",
+        attachment_too_large: "A fájl nagyobb 10 MB-nál.",
+        attachment_remove: "Melléklet törlése",
+        attachment_save_first: "Előbb mentse a számlát, utána csatolhat fájlt.",
+        no_attachments: "Nincs melléklet.",
+        finalize_confirm_title: "Véglegesíti ezt a bejövő számlát?",
+        finalize_confirm_text:
+            "A végleges bejövő számla saját sorszámot kap, könyvelésre kerül és többé nem módosítható; javítani csak jóváírással lehet.",
+        finalized: "A bejövő számla végleges.",
+        credited: "Jóváíró piszkozat készült.",
+        credited_invoice: "Jóváírt számla",
+        filter_supplier: "Beszállító",
+        filter_status: "Állapot",
+        all: "Mind",
     },
 };
 

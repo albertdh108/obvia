@@ -18,6 +18,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("react-router", () => ({
     useNavigate: () => mocks.navigate,
     useParams: () => ({ id: mocks.id }),
+    useSearchParams: () => [new URLSearchParams()],
+}));
+vi.mock("@/components/modules/accounts/lib/slice", () => ({
+    select_list: (payload: unknown) => ({ kind: "accounts", payload }),
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
 vi.mock("@/components/modules/customers/lib/slice.ts", () => ({
@@ -47,8 +51,11 @@ describe("customer editor mode", () => {
         mocks.id = undefined;
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
-        mocks.dispatch.mockImplementation(() => ({
-            unwrap: async () => ({ kind: "success", data: { data: customer } }),
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "accounts"
+                    ? { kind: "success", data: { data: [] } }
+                    : { kind: "success", data: { data: customer } },
         }));
     });
     afterEach(cleanup);
@@ -59,7 +66,9 @@ describe("customer editor mode", () => {
         render(<Edit createOnly onSuccess={onSuccess} />);
 
         expect(screen.getByText("Vevő létrehozás")).toBeInTheDocument();
-        expect(mocks.dispatch).not.toHaveBeenCalled();
+        expect(mocks.dispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({ kind: "get" }),
+        );
         fireEvent.change(screen.getByLabelText("Név"), {
             target: { value: "New customer" },
         });

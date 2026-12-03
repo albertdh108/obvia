@@ -48,7 +48,8 @@ const initialState: CustomersState = {
 
 export const select_list = createApiThunk(
     "customers/select_list",
-    (_args: object, token, signal) => customersApi.select_list(token, signal),
+    (args: { role?: "customer" | "supplier" }, token, signal) =>
+        customersApi.select_list(token, signal, args.role),
 );
 
 export const create = createAsyncThunk<
@@ -113,11 +114,11 @@ export const update = createAsyncThunk<
 
 export const list = createAsyncThunk<
     ApiResult<PaginatedCustomerResolvedListResponse>,
-    { query: string | null; silent?: boolean },
+    { query: string | null; role?: "customer" | "supplier"; silent?: boolean },
     { state: RootState }
 >(
     "customers/list",
-    async ({ query, silent = false }, { getState, dispatch, signal }) => {
+    async ({ query, role, silent = false }, { getState, dispatch, signal }) => {
         const refresh = await dispatch(refreshAccessToken({ silent }));
         if (!refreshAccessToken.fulfilled.match(refresh))
             return { kind: "aborted" };
@@ -125,7 +126,7 @@ export const list = createAsyncThunk<
         if (!getState().auth.login.token || isLogoutInProgress())
             return { kind: "aborted" };
         const token = getState().auth.login.token;
-        const result = await customersApi.list(query, token, signal);
+        const result = await customersApi.list(query, token, signal, role);
         if (!silent) notifyApiError(result);
         return result;
     },

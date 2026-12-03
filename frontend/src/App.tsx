@@ -203,6 +203,11 @@ const ROUTE_CONFIGS: RouteConfig[] = [
 
     ...crudRoutes("adatbazis", TenantsEdit, TenantsList, TenantsView),
     ...crudRoutes("vevo", CustomerEdit, CustomerList, CustomerView),
+    {
+        path: "/beszallito/lista",
+        element: () => <CustomerList role="supplier" />,
+        isPrivate: true,
+    },
     ...crudRoutes("raktarkeszlet", InventoryEdit, InventoryList, InventoryView),
     ...crudRoutes("termek", ProductsEdit, ProductsList, ProductsView),
     ...crudRoutes("feladat", TasksEdit, TasksList, TasksView),

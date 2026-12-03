@@ -54,6 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/vevo/modositas": "breadcrumb.customer.edit",
         "/vevo/lista": "breadcrumb.customer.list",
         "/vevo/reszletek": "breadcrumb.customer.view",
+        "/beszallito/lista": "breadcrumb.supplier.list",
         "/raktarkeszlet/letrehozas": "breadcrumb.stock.create",
         "/raktarkeszlet/modositas": "breadcrumb.stock.edit",
         "/raktarkeszlet/lista": "breadcrumb.stock.list",
