@@ -32,6 +32,9 @@ pub struct Journal {
     pub journal_type: String,
     /// Bank or cash account of a financial journal.
     pub account_id: Option<Uuid>,
+    /// IBAN of the own bank account (financial journals).
+    #[builder(default)]
+    pub iban: Option<String>,
     pub is_active: bool,
     pub created_by_id: Uuid,
     pub created_at: DateTime<Utc>,
@@ -47,6 +50,7 @@ pub struct JournalResolved {
     pub account_id: Option<Uuid>,
     pub account_code: Option<String>,
     pub account_name: Option<String>,
+    pub iban: Option<String>,
     pub is_active: bool,
     pub created_by_id: Uuid,
     pub created_by: String,

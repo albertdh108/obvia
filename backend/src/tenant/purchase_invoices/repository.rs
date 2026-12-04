@@ -20,6 +20,7 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
+use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome};
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::JournalEntryUserInput;
@@ -128,8 +129,10 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
         coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) as total,
         CASE WHEN p.reverse_charge THEN coalesce(p.total_net, t.total_net)
              ELSE coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) END
-            as total_payable
+            as total_payable,
+        oa.open_amount, oa.payment_status
     FROM purchase_invoices p
+    LEFT JOIN purchase_invoice_open_amounts oa ON oa.id = p.id
     JOIN customers c ON c.id = p.supplier_id
     LEFT JOIN users u ON u.id = p.created_by_id
     LEFT JOIN accounting_entries e ON e.id = p.journal_entry_id
@@ -236,6 +239,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Purchase
         vat_breakdown,
         attachments,
         supplier_copy,
+        payments: payments_on(conn, true, id).await?,
     })
 }
 

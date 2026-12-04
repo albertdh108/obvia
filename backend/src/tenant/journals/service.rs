@@ -35,6 +35,19 @@ pub const HAS_ENTRIES: &str = "Könyveléssel rendelkező napló nem törölhet�
 pub const TYPE_FIXED: &str = "Könyveléssel rendelkező napló típusa nem módosítható";
 pub const CODE_FIXED: &str = "Véglegesített könyvelésekkel rendelkező napló kódja nem módosítható";
 const DUPLICATE_CODE: &str = "Ezzel a kóddal már létezik napló";
+pub const DUPLICATE_IBAN: &str = "Ehhez az IBAN-hoz már tartozik napló";
+
+/// A unique violation on the IBAN or, otherwise, on the code.
+fn duplicate(error: crate::common::error::RepositoryError) -> AccountingServiceError {
+    if error.is_unique_violation() && error.constraint() == Some("accounting_journals_iban_key") {
+        AccountingServiceError::Duplicate {
+            message: DUPLICATE_IBAN,
+            field: "iban",
+        }
+    } else {
+        AccountingServiceError::duplicate_or(DUPLICATE_CODE, "code")(error)
+    }
+}
 
 /// The standard sale, purchase and miscellaneous journals, with codes and
 /// names in the language of the request (nl: VER, AAN, DIV; fr: VEN, ACH,
@@ -116,7 +129,7 @@ where
             .journals_repo(self.active_tenant()?)?
             .insert(payload.clone(), self.claims()?.sub())
             .await
-            .map_err(AccountingServiceError::duplicate_or(DUPLICATE_CODE, "code"))
+            .map_err(duplicate)
     }
 
     async fn get_resolved(&self, id: Uuid) -> AccountingServiceResult<JournalResolved> {
@@ -151,9 +164,7 @@ where
         if current.code != new_code && repo.has_posted_entries(id).await? {
             return Err(AccountingServiceError::Rule(CODE_FIXED));
         }
-        repo.update(payload.clone())
-            .await
-            .map_err(AccountingServiceError::duplicate_or(DUPLICATE_CODE, "code"))
+        repo.update(payload.clone()).await.map_err(duplicate)
     }
 
     async fn delete(&self, id: Uuid) -> AccountingServiceResult<()> {

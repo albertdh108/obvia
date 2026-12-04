@@ -156,12 +156,7 @@ column_names!(
 column_names!(
     BankStatementOrderBy,
     "Hibás sorrend formátum",
-    [
-        "new_balance_date",
-        "display_number",
-        "status",
-        "created_at",
-    ]
+    ["new_balance_date", "display_number", "status", "created_at",]
 );
 
 #[cfg(test)]

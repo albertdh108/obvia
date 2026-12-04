@@ -20,6 +20,7 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
+use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
@@ -142,8 +143,10 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             i.created_at, i.updated_at,
             coalesce(i.total_net, t.total_net) as total_net,
             coalesce(i.total_vat, t.total_vat) as total_vat,
-            coalesce(i.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) as total
+            coalesce(i.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) as total,
+            oa.open_amount, oa.payment_status
         FROM invoices i
+        LEFT JOIN invoice_open_amounts oa ON oa.id = i.id
         JOIN customers c ON c.id = i.customer_id
         LEFT JOIN users u ON u.id = i.created_by_id
         LEFT JOIN invoices ci ON ci.id = i.credited_invoice_id
@@ -182,6 +185,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<InvoiceF
         vat_breakdown: content.vat_breakdown,
         seller_copy,
         customer_copy,
+        payments: payments_on(conn, false, id).await?,
     })
 }
 

@@ -35,7 +35,8 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route(
                 "/import",
                 // 5 MB file plus the rest of the form.
-                post(handler::import::<A>).layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024)),
+                post(handler::import::<A>)
+                    .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024)),
             )
             .route("/delete", delete(handler::delete::<A>))
             .route("/post", post(handler::post::<A>))

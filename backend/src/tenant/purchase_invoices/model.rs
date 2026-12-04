@@ -17,7 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::common::types::amount::serialize_money;
+use crate::common::types::amount::{serialize_money, serialize_optional_money};
+use crate::tenant::bank_statements::model::PaymentView;
 use crate::tenant::sales::model::{serialize_decimal, serialize_optional_decimal, serialize_price};
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -73,6 +74,12 @@ pub struct PurchaseInvoiceResolved {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub total_payable: BigDecimal,
+    /// Final documents: what is still to be paid (or refunded).
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub open_amount: Option<BigDecimal>,
+    /// Final documents: open, partial or paid.
+    pub payment_status: Option<String>,
 }
 
 impl PurchaseInvoiceResolved {
@@ -159,6 +166,8 @@ pub struct PurchaseInvoiceFull {
     pub attachments: Vec<AttachmentInfo>,
     #[schema(value_type = Option<Object>)]
     pub supplier_copy: Option<Value>,
+    /// Bank allocations of the document.
+    pub payments: Vec<PaymentView>,
 }
 
 /// What a purchase document needs to know about its supplier.
@@ -207,11 +216,14 @@ pub mod tests {
                 total_deductible_vat: BigDecimal::from(21),
                 total: BigDecimal::from(121),
                 total_payable: BigDecimal::from(121),
+                open_amount: final_.then(|| BigDecimal::from(121)),
+                payment_status: final_.then(|| "open".to_string()),
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),
             attachments: Vec::new(),
             supplier_copy: None,
+            payments: Vec::new(),
         }
     }
 

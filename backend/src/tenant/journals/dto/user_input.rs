@@ -20,6 +20,7 @@
 use crate::common::error::v2::{AppError, AppErrorVisibility};
 use crate::common::types::UuidVO;
 use crate::common::value_object::{ValueObjectError, ValueObjectOptional, ValueObjectRequired};
+use crate::tenant::invoicing_settings::dto::normalize_iban;
 use crate::tenant::journals::types::journal::{JournalCode, JournalName, JournalType};
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ use tracing::Level;
 
 pub const ACCOUNT_REQUIRED: &str = "Pénzügyi naplóhoz bank- vagy pénztárszámla szükséges";
 pub const ACCOUNT_NOT_ALLOWED: &str = "Csak pénzügyi naplóhoz tartozhat számla";
+pub const IBAN_NOT_ALLOWED: &str = "IBAN csak pénzügyi naplóhoz adható meg";
 
 fn yes() -> bool {
     true
@@ -44,6 +46,10 @@ pub struct JournalUserInputHelper {
     /// Bank or cash account; required for a financial journal only.
     #[serde(default)]
     pub account_id: Option<String>,
+    /// IBAN of the own bank account (financial journals only); CODA files
+    /// are matched to the journal by it. Empty: none.
+    #[serde(default)]
+    pub iban: Option<String>,
     #[serde(default = "yes")]
     pub is_active: bool,
 }
@@ -55,6 +61,7 @@ pub struct JournalUserInputError {
     pub name: Option<String>,
     pub journal_type: Option<String>,
     pub account_id: Option<String>,
+    pub iban: Option<String>,
 }
 
 impl JournalUserInputError {
@@ -64,6 +71,7 @@ impl JournalUserInputError {
             && self.name.is_none()
             && self.journal_type.is_none()
             && self.account_id.is_none()
+            && self.iban.is_none()
     }
 }
 
@@ -103,6 +111,8 @@ pub struct JournalUserInput {
     pub name: ValueObjectRequired<JournalName>,
     pub journal_type: ValueObjectRequired<JournalType>,
     pub account_id: ValueObjectOptional<UuidVO>,
+    /// Normalized IBAN, without spaces.
+    pub iban: Option<String>,
     pub is_active: bool,
 }
 
@@ -132,6 +142,16 @@ impl TryFrom<JournalUserInputHelper> for JournalUserInput {
             .unwrap_or_default()
             .parse::<ValueObjectOptional<UuidVO>>()
             .inspect_err(|e| error.account_id = Some(e.to_string()));
+        let iban = normalize_iban(value.iban.as_deref().unwrap_or_default())
+            .inspect_err(|e| error.iban = Some(e.to_string()))
+            .ok()
+            .flatten();
+        if iban.is_some()
+            && let Ok(journal_type) = &journal_type
+            && journal_type.as_str().is_ok_and(|t| t != "financial")
+        {
+            error.iban = Some(IBAN_NOT_ALLOWED.to_string());
+        }
         if let (Ok(journal_type), Ok(account_id)) = (&journal_type, &account_id)
             && let Ok(journal_type) = journal_type.as_str()
         {
@@ -148,6 +168,7 @@ impl TryFrom<JournalUserInputHelper> for JournalUserInput {
                 name: name?,
                 journal_type: journal_type?,
                 account_id: account_id?,
+                iban,
                 is_active: value.is_active,
             })
         } else {
@@ -168,6 +189,7 @@ mod tests {
             name: "Bank".to_string(),
             journal_type: journal_type.to_string(),
             account_id: account_id.map(str::to_string),
+            iban: None,
             is_active: true,
         }
     }
@@ -188,6 +210,33 @@ mod tests {
                 .unwrap_err()
                 .account_id,
             Some(ACCOUNT_NOT_ALLOWED.to_string())
+        );
+    }
+
+    #[test]
+    fn test_iban_only_on_financial_journals() {
+        let account = uuid::Uuid::now_v7().to_string();
+        let mut input = helper("financial", Some(&account));
+        input.iban = Some("be21 0012 3456 7803".to_string());
+        assert_eq!(
+            JournalUserInput::try_from(input.clone())
+                .unwrap()
+                .iban
+                .as_deref(),
+            Some("BE21001234567803")
+        );
+        input.iban = Some("BE21001234567804".to_string());
+        assert!(
+            JournalUserInput::try_from(input)
+                .unwrap_err()
+                .iban
+                .is_some()
+        );
+        let mut sale = helper("sale", None);
+        sale.iban = Some("BE21001234567803".to_string());
+        assert_eq!(
+            JournalUserInput::try_from(sale).unwrap_err().iban,
+            Some(IBAN_NOT_ALLOWED.to_string())
         );
     }
 }

@@ -28,9 +28,7 @@ use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::bank_statements::dto::{
     AcceptSuggestionInput, AllocateInput, ImportForm, OpenDocumentsQuery, UnallocateInput,
 };
-use crate::tenant::bank_statements::service::{
-    BankStatementsService, CodaUpload, FILE_TOO_LARGE,
-};
+use crate::tenant::bank_statements::service::{BankStatementsService, CodaUpload, FILE_TOO_LARGE};
 use crate::tenant::purchase_invoices::handler::UPLOAD_INVALID;
 use crate::tenant::purchase_invoices::service::clean_file_name;
 use crate::tenant::sales::document::VersionInput;
@@ -81,7 +79,10 @@ pub async fn get<A: AppStateInterface>(
         (status = 401, description = "Authentication required")
     )
 )]
-#[instrument(name = "obvia::tenant::bank_statements::handler::list", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::bank_statements::handler::list",
+    skip(app_state)
+)]
 pub async fn list<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -108,8 +109,7 @@ pub async fn list<A: AppStateInterface>(
 }
 
 async fn read_file(mut multipart: Multipart) -> Result<CodaUpload, AccountingServiceError> {
-    let file_error =
-        |message: &str| AccountingServiceError::Fields(json!({ "file": message }));
+    let file_error = |message: &str| AccountingServiceError::Fields(json!({ "file": message }));
     let upload_error = |e: axum::extract::multipart::MultipartError| {
         if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
             file_error(FILE_TOO_LARGE)
@@ -168,7 +168,10 @@ pub async fn import<A: AppStateInterface>(
         (status = 422, description = "Posted")
     )
 )]
-#[instrument(name = "obvia::tenant::bank_statements::handler::delete", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::bank_statements::handler::delete",
+    skip(app_state)
+)]
 pub async fn delete<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -199,7 +202,10 @@ pub async fn delete<A: AppStateInterface>(
         (status = 422, description = "Posted already, an earlier draft, inactive journal, no open fiscal year, no suspense account, unusable account, no movements")
     )
 )]
-#[instrument(name = "obvia::tenant::bank_statements::handler::post", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::bank_statements::handler::post",
+    skip(app_state)
+)]
 pub async fn post<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -228,7 +234,10 @@ fn fields(value: serde_json::Value) -> AccountingServiceError {
         (status = 422, description = "Invalid input, amount too large, wrong direction, document not final, unusable account")
     )
 )]
-#[instrument(name = "obvia::tenant::bank_statements::handler::allocate", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::bank_statements::handler::allocate",
+    skip(app_state)
+)]
 pub async fn allocate<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -254,7 +263,10 @@ pub async fn allocate<A: AppStateInterface>(
         (status = 422, description = "Part of the posting, inactive journal, closed fiscal year")
     )
 )]
-#[instrument(name = "obvia::tenant::bank_statements::handler::unallocate", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::bank_statements::handler::unallocate",
+    skip(app_state)
+)]
 pub async fn unallocate<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,

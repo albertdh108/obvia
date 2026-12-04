@@ -73,8 +73,7 @@ pub trait BankStatementsService {
     fn get_paged(
         &self,
         query: &ResourceQuery<BankStatementOrderBy, BankStatementFilterBy>,
-    ) -> impl Future<Output = AccountingServiceResult<(PaginatorMeta, Vec<BankStatementResolved>)>>
-    + Send;
+    ) -> impl Future<Output = AccountingServiceResult<(PaginatorMeta, Vec<BankStatementResolved>)>> + Send;
     /// The ids of the statements created.
     fn import(
         &self,
@@ -141,9 +140,7 @@ where
             return Err(file_error(FILE_TOO_LARGE.into()));
         }
         let statements = coda::parse(&upload.data).map_err(|e| file_error(e.message()))?;
-        let repo = self
-            .module()
-            .bank_statements_repo(self.active_tenant()?)?;
+        let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         match repo
             .import(upload.file_name, statements, self.claims()?.sub())
             .await?
@@ -174,9 +171,7 @@ where
     }
 
     async fn post(&self, input: &VersionInput) -> AccountingServiceResult<BankStatementFull> {
-        let repo = self
-            .module()
-            .bank_statements_repo(self.active_tenant()?)?;
+        let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         let rule = |message| Err(AccountingServiceError::Rule(message));
         match repo
             .post(input.id, input.updated_at, self.claims()?.sub())
@@ -199,9 +194,7 @@ where
         &self,
         request: AllocationRequest,
     ) -> AccountingServiceResult<BankStatementFull> {
-        let repo = self
-            .module()
-            .bank_statements_repo(self.active_tenant()?)?;
+        let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         let rule = |message| Err(AccountingServiceError::Rule(message));
         match repo.allocate(request, self.claims()?.sub()).await? {
             AllocateOutcome::Allocated(statement_id) => Ok(repo.get_full(statement_id).await?),
@@ -223,9 +216,7 @@ where
     }
 
     async fn unallocate(&self, allocation_id: Uuid) -> AccountingServiceResult<BankStatementFull> {
-        let repo = self
-            .module()
-            .bank_statements_repo(self.active_tenant()?)?;
+        let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         match repo.unallocate(allocation_id, self.claims()?.sub()).await? {
             UnallocateOutcome::Removed(statement_id) => Ok(repo.get_full(statement_id).await?),
             UnallocateOutcome::PartOfPosting => Err(AccountingServiceError::Rule(PART_OF_POSTING)),
@@ -243,9 +234,7 @@ where
         line_id: Uuid,
         index: usize,
     ) -> AccountingServiceResult<BankStatementFull> {
-        let repo = self
-            .module()
-            .bank_statements_repo(self.active_tenant()?)?;
+        let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         let statement_id = repo.statement_of_line(line_id).await?;
         let full = repo.get_full(statement_id).await?;
         let suggestion = full

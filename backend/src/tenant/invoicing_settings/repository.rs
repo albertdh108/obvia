@@ -35,6 +35,7 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
         s.payable_account_id, pa.code || ' ' || pa.name as payable_account,
         s.deductible_vat_account_id,
         da.code || ' ' || da.name as deductible_vat_account,
+        s.suspense_account_id, sa.code || ' ' || sa.name as suspense_account,
         s.iban, s.bic, s.updated_at
     FROM invoicing_settings s
     LEFT JOIN accounting_journals j ON j.id = s.sales_journal_id
@@ -44,6 +45,7 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
     LEFT JOIN accounting_journals pj ON pj.id = s.purchase_journal_id
     LEFT JOIN accounting_accounts pa ON pa.id = s.payable_account_id
     LEFT JOIN accounting_accounts da ON da.id = s.deductible_vat_account_id
+    LEFT JOIN accounting_accounts sa ON sa.id = s.suspense_account_id
     ORDER BY s.id LIMIT 1
 "#;
 
@@ -75,7 +77,8 @@ impl InvoicingSettingsRepository for PgPool {
                  language = $3, sales_journal_id = $4, receivable_account_id = $5,
                  revenue_account_id = $6, vat_account_id = $7, iban = $8, bic = $9,
                  purchase_journal_id = $10, payable_account_id = $11,
-                 deductible_vat_account_id = $12, updated_at = now()",
+                 deductible_vat_account_id = $12, suspense_account_id = $13,
+                 updated_at = now()",
         )
         .bind(input.payment_days)
         .bind(input.quote_validity_days)
@@ -89,6 +92,7 @@ impl InvoicingSettingsRepository for PgPool {
         .bind(input.purchase_journal_id)
         .bind(input.payable_account_id)
         .bind(input.deductible_vat_account_id)
+        .bind(input.suspense_account_id)
         .execute(&mut *tx)
         .await?;
         let settings = settings_on(&mut tx).await?;

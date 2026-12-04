@@ -112,7 +112,11 @@ fn optional_uuid(errors: &mut Map<String, Value>, name: &str, text: &str) -> Opt
 }
 
 /// A positive amount with at most two decimals.
-pub fn positive_amount(errors: &mut Map<String, Value>, name: &str, text: &str) -> Option<BigDecimal> {
+pub fn positive_amount(
+    errors: &mut Map<String, Value>,
+    name: &str,
+    text: &str,
+) -> Option<BigDecimal> {
     match Amount::new(text) {
         Ok(None) => {
             errors.insert(name.into(), REQUIRED.into());

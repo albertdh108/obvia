@@ -87,6 +87,14 @@ impl RepositoryError {
         false
     }
 
+    /// The constraint a database error is about, if any.
+    pub fn constraint(&self) -> Option<&str> {
+        if let RepositoryError::Database(Error::Database(database_error)) = self {
+            return database_error.constraint();
+        }
+        None
+    }
+
     /// A rule of the database refused the change: a check constraint, an
     /// exclusion constraint, a foreign key or a trigger raising
     /// `check_violation` (used by the accounting tables).

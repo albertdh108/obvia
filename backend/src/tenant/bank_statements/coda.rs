@@ -153,9 +153,15 @@ fn account(line: &[char], start: usize) -> (String, String) {
     // `start` is the first position of the 37-character account field.
     let structure = line[1];
     let (account, currency) = if structure == '0' {
-        (field(line, start, start + 11), field(line, start + 13, start + 15))
+        (
+            field(line, start, start + 11),
+            field(line, start + 13, start + 15),
+        )
     } else {
-        (field(line, start, start + 33), field(line, start + 34, start + 36))
+        (
+            field(line, start, start + 33),
+            field(line, start + 34, start + 36),
+        )
     };
     let account: String = account.chars().filter(|c| !c.is_whitespace()).collect();
     (account, currency.trim().to_string())
@@ -376,7 +382,10 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                         return Err(CodaError::Line(at));
                     };
                     let communication = tidy(&field(&line, 63, 115));
-                    parent.line.details.push_str(&format!("{value} {communication}\n"));
+                    parent
+                        .line
+                        .details
+                        .push_str(&format!("{value} {communication}\n"));
                     target = Target::Detail;
                 }
             }
@@ -531,7 +540,13 @@ pub(crate) mod tests {
     pub const CUSTOMER_IBAN: &str = "BE57063000000035";
 
     pub fn header() -> String {
-        record(&[(1, "00000"), (6, "150127"), (12, "001"), (15, "05"), (128, "2")])
+        record(&[
+            (1, "00000"),
+            (6, "150127"),
+            (12, "001"),
+            (15, "05"),
+            (128, "2"),
+        ])
     }
 
     pub fn old_balance(sequence: i32, cents: i64, date: &str) -> String {
@@ -659,8 +674,14 @@ pub(crate) mod tests {
         assert_eq!(s.sequence, 1);
         assert_eq!(s.old_balance, money("1000.00"));
         assert_eq!(s.new_balance, money("1179.00"));
-        assert_eq!(s.old_balance_date, NaiveDate::from_ymd_opt(2027, 1, 14).unwrap());
-        assert_eq!(s.new_balance_date, NaiveDate::from_ymd_opt(2027, 1, 15).unwrap());
+        assert_eq!(
+            s.old_balance_date,
+            NaiveDate::from_ymd_opt(2027, 1, 14).unwrap()
+        );
+        assert_eq!(
+            s.new_balance_date,
+            NaiveDate::from_ymd_opt(2027, 1, 15).unwrap()
+        );
         assert_eq!(s.holder_name, "Proefbedrijf BV");
         assert_eq!(s.lines.len(), 3);
 
@@ -783,10 +804,8 @@ pub(crate) mod tests {
 
     #[test]
     fn refuses_wrong_totals() {
-        let file = sample("090933755493").replace(
-            &trailer(7, 18_400, 36_300),
-            &trailer(7, 18_400, 36_301),
-        );
+        let file = sample("090933755493")
+            .replace(&trailer(7, 18_400, 36_300), &trailer(7, 18_400, 36_301));
         assert_eq!(parse(file.as_bytes()), Err(CodaError::Totals));
     }
 
@@ -809,10 +828,7 @@ pub(crate) mod tests {
     #[test]
     fn refuses_an_empty_file_and_a_third_decimal() {
         assert_eq!(parse(b""), Err(CodaError::Empty));
-        let file = sample("090933755493").replace(
-            &amount15(36_300),
-            &format!("{:015}", 363_001),
-        );
+        let file = sample("090933755493").replace(&amount15(36_300), &format!("{:015}", 363_001));
         assert!(matches!(parse(file.as_bytes()), Err(CodaError::Line(_))));
     }
 
@@ -833,8 +849,14 @@ pub(crate) mod tests {
 
     #[test]
     fn checks_structured_digits() {
-        assert_eq!(structured_digits("090/9337/55493").as_deref(), Some("090933755493"));
-        assert_eq!(structured_digits("000000009797").as_deref(), Some("000000009797"));
+        assert_eq!(
+            structured_digits("090/9337/55493").as_deref(),
+            Some("090933755493")
+        );
+        assert_eq!(
+            structured_digits("000000009797").as_deref(),
+            Some("000000009797")
+        );
         assert_eq!(structured_digits("090933755494"), None);
         assert_eq!(structured_digits("12345"), None);
     }

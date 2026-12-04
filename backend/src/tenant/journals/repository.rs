@@ -58,6 +58,7 @@ const RESOLVED_COLUMNS: &str = r#"
     accounting_journals.account_id as account_id,
     accounting_accounts.code as account_code,
     accounting_accounts.name as account_name,
+    accounting_journals.iban as iban,
     accounting_journals.is_active as is_active,
     accounting_journals.created_by_id as created_by_id,
     coalesce(users.last_name || ' ' || users.first_name, '') as created_by,
@@ -170,8 +171,8 @@ impl JournalsRepository for PgPool {
 
     async fn insert(&self, input: JournalUserInput, sub: Uuid) -> RepositoryResult<Journal> {
         Ok(sqlx::query_as::<_, Journal>(
-            "INSERT INTO accounting_journals (code, name, journal_type, account_id, is_active, created_by_id)
-             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+            "INSERT INTO accounting_journals (code, name, journal_type, account_id, is_active, created_by_id, iban)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
         )
         .bind(input.code.as_str()?)
         .bind(input.name.as_str()?)
@@ -179,6 +180,7 @@ impl JournalsRepository for PgPool {
         .bind(input.account_id.as_uuid())
         .bind(input.is_active)
         .bind(sub)
+        .bind(&input.iban)
         .fetch_one(self)
         .await?)
     }
@@ -190,7 +192,8 @@ impl JournalsRepository for PgPool {
             .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
         Ok(sqlx::query_as::<_, Journal>(
             "UPDATE accounting_journals
-             SET code = $1, name = $2, journal_type = $3, account_id = $4, is_active = $5
+             SET code = $1, name = $2, journal_type = $3, account_id = $4, is_active = $5,
+                 iban = $7
              WHERE id = $6 RETURNING *",
         )
         .bind(input.code.as_str()?)
@@ -199,6 +202,7 @@ impl JournalsRepository for PgPool {
         .bind(input.account_id.as_uuid())
         .bind(input.is_active)
         .bind(id)
+        .bind(&input.iban)
         .fetch_one(self)
         .await?)
     }

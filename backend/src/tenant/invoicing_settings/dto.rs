@@ -58,6 +58,9 @@ pub struct InvoicingSettingsInputHelper {
     pub payable_account_id: Option<String>,
     #[serde(default)]
     pub deductible_vat_account_id: Option<String>,
+    /// Suspense account for unmatched bank amounts; empty: account 499.
+    #[serde(default)]
+    pub suspense_account_id: Option<String>,
     #[serde(default, deserialize_with = "text")]
     pub iban: String,
     #[serde(default, deserialize_with = "text")]
@@ -76,6 +79,7 @@ pub struct InvoicingSettingsInputError {
     pub purchase_journal_id: Option<String>,
     pub payable_account_id: Option<String>,
     pub deductible_vat_account_id: Option<String>,
+    pub suspense_account_id: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
 }
@@ -109,6 +113,7 @@ pub struct InvoicingSettingsInput {
     pub purchase_journal_id: Option<Uuid>,
     pub payable_account_id: Option<Uuid>,
     pub deductible_vat_account_id: Option<Uuid>,
+    pub suspense_account_id: Option<Uuid>,
     pub iban: Option<String>,
     pub bic: Option<String>,
 }
@@ -215,6 +220,7 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             &value.deductible_vat_account_id,
             &mut error.deductible_vat_account_id,
         );
+        let suspense_account_id = id(&value.suspense_account_id, &mut error.suspense_account_id);
         let iban = normalize_iban(&value.iban)
             .map_err(|e| error.iban = Some(e.to_string()))
             .ok()
@@ -237,6 +243,7 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             purchase_journal_id,
             payable_account_id,
             deductible_vat_account_id,
+            suspense_account_id,
             iban,
             bic,
         })

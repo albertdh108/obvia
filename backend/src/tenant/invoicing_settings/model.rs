@@ -43,6 +43,9 @@ pub struct InvoicingSettings {
     pub payable_account: Option<String>,
     pub deductible_vat_account_id: Option<Uuid>,
     pub deductible_vat_account: Option<String>,
+    /// Where unmatched bank amounts are posted (empty: account 499).
+    pub suspense_account_id: Option<Uuid>,
+    pub suspense_account: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
     pub updated_at: DateTime<Utc>,
@@ -91,6 +94,8 @@ pub mod tests {
             payable_account: Some("440 Leveranciers".to_string()),
             deductible_vat_account_id: Some(Uuid::now_v7()),
             deductible_vat_account: Some("411 Terug te vorderen btw".to_string()),
+            suspense_account_id: None,
+            suspense_account: None,
             iban: None,
             bic: None,
             updated_at: *TEST_TIME,
