@@ -22,7 +22,7 @@
 
 use crate::common::peppol::{
     DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, InboxItem, PeppolError, PeppolFinding,
-    PeppolProvider,
+    PeppolProvider, PeppolResult,
 };
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::peppol::build::{import_lines, import_notes, is_reverse_charge};
@@ -86,6 +86,24 @@ pub fn doctype_of(document_type: &str) -> &'static str {
     } else {
         DOCTYPE_INVOICE
     }
+}
+
+/// The first of `found` the customer is registered under on Peppol, in
+/// order. An error means the provider could not answer: nothing is known.
+pub async fn registered_as(
+    provider: &dyn PeppolProvider,
+    found: &[Participant],
+) -> PeppolResult<Option<Participant>> {
+    for candidate in found {
+        if provider
+            .verify_participant(&candidate.to_string())
+            .await?
+            .on_peppol
+        {
+            return Ok(Some(candidate.clone()));
+        }
+    }
+    Ok(None)
 }
 
 pub fn unavailable(e: PeppolError) -> AccountingServiceError {
@@ -859,5 +877,28 @@ mod tests {
                 imported: 0
             }
         );
+    }
+
+    #[tokio::test]
+    async fn test_lookup_outage_is_an_error_not_a_no() {
+        let found = vec![
+            Participant {
+                scheme: "0208".into(),
+                value: "0000000097".into(),
+            },
+            Participant {
+                scheme: "9925".into(),
+                value: "BE0000000097".into(),
+            },
+        ];
+        // Provider down: unknown, so nothing may be stored as "not on Peppol".
+        assert!(registered_as(&Down, &found).await.is_err());
+        // Provider answers: the first identifier it knows.
+        let provider = Stub::default();
+        assert_eq!(
+            registered_as(&provider, &found).await.unwrap(),
+            Some(found[0].clone())
+        );
+        assert_eq!(registered_as(&Down, &[]).await.unwrap(), None);
     }
 }

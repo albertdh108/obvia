@@ -92,6 +92,15 @@ pub trait PeppolRepository: Send + Sync {
         status: String,
         errors: Vec<PeppolFinding>,
     ) -> RepositoryResult<()>;
+    /// Stores an attempt that failed before it could be handed over.
+    async fn record_failed(
+        &self,
+        invoice_id: Uuid,
+        provider: String,
+        document_type: String,
+        errors: Vec<PeppolFinding>,
+        sub: Option<Uuid>,
+    ) -> RepositoryResult<()>;
     /// Claims a queued attempt for handing over (status sending); false
     /// when another run has it or it is no longer queued.
     async fn claim_send(&self, id: Uuid) -> RepositoryResult<bool>;
@@ -404,6 +413,29 @@ impl PeppolRepository for PgPool {
         .bind(provider_document_id)
         .bind(status)
         .bind(json!(errors))
+        .execute(self)
+        .await?;
+        Ok(())
+    }
+
+    async fn record_failed(
+        &self,
+        invoice_id: Uuid,
+        provider: String,
+        document_type: String,
+        errors: Vec<PeppolFinding>,
+        sub: Option<Uuid>,
+    ) -> RepositoryResult<()> {
+        sqlx::query(
+            "INSERT INTO peppol_documents (direction, document_type, invoice_id, provider,
+                 status, xml, errors, created_by_id)
+             VALUES ('out', $2, $1, $3, 'failed', '', $4, $5)",
+        )
+        .bind(invoice_id)
+        .bind(document_type)
+        .bind(provider)
+        .bind(json!(errors))
+        .bind(sub)
         .execute(self)
         .await?;
         Ok(())

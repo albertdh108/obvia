@@ -27,7 +27,10 @@ use crate::tenant::peppol::build::{Extras, build_document, own_participant, part
 use crate::tenant::peppol::checks::{
     SELLER_ADDRESS_MISSING, SELLER_NAME_MISSING, SELLER_VAT_MISSING, check,
 };
-use crate::tenant::peppol::engine::{Engine, FetchResult, RefreshResult, findings_of, unavailable};
+use crate::tenant::peppol::engine::{
+    Engine, FetchResult, PROVIDER_UNAVAILABLE, RefreshResult, findings_of, registered_as,
+    unavailable,
+};
 use crate::tenant::peppol::identifiers::{Participant, candidates, legal_registration};
 use crate::tenant::peppol::model::{
     CustomerPeppolCheck, ImportOutcome, InboxEntry, PeppolDocument, PeppolStatus,
@@ -67,6 +70,9 @@ struct Prepared {
     company_ref: String,
     recipient: Option<Participant>,
     xml: String,
+    /// The provider could not say where the customer is registered: the
+    /// recipient is the preferred identifier, not yet confirmed.
+    lookup_down: bool,
 }
 
 pub trait PeppolService {
@@ -222,26 +228,25 @@ where
             return Err(AccountingServiceError::Fields(Value::Object(errors)));
         }
         // Then the identifier the customer is registered under.
-        let mut recipient = None;
-        for candidate in &found {
-            let check = provider
-                .verify_participant(&candidate.to_string())
-                .await
-                .map_err(unavailable)?;
-            if check.on_peppol {
-                recipient = Some(candidate.clone());
-                break;
+        let (recipient, lookup_down) = match registered_as(provider, &found).await {
+            Ok(recipient) => {
+                repo.save_customer_check(
+                    i.customer_id,
+                    recipient.as_ref().or(found.first()).map(|p| p.to_string()),
+                    recipient.is_some(),
+                )
+                .await?;
+                if recipient.is_none() {
+                    return Err(AccountingServiceError::Rule(NOT_ON_PEPPOL));
+                }
+                (recipient, false)
             }
-        }
-        repo.save_customer_check(
-            i.customer_id,
-            recipient.as_ref().or(found.first()).map(|p| p.to_string()),
-            recipient.is_some(),
-        )
-        .await?;
-        if recipient.is_none() {
-            return Err(AccountingServiceError::Rule(NOT_ON_PEPPOL));
-        }
+            // Not known: the customer check stays as it was.
+            Err(e) => {
+                tracing::warn!("Peppol lookup: {e}");
+                (found.first().cloned(), true)
+            }
+        };
         let (pdf, _) = self.invoice_pdf(&full).await?;
         let document = build_document(
             &full,
@@ -259,6 +264,7 @@ where
             full,
             company_ref,
             recipient,
+            lookup_down,
         })
     }
 
@@ -283,6 +289,10 @@ where
         else {
             return Err(AccountingServiceError::Rule(ALREADY_SENT));
         };
+        if prepared.lookup_down {
+            // Stays queued; the next status refresh hands it over.
+            return Ok(());
+        }
         let document = repo
             .get(id)
             .await?
@@ -390,17 +400,9 @@ where
         } else {
             candidates(&party.country, party.vat_number.as_deref())
         };
-        let mut on_peppol = None;
-        for candidate in &found {
-            let check = provider
-                .verify_participant(&candidate.to_string())
-                .await
-                .map_err(unavailable)?;
-            if check.on_peppol {
-                on_peppol = Some(candidate.clone());
-                break;
-            }
-        }
+        let on_peppol = registered_as(&*provider, &found)
+            .await
+            .map_err(unavailable)?;
         Ok(repo
             .save_customer_check(
                 customer_id,
@@ -413,6 +415,9 @@ where
     async fn send_invoice(&self, invoice_id: Uuid) -> AccountingServiceResult<InvoiceFull> {
         let provider = self.peppol_provider();
         let prepared = self.prepare_send(invoice_id, &*provider).await?;
+        if prepared.lookup_down {
+            return Err(AccountingServiceError::Rule(PROVIDER_UNAVAILABLE));
+        }
         self.send_prepared(prepared, &*provider).await?;
         Ok(self
             .module()
@@ -442,20 +447,14 @@ where
             .await?
             .invoice
             .kind;
-        if let Some(id) = repo
-            .start_send(
-                invoice_id,
-                provider.name().into(),
-                None,
-                kind,
-                String::new(),
-                Some(self.claims()?.sub()),
-            )
-            .await?
-        {
-            repo.update_send(id, None, "failed".into(), findings_of(&error))
-                .await?;
-        }
+        repo.record_failed(
+            invoice_id,
+            provider.name().into(),
+            kind,
+            findings_of(&error),
+            Some(self.claims()?.sub()),
+        )
+        .await?;
         Ok(())
     }
 
