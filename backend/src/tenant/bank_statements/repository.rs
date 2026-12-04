@@ -405,6 +405,45 @@ async fn suggestions_for(
                 },
             );
         }
+        // A customer who pays without (or with a wrong) structured reference:
+        // its open invoices with exactly this amount, as a proposal only.
+        let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+            "SELECT d.target, d.id, d.kind, d.display_number, d.customer_id, d.customer_name,
+                 d.supplier_name, d.invoice_date, d.due_date, d.amount, d.open_amount,
+                 d.structured_reference, d.supplier_number
+             FROM ({OPEN_DOCUMENTS}) d
+             JOIN customers c ON c.id = d.customer_id
+             WHERE d.target = 'invoice' AND d.incoming = $1 AND d.open_amount = $2
+               AND upper(replace(c.iban, ' ', '')) = $3 AND c.is_customer
+             ORDER BY d.due_date"
+        )))
+        .bind(incoming)
+        .bind(&rest)
+        .bind(iban)
+        .fetch_all(&mut *conn)
+        .await?;
+        for d in documents {
+            if already("invoice", d.id)
+                || found
+                    .iter()
+                    .any(|s: &Suggestion| s.target == "invoice" && s.target_id == d.id)
+            {
+                continue;
+            }
+            push(
+                &mut found,
+                Suggestion {
+                    index: 0,
+                    target: "invoice".into(),
+                    target_id: d.id,
+                    label: d.display_number,
+                    customer_id: Some(d.customer_id),
+                    customer_name: Some(d.customer_name),
+                    amount: d.open_amount,
+                    reason: "customer_iban".into(),
+                },
+            );
+        }
     }
     if let Some(key) = counterparty_key(line) {
         let remembered: Option<(Uuid, String, Option<Uuid>, Option<String>)> = sqlx::query_as(

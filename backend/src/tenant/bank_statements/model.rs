@@ -144,7 +144,7 @@ pub struct Suggestion {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub amount: BigDecimal,
-    /// structured_reference, structured_reference_amount, supplier_iban or
+    /// structured_reference, structured_reference_amount, supplier_iban, customer_iban or
     /// counterparty_account.
     pub reason: String,
 }

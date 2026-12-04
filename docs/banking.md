@@ -77,7 +77,10 @@ purchases (`docs/purchases.md`).
   3. money out, counterparty IBAN equal to a supplier's IBAN and amount
      equal to the open amount of one of its purchase invoices: suggestion
      (automatic if exactly one such invoice);
-  4. a remembered account for the counterparty IBAN (or name when there is
+  4. money in, counterparty IBAN equal to a customer's IBAN and amount
+     equal to the open amount of one of its invoices: suggestion only
+     (owner, 4 Dec 2026);
+  5. a remembered account for the counterparty IBAN (or name when there is
      no IBAN): suggestion.
 - **Posting** (`/post` with `{ id, updated_at }`, 409 on mismatch): one entry
   in the bank journal, dated at the new balance date, which must lie in an
