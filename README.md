@@ -3,6 +3,24 @@
 A modern Enterprise Resource Planning (ERP) system built with Rust and React. Obvia ERP features a multi-tenant
 architecture designed for scalability and security.
 
+## This fork
+
+This repository (`albertdh108/obvia`) is a fork of
+[kovacsdavid/obvia](https://github.com/kovacsdavid/obvia) by Kovács Dávid, extended by
+Albert D'Haen towards a complete European ERP:
+
+- translation (Dutch, French, English next to Hungarian)
+- Belgian basis: addresses, VAT numbers, European VAT categories
+- accounting core: chart of accounts (Belgian MAR), fiscal years, journals, entries, reports
+- quotes, sales invoices and credit notes with PDF and structured reference
+- suppliers and purchase invoices
+- bank statements (CODA) and reconciliation, payment status
+- Peppol e-invoicing (in progress)
+
+Designs and decisions are in [`docs/`](docs); the plan towards a European ERP is in
+[`docs/european-standard.md`](docs/european-standard.md). Upstream changes are merged
+regularly.
+
 ## Overview
 
 Obvia ERP is designed as a full-stack web application:
