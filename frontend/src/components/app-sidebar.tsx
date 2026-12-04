@@ -47,6 +47,7 @@ import {
     Notebook,
     Scale,
     Boxes,
+    Landmark,
     Database,
     HandCoins,
     HandPlatter,
@@ -312,6 +313,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         needActiveDatabase: true,
                         icon: <BookOpen />,
                         isActive: location.pathname.includes("/konyveles/"),
+                    },
+                    {
+                        title: t("nav.bank_statements"),
+                        url: "/bankkivonat/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Landmark />,
+                        isActive: location.pathname.includes("/bankkivonat/"),
                     },
                     {
                         title: t("nav.accounts"),

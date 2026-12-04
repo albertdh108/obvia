@@ -218,6 +218,11 @@ export default function List() {
                                     {item.account_code
                                         ? `${item.account_code} ${item.account_name ?? ""}`
                                         : ""}
+                                    {item.iban ? (
+                                        <div className="font-mono text-xs text-muted-foreground">
+                                            {item.iban}
+                                        </div>
+                                    ) : null}
                                 </TableCell>
                                 <TableCell>
                                     <Badge

@@ -46,6 +46,8 @@ export const journalUserInputSchema = z.looseObject({
     name: z.string(),
     journal_type: z.string(),
     account_id: z.string().nullable(),
+    /** Financial journals: the own bank account; "" for none. */
+    iban: z.string().optional(),
     is_active: z.boolean(),
 });
 
@@ -55,6 +57,7 @@ export const journalErrorSchema = z.looseObject({
     name: nullableString,
     journal_type: nullableString,
     account_id: nullableString,
+    iban: nullableString,
     is_active: nullableString,
 });
 
@@ -66,6 +69,7 @@ export const journalSchema = z.looseObject({
     account_id: nullableString,
     account_code: nullableString,
     account_name: nullableString,
+    iban: nullableString,
     is_active: z.boolean(),
     created_by: nullableString,
     created_at: z.string(),

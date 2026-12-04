@@ -43,6 +43,7 @@ const LIST_TITLES = {
     arajanlat: "breadcrumb.quote.list",
     szamla: "breadcrumb.invoice.list",
     "bejovo-szamla": "breadcrumb.purchase_invoice.list",
+    bankkivonat: "breadcrumb.bank_statement.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {

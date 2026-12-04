@@ -24,6 +24,7 @@ import { Button, FieldErrorV2, Input } from "@/components/ui";
 import { ConditionalCard } from "@/components/ui/card.tsx";
 import {
     Field,
+    FieldDescription,
     FieldGroup,
     FieldLabel,
     FieldLegend,
@@ -52,6 +53,7 @@ interface JournalForm {
     name: string;
     journal_type: string;
     account_id: string;
+    iban: string;
     is_active: boolean;
 }
 
@@ -65,6 +67,7 @@ export default function Edit() {
         name: "",
         journal_type: "sale",
         account_id: "",
+        iban: "",
         is_active: true,
     });
     const [errors, setErrors] = React.useState<JournalError | null>(null);
@@ -95,6 +98,7 @@ export default function Edit() {
                             name: data.name,
                             journal_type: data.journal_type,
                             account_id: data.account_id ?? "",
+                            iban: data.iban ?? "",
                             is_active: data.is_active,
                         }),
                 }),
@@ -110,6 +114,8 @@ export default function Edit() {
             // Only financial journals have a bank or cash account.
             account_id:
                 financial && form.account_id !== "" ? form.account_id : null,
+            // Only financial journals have an own bank account (IBAN).
+            iban: financial ? form.iban.replace(/\s+/g, "").toUpperCase() : "",
         };
         const result = await dispatch(save({ input })).unwrap();
         handleApiResult(result, {
@@ -213,6 +219,26 @@ export default function Edit() {
                                     invalid={isInvalid("account_id")}
                                 />
                                 <FieldErrorV2 error={errors?.account_id} />
+                            </Field>
+                        ) : null}
+                        {financial ? (
+                            <Field data-invalid={isInvalid("iban")}>
+                                <FieldLabel htmlFor="iban">
+                                    {t("journals.iban")}
+                                </FieldLabel>
+                                <Input
+                                    id="iban"
+                                    placeholder="BE68 5390 0754 7034"
+                                    value={form.iban}
+                                    onChange={(e) =>
+                                        setField("iban", e.target.value)
+                                    }
+                                    aria-invalid={isInvalid("iban")}
+                                />
+                                <FieldDescription>
+                                    {t("journals.iban_hint")}
+                                </FieldDescription>
+                                <FieldErrorV2 error={errors?.iban} />
                             </Field>
                         ) : null}
                         <Field data-invalid={isInvalid("is_active")}>
