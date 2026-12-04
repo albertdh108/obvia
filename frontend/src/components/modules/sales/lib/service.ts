@@ -254,6 +254,9 @@ export function updateSettings(
             ...input,
             payment_days: String(input.payment_days),
             quote_validity_days: String(input.quote_validity_days),
+            ...(input.peppol_enabled === undefined
+                ? {}
+                : { peppol_enabled: String(input.peppol_enabled) }),
         },
     });
 }

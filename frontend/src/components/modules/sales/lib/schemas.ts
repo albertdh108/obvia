@@ -180,6 +180,8 @@ export const invoicingSettingsSchema = z.looseObject({
     payable_account_id: nullableString.optional(),
     deductible_vat_account_id: nullableString.optional(),
     suspense_account_id: nullableString.optional(),
+    peppol_enabled: z.boolean().nullish(),
+    default_expense_account_id: nullableString.optional(),
     updated_at: nullableString,
 });
 
@@ -197,6 +199,8 @@ export const invoicingSettingsInputSchema = z.looseObject({
     payable_account_id: z.string().nullable().optional(),
     deductible_vat_account_id: z.string().nullable().optional(),
     suspense_account_id: z.string().nullable().optional(),
+    peppol_enabled: z.boolean().optional(),
+    default_expense_account_id: z.string().nullable().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -213,6 +217,8 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     payable_account_id: nullableString.optional(),
     deductible_vat_account_id: nullableString.optional(),
     suspense_account_id: nullableString.optional(),
+    peppol_enabled: nullableString.optional(),
+    default_expense_account_id: nullableString.optional(),
 });
 
 /** The customer fields a document needs when the customer is chosen. */
