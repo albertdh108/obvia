@@ -25,6 +25,7 @@ import {
     successResponseSchema,
 } from "@/lib/api/schemas";
 import { paymentSchema } from "@/components/modules/bank_statements/lib/schemas";
+import { peppolErrorSchema } from "@/components/modules/peppol/lib/schemas";
 
 const nullableString = z.string().nullish();
 
@@ -158,6 +159,9 @@ export const invoiceSummarySchema = z.looseObject({
     finalized_by: nullableString,
     open_amount: nullableString,
     payment_status: nullableString,
+    peppol_status: nullableString,
+    peppol_errors: z.array(peppolErrorSchema).nullish(),
+    peppol_document_id: nullableString,
 });
 
 export const invoiceSchema = invoiceSummarySchema.extend({
@@ -229,6 +233,8 @@ export const documentCustomerSchema = z.looseObject({
     customer_type: z.string(),
     language: nullableString,
     payment_days: z.number().nullish(),
+    on_peppol: z.boolean().nullish(),
+    peppol_id: nullableString,
 });
 
 /** A product or service as a line source: its price and VAT rate. */

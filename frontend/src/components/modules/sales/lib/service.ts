@@ -142,15 +142,21 @@ export function finalizeDocument(
     updatedAt: string,
     token: string | null,
     signal?: AbortSignal,
+    sendPeppol?: boolean,
 ) {
     const action = kind === "quote" ? "issue" : "finalize";
+    // Invoices and credit notes: also send via Peppol (text, as all input).
+    const peppol =
+        kind !== "quote" && sendPeppol !== undefined
+            ? { send_peppol: String(sendPeppol) }
+            : {};
     return apiRequest(`${BASE[kind]}/${action}`, {
         method: "POST",
         token,
         signal,
         guard: isAnySuccessResponse,
         formErrorGuard: isDocumentError,
-        body: { id, updated_at: updatedAt },
+        body: { id, updated_at: updatedAt, ...peppol },
     });
 }
 
