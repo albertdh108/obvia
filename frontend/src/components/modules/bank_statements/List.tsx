@@ -101,7 +101,10 @@ export default function List() {
         totalPages,
         filterBy,
         filterValue,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon({
+        defaultOrderBy: "display_number",
+        defaultOrder: "desc",
+    });
 
     const refresh = useCallback(() => {
         dispatch(list({ query: rawQuery }))

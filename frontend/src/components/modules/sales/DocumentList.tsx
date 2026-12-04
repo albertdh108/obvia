@@ -129,7 +129,10 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
         totalPages,
         filterBy,
         filterValue,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon({
+        defaultOrderBy: "display_number",
+        defaultOrder: "desc",
+    });
 
     const refresh = useCallback(() => {
         const keep = ({

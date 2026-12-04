@@ -111,7 +111,10 @@ export default function List() {
         totalPages,
         filterBy,
         filterValue,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon({
+        defaultOrderBy: "invoice_date",
+        defaultOrder: "desc",
+    });
 
     const refresh = useCallback(() => {
         dispatch(list({ query: rawQuery }))

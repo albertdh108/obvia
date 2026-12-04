@@ -82,7 +82,10 @@ export default function List() {
         paginatorSelect,
         orderSelect,
         totalPages,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon({
+        defaultOrderBy: "start_date",
+        defaultOrder: "desc",
+    });
 
     const refresh = useCallback(() => {
         dispatch(list({ query: rawQuery }))

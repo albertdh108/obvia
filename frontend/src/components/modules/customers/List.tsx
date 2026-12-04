@@ -99,7 +99,7 @@ export default function List({ role }: { role?: "supplier" } = {}) {
         totalPages,
         filterValue,
         setFilterValue,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon();
 
     const refresh = useCallback(async () => {
         const result = await dispatch(list({ query: rawQuery, role })).unwrap();

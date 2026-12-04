@@ -71,7 +71,10 @@ export default function List() {
         paginatorSelect,
         orderSelect,
         totalPages,
-    } = useDataDisplayCommon(null);
+    } = useDataDisplayCommon({
+        defaultOrderBy: "code",
+        defaultOrder: "asc",
+    });
 
     const refresh = useCallback(() => {
         dispatch(list({ query: rawQuery }))

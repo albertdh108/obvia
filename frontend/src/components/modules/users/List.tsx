@@ -43,7 +43,7 @@ export default function List() {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const { rawQuery, page, paginatorSelect, totalPages } =
-        useDataDisplayCommon(null);
+        useDataDisplayCommon();
 
     useEffect(() => {
         void dispatch(list({ query: rawQuery }));
