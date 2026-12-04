@@ -25,6 +25,7 @@ pub mod accounting_reports;
 pub mod accounts;
 pub mod activity_feed;
 pub mod address;
+pub mod bank_statements;
 pub mod comments;
 pub mod currencies;
 pub mod customers;

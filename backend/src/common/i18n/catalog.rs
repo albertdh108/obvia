@@ -2687,4 +2687,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "straat",
         fr: "rue",
     },
+    Entry {
+        hu: "A CODA-fájl hibás ebben a sorban: {0}",
+        en: "The CODA file is invalid on line {0}",
+        nl: "Het CODA-bestand is ongeldig op regel {0}",
+        fr: "Le fichier CODA est invalide à la ligne {0}",
+    },
+    Entry {
+        hu: "A fájl nem tartalmaz CODA-kivonatot",
+        en: "The file contains no CODA statement",
+        nl: "Het bestand bevat geen CODA-uittreksel",
+        fr: "Le fichier ne contient aucun extrait CODA",
+    },
+    Entry {
+        hu: "A CODA-fájl végösszegei nem egyeznek a mozgásokkal",
+        en: "The totals of the CODA file do not match its movements",
+        nl: "De totalen van het CODA-bestand kloppen niet met de verrichtingen",
+        fr: "Les totaux du fichier CODA ne correspondent pas aux mouvements",
+    },
+    Entry {
+        hu: "A kivonat záró egyenlege nem egyezik a mozgásokkal: {0}",
+        en: "The new balance does not match the movements of statement {0}",
+        nl: "Het nieuwe saldo klopt niet met de verrichtingen van uittreksel {0}",
+        fr: "Le nouveau solde ne correspond pas aux mouvements de l'extrait {0}",
+    },
 ];
