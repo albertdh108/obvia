@@ -41,6 +41,10 @@ pub const PROVIDER_UNAVAILABLE: &str =
 pub const IMPORT_UNREADABLE: &str = "A dokumentum nem olvasható: {0}";
 pub const NO_USER: &str = "Nincs felhasználó, akinek a nevére a dokumentum rögzíthető";
 
+/// A claimed attempt older than this is taken as abandoned (the provider
+/// answers within its 60 s time-out).
+pub const STALE_SENDING_MINUTES: i32 = 15;
+
 /// The status of an attempt for a delivery state.
 pub fn status_of(state: DeliveryState) -> &'static str {
     match state {
@@ -107,6 +111,11 @@ impl Engine<'_> {
         company_ref: &str,
         document: &PeppolDocument,
     ) -> AccountingServiceResult<bool> {
+        // Claimed first: a second run (button and background task at the
+        // same time) leaves it alone.
+        if !self.repo.claim_send(document.id).await? {
+            return Ok(false);
+        }
         let recipient = document.counterparty_id.clone().unwrap_or_default();
         match self
             .provider
@@ -138,6 +147,7 @@ impl Engine<'_> {
             }
             Err(e @ PeppolError::Unavailable(_)) => {
                 tracing::warn!("Peppol send of {} postponed: {e}", document.id);
+                self.repo.release_send(document.id).await?;
                 Ok(false)
             }
         }
@@ -149,6 +159,7 @@ impl Engine<'_> {
         let Some(company_ref) = self.active_company().await? else {
             return Ok(RefreshResult::default());
         };
+        self.repo.recover_stale_sends(STALE_SENDING_MINUTES).await?;
         let mut updated = 0;
         for document in self.repo.open_sends(self.provider.name().into()).await? {
             match &document.provider_document_id {
@@ -494,6 +505,14 @@ mod tests {
         let delivered_already = document("delivered", Some("p-2"));
         let mut repo = MockPeppolRepository::new();
         repo.expect_settings().returning(|| Ok(settings(true)));
+        repo.expect_recover_stale_sends()
+            .withf(|m| *m == STALE_SENDING_MINUTES)
+            .returning(|_| Ok(0));
+        let queued_claim = queued.id;
+        repo.expect_claim_send()
+            .withf(move |id| *id == queued_claim)
+            .times(1)
+            .returning(|_| Ok(true));
         let open = vec![queued.clone(), sent.clone(), delivered_already];
         repo.expect_open_sends()
             .returning(move |_| Ok(open.clone()));
@@ -601,5 +620,82 @@ mod tests {
             FetchResult::default()
         );
         assert_eq!(*provider.read.lock().unwrap(), vec!["in-1", "in-1"]);
+    }
+
+    /// A provider that cannot be reached.
+    struct Down;
+
+    #[async_trait]
+    impl PeppolProvider for Down {
+        fn name(&self) -> &'static str {
+            "stub"
+        }
+        fn playground(&self) -> bool {
+            true
+        }
+        async fn register_company(
+            &self,
+            _: &CompanyRegistration,
+        ) -> PeppolResult<RegisteredCompany> {
+            unreachable!()
+        }
+        async fn verification_url(&self, _: &str) -> PeppolResult<Option<String>> {
+            unreachable!()
+        }
+        async fn verify_participant(&self, _: &str) -> PeppolResult<ParticipantCheck> {
+            Err(PeppolError::Unavailable("down".into()))
+        }
+        async fn send_xml(
+            &self,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: &str,
+        ) -> PeppolResult<SendResult> {
+            Err(PeppolError::Unavailable("down".into()))
+        }
+        async fn document_state(&self, _: &str) -> PeppolResult<DocumentState> {
+            unreachable!()
+        }
+        async fn inbox(&self, _: &str) -> PeppolResult<Vec<InboxItem>> {
+            unreachable!()
+        }
+        async fn fetch_document(&self, _: &str) -> PeppolResult<ReceivedDocument> {
+            unreachable!()
+        }
+        async fn mark_read(&self, _: &str) -> PeppolResult<()> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn test_claimed_attempt_is_not_sent_twice_and_outage_releases_it() {
+        let queued = document("queued", None);
+        // Another run has it: nothing is sent.
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_claim_send().times(1).returning(|_| Ok(false));
+        repo.expect_update_send().never();
+        let provider = Stub::default();
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        assert!(!engine.transmit("company-1", &queued).await.unwrap());
+        assert!(provider.sends.lock().unwrap().is_empty());
+        // Provider down: claimed, then given back as queued.
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_claim_send().times(1).returning(|_| Ok(true));
+        let id = queued.id;
+        repo.expect_release_send()
+            .withf(move |i| *i == id)
+            .times(1)
+            .returning(|_| Ok(()));
+        repo.expect_update_send().never();
+        let engine = Engine {
+            repo: &repo,
+            provider: &Down,
+        };
+        assert!(!engine.transmit("company-1", &queued).await.unwrap());
     }
 }

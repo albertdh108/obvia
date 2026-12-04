@@ -991,6 +991,7 @@ export const nl: Translation = {
     peppol: {
         title: "Peppol",
         status_queued: "In wachtrij",
+        status_sending: "Wordt verstuurd",
         status_sent: "Verzonden",
         status_delivered: "Afgeleverd",
         status_failed: "Mislukt",

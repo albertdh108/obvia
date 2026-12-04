@@ -391,6 +391,7 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
         (!invoice.peppol_status || invoice.peppol_status === "failed");
     const peppolPending =
         invoice?.peppol_status === "queued" ||
+        invoice?.peppol_status === "sending" ||
         invoice?.peppol_status === "sent";
     const peppolDocumentId = invoice?.peppol_document_id ?? null;
 

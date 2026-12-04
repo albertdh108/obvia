@@ -92,6 +92,15 @@ pub trait PeppolRepository: Send + Sync {
         status: String,
         errors: Vec<PeppolFinding>,
     ) -> RepositoryResult<()>;
+    /// Claims a queued attempt for handing over (status sending); false
+    /// when another run has it or it is no longer queued.
+    async fn claim_send(&self, id: Uuid) -> RepositoryResult<bool>;
+    /// Gives a claimed attempt back (status queued), e.g. when the provider
+    /// could not be reached.
+    async fn release_send(&self, id: Uuid) -> RepositoryResult<()>;
+    /// Attempts left in sending for longer than `minutes` (a run that
+    /// stopped) become queued again; returns how many.
+    async fn recover_stale_sends(&self, minutes: i32) -> RepositoryResult<u64>;
     /// Attempts of `provider` that are queued or sent.
     async fn open_sends(&self, provider: String) -> RepositoryResult<Vec<PeppolDocument>>;
     async fn is_known(
@@ -397,6 +406,41 @@ impl PeppolRepository for PgPool {
         .execute(self)
         .await?;
         Ok(())
+    }
+
+    async fn claim_send(&self, id: Uuid) -> RepositoryResult<bool> {
+        let claimed: Option<Uuid> = sqlx::query_scalar(
+            "UPDATE peppol_documents SET status = 'sending', updated_at = now()
+             WHERE id = $1 AND direction = 'out' AND status = 'queued'
+             RETURNING id",
+        )
+        .bind(id)
+        .fetch_optional(self)
+        .await?;
+        Ok(claimed.is_some())
+    }
+
+    async fn release_send(&self, id: Uuid) -> RepositoryResult<()> {
+        sqlx::query(
+            "UPDATE peppol_documents SET status = 'queued', updated_at = now()
+             WHERE id = $1 AND status = 'sending'",
+        )
+        .bind(id)
+        .execute(self)
+        .await?;
+        Ok(())
+    }
+
+    async fn recover_stale_sends(&self, minutes: i32) -> RepositoryResult<u64> {
+        Ok(sqlx::query(
+            "UPDATE peppol_documents SET status = 'queued', updated_at = now()
+             WHERE direction = 'out' AND status = 'sending'
+               AND updated_at < now() - make_interval(mins => $1)",
+        )
+        .bind(minutes)
+        .execute(self)
+        .await?
+        .rows_affected())
     }
 
     async fn open_sends(&self, provider: String) -> RepositoryResult<Vec<PeppolDocument>> {

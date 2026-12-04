@@ -987,6 +987,7 @@ export const en: Translation = {
     peppol: {
         title: "Peppol",
         status_queued: "Queued",
+        status_sending: "Sending",
         status_sent: "Sent",
         status_delivered: "Delivered",
         status_failed: "Failed",

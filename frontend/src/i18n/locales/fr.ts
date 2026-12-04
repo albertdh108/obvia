@@ -994,6 +994,7 @@ export const fr: Translation = {
     peppol: {
         title: "Peppol",
         status_queued: "En attente",
+        status_sending: "Envoi en cours",
         status_sent: "Envoyé",
         status_delivered: "Livré",
         status_failed: "Échec",

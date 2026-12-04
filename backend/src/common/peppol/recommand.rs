@@ -77,6 +77,21 @@ impl RecommandProvider {
         if status.is_success() && value.get("success") != Some(&Value::Bool(false)) {
             return Ok(value);
         }
+        let code = value
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        // The same key is still running or ended without an answer, or the
+        // send may have gone out all the same: not a refusal. The attempt
+        // stays queued and is repeated under the same key.
+        if status == StatusCode::CONFLICT && code.starts_with("idempotency_") {
+            return Err(PeppolError::Unavailable(format!("HTTP 409 {code}")));
+        }
+        if status == StatusCode::UNPROCESSABLE_ENTITY
+            && value.get("outcomeUnknown") == Some(&Value::Bool(true))
+        {
+            return Err(PeppolError::Unavailable("HTTP 422 outcome unknown".into()));
+        }
         match status {
             StatusCode::BAD_REQUEST
             | StatusCode::UNPROCESSABLE_ENTITY
@@ -421,6 +436,21 @@ mod tests {
                     })),
                 );
             }
+            if body["recipient"] == "0208:0000000196" {
+                return (
+                    axum::http::StatusCode::CONFLICT,
+                    Json(json!({"success": false, "code": "idempotency_in_progress"})),
+                );
+            }
+            if body["recipient"] == "0208:0000000295" {
+                return (
+                    axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                    Json(json!({
+                        "success": false, "outcomeUnknown": true,
+                        "deliveryFailure": {"category": "transport", "channel": "peppol"}
+                    })),
+                );
+            }
             assert_eq!(body["documentType"], "xml");
             assert!(headers.contains_key("idempotency-key"));
             (
@@ -548,5 +578,17 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(error, PeppolError::Unavailable(_)));
+    }
+
+    #[tokio::test]
+    async fn test_unknown_outcome_is_unavailable_not_refused() {
+        let p = provider(fake_api().await);
+        for recipient in ["0208:0000000196", "0208:0000000295"] {
+            let error = p
+                .send_xml("c_1", recipient, "<Invoice/>", DOCTYPE_INVOICE, "k")
+                .await
+                .unwrap_err();
+            assert!(matches!(error, PeppolError::Unavailable(_)), "{recipient}");
+        }
     }
 }

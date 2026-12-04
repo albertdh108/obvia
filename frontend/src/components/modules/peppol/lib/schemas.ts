@@ -29,6 +29,7 @@ const nullableString = z.string().nullish();
 /** Status of a sent document at the access point. */
 export const PEPPOL_STATUSES = [
     "queued",
+    "sending",
     "sent",
     "delivered",
     "failed",

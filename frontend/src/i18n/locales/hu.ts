@@ -992,6 +992,7 @@ export const hu = {
     peppol: {
         title: "Peppol",
         status_queued: "Sorban áll",
+        status_sending: "Küldés alatt",
         status_sent: "Elküldve",
         status_delivered: "Kézbesítve",
         status_failed: "Sikertelen",
