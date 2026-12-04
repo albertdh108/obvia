@@ -200,7 +200,7 @@ describe("purchase invoice view", () => {
             payment_status: "partial",
             payments: [
                 {
-                    date: "2027-03-15",
+                    entry_date: "2027-03-15",
                     statement_display_number: "BNK/2027/003",
                     amount: "200.00",
                 },

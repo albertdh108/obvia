@@ -155,7 +155,7 @@ export function MatchDialog({
                     target,
                     target_id:
                         mode === "account" ? accountId : (chosen?.id ?? ""),
-                    amount: centsToApi(sign * cents),
+                    amount: centsToApi(cents),
                     customer_id:
                         mode === "account"
                             ? contactId

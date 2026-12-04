@@ -233,7 +233,7 @@ describe("bank statement view", () => {
                     line_id: "l-2",
                     target: "purchase_invoice",
                     target_id: "p-1",
-                    amount: "-181.50",
+                    amount: "181.50",
                     customer_id: "",
                 },
             }),

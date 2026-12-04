@@ -45,7 +45,7 @@ export function isAllocationTarget(value: string): value is AllocationTarget {
 
 /** A bank payment of an invoice or purchase invoice. */
 export const paymentSchema = z.looseObject({
-    date: nullableString,
+    entry_date: nullableString,
     statement_display_number: nullableString,
     amount: z.string(),
 });

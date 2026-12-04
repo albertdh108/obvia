@@ -85,7 +85,7 @@ export function PaymentsTable({
                 <TableBody>
                     {payments.map((payment, index) => (
                         <TableRow key={index}>
-                            <TableCell>{formatDate(payment.date)}</TableCell>
+                            <TableCell>{formatDate(payment.entry_date)}</TableCell>
                             <TableCell className="font-mono">
                                 {payment.statement_display_number ?? ""}
                             </TableCell>
