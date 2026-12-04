@@ -86,6 +86,30 @@ describe("bank statement service", () => {
         });
     });
 
+    it("shows the file error of a refused import as the message", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () =>
+                jsonResponse(422, {
+                    error: {
+                        message: "Controleer de velden",
+                        fields: {
+                            file: "Geen bankdagboek voor BE21001234567803",
+                        },
+                    },
+                }),
+            ),
+        );
+        const result = await importCoda(new File(["x"], "a.cod"), "token");
+        expect(result).toMatchObject({
+            kind: "http_error",
+            status: 422,
+            body: {
+                error: { message: "Geen bankdagboek voor BE21001234567803" },
+            },
+        });
+    });
+
     it("sends an allocation with every field as text", async () => {
         const fetch = vi.fn(async () => jsonResponse(200, { data: {} }));
         vi.stubGlobal("fetch", fetch);

@@ -19,7 +19,7 @@
 
 import { currentLocale } from "@/i18n";
 import { apiRequest, isApiErrorBody } from "@/lib/api/request";
-import type { ApiResult } from "@/lib/api/types";
+import type { ApiErrorBody, ApiResult } from "@/lib/api/types";
 import {
     type AllocationTarget,
     importedIds,
@@ -156,7 +156,23 @@ export function openDocuments(
     });
 }
 
-const noFieldErrors = (_value: unknown): _value is never => false;
+/** Import errors come as `fields.file` (wrong file, unknown IBAN, already read). */
+interface ImportFieldErrors {
+    file?: string;
+}
+
+const isImportFieldErrors = (value: unknown): value is ImportFieldErrors =>
+    typeof value === "object" &&
+    value !== null &&
+    ["undefined", "string"].includes(typeof (value as { file?: unknown }).file);
+
+/** Puts the file error in the message, which the toast shows. */
+function importErrorBody(body: unknown): ApiErrorBody<never> | undefined {
+    if (!isApiErrorBody(body, isImportFieldErrors)) return undefined;
+    return {
+        error: { message: body.error.fields?.file ?? body.error.message },
+    };
+}
 
 /**
  * Uploads a CODA file (multipart; apiRequest only sends JSON). Returns the
@@ -202,6 +218,6 @@ export async function importCoda(
     return {
         kind: "http_error",
         status: response.status,
-        body: isApiErrorBody(body, noFieldErrors) ? body : undefined,
+        body: importErrorBody(body),
     };
 }
