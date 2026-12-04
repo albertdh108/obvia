@@ -79,8 +79,7 @@ export const purchaseLineSchema = z.looseObject({
     tax_label: nullableString,
     deductible_percent: z.string(),
     expense_account_id: z.string(),
-    expense_account_code: nullableString,
-    expense_account_name: nullableString,
+    expense_account: nullableString,
     net: z.string(),
 });
 

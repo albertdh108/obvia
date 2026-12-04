@@ -32,6 +32,7 @@ interface OptionSelectProps {
     value: string;
     onChange: (value: string) => void;
     placeholder?: string;
+    "aria-label"?: string;
 }
 
 /** A plain select for short lists such as fiscal years. */
@@ -41,10 +42,15 @@ export function OptionSelect({
     value,
     onChange,
     placeholder,
+    "aria-label": ariaLabel,
 }: OptionSelectProps) {
     return (
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger id={id} className="w-full">
+            <SelectTrigger
+                id={id}
+                className="w-full"
+                aria-label={ariaLabel}
+            >
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>

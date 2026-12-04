@@ -460,12 +460,7 @@ export default function View() {
                                         {`${numberText(line.deductible_percent)} %`}
                                     </TableCell>
                                     <TableCell>
-                                        {[
-                                            line.expense_account_code,
-                                            line.expense_account_name,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(" ")}
+                                        {line.expense_account ?? ""}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         {formatAmount(line.net)}

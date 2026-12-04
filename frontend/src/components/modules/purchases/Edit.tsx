@@ -801,6 +801,9 @@ export default function Edit() {
                                             <TableCell className="align-top">
                                                 <OptionSelect
                                                     id={`tax_${index}`}
+                                                    aria-label={t(
+                                                        "sales.vat_rate",
+                                                    )}
                                                     options={taxOptions}
                                                     value={line.tax_id}
                                                     onChange={(value) =>
