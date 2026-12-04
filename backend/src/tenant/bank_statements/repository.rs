@@ -37,7 +37,7 @@ use crate::tenant::sales::query::{BankStatementFilterBy, BankStatementOrderBy};
 use crate::tenant::sales::repository::paged;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Signed, Zero};
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 #[cfg(test)]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
@@ -857,7 +857,7 @@ impl BankStatementsRepository for PgPool {
             let Some((journal_id, journal_code)) = journal else {
                 return Ok(ImportOutcome::UnknownAccount(iban));
             };
-            let year = statement.new_balance_date.year();
+            let year = statement.year;
             let exists: Option<(Uuid,)> = sqlx::query_as(
                 "SELECT id FROM bank_statements WHERE journal_id = $1 AND year = $2 AND sequence = $3",
             )

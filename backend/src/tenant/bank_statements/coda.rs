@@ -30,7 +30,7 @@
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use bigdecimal::num_bigint::BigInt;
 use bigdecimal::{BigDecimal, Zero};
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 
 pub const CODA_LINE: &str = "A CODA-fájl hibás ebben a sorban: {0}";
 pub const CODA_EMPTY: &str = "A fájl nem tartalmaz CODA-kivonatot";
@@ -67,8 +67,14 @@ pub struct CodaStatement {
     /// IBAN (or old account number) of the own account, without spaces.
     pub account: String,
     pub currency: String,
-    /// Statement number (record 1, positions 3-5).
+    /// Number of the coded statement (record 1, positions 126-128): starts
+    /// at 001 each year and goes up by one for every file, with or without
+    /// movements. When a bank leaves it at zero, the paper statement number
+    /// (positions 3-5) is used.
     pub sequence: i32,
+    /// Year the sequence belongs to: of the creation date of the file
+    /// (record 0, positions 6-11).
+    pub year: i32,
     pub old_balance: BigDecimal,
     pub old_balance_date: NaiveDate,
     pub new_balance: BigDecimal,
@@ -238,8 +244,11 @@ enum Target {
     Detail,
 }
 
+/// Movements become lines. A movement of 0.00 (some banks report
+/// information this way) is no line: its text goes to the details of the
+/// movement before it, or is dropped when there is none.
 fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<CodaLine> {
-    movements
+    let lines = movements
         .into_iter()
         .map(|m| {
             let mut line = m.line;
@@ -255,7 +264,36 @@ fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<CodaLin
             line.details = line.details.trim().to_string();
             line
         })
-        .collect()
+        .collect::<Vec<_>>();
+    let mut kept: Vec<CodaLine> = Vec::with_capacity(lines.len());
+    for line in lines {
+        if !line.amount.is_zero() {
+            kept.push(line);
+            continue;
+        }
+        let Some(previous) = kept.last_mut() else {
+            continue;
+        };
+        let text = [
+            line.counterparty_name.as_str(),
+            line.counterparty_iban.as_deref().unwrap_or_default(),
+            line.structured_reference.as_deref().unwrap_or_default(),
+            line.communication.as_str(),
+            line.details.as_str(),
+        ]
+        .iter()
+        .filter(|t| !t.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join(" ");
+        if !text.is_empty() {
+            if !previous.details.is_empty() {
+                previous.details.push('\n');
+            }
+            previous.details.push_str(&tidy(&format!("0.00 {text}")));
+        }
+    }
+    kept
 }
 
 /// Reads a CODA file. Lines shorter than 128 characters are padded with
@@ -265,6 +303,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
     let mut statements = Vec::new();
     let mut open: Option<OpenStatement> = None;
     let mut in_file = false;
+    let mut file_year = 0;
     let mut target = Target::None;
     // Sums of the file block being read, for record 9.
     let mut booked_debit = BigDecimal::zero();
@@ -289,6 +328,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                     return Err(CodaError::Line(at));
                 }
                 in_file = true;
+                file_year = required_date(&line, 6, at)?.year();
                 booked_debit = BigDecimal::zero();
                 booked_credit = BigDecimal::zero();
                 all_debit = BigDecimal::zero();
@@ -299,12 +339,23 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                     return Err(CodaError::Line(at));
                 }
                 let (account, currency) = account(&line, 6);
-                let sequence = number(&line, 3, 5, at)?;
+                // Positions 3-5 may hold the paper number, a Julian date or
+                // zeros (Febelfin); 126-128 is the number of the coded
+                // statement, unique per year.
+                let coded = field(&line, 126, 128);
+                let sequence = match coded.parse::<i64>() {
+                    Ok(n) if n > 0 && coded.chars().all(|c| c.is_ascii_digit()) => n,
+                    _ => number(&line, 3, 5, at)?,
+                };
+                if sequence == 0 {
+                    return Err(CodaError::Line(at));
+                }
                 open = Some(OpenStatement {
                     statement: CodaStatement {
                         account,
                         currency,
                         sequence: i32::try_from(sequence).map_err(|_| CodaError::Line(at))?,
+                        year: file_year,
                         old_balance: amount(&line, 43, 44, at)?,
                         old_balance_date: required_date(&line, 59, at)?,
                         new_balance: BigDecimal::zero(),
@@ -344,7 +395,8 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                                 None => (tidy(&digits), None),
                             }
                         } else {
-                            (tidy(&field(&line, 63, 115)), None)
+                            // Type code in 63-65, the communication from 66.
+                            (tidy(&field(&line, 66, 115)), None)
                         }
                     } else {
                         (String::new(), None)
@@ -859,6 +911,80 @@ pub(crate) mod tests {
         );
         assert_eq!(structured_digits("090933755494"), None);
         assert_eq!(structured_digits("12345"), None);
+    }
+
+    fn file(records: &[String], debit: i64, credit: i64) -> String {
+        let mut all = vec![header()];
+        all.extend_from_slice(records);
+        all.push(trailer(records.len(), debit, credit));
+        all.join("\n")
+    }
+
+    #[test]
+    fn a_zero_movement_goes_to_the_details_of_the_previous_line() {
+        let text = file(
+            &[
+                old_balance(1, 0, "140127"),
+                movement(1, 0, 1_000, "Betaling", false, "150127"),
+                movement(2, 0, 0, "Kaartinfo 1234", false, "150127"),
+                movement(3, 0, -200, "Kosten", false, "150127"),
+                new_balance(1, 800, "150127"),
+            ],
+            200,
+            1_000,
+        );
+        let s = &parse(text.as_bytes()).unwrap()[0];
+        assert_eq!(s.lines.len(), 2);
+        assert_eq!(s.lines[0].details, "0.00 Kaartinfo 1234");
+        assert_eq!(s.lines[1].amount, money("-2.00"));
+        // A zero movement first in the statement is dropped.
+        let text = file(
+            &[
+                old_balance(1, 0, "140127"),
+                movement(1, 0, 0, "Info", false, "150127"),
+                new_balance(1, 0, "150127"),
+            ],
+            0,
+            0,
+        );
+        assert!(parse(text.as_bytes()).unwrap()[0].lines.is_empty());
+    }
+
+    #[test]
+    fn the_coded_statement_number_is_the_sequence() {
+        // Paper number 42 in 3-5, coded number 7 in 126-128: 7 counts.
+        let mut first = old_balance(7, 0, "140127");
+        first.replace_range(2..5, "042");
+        let text = file(&[first, new_balance(42, 0, "150127")], 0, 0);
+        let s = &parse(text.as_bytes()).unwrap()[0];
+        assert_eq!((s.year, s.sequence), (2027, 7));
+        // Zeros in 126-128: the paper number.
+        let mut first = old_balance(5, 0, "140127");
+        first.replace_range(125..128, "000");
+        let text = file(&[first.clone(), new_balance(5, 0, "150127")], 0, 0);
+        assert_eq!(parse(text.as_bytes()).unwrap()[0].sequence, 5);
+        // Both zero: refused.
+        first.replace_range(2..5, "000");
+        let text = file(&[first, new_balance(0, 0, "150127")], 0, 0);
+        assert_eq!(parse(text.as_bytes()), Err(CodaError::Line(2)));
+    }
+
+    #[test]
+    fn structured_communication_other_than_101_drops_its_type() {
+        let mut line = movement(1, 0, 1_000, "", true, "150127");
+        line.replace_range(62..115, &format!("{:<53}", "107Domiciliering 12345"));
+        let text = file(
+            &[
+                old_balance(1, 0, "140127"),
+                line,
+                new_balance(1, 1_000, "150127"),
+            ],
+            0,
+            1_000,
+        );
+        let l = &parse(text.as_bytes()).unwrap()[0].lines[0];
+        assert_eq!(l.communication, "Domiciliering 12345");
+        assert_eq!(l.structured_reference, None);
     }
 
     #[test]
