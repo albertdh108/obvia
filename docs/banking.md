@@ -33,17 +33,27 @@ purchases (`docs/purchases.md`).
 - **Checks at import** (refuse the whole file on failure, nothing stored):
   - every record is 128 characters, record 9 totals match the movements;
   - new balance = old balance + sum of the lines, per statement;
-  - the same statement (journal + year of the new balance date + statement
-    sequence number) cannot be imported twice;
+  - the same statement (journal + year + statement number) cannot be
+    imported twice. The statement number is the number of the coded
+    statement (record 1, positions 126-128: from 001 each year, +1 for every
+    file, with or without movements); the year is that of the file creation
+    date (record 0). Positions 3-5 (paper number, Julian date or zeros) only
+    count when 126-128 is zero;
+  - a statement older than a posted statement of the journal is refused;
   - the currency is the company currency (EUR).
   A gap with the previous statement of the journal (its new balance is not
-  this old balance) is not refused but shown as a warning on the statement.
+  this old balance) is not refused but shown as a warning on the statement;
+  importing a statement recomputes the warning of the next one. The
+  journals of the file are locked before anything is read.
+  Statements without movements are not stored (a file with only such
+  statements is refused: nothing to read).
 - **Lines.** Only the movements that are booked on the account count: with
   globalisation, the global movement is a line and its details are kept only
   as information (no double amounts). Stored per line: date (entry date),
   value date, amount (positive = money in), counterparty name, IBAN and BIC,
   communication (free text) or structured reference (12 digits), bank
-  reference, transaction code.
+  reference, transaction code. A movement of 0.00 is no line: its text goes
+  to the details of the movement before it.
 - **Matching.** A line is split over one or more allocations, each with an
   amount and a target:
   - `invoice`: a final invoice or credit note of a customer (money in for an
@@ -57,8 +67,9 @@ purchases (`docs/purchases.md`).
   invoice: `total`, or `total_net` with reverse charge) minus its
   allocations on posted and draft statements, minus final credit notes that
   credit it. A credit note itself counts as settled for the part it credits.
-  `payment_status`: `open` (nothing paid), `partial`, `paid` (open amount 0).
-  Drafts have no payment status.
+  `payment_status`: `paid` (open amount 0), `open` (no allocation on the
+  document), else `partial`; a credit note alone does not make an invoice
+  partly paid. Drafts have no payment status.
 - **Suggestions** (computed at import and on reading a draft statement):
   1. structured reference equal to that of a final invoice, amount equal to
      its open amount: allocated automatically (decision 3), marked `auto`;
@@ -81,8 +92,9 @@ purchases (`docs/purchases.md`).
   posting a statement and its allocations are read-only.
 - **Matching after posting.** A line of a posted statement with a rest on
   the suspense account can still be matched: this posts a separate entry in
-  the same bank journal (suspense -> receivable/payable/account) and adds the
-  allocation. Undoing such a match reverses that entry.
+  the same bank journal, dated at the new balance date of the statement
+  (suspense -> receivable/payable/account), and adds the allocation. Undoing
+  such a match reverses that entry.
 - **Delete** only a draft statement (with its allocations).
 - **Statements are posted in order** per journal: a statement cannot be
   posted while an earlier one (lower sequence, same journal) is still draft.
@@ -170,7 +182,7 @@ All input fields are text (as in the other modules); amounts with a dot.
 | Path | Calls |
 |---|---|
 | `/api/bank_statements` | `list` (filter journal, status), `get` (statement + lines + allocations + suggestions), POST `/import` (multipart field `file`; returns the created statement ids), `delete` (draft only), POST `/post` (`{ id, updated_at }`) |
-| `/api/bank_statements/lines` | POST `/allocate` (`{ line_id, target, target_id, amount, customer_id }`), POST `/unallocate` (`{ allocation_id }`), POST `/accept_suggestion` (`{ line_id, index }`) |
+| `/api/bank_statements/lines` | POST `/allocate` (`{ line_id, target, target_id, amount, customer_id }`), POST `/unallocate` (`{ allocation_id }`), POST `/accept_suggestion` (`{ line_id, index, target, target_id, amount }`; 409 when the suggestion at that index differs) |
 | `/api/bank_statements/open_documents` | GET `?direction=in|out&customer_id=&q=`: open invoices / purchase invoices with open amount, for the match dialog |
 | `/api/journals` | create/update take `iban` (financial only) |
 | `/api/invoicing_settings` | `suspense_account_id` |
