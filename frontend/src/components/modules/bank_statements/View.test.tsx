@@ -210,6 +210,10 @@ describe("bank statement view", () => {
             expect(calls("accept")[0]?.payload).toEqual({
                 line_id: "l-2",
                 index: 0,
+                suggestion: expect.objectContaining({
+                    target: "purchase_invoice",
+                    target_id: "p-1",
+                }),
             }),
         );
         await waitFor(() => expect(calls("get")).toHaveLength(2));

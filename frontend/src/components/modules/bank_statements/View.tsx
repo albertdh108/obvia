@@ -54,7 +54,12 @@ import { useAppDispatch } from "@/store/hooks.ts";
 import { formatDate } from "@/components/modules/accounting_shared/format";
 import { PURCHASE_ROUTE } from "@/components/modules/purchases/lib/route";
 import { DOCUMENT_ROUTE } from "@/components/modules/sales/document_helpers";
-import type { Allocation, Statement, StatementLine } from "./lib/schemas";
+import type {
+    Allocation,
+    Statement,
+    StatementLine,
+    Suggestion,
+} from "./lib/schemas";
 import { BANK_ROUTE } from "./lib/route";
 import { acceptSuggestion, get, post, remove, unallocate } from "./lib/slice";
 import { MatchDialog } from "./MatchDialog";
@@ -135,9 +140,13 @@ export default function View() {
         if (result.kind !== "aborted") void load();
     };
 
-    const handleAccept = async (line: StatementLine, index: number) => {
+    const handleAccept = async (
+        line: StatementLine,
+        index: number,
+        suggestion: Suggestion,
+    ) => {
         const result = await dispatch(
-            acceptSuggestion({ line_id: line.id, index }),
+            acceptSuggestion({ line_id: line.id, index, suggestion }),
         ).unwrap();
         if (result.kind !== "aborted") void load();
     };
@@ -388,6 +397,7 @@ export default function View() {
                                                                           void handleAccept(
                                                                               line,
                                                                               index,
+                                                                              suggestion,
                                                                           );
                                                                       }}
                                                                   >

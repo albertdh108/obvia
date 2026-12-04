@@ -19,6 +19,7 @@
 
 import { createApiThunk } from "@/lib/api/api_thunk";
 import * as api from "./service";
+import type { Suggestion } from "./schemas";
 
 export const get = createApiThunk(
     "bank_statements/get",
@@ -52,8 +53,18 @@ export const unallocate = createApiThunk(
 );
 export const acceptSuggestion = createApiThunk(
     "bank_statements/acceptSuggestion",
-    (args: { line_id: string; index: number }, token, signal) =>
-        api.acceptSuggestion(args.line_id, args.index, token, signal),
+    (
+        args: { line_id: string; index: number; suggestion: Suggestion },
+        token,
+        signal,
+    ) =>
+        api.acceptSuggestion(
+            args.line_id,
+            args.index,
+            args.suggestion,
+            token,
+            signal,
+        ),
 );
 export const openDocuments = createApiThunk(
     "bank_statements/openDocuments",

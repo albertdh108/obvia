@@ -29,6 +29,7 @@ import {
     isOpenDocumentsResponse,
     isStatementListResponse,
     isStatementResponse,
+    type Suggestion,
 } from "./schemas";
 
 const BASE = "/api/bank_statements";
@@ -123,9 +124,14 @@ export function unallocate(
     });
 }
 
+/**
+ * Accepts suggestion `index` of a line. The suggestion goes along: the
+ * server refuses (409) when it is no longer the same.
+ */
 export function acceptSuggestion(
     line_id: string,
     index: number,
+    suggestion: Suggestion,
     token: string | null,
     signal?: AbortSignal,
 ) {
@@ -135,7 +141,13 @@ export function acceptSuggestion(
         signal,
         guard: isAnySuccessResponse,
         // The server reads every field as text.
-        body: { line_id, index: String(index) },
+        body: {
+            line_id,
+            index: String(index),
+            target: suggestion.target,
+            target_id: suggestion.target_id ?? "",
+            amount: suggestion.amount,
+        },
     });
 }
 

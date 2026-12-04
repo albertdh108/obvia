@@ -134,13 +134,26 @@ describe("bank statement service", () => {
         });
     });
 
-    it("sends the index of a suggestion as text", async () => {
+    it("sends the suggestion with its index as text", async () => {
         const fetch = vi.fn(async () => jsonResponse(200, { data: {} }));
         vi.stubGlobal("fetch", fetch);
-        await acceptSuggestion("l-1", 0, "token");
+        await acceptSuggestion(
+            "l-1",
+            0,
+            {
+                target: "invoice",
+                target_id: "inv-1",
+                amount: "121.00",
+                label: null,
+            },
+            "token",
+        );
         expect(JSON.parse(String(request(fetch)[1].body))).toEqual({
             line_id: "l-1",
             index: "0",
+            target: "invoice",
+            target_id: "inv-1",
+            amount: "121.00",
         });
     });
 

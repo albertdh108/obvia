@@ -281,7 +281,7 @@ pub async fn unallocate<A: AppStateInterface>(
 
 #[utoipa::path(
     post, path = "/api/bank_statements/lines/accept_suggestion", tag = "Bank",
-    summary = "Accept a suggestion of a line (its index in `suggestions`)",
+    summary = "Accept a suggestion of a line (its index in `suggestions`, with its target, target_id and amount; 409 when it changed)",
     request_body = AcceptSuggestionInput,
     security(("bearer_auth" = [])),
     responses(
@@ -302,11 +302,10 @@ pub async fn accept_suggestion<A: AppStateInterface>(
     _client_context: ClientContext,
     ValidJson(payload): ValidJson<AcceptSuggestionInput>,
 ) -> HandlerResult {
-    let (line_id, index) =
-        map_handler_err(payload.parse().map_err(fields), app_state.clone()).await?;
+    let choice = map_handler_err(payload.parse().map_err(fields), app_state.clone()).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(
-        service.accept_suggestion(line_id, index).await,
+        service.accept_suggestion(choice).await,
         app_state.clone(),
     )
     .await?;
@@ -583,7 +582,13 @@ mod tests {
             .oneshot(json_request(
                 "POST",
                 "/api/bank_statements/lines/accept_suggestion",
-                json!({"line_id": Uuid::now_v7(), "index": "0"}),
+                json!({
+                    "line_id": Uuid::now_v7(),
+                    "index": "0",
+                    "target": "invoice",
+                    "target_id": Uuid::now_v7(),
+                    "amount": "121.00"
+                }),
             ))
             .await
             .unwrap();

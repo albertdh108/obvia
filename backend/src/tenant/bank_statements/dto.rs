@@ -56,13 +56,31 @@ pub struct UnallocateInput {
     pub allocation_id: String,
 }
 
-/// `{ line_id, index }`: accept suggestion `index` of the line.
+/// `{ line_id, index, target, target_id, amount }`: accept suggestion
+/// `index` of the line. The other fields are those of the suggestion as the
+/// client saw it; when the suggestion changed since, the server refuses.
 #[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
 pub struct AcceptSuggestionInput {
     #[serde(default)]
     pub line_id: String,
     #[serde(default)]
     pub index: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub target_id: String,
+    #[serde(default)]
+    pub amount: String,
+}
+
+/// A suggestion the client accepts, as it saw it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SuggestionChoice {
+    pub line_id: Uuid,
+    pub index: usize,
+    pub target: String,
+    pub target_id: Uuid,
+    pub amount: BigDecimal,
 }
 
 /// `?direction=in|out&customer_id=&q=`.
@@ -186,7 +204,7 @@ impl UnallocateInput {
 }
 
 impl AcceptSuggestionInput {
-    pub fn parse(&self) -> Result<(Uuid, usize), Value> {
+    pub fn parse(&self) -> Result<SuggestionChoice, Value> {
         let mut errors = Map::new();
         let line_id = uuid_field(&mut errors, "line_id", &self.line_id);
         let index = match self.index.trim().parse::<usize>() {
@@ -196,8 +214,29 @@ impl AcceptSuggestionInput {
                 None
             }
         };
-        match (line_id, index) {
-            (Some(line_id), Some(index)) => Ok((line_id, index)),
+        let target = match self.target.trim() {
+            "" => {
+                errors.insert("target".into(), REQUIRED.into());
+                None
+            }
+            t @ ("invoice" | "purchase_invoice" | "account") => Some(t.to_string()),
+            _ => {
+                errors.insert("target".into(), TARGET_INVALID.into());
+                None
+            }
+        };
+        let target_id = uuid_field(&mut errors, "target_id", &self.target_id);
+        let amount = positive_amount(&mut errors, "amount", &self.amount);
+        match (line_id, index, target, target_id, amount) {
+            (Some(line_id), Some(index), Some(target), Some(target_id), Some(amount)) => {
+                Ok(SuggestionChoice {
+                    line_id,
+                    index,
+                    target,
+                    target_id,
+                    amount,
+                })
+            }
             _ => Err(Value::Object(errors)),
         }
     }
@@ -289,11 +328,29 @@ mod tests {
 
     #[test]
     fn parses_suggestion_and_query() {
-        let accept = AcceptSuggestionInput {
+        let mut accept = AcceptSuggestionInput {
             line_id: Uuid::nil().to_string(),
             index: "2".into(),
+            target: "invoice".into(),
+            target_id: Uuid::max().to_string(),
+            amount: "121.00".into(),
         };
-        assert_eq!(accept.parse().unwrap(), (Uuid::nil(), 2));
+        assert_eq!(
+            accept.parse().unwrap(),
+            SuggestionChoice {
+                line_id: Uuid::nil(),
+                index: 2,
+                target: "invoice".into(),
+                target_id: Uuid::max(),
+                amount: BigDecimal::from_str("121.00").unwrap(),
+            }
+        );
+        accept.target = "bank".into();
+        accept.amount = String::new();
+        assert_eq!(
+            accept.parse().unwrap_err(),
+            json!({"target": TARGET_INVALID, "amount": REQUIRED})
+        );
         let query = OpenDocumentsQuery {
             direction: "out".into(),
             customer_id: Some(String::new()),

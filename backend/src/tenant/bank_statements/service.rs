@@ -23,6 +23,7 @@ use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::bank_statements::coda;
+use crate::tenant::bank_statements::dto::SuggestionChoice;
 use crate::tenant::bank_statements::model::{
     BankStatementFull, BankStatementResolved, OpenDocument,
 };
@@ -94,8 +95,7 @@ pub trait BankStatementsService {
     ) -> impl Future<Output = AccountingServiceResult<BankStatementFull>> + Send;
     fn accept_suggestion(
         &self,
-        line_id: Uuid,
-        index: usize,
+        choice: SuggestionChoice,
     ) -> impl Future<Output = AccountingServiceResult<BankStatementFull>> + Send;
     fn open_documents(
         &self,
@@ -231,17 +231,23 @@ where
 
     async fn accept_suggestion(
         &self,
-        line_id: Uuid,
-        index: usize,
+        choice: SuggestionChoice,
     ) -> AccountingServiceResult<BankStatementFull> {
+        let line_id = choice.line_id;
         let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         let statement_id = repo.statement_of_line(line_id).await?;
         let full = repo.get_full(statement_id).await?;
+        // Only the suggestion the client saw: same place, target and amount.
         let suggestion = full
             .lines
             .iter()
             .find(|l| l.line.id == line_id)
-            .and_then(|l| l.suggestions.get(index))
+            .and_then(|l| l.suggestions.get(choice.index))
+            .filter(|s| {
+                s.target == choice.target
+                    && s.target_id == choice.target_id
+                    && s.amount == choice.amount
+            })
             .ok_or(AccountingServiceError::Conflict(SUGGESTION_GONE))?;
         let target = match suggestion.target.as_str() {
             "invoice" => AllocationTarget::Invoice(suggestion.target_id),
