@@ -41,6 +41,7 @@ use crate::{
         accounting_reports::repository::AccountingReportsRepository,
         accounts::repository::AccountsRepository,
         activity_feed::repository::ActivityFeedRepository, address::repository::AddressRepository,
+        bank_statements::repository::BankStatementsRepository,
         comments::repository::CommentsRepository, currencies::repository::CurrenciesRepository,
         customers::repository::CustomersRepository,
         fiscal_years::repository::FiscalYearsRepository,
@@ -155,6 +156,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn PurchaseInvoicesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn bank_statements_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn BankStatementsRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn journals_repo(
@@ -535,6 +542,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn PurchaseInvoicesRepository + Send + Sync>>;
+            fn bank_statements_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn BankStatementsRepository + Send + Sync>>;
             fn journals_repo(
                 &self,
                 tenant_id: Uuid,

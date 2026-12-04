@@ -99,6 +99,15 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::purchase_invoices::handler::upload_attachment,
         crate::tenant::purchase_invoices::handler::get_attachment,
         crate::tenant::purchase_invoices::handler::delete_attachment,
+        crate::tenant::bank_statements::handler::get,
+        crate::tenant::bank_statements::handler::list,
+        crate::tenant::bank_statements::handler::import,
+        crate::tenant::bank_statements::handler::delete,
+        crate::tenant::bank_statements::handler::post,
+        crate::tenant::bank_statements::handler::allocate,
+        crate::tenant::bank_statements::handler::unallocate,
+        crate::tenant::bank_statements::handler::accept_suggestion,
+        crate::tenant::bank_statements::handler::open_documents,
         crate::tenant::journal_entries::handler::get,
         crate::tenant::journal_entries::handler::list,
         crate::tenant::journal_entries::handler::create,
@@ -432,7 +441,9 @@ mod tests {
                         "{path}"
                     );
                 }
-                if path == "/api/purchase_invoices/attachments/upload" {
+                if path == "/api/purchase_invoices/attachments/upload"
+                    || path == "/api/bank_statements/import"
+                {
                     assert!(
                         operation["requestBody"]["content"]["multipart/form-data"]["schema"]
                             .is_object(),

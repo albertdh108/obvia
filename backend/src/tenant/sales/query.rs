@@ -94,6 +94,7 @@ column_names!(
         "status",
         "display_number",
         "invoice_date",
+        "payment_status",
     ]
 );
 column_names!(
@@ -106,6 +107,7 @@ column_names!(
         "status",
         "due_date",
         "total",
+        "open_amount",
         "created_at",
     ]
 );
@@ -121,6 +123,7 @@ column_names!(
         "status",
         "display_number",
         "invoice_date",
+        "payment_status",
     ]
 );
 column_names!(
@@ -134,6 +137,29 @@ column_names!(
         "status",
         "due_date",
         "total",
+        "open_amount",
+        "created_at",
+    ]
+);
+
+column_names!(
+    BankStatementFilterBy,
+    "Hibás szűrő formátum",
+    [
+        "journal_id",
+        "journal_code",
+        "status",
+        "display_number",
+        "new_balance_date",
+    ]
+);
+column_names!(
+    BankStatementOrderBy,
+    "Hibás sorrend formátum",
+    [
+        "new_balance_date",
+        "display_number",
+        "status",
         "created_at",
     ]
 );

@@ -1,0 +1,1327 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::dto::PaginatorMeta;
+use crate::common::error::RepositoryResult;
+use crate::common::query_parser::ResourceQuery;
+use crate::tenant::bank_statements::coda::CodaStatement;
+use crate::tenant::bank_statements::model::{
+    AllocationView, BankLineFull, BankLineView, BankStatementFull, BankStatementResolved,
+    ImportResult, OpenDocument, PaymentView, Suggestion,
+};
+use crate::tenant::invoicing_settings::dto::normalize_iban;
+use crate::tenant::journal_entries::dto::user_input::{JournalEntryLineInput, JournalEntryUserInput};
+use crate::tenant::journal_entries::model::JournalEntry;
+use crate::tenant::journal_entries::repository::{
+    insert_lines as insert_entry_lines, number_and_post,
+};
+use crate::tenant::sales::query::{BankStatementFilterBy, BankStatementOrderBy};
+use crate::tenant::sales::repository::paged;
+use async_trait::async_trait;
+use bigdecimal::{BigDecimal, Signed, Zero};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+#[cfg(test)]
+use mockall::automock;
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
+use uuid::Uuid;
+
+/// What an allocation points to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AllocationTarget {
+    Invoice(Uuid),
+    PurchaseInvoice(Uuid),
+    Account {
+        account_id: Uuid,
+        customer_id: Option<Uuid>,
+    },
+}
+
+/// A request to match (part of) a line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AllocationRequest {
+    pub line_id: Uuid,
+    pub target: AllocationTarget,
+    /// Without sign: the sign comes from the line.
+    pub amount: BigDecimal,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImportOutcome {
+    Imported(ImportResult),
+    /// No bank journal with this IBAN (the account as in the file).
+    UnknownAccount(String),
+    /// Not a euro account.
+    Currency,
+    /// This statement was imported before (its display number).
+    Duplicate(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PostOutcome {
+    Posted,
+    NotDraft,
+    Changed,
+    EarlierDraft,
+    JournalInactive,
+    NoFiscalYear,
+    ClosedFiscalYear,
+    SuspenseMissing,
+    UnusableAccount,
+    NoLines,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum DeleteOutcome {
+    Deleted,
+    NotDraft,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum AllocateOutcome {
+    /// The statement the line belongs to.
+    Allocated(Uuid),
+    ExceedsLine,
+    ExceedsOpen,
+    WrongDirection,
+    DocumentNotFinal,
+    UnusableAccount,
+    JournalInactive,
+    NoFiscalYear,
+    ClosedFiscalYear,
+    SuspenseMissing,
+    AccountNotFound,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum UnallocateOutcome {
+    /// The statement the line belongs to.
+    Removed(Uuid),
+    /// Made at posting: part of the posted statement.
+    PartOfPosting,
+    JournalInactive,
+    ClosedFiscalYear,
+}
+
+#[cfg_attr(test, automock)]
+#[async_trait]
+pub trait BankStatementsRepository: Send + Sync {
+    async fn get_full(&self, id: Uuid) -> RepositoryResult<BankStatementFull>;
+    async fn get_paged(
+        &self,
+        query: &ResourceQuery<BankStatementOrderBy, BankStatementFilterBy>,
+    ) -> RepositoryResult<(PaginatorMeta, Vec<BankStatementResolved>)>;
+    /// Stores the statements of a file with their automatic matches, all
+    /// or nothing.
+    async fn import(
+        &self,
+        file_name: String,
+        statements: Vec<CodaStatement>,
+        sub: Uuid,
+    ) -> RepositoryResult<ImportOutcome>;
+    async fn delete_draft(&self, id: Uuid) -> RepositoryResult<DeleteOutcome>;
+    /// Posts the statement in its bank journal, in one transaction.
+    async fn post(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<PostOutcome>;
+    async fn allocate(
+        &self,
+        request: AllocationRequest,
+        sub: Uuid,
+    ) -> RepositoryResult<AllocateOutcome>;
+    async fn unallocate(&self, id: Uuid, sub: Uuid) -> RepositoryResult<UnallocateOutcome>;
+    /// The statement of a line.
+    async fn statement_of_line(&self, line_id: Uuid) -> RepositoryResult<Uuid>;
+    /// Open documents for money in (`incoming`) or out, optionally of one
+    /// contact and matching a search text.
+    async fn open_documents(
+        &self,
+        incoming: bool,
+        customer_id: Option<Uuid>,
+        search: Option<String>,
+    ) -> RepositoryResult<Vec<OpenDocument>>;
+}
+
+pub const STATEMENT_SELECT: &str = "
+    SELECT s.id, s.journal_id, j.code as journal_code, j.name as journal_name, s.sequence, s.year,
+        j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, 3, '0') as display_number,
+        s.old_balance, s.old_balance_date, s.new_balance, s.new_balance_date, s.previous_gap,
+        s.status, s.journal_entry_id,
+        CASE WHEN e.number IS NULL THEN NULL
+             ELSE ej.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+            as journal_entry_display_number,
+        s.file_name,
+        (SELECT count(*) FROM bank_statement_lines l WHERE l.statement_id = s.id) as line_count,
+        (SELECT count(*) FROM bank_statement_lines l
+         WHERE l.statement_id = s.id
+           AND l.amount <> coalesce((SELECT sum(a.amount) FROM bank_allocations a
+                                     WHERE a.line_id = l.id), 0)) as open_line_count,
+        coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
+        s.created_at, s.updated_at, s.posted_at
+    FROM bank_statements s
+    JOIN accounting_journals j ON j.id = s.journal_id
+    LEFT JOIN users u ON u.id = s.created_by_id
+    LEFT JOIN accounting_entries e ON e.id = s.journal_entry_id
+    LEFT JOIN accounting_journals ej ON ej.id = e.journal_id
+    LEFT JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id";
+
+const LINE_SELECT: &str = "
+    SELECT l.id, l.line_no, l.entry_date, l.value_date, l.amount, l.counterparty_name,
+        l.counterparty_iban, l.counterparty_bic, l.communication, l.structured_reference,
+        l.bank_reference, l.transaction_code, l.details,
+        a.allocated, (l.amount - a.allocated)::NUMERIC(15, 2) as rest,
+        (l.amount - a.allocated)::NUMERIC(15, 2) as open_amount,
+        CASE WHEN a.allocated = l.amount THEN 'matched'
+             WHEN a.allocated = 0 THEN 'open'
+             ELSE 'partial' END as match_status
+    FROM bank_statement_lines l
+    LEFT JOIN LATERAL (
+        SELECT coalesce(sum(x.amount), 0)::NUMERIC(15, 2) as allocated
+        FROM bank_allocations x WHERE x.line_id = l.id
+    ) a ON TRUE";
+
+const ALLOCATION_SELECT: &str = "
+    SELECT a.id, a.line_id, a.target, a.invoice_id, a.purchase_invoice_id, a.account_id,
+        coalesce(a.customer_id, i.customer_id, p.supplier_id) as customer_id,
+        CASE WHEN i.id IS NOT NULL THEN i.year || '/' || lpad(i.number::TEXT, 5, '0')
+             WHEN p.id IS NOT NULL THEN pj.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0')
+        END as document_display_number,
+        coalesce(i.kind, p.kind) as document_kind,
+        acc.code as account_code, acc.name as account_name,
+        acc.code || ' ' || acc.name as account_label,
+        coalesce(i.customer ->> 'name', p.supplier ->> 'name', c.name) as customer_name,
+        a.amount, a.auto, a.journal_entry_id
+    FROM bank_allocations a
+    LEFT JOIN invoices i ON i.id = a.invoice_id
+    LEFT JOIN purchase_invoices p ON p.id = a.purchase_invoice_id
+    LEFT JOIN accounting_entries pe ON pe.id = p.journal_entry_id
+    LEFT JOIN accounting_journals pj ON pj.id = pe.journal_id
+    LEFT JOIN accounting_accounts acc ON acc.id = a.account_id
+    LEFT JOIN customers c ON c.id = coalesce(a.customer_id, i.customer_id, p.supplier_id)";
+
+/// Final documents with what is still open. Sales invoices are paid by
+/// money in, sales credit notes by money out; purchases the other way.
+const OPEN_DOCUMENTS: &str = "
+    SELECT 'invoice' as target, i.id, i.kind,
+        i.year || '/' || lpad(i.number::TEXT, 5, '0') as display_number,
+        i.customer_id, coalesce(i.customer ->> 'name', c.name) as customer_name,
+        NULL::TEXT as supplier_name, i.invoice_date, i.due_date, i.total as amount, o.open_amount,
+        i.structured_reference, NULL::TEXT as supplier_number,
+        (i.kind = 'invoice') as incoming
+    FROM invoices i
+    JOIN invoice_open_amounts o ON o.id = i.id
+    JOIN customers c ON c.id = i.customer_id
+    UNION ALL
+    SELECT 'purchase_invoice', p.id, p.kind,
+        j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'),
+        p.supplier_id, coalesce(p.supplier ->> 'name', c.name),
+        coalesce(p.supplier ->> 'name', c.name), p.invoice_date, p.due_date,
+        CASE WHEN p.reverse_charge THEN p.total_net ELSE p.total END, o.open_amount,
+        NULL::TEXT, p.supplier_number,
+        (p.kind = 'credit_note')
+    FROM purchase_invoices p
+    JOIN purchase_invoice_open_amounts o ON o.id = p.id
+    JOIN customers c ON c.id = p.supplier_id
+    JOIN accounting_entries e ON e.id = p.journal_entry_id
+    JOIN accounting_journals j ON j.id = e.journal_id";
+
+/// Digits only, as stored on bank lines.
+fn reference_digits_sql(column: &str) -> String {
+    format!("regexp_replace(coalesce({column}, ''), '[^0-9]', '', 'g')")
+}
+
+async fn statement_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<BankStatementResolved> {
+    Ok(sqlx::query_as::<_, BankStatementResolved>(AssertSqlSafe(format!(
+        "{STATEMENT_SELECT} WHERE s.id = $1"
+    )))
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+async fn lines_on(conn: &mut PgConnection, statement_id: Uuid) -> RepositoryResult<Vec<BankLineView>> {
+    Ok(sqlx::query_as::<_, BankLineView>(AssertSqlSafe(format!(
+        "{LINE_SELECT} WHERE l.statement_id = $1 ORDER BY l.line_no"
+    )))
+    .bind(statement_id)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
+async fn line_on(conn: &mut PgConnection, line_id: Uuid) -> RepositoryResult<BankLineView> {
+    Ok(sqlx::query_as::<_, BankLineView>(AssertSqlSafe(format!(
+        "{LINE_SELECT} WHERE l.id = $1"
+    )))
+    .bind(line_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// An open document by id.
+async fn open_document(
+    conn: &mut PgConnection,
+    target: &str,
+    id: Uuid,
+) -> RepositoryResult<Option<OpenDocument>> {
+    Ok(sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+        "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
+             due_date, amount, open_amount, structured_reference, supplier_number
+         FROM ({OPEN_DOCUMENTS}) d WHERE d.target = $1 AND d.id = $2"
+    )))
+    .bind(target)
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Proposals for one line with an amount still to match.
+async fn suggestions_for(
+    conn: &mut PgConnection,
+    line: &BankLineView,
+    taken: &[AllocationView],
+) -> RepositoryResult<Vec<Suggestion>> {
+    let mut found = Vec::new();
+    if line.rest.is_zero() {
+        return Ok(found);
+    }
+    let rest = line.rest.abs();
+    let incoming = line.amount.is_positive();
+    let already = |target: &str, id: Uuid| {
+        taken.iter().any(|a| {
+            a.target == target
+                && (a.invoice_id == Some(id)
+                    || a.purchase_invoice_id == Some(id)
+                    || a.account_id == Some(id))
+        })
+    };
+    let push = |found: &mut Vec<Suggestion>, mut suggestion: Suggestion| {
+        suggestion.index = i32::try_from(found.len()).unwrap_or(i32::MAX);
+        found.push(suggestion);
+    };
+    if let Some(reference) = &line.structured_reference {
+        let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+            "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
+                 due_date, amount, open_amount, structured_reference, supplier_number
+             FROM ({OPEN_DOCUMENTS}) d
+             WHERE d.target = 'invoice' AND d.incoming = $1 AND d.open_amount > 0
+               AND {} = $2",
+            reference_digits_sql("d.structured_reference")
+        )))
+        .bind(incoming)
+        .bind(reference)
+        .fetch_all(&mut *conn)
+        .await?;
+        for d in documents {
+            if already("invoice", d.id) {
+                continue;
+            }
+            let reason = if d.open_amount == rest {
+                "structured_reference"
+            } else {
+                "structured_reference_amount"
+            };
+            push(
+                &mut found,
+                Suggestion {
+                    index: 0,
+                    target: "invoice".into(),
+                    target_id: d.id,
+                    label: d.display_number,
+                    customer_id: Some(d.customer_id),
+                    customer_name: Some(d.customer_name),
+                    amount: d.open_amount.clone().min(rest.clone()),
+                    reason: reason.into(),
+                },
+            );
+        }
+    }
+    if let Some(iban) = &line.counterparty_iban {
+        let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+            "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
+                 due_date, amount, open_amount, structured_reference, supplier_number
+             FROM ({OPEN_DOCUMENTS}) d
+             JOIN customers c ON c.id = d.customer_id
+             WHERE d.target = 'purchase_invoice' AND d.incoming = $1 AND d.open_amount = $2
+               AND upper(replace(c.iban, ' ', '')) = $3 AND c.is_supplier
+             ORDER BY d.due_date"
+        )))
+        .bind(incoming)
+        .bind(&rest)
+        .bind(iban)
+        .fetch_all(&mut *conn)
+        .await?;
+        for d in documents {
+            if already("purchase_invoice", d.id) {
+                continue;
+            }
+            push(
+                &mut found,
+                Suggestion {
+                    index: 0,
+                    target: "purchase_invoice".into(),
+                    target_id: d.id,
+                    label: d.display_number,
+                    customer_id: Some(d.customer_id),
+                    customer_name: Some(d.customer_name),
+                    amount: d.open_amount,
+                    reason: "supplier_iban".into(),
+                },
+            );
+        }
+    }
+    if let Some(key) = counterparty_key(line) {
+        let remembered: Option<(Uuid, String, Option<Uuid>, Option<String>)> = sqlx::query_as(
+            "SELECT a.id, a.code || ' ' || a.name, r.customer_id, c.name
+             FROM bank_counterparty_accounts r
+             JOIN accounting_accounts a ON a.id = r.account_id
+             LEFT JOIN customers c ON c.id = r.customer_id
+             WHERE r.counterparty_key = $1 AND a.is_active AND a.allows_posting",
+        )
+        .bind(&key)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some((account_id, label, customer_id, customer_name)) = remembered
+            && !already("account", account_id)
+        {
+            push(
+                &mut found,
+                Suggestion {
+                    index: 0,
+                    target: "account".into(),
+                    target_id: account_id,
+                    label,
+                    customer_id,
+                    customer_name,
+                    amount: rest,
+                    reason: "counterparty_account".into(),
+                },
+            );
+        }
+    }
+    Ok(found)
+}
+
+/// The key a remembered account is stored under: the IBAN, else the name in
+/// lower case.
+fn counterparty_key(line: &BankLineView) -> Option<String> {
+    match (&line.counterparty_iban, line.counterparty_name.trim()) {
+        (Some(iban), _) => Some(iban.clone()),
+        (None, "") => None,
+        (None, name) => Some(name.to_lowercase().chars().take(255).collect()),
+    }
+}
+
+async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<BankStatementFull> {
+    let statement = statement_on(conn, id).await?;
+    let lines = lines_on(conn, id).await?;
+    let allocations = sqlx::query_as::<_, AllocationView>(AssertSqlSafe(format!(
+        "{ALLOCATION_SELECT}
+         WHERE a.line_id IN (SELECT id FROM bank_statement_lines WHERE statement_id = $1)
+         ORDER BY a.created_at, a.id"
+    )))
+    .bind(id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut full = Vec::with_capacity(lines.len());
+    for line in lines {
+        let mine: Vec<AllocationView> = allocations
+            .iter()
+            .filter(|a| a.line_id == line.id)
+            .cloned()
+            .collect();
+        let suggestions = suggestions_for(conn, &line, &mine).await?;
+        full.push(BankLineFull {
+            line,
+            allocations: mine,
+            suggestions,
+        });
+    }
+    Ok(BankStatementFull {
+        statement,
+        lines: full,
+    })
+}
+
+/// Payments of a document: `column` is invoice_id or purchase_invoice_id.
+pub async fn payments_on(
+    conn: &mut PgConnection,
+    purchase: bool,
+    document_id: Uuid,
+) -> RepositoryResult<Vec<PaymentView>> {
+    let column = if purchase {
+        "purchase_invoice_id"
+    } else {
+        "invoice_id"
+    };
+    Ok(sqlx::query_as::<_, PaymentView>(AssertSqlSafe(format!(
+        "SELECT a.id as allocation_id, s.id as statement_id,
+             j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, 3, '0')
+                 as statement_display_number,
+             s.status as statement_status, l.entry_date, a.amount
+         FROM bank_allocations a
+         JOIN bank_statement_lines l ON l.id = a.line_id
+         JOIN bank_statements s ON s.id = l.statement_id
+         JOIN accounting_journals j ON j.id = s.journal_id
+         WHERE a.{column} = $1
+         ORDER BY l.entry_date, a.created_at"
+    )))
+    .bind(document_id)
+    .fetch_all(&mut *conn)
+    .await?)
+}
+
+/// The suspense account: the setting, else account 499.
+async fn suspense_account(conn: &mut PgConnection) -> RepositoryResult<Option<Uuid>> {
+    let (id,): (Option<Uuid>,) = sqlx::query_as(
+        "SELECT coalesce((SELECT suspense_account_id FROM invoicing_settings LIMIT 1),
+                         (SELECT id FROM accounting_accounts WHERE code = '499'))",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(id)
+}
+
+/// The receivable or payable account and contact of the posting of a
+/// final document.
+async fn document_account(
+    conn: &mut PgConnection,
+    target: &AllocationTarget,
+) -> RepositoryResult<Option<(Uuid, Option<Uuid>)>> {
+    let (table, id) = match target {
+        AllocationTarget::Invoice(id) => ("invoices", *id),
+        AllocationTarget::PurchaseInvoice(id) => ("purchase_invoices", *id),
+        AllocationTarget::Account {
+            account_id,
+            customer_id,
+        } => return Ok(Some((*account_id, *customer_id))),
+    };
+    Ok(sqlx::query_as(AssertSqlSafe(format!(
+        "SELECT l.account_id, l.customer_id
+         FROM {table} d JOIN accounting_entry_lines l ON l.entry_id = d.journal_entry_id
+         WHERE d.id = $1 AND l.customer_id IS NOT NULL
+         ORDER BY l.line_no LIMIT 1"
+    )))
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Debit and credit of `amount` (positive: debit) on an account.
+fn entry_line(
+    account_id: Uuid,
+    amount: &BigDecimal,
+    customer_id: Option<Uuid>,
+    description: &str,
+) -> JournalEntryLineInput {
+    let zero = BigDecimal::zero();
+    let (debit, credit) = if amount.is_positive() {
+        (amount.clone(), zero)
+    } else {
+        (zero, -amount.clone())
+    };
+    JournalEntryLineInput {
+        account_id,
+        description: description.chars().take(255).collect(),
+        debit,
+        credit,
+        customer_id,
+    }
+}
+
+fn line_description(line: &BankLineView) -> String {
+    let text = match &line.structured_reference {
+        Some(reference) if line.communication.is_empty() => format!(
+            "+++{}/{}/{}+++",
+            &reference[0..3],
+            &reference[3..7],
+            &reference[7..12]
+        ),
+        _ => line.communication.clone(),
+    };
+    format!("{} {}", line.counterparty_name, text)
+        .trim()
+        .chars()
+        .take(255)
+        .collect()
+}
+
+/// Checks that the accounts can be posted on (locked for share).
+async fn accounts_usable(conn: &mut PgConnection, lines: &[JournalEntryLineInput]) -> RepositoryResult<bool> {
+    let mut used: Vec<Uuid> = lines.iter().map(|l| l.account_id).collect();
+    used.sort();
+    used.dedup();
+    let usable: Vec<(bool,)> = sqlx::query_as(
+        "SELECT is_active AND allows_posting FROM accounting_accounts WHERE id = ANY($1) FOR SHARE",
+    )
+    .bind(&used)
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(usable.len() == used.len() && usable.iter().all(|(ok,)| *ok))
+}
+
+enum YearCheck {
+    Open(Uuid),
+    None,
+    Closed,
+}
+
+async fn fiscal_year(conn: &mut PgConnection, date: NaiveDate) -> RepositoryResult<YearCheck> {
+    let year: Option<(Uuid, bool)> = sqlx::query_as(
+        "SELECT id, status = 'open' FROM accounting_fiscal_years
+         WHERE $1 BETWEEN start_date AND end_date FOR SHARE",
+    )
+    .bind(date)
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(match year {
+        None => YearCheck::None,
+        Some((_, false)) => YearCheck::Closed,
+        Some((id, true)) => YearCheck::Open(id),
+    })
+}
+
+/// Inserts and posts an entry in `journal_id` (already locked).
+async fn post_entry(
+    conn: &mut PgConnection,
+    journal_id: Uuid,
+    fiscal_year_id: Uuid,
+    date: NaiveDate,
+    description: String,
+    lines: Vec<JournalEntryLineInput>,
+    sub: Uuid,
+) -> RepositoryResult<JournalEntry> {
+    let entry = sqlx::query_as::<_, JournalEntry>(
+        "INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, description, created_by_id)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *",
+    )
+    .bind(journal_id)
+    .bind(fiscal_year_id)
+    .bind(date)
+    .bind(&description)
+    .bind(sub)
+    .fetch_one(&mut *conn)
+    .await?;
+    let input = JournalEntryUserInput {
+        id: Some(entry.id),
+        journal_id,
+        entry_date: date,
+        description,
+        lines,
+    };
+    insert_entry_lines(conn, entry.id, &input).await?;
+    number_and_post(conn, &entry, sub).await
+}
+
+/// Locks the first document of the group of a document (the invoice a
+/// credit note credits, or the invoice itself), so allocations on one group
+/// are checked one after the other.
+async fn lock_group(conn: &mut PgConnection, target: &AllocationTarget) -> RepositoryResult<()> {
+    let table = match target {
+        AllocationTarget::Invoice(_) => "invoices",
+        AllocationTarget::PurchaseInvoice(_) => "purchase_invoices",
+        AllocationTarget::Account { .. } => return Ok(()),
+    };
+    let id = match target {
+        AllocationTarget::Invoice(id) | AllocationTarget::PurchaseInvoice(id) => *id,
+        AllocationTarget::Account { .. } => return Ok(()),
+    };
+    sqlx::query(AssertSqlSafe(format!(
+        "SELECT g.id FROM {table} d JOIN {table} g ON g.id = coalesce(d.credited_invoice_id, d.id)
+         WHERE d.id = $1 FOR UPDATE OF g"
+    )))
+    .bind(id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// The allocation part shared by manual and automatic matching. Expects the
+/// line and the document group to be locked. Returns the outcome for
+/// refusals, or None when the allocation may be inserted.
+async fn check_allocation(
+    conn: &mut PgConnection,
+    line: &BankLineView,
+    request: &AllocationRequest,
+) -> RepositoryResult<Option<AllocateOutcome>> {
+    if !request.amount.is_positive() || request.amount > line.rest.abs() {
+        return Ok(Some(AllocateOutcome::ExceedsLine));
+    }
+    let incoming = line.amount.is_positive();
+    let (target, id) = match &request.target {
+        AllocationTarget::Invoice(id) => ("invoice", *id),
+        AllocationTarget::PurchaseInvoice(id) => ("purchase_invoice", *id),
+        AllocationTarget::Account {
+            account_id,
+            customer_id,
+        } => {
+            let account: Option<(bool,)> = sqlx::query_as(
+                "SELECT is_active AND allows_posting FROM accounting_accounts WHERE id = $1",
+            )
+            .bind(account_id)
+            .fetch_optional(&mut *conn)
+            .await?;
+            return Ok(match account {
+                None => Some(AllocateOutcome::AccountNotFound),
+                Some((false,)) => Some(AllocateOutcome::UnusableAccount),
+                Some((true,)) => match customer_id {
+                    Some(customer) => {
+                        let exists: Option<(Uuid,)> = sqlx::query_as(
+                            "SELECT id FROM customers WHERE id = $1 AND deleted_at IS NULL",
+                        )
+                        .bind(customer)
+                        .fetch_optional(&mut *conn)
+                        .await?;
+                        exists.is_none().then_some(AllocateOutcome::AccountNotFound)
+                    }
+                    None => None,
+                },
+            });
+        }
+    };
+    let Some(document) = open_document(conn, target, id).await? else {
+        return Ok(Some(AllocateOutcome::DocumentNotFinal));
+    };
+    let document_incoming = match (target, document.kind.as_str()) {
+        ("invoice", "invoice") | ("purchase_invoice", "credit_note") => true,
+        _ => false,
+    };
+    if document_incoming != incoming {
+        return Ok(Some(AllocateOutcome::WrongDirection));
+    }
+    if request.amount > document.open_amount {
+        return Ok(Some(AllocateOutcome::ExceedsOpen));
+    }
+    Ok(None)
+}
+
+async fn insert_allocation(
+    conn: &mut PgConnection,
+    line: &BankLineView,
+    request: &AllocationRequest,
+    auto: bool,
+    journal_entry_id: Option<Uuid>,
+    sub: Uuid,
+) -> RepositoryResult<()> {
+    let signed = if line.amount.is_positive() {
+        request.amount.clone()
+    } else {
+        -request.amount.clone()
+    };
+    let (target, invoice_id, purchase_invoice_id, account_id, customer_id) = match &request.target
+    {
+        AllocationTarget::Invoice(id) => ("invoice", Some(*id), None, None, None),
+        AllocationTarget::PurchaseInvoice(id) => ("purchase_invoice", None, Some(*id), None, None),
+        AllocationTarget::Account {
+            account_id,
+            customer_id,
+        } => ("account", None, None, Some(*account_id), *customer_id),
+    };
+    sqlx::query(
+        "INSERT INTO bank_allocations
+             (line_id, target, invoice_id, purchase_invoice_id, account_id, customer_id, amount,
+              auto, journal_entry_id, created_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+    )
+    .bind(line.id)
+    .bind(target)
+    .bind(invoice_id)
+    .bind(purchase_invoice_id)
+    .bind(account_id)
+    .bind(customer_id)
+    .bind(signed)
+    .bind(auto)
+    .bind(journal_entry_id)
+    .bind(sub)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Matches the lines of a new statement that need no choice: a structured
+/// reference of an invoice with exactly the open amount, or one purchase
+/// invoice of a supplier with this IBAN and exactly this amount.
+async fn auto_match(conn: &mut PgConnection, statement_id: Uuid, sub: Uuid) -> RepositoryResult<i64> {
+    let mut matched = 0;
+    for line in lines_on(conn, statement_id).await? {
+        let suggestions = suggestions_for(conn, &line, &[]).await?;
+        let by_reference: Vec<&Suggestion> = suggestions
+            .iter()
+            .filter(|s| s.reason == "structured_reference")
+            .collect();
+        let by_iban: Vec<&Suggestion> = suggestions
+            .iter()
+            .filter(|s| s.reason == "supplier_iban")
+            .collect();
+        let chosen = match (by_reference.as_slice(), by_iban.as_slice()) {
+            ([one], _) => Some(AllocationRequest {
+                line_id: line.id,
+                target: AllocationTarget::Invoice(one.target_id),
+                amount: one.amount.clone(),
+            }),
+            ([], [one]) => Some(AllocationRequest {
+                line_id: line.id,
+                target: AllocationTarget::PurchaseInvoice(one.target_id),
+                amount: one.amount.clone(),
+            }),
+            _ => None,
+        };
+        let Some(request) = chosen else { continue };
+        lock_group(conn, &request.target).await?;
+        let line = line_on(conn, line.id).await?;
+        if check_allocation(conn, &line, &request).await?.is_none() {
+            insert_allocation(conn, &line, &request, true, None, sub).await?;
+            matched += 1;
+        }
+    }
+    Ok(matched)
+}
+
+#[async_trait]
+impl BankStatementsRepository for PgPool {
+    async fn get_full(&self, id: Uuid) -> RepositoryResult<BankStatementFull> {
+        let mut conn = self.acquire().await?;
+        full_on(&mut conn, id).await
+    }
+
+    async fn get_paged(
+        &self,
+        query: &ResourceQuery<BankStatementOrderBy, BankStatementFilterBy>,
+    ) -> RepositoryResult<(PaginatorMeta, Vec<BankStatementResolved>)> {
+        paged(
+            self,
+            STATEMENT_SELECT,
+            "d.new_balance_date DESC, d.display_number DESC",
+            query,
+        )
+        .await
+    }
+
+    async fn import(
+        &self,
+        file_name: String,
+        statements: Vec<CodaStatement>,
+        sub: Uuid,
+    ) -> RepositoryResult<ImportOutcome> {
+        let mut tx = self.begin().await?;
+        let mut created = Vec::new();
+        let mut auto_matched = 0;
+        for statement in statements {
+            if statement.currency != "EUR" {
+                return Ok(ImportOutcome::Currency);
+            }
+            let Ok(Some(iban)) = normalize_iban(&statement.account) else {
+                return Ok(ImportOutcome::UnknownAccount(statement.account));
+            };
+            let journal: Option<(Uuid, String)> = sqlx::query_as(
+                "SELECT id, code FROM accounting_journals
+                 WHERE iban = $1 AND journal_type = 'financial'",
+            )
+            .bind(&iban)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let Some((journal_id, journal_code)) = journal else {
+                return Ok(ImportOutcome::UnknownAccount(iban));
+            };
+            let year = statement.new_balance_date.year();
+            let exists: Option<(Uuid,)> = sqlx::query_as(
+                "SELECT id FROM bank_statements WHERE journal_id = $1 AND year = $2 AND sequence = $3",
+            )
+            .bind(journal_id)
+            .bind(year)
+            .bind(statement.sequence)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if exists.is_some() {
+                return Ok(ImportOutcome::Duplicate(format!(
+                    "{journal_code}/{year}/{:03}",
+                    statement.sequence
+                )));
+            }
+            let previous: Option<(BigDecimal,)> = sqlx::query_as(
+                "SELECT new_balance FROM bank_statements WHERE journal_id = $1
+                   AND (year < $2 OR (year = $2 AND sequence < $3))
+                 ORDER BY year DESC, sequence DESC LIMIT 1",
+            )
+            .bind(journal_id)
+            .bind(year)
+            .bind(statement.sequence)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let gap = previous.is_some_and(|(balance,)| balance != statement.old_balance);
+            let (id,): (Uuid,) = sqlx::query_as(
+                "INSERT INTO bank_statements
+                     (journal_id, sequence, year, old_balance, old_balance_date, new_balance,
+                      new_balance_date, previous_gap, file_name, created_by_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+            )
+            .bind(journal_id)
+            .bind(statement.sequence)
+            .bind(year)
+            .bind(&statement.old_balance)
+            .bind(statement.old_balance_date)
+            .bind(&statement.new_balance)
+            .bind(statement.new_balance_date)
+            .bind(gap)
+            .bind(&file_name)
+            .bind(sub)
+            .fetch_one(&mut *tx)
+            .await?;
+            for (index, line) in statement.lines.iter().enumerate() {
+                sqlx::query(
+                    "INSERT INTO bank_statement_lines
+                         (statement_id, line_no, entry_date, value_date, amount, counterparty_name,
+                          counterparty_iban, counterparty_bic, communication, structured_reference,
+                          bank_reference, transaction_code, details)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                )
+                .bind(id)
+                .bind(i32::try_from(index + 1)?)
+                .bind(line.entry_date)
+                .bind(line.value_date)
+                .bind(&line.amount)
+                .bind(line.counterparty_name.chars().take(255).collect::<String>())
+                .bind(&line.counterparty_iban)
+                .bind(
+                    line.counterparty_bic
+                        .as_ref()
+                        .map(|b| b.chars().take(11).collect::<String>()),
+                )
+                .bind(&line.communication)
+                .bind(&line.structured_reference)
+                .bind(line.bank_reference.chars().take(21).collect::<String>())
+                .bind(line.transaction_code.chars().take(8).collect::<String>())
+                .bind(&line.details)
+                .execute(&mut *tx)
+                .await?;
+            }
+            auto_matched += auto_match(&mut tx, id, sub).await?;
+            created.push(id);
+        }
+        let mut result = Vec::with_capacity(created.len());
+        for id in created {
+            result.push(statement_on(&mut tx, id).await?);
+        }
+        tx.commit().await?;
+        Ok(ImportOutcome::Imported(ImportResult {
+            statements: result,
+            auto_matched,
+        }))
+    }
+
+    async fn delete_draft(&self, id: Uuid) -> RepositoryResult<DeleteOutcome> {
+        let mut tx = self.begin().await?;
+        let (status,): (String,) =
+            sqlx::query_as("SELECT status FROM bank_statements WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if status != "draft" {
+            return Ok(DeleteOutcome::NotDraft);
+        }
+        sqlx::query("DELETE FROM bank_statements WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(DeleteOutcome::Deleted)
+    }
+
+    async fn post(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<PostOutcome> {
+        #[derive(sqlx::FromRow)]
+        struct Head {
+            journal_id: Uuid,
+            status: String,
+            year: i32,
+            sequence: i32,
+            new_balance_date: NaiveDate,
+            updated_at: DateTime<Utc>,
+        }
+        let mut tx = self.begin().await?;
+        // The journal first, as every posting does (no deadlock).
+        let (journal_id,): (Uuid,) =
+            sqlx::query_as("SELECT journal_id FROM bank_statements WHERE id = $1")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+        let (active, bank_account): (bool, Option<Uuid>) = sqlx::query_as(
+            "SELECT is_active, account_id FROM accounting_journals WHERE id = $1 FOR UPDATE",
+        )
+        .bind(journal_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let head = sqlx::query_as::<_, Head>(
+            "SELECT journal_id, status, year, sequence, new_balance_date, updated_at
+             FROM bank_statements WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if head.status != "draft" {
+            return Ok(PostOutcome::NotDraft);
+        }
+        if head.updated_at != updated_at {
+            return Ok(PostOutcome::Changed);
+        }
+        let earlier: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT id FROM bank_statements
+             WHERE journal_id = $1 AND status = 'draft' AND id <> $2
+               AND (year < $3 OR (year = $3 AND sequence < $4)) LIMIT 1",
+        )
+        .bind(head.journal_id)
+        .bind(id)
+        .bind(head.year)
+        .bind(head.sequence)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if earlier.is_some() {
+            return Ok(PostOutcome::EarlierDraft);
+        }
+        let (true, Some(bank_account)) = (active, bank_account) else {
+            return Ok(PostOutcome::JournalInactive);
+        };
+        let fiscal_year_id = match fiscal_year(&mut tx, head.new_balance_date).await? {
+            YearCheck::None => return Ok(PostOutcome::NoFiscalYear),
+            YearCheck::Closed => return Ok(PostOutcome::ClosedFiscalYear),
+            YearCheck::Open(id) => id,
+        };
+        let lines = lines_on(&mut tx, id).await?;
+        let allocations = sqlx::query_as::<_, AllocationView>(AssertSqlSafe(format!(
+            "{ALLOCATION_SELECT}
+             WHERE a.line_id IN (SELECT id FROM bank_statement_lines WHERE statement_id = $1)
+             ORDER BY a.created_at, a.id"
+        )))
+        .bind(id)
+        .fetch_all(&mut *tx)
+        .await?;
+        let suspense = if lines.iter().any(|l| !l.rest.is_zero()) {
+            match suspense_account(&mut tx).await? {
+                Some(account) => Some(account),
+                None => return Ok(PostOutcome::SuspenseMissing),
+            }
+        } else {
+            None
+        };
+        let mut entry_lines = Vec::new();
+        for line in &lines {
+            let description = line_description(line);
+            entry_lines.push(entry_line(bank_account, &line.amount, None, &description));
+            for allocation in allocations.iter().filter(|a| a.line_id == line.id) {
+                let target = match allocation.target.as_str() {
+                    "invoice" => AllocationTarget::Invoice(allocation.invoice_id.unwrap_or_default()),
+                    "purchase_invoice" => AllocationTarget::PurchaseInvoice(
+                        allocation.purchase_invoice_id.unwrap_or_default(),
+                    ),
+                    _ => AllocationTarget::Account {
+                        account_id: allocation.account_id.unwrap_or_default(),
+                        customer_id: allocation.customer_id,
+                    },
+                };
+                let Some((account, customer)) = document_account(&mut tx, &target).await? else {
+                    return Ok(PostOutcome::UnusableAccount);
+                };
+                entry_lines.push(entry_line(
+                    account,
+                    &-allocation.amount.clone(),
+                    customer,
+                    &description,
+                ));
+            }
+            if let (false, Some(suspense)) = (line.rest.is_zero(), suspense) {
+                entry_lines.push(entry_line(suspense, &-line.rest.clone(), None, &description));
+            }
+        }
+        if !accounts_usable(&mut tx, &entry_lines).await? {
+            return Ok(PostOutcome::UnusableAccount);
+        }
+        let statement = statement_on(&mut tx, id).await?;
+        let entry_id = if entry_lines.is_empty() {
+            None
+        } else {
+            Some(
+                post_entry(
+                    &mut tx,
+                    head.journal_id,
+                    fiscal_year_id,
+                    head.new_balance_date,
+                    format!("{} {}", statement.display_number, statement.journal_name)
+                        .chars()
+                        .take(255)
+                        .collect(),
+                    entry_lines,
+                    sub,
+                )
+                .await?
+                .id,
+            )
+        };
+        let Some(entry_id) = entry_id else {
+            // Without movements there is nothing to post: delete it instead.
+            return Ok(PostOutcome::NoLines);
+        };
+        sqlx::query(
+            "UPDATE bank_statements SET status = 'posted', journal_entry_id = $2, posted_at = now(),
+                 posted_by_id = $3
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(entry_id)
+        .bind(sub)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(PostOutcome::Posted)
+    }
+
+    async fn allocate(
+        &self,
+        request: AllocationRequest,
+        sub: Uuid,
+    ) -> RepositoryResult<AllocateOutcome> {
+        let mut tx = self.begin().await?;
+        let (statement_id, journal_id): (Uuid, Uuid) = sqlx::query_as(
+            "SELECT s.id, s.journal_id FROM bank_statement_lines l
+             JOIN bank_statements s ON s.id = l.statement_id WHERE l.id = $1",
+        )
+        .bind(request.line_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        // Journal, then statement, line and document group: the order of a
+        // posting, so allocations and postings queue without deadlock.
+        let (active, bank_account): (bool, Option<Uuid>) = sqlx::query_as(
+            "SELECT is_active, account_id FROM accounting_journals WHERE id = $1 FOR UPDATE",
+        )
+        .bind(journal_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let (status,): (String,) =
+            sqlx::query_as("SELECT status FROM bank_statements WHERE id = $1 FOR UPDATE")
+                .bind(statement_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        sqlx::query("SELECT id FROM bank_statement_lines WHERE id = $1 FOR UPDATE")
+            .bind(request.line_id)
+            .execute(&mut *tx)
+            .await?;
+        lock_group(&mut tx, &request.target).await?;
+        let line = line_on(&mut tx, request.line_id).await?;
+        if let Some(refused) = check_allocation(&mut tx, &line, &request).await? {
+            return Ok(refused);
+        }
+        let mut entry_id = None;
+        if status == "posted" {
+            // The amount sits on the suspense account: move it.
+            if !active || bank_account.is_none() {
+                return Ok(AllocateOutcome::JournalInactive);
+            }
+            let Some(suspense) = suspense_account(&mut tx).await? else {
+                return Ok(AllocateOutcome::SuspenseMissing);
+            };
+            let fiscal_year_id = match fiscal_year(&mut tx, line.entry_date).await? {
+                YearCheck::None => return Ok(AllocateOutcome::NoFiscalYear),
+                YearCheck::Closed => return Ok(AllocateOutcome::ClosedFiscalYear),
+                YearCheck::Open(id) => id,
+            };
+            let Some((account, customer)) = document_account(&mut tx, &request.target).await?
+            else {
+                return Ok(AllocateOutcome::UnusableAccount);
+            };
+            let signed = if line.amount.is_positive() {
+                request.amount.clone()
+            } else {
+                -request.amount.clone()
+            };
+            let description = line_description(&line);
+            let lines = vec![
+                entry_line(suspense, &signed, None, &description),
+                entry_line(account, &-signed.clone(), customer, &description),
+            ];
+            if !accounts_usable(&mut tx, &lines).await? {
+                return Ok(AllocateOutcome::UnusableAccount);
+            }
+            let statement = statement_on(&mut tx, statement_id).await?;
+            let entry = post_entry(
+                &mut tx,
+                journal_id,
+                fiscal_year_id,
+                line.entry_date,
+                format!("{} {}", statement.display_number, description)
+                    .chars()
+                    .take(255)
+                    .collect(),
+                lines,
+                sub,
+            )
+            .await?;
+            entry_id = Some(entry.id);
+        } else {
+            // A draft changes: a /post with the old version must fail.
+            sqlx::query("UPDATE bank_statements SET updated_at = clock_timestamp() WHERE id = $1")
+                .bind(statement_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        insert_allocation(&mut tx, &line, &request, false, entry_id, sub).await?;
+        if let AllocationTarget::Account {
+            account_id,
+            customer_id,
+        } = &request.target
+            && let Some(key) = counterparty_key(&line)
+        {
+            sqlx::query(
+                "INSERT INTO bank_counterparty_accounts (counterparty_key, account_id, customer_id)
+                 VALUES ($1, $2, $3)
+                 ON CONFLICT (counterparty_key) DO UPDATE
+                 SET account_id = EXCLUDED.account_id, customer_id = EXCLUDED.customer_id,
+                     updated_at = now()",
+            )
+            .bind(key)
+            .bind(account_id)
+            .bind(customer_id)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(AllocateOutcome::Allocated(statement_id))
+    }
+
+    async fn unallocate(&self, id: Uuid, sub: Uuid) -> RepositoryResult<UnallocateOutcome> {
+        let mut tx = self.begin().await?;
+        let (statement_id, journal_id): (Uuid, Uuid) = sqlx::query_as(
+            "SELECT s.id, s.journal_id FROM bank_allocations a
+             JOIN bank_statement_lines l ON l.id = a.line_id
+             JOIN bank_statements s ON s.id = l.statement_id WHERE a.id = $1",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let (active,): (bool,) =
+            sqlx::query_as("SELECT is_active FROM accounting_journals WHERE id = $1 FOR UPDATE")
+                .bind(journal_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        let (status,): (String,) =
+            sqlx::query_as("SELECT status FROM bank_statements WHERE id = $1 FOR UPDATE")
+                .bind(statement_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        let (entry_id,): (Option<Uuid>,) =
+            sqlx::query_as("SELECT journal_entry_id FROM bank_allocations WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if status == "posted" {
+            let Some(entry_id) = entry_id else {
+                return Ok(UnallocateOutcome::PartOfPosting);
+            };
+            if !active {
+                return Ok(UnallocateOutcome::JournalInactive);
+            }
+            let original = sqlx::query_as::<_, JournalEntry>(
+                "SELECT * FROM accounting_entries WHERE id = $1 AND status = 'posted' FOR UPDATE",
+            )
+            .bind(entry_id)
+            .fetch_one(&mut *tx)
+            .await?;
+            let YearCheck::Open(fiscal_year_id) = fiscal_year(&mut tx, original.entry_date).await?
+            else {
+                return Ok(UnallocateOutcome::ClosedFiscalYear);
+            };
+            let reversal = sqlx::query_as::<_, JournalEntry>(
+                "INSERT INTO accounting_entries
+                     (journal_id, fiscal_year_id, entry_date, description, reversal_of_id, created_by_id)
+                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+            )
+            .bind(original.journal_id)
+            .bind(fiscal_year_id)
+            .bind(original.entry_date)
+            .bind(original.description.chars().take(255).collect::<String>())
+            .bind(original.id)
+            .bind(sub)
+            .fetch_one(&mut *tx)
+            .await?;
+            sqlx::query(
+                "INSERT INTO accounting_entry_lines
+                     (entry_id, line_no, account_id, description, debit, credit, customer_id)
+                 SELECT $1, line_no, account_id, description, credit, debit, customer_id
+                 FROM accounting_entry_lines WHERE entry_id = $2",
+            )
+            .bind(reversal.id)
+            .bind(original.id)
+            .execute(&mut *tx)
+            .await?;
+            number_and_post(&mut tx, &reversal, sub).await?;
+        } else {
+            sqlx::query("UPDATE bank_statements SET updated_at = clock_timestamp() WHERE id = $1")
+                .bind(statement_id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("DELETE FROM bank_allocations WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(UnallocateOutcome::Removed(statement_id))
+    }
+
+    async fn statement_of_line(&self, line_id: Uuid) -> RepositoryResult<Uuid> {
+        Ok(
+            sqlx::query_scalar("SELECT statement_id FROM bank_statement_lines WHERE id = $1")
+                .bind(line_id)
+                .fetch_one(self)
+                .await?,
+        )
+    }
+
+    async fn open_documents(
+        &self,
+        incoming: bool,
+        customer_id: Option<Uuid>,
+        search: Option<String>,
+    ) -> RepositoryResult<Vec<OpenDocument>> {
+        Ok(sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+            "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
+                 due_date, amount, open_amount, structured_reference, supplier_number
+             FROM ({OPEN_DOCUMENTS}) d
+             WHERE d.incoming = $1 AND d.open_amount > 0
+               AND ($2::UUID IS NULL OR d.customer_id = $2)
+               AND ($3::TEXT IS NULL
+                    OR d.display_number ILIKE '%' || $3 || '%'
+                    OR d.customer_name ILIKE '%' || $3 || '%'
+                    OR d.supplier_number ILIKE '%' || $3 || '%'
+                    OR {} LIKE '%' || regexp_replace($3, '[^0-9]', '', 'g') || '%'
+                       AND regexp_replace($3, '[^0-9]', '', 'g') <> '')
+             ORDER BY d.due_date, d.display_number
+             LIMIT 50",
+            reference_digits_sql("d.structured_reference")
+        )))
+        .bind(incoming)
+        .bind(customer_id)
+        .bind(search)
+        .fetch_all(self)
+        .await?)
+    }
+}

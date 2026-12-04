@@ -107,6 +107,17 @@ pub fn serialize_money<S: serde::Serializer>(
     serializer.serialize_str(&format!("{:.2}", value.with_scale(2)))
 }
 
+/// Like [`serialize_money`], for an amount that may be absent.
+pub fn serialize_optional_money<S: serde::Serializer>(
+    value: &Option<BigDecimal>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match value {
+        Some(value) => serialize_money(value, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

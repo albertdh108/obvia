@@ -21,3 +21,9 @@
 //! invoices and posted in a financial journal. See docs/banking.md.
 
 pub mod coda;
+pub mod dto;
+pub mod handler;
+pub mod model;
+pub mod repository;
+pub mod routes;
+pub mod service;
