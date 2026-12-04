@@ -5,6 +5,10 @@ new section starts.
 
 | Since | Point | When |
 |---|---|---|
+| 4 Dec 2026 | Read CAMT.053 bank statements besides CODA | after section 6 |
+| 4 Dec 2026 | Fetch bank statements automatically (bank or Codabox) | after section 6 |
+| 4 Dec 2026 | SEPA payment file (pain.001) for supplier payments | after section 6 |
+| 4 Dec 2026 | Cash journal (cash payments) | later |
 | 3 Dec 2026 | Read purchase invoices automatically via Peppol | section 7 (Peppol) |
 | 3 Dec 2026 | Approval of a purchase invoice before it is posted | after section 5, when needed |
 | 3 Dec 2026 | Link a purchase invoice to stock (receipt in a warehouse) | after section 5 |
