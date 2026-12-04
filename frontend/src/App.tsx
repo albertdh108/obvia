@@ -53,6 +53,7 @@ const BankStatementList = lazy(
 const BankStatementView = lazy(
     () => import("@/components/modules/bank_statements/View"),
 );
+const PeppolInbox = lazy(() => import("@/components/modules/peppol/Inbox"));
 
 const InventoryEdit = lazy(() => import("@/components/modules/inventory/Edit"));
 const InventoryList = lazy(() => import("@/components/modules/inventory/List"));
@@ -237,6 +238,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/naplo/modositas/:id", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/lista", element: JournalsList, isPrivate: true },
     { path: "/bankkivonat/lista", element: BankStatementList, isPrivate: true },
+    { path: "/peppol-postafiok/lista", element: PeppolInbox, isPrivate: true },
     {
         path: "/bankkivonat/reszletek/:id",
         element: BankStatementView,

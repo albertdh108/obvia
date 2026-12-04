@@ -44,6 +44,9 @@ vi.mock("react-router", () => ({
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
+vi.mock("@/components/modules/peppol/lib/slice", () => ({
+    peppolStatus: (payload: unknown) => ({ kind: "peppolStatus", payload }),
+}));
 vi.mock("./lib/slice", () => {
     const action = (kind: string) => (payload: unknown) => ({ kind, payload });
     return {
@@ -195,6 +198,8 @@ function respond(action: { kind: string; payload?: { uuid?: string } }) {
             });
         case "customer":
             return ok(CUSTOMERS[action.payload?.uuid ?? ""]);
+        case "peppolStatus":
+            return ok({ enabled: false });
         case "lineSource":
             return ok({
                 id: "prod-1",

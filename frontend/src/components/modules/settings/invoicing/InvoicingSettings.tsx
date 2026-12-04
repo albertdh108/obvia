@@ -19,8 +19,15 @@
 
 import React, { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, FieldErrorV2, Input } from "@/components/ui";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Button, Checkbox, FieldErrorV2, Input } from "@/components/ui";
+import {
+    Field,
+    FieldDescription,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet,
+} from "@/components/ui/field";
 import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import type { SelectOptionList } from "@/lib/interface";
@@ -30,6 +37,7 @@ import { OptionSelect } from "@/components/modules/accounting_shared/OptionSelec
 import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
 import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
 import { select_list as selectJournals } from "@/components/modules/journals/lib/slice";
+import { PeppolSetupPanel } from "@/components/modules/peppol/PeppolSetupPanel";
 import {
     getSettings,
     updateSettings,
@@ -54,6 +62,8 @@ interface FormState {
     payable_account_id: string;
     deductible_vat_account_id: string;
     suspense_account_id: string;
+    peppol_enabled: boolean;
+    default_expense_account_id: string;
 }
 
 const EMPTY: FormState = {
@@ -70,6 +80,8 @@ const EMPTY: FormState = {
     payable_account_id: "",
     deductible_vat_account_id: "",
     suspense_account_id: "",
+    peppol_enabled: false,
+    default_expense_account_id: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -87,6 +99,8 @@ function toForm(settings: Settings): FormState {
         payable_account_id: settings.payable_account_id ?? "",
         deductible_vat_account_id: settings.deductible_vat_account_id ?? "",
         suspense_account_id: settings.suspense_account_id ?? "",
+        peppol_enabled: settings.peppol_enabled ?? false,
+        default_expense_account_id: settings.default_expense_account_id ?? "",
     };
 }
 
@@ -96,7 +110,8 @@ type AccountField =
     | "vat_account_id"
     | "payable_account_id"
     | "deductible_vat_account_id"
-    | "suspense_account_id";
+    | "suspense_account_id"
+    | "default_expense_account_id";
 
 /** Company-wide defaults for quotes and invoices. */
 export default function InvoicingSettings() {
@@ -132,7 +147,7 @@ export default function InvoicingSettings() {
         };
     }, [dispatch]);
 
-    const set = (field: keyof FormState, value: string) => {
+    const set = <K extends keyof FormState>(field: K, value: FormState[K]) => {
         setForm((previous) => ({ ...previous, [field]: value }));
         setErrors((previous) =>
             previous ? { ...previous, [field]: null } : previous,
@@ -164,6 +179,9 @@ export default function InvoicingSettings() {
                     deductible_vat_account_id:
                         form.deductible_vat_account_id || null,
                     suspense_account_id: form.suspense_account_id || null,
+                    peppol_enabled: form.peppol_enabled,
+                    default_expense_account_id:
+                        form.default_expense_account_id || null,
                 },
             }),
         ).unwrap();
@@ -316,6 +334,35 @@ export default function InvoicingSettings() {
                     t("invoicing_settings.suspense_account"),
                 )}
             </FieldGroup>
+            <FieldSet className="mt-6">
+                <FieldLegend>{t("peppol.title")}</FieldLegend>
+                <PeppolSetupPanel />
+                <FieldGroup className="grid gap-4">
+                    <Field
+                        orientation="horizontal"
+                        data-invalid={!!errors?.peppol_enabled}
+                    >
+                        <Checkbox
+                            id="peppol_enabled"
+                            checked={form.peppol_enabled}
+                            onCheckedChange={(checked) =>
+                                set("peppol_enabled", checked === true)
+                            }
+                        />
+                        <FieldLabel htmlFor="peppol_enabled">
+                            {t("peppol.enabled")}
+                        </FieldLabel>
+                    </Field>
+                    <FieldErrorV2 error={errors?.peppol_enabled} />
+                    {accountField(
+                        "default_expense_account_id",
+                        t("peppol.default_expense_account"),
+                    )}
+                    <FieldDescription>
+                        {t("peppol.default_expense_account_hint")}
+                    </FieldDescription>
+                </FieldGroup>
+            </FieldSet>
             <Button type="submit" disabled={busy}>
                 {t("common.save")}
             </Button>

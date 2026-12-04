@@ -130,6 +130,8 @@ export const purchaseInvoiceSummarySchema = z.looseObject({
     finalized_by: nullableString,
     open_amount: nullableString,
     payment_status: nullableString,
+    peppol_received: z.boolean().nullish(),
+    peppol_total_difference: nullableString,
 });
 
 export const purchaseInvoiceSchema = purchaseInvoiceSummarySchema.extend({

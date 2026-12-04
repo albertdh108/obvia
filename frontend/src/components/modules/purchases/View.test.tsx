@@ -216,6 +216,21 @@ describe("purchase invoice view", () => {
         expect(screen.getByTestId("payments")).toHaveTextContent("200,00");
     });
 
+    it("marks an invoice received via Peppol and a total difference", async () => {
+        mocks.invoice = invoice({
+            status: "draft",
+            peppol_received: true,
+            peppol_total_difference: "0.02",
+        });
+        render(<View />);
+        expect(await screen.findByTestId("peppol-received")).toHaveTextContent(
+            "Peppolon érkezett",
+        );
+        expect(screen.getByTestId("peppol-difference")).toHaveTextContent(
+            "0,02",
+        );
+    });
+
     it("shows what is owed under reverse charge", async () => {
         mocks.invoice = invoice({ reverse_charge: true });
         render(<View />);

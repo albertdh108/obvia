@@ -47,6 +47,7 @@ import {
     Notebook,
     Scale,
     Boxes,
+    Inbox,
     Landmark,
     Database,
     HandCoins,
@@ -298,6 +299,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         needActiveDatabase: true,
                         icon: <ReceiptText />,
                         isActive: location.pathname.includes("/bejovo-szamla/"),
+                    },
+                    {
+                        title: t("nav.peppol_inbox"),
+                        url: "/peppol-postafiok/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Inbox />,
+                        isActive:
+                            location.pathname.includes("/peppol-postafiok/"),
                     },
                 ],
             },

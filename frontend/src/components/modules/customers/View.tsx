@@ -45,6 +45,7 @@ import AddressView from "@/components/modules/address/AddressView";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
 import { formatVatNumber } from "@/lib/vat_number";
+import { CustomerPeppolRows } from "@/components/modules/peppol/CustomerPeppolRows";
 
 export default function View() {
     const { t } = useTranslation();
@@ -136,6 +137,18 @@ export default function View() {
                                                 "N/A"}
                                         </TableCell>
                                     </TableRow>
+                                    {data.customer_type === "legal" ? (
+                                        <CustomerPeppolRows
+                                            customerId={data.id}
+                                            initial={{
+                                                peppol_id: data.peppol_id,
+                                                on_peppol: data.on_peppol,
+                                                peppol_checked_at:
+                                                    data.peppol_checked_at,
+                                            }}
+                                            tz={claims?.tz}
+                                        />
+                                    ) : null}
                                     <TableRow>
                                         <TableCell>
                                             {t("common.status")}

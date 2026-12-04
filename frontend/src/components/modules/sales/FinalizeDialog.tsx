@@ -1,0 +1,150 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React, { useEffect } from "react";
+import { useTranslation } from "react-i18next";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { useAppDispatch } from "@/store/hooks.ts";
+import { peppolStatus } from "@/components/modules/peppol/lib/slice";
+import { getCustomer } from "./lib/slice";
+import type { DocumentKind } from "./lib/service";
+
+interface PeppolChoice {
+    /** Peppol is on and the customer is a business: the box is shown. */
+    available: boolean;
+    onPeppol: boolean | null;
+}
+
+/**
+ * Confirmation before issuing a quote or making an invoice or credit note
+ * final. For a business customer, when Peppol is on, it also asks whether
+ * to send the document via Peppol: checked when the customer is on Peppol.
+ */
+export function FinalizeDialog({
+    kind,
+    open,
+    customerId,
+    onCancel,
+    onConfirm,
+}: {
+    kind: DocumentKind;
+    open: boolean;
+    customerId: string;
+    onCancel: () => void;
+    onConfirm: (sendPeppol: boolean | undefined) => void;
+}) {
+    const { t } = useTranslation();
+    const dispatch = useAppDispatch();
+    const [choice, setChoice] = React.useState<PeppolChoice | null>(null);
+    const [send, setSend] = React.useState(false);
+
+    useEffect(() => {
+        if (!open || kind === "quote" || customerId === "") return;
+        let active = true;
+        void (async () => {
+            const setup = await dispatch(peppolStatus({ silent: true }))
+                .unwrap()
+                .catch(() => null);
+            const enabled =
+                setup?.kind === "success" && setup.data.data.enabled === true;
+            if (!enabled) {
+                if (active) setChoice({ available: false, onPeppol: null });
+                return;
+            }
+            const customer = await dispatch(
+                getCustomer({ uuid: customerId, silent: true }),
+            )
+                .unwrap()
+                .catch(() => null);
+            if (!active) return;
+            const data =
+                customer?.kind === "success" ? customer.data.data : null;
+            const business = data?.customer_type === "legal";
+            const onPeppol = data?.on_peppol ?? null;
+            setChoice({ available: business, onPeppol });
+            setSend(business && onPeppol === true);
+        })();
+        return () => {
+            active = false;
+        };
+    }, [dispatch, open, kind, customerId]);
+
+    const showPeppol = kind !== "quote" && choice?.available === true;
+
+    return (
+        <AlertDialog open={open}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>
+                        {kind === "quote"
+                            ? t("quotes.issue_confirm_title")
+                            : t("invoices.finalize_confirm_title")}
+                    </AlertDialogTitle>
+                    <AlertDialogDescription>
+                        {kind === "quote"
+                            ? t("quotes.issue_confirm_text")
+                            : t("invoices.finalize_confirm_text")}
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                {showPeppol ? (
+                    <Field orientation="horizontal">
+                        <Checkbox
+                            id="send_peppol"
+                            checked={send}
+                            onCheckedChange={(checked) =>
+                                setSend(checked === true)
+                            }
+                        />
+                        <FieldLabel htmlFor="send_peppol">
+                            {t("peppol.send")}
+                        </FieldLabel>
+                        {choice?.onPeppol === false ? (
+                            <FieldDescription>
+                                {t("peppol.customer_not_on_peppol")}
+                            </FieldDescription>
+                        ) : null}
+                    </Field>
+                ) : null}
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={onCancel}>
+                        {t("common.cancel")}
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        onClick={() => onConfirm(showPeppol ? send : undefined)}
+                    >
+                        {kind === "quote"
+                            ? t("quotes.issue")
+                            : t("invoices.finalize")}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}

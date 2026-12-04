@@ -35,6 +35,8 @@ const mocks = vi.hoisted(() => ({
     toast: vi.fn(),
     pdf: vi.fn(),
     document: null as unknown,
+    peppol: { enabled: false } as unknown,
+    customer: { id: "cust-1", email: "info@example.test" } as unknown,
 }));
 
 vi.mock("react-router", () => ({
@@ -62,6 +64,16 @@ vi.mock("./lib/slice", () => {
         creditInvoice: action("credit"),
         getCustomer: action("customer"),
         sendDocument: action("send"),
+    };
+});
+
+vi.mock("@/components/modules/peppol/lib/slice", () => {
+    const action = (kind: string) => (payload: unknown) => ({ kind, payload });
+    return {
+        peppolStatus: action("peppolStatus"),
+        sendPeppol: action("peppolSend"),
+        refreshPeppol: action("peppolRefresh"),
+        downloadXml: action("peppolXml"),
     };
 });
 
@@ -150,7 +162,9 @@ function respond(action: { kind: string }) {
         case "getInvoice":
             return ok(mocks.document);
         case "customer":
-            return ok({ id: "cust-1", email: "info@example.test" });
+            return ok(mocks.customer);
+        case "peppolStatus":
+            return ok(mocks.peppol);
         case "toInvoice":
             return ok({ id: "inv-9" });
         case "credit":
@@ -176,6 +190,8 @@ describe("document view", () => {
         mocks.navigate.mockReset();
         mocks.toast.mockReset();
         mocks.pdf.mockReset();
+        mocks.peppol = { enabled: false };
+        mocks.customer = { id: "cust-1", email: "info@example.test" };
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
             unwrap: async () => respond(action),
         }));
@@ -287,6 +303,94 @@ describe("document view", () => {
             id: "doc-1",
             updated_at: "version-4",
         });
+    });
+
+    it("asks to send via Peppol when the customer is on Peppol", async () => {
+        mocks.peppol = { enabled: true };
+        mocks.customer = {
+            id: "cust-1",
+            name: "Voorbeeld bv",
+            customer_type: "legal",
+            on_peppol: true,
+        };
+        mocks.document = invoice({
+            status: "draft",
+            number: null,
+            display_number: null,
+            updated_at: "version-5",
+        });
+        render(<DocumentView kind="invoice" />);
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Véglegesítés" }),
+        );
+        const box = await screen.findByRole("checkbox", {
+            name: "Küldés Peppolon",
+        });
+        await waitFor(() => expect(box).toBeChecked());
+        const buttons = await screen.findAllByRole("button", {
+            name: "Véglegesítés",
+        });
+        fireEvent.click(last(buttons));
+        await waitFor(() => expect(calls("finalize")).toHaveLength(1));
+        expect(calls("finalize")[0].payload).toEqual({
+            kind: "invoice",
+            id: "doc-1",
+            updated_at: "version-5",
+            send_peppol: true,
+        });
+    });
+
+    it("does not ask about Peppol when Peppol is off", async () => {
+        mocks.document = invoice({
+            status: "draft",
+            number: null,
+            display_number: null,
+        });
+        render(<DocumentView kind="invoice" />);
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Véglegesítés" }),
+        );
+        await screen.findAllByRole("button", { name: "Véglegesítés" });
+        await waitFor(() => expect(calls("peppolStatus")).toHaveLength(1));
+        expect(
+            screen.queryByRole("checkbox", { name: "Küldés Peppolon" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows a failed Peppol delivery and sends again", async () => {
+        mocks.document = invoice({
+            peppol_status: "failed",
+            peppol_errors: [
+                { message: "Buyer VAT number missing", rule: "BR-CO-09" },
+            ],
+            peppol_document_id: "pd-1",
+        });
+        render(<DocumentView kind="invoice" />);
+        expect(await screen.findByTestId("peppol-status")).toHaveTextContent(
+            "Sikertelen",
+        );
+        expect(screen.getByTestId("peppol-errors")).toHaveTextContent(
+            "Buyer VAT number missing",
+        );
+        expect(
+            screen.getByRole("button", { name: "UBL letöltése" }),
+        ).toBeInTheDocument();
+        fireEvent.click(
+            screen.getByRole("button", { name: "Küldés Peppolon" }),
+        );
+        await waitFor(() => expect(calls("peppolSend")).toHaveLength(1));
+        expect(calls("peppolSend")[0].payload).toEqual({ invoice_id: "doc-1" });
+    });
+
+    it("offers no Peppol sending once delivered", async () => {
+        mocks.document = invoice({ peppol_status: "delivered" });
+        render(<DocumentView kind="invoice" />);
+        expect(await screen.findByTestId("peppol-status")).toHaveTextContent(
+            "Kézbesítve",
+        );
+        expect(
+            screen.queryByRole("button", { name: "Küldés Peppolon" }),
+        ).not.toBeInTheDocument();
     });
 
     it("turns an issued quote into a draft invoice", async () => {

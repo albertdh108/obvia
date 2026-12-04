@@ -84,6 +84,10 @@ import {
     PaymentStatusBadge,
     PaymentStatusFilter,
 } from "@/components/modules/bank_statements/PaymentStatus";
+import {
+    PeppolProblemFilter,
+    PeppolStatusBadge,
+} from "@/components/modules/peppol/PeppolStatus";
 import { openDocumentPdf } from "./print";
 
 type Summary = QuoteSummary | InvoiceSummary;
@@ -290,6 +294,20 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                                         }
                                     />
                                 ) : null}
+                                {kind === "invoice" ? (
+                                    <PeppolProblemFilter
+                                        checked={
+                                            filterBy === "peppol_problem" &&
+                                            filterValue === "true"
+                                        }
+                                        onChange={(checked) =>
+                                            filterSelect(
+                                                "peppol_problem",
+                                                checked ? "true" : "",
+                                            )
+                                        }
+                                    />
+                                ) : null}
                             </div>
                         </PopoverContent>
                     </Popover>
@@ -472,6 +490,11 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                                         {invoice ? (
                                             <PaymentStatusBadge
                                                 status={invoice.payment_status}
+                                            />
+                                        ) : null}
+                                        {invoice ? (
+                                            <PeppolStatusBadge
+                                                status={invoice.peppol_status}
                                             />
                                         ) : null}
                                     </TableCell>

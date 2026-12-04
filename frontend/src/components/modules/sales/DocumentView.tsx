@@ -22,16 +22,6 @@ import { Link, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
     Card,
     CardContent,
     CardHeader,
@@ -74,6 +64,16 @@ import {
     setQuoteStatus,
 } from "./lib/slice";
 import { DOCUMENT_ROUTE } from "./document_helpers";
+import { FinalizeDialog } from "./FinalizeDialog";
+import {
+    PeppolErrors,
+    PeppolStatusBadge,
+} from "@/components/modules/peppol/PeppolStatus";
+import {
+    downloadXml,
+    refreshPeppol,
+    sendPeppol as sendViaPeppol,
+} from "@/components/modules/peppol/lib/slice";
 import { DocumentStatus, KindBadge } from "./DocumentStatus";
 import {
     PaymentStatusBadge,
@@ -148,13 +148,14 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
         })),
     );
 
-    const handleFinalize = async () => {
+    const handleFinalize = async (sendPeppol?: boolean) => {
         setConfirm(false);
         const result = await dispatch(
             finalizeDocument({
                 kind,
                 id: data.id,
                 updated_at: data.updated_at,
+                send_peppol: sendPeppol,
             }),
         ).unwrap();
         if (result.kind === "success") {
@@ -171,6 +172,37 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
         // Errors (409 changed, 422 not possible) are shown by the thunk;
         // reloading shows the current content.
         if (result.kind !== "aborted") void load();
+    };
+
+    const handleSendPeppol = async () => {
+        const result = await dispatch(
+            sendViaPeppol({ invoice_id: data.id }),
+        ).unwrap();
+        if (result.kind === "success")
+            toast.add({ type: "success", title: t("peppol.sent_toast") });
+        if (result.kind !== "aborted") void load();
+    };
+
+    const handleRefreshPeppol = async () => {
+        const result = await dispatch(refreshPeppol({})).unwrap();
+        if (result.kind === "success")
+            toast.add({ type: "success", title: t("peppol.refreshed") });
+        if (result.kind !== "aborted") void load();
+    };
+
+    // The UBL as sent, saved as a file.
+    const handleDownloadUbl = async (documentId: string) => {
+        const result = await dispatch(downloadXml({ id: documentId })).unwrap();
+        if (result.kind !== "success") return;
+        const url = URL.createObjectURL(result.data);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${data.display_number ?? data.id}.xml`.replaceAll(
+            "/",
+            "-",
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
     };
 
     const handleStatus = async (status: "accepted" | "rejected") => {
@@ -259,6 +291,14 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                         : null}
                 </span>,
             ]);
+        if (invoice.peppol_status)
+            info.push([
+                t("peppol.status_label"),
+                <div className="space-y-1">
+                    <PeppolStatusBadge status={invoice.peppol_status} />
+                    <PeppolErrors errors={invoice.peppol_errors} />
+                </div>,
+            ]);
         if (invoice.structured_reference)
             info.push([
                 t("sales.structured_reference"),
@@ -342,35 +382,27 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
 
     const finalizable = draft;
     const showSend = !draft;
+    // Final invoices and credit notes of a business customer, not sent yet
+    // or after a failure; the server checks the rest.
+    const peppolSendable =
+        invoice !== null &&
+        invoice.status === "final" &&
+        !isPrivate &&
+        (!invoice.peppol_status || invoice.peppol_status === "failed");
+    const peppolPending =
+        invoice?.peppol_status === "queued" ||
+        invoice?.peppol_status === "sent";
+    const peppolDocumentId = invoice?.peppol_document_id ?? null;
 
     return (
         <>
-            <AlertDialog open={confirm}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {kind === "quote"
-                                ? t("quotes.issue_confirm_title")
-                                : t("invoices.finalize_confirm_title")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {kind === "quote"
-                                ? t("quotes.issue_confirm_text")
-                                : t("invoices.finalize_confirm_text")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => setConfirm(false)}>
-                            {t("common.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFinalize}>
-                            {kind === "quote"
-                                ? t("quotes.issue")
-                                : t("invoices.finalize")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <FinalizeDialog
+                kind={kind}
+                open={confirm}
+                customerId={data.customer_id}
+                onCancel={() => setConfirm(false)}
+                onConfirm={(sendPeppol) => void handleFinalize(sendPeppol)}
+            />
             <SendDialog
                 key={sendKey}
                 kind={kind}
@@ -543,6 +575,32 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                         >
                             {t("sales.pdf")}
                         </Button>
+                        {peppolDocumentId ? (
+                            <Button
+                                variant="outline"
+                                onClick={() =>
+                                    void handleDownloadUbl(peppolDocumentId)
+                                }
+                            >
+                                {t("peppol.download_ubl")}
+                            </Button>
+                        ) : null}
+                        {peppolPending ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleRefreshPeppol()}
+                            >
+                                {t("peppol.refresh")}
+                            </Button>
+                        ) : null}
+                        {peppolSendable ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleSendPeppol()}
+                            >
+                                {t("peppol.send")}
+                            </Button>
+                        ) : null}
                         {showSend ? (
                             <Button
                                 variant="outline"

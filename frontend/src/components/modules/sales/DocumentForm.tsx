@@ -23,16 +23,6 @@ import { Plus, Trash } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FieldErrorV2, Input } from "@/components/ui";
 import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
     Card,
     CardContent,
     CardHeader,
@@ -53,6 +43,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatAmount } from "@/lib/amount";
 import type { SelectOptionList } from "@/lib/interface";
 import { currentLocale } from "@/i18n";
+import { FinalizeDialog } from "./FinalizeDialog";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
 import { OptionSelect } from "@/components/modules/accounting_shared/OptionSelect";
@@ -488,7 +479,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
 
     // Issues or makes final exactly the version that was just saved: the
     // server refuses (409) when the draft changed in the meantime.
-    const handleFinalize = async () => {
+    const handleFinalize = async (sendPeppol?: boolean) => {
         setConfirm(false);
         setBusy(true);
         const saved = await saveDraft();
@@ -505,7 +496,12 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
             return;
         }
         const result = await dispatch(
-            finalizeDocument({ kind, id: saved.id, updated_at: updatedAt }),
+            finalizeDocument({
+                kind,
+                id: saved.id,
+                updated_at: updatedAt,
+                send_peppol: sendPeppol,
+            }),
         ).unwrap();
         setBusy(false);
         // Errors are shown by the thunk with the server's message.
@@ -592,32 +588,13 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
 
     return (
         <>
-            <AlertDialog open={confirm}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {kind === "quote"
-                                ? t("quotes.issue_confirm_title")
-                                : t("invoices.finalize_confirm_title")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            {kind === "quote"
-                                ? t("quotes.issue_confirm_text")
-                                : t("invoices.finalize_confirm_text")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => setConfirm(false)}>
-                            {t("common.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction onClick={handleFinalize}>
-                            {kind === "quote"
-                                ? t("quotes.issue")
-                                : t("invoices.finalize")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <FinalizeDialog
+                kind={kind}
+                open={confirm}
+                customerId={header.customer_id}
+                onCancel={() => setConfirm(false)}
+                onConfirm={(sendPeppol) => void handleFinalize(sendPeppol)}
+            />
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">

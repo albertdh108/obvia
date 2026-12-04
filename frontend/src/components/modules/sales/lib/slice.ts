@@ -62,7 +62,12 @@ export const deleteDocument = createApiThunk(
 export const finalizeDocument = createApiThunk(
     "sales/finalize",
     (
-        args: { kind: DocumentKind; id: string; updated_at: string },
+        args: {
+            kind: DocumentKind;
+            id: string;
+            updated_at: string;
+            send_peppol?: boolean;
+        },
         token,
         signal,
     ) =>
@@ -72,6 +77,7 @@ export const finalizeDocument = createApiThunk(
             args.updated_at,
             token,
             signal,
+            args.send_peppol,
         ),
 );
 export const setQuoteStatus = createApiThunk(
