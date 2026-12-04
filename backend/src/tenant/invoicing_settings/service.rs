@@ -97,6 +97,10 @@ where
                 payload.deductible_vat_account_id,
             ),
             ("suspense_account_id", payload.suspense_account_id),
+            (
+                "default_expense_account_id",
+                payload.default_expense_account_id,
+            ),
         ]
         .into_iter()
         .filter_map(|(field, id)| id.map(|id| (field, id)))

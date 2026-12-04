@@ -156,6 +156,63 @@ the installation; each company has its own `peppol_company_ref`.
   real Peppol invoices (fictitious data only); provider calls with the mock;
   background task idempotence.
 
+## As built (server, 4 Dec 2026)
+
+Differences from the design above, and details it left open:
+
+- **Data**: `invoicing_settings` also keeps `peppol_provider` (a company ref
+  only counts for the provider that issued it) and `peppol_verification_url`;
+  `peppol_documents` also has `document_type` (invoice, credit_note, other),
+  `import_error` (why a received document is not a draft yet) and
+  `ubl_total` (payable amount of a received UBL). Status `rejected` is not
+  used (no Invoice Response yet). Tax rates got `exemption_reason_code`
+  (VATEX), filled for K, AE, G and O.
+- **Address parts**: the seller and customer copies of an invoice now also
+  keep `address_parts` (street, additional, postal_code, city,
+  country_code). Invoices made final before this use the current address
+  of the owner or customer.
+- **Recipient**: tried as `0208:` (enterprise number) and then as the VAT
+  scheme (`9925:` for BE); the first one found on Peppol is used and kept
+  on the customer.
+- **Finalize with `send_peppol`**: the invoice is final first; a problem
+  with sending is stored as a failed attempt (errors shown on the
+  document) instead of undoing the finalize. `POST /api/peppol/send` on the
+  other hand refuses with the reason (field errors or a message).
+- **Unreachable provider**: the attempt stays `queued` and the background
+  task hands it over again with the same idempotency key (the attempt id).
+- **Received documents**: imported under the user who fetched them; by the
+  background task under the oldest user of the company (purchase invoices
+  need a creator; owner, 4 Dec 2026). Reverse charge lines (AE, K) get the
+  company's standard rate (the default S tax, else the highest S rate of
+  the own country), whatever percentage the UBL carries, and the draft gets
+  `reverse_charge`: the VAT is self-assessed at that rate (debit 411,
+  credit 451, `docs/purchases.md`). Other lines are matched by category
+  and percentage. Received
+  credit notes need the credited purchase invoice (final, same supplier,
+  BT-25 as its number); otherwise they wait in the inbox. Zero or negative
+  lines are not taken over automatically. The PDF (if any) and the UBL are
+  attached; the payment reference goes into the notes.
+- **Totals difference**: `peppol_total_difference` = `total_payable` of the
+  draft minus the UBL payable amount, only when they differ.
+
+| Route | Request | Response `data` |
+|---|---|---|
+| GET `/api/peppol/status` | | `{ enabled, provider, playground, company_registered, own_peppol_id, verification_url }` |
+| POST `/api/peppol/register_company` | `{}` | same as status |
+| POST `/api/peppol/verify_customer` | `{ customer_id }` | `{ on_peppol, peppol_id, peppol_checked_at }` |
+| POST `/api/peppol/send` | `{ invoice_id }` | the invoice (as `/api/invoices/get`) |
+| POST `/api/peppol/refresh` | `{}` | `{ updated }` |
+| POST `/api/peppol/fetch` | `{}` | `{ received, imported }` |
+| GET `/api/peppol/inbox` | | `[{ id, received_at, counterparty_id, supplier_name, document_number, reason }]` |
+| POST `/api/peppol/retry_import` | `{ id }` | `{ imported, purchase_invoice_id, reason }` |
+| GET `/api/peppol/xml?id=` | | the UBL file |
+
+Invoices (get and list): `peppol_status`, `peppol_errors` (`[{ rule,
+message }]`), `peppol_document_id`; list filter `filtering:peppol_problem-true`.
+Purchase invoices: `peppol_received`, `peppol_total_difference`.
+Customers: `peppol_id`, `on_peppol`, `peppol_checked_at`. Invoicing
+settings: `peppol_enabled`, `default_expense_account_id` (+ name).
+
 ## Screens
 
 - **Invoicing settings, Peppol card**: provider and mode (playground/live,

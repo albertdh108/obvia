@@ -75,6 +75,14 @@ pub struct InvoiceResolved {
     pub open_amount: Option<BigDecimal>,
     /// Final documents: open, partial or paid.
     pub payment_status: Option<String>,
+    /// The last Peppol attempt: queued, sent, delivered or failed; none
+    /// when the document was never sent over Peppol.
+    pub peppol_status: Option<String>,
+    /// Errors of the last attempt: `[{ rule, message }]`.
+    #[schema(value_type = Vec<Object>)]
+    pub peppol_errors: Value,
+    /// The attempt (`GET /api/peppol/xml?id=`).
+    pub peppol_document_id: Option<Uuid>,
 }
 
 impl InvoiceResolved {
@@ -138,6 +146,9 @@ pub mod tests {
                 total: BigDecimal::from(121),
                 open_amount: final_.then(|| BigDecimal::from(121)),
                 payment_status: final_.then(|| "open".to_string()),
+                peppol_status: None,
+                peppol_errors: Value::Array(Vec::new()),
+                peppol_document_id: None,
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

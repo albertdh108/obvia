@@ -39,6 +39,7 @@ pub mod invoicing_settings;
 pub mod journal_entries;
 pub mod journals;
 pub mod owner_profile;
+pub mod peppol;
 pub mod products;
 pub mod purchase_invoices;
 pub mod quotes;

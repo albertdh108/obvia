@@ -95,6 +95,7 @@ column_names!(
         "display_number",
         "invoice_date",
         "payment_status",
+        "peppol_problem",
     ]
 );
 column_names!(

@@ -24,8 +24,9 @@ use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
 use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
-use crate::tenant::invoices::dto::{InvoiceInput, InvoiceInputHelper};
+use crate::tenant::invoices::dto::{FinalizeInput, InvoiceInput, InvoiceInputHelper};
 use crate::tenant::invoices::service::InvoicesService;
+use crate::tenant::peppol::service::PeppolService;
 use crate::tenant::sales::document::{IdInput, MAIL_SENT, SendInput, VersionInput};
 use crate::tenant::sales::handler::{pdf_response, respond};
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
@@ -177,8 +178,8 @@ pub async fn delete<A: AppStateInterface>(
 #[utoipa::path(
     post, path = "/api/invoices/finalize", tag = "Sales",
     summary = "Make a draft invoice or credit note final",
-    description = "In one transaction: the next number of the year, the structured reference, copies of seller and customer, the totals and the posted journal entry in the sales journal. Only if updated_at still equals the one sent. A final document never changes.",
-    request_body = VersionInput,
+    description = "In one transaction: the next number of the year, the structured reference, copies of seller and customer, the totals and the posted journal entry in the sales journal. Only if updated_at still equals the one sent. A final document never changes. With send_peppol \"true\" it is then sent over Peppol; a problem with that is kept on the document (peppol_status failed, peppol_errors) and does not undo the finalize.",
+    request_body = FinalizeInput,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Final", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::invoices::model::InvoiceFull>),
@@ -193,10 +194,23 @@ pub async fn finalize<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    ValidJson(payload): ValidJson<VersionInput>,
+    ValidJson(payload): ValidJson<FinalizeInput>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.finalize(&payload).await, app_state.clone()).await?;
+    let version = VersionInput {
+        id: payload.id,
+        updated_at: payload.updated_at,
+    };
+    let mut result = map_handler_err(service.finalize(&version).await, app_state.clone()).await?;
+    if payload.send_peppol.trim() == "true" {
+        match service.send_after_finalize(payload.id).await {
+            Ok(()) => {
+                result =
+                    map_handler_err(service.get_full(payload.id).await, app_state.clone()).await?;
+            }
+            Err(e) => tracing::error!("Peppol send after finalize of {}: {e}", payload.id),
+        }
+    }
     respond(app_state, StatusCode::OK, result).await
 }
 

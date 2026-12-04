@@ -144,7 +144,10 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             coalesce(i.total_net, t.total_net) as total_net,
             coalesce(i.total_vat, t.total_vat) as total_vat,
             coalesce(i.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) as total,
-            oa.open_amount, oa.payment_status
+            oa.open_amount, oa.payment_status,
+            pd.status as peppol_status, coalesce(pd.errors, '[]'::jsonb) as peppol_errors,
+            pd.id as peppol_document_id,
+            coalesce(pd.status = 'failed', false) as peppol_problem
         FROM invoices i
         LEFT JOIN invoice_open_amounts oa ON oa.id = i.id
         JOIN customers c ON c.id = i.customer_id
@@ -154,6 +157,11 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
         LEFT JOIN accounting_entries e ON e.id = i.journal_entry_id
         LEFT JOIN accounting_journals j ON j.id = e.journal_id
         LEFT JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
+        LEFT JOIN LATERAL (
+            SELECT p.id, p.status, p.errors FROM peppol_documents p
+            WHERE p.invoice_id = i.id AND p.direction = 'out'
+            ORDER BY p.created_at DESC, p.id DESC LIMIT 1
+        ) pd ON TRUE
         {}",
         draft_totals_sql(LineTable::Invoice, "i")
     )

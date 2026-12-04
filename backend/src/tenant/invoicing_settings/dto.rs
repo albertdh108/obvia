@@ -65,6 +65,12 @@ pub struct InvoicingSettingsInputHelper {
     pub iban: String,
     #[serde(default, deserialize_with = "text")]
     pub bic: String,
+    /// "true" or "false"; empty is false.
+    #[serde(default, deserialize_with = "text")]
+    pub peppol_enabled: String,
+    /// Expense account for received invoices; empty: none.
+    #[serde(default)]
+    pub default_expense_account_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -82,6 +88,8 @@ pub struct InvoicingSettingsInputError {
     pub suspense_account_id: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
+    pub peppol_enabled: Option<String>,
+    pub default_expense_account_id: Option<String>,
 }
 
 impl std::fmt::Display for InvoicingSettingsInputError {
@@ -116,6 +124,8 @@ pub struct InvoicingSettingsInput {
     pub suspense_account_id: Option<Uuid>,
     pub iban: Option<String>,
     pub bic: Option<String>,
+    pub peppol_enabled: bool,
+    pub default_expense_account_id: Option<Uuid>,
 }
 
 fn days(text: &str, min: i32, message: &'static str) -> Result<i32, String> {
@@ -229,6 +239,19 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             .map_err(|e| error.bic = Some(e.to_string()))
             .ok()
             .flatten();
+        let peppol_enabled = match value.peppol_enabled.trim() {
+            "true" => true,
+            "false" | "" => false,
+            _ => {
+                error.peppol_enabled =
+                    Some(crate::tenant::customers::dto::user_input::FLAG_INVALID.to_string());
+                false
+            }
+        };
+        let default_expense_account_id = id(
+            &value.default_expense_account_id,
+            &mut error.default_expense_account_id,
+        );
         if error != InvoicingSettingsInputError::default() {
             return Err(error);
         }
@@ -246,6 +269,8 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             suspense_account_id,
             iban,
             bic,
+            peppol_enabled,
+            default_expense_account_id,
         })
     }
 }

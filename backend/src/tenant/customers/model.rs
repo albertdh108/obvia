@@ -56,6 +56,17 @@ pub struct Customer {
     #[builder(default)]
     #[sqlx(default)]
     pub expense_account_id: Option<Uuid>,
+    /// Peppol identifier found by the last check (`scheme:value`).
+    #[builder(default)]
+    #[sqlx(default)]
+    pub peppol_id: Option<String>,
+    /// Whether the last check found the customer on Peppol.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub on_peppol: Option<bool>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub peppol_checked_at: Option<DateTime<Utc>>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -97,6 +108,17 @@ pub struct CustomerResolved {
     #[builder(default)]
     #[sqlx(default)]
     pub expense_account_id: Option<Uuid>,
+    /// Peppol identifier found by the last check (`scheme:value`).
+    #[builder(default)]
+    #[sqlx(default)]
+    pub peppol_id: Option<String>,
+    /// Whether the last check found the customer on Peppol.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub on_peppol: Option<bool>,
+    #[builder(default)]
+    #[sqlx(default)]
+    pub peppol_checked_at: Option<DateTime<Utc>>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
@@ -129,6 +151,9 @@ impl CustomerResolved {
             iban: self.iban,
             bic: self.bic,
             expense_account_id: self.expense_account_id,
+            peppol_id: self.peppol_id,
+            on_peppol: self.on_peppol,
+            peppol_checked_at: self.peppol_checked_at,
             status: self.status,
             customer_type: self.customer_type,
             created_by_id: self.created_by_id,
@@ -165,6 +190,12 @@ pub struct CustomerFull {
     pub bic: Option<String>,
     #[builder(default)]
     pub expense_account_id: Option<Uuid>,
+    #[builder(default)]
+    pub peppol_id: Option<String>,
+    #[builder(default)]
+    pub on_peppol: Option<bool>,
+    #[builder(default)]
+    pub peppol_checked_at: Option<DateTime<Utc>>,
     pub status: String,
     pub customer_type: String,
     pub created_by_id: Uuid,
