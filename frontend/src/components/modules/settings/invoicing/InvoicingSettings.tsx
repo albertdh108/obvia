@@ -53,6 +53,7 @@ interface FormState {
     purchase_journal_id: string;
     payable_account_id: string;
     deductible_vat_account_id: string;
+    suspense_account_id: string;
 }
 
 const EMPTY: FormState = {
@@ -68,6 +69,7 @@ const EMPTY: FormState = {
     purchase_journal_id: "",
     payable_account_id: "",
     deductible_vat_account_id: "",
+    suspense_account_id: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -84,6 +86,7 @@ function toForm(settings: Settings): FormState {
         purchase_journal_id: settings.purchase_journal_id ?? "",
         payable_account_id: settings.payable_account_id ?? "",
         deductible_vat_account_id: settings.deductible_vat_account_id ?? "",
+        suspense_account_id: settings.suspense_account_id ?? "",
     };
 }
 
@@ -92,7 +95,8 @@ type AccountField =
     | "revenue_account_id"
     | "vat_account_id"
     | "payable_account_id"
-    | "deductible_vat_account_id";
+    | "deductible_vat_account_id"
+    | "suspense_account_id";
 
 /** Company-wide defaults for quotes and invoices. */
 export default function InvoicingSettings() {
@@ -159,6 +163,7 @@ export default function InvoicingSettings() {
                     payable_account_id: form.payable_account_id || null,
                     deductible_vat_account_id:
                         form.deductible_vat_account_id || null,
+                    suspense_account_id: form.suspense_account_id || null,
                 },
             }),
         ).unwrap();
@@ -305,6 +310,10 @@ export default function InvoicingSettings() {
                 {accountField(
                     "deductible_vat_account_id",
                     t("invoicing_settings.deductible_vat_account"),
+                )}
+                {accountField(
+                    "suspense_account_id",
+                    t("invoicing_settings.suspense_account"),
                 )}
             </FieldGroup>
             <Button type="submit" disabled={busy}>

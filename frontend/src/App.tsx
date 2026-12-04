@@ -47,6 +47,12 @@ const CustomerView = lazy(() => import("@/components/modules/customers/View"));
 const PurchaseList = lazy(() => import("@/components/modules/purchases/List"));
 const PurchaseEdit = lazy(() => import("@/components/modules/purchases/Edit"));
 const PurchaseView = lazy(() => import("@/components/modules/purchases/View"));
+const BankStatementList = lazy(
+    () => import("@/components/modules/bank_statements/List"),
+);
+const BankStatementView = lazy(
+    () => import("@/components/modules/bank_statements/View"),
+);
 
 const InventoryEdit = lazy(() => import("@/components/modules/inventory/Edit"));
 const InventoryList = lazy(() => import("@/components/modules/inventory/List"));
@@ -230,6 +236,12 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/naplo/letrehozas", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/modositas/:id", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/lista", element: JournalsList, isPrivate: true },
+    { path: "/bankkivonat/lista", element: BankStatementList, isPrivate: true },
+    {
+        path: "/bankkivonat/reszletek/:id",
+        element: BankStatementView,
+        isPrivate: true,
+    },
     {
         path: "/uzleti-ev/letrehozas",
         element: FiscalYearsEdit,

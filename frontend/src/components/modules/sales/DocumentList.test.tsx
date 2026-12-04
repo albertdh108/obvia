@@ -148,7 +148,15 @@ describe("invoice list", () => {
                         : {
                               meta: { page: 1, limit: 25, total: 2 },
                               data: [
-                                  summary("inv-1", "invoice", "2027/0001"),
+                                  {
+                                      ...summary(
+                                          "inv-1",
+                                          "invoice",
+                                          "2027/0001",
+                                      ),
+                                      open_amount: "21.00",
+                                      payment_status: "partial",
+                                  },
                                   summary("cn-1", "credit_note", "2027/0002"),
                               ],
                           },
@@ -190,5 +198,31 @@ describe("invoice list", () => {
             .map(([action]) => action)
             .find((action) => action.kind === "listInvoices");
         expect(list.payload).toEqual({ query: "filter:kind:credit_note" });
+    });
+
+    it("shows the open amount and payment status of a final invoice", async () => {
+        renderList();
+        const rows = await screen.findAllByTestId("document-row");
+        expect(rows[0]).toHaveTextContent("Részben fizetve");
+        expect(
+            rows[0].querySelector('[data-testid="open-amount"]'),
+        ).toHaveTextContent("21,00");
+        // No payment status known: no badge.
+        expect(rows[1]).not.toHaveTextContent("Fizetve");
+    });
+
+    it("filters on payment status", async () => {
+        renderList();
+        await screen.findAllByTestId("document-row");
+        fireEvent.click(screen.getByRole("button", { name: /Szűrő/ }));
+        const selects = await screen.findAllByTestId("select");
+        expect(selects.length).toBeGreaterThan(2);
+        fireEvent.change(selects[selects.length - 1], {
+            target: { value: "open" },
+        });
+        expect(mocks.filterSelect).toHaveBeenLastCalledWith(
+            "payment_status",
+            "open",
+        );
     });
 });

@@ -58,6 +58,10 @@ import {
     KindBadge,
 } from "@/components/modules/sales/DocumentStatus";
 import { formatPrice, parseDecimal } from "@/components/modules/sales/lib/calc";
+import {
+    PaymentStatusBadge,
+    PaymentsTable,
+} from "@/components/modules/bank_statements/PaymentStatus";
 import type { Attachment, PurchaseInvoice } from "./lib/schemas";
 import { PURCHASE_ROUTE } from "./lib/route";
 import {
@@ -306,6 +310,16 @@ export default function View() {
         [t("sales.invoice_date"), formatDate(data.invoice_date)],
         [t("sales.due_date"), formatDate(data.due_date)],
     ];
+    if (data.payment_status)
+        info.push([
+            t("bank.payment_status"),
+            <span className="flex gap-2">
+                <PaymentStatusBadge status={data.payment_status} />
+                {data.open_amount
+                    ? `${t("bank.open_amount")}: ${formatAmount(data.open_amount)}`
+                    : null}
+            </span>,
+        ]);
     if (data.reverse_charge)
         info.push([
             t("purchases.reverse_charge"),
@@ -568,6 +582,7 @@ export default function View() {
                             void load();
                         }}
                     />
+                    <PaymentsTable payments={data.payments} />
                     <div className="flex flex-wrap justify-end gap-3">
                         <Button variant="outline" onClick={() => navigate(-1)}>
                             {t("common.back")}

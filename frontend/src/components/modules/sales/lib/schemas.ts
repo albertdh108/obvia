@@ -24,6 +24,7 @@ import {
     schemaGuard,
     successResponseSchema,
 } from "@/lib/api/schemas";
+import { paymentSchema } from "@/components/modules/bank_statements/lib/schemas";
 
 const nullableString = z.string().nullish();
 
@@ -155,11 +156,14 @@ export const invoiceSummarySchema = z.looseObject({
     journal_entry_display_number: nullableString,
     finalized_at: nullableString,
     finalized_by: nullableString,
+    open_amount: nullableString,
+    payment_status: nullableString,
 });
 
 export const invoiceSchema = invoiceSummarySchema.extend({
     lines: z.array(documentLineSchema),
     vat_breakdown: z.array(vatBreakdownSchema).nullish(),
+    payments: z.array(paymentSchema).nullish(),
 });
 
 export const invoicingSettingsSchema = z.looseObject({
@@ -175,6 +179,7 @@ export const invoicingSettingsSchema = z.looseObject({
     purchase_journal_id: nullableString.optional(),
     payable_account_id: nullableString.optional(),
     deductible_vat_account_id: nullableString.optional(),
+    suspense_account_id: nullableString.optional(),
     updated_at: nullableString,
 });
 
@@ -191,6 +196,7 @@ export const invoicingSettingsInputSchema = z.looseObject({
     purchase_journal_id: z.string().nullable().optional(),
     payable_account_id: z.string().nullable().optional(),
     deductible_vat_account_id: z.string().nullable().optional(),
+    suspense_account_id: z.string().nullable().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -206,6 +212,7 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     purchase_journal_id: nullableString.optional(),
     payable_account_id: nullableString.optional(),
     deductible_vat_account_id: nullableString.optional(),
+    suspense_account_id: nullableString.optional(),
 });
 
 /** The customer fields a document needs when the customer is chosen. */

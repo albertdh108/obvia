@@ -136,6 +136,8 @@ export function Layout({ children }: { children: ReactNode }) {
         "/szamla/modositas": "breadcrumb.invoice.edit",
         "/szamla/lista": "breadcrumb.invoice.list",
         "/szamla/reszletek": "breadcrumb.invoice.view",
+        "/bankkivonat/lista": "breadcrumb.bank_statement.list",
+        "/bankkivonat/reszletek": "breadcrumb.bank_statement.view",
         "/fokonyvi-kivonat": "nav.trial_balance",
         "/fokonyvi-karton": "nav.general_ledger",
         "/felhasznalo/beallitasok": "nav.settings",

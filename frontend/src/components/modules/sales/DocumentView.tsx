@@ -75,6 +75,10 @@ import {
 } from "./lib/slice";
 import { DOCUMENT_ROUTE } from "./document_helpers";
 import { DocumentStatus, KindBadge } from "./DocumentStatus";
+import {
+    PaymentStatusBadge,
+    PaymentsTable,
+} from "@/components/modules/bank_statements/PaymentStatus";
 import { openDocumentPdf } from "./print";
 import { SendDialog } from "./SendDialog";
 
@@ -245,6 +249,16 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
     if (invoice) {
         info.push([t("sales.invoice_date"), formatDate(invoice.invoice_date)]);
         info.push([t("sales.due_date"), formatDate(invoice.due_date)]);
+        if (invoice.payment_status)
+            info.push([
+                t("bank.payment_status"),
+                <span className="flex gap-2">
+                    <PaymentStatusBadge status={invoice.payment_status} />
+                    {invoice.open_amount
+                        ? `${t("bank.open_amount")}: ${formatAmount(invoice.open_amount)}`
+                        : null}
+                </span>,
+            ]);
         if (invoice.structured_reference)
             info.push([
                 t("sales.structured_reference"),
@@ -514,6 +528,9 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                         </Table>
                     </div>
 
+                    {invoice ? (
+                        <PaymentsTable payments={invoice.payments} />
+                    ) : null}
                     <div className="flex flex-wrap justify-end gap-3">
                         <Button variant="outline" onClick={() => navigate(-1)}>
                             {t("common.back")}

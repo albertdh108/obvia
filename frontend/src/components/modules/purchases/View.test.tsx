@@ -194,6 +194,28 @@ describe("purchase invoice view", () => {
         });
     });
 
+    it("shows the payment status and the payments", async () => {
+        mocks.invoice = invoice({
+            open_amount: "42.00",
+            payment_status: "partial",
+            payments: [
+                {
+                    date: "2027-03-15",
+                    statement_display_number: "BNK/2027/003",
+                    amount: "200.00",
+                },
+            ],
+        });
+        render(<View />);
+        expect(await screen.findByTestId("payment-status")).toHaveTextContent(
+            "Részben fizetve",
+        );
+        expect(screen.getByTestId("payments")).toHaveTextContent(
+            "BNK/2027/003",
+        );
+        expect(screen.getByTestId("payments")).toHaveTextContent("200,00");
+    });
+
     it("shows what is owed under reverse charge", async () => {
         mocks.invoice = invoice({ reverse_charge: true });
         render(<View />);

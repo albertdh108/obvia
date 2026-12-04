@@ -70,6 +70,10 @@ import {
     DocumentStatus,
     KindBadge,
 } from "@/components/modules/sales/DocumentStatus";
+import {
+    PaymentStatusBadge,
+    PaymentStatusFilter,
+} from "@/components/modules/bank_statements/PaymentStatus";
 import type { PurchaseInvoiceSummary } from "./lib/schemas";
 import { list, remove } from "./lib/slice";
 import { PURCHASE_ROUTE } from "./lib/route";
@@ -231,6 +235,16 @@ export default function List() {
                                         )}
                                     />
                                 </div>
+                                <PaymentStatusFilter
+                                    value={
+                                        filterBy === "payment_status"
+                                            ? filterValue
+                                            : ""
+                                    }
+                                    onChange={(value) =>
+                                        filterSelect("payment_status", value)
+                                    }
+                                />
                             </div>
                         </PopoverContent>
                     </Popover>
@@ -264,6 +278,9 @@ export default function List() {
                             <TableHead>{t("sales.due_date")}</TableHead>
                             <TableHead className="text-right">
                                 {t("sales.total_incl")}
+                            </TableHead>
+                            <TableHead className="text-right">
+                                {t("bank.open_amount")}
                             </TableHead>
                             <TableHead>{t("common.status")}</TableHead>
                         </TableRow>
@@ -353,8 +370,19 @@ export default function List() {
                                     <TableCell className="text-right">
                                         {formatAmount(item.total)}
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell
+                                        className="text-right"
+                                        data-testid="open-amount"
+                                    >
+                                        {item.open_amount
+                                            ? formatAmount(item.open_amount)
+                                            : ""}
+                                    </TableCell>
+                                    <TableCell className="space-x-1">
                                         <DocumentStatus status={item.status} />
+                                        <PaymentStatusBadge
+                                            status={item.payment_status}
+                                        />
                                     </TableCell>
                                 </TableRow>
                             );
