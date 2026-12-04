@@ -55,9 +55,9 @@ pub fn next_number(current_max: Option<i32>) -> i32 {
     current_max.unwrap_or(0) + 1
 }
 
-/// The number as shown, e.g. VER/2027/0001.
+/// The number as shown, e.g. VER/2027/00001.
 pub fn display_number(journal_code: &str, fiscal_year_name: &str, number: i32) -> String {
-    format!("{journal_code}/{fiscal_year_name}/{number:04}")
+    format!("{journal_code}/{fiscal_year_name}/{number:05}")
 }
 
 #[cfg(test)]
@@ -102,7 +102,7 @@ mod tests {
     fn test_numbering() {
         assert_eq!(next_number(None), 1);
         assert_eq!(next_number(Some(41)), 42);
-        assert_eq!(display_number("VER", "2027", 1), "VER/2027/0001");
+        assert_eq!(display_number("VER", "2027", 1), "VER/2027/00001");
         assert_eq!(display_number("VER", "2027", 12345), "VER/2027/12345");
     }
 }

@@ -94,7 +94,7 @@ const posted = {
     ...draft,
     status: "posted",
     number: 1,
-    display_number: "VER/2027/0001",
+    display_number: "VER/2027/00001",
     posted_at: "2027-01-15T11:00:00Z",
     posted_by: "Test",
 };

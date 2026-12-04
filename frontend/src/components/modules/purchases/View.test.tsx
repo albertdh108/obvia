@@ -86,7 +86,7 @@ const invoice = (overrides: object) => ({
     total_deductible_vat: "21.00",
     total: "242.00",
     journal_entry_id: "je-1",
-    journal_entry_display_number: "AAN/2027/0004",
+    journal_entry_display_number: "AAN/2027/00009",
     notes: null,
     created_by: "Test",
     created_at: "2027-03-01T10:00:00Z",
@@ -163,7 +163,7 @@ describe("purchase invoice view", () => {
         expect(await screen.findByText("AAN/2027/00004")).toBeInTheDocument();
         expect(screen.getByText("F-123")).toBeInTheDocument();
         expect(
-            screen.getByRole("link", { name: "AAN/2027/0004" }),
+            screen.getByRole("link", { name: "AAN/2027/00009" }),
         ).toHaveAttribute("href", "/konyveles/reszletek/je-1");
         expect(screen.getByText("610000 Huur")).toBeInTheDocument();
         expect(screen.getByTestId("view-total")).toHaveTextContent("242,00");

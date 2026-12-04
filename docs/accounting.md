@@ -25,7 +25,7 @@ exact references are collected in `docs/accounting-legal.md`.
 4. **Gap-free numbering.** A number is given at posting, per journal and per
    fiscal year, starting at 1, without gaps. Drafts have no number. Shown as
    `{journal code}/{fiscal year name}/{number padded to 4}`, e.g.
-   `VER/2027/0001`. Because the number shows them, the code of a journal and
+   `VER/2027/00001`. Because the number shows them, the code of a journal and
    the name of a fiscal year cannot change once they have a posted entry.
 5. **Fiscal years.** Each entry date falls in exactly one fiscal year; fiscal
    years do not overlap. A fiscal year lasts at most 24 months (a first year

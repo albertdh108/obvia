@@ -135,7 +135,7 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
                  ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, 5, '0') END as quote_display_number,
             i.structured_reference, i.journal_entry_id,
             CASE WHEN e.number IS NULL THEN NULL
-                 ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 4, '0') END
+                 ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
                 as journal_entry_display_number,
             i.notes, i.finalized_at,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,

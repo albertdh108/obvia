@@ -117,7 +117,7 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
             as credited_invoice_display_number,
         p.journal_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
-             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 4, '0') END
+             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
             as journal_entry_display_number,
         p.notes, p.finalized_at,
         coalesce(u.last_name || ' ' || u.first_name, '') as created_by,

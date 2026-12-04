@@ -78,7 +78,7 @@ impl AccountingReportsRepository for PgPool {
     ) -> RepositoryResult<Vec<GeneralLedgerLine>> {
         Ok(sqlx::query_as::<_, GeneralLedgerLine>(
             "SELECT e.id as entry_id,
-                    j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 4, '0') as display_number,
+                    j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') as display_number,
                     e.entry_date as entry_date,
                     coalesce(nullif(l.description, ''), e.description) as description,
                     l.debit as debit,

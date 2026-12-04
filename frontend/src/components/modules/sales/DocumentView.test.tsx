@@ -128,7 +128,7 @@ const invoice = (overrides: object) => ({
     quote_id: null,
     structured_reference: "+++000/0000/07097+++",
     journal_entry_id: "je-1",
-    journal_entry_display_number: "VER/2027/0007",
+    journal_entry_display_number: "VER/2027/00007",
     finalized_at: "2027-03-01T11:00:00Z",
     finalized_by: "Test",
     ...overrides,
@@ -137,7 +137,7 @@ const invoice = (overrides: object) => ({
 const quote = (overrides: object) => ({
     ...common,
     number: 3,
-    display_number: "OFF/2027/0003",
+    display_number: "OFF/2027/00003",
     status: "issued",
     quote_date: "2027-03-01",
     valid_until: "2027-03-31",
@@ -188,7 +188,7 @@ describe("document view", () => {
         expect(await screen.findByText("2027/0007")).toBeInTheDocument();
         expect(screen.getByText("+++000/0000/07097+++")).toBeInTheDocument();
         expect(
-            screen.getByRole("link", { name: "VER/2027/0007" }),
+            screen.getByRole("link", { name: "VER/2027/00007" }),
         ).toHaveAttribute("href", "/konyveles/reszletek/je-1");
         expect(screen.getByTestId("view-total")).toHaveTextContent("242,00");
         expect(

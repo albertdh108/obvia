@@ -60,7 +60,7 @@ pub struct JournalEntryResolved {
     pub fiscal_year_id: Uuid,
     pub fiscal_year_name: String,
     pub number: Option<i32>,
-    /// e.g. VER/2027/0001; none for drafts
+    /// e.g. VER/2027/00001; none for drafts
     pub display_number: Option<String>,
     pub entry_date: NaiveDate,
     pub description: String,

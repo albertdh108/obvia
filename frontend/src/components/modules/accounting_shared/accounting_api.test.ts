@@ -75,7 +75,7 @@ const entry = {
     fiscal_year_id: "fy-1",
     fiscal_year_name: "2027",
     number: 1,
-    display_number: "VER/2027/0001",
+    display_number: "VER/2027/00001",
     entry_date: "2027-01-15",
     description: "Invoice 2027-001",
     status: "posted",
