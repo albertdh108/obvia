@@ -18,7 +18,7 @@
  */
 
 use crate::common::dto::PaginatorMeta;
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::bank_statements::coda::CodaStatement;
 use crate::tenant::bank_statements::model::{
@@ -72,7 +72,15 @@ pub enum ImportOutcome {
     Currency,
     /// This statement was imported before (its display number).
     Duplicate(String),
+    /// A later statement of the journal is already posted (the display
+    /// number of this one).
+    OlderThanPosted(String),
+    /// Every statement in the file is without movements.
+    NoMovements,
 }
+
+/// The unique key (journal, year, statement number).
+const SEQUENCE_KEY: &str = "bank_statements_journal_id_year_sequence_key";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PostOutcome {
@@ -837,15 +845,23 @@ impl BankStatementsRepository for PgPool {
         statements: Vec<CodaStatement>,
         sub: Uuid,
     ) -> RepositoryResult<ImportOutcome> {
+        // Statements without movements (banks send a file every day) are
+        // not stored: nothing to match or post, and their balances carry
+        // over to the next statement anyway.
+        if statements.iter().all(|s| s.lines.is_empty()) {
+            return Ok(ImportOutcome::NoMovements);
+        }
         let mut tx = self.begin().await?;
-        let mut created = Vec::new();
-        let mut auto_matched = 0;
-        for statement in statements {
+        // Find the journal of every statement, then lock those journals in
+        // id order before reading or writing statements: two imports (or an
+        // import and a posting) of the same account wait for each other.
+        let mut journals = Vec::with_capacity(statements.len());
+        for statement in &statements {
             if statement.currency != "EUR" {
                 return Ok(ImportOutcome::Currency);
             }
             let Ok(Some(iban)) = normalize_iban(&statement.account) else {
-                return Ok(ImportOutcome::UnknownAccount(statement.account));
+                return Ok(ImportOutcome::UnknownAccount(statement.account.clone()));
             };
             let journal: Option<(Uuid, String)> = sqlx::query_as(
                 "SELECT id, code FROM accounting_journals
@@ -854,10 +870,26 @@ impl BankStatementsRepository for PgPool {
             .bind(&iban)
             .fetch_optional(&mut *tx)
             .await?;
-            let Some((journal_id, journal_code)) = journal else {
+            let Some(journal) = journal else {
                 return Ok(ImportOutcome::UnknownAccount(iban));
             };
+            journals.push(journal);
+        }
+        let mut ids: Vec<Uuid> = journals.iter().map(|(id, _)| *id).collect();
+        ids.sort();
+        ids.dedup();
+        sqlx::query("SELECT id FROM accounting_journals WHERE id = ANY($1) ORDER BY id FOR UPDATE")
+            .bind(&ids)
+            .execute(&mut *tx)
+            .await?;
+
+        let mut created = Vec::new();
+        for (statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
+            if statement.lines.is_empty() {
+                continue;
+            }
             let year = statement.year;
+            let number = format!("{journal_code}/{year}/{:03}", statement.sequence);
             let exists: Option<(Uuid,)> = sqlx::query_as(
                 "SELECT id FROM bank_statements WHERE journal_id = $1 AND year = $2 AND sequence = $3",
             )
@@ -867,10 +899,20 @@ impl BankStatementsRepository for PgPool {
             .fetch_optional(&mut *tx)
             .await?;
             if exists.is_some() {
-                return Ok(ImportOutcome::Duplicate(format!(
-                    "{journal_code}/{year}/{:03}",
-                    statement.sequence
-                )));
+                return Ok(ImportOutcome::Duplicate(number));
+            }
+            let later_posted: Option<(Uuid,)> = sqlx::query_as(
+                "SELECT id FROM bank_statements
+                 WHERE journal_id = $1 AND status = 'posted'
+                   AND (year > $2 OR (year = $2 AND sequence > $3)) LIMIT 1",
+            )
+            .bind(journal_id)
+            .bind(year)
+            .bind(statement.sequence)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if later_posted.is_some() {
+                return Ok(ImportOutcome::OlderThanPosted(number));
             }
             let previous: Option<(BigDecimal,)> = sqlx::query_as(
                 "SELECT new_balance FROM bank_statements WHERE journal_id = $1
@@ -883,7 +925,7 @@ impl BankStatementsRepository for PgPool {
             .fetch_optional(&mut *tx)
             .await?;
             let gap = previous.is_some_and(|(balance,)| balance != statement.old_balance);
-            let (id,): (Uuid,) = sqlx::query_as(
+            let inserted: Result<(Uuid,), sqlx::Error> = sqlx::query_as(
                 "INSERT INTO bank_statements
                      (journal_id, sequence, year, old_balance, old_balance_date, new_balance,
                       new_balance_date, previous_gap, file_name, created_by_id)
@@ -900,6 +942,30 @@ impl BankStatementsRepository for PgPool {
             .bind(&file_name)
             .bind(sub)
             .fetch_one(&mut *tx)
+            .await;
+            let id = match inserted {
+                Ok((id,)) => id,
+                Err(e) => {
+                    let e = RepositoryError::from(e);
+                    if e.constraint() == Some(SEQUENCE_KEY) {
+                        return Ok(ImportOutcome::Duplicate(number));
+                    }
+                    return Err(e);
+                }
+            };
+            // The next statement (read earlier) may now follow on this one.
+            sqlx::query(
+                "UPDATE bank_statements n SET previous_gap = n.old_balance <> $4
+                 WHERE n.id = (SELECT id FROM bank_statements WHERE journal_id = $1
+                                 AND (year > $2 OR (year = $2 AND sequence > $3))
+                               ORDER BY year, sequence LIMIT 1)
+                   AND n.status = 'draft'",
+            )
+            .bind(journal_id)
+            .bind(year)
+            .bind(statement.sequence)
+            .bind(&statement.new_balance)
+            .execute(&mut *tx)
             .await?;
             for (index, line) in statement.lines.iter().enumerate() {
                 sqlx::query(
@@ -929,8 +995,11 @@ impl BankStatementsRepository for PgPool {
                 .execute(&mut *tx)
                 .await?;
             }
-            auto_matched += auto_match(&mut tx, id, sub).await?;
             created.push(id);
+        }
+        let mut auto_matched = 0;
+        for id in &created {
+            auto_matched += auto_match(&mut tx, *id, sub).await?;
         }
         let mut result = Vec::with_capacity(created.len());
         for id in created {
@@ -1140,11 +1209,12 @@ impl BankStatementsRepository for PgPool {
         .bind(journal_id)
         .fetch_one(&mut *tx)
         .await?;
-        let (status,): (String,) =
-            sqlx::query_as("SELECT status FROM bank_statements WHERE id = $1 FOR UPDATE")
-                .bind(statement_id)
-                .fetch_one(&mut *tx)
-                .await?;
+        let (status, statement_date): (String, NaiveDate) = sqlx::query_as(
+            "SELECT status, new_balance_date FROM bank_statements WHERE id = $1 FOR UPDATE",
+        )
+        .bind(statement_id)
+        .fetch_one(&mut *tx)
+        .await?;
         sqlx::query("SELECT id FROM bank_statement_lines WHERE id = $1 FOR UPDATE")
             .bind(request.line_id)
             .execute(&mut *tx)
@@ -1163,7 +1233,8 @@ impl BankStatementsRepository for PgPool {
             let Some(suspense) = suspense_account(&mut tx).await? else {
                 return Ok(AllocateOutcome::SuspenseMissing);
             };
-            let fiscal_year_id = match fiscal_year(&mut tx, line.entry_date).await? {
+            // Dated as the posting of the statement it completes.
+            let fiscal_year_id = match fiscal_year(&mut tx, statement_date).await? {
                 YearCheck::None => return Ok(AllocateOutcome::NoFiscalYear),
                 YearCheck::Closed => return Ok(AllocateOutcome::ClosedFiscalYear),
                 YearCheck::Open(id) => id,
@@ -1190,7 +1261,7 @@ impl BankStatementsRepository for PgPool {
                 &mut tx,
                 journal_id,
                 fiscal_year_id,
-                line.entry_date,
+                statement_date,
                 format!("{} {}", statement.display_number, description)
                     .chars()
                     .take(255)

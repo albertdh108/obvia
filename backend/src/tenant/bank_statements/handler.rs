@@ -304,11 +304,8 @@ pub async fn accept_suggestion<A: AppStateInterface>(
 ) -> HandlerResult {
     let choice = map_handler_err(payload.parse().map_err(fields), app_state.clone()).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(
-        service.accept_suggestion(choice).await,
-        app_state.clone(),
-    )
-    .await?;
+    let result =
+        map_handler_err(service.accept_suggestion(choice).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
 
@@ -359,7 +356,8 @@ mod tests {
         PostOutcome, UnallocateOutcome,
     };
     use crate::tenant::bank_statements::service::{
-        EARLIER_DRAFT, EXCEEDS_OPEN, PART_OF_POSTING, STATEMENT_CHANGED, UNKNOWN_ACCOUNT,
+        EARLIER_DRAFT, EXCEEDS_OPEN, PART_OF_POSTING, STATEMENT_CHANGED, STATEMENT_OLDER,
+        UNKNOWN_ACCOUNT,
     };
     use axum::Router;
     use axum::body::Body;
@@ -450,6 +448,22 @@ mod tests {
         assert_eq!(
             extract_json_response(response).await["error"]["fields"]["file"],
             json!("A CODA-fájl hibás ebben a sorban: 1")
+        );
+    }
+
+    #[tokio::test]
+    async fn import_refuses_a_statement_older_than_a_posted_one() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_import()
+            .returning(|_, _, _| Ok(ImportOutcome::OlderThanPosted("BNK/2027/005".into())));
+        let response = app_with(repo)
+            .oneshot(upload(sample("090933755493").as_bytes()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["file"],
+            json!(STATEMENT_OLDER.replace("{0}", "BNK/2027/005"))
         );
     }
 

@@ -2730,6 +2730,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Cet extrait a déjà été lu : {0}",
     },
     Entry {
+        hu: "A napló egy későbbi kivonata már le van könyvelve, ez nem olvasható be: {0}",
+        en: "A later statement of this journal is already posted; this one cannot be read: {0}",
+        nl: "Een later uittreksel van dit dagboek is al geboekt; dit kan niet meer ingelezen worden: {0}",
+        fr: "Un extrait ultérieur de ce journal est déjà comptabilisé ; celui-ci ne peut plus être lu : {0}",
+    },
+    Entry {
+        hu: "A fájl kivonatain nincs mozgás, nincs mit beolvasni",
+        en: "The statements in this file have no movements; there is nothing to read",
+        nl: "De uittreksels in dit bestand hebben geen verrichtingen; er is niets in te lezen",
+        fr: "Les extraits de ce fichier n'ont aucun mouvement ; il n'y a rien à lire",
+    },
+    Entry {
         hu: "A kivonat időközben módosult, töltse be újra",
         en: "The statement changed in the meantime; reload it",
         nl: "Het uittreksel is intussen gewijzigd; laad het opnieuw",

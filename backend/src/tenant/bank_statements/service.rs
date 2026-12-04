@@ -56,6 +56,9 @@ pub const DOCUMENT_NOT_FINAL: &str = "Csak végleges dokumentum egyeztethető";
 pub const PART_OF_POSTING: &str = "Ez az egyeztetés a könyvelt kivonat része, nem vonható vissza";
 pub const SUGGESTION_GONE: &str = "Ez a javaslat már nem érvényes, töltse be újra";
 pub const FILE_TOO_LARGE: &str = "A fájl legfeljebb 5 MB lehet";
+pub const STATEMENT_OLDER: &str =
+    "A napló egy későbbi kivonata már le van könyvelve, ez nem olvasható be: {0}";
+pub const FILE_NO_MOVEMENTS: &str = "A fájl kivonatain nincs mozgás, nincs mit beolvasni";
 
 pub const MAX_CODA: usize = 5 * 1024 * 1024;
 
@@ -155,6 +158,10 @@ where
             ImportOutcome::Duplicate(number) => {
                 Err(file_error(STATEMENT_DUPLICATE.replace("{0}", &number)))
             }
+            ImportOutcome::OlderThanPosted(number) => {
+                Err(file_error(STATEMENT_OLDER.replace("{0}", &number)))
+            }
+            ImportOutcome::NoMovements => Err(file_error(FILE_NO_MOVEMENTS.into())),
         }
     }
 
