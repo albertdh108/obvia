@@ -1012,11 +1012,14 @@ export const fr: Translation = {
         company_not_registered: "non enregistrée",
         register: "Enregistrer l'entreprise",
         registered: "L'entreprise est enregistrée auprès du point d'accès.",
-        verify_text: "Un représentant de l'entreprise doit confirmer son identité :",
+        verify_text:
+            "Un représentant de l'entreprise doit confirmer son identité :",
         verify_link: "Ouvrir la vérification",
         enabled: "Utiliser Peppol",
-        default_expense_account: "Compte de charges par défaut pour les factures reçues",
-        default_expense_account_hint: "Utilisé lorsque le fournisseur n'a pas de compte de charges propre.",
+        default_expense_account:
+            "Compte de charges par défaut pour les factures reçues",
+        default_expense_account_hint:
+            "Utilisé lorsque le fournisseur n'a pas de compte de charges propre.",
         peppol_id: "Identifiant Peppol",
         on_peppol: "Sur Peppol",
         not_checked: "pas encore vérifié",
@@ -1031,7 +1034,8 @@ export const fr: Translation = {
         refreshed: "Le statut a été actualisé.",
         total_difference: "Le total diffère de la facture Peppol : {{amount}}",
         inbox_title: "Boîte Peppol",
-        inbox_hint: "Documents reçus dont aucune facture d'achat n'a pu être créée.",
+        inbox_hint:
+            "Documents reçus dont aucune facture d'achat n'a pu être créée.",
         inbox_empty: "Aucun document en attente.",
         received_at: "Reçu le",
         sender: "Expéditeur",

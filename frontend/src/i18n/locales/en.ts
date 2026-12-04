@@ -1005,11 +1005,14 @@ export const en: Translation = {
         company_not_registered: "not registered",
         register: "Register company",
         registered: "The company is registered at the access point.",
-        verify_text: "A representative of the company must confirm their identity:",
+        verify_text:
+            "A representative of the company must confirm their identity:",
         verify_link: "Open verification",
         enabled: "Use Peppol",
-        default_expense_account: "Default expense account for received invoices",
-        default_expense_account_hint: "Used when the supplier has no expense account of its own.",
+        default_expense_account:
+            "Default expense account for received invoices",
+        default_expense_account_hint:
+            "Used when the supplier has no expense account of its own.",
         peppol_id: "Peppol identifier",
         on_peppol: "On Peppol",
         not_checked: "not checked yet",
@@ -1022,9 +1025,11 @@ export const en: Translation = {
         download_ubl: "Download UBL",
         refresh: "Refresh status",
         refreshed: "The status was refreshed.",
-        total_difference: "The total differs from the Peppol invoice: {{amount}}",
+        total_difference:
+            "The total differs from the Peppol invoice: {{amount}}",
         inbox_title: "Peppol inbox",
-        inbox_hint: "Received documents that did not become a purchase invoice.",
+        inbox_hint:
+            "Received documents that did not become a purchase invoice.",
         inbox_empty: "No documents waiting.",
         received_at: "Received",
         sender: "Sender",

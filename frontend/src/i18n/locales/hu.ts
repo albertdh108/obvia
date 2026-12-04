@@ -1010,11 +1010,14 @@ export const hu = {
         company_not_registered: "nincs regisztrálva",
         register: "Cég regisztrálása",
         registered: "A cég regisztrálva a hozzáférési pontnál.",
-        verify_text: "A cég képviselőjének igazolnia kell a személyazonosságát:",
+        verify_text:
+            "A cég képviselőjének igazolnia kell a személyazonosságát:",
         verify_link: "Igazolás megnyitása",
         enabled: "Peppol használata",
-        default_expense_account: "Alapértelmezett költségszámla a fogadott számlákhoz",
-        default_expense_account_hint: "Akkor használjuk, ha a szállítónak nincs saját költségszámlája.",
+        default_expense_account:
+            "Alapértelmezett költségszámla a fogadott számlákhoz",
+        default_expense_account_hint:
+            "Akkor használjuk, ha a szállítónak nincs saját költségszámlája.",
         peppol_id: "Peppol-azonosító",
         on_peppol: "Peppolon elérhető",
         not_checked: "még nem ellenőrizve",
@@ -1029,7 +1032,8 @@ export const hu = {
         refreshed: "Az állapot frissítve.",
         total_difference: "Az összeg eltér a Peppol-számlától: {{amount}}",
         inbox_title: "Peppol-postafiók",
-        inbox_hint: "Fogadott dokumentumok, amelyekből nem készült bejövő számla.",
+        inbox_hint:
+            "Fogadott dokumentumok, amelyekből nem készült bejövő számla.",
         inbox_empty: "Nincs feldolgozatlan dokumentum.",
         received_at: "Érkezett",
         sender: "Feladó",

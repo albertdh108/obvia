@@ -1009,11 +1009,14 @@ export const nl: Translation = {
         company_not_registered: "niet geregistreerd",
         register: "Bedrijf registreren",
         registered: "Het bedrijf is geregistreerd bij het toegangspunt.",
-        verify_text: "Een vertegenwoordiger van het bedrijf moet de identiteit bevestigen:",
+        verify_text:
+            "Een vertegenwoordiger van het bedrijf moet de identiteit bevestigen:",
         verify_link: "Verificatie openen",
         enabled: "Peppol gebruiken",
-        default_expense_account: "Standaard kostenrekening voor ontvangen facturen",
-        default_expense_account_hint: "Gebruikt als de leverancier geen eigen kostenrekening heeft.",
+        default_expense_account:
+            "Standaard kostenrekening voor ontvangen facturen",
+        default_expense_account_hint:
+            "Gebruikt als de leverancier geen eigen kostenrekening heeft.",
         peppol_id: "Peppol-ID",
         on_peppol: "Op Peppol",
         not_checked: "nog niet nagekeken",
@@ -1026,9 +1029,11 @@ export const nl: Translation = {
         download_ubl: "UBL downloaden",
         refresh: "Status vernieuwen",
         refreshed: "De status is vernieuwd.",
-        total_difference: "Het totaal wijkt af van de Peppol-factuur: {{amount}}",
+        total_difference:
+            "Het totaal wijkt af van de Peppol-factuur: {{amount}}",
         inbox_title: "Peppol-inbox",
-        inbox_hint: "Ontvangen documenten waarvan geen aankoopfactuur gemaakt kon worden.",
+        inbox_hint:
+            "Ontvangen documenten waarvan geen aankoopfactuur gemaakt kon worden.",
         inbox_empty: "Geen documenten in afwachting.",
         received_at: "Ontvangen",
         sender: "Afzender",
