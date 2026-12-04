@@ -194,6 +194,30 @@ Differences from the design above, and details it left open:
   attached; the payment reference goes into the notes.
 - **Totals difference**: `peppol_total_difference` = `total_payable` of the
   draft minus the UBL payable amount, only when they differ.
+- **Review round (section 7)**:
+  - Sending: an attempt is claimed (`sending`) before it is handed over, so
+    two runs never send it twice; a `sending` attempt older than 15 minutes
+    goes back to `queued`. Recommand 409 `idempotency_*` and 422 with
+    `outcomeUnknown` count as unreachable, not as refused.
+  - Lookup outage: nothing is stored on the customer ("not checked"
+    stays). After finalizing, the attempt stays `queued` with the
+    preferred identifier; `POST /api/peppol/send` reports the outage.
+  - Customers are looked up quietly after saving (business, VAT number)
+    and when the finalize dialog opens for one never checked.
+  - UBL: documents with only category O carry no PartyTaxScheme and need
+    no seller VAT number; PaymentMeans (code 30) only with the IBAN, which
+    an invoice needs before sending; a credit note without IBAN puts the
+    due date in PaymentTerms. A VAT number without country prefix gets the
+    country of the address; if that is not possible, the check refuses it.
+  - Inbox: only `invoice` and `creditNote` are taken over; other types are
+    stored as `other` and marked read, not listed. A document without XML
+    is kept with a reason. One document's error does not stop the fetch;
+    the reason is stored. Mixed S with AE/K is not taken over. A
+    document-level charge becomes an extra line; a document-level
+    allowance keeps the document in the inbox (purchase lines cannot be
+    negative). Amounts are rounded before the checks.
+  - Deleting a draft made from a Peppol document puts that document back
+    in the inbox (trigger on `purchase_invoices`).
 
 | Route | Request | Response `data` |
 |---|---|---|
