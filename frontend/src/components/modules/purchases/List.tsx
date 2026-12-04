@@ -16,6 +16,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+import { PeppolReceivedBadge } from "@/components/modules/peppol/PeppolStatus";
 import React, { useCallback, useEffect } from "react";
 import { Link } from "react-router";
 import { Eye, Funnel, MoreHorizontal, Pencil, Plus, Trash } from "lucide-react";
@@ -356,7 +357,10 @@ export default function List() {
                                             {item.display_number ??
                                                 t("sales.draft_number")}
                                         </Link>{" "}
-                                        <KindBadge kind={item.kind} />
+                                        <KindBadge kind={item.kind} />{" "}
+                                        <PeppolReceivedBadge
+                                            received={item.peppol_received}
+                                        />
                                     </TableCell>
                                     <TableCell>
                                         {formatDate(item.invoice_date)}

@@ -16,6 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { PeppolReceivedBadge } from "@/components/modules/peppol/PeppolStatus";
 import React, { useCallback, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText, Trash, Upload } from "lucide-react";
@@ -295,6 +297,7 @@ export default function View() {
             <span className="flex gap-2">
                 <DocumentStatus status={data.status} />
                 <KindBadge kind={data.kind} />
+                <PeppolReceivedBadge received={data.peppol_received} />
             </span>,
         ],
         [
@@ -415,6 +418,20 @@ export default function View() {
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
+                    {data.peppol_total_difference ? (
+                        <Alert
+                            variant="destructive"
+                            data-testid="peppol-difference"
+                        >
+                            <AlertDescription>
+                                {t("peppol.total_difference", {
+                                    amount: formatAmount(
+                                        data.peppol_total_difference,
+                                    ),
+                                })}
+                            </AlertDescription>
+                        </Alert>
+                    ) : null}
                     <Table>
                         <TableBody>
                             {info.map(([label, value]) => (
