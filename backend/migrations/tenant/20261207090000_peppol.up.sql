@@ -26,6 +26,8 @@ ALTER TABLE customers ADD COLUMN peppol_checked_at timestamptz;
 
 -- Settings of the company.
 ALTER TABLE invoicing_settings ADD COLUMN peppol_enabled boolean NOT NULL DEFAULT false;
+-- The company at the provider; a ref of another provider does not count.
+ALTER TABLE invoicing_settings ADD COLUMN peppol_provider varchar(30);
 ALTER TABLE invoicing_settings ADD COLUMN peppol_company_ref varchar(100);
 ALTER TABLE invoicing_settings ADD COLUMN peppol_verification_url text;
 ALTER TABLE invoicing_settings ADD COLUMN default_expense_account_id uuid
@@ -55,10 +57,13 @@ CREATE TABLE peppol_documents (
     status               varchar(20) NOT NULL
                          CHECK (status IN ('queued', 'sent', 'delivered', 'failed',
                                            'received', 'imported')),
-    -- Provider or own findings: [{"code": ..., "message": ...}].
+    -- Provider or own findings: [{"rule": ..., "message": ...}].
     errors               jsonb NOT NULL DEFAULT '[]',
     -- Received documents that could not become a draft: why.
     import_error         text,
+    -- Received documents: the payable amount of the UBL, compared with
+    -- the draft purchase invoice.
+    ubl_total            numeric(15, 2),
     xml                  text NOT NULL,
     created_by_id        uuid REFERENCES users (id),
     created_at           timestamptz NOT NULL DEFAULT now(),

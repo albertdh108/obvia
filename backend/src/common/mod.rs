@@ -54,6 +54,7 @@ use crate::{
         journal_entries::repository::JournalEntriesRepository,
         journals::repository::JournalsRepository,
         owner_profile::repository::OwnerProfileRepository,
+        peppol::repository::PeppolRepository,
         products::repository::ProductsRepository,
         purchase_invoices::repository::PurchaseInvoicesRepository,
         quotes::repository::QuotesRepository, sales::repository::SalesRepository,
@@ -241,6 +242,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn OwnerProfileRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn peppol_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn PeppolRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn products_repo(
@@ -599,6 +606,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn OwnerProfileRepository + Send + Sync>>;
+            fn peppol_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn PeppolRepository + Send + Sync>>;
             fn products_repo(
                 &self,
                 tenant_id: Uuid,

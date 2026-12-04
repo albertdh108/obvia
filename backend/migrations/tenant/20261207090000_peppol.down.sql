@@ -22,6 +22,7 @@ ALTER TABLE taxes DROP COLUMN IF EXISTS exemption_reason_code;
 ALTER TABLE invoicing_settings DROP COLUMN IF EXISTS default_expense_account_id;
 ALTER TABLE invoicing_settings DROP COLUMN IF EXISTS peppol_verification_url;
 ALTER TABLE invoicing_settings DROP COLUMN IF EXISTS peppol_company_ref;
+ALTER TABLE invoicing_settings DROP COLUMN IF EXISTS peppol_provider;
 ALTER TABLE invoicing_settings DROP COLUMN IF EXISTS peppol_enabled;
 ALTER TABLE customers DROP COLUMN IF EXISTS peppol_checked_at;
 ALTER TABLE customers DROP COLUMN IF EXISTS on_peppol;

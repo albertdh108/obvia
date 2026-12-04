@@ -130,8 +130,17 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
         CASE WHEN p.reverse_charge THEN coalesce(p.total_net, t.total_net)
              ELSE coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) END
             as total_payable,
-        oa.open_amount, oa.payment_status
+        oa.open_amount, oa.payment_status,
+        (pd.id IS NOT NULL) as peppol_received,
+        CASE WHEN pd.ubl_total IS NOT NULL
+                  AND pd.ubl_total <> CASE WHEN p.reverse_charge THEN coalesce(p.total_net, t.total_net)
+                       ELSE coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) END
+             THEN CASE WHEN p.reverse_charge THEN coalesce(p.total_net, t.total_net)
+                       ELSE coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) END
+                  - pd.ubl_total END as peppol_total_difference,
+        pd.ubl_total as peppol_ubl_total
     FROM purchase_invoices p
+    LEFT JOIN peppol_documents pd ON pd.purchase_invoice_id = p.id AND pd.direction = 'in'
     LEFT JOIN purchase_invoice_open_amounts oa ON oa.id = p.id
     JOIN customers c ON c.id = p.supplier_id
     LEFT JOIN users u ON u.id = p.created_by_id
@@ -214,6 +223,11 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Purchase
         invoice.total_deductible_vat = totals.total_deductible_vat.clone();
         invoice.total = totals.vat.total.clone();
         invoice.total_payable = totals.payable.clone();
+        invoice.peppol_total_difference = invoice
+            .peppol_ubl_total
+            .as_ref()
+            .map(|ubl| &invoice.total_payable - ubl)
+            .filter(|d| !d.is_zero());
     }
     let vat_breakdown = totals
         .vat
@@ -246,7 +260,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Purchase
 /// Inserts lines with a copy of their tax rate and name: from the tax
 /// itself, or for a credit note (`copies_from` = the credited invoice) from
 /// the line of that invoice with the same tax.
-async fn insert_lines(
+pub(crate) async fn insert_lines(
     conn: &mut PgConnection,
     id: Uuid,
     lines: &[PurchaseDraftLine],

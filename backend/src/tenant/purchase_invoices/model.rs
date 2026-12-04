@@ -80,6 +80,16 @@ pub struct PurchaseInvoiceResolved {
     pub open_amount: Option<BigDecimal>,
     /// Final documents: open, partial or paid.
     pub payment_status: Option<String>,
+    /// Made from a document received over Peppol.
+    pub peppol_received: bool,
+    /// `total_payable` minus the payable amount of the received UBL, when
+    /// they differ (a warning on the draft).
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub peppol_total_difference: Option<BigDecimal>,
+    /// The payable amount of the received UBL.
+    #[serde(skip)]
+    pub peppol_ubl_total: Option<BigDecimal>,
 }
 
 impl PurchaseInvoiceResolved {
@@ -218,6 +228,9 @@ pub mod tests {
                 total_payable: BigDecimal::from(121),
                 open_amount: final_.then(|| BigDecimal::from(121)),
                 payment_status: final_.then(|| "open".to_string()),
+                peppol_received: false,
+                peppol_total_difference: None,
+                peppol_ubl_total: None,
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

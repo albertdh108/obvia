@@ -132,6 +132,63 @@ pub fn participant_for(country: &str, vat_number: Option<&str>) -> Option<Partic
     })
 }
 
+/// Every identifier a party may be registered under, the preferred one
+/// first: the country's own registration, then the VAT scheme (a Belgian
+/// company can be on Peppol as `0208:` and/or `9925:`).
+pub fn candidates(country: &str, vat_number: Option<&str>) -> Vec<Participant> {
+    let mut found: Vec<Participant> = participant_for(country, vat_number).into_iter().collect();
+    let vat_number = vat_number.map(str::trim).filter(|v| !v.is_empty());
+    if let Some(vat_number) = vat_number {
+        let vat_country = vat_country(vat_number).unwrap_or_else(|| country.to_string());
+        if let Some(scheme) = vat_scheme(&vat_country) {
+            let compact: String = vat_number
+                .chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_uppercase();
+            let by_vat = Participant {
+                scheme: scheme.into(),
+                value: compact,
+            };
+            if !found.contains(&by_vat) {
+                found.push(by_vat);
+            }
+        }
+    }
+    found
+}
+
+/// The VAT numbers that identify the sender of a received document: its
+/// VAT number, and for a Belgian enterprise number (`0208:`) the BE VAT
+/// number made of it. Compact and capitalised.
+pub fn sender_vat_numbers(vat_number: Option<&str>, sender: Option<&Participant>) -> Vec<String> {
+    let compact = |v: &str| -> String {
+        v.chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect::<String>()
+            .to_uppercase()
+    };
+    let mut found = Vec::new();
+    if let Some(vat) = vat_number.map(compact).filter(|v| !v.is_empty()) {
+        found.push(vat);
+    }
+    if let Some(p) = sender {
+        let from_id = match p.scheme.as_str() {
+            "0208" => belgian_enterprise_number(&p.value).map(|n| format!("BE{n}")),
+            scheme if (scheme.starts_with("99") || scheme == "0211") && vat_country(&p.value).is_some() => {
+                Some(compact(&p.value))
+            }
+            _ => None,
+        };
+        if let Some(v) = from_id
+            && !found.contains(&v)
+        {
+            found.push(v);
+        }
+    }
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +229,29 @@ mod tests {
         );
         assert_eq!(Participant::parse("BE0123456749"), None);
         assert_eq!(Participant::parse("208:1"), None);
+    }
+
+    #[test]
+    fn test_candidates_and_sender_numbers() {
+        let found: Vec<String> = candidates("BE", Some("BE 0123.456.749"))
+            .iter()
+            .map(|p| p.to_string())
+            .collect();
+        assert_eq!(found, vec!["0208:0123456749", "9925:BE0123456749"]);
+        let found: Vec<String> = candidates("NL", Some("NL123456789B01"))
+            .iter()
+            .map(|p| p.to_string())
+            .collect();
+        assert_eq!(found, vec!["9944:NL123456789B01"]);
+        assert!(candidates("BE", None).is_empty());
+        let sender = Participant::parse("0208:0123456749");
+        assert_eq!(
+            sender_vat_numbers(None, sender.as_ref()),
+            vec!["BE0123456749".to_string()]
+        );
+        assert_eq!(
+            sender_vat_numbers(Some("be0123456749"), sender.as_ref()),
+            vec!["BE0123456749".to_string()]
+        );
     }
 }

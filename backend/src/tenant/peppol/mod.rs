@@ -20,8 +20,11 @@
 //! Peppol e-invoicing of a company (docs/peppol.md): participant
 //! identifiers, UBL writer and reader, checks before sending.
 
+pub mod build;
 pub mod checks;
 pub mod identifiers;
+pub mod model;
+pub mod repository;
 pub mod ubl_read;
 pub mod ubl_write;
 
