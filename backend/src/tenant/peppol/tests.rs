@@ -349,7 +349,7 @@ fn test_checks_find_missing_and_inconsistent_data() {
 
 /// An invoice in the style another access point would deliver: other
 /// prefixes, a base quantity, a line allowance, two notes.
-const FOREIGN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(super) const FOREIGN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <ubl:Invoice xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
   xmlns:a="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
   xmlns:b="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
@@ -818,4 +818,27 @@ fn test_vat_number_gets_its_country_prefix() {
         },
     );
     assert_eq!(check(&doc)["buyer_vat_number"], checks::VAT_NO_COUNTRY);
+}
+
+#[test]
+fn test_mixed_reverse_charge_and_tiny_quantities_wait_in_the_inbox() {
+    let s21 = tax("S", Some("21"), None);
+    let taxes = vec![s21];
+    // S and K on one document: reverse charge is per invoice.
+    let mut doc = read(&write(&reverse_charge("K", "VATEX-EU-IC"))).unwrap();
+    let mut normal = doc.lines[0].clone();
+    normal.category = "S".into();
+    normal.rate = Some(d("21"));
+    doc.lines.push(normal);
+    assert_eq!(
+        import_lines(&doc, &taxes, "BE").unwrap_err(),
+        super::build::IMPORT_MIXED_REVERSE
+    );
+    // A quantity that rounds to zero is refused before the database sees it.
+    let mut doc = read(FOREIGN).unwrap();
+    doc.lines[0].quantity = d("0.0004");
+    assert_eq!(
+        import_lines(&doc, &taxes, "BE").unwrap_err(),
+        super::build::IMPORT_LINE_NOT_POSITIVE
+    );
 }

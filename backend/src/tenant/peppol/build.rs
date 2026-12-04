@@ -37,6 +37,9 @@ pub const IMPORT_NOT_EUR: &str = "Csak euróban kiállított számla vehető át
 pub const IMPORT_NO_LINES: &str = "A dokumentumnak nincs tétele";
 pub const IMPORT_LINE_NOT_POSITIVE: &str =
     "Nulla vagy negatív tétel nem vehető át automatikusan; rögzítse kézzel";
+pub const IMPORT_MIXED_REVERSE: &str =
+    "Fordított adózású és más ÁFA-jú tételek egy számlán: rögzítse kézzel";
+pub const IMPORT_TOO_LARGE: &str = "Túl nagy mennyiség vagy összeg egy tételen; rögzítse kézzel";
 pub const IMPORT_NO_TAX: &str = "Nincs ilyen aktív adókulcs: {0}";
 
 /// What the Peppol documents need to know about a tax rate.
@@ -317,18 +320,36 @@ pub fn import_lines(
     if doc.lines.is_empty() {
         return Err(IMPORT_NO_LINES.into());
     }
+    // Reverse charge is a flag of the whole purchase invoice: a document
+    // that mixes it with other VAT is entered by hand.
+    let reverse = |c: &str| c == "AE" || c == "K";
+    if doc.lines.iter().any(|l| reverse(&l.category))
+        && doc.lines.iter().any(|l| !reverse(&l.category))
+    {
+        return Err(IMPORT_MIXED_REVERSE.into());
+    }
     doc.lines
         .iter()
         .map(|l| {
-            if l.quantity <= BigDecimal::zero()
-                || l.net < BigDecimal::zero()
-                || l.unit_price < BigDecimal::zero()
+            // Rounded to what the database keeps, then checked.
+            let quantity = l.quantity.with_scale_round(3, RoundingMode::HalfUp);
+            let unit_price = l.unit_price.with_scale_round(4, RoundingMode::HalfUp);
+            let net = l.net.with_scale_round(2, RoundingMode::HalfUp);
+            if quantity <= BigDecimal::zero()
+                || net < BigDecimal::zero()
+                || unit_price < BigDecimal::zero()
             {
                 return Err(IMPORT_LINE_NOT_POSITIVE.to_string());
             }
+            if quantity >= 1_000_000_000_000i64
+                || unit_price >= 100_000_000_000i64
+                || net >= 10_000_000_000_000i64
+            {
+                return Err(IMPORT_TOO_LARGE.to_string());
+            }
             // Reverse charge (AE, K): the standard rate, whatever percentage
             // the document carries (normally 0).
-            let tax_id = if l.category == "AE" || l.category == "K" {
+            let tax_id = if reverse(&l.category) {
                 standard_tax(taxes, own_country).ok_or_else(|| IMPORT_NO_TAX.replace("{0}", "S"))?
             } else {
                 match_tax(taxes, &l.category, l.rate.as_ref(), own_country).ok_or_else(|| {
@@ -337,9 +358,9 @@ pub fn import_lines(
             };
             Ok(ImportLine {
                 description: l.description.chars().take(500).collect(),
-                quantity: l.quantity.with_scale_round(3, RoundingMode::HalfUp),
-                unit_price: l.unit_price.with_scale_round(4, RoundingMode::HalfUp),
-                net: l.net.with_scale_round(2, RoundingMode::HalfUp),
+                quantity,
+                unit_price,
+                net,
                 tax_id,
             })
         })

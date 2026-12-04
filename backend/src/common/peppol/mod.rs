@@ -106,6 +106,9 @@ pub struct DocumentState {
 pub struct InboxItem {
     pub id: String,
     pub sender_id: String,
+    /// The provider's kind of document (`invoice`, `creditNote`, ...);
+    /// None when the provider does not say.
+    pub kind: Option<String>,
 }
 
 /// A received document with its XML.
@@ -113,7 +116,10 @@ pub struct InboxItem {
 pub struct ReceivedDocument {
     pub id: String,
     pub sender_id: String,
+    /// Empty when the document has no XML body.
     pub xml: String,
+    /// As in [`InboxItem`].
+    pub kind: Option<String>,
     /// Findings of the provider's validation (EN 16931 / Peppol BIS).
     pub findings: Vec<PeppolFinding>,
 }

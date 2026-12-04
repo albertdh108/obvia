@@ -3083,4 +3083,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Het land van het btw-nummer is onbekend: zet de landcode ervoor (bv. BE) of vul het land in het adres in (Peppol)",
         fr: "Le pays du numéro de TVA est inconnu : ajoutez le code pays devant (p. ex. BE) ou indiquez le pays dans l’adresse (Peppol)",
     },
+    Entry {
+        hu: "Fordított adózású és más ÁFA-jú tételek egy számlán: rögzítse kézzel",
+        en: "Reverse-charge lines and other VAT on one invoice: enter it by hand",
+        nl: "Verlegde btw en andere btw op één factuur: voer ze manueel in",
+        fr: "Autoliquidation et autre TVA sur une même facture : saisissez-la à la main",
+    },
+    Entry {
+        hu: "Túl nagy mennyiség vagy összeg egy tételen; rögzítse kézzel",
+        en: "A quantity or amount on a line is too large; enter it by hand",
+        nl: "Een hoeveelheid of bedrag op een regel is te groot; voer ze manueel in",
+        fr: "Une quantité ou un montant d’une ligne est trop grand ; saisissez-la à la main",
+    },
+    Entry {
+        hu: "A beszerzési számla nem jött létre: {0}",
+        en: "The purchase invoice was not created: {0}",
+        nl: "De aankoopfactuur is niet aangemaakt: {0}",
+        fr: "La facture d’achat n’a pas été créée : {0}",
+    },
+    Entry {
+        hu: "A dokumentum XML nélkül érkezett; rögzítse kézzel",
+        en: "The document came without XML; enter it by hand",
+        nl: "Het document kwam zonder XML; voer het manueel in",
+        fr: "Le document est arrivé sans XML ; saisissez-le à la main",
+    },
 ];

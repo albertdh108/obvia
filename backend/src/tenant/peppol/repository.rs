@@ -122,7 +122,8 @@ pub trait PeppolRepository: Send + Sync {
         ubl_total: Option<BigDecimal>,
     ) -> RepositoryResult<Option<Uuid>>;
     async fn get(&self, id: Uuid) -> RepositoryResult<Option<PeppolDocument>>;
-    /// Received documents that are not a draft yet, oldest first.
+    /// Received invoices and credit notes that are not a draft (any more),
+    /// oldest first; other kinds of documents are not listed.
     async fn inbox(&self) -> RepositoryResult<Vec<PeppolDocument>>;
     /// Makes the draft purchase invoice, in one transaction.
     async fn import(
@@ -509,7 +510,9 @@ impl PeppolRepository for PgPool {
     async fn inbox(&self) -> RepositoryResult<Vec<PeppolDocument>> {
         Ok(sqlx::query_as::<_, PeppolDocument>(AssertSqlSafe(format!(
             "SELECT {DOCUMENT_COLUMNS} FROM peppol_documents
-             WHERE direction = 'in' AND status = 'received' ORDER BY created_at, id"
+             WHERE direction = 'in' AND document_type <> 'other'
+               AND (status = 'received' OR purchase_invoice_id IS NULL)
+             ORDER BY created_at, id"
         )))
         .fetch_all(self)
         .await?)

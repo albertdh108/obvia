@@ -21,7 +21,8 @@
 //! import. Used by the routes and by the background task.
 
 use crate::common::peppol::{
-    DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, PeppolError, PeppolFinding, PeppolProvider,
+    DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, InboxItem, PeppolError, PeppolFinding,
+    PeppolProvider,
 };
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::peppol::build::{import_lines, import_notes, is_reverse_charge};
@@ -39,11 +40,36 @@ use uuid::Uuid;
 pub const PROVIDER_UNAVAILABLE: &str =
     "A Peppol-szolgáltató most nem érhető el; próbálja újra később";
 pub const IMPORT_UNREADABLE: &str = "A dokumentum nem olvasható: {0}";
+pub const IMPORT_FAILED: &str = "A beszerzési számla nem jött létre: {0}";
+pub const IMPORT_NO_XML: &str = "A dokumentum XML nélkül érkezett; rögzítse kézzel";
 pub const NO_USER: &str = "Nincs felhasználó, akinek a nevére a dokumentum rögzíthető";
 
 /// A claimed attempt older than this is taken as abandoned (the provider
 /// answers within its 60 s time-out).
 pub const STALE_SENDING_MINUTES: i32 = 15;
+
+/// The stored type of a received document: invoice and credit note are
+/// taken over; anything else (responses, reports, unknown) is `other`.
+pub fn received_type(
+    kind: Option<&str>,
+    xml: &str,
+    parsed: &Result<ReadDocument, crate::tenant::peppol::ubl_read::ReadError>,
+) -> &'static str {
+    match kind {
+        Some("invoice") => "invoice",
+        Some("creditNote") => "credit_note",
+        Some(_) => "other",
+        // The provider does not say: from the XML. A broken invoice still
+        // counts as one, so its reason is shown.
+        None => match parsed {
+            Ok(d) if d.kind == UblKind::CreditNote => "credit_note",
+            Ok(_) => "invoice",
+            Err(crate::tenant::peppol::ubl_read::ReadError::NotAnInvoice) => "other",
+            Err(_) if xml.trim().is_empty() => "other",
+            Err(_) => "invoice",
+        },
+    }
+}
 
 /// The status of an attempt for a delivery state.
 pub fn status_of(state: DeliveryState) -> &'static str {
@@ -192,7 +218,6 @@ impl Engine<'_> {
         let Some(company_ref) = self.active_company().await? else {
             return Ok(FetchResult::default());
         };
-        let name = self.provider.name();
         let items = self
             .provider
             .inbox(&company_ref)
@@ -200,50 +225,80 @@ impl Engine<'_> {
             .map_err(unavailable)?;
         let mut result = FetchResult::default();
         for item in items {
-            if self.repo.is_known(name.into(), item.id.clone()).await? {
-                if let Err(e) = self.provider.mark_read(&item.id).await {
-                    tracing::warn!("Peppol mark read {}: {e}", item.id);
+            // One document's problem does not stop the others.
+            match self.fetch_one(&item, sub).await {
+                Ok((received, imported)) => {
+                    result.received += usize::from(received);
+                    result.imported += usize::from(imported);
                 }
-                continue;
-            }
-            let document = match self.provider.fetch_document(&item.id).await {
-                Ok(document) => document,
-                Err(e) => {
-                    tracing::warn!("Peppol fetch {}: {e}", item.id);
-                    continue;
-                }
-            };
-            let parsed = read(&document.xml).ok();
-            let document_type = match parsed.as_ref().map(|d| d.kind) {
-                Some(UblKind::Invoice) => "invoice",
-                Some(UblKind::CreditNote) => "credit_note",
-                None => "other",
-            };
-            let sender = Some(document.sender_id.clone()).filter(|s| !s.is_empty());
-            let inserted = self
-                .repo
-                .insert_received(
-                    name.into(),
-                    document.id.clone(),
-                    sender,
-                    document_type.into(),
-                    document.xml.clone(),
-                    document.findings.clone(),
-                    parsed.as_ref().map(|d| d.payable.clone()),
-                )
-                .await?;
-            if let Err(e) = self.provider.mark_read(&document.id).await {
-                tracing::warn!("Peppol mark read {}: {e}", document.id);
-            }
-            let Some(id) = inserted else { continue };
-            result.received += 1;
-            if let Some(stored) = self.repo.get(id).await?
-                && let ImportOutcome::Imported(_) = self.import(&stored, sub).await?
-            {
-                result.imported += 1;
+                Err(e) => tracing::warn!("Peppol inbox document {}: {e}", item.id),
             }
         }
         Ok(result)
+    }
+
+    /// One inbox document: (newly stored, made a draft).
+    async fn fetch_one(
+        &self,
+        item: &InboxItem,
+        sub: Option<Uuid>,
+    ) -> AccountingServiceResult<(bool, bool)> {
+        let name = self.provider.name();
+        if self.repo.is_known(name.into(), item.id.clone()).await? {
+            if let Err(e) = self.provider.mark_read(&item.id).await {
+                tracing::warn!("Peppol mark read {}: {e}", item.id);
+            }
+            return Ok((false, false));
+        }
+        let document = self
+            .provider
+            .fetch_document(&item.id)
+            .await
+            .map_err(unavailable)?;
+        let parsed = read(&document.xml);
+        let kind = document.kind.clone().or_else(|| item.kind.clone());
+        let document_type = received_type(kind.as_deref(), &document.xml, &parsed);
+        let sender = Some(document.sender_id.clone())
+            .filter(|s| !s.is_empty())
+            .or_else(|| Some(item.sender_id.clone()).filter(|s| !s.is_empty()));
+        let inserted = self
+            .repo
+            .insert_received(
+                name.into(),
+                document.id.clone(),
+                sender,
+                document_type.into(),
+                document.xml.clone(),
+                document.findings.clone(),
+                parsed.as_ref().ok().map(|d| d.payable.clone()),
+            )
+            .await?;
+        if let Err(e) = self.provider.mark_read(&document.id).await {
+            tracing::warn!("Peppol mark read {}: {e}", document.id);
+        }
+        let Some(id) = inserted else {
+            return Ok((false, false));
+        };
+        // Other kinds (responses, reports) are kept but not taken over.
+        if document_type == "other" {
+            return Ok((true, false));
+        }
+        let Some(stored) = self.repo.get(id).await? else {
+            return Ok((true, false));
+        };
+        let imported = match self.import(&stored, sub).await {
+            Ok(ImportOutcome::Imported(_)) => true,
+            Ok(_) => false,
+            Err(e) => {
+                // Kept with the reason; the user retries from the inbox.
+                tracing::warn!("Peppol import of {id}: {e}");
+                self.repo
+                    .import_failed(id, IMPORT_FAILED.replace("{0}", &e.to_string()))
+                    .await?;
+                false
+            }
+        };
+        Ok((true, imported))
     }
 
     /// Makes the draft purchase invoice of a received document, or keeps
@@ -262,6 +317,9 @@ impl Engine<'_> {
                 .ok_or(AccountingServiceError::Rule(NO_USER))?,
         };
         let outcome = match read(&document.xml) {
+            Err(_) if document.xml.trim().is_empty() => {
+                ImportOutcome::Problem(IMPORT_NO_XML.into())
+            }
             Err(e) => ImportOutcome::Problem(IMPORT_UNREADABLE.replace("{0}", &e.to_string())),
             Ok(doc) => {
                 let owner = self.repo.owner().await?.copy;
@@ -407,6 +465,9 @@ mod tests {
         sends: Mutex<Vec<String>>,
         read: Mutex<Vec<String>>,
         inbox: Vec<InboxItem>,
+        /// XML of every fetched document (None: `<Order/>`).
+        xml: Option<String>,
+        kind: Option<String>,
     }
 
     #[async_trait]
@@ -460,7 +521,8 @@ mod tests {
             Ok(ReceivedDocument {
                 id: id.into(),
                 sender_id: "0208:0987654321".into(),
-                xml: "<Order/>".into(),
+                xml: self.xml.clone().unwrap_or_else(|| "<Order/>".into()),
+                kind: self.kind.clone(),
                 findings: Vec::new(),
             })
         }
@@ -544,6 +606,7 @@ mod tests {
             inbox: vec![InboxItem {
                 id: "in-1".into(),
                 sender_id: "0208:0987654321".into(),
+                kind: None,
             }],
             ..Default::default()
         };
@@ -562,12 +625,13 @@ mod tests {
             inbox: vec![InboxItem {
                 id: "in-1".into(),
                 sender_id: "0208:0987654321".into(),
+                kind: None,
             }],
             ..Default::default()
         };
         let stored_id = Uuid::now_v7();
         let user = Uuid::now_v7();
-        // First run: new, stored, marked read, not importable (not an invoice).
+        // First run: new, stored, marked read; not an invoice, so no draft.
         let mut repo = MockPeppolRepository::new();
         repo.expect_settings().returning(|| Ok(settings(true)));
         repo.expect_is_known().times(1).returning(|_, _| Ok(false));
@@ -581,19 +645,9 @@ mod tests {
             })
             .times(1)
             .returning(move |_, _, _, _, _, _, _| Ok(Some(stored_id)));
-        repo.expect_get().returning(move |id| {
-            let mut d = document("received", Some("in-1"));
-            d.id = id;
-            d.direction = "in".into();
-            d.xml = "<Order/>".into();
-            Ok(Some(d))
-        });
-        repo.expect_import_failed()
-            .withf(move |id, reason| {
-                *id == stored_id && reason.starts_with("A dokumentum nem olvasható")
-            })
-            .times(1)
-            .returning(|_, _| Ok(()));
+        // Not an invoice: kept, not taken over.
+        repo.expect_get().never();
+        repo.expect_import_failed().never();
         let engine = Engine {
             repo: &repo,
             provider: &provider,
@@ -697,5 +751,113 @@ mod tests {
             provider: &Down,
         };
         assert!(!engine.transmit("company-1", &queued).await.unwrap());
+    }
+
+    fn received(id: Uuid, xml: &str) -> PeppolDocument {
+        let mut d = document("received", Some("in-1"));
+        d.id = id;
+        d.direction = "in".into();
+        d.document_type = "invoice".into();
+        d.xml = xml.into();
+        d
+    }
+
+    fn inbox_item(id: &str, kind: Option<&str>) -> InboxItem {
+        InboxItem {
+            id: id.into(),
+            sender_id: "0208:0987654321".into(),
+            kind: kind.map(str::to_string),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_document_without_xml_is_kept_with_a_reason() {
+        let provider = Stub {
+            inbox: vec![inbox_item("in-1", Some("invoice"))],
+            xml: Some(String::new()),
+            kind: Some("invoice".into()),
+            ..Default::default()
+        };
+        let stored_id = Uuid::now_v7();
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(true)));
+        repo.expect_is_known().returning(|_, _| Ok(false));
+        repo.expect_insert_received()
+            .withf(|_, _, _, kind, xml, _, _| kind == "invoice" && xml.is_empty())
+            .returning(move |_, _, _, _, _, _, _| Ok(Some(stored_id)));
+        repo.expect_get()
+            .returning(move |id| Ok(Some(received(id, ""))));
+        repo.expect_import_failed()
+            .withf(move |id, reason| *id == stored_id && reason == IMPORT_NO_XML)
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        let result = engine.fetch(Some(Uuid::now_v7())).await.unwrap();
+        assert_eq!(
+            result,
+            FetchResult {
+                received: 1,
+                imported: 0
+            }
+        );
+        assert_eq!(*provider.read.lock().unwrap(), vec!["in-1"]);
+    }
+
+    #[tokio::test]
+    async fn test_a_failing_import_is_recorded_and_the_next_document_still_comes() {
+        let xml = crate::tenant::peppol::tests::FOREIGN.to_string();
+        let provider = Stub {
+            inbox: vec![
+                inbox_item("in-1", Some("invoice")),
+                inbox_item("in-2", Some("invoice")),
+            ],
+            xml: Some(xml.clone()),
+            kind: Some("invoice".into()),
+            ..Default::default()
+        };
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(true)));
+        repo.expect_is_known().returning(|_, _| Ok(false));
+        repo.expect_insert_received()
+            .times(2)
+            .returning(|_, _, _, _, _, _, _| Ok(Some(Uuid::now_v7())));
+        repo.expect_get()
+            .returning(move |id| Ok(Some(received(id, &xml))));
+        repo.expect_owner()
+            .returning(|| Ok(crate::tenant::peppol::model::OwnerFacts { copy: json!({}) }));
+        repo.expect_taxes().returning(|| {
+            Ok(vec![crate::tenant::peppol::build::TaxFacts {
+                id: Uuid::now_v7(),
+                category: Some("S".into()),
+                rate: Some(21.into()),
+                exemption_reason_code: None,
+                legal_text: None,
+                country_code: Some("BE".into()),
+                is_default: true,
+                usable: true,
+            }])
+        });
+        repo.expect_import()
+            .times(2)
+            .returning(|_, _, _| Err(sqlx::Error::PoolTimedOut.into()));
+        repo.expect_import_failed()
+            .withf(|_, reason| reason.starts_with("A beszerzési számla nem jött létre"))
+            .times(2)
+            .returning(|_, _| Ok(()));
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        let result = engine.fetch(Some(Uuid::now_v7())).await.unwrap();
+        assert_eq!(
+            result,
+            FetchResult {
+                received: 2,
+                imported: 0
+            }
+        );
     }
 }

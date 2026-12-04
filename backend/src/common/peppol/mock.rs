@@ -146,6 +146,7 @@ impl PeppolProvider for MockProvider {
             items.push(InboxItem {
                 id: format!("{LOCAL_PREFIX}{name}"),
                 sender_id: sender_of(&xml),
+                kind: None,
             });
         }
         items.sort_by(|a, b| a.id.cmp(&b.id));
@@ -161,6 +162,7 @@ impl PeppolProvider for MockProvider {
             id: document_id.to_string(),
             sender_id: sender_of(&xml),
             xml,
+            kind: None,
             findings: Vec::new(),
         })
     }

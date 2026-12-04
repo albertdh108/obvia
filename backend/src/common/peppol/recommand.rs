@@ -363,6 +363,7 @@ impl PeppolProvider for RecommandProvider {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_string(),
+                    kind: d.get("type").and_then(Value::as_str).map(str::to_string),
                 })
             })
             .collect())
@@ -385,7 +386,17 @@ impl PeppolProvider for RecommandProvider {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string(),
-            xml: text(document, "xml")?,
+            // Null for documents without an XML body: kept with a reason,
+            // not fetched again and again.
+            xml: document
+                .get("xml")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            kind: document
+                .get("type")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             findings: validation_findings(document),
         })
     }
