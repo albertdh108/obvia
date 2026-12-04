@@ -126,18 +126,45 @@ pub fn participant_for(country: &str, vat_number: Option<&str>) -> Option<Partic
     if let Some(registration) = legal_registration(country, vat_number) {
         return Some(registration);
     }
-    let vat_number = vat_number?;
-    let vat_country = vat_country(vat_number).unwrap_or_else(|| country.to_string());
-    let scheme = vat_scheme(&vat_country)?;
+    by_vat_scheme(country, vat_number?)
+}
+
+/// The identifier under the VAT scheme of the number's country, with the
+/// country code in front of the number (`9925:BE0123456749`).
+fn by_vat_scheme(country: &str, vat_number: &str) -> Option<Participant> {
+    let value = normalize_vat(vat_number, country)?;
+    let scheme = vat_scheme(&vat_country(&value)?)?;
+    Some(Participant {
+        scheme: scheme.into(),
+        value,
+    })
+}
+
+/// A VAT number with the country code in front, compact and capitalised:
+/// `0123.456.749` of a Belgian party becomes `BE0123456749`, a Greek one
+/// gets `EL`. None when it has no prefix and the country is unknown.
+pub fn normalize_vat(vat_number: &str, country: &str) -> Option<String> {
     let compact: String = vat_number
         .chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
         .to_uppercase();
-    Some(Participant {
-        scheme: scheme.into(),
-        value: compact,
-    })
+    if compact.is_empty() {
+        return None;
+    }
+    if vat_country(&compact).is_some() {
+        return Some(compact);
+    }
+    let country = country.trim().to_uppercase();
+    if country.len() != 2 || !country.chars().all(|c| c.is_ascii_uppercase()) {
+        return None;
+    }
+    let prefix = if country == "GR" {
+        "EL".to_string()
+    } else {
+        country
+    };
+    Some(format!("{prefix}{compact}"))
 }
 
 /// Every identifier a party may be registered under, the preferred one
@@ -146,22 +173,10 @@ pub fn participant_for(country: &str, vat_number: Option<&str>) -> Option<Partic
 pub fn candidates(country: &str, vat_number: Option<&str>) -> Vec<Participant> {
     let mut found: Vec<Participant> = participant_for(country, vat_number).into_iter().collect();
     let vat_number = vat_number.map(str::trim).filter(|v| !v.is_empty());
-    if let Some(vat_number) = vat_number {
-        let vat_country = vat_country(vat_number).unwrap_or_else(|| country.to_string());
-        if let Some(scheme) = vat_scheme(&vat_country) {
-            let compact: String = vat_number
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric())
-                .collect::<String>()
-                .to_uppercase();
-            let by_vat = Participant {
-                scheme: scheme.into(),
-                value: compact,
-            };
-            if !found.contains(&by_vat) {
-                found.push(by_vat);
-            }
-        }
+    if let Some(by_vat) = vat_number.and_then(|v| by_vat_scheme(country, v))
+        && !found.contains(&by_vat)
+    {
+        found.push(by_vat);
     }
     found
 }
@@ -270,5 +285,32 @@ mod tests {
             sender_vat_numbers(Some("be0123456749"), sender.as_ref()),
             vec!["BE0123456749".to_string()]
         );
+    }
+
+    #[test]
+    fn test_vat_without_country_prefix() {
+        assert_eq!(
+            normalize_vat("0123.456.749", "BE").as_deref(),
+            Some("BE0123456749")
+        );
+        assert_eq!(
+            normalize_vat("be 0123456749", "NL").as_deref(),
+            Some("BE0123456749")
+        );
+        assert_eq!(
+            normalize_vat("094259216", "GR").as_deref(),
+            Some("EL094259216")
+        );
+        assert_eq!(normalize_vat("0123456749", ""), None);
+        let found: Vec<String> = candidates("BE", Some("0123.456.749"))
+            .iter()
+            .map(|p| p.to_string())
+            .collect();
+        assert_eq!(found, vec!["0208:0123456749", "9925:BE0123456749"]);
+        let found: Vec<String> = candidates("NL", Some("123456789B01"))
+            .iter()
+            .map(|p| p.to_string())
+            .collect();
+        assert_eq!(found, vec!["9944:NL123456789B01"]);
     }
 }

@@ -149,6 +149,16 @@ fn reverse_charge(category: &str, code: &str) -> UblDocument {
     doc
 }
 
+/// Everything outside the scope of VAT (O): no VAT identifiers.
+fn outside_scope() -> UblDocument {
+    let mut doc = reverse_charge("O", "VATEX-EU-O");
+    doc.lines[0].rate = None;
+    doc.vat[0].rate = None;
+    doc.seller.vat_number = None;
+    doc.buyer.vat_number = None;
+    doc
+}
+
 /// Text of the first element with this local name.
 fn first(xml: &str, name: &str) -> Option<String> {
     let doc = Document::parse(xml).unwrap();
@@ -721,10 +731,91 @@ fn write_fixtures() {
         ("intra-eu-ae", reverse_charge("AE", "VATEX-EU-AE")),
         ("intra-eu-k", reverse_charge("K", "VATEX-EU-IC")),
         ("export-g", export),
-        ("credit-note", credit),
+        ("credit-note", credit.clone()),
+        ("credit-note-no-iban", {
+            let mut c = credit;
+            c.iban = None;
+            c.bic = None;
+            c
+        }),
+        ("outside-scope-o", outside_scope()),
     ];
     for (name, doc) in fixtures {
         assert!(check(&doc).is_empty(), "{name}: {:?}", check(&doc));
         std::fs::write(dir.join(format!("{name}.xml")), write(&doc)).unwrap();
     }
+}
+
+#[test]
+fn test_outside_scope_has_no_vat_identifiers() {
+    let mut doc = outside_scope();
+    assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+    doc.seller.vat_number = Some("BE0123456749".into());
+    doc.buyer.vat_number = Some("DE123456789".into());
+    let xml = write(&doc);
+    assert_eq!(count(&xml, "PartyTaxScheme"), 0);
+}
+
+#[test]
+fn test_payment_means_only_with_an_iban() {
+    let mut doc = domestic();
+    doc.iban = None;
+    assert_eq!(check(&doc)["seller_iban"], checks::SELLER_IBAN_MISSING);
+    let mut credit = domestic();
+    credit.kind = UblKind::CreditNote;
+    credit.preceding_invoice = Some(("2027/00012".into(), None));
+    credit.iban = None;
+    assert!(check(&credit).is_empty(), "{:?}", check(&credit));
+    let xml = write(&credit);
+    assert_eq!(count(&xml, "PaymentMeans"), 0);
+    assert_eq!(first(&xml, "Note").as_deref(), Some("Thank you"));
+    assert_eq!(count(&xml, "PaymentTerms"), 1);
+    // With an IBAN: the due date inside the payment means.
+    credit.iban = Some("BE68539007547034".into());
+    let xml = write(&credit);
+    assert_eq!(first(&xml, "PaymentDueDate").as_deref(), Some("2027-03-31"));
+    assert_eq!(count(&xml, "PaymentTerms"), 0);
+    assert_eq!(
+        read(&xml).unwrap().due_date,
+        Some("2027-03-31".parse().unwrap())
+    );
+}
+
+#[test]
+fn test_vat_number_gets_its_country_prefix() {
+    let s21 = tax("S", Some("21"), None);
+    let mut full = test_invoice("invoice", "final");
+    full.lines = vec![sales_line(1, &s21, "1", "100", "100.00")];
+    full.vat_breakdown = vec![breakdown(&s21, "100.00", "21.00")];
+    full.seller_copy = Some(seller_copy(true));
+    let mut buyer = customer_copy();
+    buyer["vat_number"] = json!("0876.543.270");
+    full.customer_copy = Some(buyer.clone());
+    let doc = build_document(
+        &full,
+        Extras {
+            taxes: std::slice::from_ref(&s21),
+            credited_date: None,
+            seller_parts: None,
+            buyer_parts: None,
+            recipient: None,
+            pdf: None,
+        },
+    );
+    assert_eq!(doc.buyer.vat_number.as_deref(), Some("BE0876543270"));
+    // Without a country nothing can be added: refused.
+    buyer["address_parts"] = json!(null);
+    full.customer_copy = Some(buyer);
+    let doc = build_document(
+        &full,
+        Extras {
+            taxes: std::slice::from_ref(&s21),
+            credited_date: None,
+            seller_parts: None,
+            buyer_parts: None,
+            recipient: None,
+            pdf: None,
+        },
+    );
+    assert_eq!(check(&doc)["buyer_vat_number"], checks::VAT_NO_COUNTRY);
 }

@@ -23,7 +23,7 @@
 
 use crate::tenant::invoices::model::InvoiceFull;
 use crate::tenant::peppol::identifiers::{
-    Participant, legal_registration, participant_for, vat_country,
+    Participant, legal_registration, normalize_vat, participant_for, vat_country,
 };
 use crate::tenant::peppol::ubl_read::ReadDocument;
 use crate::tenant::peppol::ubl_write::{UblDocument, UblKind, UblLine, UblParty, UblVat};
@@ -76,16 +76,21 @@ pub fn party_from_copy(
         .filter(|p| p.is_object())
         .or(fallback.filter(|p| p.is_object()));
     let part = |key: &str| parts.and_then(|p| text(p, key));
-    let vat_number = text(copy, "vat_number").map(|v| {
-        v.chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .collect::<String>()
-            .to_uppercase()
-    });
+    let raw_vat = text(copy, "vat_number");
     let country = part("country_code")
-        .or_else(|| vat_number.as_deref().and_then(vat_country))
+        .or_else(|| raw_vat.as_deref().and_then(vat_country))
         .unwrap_or_default()
         .to_uppercase();
+    // With the country code in front; left as typed (and refused by the
+    // checks) when the country is not known.
+    let vat_number = raw_vat.map(|v| {
+        normalize_vat(&v, &country).unwrap_or_else(|| {
+            v.chars()
+                .filter(|c| c.is_ascii_alphanumeric())
+                .collect::<String>()
+                .to_uppercase()
+        })
+    });
     UblParty {
         name: text(copy, "name").unwrap_or_default(),
         endpoint: endpoint.map(|p| (p.scheme.clone(), p.value.clone())),

@@ -21,7 +21,7 @@
 //! Peppol BIS rules. The provider validates again; these checks give the
 //! user a clear message in their language before anything leaves.
 
-use crate::tenant::peppol::ubl_write::{UblDocument, UblKind};
+use crate::tenant::peppol::ubl_write::{UblDocument, UblKind, only_o};
 use bigdecimal::{BigDecimal, RoundingMode, Zero};
 use serde_json::{Map, Value};
 
@@ -48,6 +48,9 @@ pub const NOT_ONLY_O: &str =
 pub const TOTALS_MISMATCH: &str = "A dokumentum végösszegei nem egyeznek a tételekkel (Peppol)";
 pub const CREDITED_INVOICE_MISSING: &str =
     "A jóváírásnak hivatkoznia kell a jóváírt számlára (Peppol)";
+pub const SELLER_IBAN_MISSING: &str =
+    "Hiányzik a saját IBAN-szám (Beállítások / Számlázás) (Peppol)";
+pub const VAT_NO_COUNTRY: &str = "Az adószám országa nem állapítható meg: írja elé az ország kódját (pl. BE) vagy adja meg a címben az országot (Peppol)";
 pub const CURRENCY_NOT_EUR: &str = "Peppolon egyelőre csak euróban lehet számlázni";
 
 const EXEMPT: [&str; 5] = ["E", "AE", "K", "G", "O"];
@@ -75,9 +78,30 @@ pub fn check(doc: &UblDocument) -> Map<String, Value> {
     if s.country.len() != 2 || blank(&s.city) || blank(&s.postal_code) || blank(&s.street) {
         put(e, "seller_address", SELLER_ADDRESS_MISSING);
     }
-    // BR-CO-26 and the BR-x-02 rules: the seller's VAT number.
-    if blank(&s.vat_number) {
+    // BR-CO-26 and the BR-x-02 rules: the seller's VAT number (none when
+    // everything is outside the scope of VAT, BR-O-02).
+    if blank(&s.vat_number) && !only_o(doc) {
         put(e, "seller_vat_number", SELLER_VAT_MISSING);
+    }
+    // A VAT identifier starts with the country code (BR-CO-09).
+    let prefixed = |v: &Option<String>| {
+        v.as_deref().is_none_or(|v| {
+            let v = v.trim();
+            v.is_empty()
+                || (v.len() > 2
+                    && v.is_char_boundary(2)
+                    && v[..2].chars().all(|c| c.is_ascii_uppercase()))
+        })
+    };
+    if !prefixed(&s.vat_number) {
+        put(e, "seller_vat_number", VAT_NO_COUNTRY);
+    }
+    if !prefixed(&doc.buyer.vat_number) {
+        put(e, "buyer_vat_number", VAT_NO_COUNTRY);
+    }
+    // An invoice is paid by credit transfer to the seller's account.
+    if doc.kind == UblKind::Invoice && blank(&doc.iban) {
+        put(e, "seller_iban", SELLER_IBAN_MISSING);
     }
     // PEPPOL-EN16931-R020 / R010: electronic addresses.
     if s.endpoint.is_none() {

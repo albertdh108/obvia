@@ -3071,4 +3071,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Deze leverancier heeft al een document met dit nummer: {0}",
         fr: "Ce fournisseur a déjà un document avec ce numéro : {0}",
     },
+    Entry {
+        hu: "Hiányzik a saját IBAN-szám (Beállítások / Számlázás) (Peppol)",
+        en: "Your IBAN is missing (Settings / Invoicing) (Peppol)",
+        nl: "Uw IBAN ontbreekt (Instellingen / Facturatie) (Peppol)",
+        fr: "Votre IBAN manque (Paramètres / Facturation) (Peppol)",
+    },
+    Entry {
+        hu: "Az adószám országa nem állapítható meg: írja elé az ország kódját (pl. BE) vagy adja meg a címben az országot (Peppol)",
+        en: "The country of the VAT number is unknown: put the country code in front (e.g. BE) or fill in the country in the address (Peppol)",
+        nl: "Het land van het btw-nummer is onbekend: zet de landcode ervoor (bv. BE) of vul het land in het adres in (Peppol)",
+        fr: "Le pays du numéro de TVA est inconnu : ajoutez le code pays devant (p. ex. BE) ou indiquez le pays dans l’adresse (Peppol)",
+    },
 ];

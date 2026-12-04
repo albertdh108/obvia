@@ -171,7 +171,9 @@ impl Xml {
     }
 }
 
-fn party(x: &mut Xml, p: &UblParty) {
+/// `with_vat`: false when every line is outside the scope of VAT (O): then
+/// neither party carries a VAT identifier (BR-O-02..04).
+fn party(x: &mut Xml, p: &UblParty, with_vat: bool) {
     x.open("cac:Party");
     if let Some((scheme, value)) = &p.endpoint {
         x.leaf_with("cbc:EndpointID", &[("schemeID", scheme)], value);
@@ -196,7 +198,7 @@ fn party(x: &mut Xml, p: &UblParty) {
     x.leaf("cbc:IdentificationCode", &p.country);
     x.close("cac:Country");
     x.close("cac:PostalAddress");
-    if let Some(vat) = &p.vat_number {
+    if let Some(vat) = p.vat_number.as_ref().filter(|_| with_vat) {
         x.open("cac:PartyTaxScheme");
         x.leaf("cbc:CompanyID", vat);
         x.open("cac:TaxScheme");
@@ -230,6 +232,11 @@ fn tax_category(x: &mut Xml, tag: &str, category: &str, rate: Option<&BigDecimal
         let rate = rate.cloned().unwrap_or_else(BigDecimal::zero);
         x.leaf("cbc:Percent", &number(&rate));
     }
+}
+
+/// Every VAT subtotal is outside the scope of VAT (category O).
+pub fn only_o(doc: &UblDocument) -> bool {
+    !doc.vat.is_empty() && doc.vat.iter().all(|v| v.category == "O")
 }
 
 /// `qty × price`, rounded to cents: the gross line amount.
@@ -302,10 +309,10 @@ pub fn write(doc: &UblDocument) -> String {
         x.close("cac:AdditionalDocumentReference");
     }
     x.open("cac:AccountingSupplierParty");
-    party(&mut x, &doc.seller);
+    party(&mut x, &doc.seller, !only_o(doc));
     x.close("cac:AccountingSupplierParty");
     x.open("cac:AccountingCustomerParty");
-    party(&mut x, &doc.buyer);
+    party(&mut x, &doc.buyer, !only_o(doc));
     x.close("cac:AccountingCustomerParty");
     // Intra-Community supply: delivery date and country (BR-IC-11/12).
     if doc.vat.iter().any(|v| v.category == "K") {
@@ -320,23 +327,36 @@ pub fn write(doc: &UblDocument) -> String {
         x.close("cac:DeliveryLocation");
         x.close("cac:Delivery");
     }
-    if doc.iban.is_some() || doc.payment_reference.is_some() {
+    // Credit transfer to the seller's account; without an IBAN there are no
+    // payment means (a credit note may have none).
+    if let Some(iban) = &doc.iban {
         x.open("cac:PaymentMeans");
         x.leaf("cbc:PaymentMeansCode", "30");
+        // A credit note has no DueDate of its own (BT-9, BR-CO-25).
+        if doc.kind == UblKind::CreditNote
+            && let Some(due) = doc.due_date
+        {
+            x.leaf("cbc:PaymentDueDate", &due.to_string());
+        }
         if let Some(reference) = &doc.payment_reference {
             x.leaf("cbc:PaymentID", reference);
         }
-        if let Some(iban) = &doc.iban {
-            x.open("cac:PayeeFinancialAccount");
-            x.leaf("cbc:ID", iban);
-            if let Some(bic) = doc.bic.as_deref().filter(|b| !b.is_empty()) {
-                x.open("cac:FinancialInstitutionBranch");
-                x.leaf("cbc:ID", bic);
-                x.close("cac:FinancialInstitutionBranch");
-            }
-            x.close("cac:PayeeFinancialAccount");
+        x.open("cac:PayeeFinancialAccount");
+        x.leaf("cbc:ID", iban);
+        if let Some(bic) = doc.bic.as_deref().filter(|b| !b.is_empty()) {
+            x.open("cac:FinancialInstitutionBranch");
+            x.leaf("cbc:ID", bic);
+            x.close("cac:FinancialInstitutionBranch");
         }
+        x.close("cac:PayeeFinancialAccount");
         x.close("cac:PaymentMeans");
+    } else if doc.kind == UblKind::CreditNote
+        && let Some(due) = doc.due_date
+    {
+        // BR-CO-25 without payment means: the terms as a note (BT-20).
+        x.open("cac:PaymentTerms");
+        x.leaf("cbc:Note", &format!("Due date: {due}"));
+        x.close("cac:PaymentTerms");
     }
     x.open("cac:TaxTotal");
     x.amount("cbc:TaxAmount", cur, &doc.total_vat);
