@@ -85,6 +85,7 @@ pub mod init;
 pub mod macros;
 pub mod model;
 pub mod pdf;
+pub mod peppol;
 pub mod query_parser;
 pub mod service;
 pub mod types;

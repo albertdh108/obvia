@@ -49,3 +49,12 @@ default_from = "default_from"
 default_from_name = "default_from_name"
 default_notification_email = "default_notification_email"
 
+
+# Optional: Peppol access point (docs/peppol.md). Without this section the
+# server uses a local stand-in that sends nothing.
+# [peppol]
+# provider = "recommand"
+# key_id = "api_key_id"
+# secret = "api_key_secret"
+# base_url = "https://app.recommand.eu"
+# playground = true

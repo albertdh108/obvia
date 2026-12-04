@@ -23,11 +23,13 @@ use serde::Deserialize;
 pub(crate) mod auth_config;
 pub(crate) mod database_config;
 pub(crate) mod mail_config;
+pub(crate) mod peppol_config;
 pub(crate) mod server_config;
 
 pub(crate) use auth_config::AuthConfig;
 pub(crate) use database_config::BasicDatabaseConfig;
 pub(crate) use mail_config::MailConfig;
+pub use peppol_config::PeppolConfig;
 pub(crate) use server_config::ServerConfig;
 
 #[derive(Debug, Clone, Deserialize, Builder)]
@@ -36,6 +38,10 @@ pub struct AppConfig {
     main_database: BasicDatabaseConfig,
     auth: AuthConfig,
     mail: MailConfig,
+    /// Optional: the Peppol access point provider.
+    #[serde(default)]
+    #[builder(default)]
+    peppol: Option<PeppolConfig>,
 }
 
 impl AppConfig {
@@ -58,6 +64,9 @@ impl AppConfig {
     }
     pub fn mail(&self) -> &MailConfig {
         &self.mail
+    }
+    pub fn peppol(&self) -> Option<&PeppolConfig> {
+        self.peppol.as_ref()
     }
 }
 
