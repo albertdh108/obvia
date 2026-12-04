@@ -19,13 +19,50 @@
 
 //! Local stand-in for an access point, used when no provider is configured
 //! and in tests. It sends nothing: every well-formed participant counts as
-//! registered, every document as delivered, and the inbox stays empty.
+//! registered, every document as delivered. The inbox is empty, unless the
+//! environment variable `PEPPOL_LOCAL_INBOX` names a folder: each `*.xml`
+//! file there is then a received document (for trying out reception without
+//! an access point); a document marked as read is renamed to `*.xml.read`.
 
 use super::*;
 use async_trait::async_trait;
 use uuid::Uuid;
 
 pub struct MockProvider;
+
+const LOCAL_PREFIX: &str = "local-in-";
+
+fn local_inbox() -> Option<std::path::PathBuf> {
+    std::env::var_os("PEPPOL_LOCAL_INBOX").map(std::path::PathBuf::from)
+}
+
+/// The file of a local inbox document; only plain file names are accepted.
+fn local_file(document_id: &str) -> Option<std::path::PathBuf> {
+    let name = document_id.strip_prefix(LOCAL_PREFIX)?;
+    if name.contains('/') || name.contains('\\') || name.starts_with('.') {
+        return None;
+    }
+    Some(local_inbox()?.join(name))
+}
+
+/// `scheme:value` of the first `cbc:EndpointID` (the seller's) in `xml`.
+fn sender_of(xml: &str) -> String {
+    let Some(start) = xml.find("<cbc:EndpointID") else {
+        return String::new();
+    };
+    let rest = &xml[start..];
+    let scheme = rest
+        .split_once("schemeID=\"")
+        .and_then(|(_, r)| r.split_once('"'))
+        .map(|(s, _)| s)
+        .unwrap_or_default();
+    let value = rest
+        .split_once('>')
+        .and_then(|(_, r)| r.split_once('<'))
+        .map(|(v, _)| v.trim())
+        .unwrap_or_default();
+    format!("{scheme}:{value}")
+}
 
 /// `scheme:value` with a four-digit scheme and a value.
 fn well_formed(participant: &str) -> bool {
@@ -94,14 +131,46 @@ impl PeppolProvider for MockProvider {
         })
     }
     async fn inbox(&self, _company_ref: &str) -> PeppolResult<Vec<InboxItem>> {
-        Ok(Vec::new())
+        let Some(dir) = local_inbox() else {
+            return Ok(Vec::new());
+        };
+        let entries = std::fs::read_dir(&dir)
+            .map_err(|e| PeppolError::Unavailable(format!("local inbox: {e}")))?;
+        let mut items = Vec::new();
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if !name.ends_with(".xml") {
+                continue;
+            }
+            let xml = std::fs::read_to_string(entry.path()).unwrap_or_default();
+            items.push(InboxItem {
+                id: format!("{LOCAL_PREFIX}{name}"),
+                sender_id: sender_of(&xml),
+            });
+        }
+        items.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(items)
     }
     async fn fetch_document(&self, document_id: &str) -> PeppolResult<ReceivedDocument> {
-        Err(PeppolError::Unavailable(format!(
-            "no document {document_id} in the local stand-in"
-        )))
+        let path = local_file(document_id).ok_or_else(|| {
+            PeppolError::Unavailable(format!("no document {document_id} in the local stand-in"))
+        })?;
+        let xml = std::fs::read_to_string(&path)
+            .map_err(|e| PeppolError::Unavailable(format!("local inbox: {e}")))?;
+        Ok(ReceivedDocument {
+            id: document_id.to_string(),
+            sender_id: sender_of(&xml),
+            xml,
+            findings: Vec::new(),
+        })
     }
-    async fn mark_read(&self, _document_id: &str) -> PeppolResult<()> {
+    async fn mark_read(&self, document_id: &str) -> PeppolResult<()> {
+        if let Some(path) = local_file(document_id) {
+            let mut read = path.clone().into_os_string();
+            read.push(".read");
+            std::fs::rename(&path, read)
+                .map_err(|e| PeppolError::Unavailable(format!("local inbox: {e}")))?;
+        }
         Ok(())
     }
 }
@@ -109,6 +178,21 @@ impl PeppolProvider for MockProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_sender_of_reads_the_first_endpoint() {
+        let xml = r#"<Invoice><cac:AccountingSupplierParty><cac:Party>
+            <cbc:EndpointID schemeID="0208">0876543270</cbc:EndpointID></cac:Party>
+            </cac:AccountingSupplierParty><cbc:EndpointID schemeID="0208">1</cbc:EndpointID></Invoice>"#;
+        assert_eq!(sender_of(xml), "0208:0876543270");
+        assert_eq!(sender_of("<Invoice/>"), "");
+    }
+
+    #[test]
+    fn test_local_file_refuses_paths() {
+        assert!(local_file("local-in-../x.xml").is_none());
+        assert!(local_file("other-x.xml").is_none());
+    }
 
     #[tokio::test]
     async fn test_mock_checks_the_form_only() {
