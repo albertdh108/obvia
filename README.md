@@ -15,9 +15,9 @@ Albert D'Haen towards a complete European ERP:
 - quotes, sales invoices and credit notes with PDF and structured reference
 - suppliers and purchase invoices
 - bank statements (CODA) and reconciliation, payment status
-- Peppol e-invoicing (in progress)
+- Peppol e-invoicing (send and receive)
 
-Designs and decisions are in [`docs/`](docs); the plan towards a European ERP is in
+Current state: [`docs/status.md`](docs/status.md). Designs and decisions are in [`docs/`](docs); the plan towards a European ERP is in
 [`docs/european-standard.md`](docs/european-standard.md). Upstream changes are merged
 regularly.
 

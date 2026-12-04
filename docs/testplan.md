@@ -1,0 +1,71 @@
+# Testplan voor de eigenaar
+
+Afgesproken op 4 december 2026: de eigenaar test pas als alle code af is.
+Tot dan test de bouwer elke sectie zelf (automatische testen, nalezing,
+browsertest). Dit plan volgt de secties; vink af wat werkt en noteer wat
+niet klopt (scherm, stap, wat u zag).
+
+Gebruik een proefbedrijf, nooit echte klantgegevens.
+
+## Voorbereiding
+
+| Stap | |
+|---|---|
+| Account Recommand met playground en API-sleutel | nodig voor sectie 7 |
+| Een CODA-bestand van elke bank die u gebruikt | nodig voor sectie 6 (proefbedrijf, geen echte gegevens inlezen in een gedeeld systeem) |
+| Een mailaccount voor het versturen | nodig voor facturen per mail |
+
+## 1. Taal
+
+- [ ] Taal wisselen onderaan het menu: alle schermen in het Nederlands, Frans, Engels.
+- [ ] Een foutmelding (bv. verplicht veld leeg) verschijnt in de gekozen taal.
+
+## 2. Belgische basis
+
+- [ ] Klant aanmaken als particuliere en als zakelijke klant; Belgisch adres (straat, huisnummer, bus).
+- [ ] Een fout btw-nummer wordt geweigerd; een KBO-nummer zonder BE krijgt BE.
+- [ ] Btw-tarieven 21 %, 12 %, 6 %, 0 % en intracommunautair aanmaken.
+
+## 3. Boekhouding
+
+- [ ] Rekeningschema (MAR) aanwezig; een rekening opzoeken op nummer.
+- [ ] Boekjaar, dagboeken VER, AAN, DIV, bankdagboek met IBAN.
+- [ ] Een diverse boeking maken, boeken; daarna kan ze niet meer gewijzigd worden.
+- [ ] Proef- en saldibalans en grootboekkaart kloppen met de boekingen.
+
+## 4. Verkoop
+
+- [ ] Offerte maken, omzetten naar factuur.
+- [ ] Factuur aan een particulier: prijzen incl. btw getoond; aan een bedrijf excl. btw.
+- [ ] Korting in procent en als bedrag.
+- [ ] Definitief maken: nummer 2027/00001, gestructureerde mededeling, boeking in VER.
+- [ ] PDF bekijken: in de taal van de klant, alle wettelijke vermeldingen.
+- [ ] Creditnota op een factuur; niet hoger dan de factuur.
+- [ ] Een datum vóór de vorige factuur wordt geweigerd.
+
+## 5. Aankoop
+
+- [ ] Leverancier met standaard kostenrekening.
+- [ ] Aankoopfactuur met PDF-bijlage, regels aan verschillende tarieven, aftrekbaar percentage.
+- [ ] EU-leverancier: btw verlegd, boeking 411 en 451.
+- [ ] Creditnota van een leverancier.
+
+## 6. Bank
+
+- [ ] CODA-bestand inlezen; begin- en eindsaldo kloppen met het uittreksel.
+- [ ] Betaling met gestructureerde mededeling wordt automatisch afgestemd.
+- [ ] Betaling aan een leverancier en bankkosten met de hand afstemmen.
+- [ ] Uittreksel boeken; facturen staan op "Betaald" met open bedrag 0.
+- [ ] Hetzelfde bestand opnieuw inlezen wordt geweigerd met een duidelijke reden.
+
+## 7. Peppol (playground van Recommand)
+
+- [ ] Instellingen: bedrijf registreren, Peppol aanzetten.
+- [ ] Zakelijke klant nakijken: staat op Peppol ja/nee.
+- [ ] Factuur definitief maken met "Verzenden via Peppol": status wordt verzonden en daarna afgeleverd.
+- [ ] Een factuur ontvangen in de playground: wordt een concept-aankoopfactuur met PDF.
+- [ ] Een factuur van een onbekende leverancier: leverancier wordt aangemaakt.
+
+## 8 en 9
+
+Wordt aangevuld als die secties af zijn (btw-aangifte, listings, jaarafsluiting).
