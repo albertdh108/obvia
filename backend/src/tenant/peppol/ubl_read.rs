@@ -58,6 +58,17 @@ pub struct ReadVat {
     pub vat: BigDecimal,
 }
 
+/// A discount (allowance) or surcharge (charge) on the whole document.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReadCharge {
+    /// True for a charge, false for an allowance.
+    pub charge: bool,
+    pub reason: Option<String>,
+    pub amount: BigDecimal,
+    pub category: String,
+    pub rate: Option<BigDecimal>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReadAttachment {
     pub file_name: String,
@@ -84,6 +95,8 @@ pub struct ReadDocument {
     pub total_vat: BigDecimal,
     pub payable: BigDecimal,
     pub attachments: Vec<ReadAttachment>,
+    /// Document-level allowances and charges (BG-20, BG-21).
+    pub charges: Vec<ReadCharge>,
 }
 
 fn child<'a, 'i>(node: Node<'a, 'i>, name: &str) -> Option<Node<'a, 'i>> {
@@ -253,6 +266,16 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
     if lines.is_empty() {
         return Err(ReadError::Missing("lines"));
     }
+    let charges = children(root, "AllowanceCharge")
+        .map(|c| ReadCharge {
+            charge: text(c, &["ChargeIndicator"]).is_some_and(|t| t.eq_ignore_ascii_case("true")),
+            reason: text(c, &["AllowanceChargeReason"])
+                .or_else(|| text(c, &["AllowanceChargeReasonCode"])),
+            amount: decimal(c, &["Amount"]).unwrap_or_default(),
+            category: text(c, &["TaxCategory", "ID"]).unwrap_or_default(),
+            rate: decimal(c, &["TaxCategory", "Percent"]),
+        })
+        .collect();
     let attachments = children(root, "AdditionalDocumentReference")
         .filter_map(|r| path(r, &["Attachment", "EmbeddedDocumentBinaryObject"]))
         .filter_map(|o| {
@@ -292,5 +315,6 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
         total_vat,
         payable,
         attachments,
+        charges,
     })
 }

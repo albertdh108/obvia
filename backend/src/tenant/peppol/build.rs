@@ -25,7 +25,7 @@ use crate::tenant::invoices::model::InvoiceFull;
 use crate::tenant::peppol::identifiers::{
     Participant, legal_registration, normalize_vat, participant_for, vat_country,
 };
-use crate::tenant::peppol::ubl_read::ReadDocument;
+use crate::tenant::peppol::ubl_read::{ReadDocument, ReadLine};
 use crate::tenant::peppol::ubl_write::{UblDocument, UblKind, UblLine, UblParty, UblVat};
 use bigdecimal::{BigDecimal, RoundingMode, Zero};
 use chrono::NaiveDate;
@@ -39,6 +39,8 @@ pub const IMPORT_LINE_NOT_POSITIVE: &str =
     "Nulla vagy negatív tétel nem vehető át automatikusan; rögzítse kézzel";
 pub const IMPORT_MIXED_REVERSE: &str =
     "Fordított adózású és más ÁFA-jú tételek egy számlán: rögzítse kézzel";
+pub const IMPORT_DOCUMENT_ALLOWANCE: &str =
+    "A dokumentum egészére adott kedvezmény nem vehető át automatikusan; rögzítse kézzel";
 pub const IMPORT_TOO_LARGE: &str = "Túl nagy mennyiség vagy összeg egy tételen; rögzítse kézzel";
 pub const IMPORT_NO_TAX: &str = "Nincs ilyen aktív adókulcs: {0}";
 
@@ -320,16 +322,32 @@ pub fn import_lines(
     if doc.lines.is_empty() {
         return Err(IMPORT_NO_LINES.into());
     }
+    // A discount on the whole document would need a negative line, which a
+    // purchase invoice does not have: entered by hand. A surcharge becomes
+    // a line of its own.
+    if doc.charges.iter().any(|c| !c.charge) {
+        return Err(IMPORT_DOCUMENT_ALLOWANCE.into());
+    }
+    let charge_lines: Vec<ReadLine> = doc
+        .charges
+        .iter()
+        .map(|c| ReadLine {
+            description: c.reason.clone().unwrap_or_else(|| "Charge".into()),
+            quantity: BigDecimal::from(1),
+            unit_price: c.amount.clone(),
+            net: c.amount.clone(),
+            category: c.category.clone(),
+            rate: c.rate.clone(),
+        })
+        .collect();
+    let all: Vec<&ReadLine> = doc.lines.iter().chain(charge_lines.iter()).collect();
     // Reverse charge is a flag of the whole purchase invoice: a document
     // that mixes it with other VAT is entered by hand.
     let reverse = |c: &str| c == "AE" || c == "K";
-    if doc.lines.iter().any(|l| reverse(&l.category))
-        && doc.lines.iter().any(|l| !reverse(&l.category))
-    {
+    if all.iter().any(|l| reverse(&l.category)) && all.iter().any(|l| !reverse(&l.category)) {
         return Err(IMPORT_MIXED_REVERSE.into());
     }
-    doc.lines
-        .iter()
+    all.into_iter()
         .map(|l| {
             // Rounded to what the database keeps, then checked.
             let quantity = l.quantity.with_scale_round(3, RoundingMode::HalfUp);

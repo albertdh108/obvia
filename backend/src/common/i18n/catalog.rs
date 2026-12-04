@@ -3107,4 +3107,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Het document kwam zonder XML; voer het manueel in",
         fr: "Le document est arrivé sans XML ; saisissez-le à la main",
     },
+    Entry {
+        hu: "A dokumentum egészére adott kedvezmény nem vehető át automatikusan; rögzítse kézzel",
+        en: "A discount on the whole document cannot be taken over automatically; enter it by hand",
+        nl: "Een korting op het hele document kan niet automatisch overgenomen worden; voer het manueel in",
+        fr: "Une remise sur l’ensemble du document ne peut pas être reprise automatiquement ; saisissez-le à la main",
+    },
 ];

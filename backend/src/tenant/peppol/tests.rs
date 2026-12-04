@@ -842,3 +842,34 @@ fn test_mixed_reverse_charge_and_tiny_quantities_wait_in_the_inbox() {
         super::build::IMPORT_LINE_NOT_POSITIVE
     );
 }
+
+fn with_document_charge(charge: bool) -> String {
+    let element = format!(
+        "<a:AllowanceCharge><b:ChargeIndicator>{charge}</b:ChargeIndicator>\
+         <b:AllowanceChargeReason>Transport</b:AllowanceChargeReason>\
+         <b:Amount currencyID=\"EUR\">15.00</b:Amount>\
+         <a:TaxCategory><b:ID>S</b:ID><b:Percent>21</b:Percent>\
+         <a:TaxScheme><b:ID>VAT</b:ID></a:TaxScheme></a:TaxCategory></a:AllowanceCharge>\n  <a:TaxTotal>"
+    );
+    FOREIGN.replacen("<a:TaxTotal>", &element, 1)
+}
+
+#[test]
+fn test_document_charge_becomes_a_line_and_a_discount_waits() {
+    let s21 = tax("S", Some("21"), None);
+    let taxes = vec![s21.clone()];
+    let doc = read(&with_document_charge(true)).unwrap();
+    assert_eq!(doc.charges.len(), 1);
+    let lines = import_lines(&doc, &taxes, "BE").unwrap();
+    assert_eq!(lines.len(), doc.lines.len() + 1);
+    let last = lines.last().unwrap();
+    assert_eq!(
+        (last.description.as_str(), last.net.clone(), last.tax_id),
+        ("Transport", d("15.00"), s21.id)
+    );
+    let doc = read(&with_document_charge(false)).unwrap();
+    assert_eq!(
+        import_lines(&doc, &taxes, "BE").unwrap_err(),
+        super::build::IMPORT_DOCUMENT_ALLOWANCE
+    );
+}
