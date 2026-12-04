@@ -365,8 +365,9 @@ async fn suggestions_for(
     }
     if let Some(iban) = &line.counterparty_iban {
         let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
-            "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
-                 due_date, amount, open_amount, structured_reference, supplier_number
+            "SELECT d.target, d.id, d.kind, d.display_number, d.customer_id, d.customer_name,
+                 d.supplier_name, d.invoice_date, d.due_date, d.amount, d.open_amount,
+                 d.structured_reference, d.supplier_number
              FROM ({OPEN_DOCUMENTS}) d
              JOIN customers c ON c.id = d.customer_id
              WHERE d.target = 'purchase_invoice' AND d.incoming = $1 AND d.open_amount = $2
