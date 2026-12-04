@@ -237,11 +237,44 @@ pub async fn customer_facts(
     .await?)
 }
 
-async fn address_text(conn: &mut PgConnection, id: Option<Uuid>) -> RepositoryResult<String> {
-    let Some(id) = id else {
-        return Ok(String::new());
+/// The street, postal code, city and country of an address, kept next to
+/// the printed text so a Peppol invoice can be written later (UBL needs the
+/// parts).
+pub fn address_parts(address: &Address) -> Value {
+    let street = [
+        address.name_of_public_space.as_deref(),
+        address.type_of_public_space.as_deref(),
+        address.house_number.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::trim)
+    .filter(|s| !s.is_empty())
+    .collect::<Vec<_>>()
+    .join(" ");
+    let additional = match (&address.door, &address.mailbox) {
+        (Some(door), _) if !door.trim().is_empty() => format!("bus {}", door.trim()),
+        (_, Some(mailbox)) if !mailbox.trim().is_empty() => mailbox.trim().to_string(),
+        _ => String::new(),
     };
-    let address = sqlx::query_as::<_, Address>(
+    json!({
+        "street": street,
+        "additional": additional,
+        "postal_code": address.postal_code,
+        "city": address.settlement,
+        "country_code": address.country_code,
+    })
+}
+
+/// An address by id (None when there is none).
+pub async fn address_by_id(
+    conn: &mut PgConnection,
+    id: Option<Uuid>,
+) -> RepositoryResult<Option<Address>> {
+    let Some(id) = id else {
+        return Ok(None);
+    };
+    Ok(sqlx::query_as::<_, Address>(
         "SELECT id, coalesce(type, '') as type, country_code, postal_code, settlement, mailbox,
              topographic_number, name_of_public_space, type_of_public_space, house_number,
              building, stairway, floor, door, created_by_id, created_at, updated_at, deleted_at
@@ -249,8 +282,18 @@ async fn address_text(conn: &mut PgConnection, id: Option<Uuid>) -> RepositoryRe
     )
     .bind(id)
     .fetch_optional(&mut *conn)
-    .await?;
-    Ok(address.map(|a| a.to_string()).unwrap_or_default())
+    .await?)
+}
+
+/// The printed address and its parts.
+async fn address_text(
+    conn: &mut PgConnection,
+    id: Option<Uuid>,
+) -> RepositoryResult<(String, Value)> {
+    Ok(match address_by_id(conn, id).await? {
+        Some(a) => (a.to_string(), address_parts(&a)),
+        None => (String::new(), Value::Null),
+    })
 }
 
 /// The seller (the company's own profile and bank details), as printed.
@@ -273,7 +316,8 @@ pub async fn seller_copy(
     )
     .fetch_optional(&mut *conn)
     .await?;
-    let address = address_text(conn, owner.as_ref().and_then(|o| o.billing_address)).await?;
+    let (address, parts) =
+        address_text(conn, owner.as_ref().and_then(|o| o.billing_address)).await?;
     Ok(json!({
         "name": owner.as_ref().map(|o| o.name.clone()).unwrap_or_default(),
         "vat_number": owner.as_ref().and_then(|o| o.vat_number.clone()),
@@ -281,6 +325,7 @@ pub async fn seller_copy(
         "phone_number": owner.as_ref().and_then(|o| o.phone_number.clone()),
         "website": owner.as_ref().and_then(|o| o.website.clone()),
         "address": address,
+        "address_parts": parts,
         "iban": settings.iban,
         "bic": settings.bic,
     }))
@@ -292,7 +337,7 @@ pub async fn customer_copy(
     customer: &CustomerFacts,
     language: &str,
 ) -> RepositoryResult<Value> {
-    let address = address_text(conn, customer.billing_address).await?;
+    let (address, parts) = address_text(conn, customer.billing_address).await?;
     Ok(json!({
         "id": customer.id,
         "name": customer.name,
@@ -302,6 +347,7 @@ pub async fn customer_copy(
         "email": customer.email,
         "language": language,
         "address": address,
+        "address_parts": parts,
     }))
 }
 

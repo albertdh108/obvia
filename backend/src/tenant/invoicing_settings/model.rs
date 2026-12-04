@@ -48,6 +48,11 @@ pub struct InvoicingSettings {
     pub suspense_account: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
+    /// Invoices go out over Peppol and received documents come in.
+    pub peppol_enabled: bool,
+    /// Expense account for a received invoice whose supplier has none.
+    pub default_expense_account_id: Option<Uuid>,
+    pub default_expense_account: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -98,6 +103,9 @@ pub mod tests {
             suspense_account: None,
             iban: None,
             bic: None,
+            peppol_enabled: false,
+            default_expense_account_id: None,
+            default_expense_account: None,
             updated_at: *TEST_TIME,
         }
     }
