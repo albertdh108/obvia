@@ -41,6 +41,8 @@ pub const PROCESS_BILLING: &str = "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0";
 /// is one, and the text.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PeppolFinding {
+    /// Rule or error code, e.g. `BR-CO-15` (`rule` in JSON).
+    #[serde(rename = "rule")]
     pub code: Option<String>,
     pub message: String,
 }
