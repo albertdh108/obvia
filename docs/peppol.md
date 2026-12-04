@@ -181,9 +181,13 @@ Differences from the design above, and details it left open:
 - **Unreachable provider**: the attempt stays `queued` and the background
   task hands it over again with the same idempotency key (the attempt id).
 - **Received documents**: imported under the user who fetched them; by the
-  background task under the oldest user. Reverse charge AE/K lines are
-  matched to a tax rate of that category and percentage (normally 0 %);
-  the user changes it on the draft for the self-assessed rate. Received
+  background task under the oldest user of the company (purchase invoices
+  need a creator; owner, 4 Dec 2026). Reverse charge lines (AE, K) get the
+  company's standard rate (the default S tax, else the highest S rate of
+  the own country), whatever percentage the UBL carries, and the draft gets
+  `reverse_charge`: the VAT is self-assessed at that rate (debit 411,
+  credit 451, `docs/purchases.md`). Other lines are matched by category
+  and percentage. Received
   credit notes need the credited purchase invoice (final, same supplier,
   BT-25 as its number); otherwise they wait in the inbox. Zero or negative
   lines are not taken over automatically. The PDF (if any) and the UBL are

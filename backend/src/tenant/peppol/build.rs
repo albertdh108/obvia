@@ -274,6 +274,24 @@ pub fn match_tax(
     found.first().map(|t| t.id)
 }
 
+/// The company's standard rate (category S) for reverse-charge lines: the
+/// VAT is self-assessed at the normal domestic rate (docs/purchases.md).
+/// The default S rate first, then one of the own country, then the highest.
+pub fn standard_tax(taxes: &[TaxFacts], own_country: &str) -> Option<Uuid> {
+    let key = |t: &TaxFacts| {
+        (
+            !t.is_default,
+            t.country_code.as_deref() != Some(own_country),
+        )
+    };
+    let mut found: Vec<&TaxFacts> = taxes
+        .iter()
+        .filter(|t| t.usable && t.category.as_deref() == Some("S"))
+        .collect();
+    found.sort_by(|a, b| key(a).cmp(&key(b)).then_with(|| b.rate.cmp(&a.rate)));
+    found.first().map(|t| t.id)
+}
+
 fn rate_label(category: &str, rate: Option<&BigDecimal>) -> String {
     match rate {
         Some(r) => format!("{category} {}%", r.normalized()),
@@ -303,10 +321,15 @@ pub fn import_lines(
             {
                 return Err(IMPORT_LINE_NOT_POSITIVE.to_string());
             }
-            let tax_id =
+            // Reverse charge (AE, K): the standard rate, whatever percentage
+            // the document carries (normally 0).
+            let tax_id = if l.category == "AE" || l.category == "K" {
+                standard_tax(taxes, own_country).ok_or_else(|| IMPORT_NO_TAX.replace("{0}", "S"))?
+            } else {
                 match_tax(taxes, &l.category, l.rate.as_ref(), own_country).ok_or_else(|| {
                     IMPORT_NO_TAX.replace("{0}", &rate_label(&l.category, l.rate.as_ref()))
-                })?;
+                })?
+            };
             Ok(ImportLine {
                 description: l.description.chars().take(500).collect(),
                 quantity: l.quantity.with_scale_round(3, RoundingMode::HalfUp),

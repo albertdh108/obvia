@@ -666,3 +666,65 @@ fn test_received_invoice_becomes_draft_lines() {
     assert_eq!(names, vec!["application/pdf", "application/xml"]);
     assert!(draft.notes.contains("Order 55"));
 }
+
+#[test]
+fn test_received_reverse_charge_uses_the_standard_rate() {
+    // An intra-Community supply received from a German supplier: K at 0 %
+    // on one line, a stray 21 % on the other; both get the standard rate.
+    let mut doc = read(&write(&reverse_charge("K", "VATEX-EU-IC"))).unwrap();
+    let mut second = doc.lines[0].clone();
+    second.rate = Some(d("21"));
+    second.category = "AE".into();
+    doc.lines.push(second);
+    let s6 = tax("S", Some("6"), None);
+    let mut s21 = tax("S", Some("21"), None);
+    s21.is_default = true;
+    let k0 = tax("K", Some("0"), Some("VATEX-EU-IC"));
+    let taxes = vec![s6.clone(), k0, s21.clone()];
+    let lines = import_lines(&doc, &taxes, "BE").unwrap();
+    assert!(lines.iter().all(|l| l.tax_id == s21.id));
+    assert!(super::build::is_reverse_charge(&doc));
+    // Without a default: the highest S rate of the own country.
+    let mut s21_plain = s21.clone();
+    s21_plain.is_default = false;
+    let taxes = vec![s6.clone(), s21_plain.clone()];
+    assert_eq!(super::build::standard_tax(&taxes, "BE"), Some(s21_plain.id));
+    // No S rate at all: waits in the inbox with the reason.
+    let reason = import_lines(&doc, &[], "BE").unwrap_err();
+    assert_eq!(reason, super::build::IMPORT_NO_TAX.replace("{0}", "S"));
+}
+
+/// Writes the UBL of each fixture to `$PEPPOL_FIXTURES_DIR` for an outside
+/// validator (EN 16931 and Peppol schematron). Run by hand:
+/// `PEPPOL_FIXTURES_DIR=/some/dir cargo test --lib write_fixtures -- --ignored`.
+#[test]
+#[ignore]
+fn write_fixtures() {
+    let dir = std::path::PathBuf::from(std::env::var("PEPPOL_FIXTURES_DIR").unwrap());
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut be_21 = domestic();
+    be_21.lines.truncate(2);
+    be_21.vat.truncate(1);
+    be_21.total_net = d("190.00");
+    be_21.total_vat = d("39.90");
+    be_21.total = d("229.90");
+    let mut export = reverse_charge("G", "VATEX-EU-G");
+    export.buyer.country = "US".into();
+    export.buyer.vat_number = None;
+    let mut credit = domestic();
+    credit.kind = UblKind::CreditNote;
+    credit.number = "2027/00013".into();
+    credit.preceding_invoice = Some(("2027/00012".into(), Some("2027-03-01".parse().unwrap())));
+    let fixtures = [
+        ("be-domestic-21", be_21),
+        ("be-mixed-rates", domestic()),
+        ("intra-eu-ae", reverse_charge("AE", "VATEX-EU-AE")),
+        ("intra-eu-k", reverse_charge("K", "VATEX-EU-IC")),
+        ("export-g", export),
+        ("credit-note", credit),
+    ];
+    for (name, doc) in fixtures {
+        assert!(check(&doc).is_empty(), "{name}: {:?}", check(&doc));
+        std::fs::write(dir.join(format!("{name}.xml")), write(&doc)).unwrap();
+    }
+}
