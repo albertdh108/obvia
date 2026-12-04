@@ -22,7 +22,9 @@
 //! the lines of a draft purchase invoice. No database access here.
 
 use crate::tenant::invoices::model::InvoiceFull;
-use crate::tenant::peppol::identifiers::{Participant, legal_registration, participant_for, vat_country};
+use crate::tenant::peppol::identifiers::{
+    Participant, legal_registration, participant_for, vat_country,
+};
 use crate::tenant::peppol::ubl_read::ReadDocument;
 use crate::tenant::peppol::ubl_write::{UblDocument, UblKind, UblLine, UblParty, UblVat};
 use bigdecimal::{BigDecimal, RoundingMode, Zero};
@@ -64,7 +66,11 @@ fn text(value: &Value, key: &str) -> Option<String> {
 /// A seller or buyer from the copy kept in a final invoice. `fallback` is
 /// the current address (`address_parts`) for copies made before the parts
 /// were kept.
-pub fn party_from_copy(copy: &Value, fallback: Option<&Value>, endpoint: Option<&Participant>) -> UblParty {
+pub fn party_from_copy(
+    copy: &Value,
+    fallback: Option<&Value>,
+    endpoint: Option<&Participant>,
+) -> UblParty {
     let parts = copy
         .get("address_parts")
         .filter(|p| p.is_object())
@@ -83,8 +89,7 @@ pub fn party_from_copy(copy: &Value, fallback: Option<&Value>, endpoint: Option<
     UblParty {
         name: text(copy, "name").unwrap_or_default(),
         endpoint: endpoint.map(|p| (p.scheme.clone(), p.value.clone())),
-        legal_id: legal_registration(&country, vat_number.as_deref())
-            .map(|p| (p.scheme, p.value)),
+        legal_id: legal_registration(&country, vat_number.as_deref()).map(|p| (p.scheme, p.value)),
         vat_number,
         street: part("street"),
         additional_street: part("additional"),
@@ -102,7 +107,7 @@ pub fn own_participant(seller: &Value, fallback: Option<&Value>) -> Option<Parti
     participant_for(&party.country, party.vat_number.as_deref())
 }
 
-fn tax<'a>(taxes: &'a [TaxFacts], id: Uuid) -> Option<&'a TaxFacts> {
+fn tax(taxes: &[TaxFacts], id: Uuid) -> Option<&TaxFacts> {
     taxes.iter().find(|t| t.id == id)
 }
 
@@ -165,7 +170,10 @@ pub fn build_document(full: &InvoiceFull, extras: Extras) -> UblDocument {
             .filter(|t| !t.is_empty())
             .or_else(|| facts.and_then(|t| t.legal_text.clone()));
         let code = facts.and_then(|t| t.exemption_reason_code.clone());
-        match vat.iter_mut().find(|v| v.category == category && v.rate == rate) {
+        match vat
+            .iter_mut()
+            .find(|v| v.category == category && v.rate == rate)
+        {
             Some(v) => {
                 v.base += &b.base;
                 v.vat += &b.vat;
@@ -289,12 +297,16 @@ pub fn import_lines(
     doc.lines
         .iter()
         .map(|l| {
-            if l.quantity <= BigDecimal::zero() || l.net < BigDecimal::zero() || l.unit_price < BigDecimal::zero() {
+            if l.quantity <= BigDecimal::zero()
+                || l.net < BigDecimal::zero()
+                || l.unit_price < BigDecimal::zero()
+            {
                 return Err(IMPORT_LINE_NOT_POSITIVE.to_string());
             }
-            let tax_id = match_tax(taxes, &l.category, l.rate.as_ref(), own_country).ok_or_else(|| {
-                IMPORT_NO_TAX.replace("{0}", &rate_label(&l.category, l.rate.as_ref()))
-            })?;
+            let tax_id =
+                match_tax(taxes, &l.category, l.rate.as_ref(), own_country).ok_or_else(|| {
+                    IMPORT_NO_TAX.replace("{0}", &rate_label(&l.category, l.rate.as_ref()))
+                })?;
             Ok(ImportLine {
                 description: l.description.chars().take(500).collect(),
                 quantity: l.quantity.with_scale_round(3, RoundingMode::HalfUp),
@@ -308,7 +320,9 @@ pub fn import_lines(
 
 /// Reverse charge when a line carries category AE or K.
 pub fn is_reverse_charge(doc: &ReadDocument) -> bool {
-    doc.lines.iter().any(|l| l.category == "AE" || l.category == "K")
+    doc.lines
+        .iter()
+        .any(|l| l.category == "AE" || l.category == "K")
 }
 
 /// The notes of the draft: the document's note and the payment reference.

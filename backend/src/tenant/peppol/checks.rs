@@ -45,8 +45,7 @@ pub const EXEMPTION_REASON_MISSING: &str =
     "Mentes, fordított vagy Közösségen belüli ÁFA-nál kötelező a mentesség oka (Peppol)";
 pub const NOT_ONLY_O: &str =
     "Az ÁFA hatályán kívüli (O) tétel nem keverhető más ÁFA-kategóriával (Peppol)";
-pub const TOTALS_MISMATCH: &str =
-    "A dokumentum végösszegei nem egyeznek a tételekkel (Peppol)";
+pub const TOTALS_MISMATCH: &str = "A dokumentum végösszegei nem egyeznek a tételekkel (Peppol)";
 pub const CREDITED_INVOICE_MISSING: &str =
     "A jóváírásnak hivatkoznia kell a jóváírt számlára (Peppol)";
 pub const CURRENCY_NOT_EUR: &str = "Peppolon egyelőre csak euróban lehet számlázni";
@@ -107,7 +106,12 @@ pub fn check(doc: &UblDocument) -> Map<String, Value> {
         }
     }
     // BR-AE-02, BR-IC-02: the buyer's VAT number.
-    if doc.vat.iter().any(|v| v.category == "AE" || v.category == "K") && blank(&b.vat_number) {
+    if doc
+        .vat
+        .iter()
+        .any(|v| v.category == "AE" || v.category == "K")
+        && blank(&b.vat_number)
+    {
         put(e, "buyer_vat_number", BUYER_VAT_REQUIRED);
     }
     // BR-E-10, BR-AE-10, BR-IC-10, BR-G-10, BR-O-10.

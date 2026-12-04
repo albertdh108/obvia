@@ -52,7 +52,11 @@ pub async fn run_once<A: AppStateInterface>(app_state: &A, with_inbox: bool) {
         };
         match engine.refresh().await {
             Ok(r) if r.updated > 0 => {
-                tracing::info!("Peppol task {}: {} status(es) updated", tenant.id, r.updated)
+                tracing::info!(
+                    "Peppol task {}: {} status(es) updated",
+                    tenant.id,
+                    r.updated
+                )
             }
             Ok(_) => {}
             Err(e) => tracing::warn!("Peppol task {}: status refresh: {e}", tenant.id),

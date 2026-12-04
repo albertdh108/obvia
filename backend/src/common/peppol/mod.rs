@@ -161,8 +161,10 @@ pub trait PeppolProvider: Send + Sync {
     async fn mark_read(&self, document_id: &str) -> PeppolResult<()>;
 }
 
-static PROVIDER: LazyLock<Mutex<Option<(Option<PeppolConfig>, Arc<dyn PeppolProvider>)>>> =
-    LazyLock::new(|| Mutex::new(None));
+/// The provider built last, with the configuration it was built from.
+type Cached = Option<(Option<PeppolConfig>, Arc<dyn PeppolProvider>)>;
+
+static PROVIDER: LazyLock<Mutex<Cached>> = LazyLock::new(|| Mutex::new(None));
 
 /// The provider of the installation, built once from the configuration.
 pub fn provider(config: &AppConfig) -> Arc<dyn PeppolProvider> {

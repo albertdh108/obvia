@@ -22,9 +22,7 @@ use crate::common::extractors::{ClientContext, ValidJson};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
-use crate::tenant::peppol::dto::{
-    PeppolIdInput, SendPeppolInput, VerifyCustomerInput, parse_id,
-};
+use crate::tenant::peppol::dto::{PeppolIdInput, SendPeppolInput, VerifyCustomerInput, parse_id};
 use crate::tenant::peppol::service::PeppolService;
 use crate::tenant::sales::handler::respond;
 use axum::extract::{Query, State};
@@ -57,6 +55,7 @@ pub async fn status<A: AppStateInterface>(
     post, path = "/api/peppol/register_company", tag = "Peppol",
     summary = "Register the company with the Peppol provider",
     description = "Registers the own company (name, address, VAT number from Settings / Own data) and returns the status with the verification link the owner opens to prove the company's identity. Once registered, only renews the link.",
+    request_body = crate::common::dto::EmptyType,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Status", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::peppol::model::PeppolStatus>),
@@ -64,7 +63,10 @@ pub async fn status<A: AppStateInterface>(
         (status = 422, description = "Own data incomplete, refused by the provider, or provider unavailable")
     )
 )]
-#[instrument(name = "obvia::tenant::peppol::handler::register_company", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::peppol::handler::register_company",
+    skip(app_state)
+)]
 pub async fn register_company<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -86,7 +88,10 @@ pub async fn register_company<A: AppStateInterface>(
         (status = 422, description = "Unknown customer or provider unavailable")
     )
 )]
-#[instrument(name = "obvia::tenant::peppol::handler::verify_customer", skip(app_state))]
+#[instrument(
+    name = "obvia::tenant::peppol::handler::verify_customer",
+    skip(app_state)
+)]
 pub async fn verify_customer<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -136,6 +141,7 @@ pub async fn send<A: AppStateInterface>(
 #[utoipa::path(
     post, path = "/api/peppol/refresh", tag = "Peppol",
     summary = "Update the status of sent documents now",
+    request_body = crate::common::dto::EmptyType,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Updated", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::peppol::engine::RefreshResult>),
@@ -156,6 +162,7 @@ pub async fn refresh<A: AppStateInterface>(
 #[utoipa::path(
     post, path = "/api/peppol/fetch", tag = "Peppol",
     summary = "Read the Peppol inbox now",
+    request_body = crate::common::dto::EmptyType,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Fetched", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::peppol::engine::FetchResult>),

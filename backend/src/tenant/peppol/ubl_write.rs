@@ -388,7 +388,10 @@ pub fn write(doc: &UblDocument) -> String {
         if !discount.is_zero() {
             let allowance = discount > BigDecimal::zero();
             x.open("cac:AllowanceCharge");
-            x.leaf("cbc:ChargeIndicator", if allowance { "false" } else { "true" });
+            x.leaf(
+                "cbc:ChargeIndicator",
+                if allowance { "false" } else { "true" },
+            );
             if allowance {
                 x.leaf("cbc:AllowanceChargeReasonCode", "95");
             } else {

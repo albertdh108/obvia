@@ -180,7 +180,10 @@ fn validation_findings(document: &Value) -> Vec<PeppolFinding> {
         .flatten()
         .filter(|e| e.get("errorLevel").and_then(Value::as_str) != Some("WARNING"))
         .map(|e| PeppolFinding {
-            code: e.get("ruleCode").and_then(Value::as_str).map(str::to_string),
+            code: e
+                .get("ruleCode")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             message: e
                 .get("errorMessage")
                 .and_then(Value::as_str)
@@ -484,14 +487,26 @@ mod tests {
     async fn test_send_verify_inbox_and_states() {
         let p = provider(fake_api().await);
         let sent = p
-            .send_xml("c_1", "0208:0123456749", "<Invoice/>", DOCTYPE_INVOICE, "key-1")
+            .send_xml(
+                "c_1",
+                "0208:0123456749",
+                "<Invoice/>",
+                DOCTYPE_INVOICE,
+                "key-1",
+            )
             .await
             .unwrap();
         assert_eq!(sent.provider_document_id, "doc_1");
         assert_eq!(sent.state, DeliveryState::Pending);
 
         let refused = p
-            .send_xml("c_1", "0208:0000000097", "<Invoice/>", DOCTYPE_INVOICE, "key-2")
+            .send_xml(
+                "c_1",
+                "0208:0000000097",
+                "<Invoice/>",
+                DOCTYPE_INVOICE,
+                "key-2",
+            )
             .await
             .unwrap_err();
         let PeppolError::Refused(findings) = refused else {
@@ -500,8 +515,18 @@ mod tests {
         assert_eq!(findings[0].message, "Recipient not found");
         assert_eq!(findings[1].code.as_deref(), Some("recipient_not_found"));
 
-        assert!(p.verify_participant("0208:0123456749").await.unwrap().on_peppol);
-        assert!(!p.verify_participant("0208:0000000097").await.unwrap().on_peppol);
+        assert!(
+            p.verify_participant("0208:0123456749")
+                .await
+                .unwrap()
+                .on_peppol
+        );
+        assert!(
+            !p.verify_participant("0208:0000000097")
+                .await
+                .unwrap()
+                .on_peppol
+        );
 
         let inbox = p.inbox("c_1").await.unwrap();
         assert_eq!(inbox.len(), 1);

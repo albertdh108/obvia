@@ -21,8 +21,7 @@
 //! import. Used by the routes and by the background task.
 
 use crate::common::peppol::{
-    DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, PeppolError, PeppolFinding,
-    PeppolProvider,
+    DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, PeppolError, PeppolFinding, PeppolProvider,
 };
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::peppol::build::{import_lines, import_notes, is_reverse_charge};
@@ -92,7 +91,11 @@ impl Engine<'_> {
         let settings = self.repo.settings().await?;
         Ok(settings
             .enabled
-            .then(|| settings.company_ref_for(self.provider.name()).map(str::to_string))
+            .then(|| {
+                settings
+                    .company_ref_for(self.provider.name())
+                    .map(str::to_string)
+            })
             .flatten())
     }
 
@@ -280,7 +283,10 @@ pub fn import_draft(
     stored: &PeppolDocument,
     lines: Vec<crate::tenant::peppol::build::ImportLine>,
 ) -> ImportDraft {
-    let sender = stored.counterparty_id.as_deref().and_then(Participant::parse);
+    let sender = stored
+        .counterparty_id
+        .as_deref()
+        .and_then(Participant::parse);
     let seller = &doc.seller;
     let peppol_id = sender.as_ref().map(|p| p.to_string()).or_else(|| {
         seller
@@ -367,5 +373,233 @@ pub fn findings_of(error: &AccountingServiceError) -> Vec<PeppolFinding> {
             code: None,
             message: other.to_string(),
         }],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::peppol::{
+        CompanyRegistration, DocumentState, InboxItem, ParticipantCheck, PeppolResult,
+        ReceivedDocument, RegisteredCompany, SendResult,
+    };
+    use crate::tenant::peppol::model::PeppolSettings;
+    use crate::tenant::peppol::repository::MockPeppolRepository;
+    use async_trait::async_trait;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use std::sync::Mutex;
+
+    /// A provider that answers from fixed data and counts the sends.
+    #[derive(Default)]
+    struct Stub {
+        sends: Mutex<Vec<String>>,
+        read: Mutex<Vec<String>>,
+        inbox: Vec<InboxItem>,
+    }
+
+    #[async_trait]
+    impl PeppolProvider for Stub {
+        fn name(&self) -> &'static str {
+            "stub"
+        }
+        fn playground(&self) -> bool {
+            true
+        }
+        async fn register_company(
+            &self,
+            _: &CompanyRegistration,
+        ) -> PeppolResult<RegisteredCompany> {
+            unreachable!()
+        }
+        async fn verification_url(&self, _: &str) -> PeppolResult<Option<String>> {
+            Ok(None)
+        }
+        async fn verify_participant(&self, _: &str) -> PeppolResult<ParticipantCheck> {
+            Ok(ParticipantCheck {
+                on_peppol: true,
+                company_name: None,
+            })
+        }
+        async fn send_xml(
+            &self,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: &str,
+            idempotency_key: &str,
+        ) -> PeppolResult<SendResult> {
+            self.sends.lock().unwrap().push(idempotency_key.to_string());
+            Ok(SendResult {
+                provider_document_id: format!("p-{idempotency_key}"),
+                state: DeliveryState::Pending,
+                findings: Vec::new(),
+            })
+        }
+        async fn document_state(&self, _: &str) -> PeppolResult<DocumentState> {
+            Ok(DocumentState {
+                state: DeliveryState::Delivered,
+                findings: Vec::new(),
+            })
+        }
+        async fn inbox(&self, _: &str) -> PeppolResult<Vec<InboxItem>> {
+            Ok(self.inbox.clone())
+        }
+        async fn fetch_document(&self, id: &str) -> PeppolResult<ReceivedDocument> {
+            Ok(ReceivedDocument {
+                id: id.into(),
+                sender_id: "0208:0987654321".into(),
+                xml: "<Order/>".into(),
+                findings: Vec::new(),
+            })
+        }
+        async fn mark_read(&self, id: &str) -> PeppolResult<()> {
+            self.read.lock().unwrap().push(id.to_string());
+            Ok(())
+        }
+    }
+
+    fn settings(enabled: bool) -> PeppolSettings {
+        PeppolSettings {
+            enabled,
+            provider: Some("stub".into()),
+            company_ref: Some("company-1".into()),
+            verification_url: None,
+            default_expense_account_id: None,
+        }
+    }
+
+    fn document(status: &str, provider_id: Option<&str>) -> PeppolDocument {
+        PeppolDocument {
+            id: Uuid::now_v7(),
+            direction: "out".into(),
+            document_type: "invoice".into(),
+            invoice_id: Some(Uuid::now_v7()),
+            purchase_invoice_id: None,
+            provider: "stub".into(),
+            provider_document_id: provider_id.map(str::to_string),
+            counterparty_id: Some("0208:0876543270".into()),
+            status: status.into(),
+            errors: json!([]),
+            import_error: None,
+            xml: "<Invoice/>".into(),
+            created_at: *crate::common::TEST_TIME,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_refresh_hands_over_queued_and_updates_changed() {
+        let queued = document("queued", None);
+        let sent = document("sent", Some("p-1"));
+        let delivered_already = document("delivered", Some("p-2"));
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(true)));
+        let open = vec![queued.clone(), sent.clone(), delivered_already];
+        repo.expect_open_sends()
+            .returning(move |_| Ok(open.clone()));
+        let (queued_id, sent_id) = (queued.id, sent.id);
+        repo.expect_update_send()
+            .withf(move |id, pid, status, _| {
+                (*id == queued_id
+                    && pid.as_deref() == Some(&format!("p-{queued_id}"))
+                    && status == "sent")
+                    || (*id == sent_id && pid.is_none() && status == "delivered")
+            })
+            .times(2)
+            .returning(|_, _, _, _| Ok(()));
+        let provider = Stub::default();
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        assert_eq!(engine.refresh().await.unwrap().updated, 2);
+        // The queued attempt went out with its own id as idempotency key.
+        assert_eq!(*provider.sends.lock().unwrap(), vec![queued.id.to_string()]);
+    }
+
+    #[tokio::test]
+    async fn test_nothing_happens_when_peppol_is_off() {
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(false)));
+        let provider = Stub {
+            inbox: vec![InboxItem {
+                id: "in-1".into(),
+                sender_id: "0208:0987654321".into(),
+            }],
+            ..Default::default()
+        };
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        assert_eq!(engine.refresh().await.unwrap(), RefreshResult::default());
+        assert_eq!(engine.fetch(None).await.unwrap(), FetchResult::default());
+        assert!(provider.read.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn test_fetch_stores_once_and_keeps_the_reason() {
+        let provider = Stub {
+            inbox: vec![InboxItem {
+                id: "in-1".into(),
+                sender_id: "0208:0987654321".into(),
+            }],
+            ..Default::default()
+        };
+        let stored_id = Uuid::now_v7();
+        let user = Uuid::now_v7();
+        // First run: new, stored, marked read, not importable (not an invoice).
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(true)));
+        repo.expect_is_known().times(1).returning(|_, _| Ok(false));
+        repo.expect_insert_received()
+            .withf(|provider, id, sender, kind, _, _, total| {
+                provider == "stub"
+                    && id == "in-1"
+                    && sender.as_deref() == Some("0208:0987654321")
+                    && kind == "other"
+                    && total.is_none()
+            })
+            .times(1)
+            .returning(move |_, _, _, _, _, _, _| Ok(Some(stored_id)));
+        repo.expect_get().returning(move |id| {
+            let mut d = document("received", Some("in-1"));
+            d.id = id;
+            d.direction = "in".into();
+            d.xml = "<Order/>".into();
+            Ok(Some(d))
+        });
+        repo.expect_import_failed()
+            .withf(move |id, reason| {
+                *id == stored_id && reason.starts_with("A dokumentum nem olvasható")
+            })
+            .times(1)
+            .returning(|_, _| Ok(()));
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        let result = engine.fetch(Some(user)).await.unwrap();
+        assert_eq!(
+            result,
+            FetchResult {
+                received: 1,
+                imported: 0
+            }
+        );
+        // Second run: known, only marked read again.
+        let mut repo = MockPeppolRepository::new();
+        repo.expect_settings().returning(|| Ok(settings(true)));
+        repo.expect_is_known().times(1).returning(|_, _| Ok(true));
+        repo.expect_insert_received().never();
+        let engine = Engine {
+            repo: &repo,
+            provider: &provider,
+        };
+        assert_eq!(
+            engine.fetch(Some(user)).await.unwrap(),
+            FetchResult::default()
+        );
+        assert_eq!(*provider.read.lock().unwrap(), vec!["in-1", "in-1"]);
     }
 }

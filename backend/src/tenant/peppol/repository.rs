@@ -94,8 +94,11 @@ pub trait PeppolRepository: Send + Sync {
     ) -> RepositoryResult<()>;
     /// Attempts of `provider` that are queued or sent.
     async fn open_sends(&self, provider: String) -> RepositoryResult<Vec<PeppolDocument>>;
-    async fn is_known(&self, provider: String, provider_document_id: String)
-    -> RepositoryResult<bool>;
+    async fn is_known(
+        &self,
+        provider: String,
+        provider_document_id: String,
+    ) -> RepositoryResult<bool>;
     /// Stores a received document (status received); None when it was
     /// stored before.
     #[allow(clippy::too_many_arguments)]
@@ -124,7 +127,10 @@ pub trait PeppolRepository: Send + Sync {
     async fn first_user(&self) -> RepositoryResult<Option<Uuid>>;
 }
 
-async fn customer_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Option<PeppolCustomer>> {
+async fn customer_on(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> RepositoryResult<Option<PeppolCustomer>> {
     #[derive(FromRow)]
     struct Row {
         id: Uuid,
@@ -192,10 +198,12 @@ async fn supplier_on(
     }
     // A billing address when the document has a usable one.
     let country_known: bool = match &s.country {
-        Some(code) => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM countries WHERE code = $1)")
-            .bind(code)
-            .fetch_one(&mut *conn)
-            .await?,
+        Some(code) => {
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM countries WHERE code = $1)")
+                .bind(code)
+                .fetch_one(&mut *conn)
+                .await?
+        }
         None => false,
     };
     let address_id: Option<Uuid> = match (&s.postal_code, &s.city) {
@@ -208,8 +216,16 @@ async fn supplier_on(
             .bind(&s.country)
             .bind(postal_code.chars().take(20).collect::<String>())
             .bind(city.chars().take(255).collect::<String>())
-            .bind(s.street.as_ref().map(|v| v.chars().take(255).collect::<String>()))
-            .bind(s.additional.as_ref().map(|v| v.chars().take(20).collect::<String>()))
+            .bind(
+                s.street
+                    .as_ref()
+                    .map(|v| v.chars().take(255).collect::<String>()),
+            )
+            .bind(
+                s.additional
+                    .as_ref()
+                    .map(|v| v.chars().take(20).collect::<String>()),
+            )
             .bind(sub)
             .fetch_one(&mut *conn)
             .await?,

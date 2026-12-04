@@ -63,7 +63,14 @@ fn buyer() -> UblParty {
     }
 }
 
-fn line(id: &str, qty: &str, price: &str, net: &str, category: &str, rate: Option<&str>) -> UblLine {
+fn line(
+    id: &str,
+    qty: &str,
+    price: &str,
+    net: &str,
+    category: &str,
+    rate: Option<&str>,
+) -> UblLine {
     UblLine {
         id: id.into(),
         description: format!("Item {id}"),
@@ -200,7 +207,10 @@ fn test_round_trip_through_the_reader() {
     assert_eq!(back.kind, UblKind::Invoice);
     assert_eq!(back.number, "2027/00012");
     assert_eq!(back.seller.vat_number.as_deref(), Some("BE0123456749"));
-    assert_eq!(back.seller.endpoint, Some(("0208".into(), "0123456749".into())));
+    assert_eq!(
+        back.seller.endpoint,
+        Some(("0208".into(), "0123456749".into()))
+    );
     assert_eq!(back.iban.as_deref(), Some("BE68539007547034"));
     assert_eq!(back.lines.len(), 3);
     // The discounted line gets the net price.
@@ -218,7 +228,10 @@ fn test_intra_community_supply_has_delivery_and_exemption() {
     let doc = reverse_charge("K", "VATEX-EU-IC");
     assert!(check(&doc).is_empty(), "{:?}", check(&doc));
     let xml = write(&doc);
-    assert_eq!(first(&xml, "TaxExemptionReasonCode").unwrap(), "VATEX-EU-IC");
+    assert_eq!(
+        first(&xml, "TaxExemptionReasonCode").unwrap(),
+        "VATEX-EU-IC"
+    );
     assert_eq!(first(&xml, "ActualDeliveryDate").unwrap(), "2027-03-01");
     assert_eq!(count(&xml, "Delivery"), 1);
     assert_eq!(first(&xml, "EndpointID").unwrap(), "0123456749");
@@ -271,7 +284,8 @@ fn test_credit_note() {
 #[test]
 fn test_negative_price_moves_its_sign_to_the_quantity() {
     let mut doc = domestic();
-    doc.lines.push(line("4", "1", "-10", "-10.00", "S", Some("21")));
+    doc.lines
+        .push(line("4", "1", "-10", "-10.00", "S", Some("21")));
     doc.vat[0].base = d("180.00");
     doc.vat[0].vat = d("37.80");
     doc.total_net = d("220.00");
@@ -397,12 +411,21 @@ fn test_reads_a_foreign_invoice() {
     let doc = read(FOREIGN).unwrap();
     assert_eq!(doc.number, "INV-778");
     assert_eq!(doc.due_date, Some("2027-03-12".parse().unwrap()));
-    assert_eq!(doc.note.as_deref(), Some("Order 55\nDelivered in two parts"));
+    assert_eq!(
+        doc.note.as_deref(),
+        Some("Order 55\nDelivered in two parts")
+    );
     assert_eq!(doc.seller.name, "Leverancier Voorbeeld BV");
     assert_eq!(doc.seller.street.as_deref(), Some("Kaai 7"));
-    assert_eq!(doc.seller.legal_id, Some(("0208".into(), "0987654321".into())));
+    assert_eq!(
+        doc.seller.legal_id,
+        Some(("0208".into(), "0987654321".into()))
+    );
     assert_eq!(doc.iban.as_deref(), Some("BE62510007547061"));
-    assert_eq!(doc.payment_reference.as_deref(), Some("+++090/9337/55493+++"));
+    assert_eq!(
+        doc.payment_reference.as_deref(),
+        Some("+++090/9337/55493+++")
+    );
     // Base quantity: 100 per 10 = 10 each; allowance: 20 net for 1.
     assert_eq!(doc.lines[0].unit_price, d("10"));
     assert_eq!(doc.lines[1].unit_price, d("20.0000"));
@@ -417,5 +440,229 @@ fn test_reads_a_foreign_invoice() {
 fn test_reader_refuses_other_documents() {
     assert!(read("<Order/>").is_err());
     assert!(read("not xml").is_err());
-    assert!(read(&FOREIGN.replace("<b:ID>INV-778</b:ID>\n  <b:IssueDate>", "<b:IssueDate>")).is_err());
+    assert!(
+        read(&FOREIGN.replace("<b:ID>INV-778</b:ID>\n  <b:IssueDate>", "<b:IssueDate>")).is_err()
+    );
+}
+
+// ---- From a stored invoice to UBL, and from a received document to a draft.
+
+use super::build::{Extras, TaxFacts, build_document, import_lines, match_tax};
+use super::engine::import_draft;
+use super::identifiers::Participant;
+use super::model::PeppolDocument;
+use crate::tenant::invoices::model::tests::test_invoice;
+use crate::tenant::sales::model::{SalesLineView, VatBreakdownView};
+use serde_json::json;
+use uuid::Uuid;
+
+fn tax(category: &str, rate: Option<&str>, code: Option<&str>) -> TaxFacts {
+    TaxFacts {
+        id: Uuid::now_v7(),
+        category: Some(category.into()),
+        rate: rate.map(d),
+        exemption_reason_code: code.map(str::to_string),
+        legal_text: code.map(|_| "Vrijgesteld, art. 39bis W.btw".to_string()),
+        country_code: Some("BE".into()),
+        is_default: false,
+        usable: true,
+    }
+}
+
+fn sales_line(no: i32, tax: &TaxFacts, qty: &str, price: &str, net: &str) -> SalesLineView {
+    SalesLineView {
+        id: Uuid::now_v7(),
+        line_no: no,
+        product_id: None,
+        service_id: None,
+        description: format!("Item {no}"),
+        quantity: d(qty),
+        unit_price: d(price),
+        discount_type: "none".into(),
+        discount_value: d("0"),
+        tax_id: tax.id,
+        tax_label: "tax".into(),
+        vat_rate: tax.rate.clone(),
+        net: d(net),
+        unit_price_incl: d(price),
+        discount_value_incl: d("0"),
+        net_incl: d(net),
+    }
+}
+
+fn breakdown(tax: &TaxFacts, base: &str, vat: &str) -> VatBreakdownView {
+    VatBreakdownView {
+        tax_id: tax.id,
+        description: "tax".into(),
+        rate: tax.rate.clone(),
+        base: d(base),
+        vat: d(vat),
+        legal_text: tax.legal_text.clone().unwrap_or_default(),
+    }
+}
+
+fn seller_copy(with_parts: bool) -> serde_json::Value {
+    let mut copy = json!({
+        "name": "Voorbeeld BV", "vat_number": "BE 0123.456.749",
+        "email": "info@voorbeeld.example", "iban": "BE68539007547034", "bic": "GKCCBEBB",
+        "address": "Voorbeeldstraat 1, BE-9000 Gent",
+    });
+    if with_parts {
+        copy["address_parts"] = json!({"street": "Voorbeeldstraat 1", "additional": "",
+            "postal_code": "9000", "city": "Gent", "country_code": "BE"});
+    }
+    copy
+}
+
+fn customer_copy() -> serde_json::Value {
+    json!({"name": "Klant & Co NV", "customer_type": "legal", "vat_number": "BE0876543270",
+        "address": "Havenlaan 5, BE-2000 Antwerpen",
+        "address_parts": {"street": "Havenlaan 5", "additional": "bus 2", "postal_code": "2000",
+            "city": "Antwerpen", "country_code": "BE"}})
+}
+
+#[test]
+fn test_invoice_becomes_a_complete_ubl_document() {
+    let s21 = tax("S", Some("21"), None);
+    let s6 = tax("S", Some("6"), None);
+    let mut full = test_invoice("invoice", "final");
+    full.lines = vec![
+        sales_line(1, &s21, "2", "50", "90.00"),
+        sales_line(2, &s21, "1", "10", "10.00"),
+        sales_line(3, &s6, "4", "2.5", "10.00"),
+    ];
+    full.vat_breakdown = vec![
+        breakdown(&s21, "100.00", "21.00"),
+        breakdown(&s6, "10.00", "0.60"),
+    ];
+    full.invoice.total_net = d("110.00");
+    full.invoice.total_vat = d("21.60");
+    full.invoice.total = d("131.60");
+    full.seller_copy = Some(seller_copy(false));
+    full.customer_copy = Some(customer_copy());
+    let current = json!({"street": "Voorbeeldstraat 1", "postal_code": "9000", "city": "Gent",
+        "country_code": "BE"});
+    let recipient = Participant::parse("0208:0876543270").unwrap();
+    let taxes = vec![s21, s6];
+    let doc = build_document(
+        &full,
+        Extras {
+            taxes: &taxes,
+            credited_date: None,
+            seller_parts: Some(&current),
+            buyer_parts: None,
+            recipient: Some(&recipient),
+            pdf: Some(("invoice-2027-00001.pdf".into(), b"%PDF-1.4".to_vec())),
+        },
+    );
+    assert_eq!(check(&doc), serde_json::Map::new());
+    // The old copy without parts takes the current address.
+    assert_eq!(doc.seller.street.as_deref(), Some("Voorbeeldstraat 1"));
+    assert_eq!(
+        doc.seller.endpoint,
+        Some(("0208".into(), "0123456749".into()))
+    );
+    assert_eq!(doc.seller.vat_number.as_deref(), Some("BE0123456749"));
+    assert_eq!(doc.buyer.additional_street.as_deref(), Some("bus 2"));
+    assert_eq!(doc.vat.len(), 2);
+    assert_eq!(
+        doc.payment_reference.as_deref(),
+        Some("+++202/7000/00122+++")
+    );
+    let xml = write(&doc);
+    let back = read(&xml).unwrap();
+    assert_eq!(back.number, "2027/00001");
+    assert_eq!(back.payable, d("131.60"));
+    assert_eq!(back.attachments.len(), 1);
+}
+
+#[test]
+fn test_credit_note_with_exemption_and_missing_category() {
+    let k = tax("K", Some("0"), Some("VATEX-EU-IC"));
+    let mut full = test_invoice("credit_note", "final");
+    full.invoice.credited_invoice_display_number = Some("2027/00001".into());
+    full.lines = vec![sales_line(1, &k, "1", "100", "100.00")];
+    full.vat_breakdown = vec![breakdown(&k, "100.00", "0.00")];
+    full.invoice.total_vat = d("0");
+    full.invoice.total = d("100");
+    full.seller_copy = Some(seller_copy(true));
+    full.customer_copy = Some(customer_copy());
+    let recipient = Participant::parse("0208:0876543270").unwrap();
+    let taxes = vec![k.clone()];
+    let doc = build_document(
+        &full,
+        Extras {
+            taxes: &taxes,
+            credited_date: Some("2027-01-10".parse().unwrap()),
+            seller_parts: None,
+            buyer_parts: None,
+            recipient: Some(&recipient),
+            pdf: None,
+        },
+    );
+    assert_eq!(doc.kind, UblKind::CreditNote);
+    assert_eq!(doc.vat[0].exemption_code.as_deref(), Some("VATEX-EU-IC"));
+    assert_eq!(check(&doc), serde_json::Map::new());
+    // A tax without a category is refused before sending.
+    let doc = build_document(
+        &full,
+        Extras {
+            taxes: &[],
+            credited_date: None,
+            seller_parts: None,
+            buyer_parts: None,
+            recipient: None,
+            pdf: None,
+        },
+    );
+    let errors = check(&doc);
+    assert_eq!(errors["tax_category"], checks::TAX_CATEGORY_MISSING);
+    assert_eq!(errors["buyer_peppol_id"], checks::BUYER_ID_MISSING);
+}
+
+#[test]
+fn test_received_invoice_becomes_draft_lines() {
+    let doc = read(FOREIGN).unwrap();
+    let mut s21 = tax("S", Some("21"), None);
+    let other = tax("S", Some("21.00"), None);
+    s21.is_default = true;
+    let taxes = vec![other, s21.clone(), tax("S", Some("6"), None)];
+    assert_eq!(match_tax(&taxes, "S", Some(&d("21")), "BE"), Some(s21.id));
+    assert_eq!(match_tax(&taxes, "S", Some(&d("12")), "BE"), None);
+    let lines = import_lines(&doc, &taxes, "BE").unwrap();
+    assert_eq!(lines.len(), doc.lines.len());
+    assert!(lines.iter().all(|l| l.tax_id == s21.id));
+    assert_eq!(lines[1].unit_price, d("20.0000"));
+    // No 21 % rate: the reason names it.
+    let reason = import_lines(&doc, &taxes[2..], "BE").unwrap_err();
+    assert_eq!(reason, super::build::IMPORT_NO_TAX.replace("{0}", "S 21%"));
+    // The draft: supplier identified by its Peppol id and its VAT number.
+    let stored = PeppolDocument {
+        id: Uuid::now_v7(),
+        direction: "in".into(),
+        document_type: "invoice".into(),
+        invoice_id: None,
+        purchase_invoice_id: None,
+        provider: "local".into(),
+        provider_document_id: Some("doc-1".into()),
+        counterparty_id: Some("0208:0987654321".into()),
+        status: "received".into(),
+        errors: json!([]),
+        import_error: None,
+        xml: FOREIGN.into(),
+        created_at: *crate::common::TEST_TIME,
+    };
+    let draft = import_draft(&doc, &stored, lines);
+    assert_eq!(draft.supplier.peppol_id.as_deref(), Some("0208:0987654321"));
+    assert_eq!(draft.supplier.vat_numbers, vec!["BE0987654321".to_string()]);
+    assert_eq!(draft.supplier_number, "INV-778");
+    assert!(!draft.reverse_charge);
+    assert_eq!(draft.due_date, "2027-03-12".parse().unwrap());
+    let names: Vec<&str> = draft
+        .files
+        .iter()
+        .map(|f| f.content_type.as_str())
+        .collect();
+    assert_eq!(names, vec!["application/pdf", "application/xml"]);
+    assert!(draft.notes.contains("Order 55"));
 }

@@ -129,7 +129,10 @@ fn party(node: Node) -> UblParty {
     let legal = path(node, &["PartyLegalEntity", "CompanyID"]);
     let legal_id = legal.and_then(|n| {
         Some((
-            n.attribute("schemeID").unwrap_or_default().trim().to_string(),
+            n.attribute("schemeID")
+                .unwrap_or_default()
+                .trim()
+                .to_string(),
             n.text()?.trim().to_string(),
         ))
     });
@@ -170,8 +173,8 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
     };
     let number = text(root, &["ID"]).ok_or(ReadError::Missing("ID"))?;
     let issue_date = date(root, &["IssueDate"]).ok_or(ReadError::Missing("IssueDate"))?;
-    let due_date = date(root, &["DueDate"])
-        .or_else(|| date(root, &["PaymentMeans", "PaymentDueDate"]));
+    let due_date =
+        date(root, &["DueDate"]).or_else(|| date(root, &["PaymentMeans", "PaymentDueDate"]));
     let currency = text(root, &["DocumentCurrencyCode"]).unwrap_or_else(|| "EUR".into());
     let notes: Vec<String> = children(root, "Note")
         .filter_map(|n| n.text().map(|t| t.trim().to_string()))
@@ -183,7 +186,10 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
     let means = child(root, "PaymentMeans");
     let iban = means.and_then(|m| text(m, &["PayeeFinancialAccount", "ID"]));
     let bic = means.and_then(|m| {
-        text(m, &["PayeeFinancialAccount", "FinancialInstitutionBranch", "ID"])
+        text(
+            m,
+            &["PayeeFinancialAccount", "FinancialInstitutionBranch", "ID"],
+        )
     });
     let payment_reference = means.and_then(|m| text(m, &["PaymentID"]));
     // The tax total in the document currency holds the subtotals.
@@ -206,13 +212,17 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
     let total_vat = tax_total
         .and_then(|t| decimal(t, &["TaxAmount"]))
         .unwrap_or_else(BigDecimal::zero);
-    let monetary = child(root, "LegalMonetaryTotal").ok_or(ReadError::Missing("LegalMonetaryTotal"))?;
-    let total_net = decimal(monetary, &["TaxExclusiveAmount"]).ok_or(ReadError::Missing("TaxExclusiveAmount"))?;
-    let payable = decimal(monetary, &["PayableAmount"]).ok_or(ReadError::Missing("PayableAmount"))?;
+    let monetary =
+        child(root, "LegalMonetaryTotal").ok_or(ReadError::Missing("LegalMonetaryTotal"))?;
+    let total_net = decimal(monetary, &["TaxExclusiveAmount"])
+        .ok_or(ReadError::Missing("TaxExclusiveAmount"))?;
+    let payable =
+        decimal(monetary, &["PayableAmount"]).ok_or(ReadError::Missing("PayableAmount"))?;
     let mut lines = Vec::new();
     for line in children(root, line_name) {
         let quantity = decimal(line, &[quantity_name]).ok_or(ReadError::Missing("quantity"))?;
-        let net = decimal(line, &["LineExtensionAmount"]).ok_or(ReadError::Missing("LineExtensionAmount"))?;
+        let net = decimal(line, &["LineExtensionAmount"])
+            .ok_or(ReadError::Missing("LineExtensionAmount"))?;
         let price = decimal(line, &["Price", "PriceAmount"]).unwrap_or_else(BigDecimal::zero);
         let base_quantity = decimal(line, &["Price", "BaseQuantity"])
             .filter(|q| !q.is_zero())
@@ -248,10 +258,15 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
         .filter_map(|o| {
             use base64::Engine;
             let data: String = o.text()?.chars().filter(|c| !c.is_whitespace()).collect();
-            let data = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
+            let data = base64::engine::general_purpose::STANDARD
+                .decode(data)
+                .ok()?;
             Some(ReadAttachment {
                 file_name: o.attribute("filename").unwrap_or("attachment").to_string(),
-                mime_code: o.attribute("mimeCode").unwrap_or("application/octet-stream").to_string(),
+                mime_code: o
+                    .attribute("mimeCode")
+                    .unwrap_or("application/octet-stream")
+                    .to_string(),
                 data,
             })
         })
@@ -263,7 +278,10 @@ pub fn read(xml: &str) -> Result<ReadDocument, ReadError> {
         due_date,
         currency,
         note: (!notes.is_empty()).then(|| notes.join("\n")),
-        preceding_invoice: text(root, &["BillingReference", "InvoiceDocumentReference", "ID"]),
+        preceding_invoice: text(
+            root,
+            &["BillingReference", "InvoiceDocumentReference", "ID"],
+        ),
         seller,
         iban,
         bic,

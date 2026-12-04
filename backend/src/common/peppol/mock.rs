@@ -29,11 +29,9 @@ pub struct MockProvider;
 
 /// `scheme:value` with a four-digit scheme and a value.
 fn well_formed(participant: &str) -> bool {
-    participant
-        .split_once(':')
-        .is_some_and(|(scheme, value)| {
-            scheme.len() == 4 && scheme.chars().all(|c| c.is_ascii_digit()) && !value.is_empty()
-        })
+    participant.split_once(':').is_some_and(|(scheme, value)| {
+        scheme.len() == 4 && scheme.chars().all(|c| c.is_ascii_digit()) && !value.is_empty()
+    })
 }
 
 #[async_trait]
@@ -115,13 +113,28 @@ mod tests {
     #[tokio::test]
     async fn test_mock_checks_the_form_only() {
         let mock = MockProvider;
-        assert!(mock.verify_participant("0208:0123456749").await.unwrap().on_peppol);
-        assert!(!mock.verify_participant("BE0123456749").await.unwrap().on_peppol);
+        assert!(
+            mock.verify_participant("0208:0123456749")
+                .await
+                .unwrap()
+                .on_peppol
+        );
+        assert!(
+            !mock
+                .verify_participant("BE0123456749")
+                .await
+                .unwrap()
+                .on_peppol
+        );
         let sent = mock
             .send_xml("c", "0208:0123456749", "<x/>", DOCTYPE_INVOICE, "k")
             .await
             .unwrap();
         assert_eq!(sent.state, DeliveryState::Delivered);
-        assert!(mock.send_xml("c", "x", "<x/>", DOCTYPE_INVOICE, "k").await.is_err());
+        assert!(
+            mock.send_xml("c", "x", "<x/>", DOCTYPE_INVOICE, "k")
+                .await
+                .is_err()
+        );
     }
 }

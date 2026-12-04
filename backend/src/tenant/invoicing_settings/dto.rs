@@ -243,7 +243,8 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             "true" => true,
             "false" | "" => false,
             _ => {
-                error.peppol_enabled = Some(crate::tenant::customers::dto::user_input::FLAG_INVALID.to_string());
+                error.peppol_enabled =
+                    Some(crate::tenant::customers::dto::user_input::FLAG_INVALID.to_string());
                 false
             }
         };

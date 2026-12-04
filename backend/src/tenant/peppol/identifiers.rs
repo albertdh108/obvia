@@ -40,11 +40,12 @@ impl Display for Participant {
 impl Participant {
     pub fn parse(text: &str) -> Option<Participant> {
         let (scheme, value) = text.trim().split_once(':')?;
-        (scheme.len() == 4 && scheme.chars().all(|c| c.is_ascii_digit()) && !value.is_empty())
-            .then(|| Participant {
+        (scheme.len() == 4 && scheme.chars().all(|c| c.is_ascii_digit()) && !value.is_empty()).then(
+            || Participant {
                 scheme: scheme.to_string(),
                 value: value.to_string(),
-            })
+            },
+        )
     }
 }
 
@@ -88,13 +89,20 @@ pub fn belgian_enterprise_number(text: &str) -> Option<String> {
         .collect::<String>()
         .to_uppercase();
     let digits = compact.strip_prefix("BE").unwrap_or(&compact);
-    (digits.len() == 10 && digits.starts_with(['0', '1']) && digits.chars().all(|c| c.is_ascii_digit()))
-        .then(|| digits.to_string())
+    (digits.len() == 10
+        && digits.starts_with(['0', '1'])
+        && digits.chars().all(|c| c.is_ascii_digit()))
+    .then(|| digits.to_string())
 }
 
 /// The country of a VAT number from its prefix (`BE0123456749` -> `BE`).
 pub fn vat_country(vat_number: &str) -> Option<String> {
-    let prefix: String = vat_number.trim().chars().take(2).collect::<String>().to_uppercase();
+    let prefix: String = vat_number
+        .trim()
+        .chars()
+        .take(2)
+        .collect::<String>()
+        .to_uppercase();
     (prefix.len() == 2 && prefix.chars().all(|c| c.is_ascii_uppercase())).then_some(prefix)
 }
 
@@ -175,7 +183,10 @@ pub fn sender_vat_numbers(vat_number: Option<&str>, sender: Option<&Participant>
     if let Some(p) = sender {
         let from_id = match p.scheme.as_str() {
             "0208" => belgian_enterprise_number(&p.value).map(|n| format!("BE{n}")),
-            scheme if (scheme.starts_with("99") || scheme == "0211") && vat_country(&p.value).is_some() => {
+            scheme
+                if (scheme.starts_with("99") || scheme == "0211")
+                    && vat_country(&p.value).is_some() =>
+            {
                 Some(compact(&p.value))
             }
             _ => None,
@@ -198,7 +209,9 @@ mod tests {
         let p = participant_for("BE", Some("BE 0123.456.749")).unwrap();
         assert_eq!(p.to_string(), "0208:0123456749");
         assert_eq!(
-            participant_for("BE", Some("0123456749")).unwrap().to_string(),
+            participant_for("BE", Some("0123456749"))
+                .unwrap()
+                .to_string(),
             "0208:0123456749"
         );
     }
@@ -206,12 +219,16 @@ mod tests {
     #[test]
     fn test_other_countries_fall_back_to_the_vat_scheme() {
         assert_eq!(
-            participant_for("NL", Some("NL123456789B01")).unwrap().to_string(),
+            participant_for("NL", Some("NL123456789B01"))
+                .unwrap()
+                .to_string(),
             "9944:NL123456789B01"
         );
         // The VAT number's own country counts, not the address.
         assert_eq!(
-            participant_for("BE", Some("DE123456789")).unwrap().to_string(),
+            participant_for("BE", Some("DE123456789"))
+                .unwrap()
+                .to_string(),
             "9930:DE123456789"
         );
         assert_eq!(participant_for("US", Some("123")), None);

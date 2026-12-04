@@ -27,9 +27,7 @@ use crate::tenant::peppol::build::{Extras, build_document, own_participant, part
 use crate::tenant::peppol::checks::{
     SELLER_ADDRESS_MISSING, SELLER_NAME_MISSING, SELLER_VAT_MISSING, check,
 };
-use crate::tenant::peppol::engine::{
-    Engine, FetchResult, RefreshResult, findings_of, unavailable,
-};
+use crate::tenant::peppol::engine::{Engine, FetchResult, RefreshResult, findings_of, unavailable};
 use crate::tenant::peppol::identifiers::{Participant, candidates, legal_registration};
 use crate::tenant::peppol::model::{
     CustomerPeppolCheck, ImportOutcome, InboxEntry, PeppolDocument, PeppolStatus,
@@ -99,8 +97,10 @@ pub trait PeppolService {
         id: Uuid,
     ) -> impl Future<Output = AccountingServiceResult<RetryResult>> + Send;
     /// The UBL and its file name.
-    fn xml(&self, id: Uuid)
-    -> impl Future<Output = AccountingServiceResult<(String, String)>> + Send;
+    fn xml(
+        &self,
+        id: Uuid,
+    ) -> impl Future<Output = AccountingServiceResult<(String, String)>> + Send;
 }
 
 /// The own company as the provider registers it, or the missing fields.
@@ -175,7 +175,9 @@ where
         if !settings.enabled {
             return Err(AccountingServiceError::Rule(PEPPOL_OFF));
         }
-        let Some(company_ref) = settings.company_ref_for(provider.name()).map(str::to_string)
+        let Some(company_ref) = settings
+            .company_ref_for(provider.name())
+            .map(str::to_string)
         else {
             return Err(AccountingServiceError::Rule(COMPANY_NOT_REGISTERED));
         };
@@ -281,7 +283,12 @@ where
         else {
             return Err(AccountingServiceError::Rule(ALREADY_SENT));
         };
-        let document = repo.get(id).await?.ok_or(crate::common::error::RepositoryError::from(sqlx::Error::RowNotFound))?;
+        let document = repo
+            .get(id)
+            .await?
+            .ok_or(crate::common::error::RepositoryError::from(
+                sqlx::Error::RowNotFound,
+            ))?;
         Engine {
             repo: &*repo,
             provider,
@@ -365,7 +372,10 @@ where
         self.peppol_status().await
     }
 
-    async fn verify_customer(&self, customer_id: Uuid) -> AccountingServiceResult<CustomerPeppolCheck> {
+    async fn verify_customer(
+        &self,
+        customer_id: Uuid,
+    ) -> AccountingServiceResult<CustomerPeppolCheck> {
         let (repo, provider) = self.engine_parts()?;
         let Some(customer) = repo.customer(customer_id).await? else {
             return Err(AccountingServiceError::Rule(CUSTOMER_NOT_FOUND));

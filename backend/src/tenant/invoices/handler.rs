@@ -25,8 +25,8 @@ use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
 use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::invoices::dto::{FinalizeInput, InvoiceInput, InvoiceInputHelper};
-use crate::tenant::peppol::service::PeppolService;
 use crate::tenant::invoices::service::InvoicesService;
+use crate::tenant::peppol::service::PeppolService;
 use crate::tenant::sales::document::{IdInput, MAIL_SENT, SendInput, VersionInput};
 use crate::tenant::sales::handler::{pdf_response, respond};
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
@@ -205,8 +205,8 @@ pub async fn finalize<A: AppStateInterface>(
     if payload.send_peppol.trim() == "true" {
         match service.send_after_finalize(payload.id).await {
             Ok(()) => {
-                result = map_handler_err(service.get_full(payload.id).await, app_state.clone())
-                    .await?;
+                result =
+                    map_handler_err(service.get_full(payload.id).await, app_state.clone()).await?;
             }
             Err(e) => tracing::error!("Peppol send after finalize of {}: {e}", payload.id),
         }
