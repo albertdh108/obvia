@@ -138,6 +138,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/szamla/reszletek": "breadcrumb.invoice.view",
         "/bankkivonat/lista": "breadcrumb.bank_statement.list",
         "/bankkivonat/reszletek": "breadcrumb.bank_statement.view",
+        "/peppol-postafiok/lista": "breadcrumb.peppol_inbox",
         "/fokonyvi-kivonat": "nav.trial_balance",
         "/fokonyvi-karton": "nav.general_ledger",
         "/felhasznalo/beallitasok": "nav.settings",
