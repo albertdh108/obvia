@@ -345,3 +345,279 @@ pub async fn open_documents<A: AppStateInterface>(
     .await?;
     respond(app_state, StatusCode::OK, result).await
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::bank_statements::coda::tests::sample;
+    use crate::tenant::bank_statements::model::ImportResult;
+    use crate::tenant::bank_statements::model::tests::{test_full, test_statement};
+    use crate::tenant::bank_statements::repository::{
+        AllocateOutcome, AllocationTarget, ImportOutcome, MockBankStatementsRepository,
+        PostOutcome, UnallocateOutcome,
+    };
+    use crate::tenant::bank_statements::service::{
+        EARLIER_DRAFT, EXCEEDS_OPEN, PART_OF_POSTING, STATEMENT_CHANGED, UNKNOWN_ACCOUNT,
+    };
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::Request;
+    use bigdecimal::BigDecimal;
+    use pretty_assertions::assert_eq;
+    use std::str::FromStr;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    fn app_with(repo: MockBankStatementsRepository) -> Router {
+        let mut state = MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let repo = Arc::new(repo);
+        state
+            .expect_bank_statements_repo()
+            .returning(move |_| Ok(repo.clone()));
+        Router::new().nest("/api", super::super::routes::routes(Arc::new(state)))
+    }
+
+    fn bearer() -> String {
+        format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7())))
+    }
+
+    fn json_request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header("Authorization", bearer())
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    fn upload(content: &[u8]) -> Request<Body> {
+        let boundary = "x-boundary";
+        let mut body = format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"kbc.cod\"\r\n\r\n"
+        )
+        .into_bytes();
+        body.extend_from_slice(content);
+        body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        Request::builder()
+            .header("Authorization", bearer())
+            .header(
+                "Content-Type",
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .method("POST")
+            .uri("/api/bank_statements/import")
+            .body(Body::from(body))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn import_returns_the_statement_ids() {
+        let statement = test_statement("draft");
+        let id = statement.id;
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_import()
+            .withf(|name, statements, _| name == "kbc.cod" && statements.len() == 1)
+            .returning(move |_, _, _| {
+                Ok(ImportOutcome::Imported(ImportResult {
+                    statements: vec![statement.clone()],
+                    auto_matched: 1,
+                }))
+            });
+        let response = app_with(repo)
+            .oneshot(upload(sample("090933755493").as_bytes()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CREATED);
+        assert_eq!(
+            extract_json_response(response).await["data"],
+            json!([id.to_string()])
+        );
+    }
+
+    #[tokio::test]
+    async fn import_refuses_a_bad_file_without_the_database() {
+        let response = app_with(MockBankStatementsRepository::new())
+            .oneshot(upload(b"not a coda file"))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["file"],
+            json!("A CODA-fájl hibás ebben a sorban: 1")
+        );
+    }
+
+    #[tokio::test]
+    async fn import_names_an_unknown_account() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_import()
+            .returning(|_, _, _| Ok(ImportOutcome::UnknownAccount("BE21001234567803".into())));
+        let response = app_with(repo)
+            .oneshot(upload(sample("090933755493").as_bytes()))
+            .await
+            .unwrap();
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["file"],
+            json!(UNKNOWN_ACCOUNT.replace("{0}", "BE21001234567803"))
+        );
+    }
+
+    #[tokio::test]
+    async fn post_maps_its_outcomes() {
+        for (outcome, status, message) in [
+            (
+                PostOutcome::Changed,
+                StatusCode::CONFLICT,
+                STATEMENT_CHANGED,
+            ),
+            (
+                PostOutcome::EarlierDraft,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                EARLIER_DRAFT,
+            ),
+        ] {
+            let mut repo = MockBankStatementsRepository::new();
+            repo.expect_post()
+                .returning(move |_, _, _| Ok(outcome.clone()));
+            let response = app_with(repo)
+                .oneshot(json_request(
+                    "POST",
+                    "/api/bank_statements/post",
+                    json!({"id": Uuid::now_v7(), "updated_at": "2027-01-15T10:00:00Z"}),
+                ))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status);
+            assert_eq!(
+                extract_json_response(response).await["error"]["message"],
+                json!(message)
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn allocate_parses_and_returns_the_statement() {
+        let full = test_full("draft");
+        let statement_id = full.statement.id;
+        let (line_id, invoice_id) = (Uuid::now_v7(), Uuid::now_v7());
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_allocate()
+            .withf(move |request, _| {
+                request.line_id == line_id
+                    && request.target == AllocationTarget::Invoice(invoice_id)
+                    && request.amount == BigDecimal::from_str("12.50").unwrap()
+            })
+            .returning(move |_, _| Ok(AllocateOutcome::Allocated(statement_id)));
+        repo.expect_get_full().returning(move |_| Ok(full.clone()));
+        let response = app_with(repo)
+            .oneshot(json_request(
+                "POST",
+                "/api/bank_statements/lines/allocate",
+                json!({"line_id": line_id, "target": "invoice", "target_id": invoice_id,
+                       "amount": "12,50", "customer_id": ""}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            extract_json_response(response).await["data"]["display_number"],
+            json!("BNK/2027/001")
+        );
+    }
+
+    #[tokio::test]
+    async fn allocate_reports_amount_problems_on_the_field() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_allocate()
+            .returning(|_, _| Ok(AllocateOutcome::ExceedsOpen));
+        let response = app_with(repo)
+            .oneshot(json_request(
+                "POST",
+                "/api/bank_statements/lines/allocate",
+                json!({"line_id": Uuid::now_v7(), "target": "account",
+                       "target_id": Uuid::now_v7(), "amount": "5"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["amount"],
+            json!(EXCEEDS_OPEN)
+        );
+    }
+
+    #[tokio::test]
+    async fn unallocate_refuses_a_match_of_the_posting() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_unallocate()
+            .returning(|_, _| Ok(UnallocateOutcome::PartOfPosting));
+        let response = app_with(repo)
+            .oneshot(json_request(
+                "POST",
+                "/api/bank_statements/lines/unallocate",
+                json!({"allocation_id": Uuid::now_v7()}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(PART_OF_POSTING)
+        );
+    }
+
+    #[tokio::test]
+    async fn accept_suggestion_with_a_stale_index_is_a_conflict() {
+        let full = test_full("draft");
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_statement_of_line()
+            .returning(|_| Ok(Uuid::now_v7()));
+        repo.expect_get_full().returning(move |_| Ok(full.clone()));
+        let response = app_with(repo)
+            .oneshot(json_request(
+                "POST",
+                "/api/bank_statements/lines/accept_suggestion",
+                json!({"line_id": Uuid::now_v7(), "index": "0"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+    }
+
+    #[tokio::test]
+    async fn open_documents_checks_the_direction() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_open_documents()
+            .withf(|incoming, customer, search| {
+                !*incoming && customer.is_none() && search.as_deref() == Some("F-20")
+            })
+            .returning(|_, _, _| Ok(Vec::new()));
+        let app = app_with(repo);
+        let get = |uri: &str| {
+            Request::builder()
+                .header("Authorization", bearer())
+                .uri(uri)
+                .body(Body::empty())
+                .unwrap()
+        };
+        let ok = app
+            .clone()
+            .oneshot(get(
+                "/api/bank_statements/open_documents?direction=out&q=F-20",
+            ))
+            .await
+            .unwrap();
+        assert_eq!(ok.status(), StatusCode::OK);
+        let bad = app
+            .oneshot(get("/api/bank_statements/open_documents?direction=up"))
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
