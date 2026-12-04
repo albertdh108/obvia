@@ -46,11 +46,7 @@ export function OptionSelect({
 }: OptionSelectProps) {
     return (
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger
-                id={id}
-                className="w-full"
-                aria-label={ariaLabel}
-            >
+            <SelectTrigger id={id} className="w-full" aria-label={ariaLabel}>
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
