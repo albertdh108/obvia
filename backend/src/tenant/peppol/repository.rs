@@ -532,9 +532,16 @@ impl PeppolRepository for PgPool {
         .bind(id)
         .fetch_optional(&mut *tx)
         .await?;
+        let linked: Option<Uuid> =
+            sqlx::query_scalar("SELECT purchase_invoice_id FROM peppol_documents WHERE id = $1")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
         match status.as_deref() {
             None => return Err(sqlx::Error::RowNotFound.into()),
-            Some("imported") => return Ok(ImportOutcome::AlreadyImported),
+            // Imported and its draft still there; one whose draft was
+            // deleted may be imported again.
+            Some("imported") if linked.is_some() => return Ok(ImportOutcome::AlreadyImported),
             Some(_) => {}
         }
         let (supplier_id, supplier_account) = supplier_on(&mut tx, &draft, sub).await?;
@@ -655,7 +662,8 @@ impl PeppolRepository for PgPool {
     async fn import_failed(&self, id: Uuid, reason: String) -> RepositoryResult<()> {
         sqlx::query(
             "UPDATE peppol_documents SET import_error = $2, updated_at = now()
-             WHERE id = $1 AND direction = 'in' AND status = 'received'",
+             WHERE id = $1 AND direction = 'in'
+               AND (status = 'received' OR purchase_invoice_id IS NULL)",
         )
         .bind(id)
         .bind(reason)

@@ -489,7 +489,7 @@ where
         let Some(document) = repo.get(id).await?.filter(|d| d.direction == "in") else {
             return Err(AccountingServiceError::Rule(DOCUMENT_NOT_FOUND));
         };
-        if document.status == "imported" {
+        if document.status == "imported" && document.purchase_invoice_id.is_some() {
             return Err(AccountingServiceError::Rule(ALREADY_IMPORTED));
         }
         let outcome = Engine {
