@@ -33,6 +33,7 @@ import { Checkbox } from "@/components/ui";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { peppolStatus } from "@/components/modules/peppol/lib/slice";
+import { lookUpQuietly } from "@/components/modules/peppol/lib/lookup";
 import { getCustomer } from "./lib/slice";
 import type { DocumentKind } from "./lib/service";
 
@@ -87,7 +88,14 @@ export function FinalizeDialog({
             const data =
                 customer?.kind === "success" ? customer.data.data : null;
             const business = data?.customer_type === "legal";
-            const onPeppol = data?.on_peppol ?? null;
+            let onPeppol = data?.on_peppol ?? null;
+            // Never checked: look it up now (no answer leaves it unknown).
+            if (business && onPeppol === null && data !== null) {
+                setChoice({ available: true, onPeppol: null });
+                const found = await lookUpQuietly(dispatch, data.id);
+                if (!active) return;
+                onPeppol = found?.on_peppol ?? null;
+            }
             setChoice({ available: business, onPeppol });
             setSend(business && onPeppol === true);
         })();

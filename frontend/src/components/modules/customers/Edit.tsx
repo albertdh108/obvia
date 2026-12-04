@@ -61,6 +61,10 @@ import { LANGUAGES } from "@/components/modules/sales/lib/schemas";
 import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
 import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
 import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
+import {
+    canLookUp,
+    lookUpQuietly,
+} from "@/components/modules/peppol/lib/lookup";
 
 /** Select value for "no language of its own: use the company language". */
 const NO_LANGUAGE = "default";
@@ -146,6 +150,9 @@ export default function Edit({
                     type: "success",
                     title: t("common.saved"),
                 });
+                if (typeof data !== "undefined" && canLookUp(form)) {
+                    void lookUpQuietly(dispatch, data.id);
+                }
                 if (
                     typeof onSuccess === "function" &&
                     typeof data !== "undefined"
@@ -187,6 +194,9 @@ export default function Edit({
                     type: "success",
                     title: t("common.saved"),
                 });
+                if (id !== null && canLookUp(form)) {
+                    void lookUpQuietly(dispatch, id);
+                }
                 navigate(listPath);
             },
             onFieldErrors: setErrors,
