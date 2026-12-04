@@ -18,7 +18,15 @@
  */
 
 import { useTranslation } from "react-i18next";
+import { Label } from "@/components/ui";
 import { Badge } from "@/components/ui/badge";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select.tsx";
 import {
     Table,
     TableBody,
@@ -29,7 +37,7 @@ import {
 } from "@/components/ui/table.tsx";
 import { formatAmount } from "@/lib/amount";
 import { formatDate } from "@/components/modules/accounting_shared/format";
-import { isPaymentStatus, type Payment } from "./lib/schemas";
+import { PAYMENT_STATUSES, isPaymentStatus, type Payment } from "./lib/schemas";
 import { paymentStatusLabel } from "./lib/helpers";
 
 /** Open, partly paid or paid; nothing for drafts (no payment status). */
@@ -89,5 +97,38 @@ export function PaymentsTable({
                 </TableBody>
             </Table>
         </section>
+    );
+}
+
+/** The payment status filter of a list (label and select, grid of 3). */
+export function PaymentStatusFilter({
+    value,
+    onChange,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+}) {
+    const { t } = useTranslation();
+    return (
+        <>
+            <Label htmlFor="filter_payment_status">
+                {t("bank.payment_status")}
+            </Label>
+            <Select value={value} onValueChange={onChange}>
+                <SelectTrigger
+                    id="filter_payment_status"
+                    className="col-span-2 h-8 w-full"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    {PAYMENT_STATUSES.map((status) => (
+                        <SelectItem key={status} value={status}>
+                            {paymentStatusLabel(t, status)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </>
     );
 }

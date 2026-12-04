@@ -24,6 +24,7 @@ import {
     schemaGuard,
     successResponseSchema,
 } from "@/lib/api/schemas";
+import { paymentSchema } from "@/components/modules/bank_statements/lib/schemas";
 
 const nullableString = z.string().nullish();
 
@@ -127,12 +128,15 @@ export const purchaseInvoiceSummarySchema = z.looseObject({
     updated_at: z.string(),
     finalized_at: nullableString,
     finalized_by: nullableString,
+    open_amount: nullableString,
+    payment_status: nullableString,
 });
 
 export const purchaseInvoiceSchema = purchaseInvoiceSummarySchema.extend({
     lines: z.array(purchaseLineSchema),
     vat_breakdown: z.array(purchaseVatSchema).nullish(),
     attachments: z.array(attachmentSchema).nullish(),
+    payments: z.array(paymentSchema).nullish(),
 });
 
 export const isPurchaseInvoiceResponse = schemaGuard(

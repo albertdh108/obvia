@@ -80,6 +80,10 @@ import type { DocumentKind } from "./lib/service";
 import { deleteDocument, listInvoices, listQuotes } from "./lib/slice";
 import { DOCUMENT_ROUTE } from "./document_helpers";
 import { DocumentStatus, KindBadge } from "./DocumentStatus";
+import {
+    PaymentStatusBadge,
+    PaymentStatusFilter,
+} from "@/components/modules/bank_statements/PaymentStatus";
 import { openDocumentPdf } from "./print";
 
 type Summary = QuoteSummary | InvoiceSummary;
@@ -268,6 +272,21 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                                         placeholder={t("sales.choose_customer")}
                                     />
                                 </div>
+                                {kind === "invoice" ? (
+                                    <PaymentStatusFilter
+                                        value={
+                                            filterBy === "payment_status"
+                                                ? filterValue
+                                                : ""
+                                        }
+                                        onChange={(value) =>
+                                            filterSelect(
+                                                "payment_status",
+                                                value,
+                                            )
+                                        }
+                                    />
+                                ) : null}
                             </div>
                         </PopoverContent>
                     </Popover>
@@ -309,6 +328,11 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                             <TableHead className="text-right">
                                 {t("sales.total_incl")}
                             </TableHead>
+                            {kind === "invoice" ? (
+                                <TableHead className="text-right">
+                                    {t("bank.open_amount")}
+                                </TableHead>
+                            ) : null}
                             <TableHead>{t("common.status")}</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -428,8 +452,25 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                                     <TableCell className="text-right">
                                         {formatAmount(item.total)}
                                     </TableCell>
-                                    <TableCell>
+                                    {invoice ? (
+                                        <TableCell
+                                            className="text-right"
+                                            data-testid="open-amount"
+                                        >
+                                            {invoice.open_amount
+                                                ? formatAmount(
+                                                      invoice.open_amount,
+                                                  )
+                                                : ""}
+                                        </TableCell>
+                                    ) : null}
+                                    <TableCell className="space-x-1">
                                         <DocumentStatus status={item.status} />
+                                        {invoice ? (
+                                            <PaymentStatusBadge
+                                                status={invoice.payment_status}
+                                            />
+                                        ) : null}
                                     </TableCell>
                                 </TableRow>
                             );
