@@ -23,6 +23,16 @@ use crate::tenant::sales::document::{
 use crate::tenant::sales::lines::SalesLineHelper;
 use serde::Deserialize;
 
+/// `{ id, updated_at, send_peppol }`: make final; `send_peppol` "true"
+/// also sends it over Peppol (a problem is then kept on the document).
+#[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
+pub struct FinalizeInput {
+    pub id: uuid::Uuid,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+    #[serde(default)]
+    pub send_peppol: String,
+}
+
 /// An invoice or credit note as the client sends it. Empty `due_date`: the
 /// invoice date plus the customer's payment term (else the settings');
 /// empty `language`: the customer's.

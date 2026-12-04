@@ -70,6 +70,15 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::journals::handler::select_list,
         crate::tenant::invoicing_settings::handler::get,
         crate::tenant::invoicing_settings::handler::update,
+        crate::tenant::peppol::handler::status,
+        crate::tenant::peppol::handler::register_company,
+        crate::tenant::peppol::handler::verify_customer,
+        crate::tenant::peppol::handler::send,
+        crate::tenant::peppol::handler::refresh,
+        crate::tenant::peppol::handler::fetch,
+        crate::tenant::peppol::handler::inbox,
+        crate::tenant::peppol::handler::retry_import,
+        crate::tenant::peppol::handler::xml,
         crate::tenant::quotes::handler::get,
         crate::tenant::quotes::handler::list,
         crate::tenant::quotes::handler::create,
@@ -226,6 +235,7 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         (name = "Inventory Movements", description = "Inventory movement operations"),
         (name = "Inventory Reservations", description = "Inventory reservation operations"),
         (name = "Owner Profile", description = "Tenant owner profile operations"),
+        (name = "Peppol", description = "E-invoicing over the Peppol network through a provider"),
         (name = "Products", description = "Product operations"),
         (name = "Services", description = "Service operations"),
         (name = "Tasks", description = "Task operations"),
@@ -372,7 +382,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 181);
+        assert_eq!(paths.len(), 190);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -394,6 +404,7 @@ mod tests {
             ("/api/inventory_movements/", 8),
             ("/api/inventory_reservations/", 8),
             ("/api/owner_profile/", 2),
+            ("/api/peppol/", 9),
             ("/api/products/", 8),
             ("/api/services/", 8),
             ("/api/tasks/", 8),

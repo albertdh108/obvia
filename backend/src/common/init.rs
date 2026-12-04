@@ -79,6 +79,7 @@ pub async fn init_default_app(
     app_state: AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>,
 ) -> Result<Router> {
     let app_state = Arc::new(app_state);
+    crate::tenant::peppol::jobs::spawn(app_state.clone());
     Ok(Router::new().merge(crate::common::api_docs::routes()).nest(
         "/api",
         Router::new()
@@ -126,6 +127,7 @@ pub async fn init_default_app(
             .merge(crate::tenant::owner_profile::routes::routes(
                 app_state.clone(),
             ))
+            .merge(crate::tenant::peppol::routes::routes(app_state.clone()))
             .merge(crate::tenant::products::routes::routes(app_state.clone()))
             .merge(crate::tenant::services::routes::routes(app_state.clone()))
             .merge(crate::tenant::tasks::routes::routes(app_state.clone()))

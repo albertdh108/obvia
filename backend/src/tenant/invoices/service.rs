@@ -96,7 +96,7 @@ where
 {
     /// The PDF of an invoice: a final one with the copies it keeps, a draft
     /// with the seller and customer as they are now.
-    async fn invoice_pdf(
+    pub(crate) async fn invoice_pdf(
         &self,
         invoice: &InvoiceFull,
     ) -> AccountingServiceResult<(Vec<u8>, Value)> {
