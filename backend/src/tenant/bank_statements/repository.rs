@@ -48,6 +48,8 @@ use uuid::Uuid;
 pub enum AllocationTarget {
     Invoice(Uuid),
     PurchaseInvoice(Uuid),
+    /// An open item of the opening balance.
+    OpeningItem(Uuid),
     Account {
         account_id: Uuid,
         customer_id: Option<Uuid>,
@@ -209,12 +211,15 @@ const LINE_SELECT: &str = "
     ) a ON TRUE";
 
 const ALLOCATION_SELECT: &str = "
-    SELECT a.id, a.line_id, a.target, a.invoice_id, a.purchase_invoice_id, a.account_id,
-        coalesce(a.customer_id, i.customer_id, p.supplier_id) as customer_id,
+    SELECT a.id, a.line_id, a.target, a.invoice_id, a.purchase_invoice_id, a.opening_item_id,
+        a.account_id,
+        coalesce(a.customer_id, i.customer_id, p.supplier_id, oi.customer_id) as customer_id,
         CASE WHEN i.id IS NOT NULL THEN i.year || '/' || lpad(i.number::TEXT, 5, '0')
              WHEN p.id IS NOT NULL THEN pj.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0')
+             WHEN oi.id IS NOT NULL THEN oi.document_number
         END as document_display_number,
-        coalesce(i.kind, p.kind) as document_kind,
+        coalesce(i.kind, p.kind, CASE WHEN oi.id IS NOT NULL THEN 'opening_item' END)
+            as document_kind,
         acc.code as account_code, acc.name as account_name,
         acc.code || ' ' || acc.name as account_label,
         coalesce(i.customer ->> 'name', p.supplier ->> 'name', c.name) as customer_name,
@@ -224,11 +229,14 @@ const ALLOCATION_SELECT: &str = "
     LEFT JOIN purchase_invoices p ON p.id = a.purchase_invoice_id
     LEFT JOIN accounting_entries pe ON pe.id = p.journal_entry_id
     LEFT JOIN accounting_journals pj ON pj.id = pe.journal_id
+    LEFT JOIN opening_items oi ON oi.id = a.opening_item_id
     LEFT JOIN accounting_accounts acc ON acc.id = a.account_id
-    LEFT JOIN customers c ON c.id = coalesce(a.customer_id, i.customer_id, p.supplier_id)";
+    LEFT JOIN customers c
+        ON c.id = coalesce(a.customer_id, i.customer_id, p.supplier_id, oi.customer_id)";
 
 /// Final documents with what is still open. Sales invoices are paid by
 /// money in, sales credit notes by money out; purchases the other way.
+/// Open items of the opening balance: receivables in, payables out.
 const OPEN_DOCUMENTS: &str = "
     SELECT 'invoice' as target, i.id, i.kind,
         i.year || '/' || lpad(i.number::TEXT, 5, '0') as display_number,
@@ -251,7 +259,15 @@ const OPEN_DOCUMENTS: &str = "
     JOIN purchase_invoice_open_amounts o ON o.id = p.id
     JOIN customers c ON c.id = p.supplier_id
     JOIN accounting_entries e ON e.id = p.journal_entry_id
-    JOIN accounting_journals j ON j.id = e.journal_id";
+    JOIN accounting_journals j ON j.id = e.journal_id
+    UNION ALL
+    SELECT 'opening_item', o.id, 'opening_item', o.document_number,
+        o.customer_id, c.name, CASE WHEN NOT o.incoming THEN c.name END,
+        o.document_date, o.due_date, o.amount, v.open_amount,
+        o.payment_reference, NULL::TEXT, o.incoming
+    FROM opening_items o
+    JOIN opening_item_open_amounts v ON v.id = o.id
+    JOIN customers c ON c.id = o.customer_id";
 
 /// Digits only, as stored on bank lines.
 fn reference_digits_sql(column: &str) -> String {
@@ -327,6 +343,7 @@ async fn suggestions_for(
             a.target == target
                 && (a.invoice_id == Some(id)
                     || a.purchase_invoice_id == Some(id)
+                    || a.opening_item_id == Some(id)
                     || a.account_id == Some(id))
         })
     };
@@ -339,8 +356,8 @@ async fn suggestions_for(
             "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
                  due_date, amount, open_amount, structured_reference, supplier_number
              FROM ({OPEN_DOCUMENTS}) d
-             WHERE d.target = 'invoice' AND d.incoming = $1 AND d.open_amount > 0
-               AND {} = $2",
+             WHERE d.target IN ('invoice', 'opening_item') AND d.incoming = $1
+               AND d.open_amount > 0 AND {} = $2",
             reference_digits_sql("d.structured_reference")
         )))
         .bind(incoming)
@@ -348,7 +365,7 @@ async fn suggestions_for(
         .fetch_all(&mut *conn)
         .await?;
         for d in documents {
-            if already("invoice", d.id) {
+            if already(&d.target, d.id) {
                 continue;
             }
             let reason = if d.open_amount == rest {
@@ -360,7 +377,7 @@ async fn suggestions_for(
                 &mut found,
                 Suggestion {
                     index: 0,
-                    target: "invoice".into(),
+                    target: d.target,
                     target_id: d.id,
                     label: d.display_number,
                     customer_id: Some(d.customer_id),
@@ -441,6 +458,45 @@ async fn suggestions_for(
                     customer_name: Some(d.customer_name),
                     amount: d.open_amount,
                     reason: "customer_iban".into(),
+                },
+            );
+        }
+        // Open items of the opening balance of a contact with this IBAN and
+        // exactly this amount, as a proposal only.
+        let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
+            "SELECT d.target, d.id, d.kind, d.display_number, d.customer_id, d.customer_name,
+                 d.supplier_name, d.invoice_date, d.due_date, d.amount, d.open_amount,
+                 d.structured_reference, d.supplier_number
+             FROM ({OPEN_DOCUMENTS}) d
+             JOIN customers c ON c.id = d.customer_id
+             WHERE d.target = 'opening_item' AND d.incoming = $1 AND d.open_amount = $2
+               AND upper(replace(c.iban, ' ', '')) = $3
+             ORDER BY d.due_date"
+        )))
+        .bind(incoming)
+        .bind(&rest)
+        .bind(iban)
+        .fetch_all(&mut *conn)
+        .await?;
+        for d in documents {
+            if already("opening_item", d.id)
+                || found
+                    .iter()
+                    .any(|s: &Suggestion| s.target == "opening_item" && s.target_id == d.id)
+            {
+                continue;
+            }
+            push(
+                &mut found,
+                Suggestion {
+                    index: 0,
+                    target: "opening_item".into(),
+                    target_id: d.id,
+                    label: d.display_number,
+                    customer_id: Some(d.customer_id),
+                    customer_name: Some(d.customer_name),
+                    amount: d.open_amount,
+                    reason: "contact_iban".into(),
                 },
             );
         }
@@ -566,6 +622,14 @@ async fn document_account(
     let (table, id) = match target {
         AllocationTarget::Invoice(id) => ("invoices", *id),
         AllocationTarget::PurchaseInvoice(id) => ("purchase_invoices", *id),
+        AllocationTarget::OpeningItem(id) => {
+            return Ok(sqlx::query_as(
+                "SELECT account_id, customer_id FROM opening_items WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_optional(&mut *conn)
+            .await?);
+        }
         AllocationTarget::Account {
             account_id,
             customer_id,
@@ -698,11 +762,18 @@ async fn lock_group(conn: &mut PgConnection, target: &AllocationTarget) -> Repos
     let table = match target {
         AllocationTarget::Invoice(_) => "invoices",
         AllocationTarget::PurchaseInvoice(_) => "purchase_invoices",
+        AllocationTarget::OpeningItem(id) => {
+            sqlx::query("SELECT id FROM opening_items WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .execute(&mut *conn)
+                .await?;
+            return Ok(());
+        }
         AllocationTarget::Account { .. } => return Ok(()),
     };
     let id = match target {
         AllocationTarget::Invoice(id) | AllocationTarget::PurchaseInvoice(id) => *id,
-        AllocationTarget::Account { .. } => return Ok(()),
+        AllocationTarget::OpeningItem(_) | AllocationTarget::Account { .. } => return Ok(()),
     };
     sqlx::query(AssertSqlSafe(format!(
         "SELECT g.id FROM {table} d JOIN {table} g ON g.id = coalesce(d.credited_invoice_id, d.id)
@@ -729,6 +800,7 @@ async fn check_allocation(
     let (target, id) = match &request.target {
         AllocationTarget::Invoice(id) => ("invoice", *id),
         AllocationTarget::PurchaseInvoice(id) => ("purchase_invoice", *id),
+        AllocationTarget::OpeningItem(id) => ("opening_item", *id),
         AllocationTarget::Account {
             account_id,
             customer_id,
@@ -760,10 +832,17 @@ async fn check_allocation(
     let Some(document) = open_document(conn, target, id).await? else {
         return Ok(Some(AllocateOutcome::DocumentNotFinal));
     };
-    let document_incoming = matches!(
-        (target, document.kind.as_str()),
-        ("invoice", "invoice") | ("purchase_invoice", "credit_note")
-    );
+    let document_incoming = if target == "opening_item" {
+        sqlx::query_scalar("SELECT incoming FROM opening_items WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?
+    } else {
+        matches!(
+            (target, document.kind.as_str()),
+            ("invoice", "invoice") | ("purchase_invoice", "credit_note")
+        )
+    };
     if document_incoming != incoming {
         return Ok(Some(AllocateOutcome::WrongDirection));
     }
@@ -786,24 +865,41 @@ async fn insert_allocation(
     } else {
         -request.amount.clone()
     };
-    let (target, invoice_id, purchase_invoice_id, account_id, customer_id) = match &request.target {
-        AllocationTarget::Invoice(id) => ("invoice", Some(*id), None, None, None),
-        AllocationTarget::PurchaseInvoice(id) => ("purchase_invoice", None, Some(*id), None, None),
+    let (mut invoice_id, mut purchase_invoice_id, mut opening_item_id) = (None, None, None);
+    let (mut account_id, mut customer_id) = (None, None);
+    let target = match &request.target {
+        AllocationTarget::Invoice(id) => {
+            invoice_id = Some(*id);
+            "invoice"
+        }
+        AllocationTarget::PurchaseInvoice(id) => {
+            purchase_invoice_id = Some(*id);
+            "purchase_invoice"
+        }
+        AllocationTarget::OpeningItem(id) => {
+            opening_item_id = Some(*id);
+            "opening_item"
+        }
         AllocationTarget::Account {
-            account_id,
-            customer_id,
-        } => ("account", None, None, Some(*account_id), *customer_id),
+            account_id: account,
+            customer_id: customer,
+        } => {
+            account_id = Some(*account);
+            customer_id = *customer;
+            "account"
+        }
     };
     sqlx::query(
         "INSERT INTO bank_allocations
-             (line_id, target, invoice_id, purchase_invoice_id, account_id, customer_id, amount,
-              auto, journal_entry_id, created_by_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+             (line_id, target, invoice_id, purchase_invoice_id, opening_item_id, account_id,
+              customer_id, amount, auto, journal_entry_id, created_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
     )
     .bind(line.id)
     .bind(target)
     .bind(invoice_id)
     .bind(purchase_invoice_id)
+    .bind(opening_item_id)
     .bind(account_id)
     .bind(customer_id)
     .bind(signed)
@@ -837,7 +933,11 @@ async fn auto_match(
         let chosen = match (by_reference.as_slice(), by_iban.as_slice()) {
             ([one], _) => Some(AllocationRequest {
                 line_id: line.id,
-                target: AllocationTarget::Invoice(one.target_id),
+                target: if one.target == "opening_item" {
+                    AllocationTarget::OpeningItem(one.target_id)
+                } else {
+                    AllocationTarget::Invoice(one.target_id)
+                },
                 amount: one.amount.clone(),
             }),
             ([], [one]) => Some(AllocationRequest {
@@ -1173,6 +1273,9 @@ impl BankStatementsRepository for PgPool {
                     }
                     "purchase_invoice" => AllocationTarget::PurchaseInvoice(
                         allocation.purchase_invoice_id.unwrap_or_default(),
+                    ),
+                    "opening_item" => AllocationTarget::OpeningItem(
+                        allocation.opening_item_id.unwrap_or_default(),
                     ),
                     _ => AllocationTarget::Account {
                         account_id: allocation.account_id.unwrap_or_default(),

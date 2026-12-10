@@ -259,6 +259,7 @@ where
         let target = match suggestion.target.as_str() {
             "invoice" => AllocationTarget::Invoice(suggestion.target_id),
             "purchase_invoice" => AllocationTarget::PurchaseInvoice(suggestion.target_id),
+            "opening_item" => AllocationTarget::OpeningItem(suggestion.target_id),
             _ => AllocationTarget::Account {
                 account_id: suggestion.target_id,
                 customer_id: suggestion.customer_id,

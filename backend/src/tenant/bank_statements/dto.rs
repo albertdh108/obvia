@@ -33,7 +33,7 @@ pub const AMOUNT_ZERO: &str = "Az összegnek nagyobbnak kell lennie nullánál";
 pub const INDEX_INVALID: &str = "Hibás javaslat";
 
 /// `{ line_id, target, target_id, amount, customer_id }`. `target` is
-/// invoice, purchase_invoice or account; `amount` is without sign (the sign
+/// invoice, purchase_invoice, opening_item or account; `amount` is without sign (the sign
 /// comes from the line); `customer_id` only for an account (optional).
 #[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
 pub struct AllocateInput {
@@ -87,7 +87,8 @@ pub struct SuggestionChoice {
 #[derive(Clone, Debug, Deserialize, utoipa::IntoParams)]
 pub struct OpenDocumentsQuery {
     /// in: money in (customer invoices, purchase credit notes); out: money
-    /// out (purchase invoices, customer credit notes).
+    /// out (purchase invoices, customer credit notes); open items of the
+    /// opening balance by their direction.
     #[serde(default)]
     pub direction: String,
     #[serde(default)]
@@ -170,6 +171,7 @@ impl AllocateInput {
             (_, None) => None,
             ("invoice", Some(id)) => Some(AllocationTarget::Invoice(id)),
             ("purchase_invoice", Some(id)) => Some(AllocationTarget::PurchaseInvoice(id)),
+            ("opening_item", Some(id)) => Some(AllocationTarget::OpeningItem(id)),
             ("account", Some(id)) => Some(AllocationTarget::Account {
                 account_id: id,
                 customer_id,
@@ -219,7 +221,9 @@ impl AcceptSuggestionInput {
                 errors.insert("target".into(), REQUIRED.into());
                 None
             }
-            t @ ("invoice" | "purchase_invoice" | "account") => Some(t.to_string()),
+            t @ ("invoice" | "purchase_invoice" | "opening_item" | "account") => {
+                Some(t.to_string())
+            }
             _ => {
                 errors.insert("target".into(), TARGET_INVALID.into());
                 None

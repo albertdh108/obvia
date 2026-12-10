@@ -103,10 +103,13 @@ pub struct BankLineView {
 pub struct AllocationView {
     pub id: Uuid,
     pub line_id: Uuid,
-    /// invoice, purchase_invoice or account.
+    /// invoice, purchase_invoice, opening_item or account.
     pub target: String,
     pub invoice_id: Option<Uuid>,
     pub purchase_invoice_id: Option<Uuid>,
+    /// An open item of the opening balance.
+    #[sqlx(default)]
+    pub opening_item_id: Option<Uuid>,
     pub account_id: Option<Uuid>,
     pub customer_id: Option<Uuid>,
     /// Number of the invoice or purchase invoice.
@@ -133,7 +136,7 @@ pub struct AllocationView {
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct Suggestion {
     pub index: i32,
-    /// invoice, purchase_invoice or account.
+    /// invoice, purchase_invoice, opening_item or account.
     pub target: String,
     pub target_id: Uuid,
     /// Document number, or account code and name.
@@ -144,8 +147,8 @@ pub struct Suggestion {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub amount: BigDecimal,
-    /// structured_reference, structured_reference_amount, supplier_iban, customer_iban or
-    /// counterparty_account.
+    /// structured_reference, structured_reference_amount, supplier_iban, customer_iban,
+    /// contact_iban (an open item of the opening balance) or counterparty_account.
     pub reason: String,
 }
 
@@ -167,11 +170,12 @@ pub struct BankStatementFull {
 /// A final document with an amount still open, for the match dialog.
 #[derive(Clone, Debug, PartialEq, Serialize, FromRow, utoipa::ToSchema)]
 pub struct OpenDocument {
-    /// invoice or purchase_invoice.
+    /// invoice, purchase_invoice or opening_item.
     pub target: String,
     pub id: Uuid,
-    /// invoice or credit_note.
+    /// invoice or credit_note; opening_item for open items.
     pub kind: String,
+    /// For open items: their document number.
     pub display_number: String,
     pub customer_id: Uuid,
     pub customer_name: String,
