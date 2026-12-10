@@ -19,6 +19,7 @@
 
 use crate::common::error::RepositoryResult;
 use crate::tenant::accounting_reports::model::{GeneralLedgerLine, TrialBalanceRow};
+use crate::tenant::year_end::ledger::{Balance, balances_until, needs_provisional_opening};
 use async_trait::async_trait;
 use chrono::NaiveDate;
 #[cfg(test)]
@@ -41,6 +42,12 @@ pub trait AccountingReportsRepository: Send + Sync {
         account_id: Uuid,
         fiscal_year_id: Uuid,
     ) -> RepositoryResult<Vec<GeneralLedgerLine>>;
+    /// The provisional opening balances of a year without opening entry
+    /// (per account and contact), or None when it needs none.
+    async fn provisional_opening(
+        &self,
+        fiscal_year_id: Uuid,
+    ) -> RepositoryResult<Option<Vec<Balance>>>;
 }
 
 #[async_trait]
@@ -97,5 +104,26 @@ impl AccountingReportsRepository for PgPool {
         .bind(fiscal_year_id)
         .fetch_all(self)
         .await?)
+    }
+
+    async fn provisional_opening(
+        &self,
+        fiscal_year_id: Uuid,
+    ) -> RepositoryResult<Option<Vec<Balance>>> {
+        let mut tx = self.begin().await?;
+        let start: NaiveDate =
+            sqlx::query_scalar("SELECT start_date FROM accounting_fiscal_years WHERE id = $1")
+                .bind(fiscal_year_id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if !needs_provisional_opening(&mut tx, fiscal_year_id, start).await? {
+            return Ok(None);
+        }
+        let Some(until) = start.pred_opt() else {
+            return Ok(None);
+        };
+        let balances = balances_until(&mut tx, until, start).await?;
+        tx.commit().await?;
+        Ok(Some(balances))
     }
 }

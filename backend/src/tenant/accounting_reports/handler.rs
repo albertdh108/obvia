@@ -214,8 +214,11 @@ mod tests {
                     credit: BigDecimal::from(0),
                     balance_debit: BigDecimal::from(121),
                     balance_credit: BigDecimal::from(0),
+                    opening_debit: BigDecimal::from(0),
+                    opening_credit: BigDecimal::from(0),
                 }])
             });
+        reports.expect_provisional_opening().returning(|_| Ok(None));
         let mut state = app_state();
         let (years, reports) = (Arc::new(years), Arc::new(reports));
         state

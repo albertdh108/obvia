@@ -41,6 +41,16 @@ pub struct TrialBalanceRow {
     #[schema(value_type = String)]
     #[serde(serialize_with = "serialize_money")]
     pub balance_credit: BigDecimal,
+    /// Provisional opening balance (included in debit and credit); zero
+    /// when the year has its opening entry.
+    #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
+    #[sqlx(default)]
+    pub opening_debit: BigDecimal,
+    #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
+    #[sqlx(default)]
+    pub opening_credit: BigDecimal,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -48,6 +58,9 @@ pub struct TrialBalance {
     pub fiscal_year_id: Uuid,
     pub fiscal_year_name: String,
     pub date_to: Option<NaiveDate>,
+    /// The year has no opening entry yet while earlier years exist: the
+    /// opening balances are computed from them.
+    pub opening_provisional: bool,
     pub rows: Vec<TrialBalanceRow>,
     #[schema(value_type = String)]
     #[serde(serialize_with = "serialize_money")]
@@ -88,6 +101,12 @@ pub struct GeneralLedger {
     pub account_name: String,
     pub fiscal_year_id: Uuid,
     pub fiscal_year_name: String,
+    /// See [`TrialBalance::opening_provisional`].
+    pub opening_provisional: bool,
+    /// Provisional opening balance, debit minus credit (zero otherwise).
+    #[schema(value_type = String)]
+    #[serde(serialize_with = "serialize_money")]
+    pub opening_balance: BigDecimal,
     pub lines: Vec<GeneralLedgerLine>,
     #[schema(value_type = String)]
     #[serde(serialize_with = "serialize_money")]
@@ -95,7 +114,7 @@ pub struct GeneralLedger {
     #[schema(value_type = String)]
     #[serde(serialize_with = "serialize_money")]
     pub total_credit: BigDecimal,
-    /// Debit minus credit over the year.
+    /// Opening balance plus debit minus credit over the year.
     #[schema(value_type = String)]
     #[serde(serialize_with = "serialize_money")]
     pub closing_balance: BigDecimal,
