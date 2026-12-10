@@ -66,6 +66,18 @@ Gebruik een proefbedrijf, nooit echte klantgegevens.
 - [ ] Een factuur ontvangen in de playground: wordt een concept-aankoopfactuur met PDF.
 - [ ] Een factuur van een onbekende leverancier: leverancier wordt aangemaakt.
 
-## 8 en 9
+## 8. Btw-aangifte en listings
 
-Wordt aangevuld als die secties af zijn (btw-aangifte, listings, jaarafsluiting).
+- [ ] Instellingen > Facturatie: aangifte per maand of per kwartaal, rekeningen 4512 en 4112.
+- [ ] Nieuwe aangifte: de roosters kloppen met de facturen en aankoopfacturen van de periode.
+- [ ] Op een rooster klikken: de juiste boekingen verschijnen.
+- [ ] Rooster 61 of 62 invullen en opslaan: rooster 71 of 72 past zich aan.
+- [ ] XML downloaden en (met de boekhouder) in Intervat opladen: geen fouten.
+- [ ] Afsluiten: vereffeningsboeking in DIV naar 4512 of 4112; daarna kan niets meer geboekt worden in die periode.
+- [ ] Aankoopfactuur met een datum in een afgesloten periode: wordt geboekt op de eerste open dag en telt mee in de volgende aangifte.
+- [ ] Klantenlisting van een jaar: klanten boven 250 euro, XML downloaden.
+- [ ] Intracommunautaire opgave van een kwartaal: EU-klanten, XML downloaden.
+
+## 9
+
+Wordt aangevuld als die sectie af is (jaarafsluiting, jaarrekening, 281.50).

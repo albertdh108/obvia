@@ -1,6 +1,6 @@
 # Status of the fork
 
-State on 4 December 2026, after section 7. Work pauses here for a week. The owner
+State on 10 December 2026, after section 8. The owner
 tests once all code is finished (decision of 4 Dec 2026); until then each section
 is checked with automated tests, a review and a browser test by the builder.
 
@@ -18,20 +18,21 @@ holds everything:
 | `aankoop` | 5 suppliers and purchase invoices | `purchases.md` |
 | `bank` | 6 bank statements (CODA), reconciliation, payment status | `banking.md` |
 | `peppol` | 7 Peppol e-invoicing, send and receive | `peppol.md` |
+| `btw` | 8 VAT return (Intervat), client listing, intra-Community listing | `vat-return.md` |
 
-`peppol` is the current state. Upstream (`kovacsdavid/obvia` main) is fully
+`btw` is the current state. Upstream (`kovacsdavid/obvia` main) is fully
 merged into it (last on 4 Dec 2026). Plan for the rest: `european-standard.md`.
 Postponed features: `open-points.md`.
 
 ## Numbers
 
-| | Upstream main | This fork (`peppol`) |
+| | Upstream main | This fork (`btw`) |
 |---|---|---|
-| Commits ahead | – | 117 |
-| Server modules (`backend/src/tenant`) | 18 | 31 |
-| Lines added | – | about 72,600 in 471 files (37,600 Rust, 28,500 TypeScript) |
-| Server tests | 944 | 1152 |
-| Screen tests | – | 887 |
+| Commits ahead | – | 131 |
+| Server modules (`backend/src/tenant`) | 18 | 34 |
+| Lines added | – | about 82,800 in 519 files |
+| Server tests | 944 | 1174 |
+| Screen tests | – | 922 |
 
 ## What works (checked in the browser by the builder)
 
@@ -50,6 +51,11 @@ Postponed features: `open-points.md`.
   the official EN 16931 and Peppol rules; sending at finalize; status follow-up;
   received invoices become draft purchase invoices; inbox for documents that
   cannot be imported.
+- VAT return: grids per posted entry (Belgian rules in `packs/be.json`), drill-down
+  per grid, manual grids 61/62/91, Intervat XML valid against the official XSD,
+  closing with settlement entry to 4512/4112 and a lock on the period; late
+  purchase invoices are booked in the first open period; client listing and
+  intra-Community listing with XML.
 
 ## Not yet tested for real
 
@@ -59,13 +65,13 @@ Postponed features: `open-points.md`.
 | Peppol live | identity check of the company at Recommand by a representative, then `playground = false` |
 | E-mail of invoices | an SMTP account in the server configuration |
 | CODA files of a real bank | a statement file of each bank used |
+| Intervat upload of the XML | a test upload by the owner or the accountant |
 | Everything by the owner | the test plan in `testplan.md`, once all code is finished |
 
 ## Remaining work
 
 | Step | Content |
 |---|---|
-| Section 8 | VAT return (Intervat), client listing, EC sales list; built as report definitions per country (`european-standard.md`, phase C) |
 | Section 9 | year-end closing, opening balances, NBB annual account, 281.50 |
 | Phase A | Belgian rules gathered in a Belgian country pack; tax engine, address format, payment reference, identifiers as interfaces |
 | Phase D | Dutch country pack as the second country |
