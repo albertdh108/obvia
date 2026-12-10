@@ -194,6 +194,33 @@ pub async fn lines<A: AppStateInterface>(
 }
 
 #[utoipa::path(
+    get, path = "/api/vat_returns/without_grids", tag = "Accounting",
+    summary = "The posted sales and purchase documents of a return's period without grids",
+    params(IdQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Lines (amount 0.00)", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, Vec<crate::tenant::vat_returns::model::GridLine>>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Not found")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::vat_returns::handler::without_grids",
+    skip(app_state)
+)]
+pub async fn without_grids<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(payload): Query<IdQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result =
+        map_handler_err(service.without_grids(&payload.id).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
     get, path = "/api/vat_returns/xml", tag = "Accounting",
     summary = "The Intervat XML file of a return (frozen once closed)",
     params(IdQuery),

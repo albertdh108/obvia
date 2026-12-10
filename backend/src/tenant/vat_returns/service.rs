@@ -46,6 +46,7 @@ pub const NO_JOURNAL: &str = "Nincs aktív vegyes napló az áfa elszámolásáh
 pub const NO_FISCAL_YEAR: &str = "Az időszak végére nincs nyitott üzleti év";
 pub const GRID_91_ONLY_DECEMBER: &str =
     "A 91-es rovat csak a decemberi vagy a 4. negyedéves bevallásban tölthető ki";
+pub const ENTRIES_WITHOUT_GRIDS: &str = "Az időszak egyes számláinak nincsenek áfarovatai (az adókulcs nem szerepel a bevallásban); javítsa az adókulcsot, majd zárja le újra";
 pub const DELETED: &str = "Az áfabevallás törölve";
 
 fn field(name: &str, message: &'static str) -> AccountingServiceError {
@@ -71,6 +72,10 @@ pub trait VatReturnsService {
         &self,
         id: &str,
         grid: &str,
+    ) -> impl Future<Output = AccountingServiceResult<Vec<GridLine>>> + Send;
+    fn without_grids(
+        &self,
+        id: &str,
     ) -> impl Future<Output = AccountingServiceResult<Vec<GridLine>>> + Send;
     fn xml(&self, id: &str) -> impl Future<Output = AccountingServiceResult<XmlFile>> + Send;
     fn delete(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<()>> + Send;
@@ -152,6 +157,7 @@ where
             CloseOutcome::SettlementAccounts => Err(rule(SETTLEMENT_ACCOUNTS)),
             CloseOutcome::NoJournal => Err(rule(NO_JOURNAL)),
             CloseOutcome::NoFiscalYear => Err(rule(NO_FISCAL_YEAR)),
+            CloseOutcome::EntriesWithoutGrids(_) => Err(rule(ENTRIES_WITHOUT_GRIDS)),
             CloseOutcome::Xml(e) => Err(rule(e.message())),
         }
     }
@@ -167,6 +173,16 @@ where
             .module()
             .vat_returns_repo(tenant)?
             .lines(id, grid.to_string())
+            .await?)
+    }
+
+    async fn without_grids(&self, id: &str) -> AccountingServiceResult<Vec<GridLine>> {
+        let tenant = self.active_tenant()?;
+        let id = parse_id(id).map_err(|e| field("id", e))?;
+        Ok(self
+            .module()
+            .vat_returns_repo(tenant)?
+            .without_grids(id)
             .await?)
     }
 

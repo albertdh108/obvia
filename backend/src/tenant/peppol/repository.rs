@@ -576,14 +576,6 @@ impl PeppolRepository for PgPool {
             Some("imported") if linked.is_some() => return Ok(ImportOutcome::AlreadyImported),
             Some(_) => {}
         }
-        if crate::tenant::vat_return::lock::is_locked(
-            crate::tenant::vat_return::lock::locked_until(&mut tx).await?,
-            draft.invoice_date,
-        ) {
-            return Ok(ImportOutcome::Problem(
-                crate::tenant::vat_return::lock::PERIOD_LOCKED.into(),
-            ));
-        }
         let (supplier_id, supplier_account) = supplier_on(&mut tx, &draft, sub).await?;
         let settings = settings_on(&mut tx).await?;
         let Some(account) = supplier_account.or(settings.default_expense_account_id) else {

@@ -51,6 +51,10 @@ pub struct PurchaseInvoiceResolved {
     pub credited_invoice_display_number: Option<String>,
     pub journal_entry_id: Option<Uuid>,
     pub journal_entry_display_number: Option<String>,
+    /// The date of the accounting entry. Differs from the invoice date
+    /// when the document was dated in a closed VAT period: it is then
+    /// booked on the first open day, in the next return.
+    pub booking_date: Option<NaiveDate>,
     pub notes: String,
     pub finalized_at: Option<DateTime<Utc>>,
     pub created_by: String,
@@ -216,6 +220,7 @@ pub mod tests {
                 credited_invoice_display_number: None,
                 journal_entry_id: final_.then(Uuid::now_v7),
                 journal_entry_display_number: None,
+                booking_date: None,
                 notes: String::new(),
                 finalized_at: final_.then_some(*TEST_TIME),
                 created_by: "Test User".to_string(),

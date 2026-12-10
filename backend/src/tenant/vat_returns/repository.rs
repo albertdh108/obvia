@@ -18,6 +18,7 @@
  */
 
 use crate::common::error::RepositoryResult;
+use crate::tenant::invoicing_settings::model::InvoicingSettings;
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
     JournalEntryLineInput, JournalEntryUserInput,
@@ -28,7 +29,7 @@ use crate::tenant::vat_return::pack::{Pack, ReturnTotals};
 use crate::tenant::vat_return::period::{
     declarant_on, file_period, grid_sums, period_end, period_start_of,
 };
-use crate::tenant::vat_return::record::pack_on;
+use crate::tenant::vat_return::record::{ENTRIES_WITHOUT_GRIDS, pack_on, regrade_period};
 use crate::tenant::vat_return::xml::{self, XmlError, amount};
 use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
 use async_trait::async_trait;
@@ -71,6 +72,9 @@ pub enum CloseOutcome {
     SettlementAccounts,
     NoJournal,
     NoFiscalYear,
+    /// Posted sales or purchase entries of the period have no grids (a tax
+    /// the pack cannot map).
+    EntriesWithoutGrids(u64),
     Xml(XmlError),
 }
 
@@ -108,6 +112,8 @@ pub trait VatReturnsRepository: Send + Sync {
         sub: Uuid,
     ) -> RepositoryResult<CloseOutcome>;
     async fn lines(&self, id: Uuid, grid: String) -> RepositoryResult<Vec<GridLine>>;
+    /// The posted sales and purchase entries of the period without grids.
+    async fn without_grids(&self, id: Uuid) -> RepositoryResult<Vec<GridLine>>;
     async fn xml(&self, id: Uuid) -> RepositoryResult<XmlOutcome>;
     async fn delete(&self, id: Uuid) -> RepositoryResult<DeleteOutcome>;
 }
@@ -141,6 +147,63 @@ fn text_map(grids: &BTreeMap<String, BigDecimal>) -> BTreeMap<String, String> {
     grids.iter().map(|(k, v)| (k.clone(), amount(v))).collect()
 }
 
+/// The VAT accounts the settlement entry clears: the accounts of the tax
+/// rates and the VAT accounts of the settings, not the settlement accounts.
+async fn vat_accounts_on(
+    conn: &mut PgConnection,
+    settings: &InvoicingSettings,
+) -> RepositoryResult<Vec<Uuid>> {
+    let mut accounts: Vec<Uuid> =
+        sqlx::query_scalar("SELECT DISTINCT account_id FROM taxes WHERE account_id IS NOT NULL")
+            .fetch_all(&mut *conn)
+            .await?;
+    accounts.extend(settings.vat_account_id);
+    accounts.extend(settings.deductible_vat_account_id);
+    accounts.retain(|a| {
+        Some(*a) != settings.vat_settlement_payable_account_id
+            && Some(*a) != settings.vat_settlement_recoverable_account_id
+    });
+    accounts.sort();
+    accounts.dedup();
+    Ok(accounts)
+}
+
+/// What the books say is owed for the period: the credit balance of the
+/// VAT accounts up to the period end (negative: to recover), leaving out
+/// the return's own settlement entry.
+async fn ledger_due_on(
+    conn: &mut PgConnection,
+    row: &VatReturnRow,
+) -> RepositoryResult<BigDecimal> {
+    let settings = settings_on(conn).await?;
+    let accounts = vat_accounts_on(conn, &settings).await?;
+    let net: Option<BigDecimal> = sqlx::query_scalar(
+        "SELECT sum(l.credit - l.debit) FROM accounting_entry_lines l
+         JOIN accounting_entries e ON e.id = l.entry_id
+         WHERE e.status = 'posted' AND e.entry_date <= $1 AND l.account_id = ANY($2)
+           AND e.id IS DISTINCT FROM $3",
+    )
+    .bind(row.period_end)
+    .bind(&accounts)
+    .bind(row.settlement_entry_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(net.unwrap_or_default())
+}
+
+async fn count_without_grids(conn: &mut PgConnection, row: &VatReturnRow) -> RepositoryResult<i64> {
+    if row.status == "closed" {
+        return Ok(0);
+    }
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT count(*) FROM ({ENTRIES_WITHOUT_GRIDS}) x"
+    )))
+    .bind(Some(row.period_start))
+    .bind(Some(row.period_end))
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
 /// The sums of a return: frozen when closed, live otherwise.
 async fn totals_on(
     conn: &mut PgConnection,
@@ -161,6 +224,13 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
         .await?
         .unwrap_or(&crate::tenant::vat_return::pack::BE_PACK);
     let totals = totals_on(conn, pack, &row).await?;
+    // The balance of the return without the manual grids 61 and 62, which
+    // the settlement entry does not book: positive is to pay.
+    let manual = decimal_map(&row.manual_grids);
+    let manual_grid = |code: &str| manual.get(code).cloned().unwrap_or_default();
+    let return_due = (&totals.due - manual_grid("61")) - (&totals.deductible - manual_grid("62"));
+    let ledger_due = ledger_due_on(conn, &row).await?;
+    let entries_without_grids = count_without_grids(conn, &row).await?;
     let grid = |code: &str| {
         totals
             .grids
@@ -176,6 +246,10 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
         total_refund: grid(&pack.form.balance_recoverable),
         total_xx: amount(&totals.due),
         total_yy: amount(&totals.deductible),
+        ledger_balance: amount(&ledger_due),
+        return_balance: amount(&return_due),
+        balance_difference: amount(&(&ledger_due - &return_due)),
+        entries_without_grids,
         grids: text_map(&totals.grids),
         manual_grids: text_map(&decimal_map(&row.manual_grids)),
         status: row.status,
@@ -260,9 +334,15 @@ impl VatReturnsRepository for PgPool {
     }
 
     async fn get(&self, id: Uuid) -> RepositoryResult<VatReturnView> {
-        let mut conn = self.acquire().await?;
-        let row = row_on(&mut conn, id).await?;
-        view_on(&mut conn, row).await
+        let mut tx = self.begin().await?;
+        let row = row_on(&mut tx, id).await?;
+        // Entries left without grids (a tax fixed since) get another try.
+        if row.status == "draft" {
+            regrade_period(&mut tx, row.period_start, row.period_end).await?;
+        }
+        let view = view_on(&mut tx, row).await?;
+        tx.commit().await?;
+        Ok(view)
     }
 
     async fn create(&self, start: Option<NaiveDate>, sub: Uuid) -> RepositoryResult<CreateOutcome> {
@@ -302,10 +382,10 @@ impl VatReturnsRepository for PgPool {
             (None, None) => {
                 let first: Option<NaiveDate> = sqlx::query_scalar(
                     "SELECT min(e.entry_date) FROM accounting_entries e
-                     WHERE e.status = 'posted' AND EXISTS (
-                         SELECT 1 FROM accounting_entry_lines l
-                         JOIN accounting_line_vat_grids g ON g.line_id = l.id
-                         WHERE l.entry_id = e.id)",
+                     WHERE e.status = 'posted'
+                       AND (EXISTS (SELECT 1 FROM invoices i WHERE i.journal_entry_id = e.id)
+                         OR EXISTS (SELECT 1 FROM purchase_invoices p
+                                    WHERE p.journal_entry_id = e.id))",
                 )
                 .fetch_one(&mut *tx)
                 .await?;
@@ -405,6 +485,10 @@ impl VatReturnsRepository for PgPool {
         ) else {
             return Ok(CloseOutcome::SettlementAccounts);
         };
+        let left = regrade_period(&mut tx, row.period_start, row.period_end).await?;
+        if left > 0 {
+            return Ok(CloseOutcome::EntriesWithoutGrids(left));
+        }
         let computed = grid_sums(&mut tx, row.period_start, row.period_end).await?;
         let totals = pack.totals(&computed, &decimal_map(&row.manual_grids));
         let xml = match xml_on(&mut tx, pack, &row, &totals).await? {
@@ -414,16 +498,7 @@ impl VatReturnsRepository for PgPool {
 
         // The settlement entry: the balances of the VAT accounts up to the
         // end of the period move to the VAT current account.
-        let mut vat_accounts: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT DISTINCT account_id FROM taxes WHERE account_id IS NOT NULL",
-        )
-        .fetch_all(&mut *tx)
-        .await?;
-        vat_accounts.extend(settings.vat_account_id);
-        vat_accounts.extend(settings.deductible_vat_account_id);
-        vat_accounts.retain(|a| *a != payable && *a != recoverable);
-        vat_accounts.sort();
-        vat_accounts.dedup();
+        let vat_accounts = vat_accounts_on(&mut tx, &settings).await?;
         let balances: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
             "SELECT l.account_id, sum(l.debit - l.credit) FROM accounting_entry_lines l
              JOIN accounting_entries e ON e.id = l.entry_id
@@ -589,6 +664,44 @@ impl VatReturnsRepository for PgPool {
         .bind(row.period_start)
         .bind(row.period_end)
         .bind(&grid)
+        .fetch_all(&mut *conn)
+        .await?;
+        for line in &mut lines {
+            line.amount = amount(&line.amount_value);
+        }
+        Ok(lines)
+    }
+
+    async fn without_grids(&self, id: Uuid) -> RepositoryResult<Vec<GridLine>> {
+        let mut conn = self.acquire().await?;
+        let row = row_on(&mut conn, id).await?;
+        if row.status == "closed" {
+            return Ok(Vec::new());
+        }
+        let mut lines = sqlx::query_as::<_, GridLine>(sqlx::AssertSqlSafe(format!(
+            "SELECT e.id as entry_id,
+                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
+                     as entry_display_number,
+                 e.entry_date,
+                 coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
+                                              WHEN 'credit_note' THEN 'purchase_credit_note' END)
+                     as document_kind,
+                 coalesce(i.id, p.id) as document_id,
+                 coalesce(i.year || '/' || lpad(i.number::TEXT, 5, '0'),
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'))
+                     as document_display_number,
+                 coalesce(i.customer ->> 'name', p.supplier ->> 'name') as contact_name,
+                 0::NUMERIC as amount
+             FROM accounting_entries e
+             JOIN accounting_journals j ON j.id = e.journal_id
+             JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
+             LEFT JOIN invoices i ON i.journal_entry_id = e.id
+             LEFT JOIN purchase_invoices p ON p.journal_entry_id = e.id
+             WHERE e.id IN ({ENTRIES_WITHOUT_GRIDS})
+             ORDER BY e.entry_date, e.number, e.id"
+        )))
+        .bind(Some(row.period_start))
+        .bind(Some(row.period_end))
         .fetch_all(&mut *conn)
         .await?;
         for line in &mut lines {

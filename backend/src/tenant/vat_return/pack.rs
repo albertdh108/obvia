@@ -48,11 +48,14 @@ pub enum Region {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum Supply {
     Goods,
     Services,
     Triangular,
+    /// Exempt with a right to deduct or under another article than 44
+    /// (art. 39-42, 44bis): category E in grid 47 instead of 00.
+    ExemptOther,
 }
 
 impl Supply {
@@ -61,6 +64,7 @@ impl Supply {
             "goods" => Some(Supply::Goods),
             "services" => Some(Supply::Services),
             "triangular" => Some(Supply::Triangular),
+            "exempt_other" => Some(Supply::ExemptOther),
             _ => None,
         }
     }
@@ -296,7 +300,7 @@ impl Pack {
     /// kind of its tax, goods for category K, otherwise by the account
     /// (merchandise, raw materials and fixed assets are goods).
     fn purchase_supply(&self, line: &PurchaseLineFacts) -> Supply {
-        if let Some(supply) = line.supply {
+        if let Some(supply) = line.supply.filter(|s| *s != Supply::ExemptOther) {
             return supply;
         }
         if line.category == "K" {
@@ -326,17 +330,14 @@ impl Pack {
         let mut grids = Grids::new();
         let p = &self.purchases;
         for (account_code, amount) in &facts.costs {
-            let grid = self.cost_grid(account_code);
             if facts.credit_note {
-                // The form's grids 81-83 are net of credit notes received;
-                // the credit note itself also goes to 85 (84 under reverse
-                // charge, below).
-                add(&mut grids, grid, &-amount.clone());
+                // A credit note received goes to 85 only (84 under reverse
+                // charge, below); grids 81-83 are not lowered.
                 if !facts.reverse_charge {
                     add(&mut grids, &p.credit_grid, amount);
                 }
             } else {
-                add(&mut grids, grid, amount);
+                add(&mut grids, self.cost_grid(account_code), amount);
             }
         }
         let mut vat_rule: Option<&ReverseChargeRule> = None;
@@ -348,7 +349,6 @@ impl Pack {
                 };
                 vat_rule.get_or_insert(rule);
                 if facts.credit_note {
-                    add(&mut grids, &rule.base, &-line.net.clone());
                     add(&mut grids, &rule.credit_base, &line.net);
                 } else {
                     add(&mut grids, &rule.base, &line.net);
@@ -513,6 +513,12 @@ mod tests {
         let cases = [
             (zero("Z", None), Region::Home, "00", "49"),
             (zero("E", None), Region::Home, "00", "49"),
+            (
+                zero("E", Some(Supply::ExemptOther)),
+                Region::Home,
+                "47",
+                "49",
+            ),
             (zero("K", Some(Supply::Goods)), Region::Eu, "46L", "48L"),
             (zero("K", None), Region::Eu, "46L", "48L"),
             (
@@ -645,10 +651,7 @@ mod tests {
             "21.00",
             "21.00",
         );
-        assert_eq!(
-            g,
-            grids(&[("63", "21.00"), ("81", "-100.00"), ("85", "100.00")])
-        );
+        assert_eq!(g, grids(&[("63", "21.00"), ("85", "100.00")]));
     }
 
     #[test]
@@ -685,15 +688,7 @@ mod tests {
         );
         assert_eq!(
             credit,
-            grids(&[
-                ("63", "31.50"),
-                ("64", "31.50"),
-                ("81", "-100.00"),
-                ("82", "-50.00"),
-                ("84", "150.00"),
-                ("86", "-100.00"),
-                ("88", "-50.00")
-            ])
+            grids(&[("63", "31.50"), ("64", "31.50"), ("84", "150.00")])
         );
     }
 
@@ -740,13 +735,7 @@ mod tests {
         );
         assert_eq!(
             credit,
-            grids(&[
-                ("63", "42.00"),
-                ("64", "42.00"),
-                ("82", "-200.00"),
-                ("85", "200.00"),
-                ("87", "-200.00")
-            ])
+            grids(&[("63", "42.00"), ("64", "42.00"), ("85", "200.00")])
         );
     }
 

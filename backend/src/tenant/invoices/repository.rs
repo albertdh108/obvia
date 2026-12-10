@@ -66,6 +66,9 @@ pub enum FinalizeOutcome {
     SettingsIncomplete,
     JournalInactive,
     NoFiscalYear,
+    /// A purchase document dated in a closed VAT period is booked on the
+    /// first open day, and there is no open fiscal year for that day.
+    NoFiscalYearForLateBooking,
     ClosedFiscalYear,
     /// A revenue or VAT account is inactive or does not allow posting.
     UnusableAccount,

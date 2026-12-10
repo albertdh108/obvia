@@ -29,6 +29,12 @@ use crate::tenant::journal_entries::types::journal_entry::{
     JournalEntryFilterBy, JournalEntryOrderBy,
 };
 use async_trait::async_trait;
+
+/// The entry of a sales or purchase document cannot be reversed.
+pub const REVERSE_DOCUMENT_ENTRY: &str = "Számlához vagy jóváíró számlához tartozó könyvelési tétel nem stornózható; javítsa jóváíró számlával";
+/// The settlement entry of a VAT return cannot be reversed.
+pub const REVERSE_SETTLEMENT_ENTRY: &str = "Az áfabevallás elszámolási tétele nem stornózható";
+
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 #[cfg(test)]
@@ -420,6 +426,24 @@ impl JournalEntriesRepository for PgPool {
         .bind(id)
         .fetch_one(&mut *tx)
         .await?;
+        // The entry of an invoice, credit note or purchase document is
+        // corrected with a credit note, the settlement of a VAT return not
+        // at all: a reversal would leave the document (and the VAT return)
+        // out of step with the books.
+        let linked: (bool, bool) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM invoices WHERE journal_entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM purchase_invoices WHERE journal_entry_id = $1),
+                 EXISTS (SELECT 1 FROM vat_returns WHERE settlement_entry_id = $1)",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if linked.0 {
+            return Err(RepositoryError::VatRule(REVERSE_DOCUMENT_ENTRY));
+        }
+        if linked.1 {
+            return Err(RepositoryError::VatRule(REVERSE_SETTLEMENT_ENTRY));
+        }
         // Lock the journal before the INSERT: the foreign key of the INSERT
         // takes a share lock on the journal row, and upgrading that lock
         // later (in number_and_post) deadlocks with a concurrent reversal.

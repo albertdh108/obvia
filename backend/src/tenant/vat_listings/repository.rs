@@ -19,7 +19,7 @@
 
 use crate::common::error::RepositoryResult;
 use crate::tenant::vat_listings::model::{ClientListingRow, IntraListingRow};
-use crate::tenant::vat_return::pack::{Pack, form_grid, party_country};
+use crate::tenant::vat_return::pack::{Pack, form_grid};
 use crate::tenant::vat_return::period::{declarant_on, file_period};
 use crate::tenant::vat_return::record::pack_on;
 use crate::tenant::vat_return::xml::{
@@ -51,32 +51,41 @@ pub trait VatListingsRepository: Send + Sync {
     async fn intra_xml(&self, start: NaiveDate, end: NaiveDate) -> RepositoryResult<XmlOutcome>;
 }
 
-/// Sum per customer and stored grid of the sales documents posted in the
-/// period: (customer, name, VAT number, address country, grid, amount).
-type CustomerGrid = (
-    Uuid,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-    BigDecimal,
-);
+/// Sum per document party and stored grid of the sales documents posted in
+/// the period. The party is as copied onto the document when it became
+/// final (name, VAT number, country), not as the contact reads today.
+#[derive(Clone, Debug, sqlx::FromRow)]
+struct PartyGrid {
+    customer_id: Uuid,
+    name: String,
+    vat_number: Option<String>,
+    country: Option<String>,
+    grid: String,
+    amount: BigDecimal,
+    /// A credit note of an invoice dated before the period.
+    credits_earlier: bool,
+}
 
 async fn sales_grids(
     conn: &mut PgConnection,
     start: NaiveDate,
     end: NaiveDate,
-) -> RepositoryResult<Vec<CustomerGrid>> {
-    Ok(sqlx::query_as::<_, CustomerGrid>(
-        "SELECT l.customer_id, c.name, c.vat_number, a.country_code, g.grid, sum(g.amount)
+) -> RepositoryResult<Vec<PartyGrid>> {
+    Ok(sqlx::query_as::<_, PartyGrid>(
+        "SELECT i.customer_id,
+             coalesce(i.customer ->> 'name', '') as name,
+             i.customer ->> 'vat_number' as vat_number,
+             i.customer #>> '{address_parts,country_code}' as country,
+             g.grid, sum(g.amount) as amount,
+             coalesce(ci.invoice_date < $1, false) as credits_earlier
          FROM accounting_line_vat_grids g
          JOIN accounting_entry_lines l ON l.id = g.line_id
          JOIN accounting_entries e ON e.id = l.entry_id
          JOIN invoices i ON i.journal_entry_id = e.id
-         JOIN customers c ON c.id = l.customer_id
-         LEFT JOIN address a ON a.id = c.billing_address
+         LEFT JOIN invoices ci ON ci.id = i.credited_invoice_id
          WHERE e.status = 'posted' AND e.entry_date BETWEEN $1 AND $2
-         GROUP BY l.customer_id, c.name, c.vat_number, a.country_code, g.grid",
+         GROUP BY i.id, ci.invoice_date, g.grid
+         ORDER BY max(e.entry_date) DESC, i.id",
     )
     .bind(start)
     .bind(end)
@@ -85,7 +94,9 @@ async fn sales_grids(
 }
 
 /// The client listing of a calendar year: customers with a Belgian VAT
-/// number and a turnover of more than the threshold (250 euro).
+/// number and a turnover of more than the threshold (250 euro), and every
+/// customer with a credit note of an invoice of an earlier year, whatever
+/// the amount (form 725 instructions, footnote 11). One row per VAT number.
 pub async fn clients_on(
     conn: &mut PgConnection,
     pack: &Pack,
@@ -99,48 +110,53 @@ pub async fn clients_on(
     };
     let form = &pack.form;
     let in_list = |list: &[String], grid: &str| list.iter().any(|g| g == form_grid(grid));
-    let mut per: BTreeMap<Uuid, (String, String, BigDecimal, BigDecimal)> = BTreeMap::new();
-    for (customer, name, vat_number, _, grid, value) in sales_grids(conn, start, end).await? {
-        let Some(digits) = vat_number.as_deref().and_then(be_vat_digits) else {
+    struct Client {
+        customer_id: Uuid,
+        name: String,
+        turnover: BigDecimal,
+        vat: BigDecimal,
+        always: bool,
+    }
+    // Latest document first: its name is the one listed.
+    let mut per: BTreeMap<String, Client> = BTreeMap::new();
+    for row in sales_grids(conn, start, end).await? {
+        let Some(digits) = row.vat_number.as_deref().and_then(be_vat_digits) else {
             continue;
         };
-        let entry = per.entry(customer).or_insert_with(|| {
-            (
-                name,
-                format!("BE{digits}"),
-                BigDecimal::zero(),
-                BigDecimal::zero(),
-            )
+        let client = per.entry(format!("BE{digits}")).or_insert_with(|| Client {
+            customer_id: row.customer_id,
+            name: row.name.clone(),
+            turnover: BigDecimal::zero(),
+            vat: BigDecimal::zero(),
+            always: false,
         });
-        if in_list(&form.client_listing_base, &grid) {
-            entry.2 += &value;
-        } else if in_list(&form.client_listing_credit, &grid) {
-            entry.2 -= &value;
-        } else if in_list(&form.client_listing_vat, &grid) {
-            entry.3 += &value;
-        } else if in_list(&form.client_listing_credit_vat, &grid) {
-            entry.3 -= &value;
+        if in_list(&form.client_listing_base, &row.grid) {
+            client.turnover += &row.amount;
+        } else if in_list(&form.client_listing_credit, &row.grid) {
+            client.turnover -= &row.amount;
+            client.always |= row.credits_earlier;
+        } else if in_list(&form.client_listing_vat, &row.grid) {
+            client.vat += &row.amount;
+        } else if in_list(&form.client_listing_credit_vat, &row.grid) {
+            client.vat -= &row.amount;
+            client.always |= row.credits_earlier;
         }
     }
     let threshold = BigDecimal::from_str(&form.client_listing_threshold).unwrap_or_default();
-    let mut rows: Vec<ClientListingRow> = per
+    Ok(per
         .into_iter()
-        .filter(|(_, (_, _, turnover, _))| turnover > &threshold)
-        .map(
-            |(customer_id, (name, vat_number, turnover, vat))| ClientListingRow {
-                customer_id,
-                name,
-                vat_number,
-                turnover: amount(&turnover),
-                vat: amount(&vat),
-            },
-        )
-        .collect();
-    rows.sort_by(|a, b| a.vat_number.cmp(&b.vat_number));
-    Ok(rows)
+        .filter(|(_, c)| c.always || c.turnover > threshold)
+        .map(|(vat_number, c)| ClientListingRow {
+            customer_id: c.customer_id,
+            name: c.name,
+            vat_number,
+            turnover: amount(&c.turnover),
+            vat: amount(&c.vat),
+        })
+        .collect())
 }
 
-/// The intra-Community listing of a period: per customer and code, the
+/// The intra-Community listing of a period: per VAT number and code, the
 /// supplies minus the credit notes of the period; zero sums are left out.
 pub async fn intra_on(
     conn: &mut PgConnection,
@@ -149,39 +165,33 @@ pub async fn intra_on(
     end: NaiveDate,
 ) -> RepositoryResult<Vec<IntraListingRow>> {
     let form = &pack.form;
-    let mut per: BTreeMap<(Uuid, String), (String, String, BigDecimal)> = BTreeMap::new();
-    for (customer, name, vat_number, country, grid, value) in sales_grids(conn, start, end).await? {
-        let Some(code) = form.intra_listing.get(&grid) else {
+    let mut per: BTreeMap<(String, String), (Uuid, String, String, BigDecimal)> = BTreeMap::new();
+    for row in sales_grids(conn, start, end).await? {
+        let Some(code) = form.intra_listing.get(&row.grid) else {
             continue;
         };
-        let signed = if form.intra_listing_credit.contains(&grid) {
-            -value
+        let signed = if form.intra_listing_credit.contains(&row.grid) {
+            -row.amount
         } else {
-            value
+            row.amount
         };
-        let number: String = vat_number
-            .as_deref()
-            .unwrap_or_default()
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric())
-            .collect::<String>()
-            .to_uppercase();
-        let display = match party_country(Some(&number), country.as_deref()) {
-            Some(prefix) if !number.is_empty() && !number.starts_with(&prefix) => {
-                format!("{prefix}{number}")
-            }
-            _ => number,
+        let display = intra_vat_number(row.vat_number.as_deref(), row.country.as_deref());
+        // Parties without a VAT number stay apart, per customer.
+        let key = if display.is_empty() {
+            format!("#{}", row.customer_id)
+        } else {
+            display.clone()
         };
         let entry = per
-            .entry((customer, code.clone()))
-            .or_insert_with(|| (name, display, BigDecimal::zero()));
-        entry.2 += &signed;
+            .entry((key, code.clone()))
+            .or_insert_with(|| (row.customer_id, row.name, display, BigDecimal::zero()));
+        entry.3 += &signed;
     }
     let mut rows: Vec<IntraListingRow> = per
         .into_iter()
-        .filter(|(_, (_, _, sum))| !sum.is_zero())
+        .filter(|(_, (_, _, _, sum))| !sum.is_zero())
         .map(
-            |((customer_id, code), (name, vat_number, sum))| IntraListingRow {
+            |((_, code), (customer_id, name, vat_number, sum))| IntraListingRow {
                 customer_id,
                 name,
                 vat_number,
@@ -192,6 +202,32 @@ pub async fn intra_on(
         .collect();
     rows.sort_by(|a, b| (&a.vat_number, &a.code).cmp(&(&b.vat_number, &b.code)));
     Ok(rows)
+}
+
+/// A VAT number as on the intra-Community listing: country letters (EL for
+/// Greece, also when written GR) followed by the number without them. The
+/// letters come from the number itself, else from the address.
+pub fn intra_vat_number(vat_number: Option<&str>, address_country: Option<&str>) -> String {
+    let text: String = vat_number
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_uppercase();
+    if text.is_empty() {
+        return text;
+    }
+    let letters: String = text.chars().take(2).collect();
+    let (prefix, rest) = if letters.len() == 2 && letters.chars().all(|c| c.is_ascii_alphabetic()) {
+        (Some(letters), text[2..].to_string())
+    } else {
+        (None, text)
+    };
+    let prefix = prefix
+        .or_else(|| address_country.map(|c| c.trim().to_uppercase()))
+        .map(|p| if p == "GR" { "EL".to_string() } else { p })
+        .unwrap_or_default();
+    format!("{prefix}{rest}")
 }
 
 fn decimal(text: &str) -> BigDecimal {
@@ -278,5 +314,30 @@ impl VatListingsRepository for PgPool {
             }),
             Err(e) => XmlOutcome::Xml(e),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_intra_vat_number() {
+        assert_eq!(intra_vat_number(Some("GR 123456789"), None), "EL123456789");
+        assert_eq!(intra_vat_number(Some("el123456789"), None), "EL123456789");
+        assert_eq!(
+            intra_vat_number(Some("123456789"), Some("GR")),
+            "EL123456789"
+        );
+        assert_eq!(
+            intra_vat_number(Some("FR 12.345.678.901"), Some("BE")),
+            "FR12345678901"
+        );
+        assert_eq!(
+            intra_vat_number(Some("12345678901"), Some("fr")),
+            "FR12345678901"
+        );
+        assert_eq!(intra_vat_number(Some(""), Some("FR")), "");
+        assert_eq!(intra_vat_number(None, None), "");
     }
 }

@@ -1,0 +1,27 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+UPDATE taxes SET supply_kind = NULL WHERE supply_kind = 'exempt_other';
+ALTER TABLE taxes DROP CONSTRAINT IF EXISTS taxes_supply_kind_check;
+ALTER TABLE taxes ADD CONSTRAINT taxes_supply_kind_check
+    CHECK (supply_kind IN ('goods', 'services', 'triangular'));
+DROP TABLE IF EXISTS accounting_entry_vat_done;
+-- The trigger functions of 20261210090000 without the share lock and the
+-- recompute exception are not restored: the versions here are compatible.

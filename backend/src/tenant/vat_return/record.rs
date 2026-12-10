@@ -30,6 +30,7 @@ use crate::tenant::vat_return::pack::{
     region,
 };
 use bigdecimal::BigDecimal;
+use chrono::NaiveDate;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use std::collections::HashMap;
@@ -103,7 +104,7 @@ async fn sale_grids(
     let totals = document_totals(&rows);
     let facts: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
         "SELECT l.id, t.tax_category,
-             CASE WHEN t.supply_kind = 'triangular' THEN 'triangular'
+             CASE WHEN t.supply_kind IN ('triangular', 'exempt_other') THEN t.supply_kind
                   WHEN l.product_id IS NOT NULL THEN 'goods'
                   WHEN l.service_id IS NOT NULL THEN 'services'
                   ELSE t.supply_kind END
@@ -154,12 +155,19 @@ async fn purchase_grids(
     let Some((id, kind, reverse_charge, supplier_id, copy)) = doc else {
         return Ok(None);
     };
-    let vat_number = copy
-        .as_ref()
-        .and_then(|c| c.get("vat_number"))
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let country = address_country(conn, supplier_id).await?;
+    // The supplier as copied onto the document when it became final;
+    // copies made before the country was copied fall back on the address.
+    let text = |key: &str| {
+        copy.as_ref()
+            .and_then(|c| c.get(key))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    let vat_number = text("vat_number");
+    let country = match text("country_code") {
+        Some(country) => Some(country),
+        None => address_country(conn, supplier_id).await?,
+    };
     let party = party_country(vat_number.as_deref(), country.as_deref());
     let region = region(&pack.country, party.as_deref());
 
@@ -213,7 +221,9 @@ async fn purchase_grids(
 }
 
 /// Computes and stores the grid amounts of a posted sales or purchase
-/// entry, on its contact line (the receivable or payable line). Bank and
+/// entry, on its contact line (the receivable or payable line), replacing
+/// any it had, and marks the entry as done (`accounting_entry_vat_done`),
+/// also when it has no grids (e.g. outside the scope of VAT). Bank and
 /// miscellaneous entries get none. Nothing happens when the company's
 /// country has no pack.
 pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> RepositoryResult<()> {
@@ -233,6 +243,22 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
     )
     .bind(entry_id)
     .fetch_optional(&mut *conn)
+    .await?;
+    // Grids stored before (by an earlier version of the rules); the
+    // trigger only lets them go while recomputing (see `regrade`).
+    sqlx::query(
+        "DELETE FROM accounting_line_vat_grids
+         WHERE line_id IN (SELECT id FROM accounting_entry_lines WHERE entry_id = $1)",
+    )
+    .bind(entry_id)
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query(
+        "INSERT INTO accounting_entry_vat_done (entry_id) VALUES ($1)
+         ON CONFLICT (entry_id) DO UPDATE SET done_at = now()",
+    )
+    .bind(entry_id)
+    .execute(&mut *conn)
     .await?;
     let Some(line) = line else {
         return Ok(());
@@ -254,41 +280,91 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
     Ok(())
 }
 
-/// Fills in the grids of the sales and purchase entries posted before the
-/// VAT return existed (or whose grids are missing), in open VAT periods.
-/// Safe to run at every start: entries that have grids are skipped. A
-/// document the pack cannot map is logged and left without grids.
+/// The posted sales and purchase entries whose grids have not been
+/// computed (with the current rules); within the period when one is given.
+pub const ENTRIES_WITHOUT_GRIDS: &str = "SELECT e.id FROM accounting_entries e
+     WHERE e.status = 'posted'
+       AND (EXISTS (SELECT 1 FROM invoices i WHERE i.journal_entry_id = e.id)
+         OR EXISTS (SELECT 1 FROM purchase_invoices p WHERE p.journal_entry_id = e.id))
+       AND NOT EXISTS (SELECT 1 FROM accounting_entry_vat_done d WHERE d.entry_id = e.id)
+       AND e.entry_date BETWEEN coalesce($1, '-infinity'::date) AND coalesce($2, 'infinity'::date)";
+
+/// Recomputes the grids of one posted entry inside a savepoint of the
+/// caller's transaction. A document the pack cannot map (or one in a closed
+/// period) is logged, rolled back and left without grids: Ok(false).
+pub async fn regrade(conn: &mut PgConnection, entry_id: Uuid) -> RepositoryResult<bool> {
+    let mut savepoint = sqlx::Connection::begin(&mut *conn).await?;
+    sqlx::query("SELECT set_config('obvia.vat_grids_recompute', 'on', true)")
+        .execute(&mut *savepoint)
+        .await?;
+    match record_entry_grids(&mut savepoint, entry_id).await {
+        Ok(()) => {
+            savepoint.commit().await?;
+            Ok(true)
+        }
+        Err(e) if e.is_period_locked() || matches!(e, RepositoryError::VatRule(_)) => {
+            tracing::warn!("VAT grids of entry {entry_id} not computed: {e}");
+            savepoint.rollback().await?;
+            Ok(false)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Recomputes the grids of the entries of the period not yet done; returns
+/// how many are still without grids.
+pub async fn regrade_period(
+    conn: &mut PgConnection,
+    start: NaiveDate,
+    end: NaiveDate,
+) -> RepositoryResult<u64> {
+    if pack_on(conn).await?.is_none() {
+        return Ok(0);
+    }
+    let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "{ENTRIES_WITHOUT_GRIDS} ORDER BY e.entry_date, e.id"
+    )))
+    .bind(Some(start))
+    .bind(Some(end))
+    .fetch_all(&mut *conn)
+    .await?;
+    let mut left = 0;
+    for entry in entries {
+        if !regrade(conn, entry).await? {
+            left += 1;
+        }
+    }
+    Ok(left)
+}
+
+/// Computes the grids of the sales and purchase entries not yet done: those
+/// posted before the VAT return existed and those stored under earlier
+/// rules (the review migration cleared the marks of the open periods).
+/// Runs at every start; entries already done are skipped, so it is cheap
+/// once done. Entries in closed periods keep their frozen grids.
 pub async fn backfill(pool: &PgPool) -> RepositoryResult<u64> {
     let mut conn = pool.acquire().await?;
     if pack_on(&mut conn).await?.is_none() {
         return Ok(0);
     }
-    let entries: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT e.id FROM accounting_entries e
-         WHERE e.status = 'posted'
-           AND (EXISTS (SELECT 1 FROM invoices i WHERE i.journal_entry_id = e.id)
-             OR EXISTS (SELECT 1 FROM purchase_invoices p WHERE p.journal_entry_id = e.id))
-           AND NOT EXISTS (SELECT 1 FROM accounting_entry_lines l
-                           JOIN accounting_line_vat_grids g ON g.line_id = l.id
-                           WHERE l.entry_id = e.id)
+    let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "{ENTRIES_WITHOUT_GRIDS}
            AND e.entry_date > coalesce((SELECT vat_locked_until FROM invoicing_settings
                                         ORDER BY id LIMIT 1), '-infinity'::date)
-         ORDER BY e.entry_date, e.id",
-    )
+         ORDER BY e.entry_date, e.id"
+    )))
+    .bind(None::<NaiveDate>)
+    .bind(None::<NaiveDate>)
     .fetch_all(&mut *conn)
     .await?;
+    drop(conn);
     let mut done = 0;
     for entry in entries {
         let mut tx = pool.begin().await?;
-        match record_entry_grids(&mut tx, entry).await {
-            Ok(()) => {
-                tx.commit().await?;
-                done += 1;
-            }
-            Err(e) => {
-                tracing::warn!("VAT grids of entry {entry} not filled in: {e}");
-            }
+        if regrade(&mut tx, entry).await? {
+            done += 1;
         }
+        tx.commit().await?;
     }
     Ok(done)
 }

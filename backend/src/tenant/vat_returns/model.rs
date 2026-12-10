@@ -61,6 +61,19 @@ pub struct VatReturnView {
     pub total_xx: String,
     /// Total deductible VAT, grid YY (59+62+64).
     pub total_yy: String,
+    /// What the books owe for the period: the credit balance of the VAT
+    /// accounts up to the period end, without this return's settlement
+    /// entry (negative: to recover). This is what the settlement books.
+    pub ledger_balance: String,
+    /// The balance of the return without grids 61 and 62 (positive: to
+    /// pay): what the ledger balance should be.
+    pub return_balance: String,
+    /// ledger_balance - return_balance. Not "0.00" when entries on the VAT
+    /// accounts have no grids (manual entries) or grids 61/62 are used.
+    pub balance_difference: String,
+    /// Posted sales and purchase entries of the period without grids
+    /// (always 0 once closed); closing is refused while there are any.
+    pub entries_without_grids: i64,
     pub settlement_entry_id: Option<Uuid>,
     pub settlement_entry_display_number: Option<String>,
     pub closed_at: Option<DateTime<Utc>>,

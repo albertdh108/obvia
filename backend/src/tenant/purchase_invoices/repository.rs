@@ -39,7 +39,7 @@ use crate::tenant::purchase_invoices::model::{
 use crate::tenant::sales::calc::credits_exceed;
 use crate::tenant::sales::query::{PurchaseInvoiceFilterBy, PurchaseInvoiceOrderBy};
 use crate::tenant::sales::repository::{next_document_number, paged};
-use crate::tenant::vat_return::lock::ensure_open;
+use crate::tenant::vat_return::lock::{booking_date, locked_until};
 use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
@@ -122,6 +122,7 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
         CASE WHEN e.number IS NULL THEN NULL
              ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
             as journal_entry_display_number,
+        e.entry_date as booking_date,
         p.notes, p.finalized_at,
         coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
         p.created_at, p.updated_at,
@@ -494,7 +495,11 @@ impl PurchaseInvoicesRepository for PgPool {
                 return Ok(FinalizeOutcome::UnusableTax);
             }
         }
-        ensure_open(&mut tx, head.invoice_date).await?;
+        // A document received late, dated in a closed VAT period, is booked
+        // on the first open day: it goes into the next return (the right
+        // to deduct arises when the invoice is received, KB nr. 3 art. 3).
+        let booking_date = booking_date(locked_until(&mut tx).await?, head.invoice_date);
+        let late = booking_date != head.invoice_date;
         let settings = settings_on(&mut tx).await?;
         let (Some(journal_id), Some(payable), Some(deductible_vat)) = (
             settings.purchase_journal_id,
@@ -524,18 +529,22 @@ impl PurchaseInvoicesRepository for PgPool {
             "SELECT id, status = 'open' FROM accounting_fiscal_years
              WHERE $1 BETWEEN start_date AND end_date FOR SHARE",
         )
-        .bind(head.invoice_date)
+        .bind(booking_date)
         .fetch_optional(&mut *tx)
         .await?;
         let fiscal_year_id = match year {
+            None if late => return Ok(FinalizeOutcome::NoFiscalYearForLateBooking),
             None => return Ok(FinalizeOutcome::NoFiscalYear),
+            Some((_, false)) if late => return Ok(FinalizeOutcome::NoFiscalYearForLateBooking),
             Some((_, false)) => return Ok(FinalizeOutcome::ClosedFiscalYear),
             Some((id, true)) => id,
         };
         let supplier: Option<(String, Value)> = sqlx::query_as(
-            "SELECT name, jsonb_build_object('name', name, 'customer_type', customer_type,
-                 'vat_number', vat_number, 'email', email, 'iban', iban, 'bic', bic)
-             FROM customers WHERE id = $1 AND deleted_at IS NULL",
+            "SELECT c.name, jsonb_build_object('name', c.name, 'customer_type', c.customer_type,
+                 'vat_number', c.vat_number, 'email', c.email, 'iban', c.iban, 'bic', c.bic,
+                 'country_code', a.country_code)
+             FROM customers c LEFT JOIN address a ON a.id = c.billing_address
+             WHERE c.id = $1 AND c.deleted_at IS NULL",
         )
         .bind(head.supplier_id)
         .fetch_optional(&mut *tx)
@@ -569,17 +578,20 @@ impl PurchaseInvoicesRepository for PgPool {
             return Ok(FinalizeOutcome::UnusableAccount);
         }
 
-        let year = head.invoice_date.year();
+        // Purchase documents are numbered in the order they are booked.
+        let year = booking_date.year();
         let number = next_document_number(&mut tx, "purchase_invoice", year).await?;
         // The counter row is now locked: no other purchase document becomes
         // final until this transaction ends.
         let (last_date,): (Option<NaiveDate>,) = sqlx::query_as(
-            "SELECT max(invoice_date) FROM purchase_invoices WHERE status = 'final' AND year = $1",
+            "SELECT max(e.entry_date) FROM purchase_invoices p
+             JOIN accounting_entries e ON e.id = p.journal_entry_id
+             WHERE p.status = 'final' AND p.year = $1",
         )
         .bind(year)
         .fetch_one(&mut *tx)
         .await?;
-        if last_date.is_some_and(|last| last > head.invoice_date) {
+        if last_date.is_some_and(|last| last > booking_date) {
             return Ok(FinalizeOutcome::DateBeforeLastFinal);
         }
         let display = format!("{journal_code}/{year}/{number:05}");
@@ -593,7 +605,7 @@ impl PurchaseInvoicesRepository for PgPool {
         )
         .bind(journal_id)
         .bind(fiscal_year_id)
-        .bind(head.invoice_date)
+        .bind(booking_date)
         .bind(&description)
         .bind(sub)
         .fetch_one(&mut *tx)
@@ -601,7 +613,7 @@ impl PurchaseInvoicesRepository for PgPool {
         let input = JournalEntryUserInput {
             id: Some(entry.id),
             journal_id,
-            entry_date: head.invoice_date,
+            entry_date: booking_date,
             description,
             lines: entry_lines,
         };

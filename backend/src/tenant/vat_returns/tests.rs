@@ -29,6 +29,9 @@
 
 use crate::common::error::RepositoryError;
 use crate::tenant::invoices::repository::{FinalizeOutcome, InvoicesRepository};
+use crate::tenant::journal_entries::repository::{
+    JournalEntriesRepository, REVERSE_DOCUMENT_ENTRY, REVERSE_SETTLEMENT_ENTRY,
+};
 use crate::tenant::purchase_invoices::repository::PurchaseInvoicesRepository;
 use crate::tenant::vat_listings::repository::VatListingsRepository;
 use crate::tenant::vat_return::lock::PERIOD_LOCKED;
@@ -59,8 +62,9 @@ INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
  ('00000000-0000-0000-0000-00000000a604', '604000', 'Handelsgoederen', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a612', '612000', 'Diensten', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a700', '700000', 'Verkopen', '00000000-0000-0000-0000-000000000001');
-INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id)
-VALUES ('00000000-0000-0000-0000-0000000f2027', '2027', '2027-01-01', '2027-12-31', '00000000-0000-0000-0000-000000000001');
+INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000f2026', '2026', '2026-01-01', '2026-12-31', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000f2027', '2027', '2027-01-01', '2027-12-31', '00000000-0000-0000-0000-000000000001');
 INSERT INTO accounting_journals (id, code, name, journal_type, created_by_id) VALUES
  ('00000000-0000-0000-0000-00000000000a', 'VER', 'Verkopen', 'sale', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000000b', 'AAN', 'Aankopen', 'purchase', '00000000-0000-0000-0000-000000000001'),
@@ -79,9 +83,11 @@ INSERT INTO customers (id, name, status, customer_type, vat_number, is_customer,
  ('00000000-0000-0000-0000-0000000c0001', 'Klant BE', 'active', 'company', 'BE0987654321', true, false, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0002', 'Client FR', 'active', 'company', 'FR12345678901', true, false, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0003', 'Leverancier BE', 'active', 'company', 'BE0111222333', false, true, '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000c0004', 'Lieferant DE', 'active', 'company', 'DE123456789', false, true, '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-0000000c0004', 'Lieferant DE', 'active', 'company', 'DE123456789', false, true, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0005', 'Kleine klant', 'active', 'company', 'BE0222333444', true, false, '00000000-0000-0000-0000-000000000001');
 INSERT INTO taxes (id, rate, description, country_code, tax_category, created_by_id) VALUES
- ('00000000-0000-0000-0000-000000000021', 21, 'Btw 21%', 'BE', 'S', '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-000000000021', 21, 'Btw 21%', 'BE', 'S', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000007', 0, 'Btw 0% S (unknown to the pack)', 'BE', 'S', '00000000-0000-0000-0000-000000000001');
 INSERT INTO taxes (id, rate, description, country_code, tax_category, supply_kind, created_by_id) VALUES
  ('00000000-0000-0000-0000-0000000000c0', 0, 'Intracommunautaire levering', 'BE', 'K', 'goods', '00000000-0000-0000-0000-000000000001');
 "#;
@@ -158,6 +164,73 @@ async fn purchase_draft(
     id
 }
 
+/// A draft credit note of `invoice` (sales or purchase).
+async fn credit_draft(
+    pool: &PgPool,
+    purchase: bool,
+    n: u128,
+    invoice: Uuid,
+    date: &str,
+    net: &str,
+) -> Uuid {
+    let id = Uuid::from_u128(if purchase { 0xe800 } else { 0xd800 } + n);
+    if purchase {
+        sqlx::query(
+            "INSERT INTO purchase_invoices (id, kind, supplier_id, supplier_number, invoice_date,
+                 due_date, reverse_charge, credited_invoice_id, created_by_id)
+             SELECT $1, 'credit_note', supplier_id, $3, $4::date, $4::date + 30, reverse_charge,
+                 id, $5::uuid FROM purchase_invoices WHERE id = $2",
+        )
+        .bind(id)
+        .bind(invoice)
+        .bind(format!("C{n}"))
+        .bind(date)
+        .bind(USER)
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO purchase_invoice_lines (purchase_invoice_id, line_no, description,
+                 quantity, unit_price, tax_id, vat_rate, expense_account_id, net)
+             SELECT $1, 1, 'Line', 1, $3::numeric, tax_id, vat_rate, expense_account_id,
+                 $3::numeric FROM purchase_invoice_lines WHERE purchase_invoice_id = $2",
+        )
+        .bind(id)
+        .bind(invoice)
+        .bind(net)
+        .execute(pool)
+        .await
+        .unwrap();
+    } else {
+        sqlx::query(
+            "INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language,
+                 credited_invoice_id, created_by_id)
+             SELECT $1, 'credit_note', customer_id, $3::date, $3::date + 30, 'nl', id, $4::uuid
+             FROM invoices WHERE id = $2",
+        )
+        .bind(id)
+        .bind(invoice)
+        .bind(date)
+        .bind(USER)
+        .execute(pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO invoice_lines (invoice_id, line_no, description, quantity, unit_price,
+                 tax_id, net, vat_rate)
+             SELECT $1, 1, 'Line', 1, $3::numeric, tax_id, $3::numeric, vat_rate
+             FROM invoice_lines WHERE invoice_id = $2",
+        )
+        .bind(id)
+        .bind(invoice)
+        .bind(net)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    id
+}
+
 async fn version(pool: &PgPool, table: &str, id: Uuid) -> DateTime<Utc> {
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT updated_at FROM {table} WHERE id = $1"
@@ -173,16 +246,68 @@ async fn finalize_sale(pool: &PgPool, id: Uuid) -> Result<FinalizeOutcome, Repos
     InvoicesRepository::finalize(pool, id, at, Uuid::parse_str(USER).unwrap()).await
 }
 
-async fn finalize_purchase(pool: &PgPool, id: Uuid) {
+async fn try_finalize_purchase(pool: &PgPool, id: Uuid) -> FinalizeOutcome {
     let at = version(pool, "purchase_invoices", id).await;
-    let outcome =
-        PurchaseInvoicesRepository::finalize(pool, id, at, Uuid::parse_str(USER).unwrap())
+    PurchaseInvoicesRepository::finalize(pool, id, at, Uuid::parse_str(USER).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn finalize_purchase(pool: &PgPool, id: Uuid) {
+    assert_eq!(
+        try_finalize_purchase(pool, id).await,
+        FinalizeOutcome::Finalized
+    );
+}
+
+/// (invoice date, booking date) of a purchase document.
+async fn purchase_dates(pool: &PgPool, id: Uuid) -> (String, String) {
+    sqlx::query_as(
+        "SELECT p.invoice_date::text, e.entry_date::text FROM purchase_invoices p
+         JOIN accounting_entries e ON e.id = p.journal_entry_id WHERE p.id = $1",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+fn grid_list(view: &crate::tenant::vat_returns::model::VatReturnView) -> Vec<(String, String)> {
+    view.grids
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
+async fn close_return(pool: &PgPool, id: Uuid) -> CloseOutcome {
+    let at = VatReturnsRepository::get(pool, id)
+        .await
+        .unwrap()
+        .updated_at;
+    VatReturnsRepository::close(pool, id, at, Uuid::parse_str(USER).unwrap())
+        .await
+        .unwrap()
+}
+
+async fn next_return(pool: &PgPool) -> Uuid {
+    let CreateOutcome::Created(id) =
+        VatReturnsRepository::create(pool, None, Uuid::parse_str(USER).unwrap())
             .await
-            .unwrap();
-    assert_eq!(format!("{outcome:?}"), "Finalized");
+            .unwrap()
+    else {
+        panic!("not created");
+    };
+    id
 }
 
 const TAX_21: &str = "00000000-0000-0000-0000-000000000021";
+const TAX_7: &str = "00000000-0000-0000-0000-000000000007";
 const TAX_K: &str = "00000000-0000-0000-0000-0000000000c0";
 const ACC_604: &str = "00000000-0000-0000-0000-00000000a604";
 const ACC_612: &str = "00000000-0000-0000-0000-00000000a612";
@@ -208,6 +333,12 @@ async fn vat_return_on_a_database() {
         finalize_sale(&pool, early).await.unwrap(),
         FinalizeOutcome::Finalized
     );
+    // A tax rate the pack does not know: the entry stays without grids.
+    let unknown = sales_draft(&pool, 4, 1, "2027-01-20", TAX_7, "50.00").await;
+    assert_eq!(
+        finalize_sale(&pool, unknown).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
     let none: i64 = sqlx::query_scalar("SELECT count(*) FROM accounting_line_vat_grids")
         .fetch_one(&pool)
         .await
@@ -219,6 +350,13 @@ async fn vat_return_on_a_database() {
         .unwrap();
     assert_eq!(backfill(&pool).await.unwrap(), 1);
     assert_eq!(backfill(&pool).await.unwrap(), 0);
+    // Recomputing an entry that is done is allowed (back-fill after a rule
+    // change), and gives the same grids.
+    sqlx::query("DELETE FROM accounting_entry_vat_done")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(backfill(&pool).await.unwrap(), 1);
 
     let intra = sales_draft(&pool, 2, 2, "2027-02-10", TAX_K, "500.00").await;
     assert_eq!(
@@ -230,16 +368,102 @@ async fn vat_return_on_a_database() {
     let services = purchase_draft(&pool, 2, 4, "2027-03-05", true, ACC_612, "100.00").await;
     finalize_purchase(&pool, services).await;
 
-    let CreateOutcome::Created(id) = VatReturnsRepository::create(&pool, None, sub)
-        .await
-        .unwrap()
-    else {
-        panic!("not created");
-    };
+    // A normal purchase is booked on its own date.
+    assert_eq!(
+        purchase_dates(&pool, goods).await,
+        ("2027-02-20".into(), "2027-02-20".into())
+    );
+    // Entries cannot be reversed when they belong to a document.
+    let goods_entry: Uuid =
+        sqlx::query_scalar("SELECT journal_entry_id FROM purchase_invoices WHERE id = $1")
+            .bind(goods)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    match JournalEntriesRepository::reverse(
+        &pool,
+        goods_entry,
+        "2027-03-31".parse().unwrap(),
+        Uuid::from_u128(0xf2027),
+        "Storno".into(),
+        sub,
+    )
+    .await
+    {
+        Err(RepositoryError::VatRule(message)) => assert_eq!(message, REVERSE_DOCUMENT_ENTRY),
+        other => panic!("not refused: {other:?}"),
+    }
+
+    let id = next_return(&pool).await;
+    // An invoice of the year before (no return covers it), credited later.
+    let old = sales_draft(&pool, 5, 5, "2026-12-10", TAX_21, "100.00").await;
+    assert_eq!(
+        finalize_sale(&pool, old).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    // The first period comes from all posted sales and purchases.
     let view = VatReturnsRepository::get(&pool, id).await.unwrap();
     assert_eq!(view.period_start.to_string(), "2027-01-01");
+    // The sale with the unknown tax rate has no grids: listed, and closing
+    // is refused until its tax is fixed.
+    assert_eq!(view.entries_without_grids, 1);
+    let missing = VatReturnsRepository::without_grids(&pool, id)
+        .await
+        .unwrap();
+    assert_eq!(missing.len(), 1);
+    assert_eq!(missing[0].document_id, Some(unknown));
+    assert_eq!(
+        close_return(&pool, id).await,
+        CloseOutcome::EntriesWithoutGrids(1)
+    );
+    sqlx::query("UPDATE taxes SET tax_category = 'Z' WHERE id = $1::uuid")
+        .bind(TAX_7)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // A manual entry on a VAT account, without grids: the ledger and the
+    // return differ by its amount (10.00), and by the VAT of the 2026
+    // invoice that no return covers (21.00).
+    let manual: Uuid = sqlx::query_scalar(
+        "INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, created_by_id)
+         VALUES ('00000000-0000-0000-0000-00000000000c', '00000000-0000-0000-0000-0000000f2027',
+                 '2027-03-10', $1::uuid) RETURNING id",
+    )
+    .bind(USER)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit) VALUES
+         ($1, 1, '00000000-0000-0000-0000-00000000a604', 10, 0),
+         ($1, 2, '00000000-0000-0000-0000-00000000a451', 0, 10)",
+    )
+    .bind(manual)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE accounting_entries SET status = 'posted', number = 1, posted_at = now(),
+             posted_by_id = $2::uuid WHERE id = $1",
+    )
+    .bind(manual)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let view = VatReturnsRepository::get(&pool, id).await.unwrap();
+    assert_eq!(view.entries_without_grids, 0);
+    assert_eq!(
+        (
+            view.ledger_balance.as_str(),
+            view.return_balance.as_str(),
+            view.balance_difference.as_str()
+        ),
+        ("199.00", "168.00", "31.00")
+    );
     assert_eq!(view.period_end.to_string(), "2027-03-31");
     let expected: Vec<(&str, &str)> = vec![
+        ("00", "50.00"),
         ("03", "1000.00"),
         ("46", "500.00"),
         ("54", "210.00"),
@@ -305,7 +529,7 @@ async fn vat_return_on_a_database() {
             clients[0].turnover.as_str(),
             clients[0].vat.as_str()
         ),
-        ("BE0987654321", "1000.00", "210.00")
+        ("BE0987654321", "1050.00", "210.00")
     );
     let XmlOutcome::File(file) = VatReturnsRepository::xml(&pool, id).await.unwrap() else {
         panic!("no xml");
@@ -316,23 +540,34 @@ async fn vat_return_on_a_database() {
             .contains("<Amount GridNumber=\"71\">168.00</Amount>")
     );
 
-    let at = VatReturnsRepository::get(&pool, id)
+    // Customer data changed after the documents: the listings keep the
+    // copies on the documents.
+    sqlx::query(
+        "UPDATE customers SET name = 'Nieuwe naam', vat_number = 'BE0555666777' WHERE id = $1",
+    )
+    .bind(Uuid::from_u128(0xc0001))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let clients = VatListingsRepository::clients(&pool, 2027)
         .await
         .unwrap()
-        .updated_at;
+        .unwrap();
     assert_eq!(
-        VatReturnsRepository::close(&pool, id, at, sub)
-            .await
-            .unwrap(),
-        CloseOutcome::Closed
+        (clients[0].name.as_str(), clients[0].vat_number.as_str()),
+        ("Klant BE", "BE0987654321")
     );
+
+    assert_eq!(close_return(&pool, id).await, CloseOutcome::Closed);
     let closed = VatReturnsRepository::get(&pool, id).await.unwrap();
+    // Once closed the difference is still shown (without the settlement).
+    assert_eq!(closed.balance_difference, "31.00");
     assert_eq!(closed.status, "closed");
     assert_eq!(closed.grids, view.grids);
     let entry = closed.settlement_entry_id.expect("settlement entry");
     assert_eq!(
         closed.settlement_entry_display_number.as_deref(),
-        Some("DIV/2027/00001")
+        Some("DIV/2027/00002")
     );
     let settlement: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT a.code, l.debit::text, l.credit::text FROM accounting_entry_lines l
@@ -346,8 +581,8 @@ async fn vat_return_on_a_database() {
         settlement,
         vec![
             ("411000".into(), "0.00".into(), "63.00".into()),
-            ("451000".into(), "231.00".into(), "0.00".into()),
-            ("4512".into(), "0.00".into(), "168.00".into()),
+            ("451000".into(), "262.00".into(), "0.00".into()),
+            ("4512".into(), "0.00".into(), "199.00".into()),
         ]
     );
     let locked: Option<chrono::NaiveDate> =
@@ -393,17 +628,76 @@ async fn vat_return_on_a_database() {
     .map_err(RepositoryError::from)
     .unwrap_err();
     assert!(refused.is_period_locked());
+    match JournalEntriesRepository::reverse(
+        &pool,
+        entry,
+        "2027-04-01".parse().unwrap(),
+        Uuid::from_u128(0xf2027),
+        "Storno".into(),
+        sub,
+    )
+    .await
+    {
+        Err(RepositoryError::VatRule(message)) => assert_eq!(message, REVERSE_SETTLEMENT_ENTRY),
+        other => panic!("not refused: {other:?}"),
+    }
 
-    // The next period follows; a closed return cannot be deleted.
-    let CreateOutcome::Created(next) = VatReturnsRepository::create(&pool, None, sub)
+    // Purchases received late, dated in the closed period, are booked on
+    // the first open day and count in the next return.
+    let late_invoice = purchase_draft(&pool, 3, 3, "2027-03-20", false, ACC_604, "100.00").await;
+    finalize_purchase(&pool, late_invoice).await;
+    assert_eq!(
+        purchase_dates(&pool, late_invoice).await,
+        ("2027-03-20".into(), "2027-04-01".into())
+    );
+    let late_credit = credit_draft(&pool, true, 1, goods, "2027-03-25", "20.00").await;
+    finalize_purchase(&pool, late_credit).await;
+    assert_eq!(
+        purchase_dates(&pool, late_credit).await,
+        ("2027-03-25".into(), "2027-04-01".into())
+    );
+    // A credit note of an invoice of an earlier year: the customer is on
+    // the client listing whatever the amount.
+    let old_credit = credit_draft(&pool, false, 1, old, "2027-05-05", "10.00").await;
+    assert_eq!(
+        finalize_sale(&pool, old_credit).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    let clients = VatListingsRepository::clients(&pool, 2027)
         .await
         .unwrap()
-    else {
-        panic!("not created");
-    };
+        .unwrap();
+    let small: Vec<(&str, &str, &str)> = clients
+        .iter()
+        .map(|c| (c.vat_number.as_str(), c.turnover.as_str(), c.vat.as_str()))
+        .collect();
+    assert_eq!(
+        small,
+        vec![
+            ("BE0222333444", "-10.00", "-2.10"),
+            ("BE0987654321", "1050.00", "210.00")
+        ]
+    );
+
+    // The next period follows; a closed return cannot be deleted.
+    let next = next_return(&pool).await;
     let next_view = VatReturnsRepository::get(&pool, next).await.unwrap();
     assert_eq!(next_view.period_start.to_string(), "2027-04-01");
-    assert_eq!(next_view.grids.get("71").map(String::as_str), Some("0.00"));
+    // Received credit notes only in 85 with their VAT in 63; 81 is not
+    // lowered.
+    assert_eq!(
+        grid_list(&next_view),
+        pairs(&[
+            ("49", "10.00"),
+            ("59", "21.00"),
+            ("63", "4.20"),
+            ("64", "2.10"),
+            ("72", "18.90"),
+            ("81", "100.00"),
+            ("85", "20.00")
+        ])
+    );
+    assert_eq!(next_view.balance_difference, "0.00");
     assert_eq!(
         format!(
             "{:?}",
@@ -417,5 +711,35 @@ async fn vat_return_on_a_database() {
             VatReturnsRepository::delete(&pool, next).await.unwrap()
         ),
         "Deleted"
+    );
+
+    // A period with only a purchase credit note: nothing negative, the
+    // return closes.
+    let q2 = next_return(&pool).await;
+    assert_eq!(close_return(&pool, q2).await, CloseOutcome::Closed);
+    let only_credit = credit_draft(&pool, true, 2, goods, "2027-08-10", "50.00").await;
+    finalize_purchase(&pool, only_credit).await;
+    let q3 = next_return(&pool).await;
+    let q3_view = VatReturnsRepository::get(&pool, q3).await.unwrap();
+    assert_eq!(q3_view.period_start.to_string(), "2027-07-01");
+    assert_eq!(
+        grid_list(&q3_view),
+        pairs(&[("63", "10.50"), ("71", "10.50"), ("85", "50.00")])
+    );
+    assert!(matches!(
+        VatReturnsRepository::xml(&pool, q3).await.unwrap(),
+        XmlOutcome::File(_)
+    ));
+    assert_eq!(close_return(&pool, q3).await, CloseOutcome::Closed);
+
+    // A late purchase whose first open day has no fiscal year is refused.
+    sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2027-12-31'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let no_year = purchase_draft(&pool, 4, 3, "2027-11-15", false, ACC_604, "10.00").await;
+    assert_eq!(
+        try_finalize_purchase(&pool, no_year).await,
+        FinalizeOutcome::NoFiscalYearForLateBooking
     );
 }

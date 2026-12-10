@@ -32,8 +32,11 @@ use serde_json::json;
 use std::fmt::{Display, Formatter};
 use tracing::Level;
 
-pub const SUPPLY_KIND_INVALID: &str = "Válasszon: áru, szolgáltatás vagy háromszögügylet";
-pub const SUPPLY_KIND_CATEGORY: &str = "Az ügylet fajtája csak K és AE kategóriánál adható meg";
+pub const SUPPLY_KIND_INVALID: &str =
+    "Válasszon: áru, szolgáltatás, háromszögügylet vagy egyéb mentesség";
+pub const SUPPLY_KIND_CATEGORY: &str = "Az ügylet fajtája csak K, AE és E kategóriánál adható meg";
+pub const SUPPLY_KIND_EXEMPT: &str = "E kategóriánál csak az egyéb mentesség választható";
+pub const SUPPLY_KIND_EXEMPT_OTHER: &str = "Egyéb mentesség csak E kategóriánál választható";
 pub const SUPPLY_KIND_TRIANGULAR: &str = "Háromszögügylet csak K kategóriánál választható";
 
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
@@ -219,10 +222,14 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
             None | Some("") => None,
             Some(kind) => {
                 let category = value.tax_category.trim();
-                if !["goods", "services", "triangular"].contains(&kind) {
+                if !["goods", "services", "triangular", "exempt_other"].contains(&kind) {
                     error.supply_kind = Some(SUPPLY_KIND_INVALID.to_string());
-                } else if category != "K" && category != "AE" {
+                } else if !["K", "AE", "E"].contains(&category) {
                     error.supply_kind = Some(SUPPLY_KIND_CATEGORY.to_string());
+                } else if category == "E" && kind != "exempt_other" {
+                    error.supply_kind = Some(SUPPLY_KIND_EXEMPT.to_string());
+                } else if kind == "exempt_other" && category != "E" {
+                    error.supply_kind = Some(SUPPLY_KIND_EXEMPT_OTHER.to_string());
                 } else if kind == "triangular" && category != "K" {
                     error.supply_kind = Some(SUPPLY_KIND_TRIANGULAR.to_string());
                 }
@@ -335,5 +342,43 @@ mod tests {
         );
         assert_eq!(user_input.is_default, None);
         assert_eq!(user_input.status.unwrap(), TaxStatus::VALIDATION_ERROR);
+    }
+
+    #[test]
+    fn supply_kind_by_category() {
+        let input = |category: &str, kind: &str| TaxUserInputHelper {
+            id: None,
+            rate: String::from("0"),
+            description: String::from("description"),
+            country_code: String::from("BE"),
+            tax_category: String::from(category),
+            is_rate_applicable: Some(true),
+            legal_text: String::new(),
+            reporting_code: String::new(),
+            account_id: None,
+            supply_kind: Some(String::from(kind)),
+            is_default: false,
+            status: String::from("active"),
+        };
+        let ok = |category: &str, kind: &str| TaxUserInput::try_from(input(category, kind)).is_ok();
+        let err = |category: &str, kind: &str| {
+            TaxUserInput::try_from(input(category, kind))
+                .unwrap_err()
+                .supply_kind
+        };
+        assert!(ok("K", "triangular"));
+        assert!(ok("AE", "services"));
+        assert!(ok("E", "exempt_other"));
+        assert_eq!(err("S", "goods"), Some(SUPPLY_KIND_CATEGORY.to_string()));
+        assert_eq!(err("E", "goods"), Some(SUPPLY_KIND_EXEMPT.to_string()));
+        assert_eq!(
+            err("K", "exempt_other"),
+            Some(SUPPLY_KIND_EXEMPT_OTHER.to_string())
+        );
+        assert_eq!(
+            err("AE", "triangular"),
+            Some(SUPPLY_KIND_TRIANGULAR.to_string())
+        );
+        assert_eq!(err("K", "other"), Some(SUPPLY_KIND_INVALID.to_string()));
     }
 }

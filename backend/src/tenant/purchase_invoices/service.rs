@@ -368,6 +368,9 @@ where
             }
             FinalizeOutcome::JournalInactive => rule(JOURNAL_INACTIVE),
             FinalizeOutcome::NoFiscalYear => rule(NO_FISCAL_YEAR),
+            FinalizeOutcome::NoFiscalYearForLateBooking => {
+                rule(crate::tenant::vat_return::lock::LATE_BOOKING_NO_FISCAL_YEAR)
+            }
             FinalizeOutcome::ClosedFiscalYear => rule(CLOSED_FISCAL_YEAR),
             FinalizeOutcome::UnusableAccount => rule(ACCOUNT_UNUSABLE),
             FinalizeOutcome::UnusableTax => rule(TAX_UNUSABLE),

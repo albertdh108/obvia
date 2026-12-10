@@ -228,7 +228,9 @@ where
             FinalizeOutcome::ZeroTotal => rule(ZERO_TOTAL),
             FinalizeOutcome::SettingsIncomplete => rule(SETTINGS_INCOMPLETE),
             FinalizeOutcome::JournalInactive => rule(JOURNAL_INACTIVE),
-            FinalizeOutcome::NoFiscalYear => rule(NO_FISCAL_YEAR),
+            FinalizeOutcome::NoFiscalYear | FinalizeOutcome::NoFiscalYearForLateBooking => {
+                rule(NO_FISCAL_YEAR)
+            }
             FinalizeOutcome::ClosedFiscalYear => rule(CLOSED_FISCAL_YEAR),
             FinalizeOutcome::UnusableAccount => rule(ACCOUNT_UNUSABLE),
             FinalizeOutcome::UnusableTax => rule(TAX_UNUSABLE),

@@ -6,6 +6,7 @@
     { "category": "S", "rate": "12", "base": "02", "vat": "54", "credit_base": "49", "credit_vat": "64" },
     { "category": "S", "rate": "21", "base": "03", "vat": "54", "credit_base": "49", "credit_vat": "64" },
     { "category": "Z", "base": "00", "credit_base": "49" },
+    { "category": "E", "supply": "exempt_other", "base": "47", "credit_base": "49" },
     { "category": "E", "base": "00", "credit_base": "49" },
     { "category": "K", "supply": "triangular", "base": "46T", "credit_base": "48T" },
     { "category": "K", "base": "46L", "credit_base": "48L" },

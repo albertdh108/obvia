@@ -30,12 +30,19 @@ use sqlx::PgConnection;
 pub const PERIOD_LOCKED: &str =
     "Ez a dátum egy lezárt áfaidőszakba esik; javítsa egy későbbi bevallásban";
 
+/// A late purchase document would be booked on the first open day, and
+/// there is no open fiscal year for that day.
+pub const LATE_BOOKING_NO_FISCAL_YEAR: &str = "A bizonylat dátuma egy lezárt áfaidőszakba esik, ezért a következő nyitott napon kerülne könyvelésre, de arra a napra nincs nyitott üzleti év";
+
 /// The SQLSTATE the lock triggers raise.
 pub const LOCKED_SQLSTATE: &str = "OBV01";
 
+/// The lock date, read with a share lock on the settings row: a posting or
+/// import that checked the date and a closing (which updates the row) wait
+/// for each other, so nothing slips into a period while it is closed.
 pub async fn locked_until(conn: &mut PgConnection) -> RepositoryResult<Option<NaiveDate>> {
     Ok(sqlx::query_scalar::<_, Option<NaiveDate>>(
-        "SELECT vat_locked_until FROM invoicing_settings ORDER BY id LIMIT 1",
+        "SELECT vat_locked_until FROM invoicing_settings ORDER BY id LIMIT 1 FOR SHARE",
     )
     .fetch_optional(&mut *conn)
     .await?
@@ -45,6 +52,15 @@ pub async fn locked_until(conn: &mut PgConnection) -> RepositoryResult<Option<Na
 /// Whether `date` falls in a closed VAT period.
 pub fn is_locked(locked_until: Option<NaiveDate>, date: NaiveDate) -> bool {
     locked_until.is_some_and(|until| date <= until)
+}
+
+/// The date a purchase document dated `invoice_date` is booked on: its own
+/// date, or the first day after the lock when it falls in a closed period.
+pub fn booking_date(locked_until: Option<NaiveDate>, invoice_date: NaiveDate) -> NaiveDate {
+    match locked_until {
+        Some(until) if invoice_date <= until => until.succ_opt().unwrap_or(invoice_date),
+        _ => invoice_date,
+    }
 }
 
 /// Refuses `date` when it falls in a closed VAT period.
@@ -65,5 +81,14 @@ mod tests {
         assert!(!is_locked(None, d("2026-01-01")));
         assert!(is_locked(Some(d("2026-03-31")), d("2026-03-31")));
         assert!(!is_locked(Some(d("2026-03-31")), d("2026-04-01")));
+        assert_eq!(booking_date(None, d("2026-02-10")), d("2026-02-10"));
+        assert_eq!(
+            booking_date(Some(d("2026-03-31")), d("2026-02-10")),
+            d("2026-04-01")
+        );
+        assert_eq!(
+            booking_date(Some(d("2026-03-31")), d("2026-04-02")),
+            d("2026-04-02")
+        );
     }
 }
