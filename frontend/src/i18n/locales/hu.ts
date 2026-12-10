@@ -1259,7 +1259,7 @@ export const hu = {
             "A CSV-fájl oszlopai: főkönyvi számla; a vevő vagy szállító adószáma vagy neve; tartozik; követel; számlaszám; számla kelte; fizetési határidő; strukturált közlemény.",
         import_errors: "A fájl alábbi sorai nem olvashatók:",
         line_number: "{{line}}. sor",
-        imported_message: "{{number}} sor beolvasva. Ellenőrizze, majd mentse.",
+        imported_message: "{{count}} sor beolvasva. Ellenőrizze, majd mentse.",
         account: "Főkönyvi számla",
         contact: "Vevő vagy szállító",
         debit: "Tartozik",

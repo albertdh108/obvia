@@ -1260,7 +1260,7 @@ export const nl: Translation = {
         import_errors:
             "Deze regels van het bestand konden niet gelezen worden:",
         line_number: "Regel {{line}}",
-        imported_message: "{{number}} regels ingelezen. Kijk ze na en sla op.",
+        imported_message: "{{count}} regels ingelezen. Kijk ze na en sla op.",
         account: "Rekening",
         contact: "Klant of leverancier",
         debit: "Debet",

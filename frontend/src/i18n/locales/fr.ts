@@ -1262,7 +1262,7 @@ export const fr: Translation = {
         import_errors: "Ces lignes du fichier n'ont pas pu être lues :",
         line_number: "Ligne {{line}}",
         imported_message:
-            "{{number}} lignes lues. Vérifiez-les et enregistrez.",
+            "{{count}} lignes lues. Vérifiez-les et enregistrez.",
         account: "Compte",
         contact: "Client ou fournisseur",
         debit: "Débit",

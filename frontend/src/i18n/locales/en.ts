@@ -1256,7 +1256,7 @@ export const en: Translation = {
             "Columns of the CSV file: account; VAT number or name of the customer or supplier; debit; credit; invoice number; invoice date; due date; structured reference.",
         import_errors: "These lines of the file could not be read:",
         line_number: "Line {{line}}",
-        imported_message: "{{number}} lines read. Check them and save.",
+        imported_message: "{{count}} lines read. Check them and save.",
         account: "Account",
         contact: "Customer or supplier",
         debit: "Debit",
