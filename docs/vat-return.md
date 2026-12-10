@@ -18,7 +18,11 @@ accounting core (`docs/accounting.md`).
    They can be changed; closing is refused while they are empty.
 3. **Period lock** after closing: nothing can be posted, made final or
    imported with a date in a closed period. Mistakes are corrected in a later
-   return (grids 61/62), as the law provides.
+   return (grids 61/62), as the law provides. Exception (owner, 11 Dec 2026):
+   a purchase invoice or credit note received late, dated in a closed
+   period, keeps its date but is booked on the first open day, so it counts
+   in the next return (the right to deduct arises on receipt, KB nr. 3
+   art. 3). Sales documents stay refused.
 4. **Later** (see `docs/open-points.md`): co-contractor in construction
    (grids 45/87 domestic), import with ET 14000 licence (grid 57), margin
    schemes (grid 00 special regimes).
@@ -179,14 +183,14 @@ All input fields text.
 - Back-fill migration on the existing test data gives the same grids as new
   postings.
 
-## As built (10 Dec 2026)
+## As built (10 Dec 2026, review fixes 11 Dec 2026)
 
 ### Official sources
 
 | Source | Used for |
 |---|---|
 | FPS Finance, "Toelichting bij het invullen van de periodieke btw-aangiften" (form 625, https://financien.belgium.be/sites/default/files/downloads/165-625-richtlijnen-2019.pdf, linked from https://financien.belgium.be/nl/ondernemingen/btw/aangifte/periodieke-aangifte) | every grid rule below (Kader II-VII) |
-| FPS Finance, "Richtlijnen jaarlijkse listing klanten" 2025 (form 725, .../165-725-richtlijnen-2026.pdf) | client listing |
+| FPS Finance, "Richtlijnen jaarlijkse listing klanten" 2025 (form 725, .../165-725-richtlijnen-2026.pdf) | client listing; footnote 11: a credit note of an operation of an earlier year is always listed, also below 250 euro or negative |
 | FPS Finance, "Richtlijnen intracommunautaire opgave" (form 723, .../165-723-richtlijnen-intracommunautaire-opgave-2024.pdf) | intra-Community listing |
 | Intervat technical documentation (https://financien.belgium.be/nl/E-services/Intervat/technische-documentatie): NewTVA-in_v0_9 (version 2023-12-31, current), NewLK-in_v0_9, NewICO-in_v0_9, IntervatInputCommon_v0_9 (2024-07-03), IntervatIsoTypes_v0_9 (2024-08-06), commontypes_v1, isotypes_v1 | the three XML files |
 | Odoo Community 18 `l10n_be/data/template/account.tax-be.csv` (LGPL), functional reference only, no code taken | cross-check of credit-note grids |
@@ -203,7 +207,8 @@ scratch database validated too.
 |---|---|---|
 | Sales S 6 / 12 / 21 % | 01 / 02 / 03, VAT 54; credit note 49, VAT 64 | Kader II B; IV A (54); G (49); V C (64) |
 | Sales Z (0 %) | 00; credit note 49 | Kader II A |
-| Sales E (exempt) | **00**; credit note 49 | Kader II A: art. 44 exemptions without deduction go to 00, not 47 |
+| Sales E (exempt, art. 44) | **00**; credit note 49 | Kader II A: art. 44 exemptions without deduction go to 00, not 47 |
+| Sales E with supply kind `exempt_other` (art. 39-42, 44bis, with right to deduct) | 47; credit note 49 | Kader II F |
 | Sales K goods / triangular | 46 (code L / T); credit note 48 | Kader II E, G; form 723 |
 | Sales AE to an EU customer | 44 (code S), goods 46 L; credit note 48 | Kader II C, G |
 | Sales AE to a Belgian customer (co-contractor) | 45; credit note 49 | Kader II D |
@@ -211,20 +216,25 @@ scratch database validated too.
 | Sales O | none | outside the scope |
 | Purchases, cost per expense account | 81 (60), 83 (class 2), 82 (rest), **including the non-deductible VAT** | Kader III A: "aftrekbare btw niet inbegrepen" |
 | Deductible VAT | 59; on a credit note 63 | Kader V A; IV D |
-| Purchase credit note | **lowers 81/82/83** and adds the amount to 85 | Kader III A header ("rekening houdend met de ontvangen creditnota's") and B |
+| Purchase credit note | **85 only** (net plus non-deductible VAT); 81-83 not lowered | Kader III B (85: "de andere ontvangen creditnota's") |
 | Reverse charge, EU supplier, goods / services | 86 / 88 (plus 81-83), VAT due 55 | Kader III C, E; IV A |
 | Reverse charge, other supplier | 87, VAT due 56 | Kader III D; IV A |
-| Reverse-charge credit note | lowers 86/87/88 and 81-83, base to 84 (EU) or 85; VAT: due part 64, deducted part 63 | Kader III B; IV D; V C (see open questions) |
+| Reverse-charge credit note | 84 for those of 86/88, 85 for those of 87; 81-83 and 86-88 not lowered; VAT: due part 64, deducted part 63 | Kader III B (84: "met betrekking tot de handelingen ingeschreven in de roosters [86] en [88]"); IV D; V C (see open questions) |
 | XX, YY, 71/72 | XX = 54+55+56+57+61+63, YY = 59+62+64; 71 = XX-YY or 72 = YY-XX; 71 = 0.00 when nothing | Kader IV-VI |
 | Goods or services (purchases) | tax supply kind; else K = goods; else account 60 or class 2 = goods | design |
 
 ### Deviations from the design above
 
 - **E goes to grid 00**, not 47 (form 625 Kader II A / F).
-- **Grid amounts are signed** and stored on the document's contact line
+- **Grid amounts** are stored on the document's contact line
   (receivable/payable, which carries the customer), with the listing code
-  in the grid (46L, 46T, 48L, 48T, 48S). Purchase credit notes lower 81-83
-  and 86-88 as the form asks; the return sums by the first two digits.
+  in the grid (46L, 46T, 48L, 48T, 48S); the return sums by the first two
+  digits. Since the review (11 Dec) credit notes received go only to 85/84
+  with their VAT in 63 (Kader III B): the earlier version lowered 81-83 and
+  86-88 (reading the III A heading as netting), which could make a grid
+  negative and the XML impossible. Grids stored under the old rule are
+  recomputed once at the next start (open periods only; closed returns
+  keep their frozen grids).
 - **Non-deductible VAT** is reported in the base grid (81/82/83), as the
   form says, not left out.
 - **Grid 91** is not in the current XSD (NewTVA-in_v0_9 of 2023-12-31): it
@@ -232,13 +242,43 @@ scratch database validated too.
 - **Client listing threshold**: more than 250 euro (form 725: "meer dan
   250,00 euro"), not "at least".
 - **Triangular** (`supply_kind = triangular`) only for category K.
-- **Imports that only create drafts**: a bank statement with a movement in
-  a closed period is refused; a Peppol document dated in a closed period is
-  not imported (reason shown in the inbox). Postings are refused by the
-  database (SQLSTATE OBV01, translated message).
-- The back-fill runs at server start (after the tenant migrations), not as
-  SQL, for entries in open periods; it is a no-op when done or when the
-  company is not Belgian.
+- **Lock and race**: the lock date is read with a share lock on the
+  settings row (`lock.rs`, the two triggers of migration 20261211090000),
+  and closing updates that row: a posting and a closing wait for each
+  other. Postings in a closed period are refused by the database (SQLSTATE
+  OBV01, translated message).
+- **Bank statements**: a statement with a movement in a closed period is
+  refused, checked per statement after the duplicate and order checks (a
+  statement imported before is reported as a duplicate).
+- **Late purchases**: dated in a closed period, booked on the day after
+  `vat_locked_until` (`booking_date` on the purchase view, "Geboekt op"),
+  in the fiscal year of that day; refused with its own message when that
+  year does not exist or is closed. Purchase documents are numbered in
+  booking order and in the booking year. Peppol documents dated in a closed
+  period are imported as drafts like any other.
+- **Entries without grids**: table `accounting_entry_vat_done` marks the
+  sales and purchase entries whose grids are computed (also when they have
+  none, e.g. category O); a posted entry never changes, so a table rather
+  than a column. The back-fill at server start does the entries not
+  marked, in open periods. A return shows `entries_without_grids` and the
+  list (`without_grids`); opening and closing a draft retry them (after a
+  tax was fixed), and closing is refused while any are left. The first
+  return starts at the earliest posted sales or purchase entry.
+- **Ledger check**: the return shows the balance of the VAT accounts up to
+  the period end (without its own settlement entry), the return balance
+  without 61/62 and the difference; the screen warns and the close
+  confirmation repeats it. The settlement entry is unchanged: it books the
+  account balances. Causes: manual entries on VAT accounts, balances from
+  before the first return, grids 61/62.
+- **Reversal** of the entry of an invoice, credit note or purchase
+  document is refused (correct with a credit note), and also of the
+  settlement entry of a return.
+- **Listings** take name and VAT number from the copy frozen on the
+  document (`invoices.customer`), not from the contact today, and group by
+  the normalised VAT number. Intra-Community numbers: country letters from
+  the number (GR written EL), else from the address, then the number
+  without letters. Purchases take the supplier's country from the frozen
+  copy (`country_code` added to it; older copies fall back on the address).
 - Settlement entry: the balances up to the period end of the VAT accounts
   (settings VAT and deductible VAT accounts and the accounts of the tax
   rates) move to 4512 or 4112, in the active miscellaneous journal (code DIV
@@ -251,11 +291,12 @@ scratch database validated too.
 | Call | Input | Output (`data`) |
 |---|---|---|
 | GET `/api/vat_returns/list` | | list of returns (fields as `get`) |
-| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
+| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
 | POST `/api/vat_returns/create` | `{period_start: ""}` (empty: next period) | the return (201) |
 | PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62, grid_91}` text | the return; 409 when `updated_at` differs |
 | POST `/api/vat_returns/close` | `{id, updated_at}` | the closed return |
 | GET `/api/vat_returns/lines?id=&grid=` | grid "03", "46", ... | `entry_id, entry_display_number, entry_date, document_kind (invoice, credit_note, purchase_invoice, purchase_credit_note), document_id, document_display_number, contact_name, amount` |
+| GET `/api/vat_returns/without_grids?id=` | | as `lines`, amount "0.00": the posted documents of the period without grids |
 | GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed) |
 | DELETE `/api/vat_returns/delete?uuid=` | | message |
 | GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat` |
@@ -263,7 +304,8 @@ scratch database validated too.
 | GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount` |
 | GET `/api/vat_listings/intra_xml?period_start=&period_end=` | whole month or quarter | XML file |
 | `/api/invoicing_settings` | `vat_period` (month, quarter; empty keeps), `vat_settlement_payable_account_id`, `vat_settlement_recoverable_account_id` (null or "" empty) | also `vat_settlement_*_account` names and read-only `vat_locked_until` |
-| `/api/taxes` | `supply_kind` (goods, services, triangular; K and AE only) | `supply_kind` |
+| `/api/taxes` | `supply_kind`: goods, services (K, AE), triangular (K), exempt_other (E) | `supply_kind` |
+| `/api/purchase_invoices/get` | | also `booking_date` (date of the entry) |
 
 ### Tests
 
@@ -273,18 +315,23 @@ scratch database validated too.
 - `vat_return_on_a_database` (ignored; scratch database): grids at
   posting, back-fill equal to new postings, return sums and drill-down,
   listings, XML, closing with the settlement entry, lock on finalize and on
-  posting, next period, delete rules.
+  posting, next period, delete rules; since the review also: recompute of
+  done entries, entries without grids (listed, close refused, fixed),
+  ledger difference (manual entry and an earlier-year balance), refused
+  reversals (document and settlement), frozen customer copy on the
+  listing, credit note of an earlier-year invoice on the client listing,
+  late purchase invoice and credit note (booked 1 April), a period with
+  only a purchase credit note, late purchase without fiscal year.
 
 ### Open questions (for the accountant)
 
 1. Reverse-charge credit notes: VAT in 64 (due part) and 63 (deducted part)
    keeps both totals right; some software leaves it out. Confirm.
-2. Late purchase invoices dated in a closed period cannot be booked
-   (Obvia has no separate booking date). Belgian practice books them in the
-   period of receipt: a booking date on purchase invoices may be needed.
-3. Bank statements in a closed period are refused although they carry no
+2. Bank statements in a closed period are refused although they carry no
    VAT; the owner decided "nothing"; confirm for bank journals.
-4. Northern Ireland (XI) counts as EU for goods only; services to XI are
+3. Northern Ireland (XI) counts as EU for goods only; services to XI are
    still mapped as EU (44).
-5. Grid 00 also takes Z (0 %) sales; the client listing counts 00, 01-03,
-   45 and 47 minus 49.
+4. Grid 00 also takes Z (0 %) sales; the client listing counts 00, 01-03,
+   45 and 47 minus 49. Customers that only do art. 44 exempt operations
+   must be left off (form 725, 1.1); Obvia cannot know this.
+5. Purchase credit notes in 85 include the non-deductible VAT, like 81-83.
