@@ -29,13 +29,19 @@ export const trialBalanceRowSchema = z.looseObject({
     credit: z.string(),
     balance_debit: z.string(),
     balance_credit: z.string(),
+    /** Computed opening balance while the previous year is not closed. */
+    opening_debit: z.string().nullish(),
+    opening_credit: z.string().nullish(),
 });
 
 // The rows come as a list, or inside an object next to the totals.
 export const trialBalanceResponseSchema = successResponseSchema(
     z.union([
         z.array(trialBalanceRowSchema),
-        z.looseObject({ rows: z.array(trialBalanceRowSchema) }),
+        z.looseObject({
+            rows: z.array(trialBalanceRowSchema),
+            opening_provisional: z.boolean().nullish(),
+        }),
     ]),
 );
 
@@ -56,6 +62,7 @@ export const generalLedgerResponseSchema = successResponseSchema(
             lines: z.array(generalLedgerLineSchema),
             opening_balance: z.string().nullish(),
             closing_balance: z.string().nullish(),
+            opening_provisional: z.boolean().nullish(),
         }),
     ]),
 );
@@ -70,8 +77,15 @@ type GeneralLedgerData = z.infer<typeof generalLedgerResponseSchema>["data"];
 
 export interface TrialBalance {
     rows: TrialBalanceRow[];
+    /**
+     * True while the previous fiscal year is not closed: the opening
+     * balances are computed, not booked.
+     */
+    provisional: boolean;
     /** Totals in cents, computed from the rows. */
     totals: {
+        opening_debit: number;
+        opening_credit: number;
         debit: number;
         credit: number;
         balance_debit: number;
@@ -82,11 +96,20 @@ export interface TrialBalance {
 export function toTrialBalance(data: TrialBalanceData): TrialBalance {
     const rows = Array.isArray(data) ? data : data.rows;
     const sum = (
-        field: "debit" | "credit" | "balance_debit" | "balance_credit",
+        field:
+            | "debit"
+            | "credit"
+            | "balance_debit"
+            | "balance_credit"
+            | "opening_debit"
+            | "opening_credit",
     ) => rows.reduce((total, row) => total + apiToCents(row[field]), 0);
     return {
         rows,
+        provisional: !Array.isArray(data) && data.opening_provisional === true,
         totals: {
+            opening_debit: sum("opening_debit"),
+            opening_credit: sum("opening_credit"),
             debit: sum("debit"),
             credit: sum("credit"),
             balance_debit: sum("balance_debit"),
@@ -97,6 +120,8 @@ export function toTrialBalance(data: TrialBalanceData): TrialBalance {
 
 export interface GeneralLedger {
     lines: GeneralLedgerLine[];
+    /** True while the opening balance is computed, not booked. */
+    provisional: boolean;
     /** In cents; the opening balance is 0 when the server does not send it. */
     opening: number;
     closing: number;
@@ -122,5 +147,7 @@ export function toGeneralLedger(data: GeneralLedgerData): GeneralLedger {
             : last
               ? apiToCents(last.running_balance)
               : opening;
-    return { lines, opening, closing, debit, credit };
+    const provisional =
+        !Array.isArray(data) && data.opening_provisional === true;
+    return { lines, provisional, opening, closing, debit, credit };
 }

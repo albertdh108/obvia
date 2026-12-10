@@ -191,6 +191,15 @@ export const invoicingSettingsSchema = z.looseObject({
     vat_period: nullableString,
     vat_settlement_payable_account_id: nullableString,
     vat_settlement_recoverable_account_id: nullableString,
+    closing_journal_id: nullableString,
+    opening_journal_id: nullableString,
+    carried_forward_account_id: nullableString,
+    legal_reserve_account_id: nullableString,
+    other_reserves_account_id: nullableString,
+    dividend_account_id: nullableString,
+    directors_account_id: nullableString,
+    employees_account_id: nullableString,
+    other_beneficiaries_account_id: nullableString,
     /** Read-only: the end of the last closed VAT return. */
     vat_locked_until: nullableString,
     updated_at: nullableString,
@@ -215,6 +224,15 @@ export const invoicingSettingsInputSchema = z.looseObject({
     vat_period: z.string().optional(),
     vat_settlement_payable_account_id: z.string().nullable().optional(),
     vat_settlement_recoverable_account_id: z.string().nullable().optional(),
+    closing_journal_id: z.string().nullable().optional(),
+    opening_journal_id: z.string().nullable().optional(),
+    carried_forward_account_id: z.string().nullable().optional(),
+    legal_reserve_account_id: z.string().nullable().optional(),
+    other_reserves_account_id: z.string().nullable().optional(),
+    dividend_account_id: z.string().nullable().optional(),
+    directors_account_id: z.string().nullable().optional(),
+    employees_account_id: z.string().nullable().optional(),
+    other_beneficiaries_account_id: z.string().nullable().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -236,6 +254,15 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     vat_period: nullableString,
     vat_settlement_payable_account_id: nullableString,
     vat_settlement_recoverable_account_id: nullableString,
+    closing_journal_id: nullableString,
+    opening_journal_id: nullableString,
+    carried_forward_account_id: nullableString,
+    legal_reserve_account_id: nullableString,
+    other_reserves_account_id: nullableString,
+    dividend_account_id: nullableString,
+    directors_account_id: nullableString,
+    employees_account_id: nullableString,
+    other_beneficiaries_account_id: nullableString,
 });
 
 /** The customer fields a document needs when the customer is chosen. */

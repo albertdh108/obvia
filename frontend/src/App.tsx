@@ -150,6 +150,10 @@ const FiscalYearsEdit = lazy(
 const FiscalYearsList = lazy(
     () => import("@/components/modules/fiscal_years/List"),
 );
+const YearEndClose = lazy(() => import("@/components/modules/year_end/Close"));
+const OpeningBalance = lazy(
+    () => import("@/components/modules/opening_balances/OpeningBalance"),
+);
 const JournalsEdit = lazy(() => import("@/components/modules/journals/Edit"));
 const JournalsList = lazy(() => import("@/components/modules/journals/List"));
 const JournalEntriesEdit = lazy(
@@ -275,6 +279,12 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/uzleti-ev/lista", element: FiscalYearsList, isPrivate: true },
+    { path: "/uzleti-ev/zaras/:id", element: YearEndClose, isPrivate: true },
+    {
+        path: "/uzleti-ev/nyitomerleg/:id",
+        element: OpeningBalance,
+        isPrivate: true,
+    },
     { path: "/fokonyvi-kivonat", element: TrialBalance, isPrivate: true },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
     ...crudRoutes("szolgaltatas", ServicesEdit, ServicesList, ServicesView),
