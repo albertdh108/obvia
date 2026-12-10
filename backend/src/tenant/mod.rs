@@ -48,6 +48,7 @@ pub mod services;
 pub mod tasks;
 pub mod taxes;
 pub mod users;
+pub mod vat_return;
 pub mod warehouses;
 pub mod worksheets;
 

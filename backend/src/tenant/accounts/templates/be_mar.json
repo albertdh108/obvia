@@ -1008,6 +1008,18 @@
   "level": 3
  },
  {
+  "code": "4110",
+  "name_nl": "Terug te vorderen btw",
+  "name_fr": "TVA à récupérer",
+  "level": 4
+ },
+ {
+  "code": "4112",
+  "name_nl": "Terug te vorderen btw: rekening-courant btw",
+  "name_fr": "TVA à récupérer : compte courant TVA",
+  "level": 4
+ },
+ {
   "code": "412",
   "name_nl": "Terug te vorderen belastingen en voorheffingen",
   "name_fr": "Impôts et précomptes à récupérer",
@@ -1162,6 +1174,18 @@
   "name_nl": "Te betalen btw",
   "name_fr": "TVA à payer",
   "level": 3
+ },
+ {
+  "code": "4510",
+  "name_nl": "Te betalen btw",
+  "name_fr": "TVA à payer",
+  "level": 4
+ },
+ {
+  "code": "4512",
+  "name_nl": "Te betalen btw: rekening-courant btw",
+  "name_fr": "TVA à payer : compte courant TVA",
+  "level": 4
  },
  {
   "code": "452",

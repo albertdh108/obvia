@@ -213,6 +213,7 @@ impl AccountsRepository for PgPool {
         let codes: Vec<String> = accounts.iter().map(|a| a.code.clone()).collect();
         let names: Vec<String> = accounts.iter().map(|a| a.name.clone()).collect();
         let posting: Vec<bool> = accounts.iter().map(|a| a.allows_posting).collect();
+        let mut tx = self.begin().await?;
         let result = sqlx::query(
             "INSERT INTO accounting_accounts (code, name, allows_posting, created_by_id)
              SELECT code, name, allows_posting, $4
@@ -223,8 +224,22 @@ impl AccountsRepository for PgPool {
         .bind(names)
         .bind(posting)
         .bind(sub)
-        .execute(self)
+        .execute(&mut *tx)
         .await?;
+        // The VAT current accounts of the Belgian chart become the default
+        // settlement accounts of the VAT return (still changeable).
+        sqlx::query(
+            "UPDATE invoicing_settings SET
+                 vat_settlement_recoverable_account_id = coalesce(vat_settlement_recoverable_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '4112' AND allows_posting AND is_active)),
+                 vat_settlement_payable_account_id = coalesce(vat_settlement_payable_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '4512' AND allows_posting AND is_active))",
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         Ok(result.rows_affected())
     }
 }

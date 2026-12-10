@@ -164,7 +164,10 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
         .to_string()
 });
 
-async fn lines_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Vec<PurchaseLine>> {
+pub(crate) async fn lines_on(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> RepositoryResult<Vec<PurchaseLine>> {
     Ok(sqlx::query_as::<_, PurchaseLine>(
         "SELECT l.id, l.line_no, l.description, l.quantity, l.unit_price, l.tax_id, l.tax_label,
              l.vat_rate, l.deductible_percent, l.expense_account_id,
@@ -191,7 +194,7 @@ fn amounts(lines: &[PurchaseLine]) -> Vec<PurchaseLineAmounts> {
         .collect()
 }
 
-fn totals_of(lines: &[PurchaseLine], reverse_charge: bool) -> PurchaseTotals {
+pub(crate) fn totals_of(lines: &[PurchaseLine], reverse_charge: bool) -> PurchaseTotals {
     purchase_totals(&amounts(lines), reverse_charge)
 }
 

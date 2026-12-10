@@ -59,6 +59,11 @@ pub enum RepositoryError {
 
     #[error("Állítsd be a dokumentum előtagot (Beállítások / Saját adatok / Dokumentum előtag)")]
     DocumentPrefixNotSet,
+
+    /// A rule of the VAT return refuses the change (closed period, a tax
+    /// rate without grid); the text is shown as is.
+    #[error("{0}")]
+    VatRule(&'static str),
 }
 
 impl From<ValueObjectError> for RepositoryError {
@@ -93,6 +98,15 @@ impl RepositoryError {
             return database_error.constraint();
         }
         None
+    }
+
+    /// The database refused a posting in a closed VAT period (SQLSTATE
+    /// OBV01, raised by the VAT lock triggers).
+    pub fn is_period_locked(&self) -> bool {
+        if let RepositoryError::Database(Error::Database(database_error)) = self {
+            return database_error.code().as_deref() == Some("OBV01");
+        }
+        false
     }
 
     /// A rule of the database refused the change: a check constraint, an

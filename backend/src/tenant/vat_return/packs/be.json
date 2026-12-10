@@ -1,0 +1,52 @@
+{
+  "country": "BE",
+  "comment": "Copyright (C) 2026 Albert D'Haen. Belgian periodic VAT return (form 625). Sources per rule in docs/vat-return.md, As built. First matching rule wins.",
+  "sales": [
+    { "category": "S", "rate": "6", "base": "01", "vat": "54", "credit_base": "49", "credit_vat": "64" },
+    { "category": "S", "rate": "12", "base": "02", "vat": "54", "credit_base": "49", "credit_vat": "64" },
+    { "category": "S", "rate": "21", "base": "03", "vat": "54", "credit_base": "49", "credit_vat": "64" },
+    { "category": "Z", "base": "00", "credit_base": "49" },
+    { "category": "E", "base": "00", "credit_base": "49" },
+    { "category": "K", "supply": "triangular", "base": "46T", "credit_base": "48T" },
+    { "category": "K", "base": "46L", "credit_base": "48L" },
+    { "category": "AE", "region": "EU", "supply": "goods", "base": "46L", "credit_base": "48L" },
+    { "category": "AE", "region": "EU", "base": "44", "credit_base": "48S" },
+    { "category": "AE", "region": "BE", "base": "45", "credit_base": "49" },
+    { "category": "AE", "region": "NON_EU", "base": "47", "credit_base": "49" },
+    { "category": "G", "base": "47", "credit_base": "49" },
+    { "category": "O" }
+  ],
+  "purchases": {
+    "cost_grids": [
+      { "account_prefix": "60", "grid": "81" },
+      { "account_prefix": "2", "grid": "83" },
+      { "account_prefix": "", "grid": "82" }
+    ],
+    "credit_grid": "85",
+    "deductible_vat": "59",
+    "credit_deductible_vat": "63",
+    "goods_account_prefixes": ["60", "2"],
+    "reverse_charge": [
+      { "region": "EU", "supply": "goods", "base": "86", "vat": "55", "credit_base": "84", "credit_vat": "64" },
+      { "region": "EU", "supply": "triangular", "base": "86", "vat": "55", "credit_base": "84", "credit_vat": "64" },
+      { "region": "EU", "supply": "services", "base": "88", "vat": "55", "credit_base": "84", "credit_vat": "64" },
+      { "base": "87", "vat": "56", "credit_base": "85", "credit_vat": "64" }
+    ]
+  },
+  "form": {
+    "computed": ["00", "01", "02", "03", "44", "45", "46", "47", "48", "49", "54", "55", "56", "57", "59", "63", "64", "81", "82", "83", "84", "85", "86", "87", "88"],
+    "manual": ["61", "62", "91"],
+    "due": ["54", "55", "56", "57", "61", "63"],
+    "deductible": ["59", "62", "64"],
+    "balance_due": "71",
+    "balance_recoverable": "72",
+    "xml_grids": ["00", "01", "02", "03", "44", "45", "46", "47", "48", "49", "54", "55", "56", "57", "59", "61", "62", "63", "64", "71", "72", "81", "82", "83", "84", "85", "86", "87", "88"],
+    "client_listing_base": ["00", "01", "02", "03", "45", "47"],
+    "client_listing_credit": ["49"],
+    "client_listing_vat": ["54"],
+    "client_listing_credit_vat": ["64"],
+    "client_listing_threshold": "250.00",
+    "intra_listing": { "46L": "L", "46T": "T", "44": "S", "48L": "L", "48T": "T", "48S": "S" },
+    "intra_listing_credit": ["48L", "48T", "48S"]
+  }
+}

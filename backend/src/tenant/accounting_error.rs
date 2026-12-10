@@ -118,6 +118,14 @@ impl From<AccountingServiceError> for AppError {
             AccountingServiceError::Repository(RepositoryError::Database(
                 sqlx::Error::RowNotFound,
             )) => user_facing(StatusCode::NOT_FOUND, json!({"message": "Nem található"})),
+            AccountingServiceError::Repository(RepositoryError::VatRule(message)) => user_facing(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                json!({"message": message}),
+            ),
+            AccountingServiceError::Repository(e) if e.is_period_locked() => user_facing(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                json!({"message": crate::tenant::vat_return::lock::PERIOD_LOCKED}),
+            ),
             AccountingServiceError::Repository(e) if e.is_rule_violation() => user_facing(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 json!({"message": "A könyvelési szabályok nem engedik ezt a műveletet"}),
