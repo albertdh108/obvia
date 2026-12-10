@@ -53,6 +53,7 @@ use crate::{
         invoicing_settings::repository::InvoicingSettingsRepository,
         journal_entries::repository::JournalEntriesRepository,
         journals::repository::JournalsRepository,
+        opening_balances::repository::OpeningBalancesRepository,
         owner_profile::repository::OwnerProfileRepository, peppol::repository::PeppolRepository,
         products::repository::ProductsRepository,
         purchase_invoices::repository::PurchaseInvoicesRepository,
@@ -154,6 +155,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn opening_balances_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn OpeningBalancesRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn sales_repo(
@@ -566,6 +573,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>>;
+            fn opening_balances_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn OpeningBalancesRepository + Send + Sync>>;
             fn sales_repo(
                 &self,
                 tenant_id: Uuid,

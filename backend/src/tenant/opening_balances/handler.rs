@@ -1,0 +1,233 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::AppStateInterface;
+use crate::common::dto::SimpleMessageResponse;
+use crate::common::extractors::{ClientContext, ValidJson};
+use crate::common::handler::{HandlerResult, map_handler_err};
+use crate::common::service::BaseService;
+use crate::manager::auth::middleware::AuthenticatedUser;
+use crate::tenant::accounting_error::AccountingServiceError;
+use crate::tenant::bank_statements::dto::ImportForm;
+use crate::tenant::bank_statements::service::FILE_TOO_LARGE;
+use crate::tenant::opening_balances::dto::{
+    OpenItemsQuery, PostInput, REQUIRED, SaveInput, YearQuery,
+};
+use crate::tenant::opening_balances::service::{DELETED, OpeningBalancesService};
+use crate::tenant::purchase_invoices::handler::UPLOAD_INVALID;
+use crate::tenant::sales::handler::respond;
+use axum::extract::{Multipart, Query, State};
+use axum::http::StatusCode;
+use serde_json::json;
+use std::sync::Arc;
+use tracing::instrument;
+
+#[utoipa::path(
+    get, path = "/api/opening_balances/get", tag = "Accounting",
+    summary = "The opening balance of a fiscal year (empty when there is none)",
+    params(YearQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Opening balance", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::opening_balances::model::OpeningBalanceView>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Fiscal year not found")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::get",
+    skip(app_state)
+)]
+pub async fn get<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(payload): Query<YearQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(
+        service.get(&payload.fiscal_year_id).await,
+        app_state.clone(),
+    )
+    .await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
+    put, path = "/api/opening_balances/save", tag = "Accounting",
+    summary = "Save the draft opening balance of the first fiscal year (replaces all lines)",
+    request_body = SaveInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Saved", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::opening_balances::model::OpeningBalanceView>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Fiscal year not found"),
+        (status = 409, description = "Changed in the meantime"),
+        (status = 422, description = "Errors per line, or not allowed (message says why)")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::save",
+    skip(app_state)
+)]
+pub async fn save<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    ValidJson(payload): ValidJson<SaveInput>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.save(&payload).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+async fn read_file(mut multipart: Multipart) -> Result<Vec<u8>, AccountingServiceError> {
+    let file_error = |message: &str| AccountingServiceError::Fields(json!({ "file": message }));
+    let upload_error = |e: axum::extract::multipart::MultipartError| {
+        if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            file_error(FILE_TOO_LARGE)
+        } else {
+            file_error(UPLOAD_INVALID)
+        }
+    };
+    let mut file = None;
+    while let Some(field) = multipart.next_field().await.map_err(upload_error)? {
+        if field.name() == Some("file") {
+            file = Some(field.bytes().await.map_err(upload_error)?.to_vec());
+        }
+    }
+    file.ok_or_else(|| file_error(REQUIRED))
+}
+
+#[utoipa::path(
+    post, path = "/api/opening_balances/import", tag = "Accounting",
+    summary = "Read opening balance lines from a CSV file (at most 5 MB); nothing is saved",
+    description = "multipart/form-data with the field `file`. Columns: account; contact (VAT number or exact name); debit; credit; document number; document date; due date; payment reference. Separator `;` or `,`, optional header line. Returns the lines read and the errors per line number.",
+    request_body(content = ImportForm, content_type = "multipart/form-data"),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Lines and errors", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::opening_balances::model::ImportResult>),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "No file, too large, empty or not UTF-8")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::import",
+    skip(app_state, multipart)
+)]
+pub async fn import<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    multipart: Multipart,
+) -> HandlerResult {
+    let data = map_handler_err(read_file(multipart).await, app_state.clone()).await?;
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.import(data).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
+    post, path = "/api/opening_balances/post", tag = "Accounting",
+    summary = "Book the draft opening balance in the opening journal on the first day of the year",
+    description = "It must balance. Lines with a document number become open items, matched in the bank like invoices.",
+    request_body = PostInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Posted", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::opening_balances::model::OpeningBalanceView>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Fiscal year not found"),
+        (status = 409, description = "Changed in the meantime"),
+        (status = 422, description = "Not allowed, empty, not balanced or no opening journal")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::post",
+    skip(app_state)
+)]
+pub async fn post<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    ValidJson(payload): ValidJson<PostInput>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.post(&payload).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
+    delete, path = "/api/opening_balances/delete", tag = "Accounting",
+    summary = "Delete the draft opening balance of a fiscal year",
+    params(YearQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Deleted", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::SimpleMessageResponse>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "No draft"),
+        (status = 422, description = "Posted")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::delete",
+    skip(app_state)
+)]
+pub async fn delete<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(payload): Query<YearQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    map_handler_err(
+        service.delete(&payload.fiscal_year_id).await,
+        app_state.clone(),
+    )
+    .await?;
+    respond(
+        app_state,
+        StatusCode::OK,
+        SimpleMessageResponse::new(DELETED),
+    )
+    .await
+}
+
+#[utoipa::path(
+    get, path = "/api/opening_balances/open_items", tag = "Accounting",
+    summary = "The open items of the posted opening balance",
+    params(OpenItemsQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Open items", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, Vec<crate::tenant::opening_balances::model::OpenItem>>),
+        (status = 401, description = "Authentication required")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::opening_balances::handler::open_items",
+    skip(app_state)
+)]
+pub async fn open_items<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(payload): Query<OpenItemsQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.open_items(&payload).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
