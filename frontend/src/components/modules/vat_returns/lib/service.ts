@@ -147,6 +147,20 @@ export function lines(
     });
 }
 
+/** The posted documents of the period without grids. */
+export function withoutGrids(
+    id: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE}/without_grids?id=${q(id)}`, {
+        method: "GET",
+        token,
+        signal,
+        guard: isGridLinesResponse,
+    });
+}
+
 export function clientListing(
     year: string,
     token: string | null,

@@ -684,9 +684,14 @@ export const nl: Translation = {
             goods: "Goederen",
             services: "Diensten",
             triangular: "Driehoeksverkeer (ABC)",
+            exempt_44: "Vrijgesteld zonder recht op aftrek (art. 44): vak 00",
+            exempt_other:
+                "Andere vrijstelling, met recht op aftrek (art. 39-42, 44bis): vak 47",
         },
         supply_kind_hint:
             "Bepaalt het vak van de btw-aangifte en de code in de intracommunautaire opgave.",
+        supply_kind_hint_exempt:
+            "Bepaalt het vak van de btw-aangifte: 00 voor art. 44, 47 voor de andere vrijstellingen.",
     },
     warehouses: {
         title_create: "Magazijn aanmaken",
@@ -925,6 +930,9 @@ export const nl: Translation = {
         vat_not_locked: "Nog geen periode afgesloten",
     },
     purchases: {
+        booked_on: "Geboekt op",
+        booked_on_note:
+            "(de factuurdatum valt in een afgesloten btw-periode; de factuur telt mee in de volgende aangifte)",
         supplier: "Leverancier",
         choose_supplier: "Kies een leverancier",
         supplier_number: "Factuurnummer leverancier",
@@ -1096,6 +1104,16 @@ export const nl: Translation = {
         amount: "Bedrag",
         lines_title: "Vak {{grid}}: de boekingen",
         no_lines: "Geen boekingen in dit vak.",
+        without_grids_warning:
+            "{{number}} geboekte documenten van deze periode hebben geen btw-vakken: hun btw-tarief staat niet op de aangifte. Verbeter het tarief; pas dan kan de aangifte worden afgesloten.",
+        without_grids_show: "Toon de documenten",
+        without_grids_title: "Documenten zonder btw-vakken",
+        without_grids_description:
+            "Het btw-tarief van deze documenten staat niet op de aangifte.",
+        balance_difference_warning:
+            "Boekhouding en aangifte verschillen {{difference}}. Saldo van de btw-rekeningen: {{ledger}}; saldo van de aangifte zonder vak 61 en 62: {{return}} (positief: te betalen). Oorzaak: boekingen op de btw-rekeningen zonder vakken (manuele boekingen, oude saldi) of de vakken 61 en 62. De vereffening boekt het saldo van de rekeningen.",
+        close_confirm_difference:
+            "Let op: boekhouding en aangifte verschillen {{difference}}. De vereffening boekt het saldo van de btw-rekeningen ({{ledger}}), niet dat van de aangifte.",
         date: "Datum",
         document: "Document",
         contact: "Klant of leverancier",

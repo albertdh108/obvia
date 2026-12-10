@@ -359,6 +359,75 @@ describe("supply kind", () => {
         }
     });
 
+    it("is asked for category E: art. 44 is sent empty", async () => {
+        const original = { ...tax };
+        Object.assign(tax, {
+            country_code: "BE",
+            tax_category: "E",
+            is_rate_applicable: false,
+            supply_kind: null,
+        });
+        try {
+            mocks.id = "tax-id";
+            render(<TaxesEdit />);
+            expect(
+                await screen.findByText("Ügylet fajtája"),
+            ).toBeInTheDocument();
+            expect(
+                screen.getAllByText(
+                    "Levonási jog nélkül mentes (44. cikk): 00-s rovat",
+                ).length,
+            ).toBeGreaterThan(0);
+            fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+            await waitFor(() =>
+                expect(mocks.dispatch).toHaveBeenCalledWith({
+                    kind: "tax/update",
+                    payload: {
+                        input: expect.objectContaining({ supply_kind: "" }),
+                    },
+                }),
+            );
+        } finally {
+            Object.assign(tax, original);
+            delete (tax as { supply_kind?: string | null }).supply_kind;
+        }
+    });
+
+    it("sends the other exemption of category E", async () => {
+        const original = { ...tax };
+        Object.assign(tax, {
+            country_code: "BE",
+            tax_category: "E",
+            is_rate_applicable: false,
+            supply_kind: "exempt_other",
+        });
+        try {
+            mocks.id = "tax-id";
+            render(<TaxesEdit />);
+            expect(
+                (
+                    await screen.findAllByText(
+                        "Egyéb mentesség, levonási joggal (39-42., 44bis cikk): 47-es rovat",
+                    )
+                ).length,
+            ).toBeGreaterThan(0);
+            fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+            await waitFor(() =>
+                expect(mocks.dispatch).toHaveBeenCalledWith({
+                    kind: "tax/update",
+                    payload: {
+                        input: expect.objectContaining({
+                            supply_kind: "exempt_other",
+                        }),
+                    },
+                }),
+            );
+        } finally {
+            Object.assign(tax, original);
+            delete (tax as { supply_kind?: string | null }).supply_kind;
+        }
+    });
+
     it("is not asked and sent empty for other categories", async () => {
         mocks.id = "tax-id";
         render(<TaxesEdit />);

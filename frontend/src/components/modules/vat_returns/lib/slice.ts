@@ -55,6 +55,11 @@ export const lines = createApiThunk(
     (args: { id: string; grid: string }, token, signal) =>
         api.lines(args.id, args.grid, token, signal),
 );
+export const withoutGrids = createApiThunk(
+    "vat_returns/without_grids",
+    (args: { id: string }, token, signal) =>
+        api.withoutGrids(args.id, token, signal),
+);
 export const clientListing = createApiThunk(
     "vat_listings/clients",
     (args: { year: string }, token, signal) =>

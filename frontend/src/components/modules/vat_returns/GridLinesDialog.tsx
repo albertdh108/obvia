@@ -40,18 +40,19 @@ import { formatAmount } from "@/lib/amount";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { formatDate } from "@/components/modules/accounting_shared/format";
 import type { GridLine } from "./lib/schemas";
-import { lines as fetchLines } from "./lib/slice";
+import { lines as fetchLines, withoutGrids } from "./lib/slice";
 import type { GridCode } from "./lib/grids";
 import { documentLink } from "./lib/helpers";
 
-/** The lines behind one grid of a return. */
+/** The lines behind one grid of a return, or (grid "none") the
+ * documents of the period that have no grids. */
 export function GridLinesDialog({
     returnId,
     grid,
     onClose,
 }: {
     returnId: string;
-    grid: GridCode;
+    grid: GridCode | "none";
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -60,7 +61,11 @@ export function GridLinesDialog({
 
     useEffect(() => {
         let active = true;
-        dispatch(fetchLines({ id: returnId, grid }))
+        const request =
+            grid === "none"
+                ? withoutGrids({ id: returnId })
+                : fetchLines({ id: returnId, grid });
+        dispatch(request)
             .unwrap()
             .then((result) =>
                 handleApiResult(result, {
@@ -79,9 +84,15 @@ export function GridLinesDialog({
         <Dialog open onOpenChange={(open) => (open ? null : onClose())}>
             <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
-                    <DialogTitle>{t("vat.lines_title", { grid })}</DialogTitle>
+                    <DialogTitle>
+                        {grid === "none"
+                            ? t("vat.without_grids_title")
+                            : t("vat.lines_title", { grid })}
+                    </DialogTitle>
                     <DialogDescription>
-                        {t(`vat.grids.g${grid}`)}
+                        {grid === "none"
+                            ? t("vat.without_grids_description")
+                            : t(`vat.grids.g${grid}`)}
                     </DialogDescription>
                 </DialogHeader>
                 {rows === null ? null : rows.length === 0 ? (
@@ -97,9 +108,11 @@ export function GridLinesDialog({
                                     <TableHead>{t("vat.document")}</TableHead>
                                     <TableHead>{t("vat.contact")}</TableHead>
                                     <TableHead>{t("vat.entry")}</TableHead>
-                                    <TableHead className="text-right">
-                                        {t("vat.amount")}
-                                    </TableHead>
+                                    {grid === "none" ? null : (
+                                        <TableHead className="text-right">
+                                            {t("vat.amount")}
+                                        </TableHead>
+                                    )}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -141,13 +154,17 @@ export function GridLinesDialog({
                                                     </Link>
                                                 ) : null}
                                             </TableCell>
-                                            <TableCell className="text-right">
-                                                {formatAmount(
-                                                    line.amount == null
-                                                        ? null
-                                                        : String(line.amount),
-                                                )}
-                                            </TableCell>
+                                            {grid === "none" ? null : (
+                                                <TableCell className="text-right">
+                                                    {formatAmount(
+                                                        line.amount == null
+                                                            ? null
+                                                            : String(
+                                                                  line.amount,
+                                                              ),
+                                                    )}
+                                                </TableCell>
+                                            )}
                                         </TableRow>
                                     );
                                 })}

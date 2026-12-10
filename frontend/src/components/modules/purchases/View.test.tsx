@@ -231,6 +231,21 @@ describe("purchase invoice view", () => {
         );
     });
 
+    it("shows the booking date of a late invoice", async () => {
+        mocks.invoice = invoice({ booking_date: "2027-04-01" });
+        render(<View />);
+        const booked = await screen.findByTestId("booked-on");
+        expect(booked).toHaveTextContent("2027. 04. 01.");
+        expect(booked).toHaveTextContent("lezárt áfaidőszakba");
+    });
+
+    it("shows no booking date when it is the invoice date", async () => {
+        mocks.invoice = invoice({ booking_date: "2027-03-01" });
+        render(<View />);
+        await screen.findByText("AAN/2027/00009");
+        expect(screen.queryByTestId("booked-on")).toBeNull();
+    });
+
     it("shows what is owed under reverse charge", async () => {
         mocks.invoice = invoice({ reverse_charge: true });
         render(<View />);

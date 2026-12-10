@@ -686,9 +686,14 @@ export const fr: Translation = {
             goods: "Biens",
             services: "Services",
             triangular: "Opération triangulaire (ABC)",
+            exempt_44: "Exempté sans droit à déduction (art. 44) : grille 00",
+            exempt_other:
+                "Autre exemption, avec droit à déduction (art. 39-42, 44bis) : grille 47",
         },
         supply_kind_hint:
             "Détermine la grille de la déclaration TVA et le code du relevé intracommunautaire.",
+        supply_kind_hint_exempt:
+            "Détermine la grille de la déclaration TVA : 00 pour l'art. 44, 47 pour les autres exemptions.",
     },
     warehouses: {
         title_create: "Créer un entrepôt",
@@ -927,6 +932,9 @@ export const fr: Translation = {
         vat_not_locked: "Aucune période clôturée",
     },
     purchases: {
+        booked_on: "Comptabilisé le",
+        booked_on_note:
+            "(la date de facture tombe dans une période TVA clôturée ; la facture compte dans la déclaration suivante)",
         supplier: "Fournisseur",
         choose_supplier: "Choisissez un fournisseur",
         supplier_number: "Numéro de facture du fournisseur",
@@ -1097,6 +1105,16 @@ export const fr: Translation = {
         amount: "Montant",
         lines_title: "Grille {{grid}} : les écritures",
         no_lines: "Aucune écriture dans cette grille.",
+        without_grids_warning:
+            "{{number}} documents comptabilisés de cette période n'ont pas de grilles TVA : leur taux ne figure pas dans la déclaration. Corrigez le taux ; la déclaration ne peut être clôturée qu'ensuite.",
+        without_grids_show: "Afficher les documents",
+        without_grids_title: "Documents sans grilles TVA",
+        without_grids_description:
+            "Le taux de TVA de ces documents ne figure pas dans la déclaration.",
+        balance_difference_warning:
+            "La comptabilité et la déclaration diffèrent de {{difference}}. Solde des comptes TVA : {{ledger}} ; solde de la déclaration sans les grilles 61 et 62 : {{return}} (positif : à payer). Cause : écritures sur les comptes TVA sans grilles (écritures manuelles, anciens soldes) ou les grilles 61 et 62. La liquidation comptabilise le solde des comptes.",
+        close_confirm_difference:
+            "Attention : la comptabilité et la déclaration diffèrent de {{difference}}. La liquidation comptabilise le solde des comptes TVA ({{ledger}}), pas celui de la déclaration.",
         date: "Date",
         document: "Document",
         contact: "Client ou fournisseur",

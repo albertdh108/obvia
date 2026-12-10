@@ -313,6 +313,17 @@ export default function View() {
         [t("sales.invoice_date"), formatDate(data.invoice_date)],
         [t("sales.due_date"), formatDate(data.due_date)],
     ];
+    // Dated in a closed VAT period: booked on the first open day.
+    if (data.booking_date && data.booking_date !== data.invoice_date)
+        info.push([
+            t("purchases.booked_on"),
+            <span data-testid="booked-on">
+                {formatDate(data.booking_date)}{" "}
+                <span className="text-sm text-muted-foreground">
+                    {t("purchases.booked_on_note")}
+                </span>
+            </span>,
+        ]);
     if (data.payment_status)
         info.push([
             t("bank.payment_status"),

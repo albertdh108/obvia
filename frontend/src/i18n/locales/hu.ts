@@ -687,9 +687,14 @@ export const hu = {
             goods: "Termék",
             services: "Szolgáltatás",
             triangular: "Háromszögügylet (ABC)",
+            exempt_44: "Levonási jog nélkül mentes (44. cikk): 00-s rovat",
+            exempt_other:
+                "Egyéb mentesség, levonási joggal (39-42., 44bis cikk): 47-es rovat",
         },
         supply_kind_hint:
             "Ez dönti el a bevallás rovatát és a közösségi összesítő kódját.",
+        supply_kind_hint_exempt:
+            "Ez dönti el a bevallás rovatát: 00 a 44. cikkhez, 47 a többi mentességhez.",
     },
     warehouses: {
         title_create: "Raktár létrehozás",
@@ -928,6 +933,9 @@ export const hu = {
         vat_not_locked: "Még nincs lezárt időszak",
     },
     purchases: {
+        booked_on: "Könyvelés napja",
+        booked_on_note:
+            "(a számla dátuma lezárt áfaidőszakba esik; a számla a következő bevallásba kerül)",
         supplier: "Beszállító",
         choose_supplier: "Válasszon beszállítót",
         supplier_number: "Beszállító számlaszáma",
@@ -1096,6 +1104,16 @@ export const hu = {
         amount: "Összeg",
         lines_title: "{{grid}}. rovat: a könyvelések",
         no_lines: "Ebben a rovatban nincs könyvelés.",
+        without_grids_warning:
+            "Az időszak {{number}} lekönyvelt bizonylatának nincsenek áfarovatai: az adókulcsuk nem szerepel a bevallásban. Javítsa az adókulcsot; csak utána zárható le a bevallás.",
+        without_grids_show: "Bizonylatok megjelenítése",
+        without_grids_title: "Bizonylatok áfarovatok nélkül",
+        without_grids_description:
+            "Ezeknek a bizonylatoknak az adókulcsa nem szerepel a bevallásban.",
+        balance_difference_warning:
+            "A könyvelés és a bevallás eltérése {{difference}}. Az áfaszámlák egyenlege: {{ledger}}; a bevallás egyenlege a 61-es és 62-es rovat nélkül: {{return}} (pozitív: fizetendő). Ok: rovat nélküli könyvelések az áfaszámlákon (kézi könyvelések, régi egyenlegek) vagy a 61-es és 62-es rovat. Az elszámolás a számlák egyenlegét könyveli.",
+        close_confirm_difference:
+            "Figyelem: a könyvelés és a bevallás eltérése {{difference}}. Az elszámolás az áfaszámlák egyenlegét könyveli ({{ledger}}), nem a bevallásét.",
         date: "Dátum",
         document: "Bizonylat",
         contact: "Vevő vagy szállító",

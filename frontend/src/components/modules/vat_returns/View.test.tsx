@@ -54,6 +54,7 @@ vi.mock("./lib/slice", () => {
         close: action("close"),
         remove: action("remove"),
         lines: action("lines"),
+        withoutGrids: action("withoutGrids"),
         download: action("download"),
     };
 });
@@ -98,6 +99,7 @@ function respond(action: { kind: string }) {
         case "get":
             return ok(mocks.vatReturn);
         case "lines":
+        case "withoutGrids":
             return ok(gridLines);
         case "close":
             return ok({});
@@ -195,6 +197,55 @@ describe("vat return view", () => {
                 title: "A bevallás lezárva.",
             }),
         );
+    });
+
+    it("lists the documents without grids", async () => {
+        mocks.vatReturn = vatReturn({ entries_without_grids: 2 });
+        render(<View />);
+        const warning = await screen.findByTestId("without-grids");
+        expect(warning).toHaveTextContent("2 lekönyvelt bizonylatának");
+        fireEvent.click(
+            within(warning).getByRole("button", {
+                name: "Bizonylatok megjelenítése",
+            }),
+        );
+        const line = await screen.findByTestId("grid-line");
+        expect(calls("withoutGrids")[0].payload).toEqual({ id: "vr-1" });
+        expect(line).toHaveTextContent("Klant nv");
+        expect(line).not.toHaveTextContent("1000,00");
+    });
+
+    it("warns when the books and the return differ", async () => {
+        mocks.vatReturn = vatReturn({
+            ledger_balance: "127.50",
+            return_balance: "105.00",
+            balance_difference: "22.50",
+        });
+        render(<View />);
+        const warning = await screen.findByTestId("balance-difference");
+        expect(warning).toHaveTextContent("22,50");
+        expect(warning).toHaveTextContent("127,50");
+        expect(warning).toHaveTextContent("105,00");
+        fireEvent.click(screen.getByRole("button", { name: /^Lezárás/ }));
+        expect(await screen.findByTestId("close-difference")).toHaveTextContent(
+            "22,50",
+        );
+    });
+
+    it("shows no warnings when the books and the return agree", async () => {
+        mocks.vatReturn = vatReturn({
+            ledger_balance: "105.00",
+            return_balance: "105.00",
+            balance_difference: "0.00",
+            entries_without_grids: 0,
+        });
+        render(<View />);
+        await screen.findByTestId("grid-03");
+        expect(screen.queryByTestId("balance-difference")).toBeNull();
+        expect(screen.queryByTestId("without-grids")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /^Lezárás/ }));
+        await screen.findByRole("alertdialog");
+        expect(screen.queryByTestId("close-difference")).toBeNull();
     });
 
     it("shows a closed return without fields or closing", async () => {

@@ -683,9 +683,14 @@ export const en: Translation = {
             goods: "Goods",
             services: "Services",
             triangular: "Triangular trade (ABC)",
+            exempt_44: "Exempt without right to deduct (art. 44): grid 00",
+            exempt_other:
+                "Other exemption, with right to deduct (art. 39-42, 44bis): grid 47",
         },
         supply_kind_hint:
             "Decides the grid of the VAT return and the code in the intra-Community listing.",
+        supply_kind_hint_exempt:
+            "Decides the grid of the VAT return: 00 for art. 44, 47 for the other exemptions.",
     },
     warehouses: {
         title_create: "Create warehouse",
@@ -923,6 +928,9 @@ export const en: Translation = {
         vat_not_locked: "No period closed yet",
     },
     purchases: {
+        booked_on: "Booked on",
+        booked_on_note:
+            "(the invoice date is in a closed VAT period; the invoice counts in the next return)",
         supplier: "Supplier",
         choose_supplier: "Choose a supplier",
         supplier_number: "Supplier's invoice number",
@@ -1092,6 +1100,16 @@ export const en: Translation = {
         amount: "Amount",
         lines_title: "Grid {{grid}}: the entries",
         no_lines: "No entries in this grid.",
+        without_grids_warning:
+            "{{number}} posted documents of this period have no VAT grids: their tax rate is not on the return. Correct the rate; only then can the return be closed.",
+        without_grids_show: "Show the documents",
+        without_grids_title: "Documents without VAT grids",
+        without_grids_description:
+            "The tax rate of these documents is not on the return.",
+        balance_difference_warning:
+            "The books and the return differ by {{difference}}. Balance of the VAT accounts: {{ledger}}; balance of the return without grids 61 and 62: {{return}} (positive: to pay). Cause: entries on the VAT accounts without grids (manual entries, old balances) or grids 61 and 62. The settlement books the balance of the accounts.",
+        close_confirm_difference:
+            "Note: the books and the return differ by {{difference}}. The settlement books the balance of the VAT accounts ({{ledger}}), not that of the return.",
         date: "Date",
         document: "Document",
         contact: "Customer or supplier",

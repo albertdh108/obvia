@@ -85,13 +85,29 @@ type TaxFormState = z.infer<typeof taxFormSchema>;
 const EUROPEAN_CATEGORIES = ["S", "Z", "E", "AE", "K", "G", "O"];
 const RATED_CATEGORIES = ["S", "Z"];
 const BELGIAN_LEGAL_TEXT_CATEGORIES = ["E", "AE", "K", "G", "O"] as const;
-// The categories whose VAT return grid depends on goods or services.
-const SUPPLY_KIND_CATEGORIES = ["K", "AE"];
-const SUPPLY_KINDS = ["goods", "services", "triangular"] as const;
+// The categories whose VAT return grid depends on the kind of supply:
+// goods or services (K, AE), or the exemption (E: art. 44 or another).
+const SUPPLY_KIND_CATEGORIES = ["K", "AE", "E"];
+// E without a supply kind is the art. 44 exemption; shown as a choice.
+const EXEMPT_44 = "exempt_44";
+type SupplyKind =
+    "goods" | "services" | "triangular" | typeof EXEMPT_44 | "exempt_other";
+const SUPPLY_KINDS: Record<string, readonly SupplyKind[]> = {
+    K: ["goods", "services", "triangular"],
+    AE: ["goods", "services"],
+    E: [EXEMPT_44, "exempt_other"],
+};
 
 /** The supply kind as the API reads it: "" when the category has none. */
 function supplyKindFor(category: string, supplyKind: string): string {
-    return SUPPLY_KIND_CATEGORIES.includes(category) ? supplyKind : "";
+    if (!SUPPLY_KIND_CATEGORIES.includes(category) || supplyKind === EXEMPT_44)
+        return "";
+    return supplyKind;
+}
+
+/** The supply kind as the form shows it. */
+function shownSupplyKind(category: string, supplyKind: string): string {
+    return category === "E" && supplyKind === "" ? EXEMPT_44 : supplyKind;
 }
 
 function isBelgianLegalTextCategory(
@@ -680,7 +696,10 @@ export default function Edit({
                                         {t("taxes.supply_kind")}
                                     </FieldLabel>
                                     <Select
-                                        value={form.supply_kind}
+                                        value={shownSupplyKind(
+                                            form.tax_category,
+                                            form.supply_kind,
+                                        )}
                                         onValueChange={(value) => {
                                             resetError("supply_kind");
                                             setFormField("supply_kind", value);
@@ -700,7 +719,11 @@ export default function Edit({
                                             />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            {SUPPLY_KINDS.map((kind) => (
+                                            {(
+                                                SUPPLY_KINDS[
+                                                    form.tax_category
+                                                ] ?? []
+                                            ).map((kind) => (
                                                 <SelectItem
                                                     key={kind}
                                                     value={kind}
@@ -713,7 +736,9 @@ export default function Edit({
                                         </SelectContent>
                                     </Select>
                                     <FieldDescription>
-                                        {t("taxes.supply_kind_hint")}
+                                        {form.tax_category === "E"
+                                            ? t("taxes.supply_kind_hint_exempt")
+                                            : t("taxes.supply_kind_hint")}
                                     </FieldDescription>
                                     <FieldErrorV2 error={errors?.supply_kind} />
                                 </Field>

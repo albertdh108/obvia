@@ -27,6 +27,7 @@ import {
     lines,
     list,
     update,
+    withoutGrids,
     xmlPath,
 } from "./service";
 
@@ -145,6 +146,15 @@ describe("vat returns service", () => {
         await lines("vr-1", "03", "token");
         expect(request(fetch)[0]).toBe(
             "/api/vat_returns/lines?id=vr-1&grid=03",
+        );
+    });
+
+    it("asks the documents without grids", async () => {
+        const fetch = vi.fn(async () => jsonResponse(200, { data: [] }));
+        vi.stubGlobal("fetch", fetch);
+        await withoutGrids("vr-1", "token");
+        expect(request(fetch)[0]).toBe(
+            "/api/vat_returns/without_grids?id=vr-1",
         );
     });
 

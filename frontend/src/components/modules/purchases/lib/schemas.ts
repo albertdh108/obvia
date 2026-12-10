@@ -122,6 +122,7 @@ export const purchaseInvoiceSummarySchema = z.looseObject({
     total: z.string(),
     journal_entry_id: nullableString,
     journal_entry_display_number: nullableString,
+    booking_date: nullableString,
     notes: nullableString,
     created_by: nullableString,
     created_at: z.string(),

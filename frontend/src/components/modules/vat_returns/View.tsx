@@ -22,6 +22,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { Download, Lock, Save, Trash } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FieldErrorV2, Input } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -90,7 +91,7 @@ export default function View() {
     const [errors, setErrors] = React.useState<VatReturnErrors | null>(null);
     const [confirm, setConfirm] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
-    const [grid, setGrid] = React.useState<GridCode | null>(null);
+    const [grid, setGrid] = React.useState<GridCode | "none" | null>(null);
 
     const load = useCallback(async () => {
         if (typeof id !== "string") return;
@@ -109,6 +110,15 @@ export default function View() {
 
     if (data === null || form === null) return null;
     const draft = data.status === "draft";
+    const withoutGrids = data.entries_without_grids ?? 0;
+    const difference =
+        data.balance_difference != null && Number(data.balance_difference) !== 0
+            ? {
+                  difference: formatAmount(String(data.balance_difference)),
+                  ledger: formatAmount(String(data.ledger_balance ?? "")),
+                  return: formatAmount(String(data.return_balance ?? "")),
+              }
+            : null;
 
     const handleSave = async () => {
         setBusy(true);
@@ -225,6 +235,11 @@ export default function View() {
                                 date: formatDate(data.period_end),
                             })}
                         </AlertDialogDescription>
+                        {difference ? (
+                            <AlertDialogDescription data-testid="close-difference">
+                                {t("vat.close_confirm_difference", difference)}
+                            </AlertDialogDescription>
+                        ) : null}
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel onClick={() => setConfirm(false)}>
@@ -275,6 +290,35 @@ export default function View() {
                             </>
                         ) : null}
                     </ButtonGroup>
+                    {draft && withoutGrids > 0 ? (
+                        <Alert
+                            variant="destructive"
+                            data-testid="without-grids"
+                        >
+                            <AlertDescription>
+                                {t("vat.without_grids_warning", {
+                                    number: withoutGrids,
+                                })}{" "}
+                                <button
+                                    type="button"
+                                    className="underline"
+                                    onClick={() => setGrid("none")}
+                                >
+                                    {t("vat.without_grids_show")}
+                                </button>
+                            </AlertDescription>
+                        </Alert>
+                    ) : null}
+                    {difference ? (
+                        <Alert data-testid="balance-difference">
+                            <AlertDescription>
+                                {t(
+                                    "vat.balance_difference_warning",
+                                    difference,
+                                )}
+                            </AlertDescription>
+                        </Alert>
+                    ) : null}
                     <Table>
                         <TableBody>
                             {info.map(([label, value]) => (
