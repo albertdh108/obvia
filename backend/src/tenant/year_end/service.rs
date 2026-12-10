@@ -20,7 +20,9 @@
 use crate::common::AppStateInterface;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
-use crate::tenant::year_end::dto::{CloseInput, SimulateInput, parse_id, parse_version};
+use crate::tenant::year_end::dto::{
+    CloseInput, SimulateInput, parse_id, parse_signed_amount, parse_version,
+};
 use crate::tenant::year_end::model::{CloseResult, Preview, Simulation};
 use crate::tenant::year_end::repository::CloseOutcome;
 use crate::tenant::year_end::rules::{checks, plan};
@@ -28,6 +30,8 @@ use bigdecimal::Zero;
 use serde_json::{Map, json};
 
 pub const CHANGED: &str = "Az üzleti év időközben módosult, töltse be újra";
+pub const RESULT_CHANGED: &str =
+    "Az eredmény időközben módosult (új könyvelések); töltse be újra az előnézetet";
 pub const BLOCKED: &str = "Az üzleti év még nem zárható le; nézze meg az ellenőrzéseket";
 
 fn field(name: &str, message: &'static str) -> AccountingServiceError {
@@ -96,6 +100,8 @@ where
         let tenant = self.active_tenant()?;
         let id = parse_id(&input.fiscal_year_id).map_err(|e| field("fiscal_year_id", e))?;
         let updated_at = parse_version(&input.updated_at).map_err(|e| field("updated_at", e))?;
+        let result_to_allocate = parse_signed_amount(&input.result_to_allocate)
+            .map_err(|e| field("result_to_allocate", e))?;
         let allocation = input
             .allocation
             .parse()
@@ -104,7 +110,7 @@ where
         let outcome = self
             .module()
             .year_end_repo(tenant)?
-            .close(id, updated_at, allocation, sub)
+            .close(id, updated_at, result_to_allocate, allocation, sub)
             .await?;
         match outcome {
             CloseOutcome::Closed {
@@ -120,6 +126,7 @@ where
                 opening_entry_id,
             }),
             CloseOutcome::Changed => Err(AccountingServiceError::Conflict(CHANGED)),
+            CloseOutcome::ResultChanged => Err(AccountingServiceError::Conflict(RESULT_CHANGED)),
             CloseOutcome::Blocked(_) => Err(AccountingServiceError::Rule(BLOCKED)),
             CloseOutcome::Invalid(errors) => Err(AccountingServiceError::Messages(errors)),
         }

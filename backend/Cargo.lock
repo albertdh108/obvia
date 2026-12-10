@@ -2102,6 +2102,7 @@ dependencies = [
  "clap",
  "config",
  "derive_builder",
+ "encoding_rs",
  "handlebars",
  "headers",
  "ipnetwork",

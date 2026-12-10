@@ -34,7 +34,6 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route("/create", post(handler::create::<A>))
             .route("/update", put(handler::update::<A>))
             .route("/delete", delete(handler::delete::<A>))
-            .route("/close", post(handler::close::<A>))
             .route("/select_list", get(handler::select_list::<A>))
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

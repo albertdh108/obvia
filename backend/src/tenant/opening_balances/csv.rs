@@ -20,7 +20,8 @@
 //! Reading an opening balance from a CSV file. Columns: account;
 //! contact (VAT number or exact name); debit; credit; document number;
 //! document date; due date; payment reference. Separator `;` or `,`,
-//! fields may be in double quotes, an optional header line.
+//! fields may be in double quotes, an optional header line. UTF-8, else
+//! read as Windows-1252 (Excel on Windows).
 
 use crate::common::i18n::tr;
 use crate::tenant::opening_balances::dto::LineInput;
@@ -28,11 +29,11 @@ use crate::tenant::opening_balances::model::{
     ImportContact, ImportError, ImportResult, ImportedLine,
 };
 
-pub const NOT_UTF8: &str = "A fájl nem UTF-8 kódolású";
 pub const FILE_EMPTY: &str = "A fájl nem tartalmaz sorokat";
 pub const TOO_FEW_COLUMNS: &str = "Legalább három oszlop szükséges: számla, partner, tartozik";
 pub const CONTACT_UNKNOWN: &str = "Nincs partner ezzel az adószámmal vagy névvel";
-pub const CONTACT_AMBIGUOUS: &str = "Több partner van ezzel a névvel; adja meg az adószámot";
+pub const CONTACT_AMBIGUOUS: &str =
+    "Több partner felel meg ennek (azonos adószám vagy név); javítsa a partnereket";
 
 /// Splits a line on the separator; double quotes keep separators in a field.
 fn split(line: &str, separator: char) -> Vec<String> {
@@ -65,15 +66,22 @@ pub fn normalize_amount(text: &str) -> String {
     }
 }
 
+/// A VAT number to compare: letters and digits, upper case, a Belgian one
+/// without `BE` (stored with or without it).
 fn normalize_vat(text: &str) -> String {
-    text.chars()
+    let vat = text
+        .chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
-        .to_uppercase()
+        .to_uppercase();
+    match vat.strip_prefix("BE") {
+        Some(rest) if rest.bytes().all(|b| b.is_ascii_digit()) => rest.to_string(),
+        _ => vat,
+    }
 }
 
-/// The contact with this VAT number (with or without BE), else with
-/// exactly this name.
+/// The contact with this VAT number (with or without BE, in the file or in
+/// Obvia), else with this name (case ignored). More than one: ambiguous.
 fn find_contact<'a>(
     text: &str,
     contacts: &'a [ImportContact],
@@ -82,14 +90,12 @@ fn find_contact<'a>(
     if vat.chars().filter(char::is_ascii_digit).count() >= 8 {
         let by_vat: Vec<_> = contacts
             .iter()
-            .filter(|c| {
-                c.vat_number.as_deref().map(normalize_vat).is_some_and(|v| {
-                    v == vat || (vat.bytes().all(|b| b.is_ascii_digit()) && v == format!("BE{vat}"))
-                })
-            })
+            .filter(|c| c.vat_number.as_deref().map(normalize_vat) == Some(vat.clone()))
             .collect();
-        if let [contact] = by_vat.as_slice() {
-            return Ok(contact);
+        match by_vat.as_slice() {
+            [contact] => return Ok(contact),
+            [] => {}
+            _ => return Err(CONTACT_AMBIGUOUS),
         }
     }
     let wanted = text.trim().to_lowercase();
@@ -114,8 +120,15 @@ fn is_header(fields: &[String]) -> bool {
 
 /// The lines of the file, or why the file cannot be read at all.
 pub fn read_csv(data: &[u8], contacts: &[ImportContact]) -> Result<ImportResult, &'static str> {
-    let text = std::str::from_utf8(data).map_err(|_| NOT_UTF8)?;
-    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let text = match std::str::from_utf8(data) {
+        Ok(text) => std::borrow::Cow::Borrowed(text),
+        Err(_) => {
+            encoding_rs::WINDOWS_1252
+                .decode_without_bom_handling(data)
+                .0
+        }
+    };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let rows: Vec<(usize, &str)> = text
         .lines()
         .enumerate()
@@ -256,8 +269,63 @@ mod tests {
     }
 
     #[test]
-    fn refuses_empty_and_non_utf8_files() {
+    fn refuses_empty_files() {
         assert_eq!(read_csv(b"\n \n", &[]), Err(FILE_EMPTY));
-        assert_eq!(read_csv(&[0xff, 0xfe, 0x41], &[]), Err(NOT_UTF8));
+    }
+
+    #[test]
+    fn reads_windows_1252() {
+        let mut contacts = contacts();
+        contacts.push(ImportContact {
+            id: Uuid::from_u128(4),
+            name: "Café Noël".into(),
+            vat_number: None,
+        });
+        // "400;Café Noël;10" in Windows-1252: é = 0xE9, ë = 0xEB.
+        let mut file = b"400;Caf".to_vec();
+        file.push(0xe9);
+        file.extend_from_slice(b" No");
+        file.push(0xeb);
+        file.extend_from_slice(b"l;10\n");
+        let result = read_csv(&file, &contacts).unwrap();
+        assert_eq!(result.errors, vec![]);
+        assert_eq!(result.lines[0].contact_id, Some(Uuid::from_u128(4)));
+        assert_eq!(result.lines[0].contact_name.as_deref(), Some("Café Noël"));
+        // The same file in UTF-8.
+        let result = read_csv("400;café noël;10\n".as_bytes(), &contacts).unwrap();
+        assert_eq!(result.lines[0].contact_id, Some(Uuid::from_u128(4)));
+    }
+
+    #[test]
+    fn vat_numbers_with_or_without_be() {
+        let contacts = vec![
+            ImportContact {
+                id: Uuid::from_u128(1),
+                name: "Zonder BE".into(),
+                vat_number: Some("0123.456.749".into()),
+            },
+            ImportContact {
+                id: Uuid::from_u128(2),
+                name: "Dubbel A".into(),
+                vat_number: Some("BE0987654321".into()),
+            },
+            ImportContact {
+                id: Uuid::from_u128(3),
+                name: "Dubbel B".into(),
+                vat_number: Some("0987 654 321".into()),
+            },
+        ];
+        let file = "400;BE 0123.456.749;10\n400;0123456749;10\n400;BE0987654321;10\n";
+        let result = read_csv(file.as_bytes(), &contacts).unwrap();
+        assert_eq!(result.lines.len(), 2);
+        assert!(
+            result
+                .lines
+                .iter()
+                .all(|l| l.contact_id == Some(Uuid::from_u128(1)))
+        );
+        assert_eq!(result.errors.len(), 1);
+        assert_eq!(result.errors[0].line, 3);
+        assert!(result.errors[0].message.ends_with(CONTACT_AMBIGUOUS));
     }
 }

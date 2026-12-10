@@ -149,12 +149,6 @@ impl TryFrom<FiscalYearUserInputHelper> for FiscalYearUserInput {
     }
 }
 
-/// Body with only an id, for actions such as closing.
-#[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
-pub struct IdInput {
-    pub id: uuid::Uuid,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3468,12 +3468,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Écriture d’ouverture {0}",
     },
     Entry {
-        hu: "A fájl nem UTF-8 kódolású",
-        en: "The file is not UTF-8 encoded",
-        nl: "Het bestand is niet in UTF-8 gecodeerd",
-        fr: "Le fichier n’est pas encodé en UTF-8",
-    },
-    Entry {
         hu: "A fájl nem tartalmaz sorokat",
         en: "The file has no lines",
         nl: "Het bestand bevat geen regels",
@@ -3490,12 +3484,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "No contact has this VAT number or name",
         nl: "Geen relatie met dit btw-nummer of deze naam",
         fr: "Aucune relation avec ce numéro de TVA ou ce nom",
-    },
-    Entry {
-        hu: "Több partner van ezzel a névvel; adja meg az adószámot",
-        en: "Several contacts have this name; give the VAT number",
-        nl: "Meerdere relaties hebben deze naam; geef het btw-nummer",
-        fr: "Plusieurs relations portent ce nom ; indiquez le numéro de TVA",
     },
     Entry {
         hu: "Nyitómérleg csak az első üzleti évben vihető fel; a későbbi évek nyitó tételét a zárás könyveli",
@@ -3586,5 +3574,35 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Opening balance {0}",
         nl: "Beginbalans {0}",
         fr: "Bilan d’ouverture {0}",
+    },
+    Entry {
+        hu: "Több partner felel meg ennek (azonos adószám vagy név); javítsa a partnereket",
+        en: "Several contacts match (same VAT number or name); correct the contacts",
+        nl: "Meerdere relaties komen overeen (zelfde btw-nummer of naam); corrigeer de relaties",
+        fr: "Plusieurs relations correspondent (même numéro de TVA ou nom) ; corrigez les relations",
+    },
+    Entry {
+        hu: "Az üzleti évnek nem könyvelt nyitómérleg-vázlata van; könyvelje vagy törölje",
+        en: "The fiscal year has a draft opening balance; post or delete it",
+        nl: "Het boekjaar heeft een beginbalans in concept; boek of verwijder ze",
+        fr: "L’exercice a un bilan d’ouverture en brouillon ; comptabilisez-le ou supprimez-le",
+    },
+    Entry {
+        hu: "Az eredmény időközben módosult (új könyvelések); töltse be újra az előnézetet",
+        en: "The result has changed in the meantime (new postings); reload the preview",
+        nl: "Het resultaat is intussen gewijzigd (nieuwe boekingen); laad het overzicht opnieuw",
+        fr: "Le résultat a changé entre-temps (nouvelles écritures) ; rechargez l’aperçu",
+    },
+    Entry {
+        hu: "A nyitómérleg csak mérlegszámlákat tartalmaz (0–5. osztály)",
+        en: "An opening balance only has balance sheet accounts (classes 0 to 5)",
+        nl: "Een beginbalans bevat alleen balansrekeningen (klassen 0 tot 5)",
+        fr: "Un bilan d’ouverture ne contient que des comptes de bilan (classes 0 à 5)",
+    },
+    Entry {
+        hu: "Bizonylatszám csak vevő- vagy szállítószámlán (40, 41, 44, 45) adható meg",
+        en: "A document number only goes on a receivable or payable account (40, 41, 44, 45)",
+        nl: "Een documentnummer kan alleen op een klanten- of leveranciersrekening (40, 41, 44, 45)",
+        fr: "Un numéro de document n’est possible que sur un compte clients ou fournisseurs (40, 41, 44, 45)",
     },
 ];

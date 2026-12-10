@@ -51,12 +51,10 @@ pub trait FiscalYearsRepository: Send + Sync {
         except: Option<Uuid>,
     ) -> RepositoryResult<bool>;
     async fn has_entries(&self, id: Uuid) -> RepositoryResult<bool>;
-    async fn has_drafts(&self, id: Uuid) -> RepositoryResult<bool>;
     async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool>;
     async fn insert(&self, input: FiscalYearUserInput, sub: Uuid) -> RepositoryResult<FiscalYear>;
     async fn update(&self, input: FiscalYearUserInput) -> RepositoryResult<FiscalYear>;
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()>;
-    async fn close(&self, id: Uuid, sub: Uuid) -> RepositoryResult<FiscalYear>;
 }
 
 const RESOLVED_COLUMNS: &str = r#"
@@ -207,17 +205,6 @@ impl FiscalYearsRepository for PgPool {
         Ok(found.0)
     }
 
-    async fn has_drafts(&self, id: Uuid) -> RepositoryResult<bool> {
-        let found: (bool,) = sqlx::query_as(
-            "SELECT EXISTS (SELECT 1 FROM accounting_entries
-                            WHERE fiscal_year_id = $1 AND status = 'draft')",
-        )
-        .bind(id)
-        .fetch_one(self)
-        .await?;
-        Ok(found.0)
-    }
-
     async fn has_posted_entries(&self, id: Uuid) -> RepositoryResult<bool> {
         let found: (bool,) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM accounting_entries
@@ -272,21 +259,5 @@ impl FiscalYearsRepository for PgPool {
             return Err(sqlx::Error::RowNotFound.into());
         }
         Ok(())
-    }
-
-    async fn close(&self, id: Uuid, sub: Uuid) -> RepositoryResult<FiscalYear> {
-        let mut tx = self.begin().await?;
-        lock_year(&mut tx, id).await?;
-        let year = sqlx::query_as::<_, FiscalYear>(
-            "UPDATE accounting_fiscal_years
-             SET status = 'closed', closed_at = now(), closed_by_id = $2
-             WHERE id = $1 AND status = 'open' RETURNING *",
-        )
-        .bind(id)
-        .bind(sub)
-        .fetch_one(&mut *tx)
-        .await?;
-        tx.commit().await?;
-        Ok(year)
     }
 }

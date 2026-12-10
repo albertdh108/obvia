@@ -36,6 +36,8 @@ pub const DRAFT_ENTRIES: &str = "Az üzleti évben vázlat könyvelési tételek
 pub const DRAFT_SALES: &str = "Az üzleti évben vázlat számlák vagy jóváíró számlák vannak";
 pub const DRAFT_PURCHASES: &str = "Az üzleti évben vázlat beszerzési számlák vannak";
 pub const DRAFT_BANK_STATEMENTS: &str = "Az üzleti évben könyveletlen bankszámlakivonatok vannak";
+pub const OPENING_BALANCE_DRAFT: &str =
+    "Az üzleti évnek nem könyvelt nyitómérleg-vázlata van; könyvelje vagy törölje";
 pub const ALLOCATION_ACCOUNTS_USED: &str =
     "Az eredményfelosztás számláit (69, 79) már használták az üzleti évben";
 pub const ACCOUNT_MISSING: &str = "Hiányzó számla vagy napló: {0}";
@@ -107,6 +109,11 @@ pub fn checks(state: &YearEndState) -> Vec<Check> {
             "draft_bank_statements",
             c.draft_bank_statements,
             DRAFT_BANK_STATEMENTS,
+        ),
+        (
+            "opening_balance_draft",
+            c.opening_balance_draft,
+            OPENING_BALANCE_DRAFT,
         ),
         (
             "allocation_accounts_used",
@@ -690,6 +697,7 @@ mod tests {
         state.fiscal_year.status = "closed".into();
         state.next_fiscal_year = None;
         state.counts.draft_sales = 2;
+        state.counts.opening_balance_draft = 1;
         state.counts.vat_period_open = true;
         state.counts.vat_returns_open = 1;
         state.opening_journal_id = None;
@@ -705,12 +713,13 @@ mod tests {
                 ("already_closed", "error", 0),
                 ("next_missing", "error", 0),
                 ("draft_sales", "error", 2),
+                ("opening_balance_draft", "error", 1),
                 ("accounts_missing", "error", 2),
                 ("vat_returns_open", "warning", 1),
             ]
         );
         assert_eq!(
-            found[3].message,
+            found[4].message,
             "Hiányzó számla vagy napló: nyitó napló, 793"
         );
         assert!(blocks(&found));

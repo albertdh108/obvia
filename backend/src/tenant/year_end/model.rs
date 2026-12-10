@@ -103,6 +103,8 @@ pub struct CheckCounts {
     pub draft_sales: i64,
     pub draft_purchases: i64,
     pub draft_bank_statements: i64,
+    /// A draft opening balance in the year (0 or 1).
+    pub opening_balance_draft: i64,
     pub allocation_accounts_used: i64,
     pub vat_returns_open: i64,
     pub vat_period_open: bool,

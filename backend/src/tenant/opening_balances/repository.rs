@@ -55,6 +55,9 @@ pub enum PostOutcome {
     Unbalanced,
     /// No active journal of type opening.
     NoJournal,
+    /// A line has an account that is inactive, not postable or not of the
+    /// balance sheet (any more).
+    UnusableAccount,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -276,6 +279,19 @@ impl OpeningBalancesRepository for PgPool {
         let credit: BigDecimal = state.lines.iter().map(|l| &l.credit).sum();
         if debit != credit {
             return Ok(PostOutcome::Unbalanced);
+        }
+        let usable: Vec<bool> = sqlx::query_scalar(
+            "SELECT a.allows_posting AND a.is_active AND left(a.code, 1) BETWEEN '0' AND '5'
+             FROM accounting_accounts a
+             WHERE a.id IN (SELECT account_id FROM opening_balance_lines
+                            WHERE opening_balance_id = $1)
+             FOR SHARE",
+        )
+        .bind(header.id)
+        .fetch_all(&mut *tx)
+        .await?;
+        if usable.iter().any(|ok| !ok) {
+            return Ok(PostOutcome::UnusableAccount);
         }
         let journal: Option<Uuid> = sqlx::query_scalar(
             "SELECT j.id FROM accounting_journals j

@@ -234,6 +234,9 @@ async fn year_end_on_a_database() {
         repo.save(Y2026, None, lines.clone(), sub).await.unwrap(),
         SaveOutcome::Changed
     );
+    // A draft opening balance blocks the closing of its year.
+    let counts = YearEndRepository::state(&pool, Y2026).await.unwrap().counts;
+    assert_eq!(counts.opening_balance_draft, 1);
     let state = repo.state(Y2026).await.unwrap();
     let version = state.header.as_ref().unwrap().updated_at;
     assert_eq!(state.lines.len(), 4);
@@ -409,6 +412,23 @@ async fn year_end_on_a_database() {
     let state = year_end.state(Y2026).await.unwrap();
     assert_eq!(format!("{:.2}", state.result_of_year), "200.00");
     assert_eq!(format!("{:.2}", state.carried_forward), "0.00");
+    assert_eq!(state.counts.opening_balance_draft, 0);
+    // 2027 waits for 2026.
+    let later = year_end.state(Y2027).await.unwrap();
+    assert_eq!(later.counts.previous_open, 1);
+    assert_eq!(
+        year_end
+            .close(
+                Y2027,
+                later.fiscal_year.updated_at,
+                d("0"),
+                Allocation::default(),
+                sub
+            )
+            .await
+            .unwrap(),
+        CloseOutcome::Blocked(vec!["previous_open".into()])
+    );
     let allocation = Allocation {
         legal_reserve: d("10"),
         dividend: d("50"),
@@ -416,13 +436,32 @@ async fn year_end_on_a_database() {
     };
     assert_eq!(
         year_end
-            .close(Y2026, Utc::now(), allocation.clone(), sub)
+            .close(Y2026, Utc::now(), d("200"), allocation.clone(), sub)
             .await
             .unwrap(),
         CloseOutcome::Changed
     );
+    assert_eq!(
+        year_end
+            .close(
+                Y2026,
+                state.fiscal_year.updated_at,
+                d("199.99"),
+                allocation.clone(),
+                sub
+            )
+            .await
+            .unwrap(),
+        CloseOutcome::ResultChanged
+    );
     let outcome = year_end
-        .close(Y2026, state.fiscal_year.updated_at, allocation.clone(), sub)
+        .close(
+            Y2026,
+            state.fiscal_year.updated_at,
+            d("200"),
+            allocation.clone(),
+            sub,
+        )
         .await
         .unwrap();
     let CloseOutcome::Closed {
@@ -459,9 +498,20 @@ async fn year_end_on_a_database() {
     // opening entry now.
     let state = year_end.state(Y2026).await.unwrap();
     assert_eq!(state.fiscal_year.status, "closed");
+    // The preview of the closed year still shows the year before its
+    // allocation.
+    assert_eq!(format!("{:.2}", state.result_of_year), "200.00");
+    assert_eq!(format!("{:.2}", state.carried_forward), "0.00");
+    assert_eq!(state.counts.allocation_accounts_used, 0);
     assert_eq!(
         year_end
-            .close(Y2026, state.fiscal_year.updated_at, allocation, sub)
+            .close(
+                Y2026,
+                state.fiscal_year.updated_at,
+                d("200"),
+                allocation,
+                sub
+            )
             .await
             .unwrap(),
         CloseOutcome::Blocked(vec!["already_closed".into()])
@@ -507,6 +557,7 @@ async fn year_end_on_a_database() {
         .close(
             Y2027,
             state.fiscal_year.updated_at,
+            d("-90"),
             Allocation::default(),
             sub,
         )

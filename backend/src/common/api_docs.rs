@@ -59,7 +59,6 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::fiscal_years::handler::create,
         crate::tenant::fiscal_years::handler::update,
         crate::tenant::fiscal_years::handler::delete,
-        crate::tenant::fiscal_years::handler::close,
         crate::tenant::fiscal_years::handler::select_list,
         crate::tenant::journals::handler::get,
         crate::tenant::journals::handler::list,
@@ -404,13 +403,13 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 212);
+        assert_eq!(paths.len(), 211);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
             ("/api/tenants/", 6),
             ("/api/accounts/", 7),
-            ("/api/fiscal_years/", 7),
+            ("/api/fiscal_years/", 6),
             ("/api/journals/", 7),
             ("/api/journal_entries/", 7),
             ("/api/invoicing_settings/", 2),

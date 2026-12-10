@@ -33,10 +33,8 @@ pub const OVERLAP: &str = "Az üzleti év átfedésben van egy másik üzleti é
 pub const CLOSED: &str = "Lezárt üzleti év nem módosítható";
 pub const DATES_FIXED: &str = "Az üzleti év dátumai nem módosíthatók, mert már vannak könyvelései";
 pub const HAS_ENTRIES: &str = "Könyveléssel rendelkező üzleti év nem törölhető";
-pub const ALREADY_CLOSED: &str = "Az üzleti év már le van zárva";
 pub const NAME_FIXED: &str =
     "Véglegesített könyvelésekkel rendelkező üzleti év neve nem módosítható";
-pub const HAS_DRAFTS: &str = "Az üzleti év nem zárható le, amíg vázlat könyvelések vannak benne";
 const DUPLICATE_NAME: &str = "Ezzel a névvel már létezik üzleti év";
 
 pub trait FiscalYearsService {
@@ -53,7 +51,6 @@ pub trait FiscalYearsService {
         payload: &FiscalYearUserInput,
     ) -> impl Future<Output = AccountingServiceResult<FiscalYear>> + Send;
     fn delete(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<()>> + Send;
-    fn close(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<FiscalYear>> + Send;
     fn get_paged(
         &self,
         query: &ResourceQuery<FiscalYearOrderBy, FiscalYearFilterBy>,
@@ -138,18 +135,6 @@ where
             return Err(AccountingServiceError::Rule(HAS_ENTRIES));
         }
         Ok(repo.delete_by_id(id).await?)
-    }
-
-    async fn close(&self, id: Uuid) -> AccountingServiceResult<FiscalYear> {
-        let repo = self.module().fiscal_years_repo(self.active_tenant()?)?;
-        let current = repo.get_by_id(id).await?;
-        if !current.is_open() {
-            return Err(AccountingServiceError::Rule(ALREADY_CLOSED));
-        }
-        if repo.has_drafts(id).await? {
-            return Err(AccountingServiceError::Rule(HAS_DRAFTS));
-        }
-        Ok(repo.close(id, self.claims()?.sub()).await?)
     }
 
     async fn get_paged(

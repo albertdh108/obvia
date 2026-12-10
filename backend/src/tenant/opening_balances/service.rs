@@ -43,6 +43,20 @@ pub const ACCOUNT_NOT_FOUND: &str = "A számla nem található";
 pub const ACCOUNT_UNUSABLE: &str = "A számla nem könyvelhető vagy inaktív";
 pub const CUSTOMER_NOT_FOUND: &str = "Az ügyfél nem található";
 pub const DELETED: &str = "A nyitómérleg törölve";
+pub const BALANCE_SHEET_ONLY: &str = "A nyitómérleg csak mérlegszámlákat tartalmaz (0–5. osztály)";
+pub const DOCUMENT_ON_RECEIVABLE: &str =
+    "Bizonylatszám csak vevő- vagy szállítószámlán (40, 41, 44, 45) adható meg";
+pub use crate::tenant::journal_entries::service::UNUSABLE_ACCOUNT_ON_LINE;
+
+/// Accounts of the balance sheet (classes 0 to 5).
+pub fn balance_sheet_account(code: &str) -> bool {
+    code.starts_with(['0', '1', '2', '3', '4', '5'])
+}
+
+/// Receivables and payables, the accounts of open items.
+pub fn receivable_or_payable(code: &str) -> bool {
+    ["40", "41", "44", "45"].iter().any(|p| code.starts_with(p))
+}
 
 fn field(name: &str, message: &'static str) -> AccountingServiceError {
     AccountingServiceError::Fields(json!({ name: message }))
@@ -160,6 +174,12 @@ where
                     None
                 }
             };
+            if account_id.is_some() && !balance_sheet_account(&draft.account_code) {
+                line_errors.insert("account_code".into(), BALANCE_SHEET_ONLY.into());
+            }
+            if draft.document_number.is_some() && !receivable_or_payable(&draft.account_code) {
+                line_errors.insert("document_number".into(), DOCUMENT_ON_RECEIVABLE.into());
+            }
             if draft.customer_id.is_some_and(|id| !customers.contains(&id)) {
                 line_errors.insert("contact_id".into(), CUSTOMER_NOT_FOUND.into());
             }
@@ -242,6 +262,9 @@ where
             PostOutcome::Empty => Err(AccountingServiceError::Rule(EMPTY)),
             PostOutcome::Unbalanced => Err(AccountingServiceError::Rule(UNBALANCED)),
             PostOutcome::NoJournal => Err(AccountingServiceError::Rule(NO_JOURNAL)),
+            PostOutcome::UnusableAccount => {
+                Err(AccountingServiceError::Rule(UNUSABLE_ACCOUNT_ON_LINE))
+            }
         }
     }
 
@@ -318,6 +341,20 @@ mod tests {
             }),
             lines: vec![line("100.5", "0"), line("0", "100.50")],
         }
+    }
+
+    #[test]
+    fn account_classes() {
+        assert!(balance_sheet_account("550"));
+        assert!(balance_sheet_account("100"));
+        assert!(!balance_sheet_account("604"));
+        assert!(!balance_sheet_account("700"));
+        assert!(receivable_or_payable("400000"));
+        assert!(receivable_or_payable("4110"));
+        assert!(receivable_or_payable("440"));
+        assert!(receivable_or_payable("451"));
+        assert!(!receivable_or_payable("499"));
+        assert!(!receivable_or_payable("550"));
     }
 
     #[test]

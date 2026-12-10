@@ -43,7 +43,8 @@ pub trait AccountingReportsRepository: Send + Sync {
         fiscal_year_id: Uuid,
     ) -> RepositoryResult<Vec<GeneralLedgerLine>>;
     /// The provisional opening balances of a year without opening entry
-    /// (per account and contact), or None when it needs none.
+    /// (per account and contact), or None when it needs none or they are
+    /// all zero.
     async fn provisional_opening(
         &self,
         fiscal_year_id: Uuid,
@@ -124,6 +125,8 @@ impl AccountingReportsRepository for PgPool {
         };
         let balances = balances_until(&mut tx, until, start).await?;
         tx.commit().await?;
-        Ok(Some(balances))
+        // Nothing carried over (e.g. only results that net to zero): no
+        // provisional opening to flag.
+        Ok((!balances.is_empty()).then_some(balances))
     }
 }

@@ -53,6 +53,8 @@ pub enum CloseOutcome {
     Blocked(Vec<String>),
     /// The allocation cannot be booked (translated messages).
     Invalid(Vec<String>),
+    /// The result to allocate is not the one the screen showed.
+    ResultChanged,
 }
 
 #[cfg_attr(test, automock)]
@@ -63,6 +65,7 @@ pub trait YearEndRepository: Send + Sync {
         &self,
         fiscal_year_id: Uuid,
         updated_at: DateTime<Utc>,
+        result_to_allocate: BigDecimal,
         allocation: Allocation,
         sub: Uuid,
     ) -> RepositoryResult<CloseOutcome>;
@@ -280,6 +283,14 @@ pub async fn state_on(
             &fiscal_year,
         )
         .await?,
+        opening_balance_draft: count(
+            conn,
+            "SELECT count(*) FROM opening_balances
+             WHERE fiscal_year_id = $1 AND status = 'draft' AND $2::DATE IS NOT NULL
+               AND $3::DATE IS NOT NULL",
+            &fiscal_year,
+        )
+        .await?,
         allocation_accounts_used: count(
             conn,
             "SELECT count(*) FROM accounting_entry_lines l
@@ -411,6 +422,7 @@ impl YearEndRepository for PgPool {
         &self,
         fiscal_year_id: Uuid,
         updated_at: DateTime<Utc>,
+        result_to_allocate: BigDecimal,
         allocation: Allocation,
         sub: Uuid,
     ) -> RepositoryResult<CloseOutcome> {
@@ -433,6 +445,12 @@ impl YearEndRepository for PgPool {
                     .map(|c| c.code)
                     .collect(),
             ));
+        }
+        // The screen showed another result: new postings since its preview.
+        if (&state.result_of_year + &state.carried_forward).with_scale(2)
+            != result_to_allocate.with_scale(2)
+        {
+            return Ok(CloseOutcome::ResultChanged);
         }
         let plan = plan(&state, &allocation);
         if !plan.errors.is_empty() {

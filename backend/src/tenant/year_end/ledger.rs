@@ -42,7 +42,8 @@ pub struct Balance {
     pub amount: BigDecimal,
 }
 
-/// The carried-forward account: the setting, else account 14 of the chart.
+/// The carried-forward account: the setting, else account 14 of the chart;
+/// only when it can be booked on (postable and active).
 pub async fn carried_forward_account(
     conn: &mut PgConnection,
 ) -> RepositoryResult<Option<(Uuid, String, String)>> {
@@ -51,7 +52,8 @@ pub async fn carried_forward_account(
          WHERE a.id = coalesce((SELECT carried_forward_account_id FROM invoicing_settings
                                 ORDER BY id LIMIT 1),
                                (SELECT id FROM accounting_accounts
-                                WHERE code = '14' AND allows_posting AND is_active))",
+                                WHERE code = '14' AND allows_posting AND is_active))
+           AND a.allows_posting AND a.is_active",
     )
     .fetch_optional(&mut *conn)
     .await?)
@@ -60,6 +62,9 @@ pub async fn carried_forward_account(
 /// Balances of the classes 0 to 5 per account and contact up to `until`,
 /// with the unallocated results dated before `results_from` on the
 /// carried-forward account (when there is one). Zero balances are left out.
+/// The allocation entries from `results_from` on are left out too: the
+/// balances are those before the allocation of that year (also once the
+/// year is closed).
 pub async fn balances_until(
     conn: &mut PgConnection,
     until: NaiveDate,
@@ -78,6 +83,7 @@ pub async fn balances_until(
              JOIN accounting_accounts a ON a.id = l.account_id
              WHERE e.status = 'posted' AND e.entry_date <= $1
                AND e.kind IS DISTINCT FROM 'opening'
+               AND NOT (e.kind IS NOT DISTINCT FROM 'allocation' AND e.entry_date >= $2)
                AND (left(a.code, 1) BETWEEN '0' AND '5'
                     OR (left(a.code, 1) IN ('6', '7') AND e.entry_date < $2 AND $3::UUID IS NOT NULL))
          )

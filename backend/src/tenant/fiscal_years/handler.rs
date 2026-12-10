@@ -19,13 +19,13 @@
 
 use crate::common::AppStateInterface;
 use crate::common::dto::{EmptyType, SimpleMessageResponse, SuccessResponseBuilder, UuidParam};
-use crate::common::extractors::{ClientContext, UserInput, ValidJson};
+use crate::common::extractors::{ClientContext, UserInput};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
 use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::fiscal_years::dto::user_input::{
-    FiscalYearUserInput, FiscalYearUserInputHelper, IdInput,
+    FiscalYearUserInput, FiscalYearUserInputHelper,
 };
 use crate::tenant::fiscal_years::service::FiscalYearsService;
 use crate::tenant::fiscal_years::types::fiscal_year::{FiscalYearFilterBy, FiscalYearOrderBy};
@@ -214,30 +214,6 @@ pub async fn select_list<A: AppStateInterface>(
     respond(app_state, StatusCode::OK, result).await
 }
 
-#[utoipa::path(
-    post, path = "/api/fiscal_years/close", tag = "Accounting",
-    summary = "Close a fiscal year for good",
-    request_body = IdInput,
-    security(("bearer_auth" = [])),
-    responses(
-        (status = 200, description = "Fiscal year closed", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::fiscal_years::model::FiscalYear>),
-        (status = 401, description = "Authentication required"),
-        (status = 404, description = "Fiscal year not found"),
-        (status = 422, description = "Already closed or drafts left")
-    )
-)]
-#[instrument(name = "obvia::tenant::fiscal_years::handler::close", skip(app_state))]
-pub async fn close<A: AppStateInterface>(
-    AuthenticatedUser(claims): AuthenticatedUser,
-    State(app_state): State<Arc<A>>,
-    _client_context: ClientContext,
-    ValidJson(payload): ValidJson<IdInput>,
-) -> HandlerResult {
-    let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.close(payload.id).await, app_state.clone()).await?;
-    respond(app_state, StatusCode::OK, result).await
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,7 +222,7 @@ mod tests {
     use crate::common::tests::MockAppState;
     use crate::tenant::fiscal_years::model::tests::test_fiscal_year;
     use crate::tenant::fiscal_years::repository::MockFiscalYearsRepository;
-    use crate::tenant::fiscal_years::service::{HAS_DRAFTS, OVERLAP};
+    use crate::tenant::fiscal_years::service::OVERLAP;
     use axum::Router;
     use axum::body::Body;
     use axum::http::Request;
@@ -349,29 +325,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    }
-
-    #[tokio::test]
-    async fn test_close_with_drafts() {
-        let year = test_fiscal_year("2027", "2027-01-01", "2027-12-31", "open");
-        let id = year.id;
-        let mut repo = MockFiscalYearsRepository::new();
-        repo.expect_get_by_id().returning(move |_| Ok(year.clone()));
-        repo.expect_has_drafts().returning(|_| Ok(true));
-        repo.expect_close().never();
-        let response = app(repo)
-            .oneshot(request(
-                "POST",
-                "/api/fiscal_years/close",
-                json!({"id": id}),
-            ))
-            .await
-            .unwrap();
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(
-            extract_json_response(response).await["error"]["message"],
-            json!(HAS_DRAFTS)
-        );
     }
 
     /// The name is part of every posted entry's number: it can change only
