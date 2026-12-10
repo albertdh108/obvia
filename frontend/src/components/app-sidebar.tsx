@@ -65,6 +65,9 @@ import {
     Warehouse,
     UserRoundCog,
     House,
+    FileSpreadsheet,
+    Users,
+    Globe,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelect } from "@/components/language-select";
@@ -331,6 +334,33 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         needActiveDatabase: true,
                         icon: <Landmark />,
                         isActive: location.pathname.includes("/bankkivonat/"),
+                    },
+                    {
+                        title: t("nav.vat_returns"),
+                        url: "/afa-bevallas/lista",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <FileSpreadsheet />,
+                        isActive: location.pathname.includes("/afa-bevallas/"),
+                    },
+                    {
+                        title: t("nav.client_listing"),
+                        url: "/afa-lista/ugyfel",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Users />,
+                        isActive:
+                            location.pathname.includes("/afa-lista/ugyfel"),
+                    },
+                    {
+                        title: t("nav.intra_listing"),
+                        url: "/afa-lista/kozossegi",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Globe />,
+                        isActive: location.pathname.includes(
+                            "/afa-lista/kozossegi",
+                        ),
                     },
                     {
                         title: t("nav.accounts"),

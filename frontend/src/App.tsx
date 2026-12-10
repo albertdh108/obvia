@@ -54,6 +54,18 @@ const BankStatementView = lazy(
     () => import("@/components/modules/bank_statements/View"),
 );
 const PeppolInbox = lazy(() => import("@/components/modules/peppol/Inbox"));
+const VatReturnList = lazy(
+    () => import("@/components/modules/vat_returns/List"),
+);
+const VatReturnView = lazy(
+    () => import("@/components/modules/vat_returns/View"),
+);
+const VatClientListing = lazy(
+    () => import("@/components/modules/vat_returns/ClientListing"),
+);
+const VatIntraListing = lazy(
+    () => import("@/components/modules/vat_returns/IntraListing"),
+);
 
 const InventoryEdit = lazy(() => import("@/components/modules/inventory/Edit"));
 const InventoryList = lazy(() => import("@/components/modules/inventory/List"));
@@ -239,6 +251,14 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/naplo/lista", element: JournalsList, isPrivate: true },
     { path: "/bankkivonat/lista", element: BankStatementList, isPrivate: true },
     { path: "/peppol-postafiok/lista", element: PeppolInbox, isPrivate: true },
+    { path: "/afa-bevallas/lista", element: VatReturnList, isPrivate: true },
+    {
+        path: "/afa-bevallas/reszletek/:id",
+        element: VatReturnView,
+        isPrivate: true,
+    },
+    { path: "/afa-lista/ugyfel", element: VatClientListing, isPrivate: true },
+    { path: "/afa-lista/kozossegi", element: VatIntraListing, isPrivate: true },
     {
         path: "/bankkivonat/reszletek/:id",
         element: BankStatementView,
