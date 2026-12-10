@@ -79,6 +79,25 @@ pub struct InvoicingSettingsInputHelper {
     pub vat_settlement_payable_account_id: Option<String>,
     #[serde(default)]
     pub vat_settlement_recoverable_account_id: Option<String>,
+    // Year-end closing: left out keeps the value; "" or null clears it.
+    #[serde(default, deserialize_with = "present")]
+    pub closing_journal_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub opening_journal_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub carried_forward_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub legal_reserve_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub other_reserves_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub dividend_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub directors_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub employees_account_id: Option<String>,
+    #[serde(default, deserialize_with = "present")]
+    pub other_beneficiaries_account_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -101,6 +120,15 @@ pub struct InvoicingSettingsInputError {
     pub vat_period: Option<String>,
     pub vat_settlement_payable_account_id: Option<String>,
     pub vat_settlement_recoverable_account_id: Option<String>,
+    pub closing_journal_id: Option<String>,
+    pub opening_journal_id: Option<String>,
+    pub carried_forward_account_id: Option<String>,
+    pub legal_reserve_account_id: Option<String>,
+    pub other_reserves_account_id: Option<String>,
+    pub dividend_account_id: Option<String>,
+    pub directors_account_id: Option<String>,
+    pub employees_account_id: Option<String>,
+    pub other_beneficiaries_account_id: Option<String>,
 }
 
 impl std::fmt::Display for InvoicingSettingsInputError {
@@ -141,6 +169,35 @@ pub struct InvoicingSettingsInput {
     pub vat_period: Option<String>,
     pub vat_settlement_payable_account_id: Option<Uuid>,
     pub vat_settlement_recoverable_account_id: Option<Uuid>,
+    /// Year-end closing; None: unchanged, Some(None): cleared.
+    pub closing_journal_id: Option<Option<Uuid>>,
+    pub opening_journal_id: Option<Option<Uuid>>,
+    pub carried_forward_account_id: Option<Option<Uuid>>,
+    pub legal_reserve_account_id: Option<Option<Uuid>>,
+    pub other_reserves_account_id: Option<Option<Uuid>>,
+    pub dividend_account_id: Option<Option<Uuid>>,
+    pub directors_account_id: Option<Option<Uuid>>,
+    pub employees_account_id: Option<Option<Uuid>>,
+    pub other_beneficiaries_account_id: Option<Option<Uuid>>,
+}
+
+/// A field that was sent: `Some` (null becomes `""`); left out: `None`.
+fn present<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(Some(
+        Option::<String>::deserialize(deserializer)?.unwrap_or_default(),
+    ))
+}
+
+/// None: unchanged; Some(None): cleared; Some(Some(id)): set.
+fn keep_or_id(text: &Option<String>, slot: &mut Option<String>) -> Option<Option<Uuid>> {
+    let text = text.as_ref()?;
+    match optional_id(&Some(text.clone())) {
+        Ok(id) => Some(id),
+        Err(e) => {
+            *slot = Some(e);
+            None
+        }
+    }
 }
 
 fn days(text: &str, min: i32, message: &'static str) -> Result<i32, String> {
@@ -283,6 +340,32 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             &value.vat_settlement_recoverable_account_id,
             &mut error.vat_settlement_recoverable_account_id,
         );
+        let closing_journal_id =
+            keep_or_id(&value.closing_journal_id, &mut error.closing_journal_id);
+        let opening_journal_id =
+            keep_or_id(&value.opening_journal_id, &mut error.opening_journal_id);
+        let carried_forward_account_id = keep_or_id(
+            &value.carried_forward_account_id,
+            &mut error.carried_forward_account_id,
+        );
+        let legal_reserve_account_id = keep_or_id(
+            &value.legal_reserve_account_id,
+            &mut error.legal_reserve_account_id,
+        );
+        let other_reserves_account_id = keep_or_id(
+            &value.other_reserves_account_id,
+            &mut error.other_reserves_account_id,
+        );
+        let dividend_account_id =
+            keep_or_id(&value.dividend_account_id, &mut error.dividend_account_id);
+        let directors_account_id =
+            keep_or_id(&value.directors_account_id, &mut error.directors_account_id);
+        let employees_account_id =
+            keep_or_id(&value.employees_account_id, &mut error.employees_account_id);
+        let other_beneficiaries_account_id = keep_or_id(
+            &value.other_beneficiaries_account_id,
+            &mut error.other_beneficiaries_account_id,
+        );
         if error != InvoicingSettingsInputError::default() {
             return Err(error);
         }
@@ -305,6 +388,15 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             vat_period,
             vat_settlement_payable_account_id,
             vat_settlement_recoverable_account_id,
+            closing_journal_id,
+            opening_journal_id,
+            carried_forward_account_id,
+            legal_reserve_account_id,
+            other_reserves_account_id,
+            dividend_account_id,
+            directors_account_id,
+            employees_account_id,
+            other_beneficiaries_account_id,
         })
     }
 }
@@ -360,6 +452,26 @@ mod tests {
         .unwrap();
         let input = InvoicingSettingsInput::try_from(helper).unwrap();
         assert_eq!((input.iban, input.bic), (None, None));
+        // Year-end fields: left out keeps, null or "" clears, an id sets.
+        assert_eq!(input.closing_journal_id, None);
+        let helper: InvoicingSettingsInputHelper = serde_json::from_value(serde_json::json!({
+            "payment_days": "30", "quote_validity_days": "30", "language": "nl",
+            "closing_journal_id": null, "opening_journal_id": "",
+            "carried_forward_account_id": Uuid::max().to_string(),
+            "dividend_account_id": "x",
+        }))
+        .unwrap();
+        let error = InvoicingSettingsInput::try_from(helper.clone()).unwrap_err();
+        assert_eq!(error.dividend_account_id.as_deref(), Some(UUID_INVALID));
+        let helper = InvoicingSettingsInputHelper {
+            dividend_account_id: None,
+            ..helper
+        };
+        let input = InvoicingSettingsInput::try_from(helper).unwrap();
+        assert_eq!(input.closing_journal_id, Some(None));
+        assert_eq!(input.opening_journal_id, Some(None));
+        assert_eq!(input.carried_forward_account_id, Some(Some(Uuid::max())));
+        assert_eq!(input.dividend_account_id, None);
     }
 
     #[test]

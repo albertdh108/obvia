@@ -63,6 +63,7 @@ use crate::{
         vat_listings::repository::VatListingsRepository,
         vat_returns::repository::VatReturnsRepository,
         warehouses::repository::WarehousesRepository, worksheets::repository::WorksheetsRepository,
+        year_end::repository::YearEndRepository,
     },
 };
 use chrono::{DateTime, Utc};
@@ -147,6 +148,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn VatListingsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn year_end_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn sales_repo(
@@ -555,6 +562,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn VatListingsRepository + Send + Sync>>;
+            fn year_end_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>>;
             fn sales_repo(
                 &self,
                 tenant_id: Uuid,

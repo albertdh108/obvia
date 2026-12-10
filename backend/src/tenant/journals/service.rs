@@ -49,14 +49,15 @@ fn duplicate(error: crate::common::error::RepositoryError) -> AccountingServiceE
     }
 }
 
-/// The standard sale, purchase and miscellaneous journals, with codes and
-/// names in the language of the request (nl: VER, AAN, DIV; fr: VEN, ACH,
-/// OD; en: SAL, PUR, MISC).
+/// The standard sale, purchase, miscellaneous and opening journals, with
+/// codes and names in the language of the request (nl: VER, AAN, DIV, OPE;
+/// fr: VEN, ACH, OD, OUV; en: SAL, PUR, MISC, OPE).
 pub fn default_journals() -> Vec<NewJournal> {
     [
         ("ÉRT", "Értékesítés", "sale"),
         ("BESZ", "Beszerzés", "purchase"),
         ("VEGY", "Vegyes műveletek", "miscellaneous"),
+        ("NYIT", "Nyitás", "opening"),
     ]
     .into_iter()
     .map(|(code, name, journal_type)| NewJournal {
@@ -233,7 +234,8 @@ mod tests {
             pairs(&[
                 ("VER", "Verkopen"),
                 ("AAN", "Aankopen"),
-                ("DIV", "Diverse verrichtingen")
+                ("DIV", "Diverse verrichtingen"),
+                ("OPE", "Opening")
             ])
         );
         assert_eq!(
@@ -241,7 +243,8 @@ mod tests {
             pairs(&[
                 ("VEN", "Ventes"),
                 ("ACH", "Achats"),
-                ("OD", "Opérations diverses")
+                ("OD", "Opérations diverses"),
+                ("OUV", "Ouverture")
             ])
         );
         assert_eq!(
@@ -249,7 +252,8 @@ mod tests {
             pairs(&[
                 ("SAL", "Sales"),
                 ("PUR", "Purchases"),
-                ("MISC", "Miscellaneous")
+                ("MISC", "Miscellaneous"),
+                ("OPE", "Opening")
             ])
         );
         assert_eq!(
@@ -257,7 +261,8 @@ mod tests {
             pairs(&[
                 ("ÉRT", "Értékesítés"),
                 ("BESZ", "Beszerzés"),
-                ("VEGY", "Vegyes műveletek")
+                ("VEGY", "Vegyes műveletek"),
+                ("NYIT", "Nyitás")
             ])
         );
     }

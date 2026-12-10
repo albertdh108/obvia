@@ -222,6 +222,7 @@ impl JournalsRepository for PgPool {
         let codes: Vec<String> = journals.iter().map(|j| j.code.clone()).collect();
         let names: Vec<String> = journals.iter().map(|j| j.name.clone()).collect();
         let types: Vec<String> = journals.iter().map(|j| j.journal_type.clone()).collect();
+        let mut tx = self.begin().await?;
         let result = sqlx::query(
             "INSERT INTO accounting_journals (code, name, journal_type, created_by_id)
              SELECT t.code, t.name, t.journal_type, $4
@@ -234,8 +235,22 @@ impl JournalsRepository for PgPool {
         .bind(names)
         .bind(types)
         .bind(sub)
-        .execute(self)
+        .execute(&mut *tx)
         .await?;
+        // The year-end closing uses the miscellaneous and opening journals
+        // by default (still changeable).
+        sqlx::query(
+            "UPDATE invoicing_settings SET
+                 closing_journal_id = coalesce(closing_journal_id,
+                     (SELECT id FROM accounting_journals WHERE journal_type = 'miscellaneous'
+                      AND is_active ORDER BY created_at, code LIMIT 1)),
+                 opening_journal_id = coalesce(opening_journal_id,
+                     (SELECT id FROM accounting_journals WHERE journal_type = 'opening'
+                      AND is_active ORDER BY created_at, code LIMIT 1))",
+        )
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
         Ok(result.rows_affected())
     }
 }

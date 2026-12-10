@@ -20,13 +20,14 @@
 use crate::common::value_object::*;
 use std::fmt::Display;
 
-/// sale | purchase | financial | miscellaneous
+/// sale | purchase | financial | miscellaneous | opening
 #[derive(Debug, PartialEq, Clone)]
 pub struct JournalType(String);
 
 impl JournalType {
     pub const VALIDATION_ERROR: &'static str = "Hibás naplótípus";
-    pub const ALL: [&'static str; 4] = ["sale", "purchase", "financial", "miscellaneous"];
+    pub const ALL: [&'static str; 5] =
+        ["sale", "purchase", "financial", "miscellaneous", "opening"];
 }
 
 impl ValueObjectData for JournalType {

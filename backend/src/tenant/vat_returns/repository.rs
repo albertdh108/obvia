@@ -181,7 +181,7 @@ async fn ledger_due_on(
         "SELECT sum(l.credit - l.debit) FROM accounting_entry_lines l
          JOIN accounting_entries e ON e.id = l.entry_id
          WHERE e.status = 'posted' AND e.entry_date <= $1 AND l.account_id = ANY($2)
-           AND e.id IS DISTINCT FROM $3",
+           AND e.id IS DISTINCT FROM $3 AND e.kind IS DISTINCT FROM 'opening'",
     )
     .bind(row.period_end)
     .bind(&accounts)
@@ -497,12 +497,15 @@ impl VatReturnsRepository for PgPool {
         };
 
         // The settlement entry: the balances of the VAT accounts up to the
-        // end of the period move to the VAT current account.
+        // end of the period move to the VAT current account. Balances run
+        // over the years, so the opening entries of the year-end closing
+        // (which repeat them) are left out.
         let vat_accounts = vat_accounts_on(&mut tx, &settings).await?;
         let balances: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
             "SELECT l.account_id, sum(l.debit - l.credit) FROM accounting_entry_lines l
              JOIN accounting_entries e ON e.id = l.entry_id
              WHERE e.status = 'posted' AND e.entry_date <= $1 AND l.account_id = ANY($2)
+               AND e.kind IS DISTINCT FROM 'opening'
              GROUP BY l.account_id HAVING sum(l.debit - l.credit) <> 0
              ORDER BY l.account_id",
         )

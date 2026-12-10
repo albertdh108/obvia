@@ -308,9 +308,9 @@ mod tests {
     async fn test_create_defaults() {
         let mut repo = MockJournalsRepository::new();
         repo.expect_insert_defaults()
-            .withf(|journals, _| journals.len() == 3)
+            .withf(|journals, _| journals.len() == 4)
             .times(1)
-            .returning(|_, _| Ok(3));
+            .returning(|_, _| Ok(4));
         let response = app(repo)
             .oneshot(request(
                 "POST",
@@ -322,7 +322,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(
             extract_json_response(response).await["data"]["added"],
-            json!(3)
+            json!(4)
         );
     }
 

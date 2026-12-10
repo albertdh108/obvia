@@ -34,6 +34,10 @@ use async_trait::async_trait;
 pub const REVERSE_DOCUMENT_ENTRY: &str = "Számlához vagy jóváíró számlához tartozó könyvelési tétel nem stornózható; javítsa jóváíró számlával";
 /// The settlement entry of a VAT return cannot be reversed.
 pub const REVERSE_SETTLEMENT_ENTRY: &str = "Az áfabevallás elszámolási tétele nem stornózható";
+/// The allocation and opening entries of the year-end closing and the
+/// opening balance cannot be reversed.
+pub const REVERSE_YEAR_END_ENTRY: &str =
+    "Az eredményfelosztás, a nyitó tétel és a nyitómérleg nem stornózható; javítsa vegyes tétellel";
 
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -430,10 +434,11 @@ impl JournalEntriesRepository for PgPool {
         // corrected with a credit note, the settlement of a VAT return not
         // at all: a reversal would leave the document (and the VAT return)
         // out of step with the books.
-        let linked: (bool, bool) = sqlx::query_as(
+        let linked: (bool, bool, bool) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM invoices WHERE journal_entry_id = $1)
                  OR EXISTS (SELECT 1 FROM purchase_invoices WHERE journal_entry_id = $1),
-                 EXISTS (SELECT 1 FROM vat_returns WHERE settlement_entry_id = $1)",
+                 EXISTS (SELECT 1 FROM vat_returns WHERE settlement_entry_id = $1),
+                 EXISTS (SELECT 1 FROM accounting_entries WHERE id = $1 AND kind IS NOT NULL)",
         )
         .bind(id)
         .fetch_one(&mut *tx)
@@ -443,6 +448,9 @@ impl JournalEntriesRepository for PgPool {
         }
         if linked.1 {
             return Err(RepositoryError::VatRule(REVERSE_SETTLEMENT_ENTRY));
+        }
+        if linked.2 {
+            return Err(RepositoryError::VatRule(REVERSE_YEAR_END_ENTRY));
         }
         // Lock the journal before the INSERT: the foreign key of the INSERT
         // takes a share lock on the journal row, and upgrading that lock

@@ -65,6 +65,26 @@ pub struct InvoicingSettings {
     /// Nothing can be posted on or before this date (closed VAT returns).
     /// Read-only.
     pub vat_locked_until: Option<chrono::NaiveDate>,
+    // Year-end closing (docs/year-end.md): journals and accounts of the
+    // allocation and opening entries; empty: the default of the chart.
+    pub closing_journal_id: Option<Uuid>,
+    pub closing_journal: Option<String>,
+    pub opening_journal_id: Option<Uuid>,
+    pub opening_journal: Option<String>,
+    pub carried_forward_account_id: Option<Uuid>,
+    pub carried_forward_account: Option<String>,
+    pub legal_reserve_account_id: Option<Uuid>,
+    pub legal_reserve_account: Option<String>,
+    pub other_reserves_account_id: Option<Uuid>,
+    pub other_reserves_account: Option<String>,
+    pub dividend_account_id: Option<Uuid>,
+    pub dividend_account: Option<String>,
+    pub directors_account_id: Option<Uuid>,
+    pub directors_account: Option<String>,
+    pub employees_account_id: Option<Uuid>,
+    pub employees_account: Option<String>,
+    pub other_beneficiaries_account_id: Option<Uuid>,
+    pub other_beneficiaries_account: Option<String>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -124,6 +144,24 @@ pub mod tests {
             vat_settlement_recoverable_account_id: None,
             vat_settlement_recoverable_account: None,
             vat_locked_until: None,
+            closing_journal_id: None,
+            closing_journal: None,
+            opening_journal_id: None,
+            opening_journal: None,
+            carried_forward_account_id: None,
+            carried_forward_account: None,
+            legal_reserve_account_id: None,
+            legal_reserve_account: None,
+            other_reserves_account_id: None,
+            other_reserves_account: None,
+            dividend_account_id: None,
+            dividend_account: None,
+            directors_account_id: None,
+            directors_account: None,
+            employees_account_id: None,
+            employees_account: None,
+            other_beneficiaries_account_id: None,
+            other_beneficiaries_account: None,
             updated_at: *TEST_TIME,
         }
     }

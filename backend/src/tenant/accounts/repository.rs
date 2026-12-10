@@ -227,7 +227,8 @@ impl AccountsRepository for PgPool {
         .execute(&mut *tx)
         .await?;
         // The VAT current accounts of the Belgian chart become the default
-        // settlement accounts of the VAT return (still changeable).
+        // settlement accounts of the VAT return, and the equity and payable
+        // accounts the defaults of the year-end closing (still changeable).
         sqlx::query(
             "UPDATE invoicing_settings SET
                  vat_settlement_recoverable_account_id = coalesce(vat_settlement_recoverable_account_id,
@@ -235,7 +236,28 @@ impl AccountsRepository for PgPool {
                       WHERE code = '4112' AND allows_posting AND is_active)),
                  vat_settlement_payable_account_id = coalesce(vat_settlement_payable_account_id,
                      (SELECT id FROM accounting_accounts
-                      WHERE code = '4512' AND allows_posting AND is_active))",
+                      WHERE code = '4512' AND allows_posting AND is_active)),
+                 carried_forward_account_id = coalesce(carried_forward_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '14' AND allows_posting AND is_active)),
+                 legal_reserve_account_id = coalesce(legal_reserve_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '130' AND allows_posting AND is_active)),
+                 other_reserves_account_id = coalesce(other_reserves_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '133' AND allows_posting AND is_active)),
+                 dividend_account_id = coalesce(dividend_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '471' AND allows_posting AND is_active)),
+                 directors_account_id = coalesce(directors_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '472' AND allows_posting AND is_active)),
+                 employees_account_id = coalesce(employees_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '473' AND allows_posting AND is_active)),
+                 other_beneficiaries_account_id = coalesce(other_beneficiaries_account_id,
+                     (SELECT id FROM accounting_accounts
+                      WHERE code = '473' AND allows_posting AND is_active))",
         )
         .execute(&mut *tx)
         .await?;

@@ -30,6 +30,8 @@ use uuid::Uuid;
 pub const NOT_A_SALES_JOURNAL: &str = "Válasszon egy aktív értékesítési naplót";
 pub const NOT_A_PURCHASE_JOURNAL: &str = "Válasszon egy aktív beszerzési naplót";
 pub const ACCOUNT_NOT_FOUND: &str = "A számla nem található";
+pub const NOT_A_MISCELLANEOUS_JOURNAL: &str = "Válasszon egy aktív vegyes naplót";
+pub const NOT_AN_OPENING_JOURNAL: &str = "Válasszon egy aktív nyitó naplót";
 
 pub trait InvoicingSettingsService {
     fn get_settings(
@@ -87,6 +89,34 @@ where
                 Err(e) => return Err(e.into()),
             }
         }
+        for (field, id, journal_type, message) in [
+            (
+                "closing_journal_id",
+                payload.closing_journal_id.flatten(),
+                "miscellaneous",
+                NOT_A_MISCELLANEOUS_JOURNAL,
+            ),
+            (
+                "opening_journal_id",
+                payload.opening_journal_id.flatten(),
+                "opening",
+                NOT_AN_OPENING_JOURNAL,
+            ),
+        ] {
+            let Some(journal_id) = id else { continue };
+            match self
+                .module()
+                .journals_repo(tenant)?
+                .get_by_id(journal_id)
+                .await
+            {
+                Ok(journal) if journal.is_active && journal.journal_type == journal_type => {}
+                Ok(_) | Err(RepositoryError::Database(sqlx::Error::RowNotFound)) => {
+                    fields.insert(field.into(), message.into());
+                }
+                Err(e) => return Err(e.into()),
+            }
+        }
         let wanted: Vec<(&str, Uuid)> = [
             ("receivable_account_id", payload.receivable_account_id),
             ("revenue_account_id", payload.revenue_account_id),
@@ -108,6 +138,31 @@ where
             (
                 "vat_settlement_recoverable_account_id",
                 payload.vat_settlement_recoverable_account_id,
+            ),
+            (
+                "carried_forward_account_id",
+                payload.carried_forward_account_id.flatten(),
+            ),
+            (
+                "legal_reserve_account_id",
+                payload.legal_reserve_account_id.flatten(),
+            ),
+            (
+                "other_reserves_account_id",
+                payload.other_reserves_account_id.flatten(),
+            ),
+            ("dividend_account_id", payload.dividend_account_id.flatten()),
+            (
+                "directors_account_id",
+                payload.directors_account_id.flatten(),
+            ),
+            (
+                "employees_account_id",
+                payload.employees_account_id.flatten(),
+            ),
+            (
+                "other_beneficiaries_account_id",
+                payload.other_beneficiaries_account_id.flatten(),
             ),
         ]
         .into_iter()

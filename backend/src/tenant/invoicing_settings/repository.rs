@@ -44,6 +44,15 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
         s.vat_settlement_recoverable_account_id,
         vr.code || ' ' || vr.name as vat_settlement_recoverable_account,
         s.vat_locked_until,
+        s.closing_journal_id, ye0.code || ' ' || ye0.name as closing_journal,
+        s.opening_journal_id, ye1.code || ' ' || ye1.name as opening_journal,
+        s.carried_forward_account_id, ye2.code || ' ' || ye2.name as carried_forward_account,
+        s.legal_reserve_account_id, ye3.code || ' ' || ye3.name as legal_reserve_account,
+        s.other_reserves_account_id, ye4.code || ' ' || ye4.name as other_reserves_account,
+        s.dividend_account_id, ye5.code || ' ' || ye5.name as dividend_account,
+        s.directors_account_id, ye6.code || ' ' || ye6.name as directors_account,
+        s.employees_account_id, ye7.code || ' ' || ye7.name as employees_account,
+        s.other_beneficiaries_account_id, ye8.code || ' ' || ye8.name as other_beneficiaries_account,
         s.updated_at
     FROM invoicing_settings s
     LEFT JOIN accounting_journals j ON j.id = s.sales_journal_id
@@ -57,6 +66,15 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
     LEFT JOIN accounting_accounts ea ON ea.id = s.default_expense_account_id
     LEFT JOIN accounting_accounts vp ON vp.id = s.vat_settlement_payable_account_id
     LEFT JOIN accounting_accounts vr ON vr.id = s.vat_settlement_recoverable_account_id
+    LEFT JOIN accounting_journals ye0 ON ye0.id = s.closing_journal_id
+    LEFT JOIN accounting_journals ye1 ON ye1.id = s.opening_journal_id
+    LEFT JOIN accounting_accounts ye2 ON ye2.id = s.carried_forward_account_id
+    LEFT JOIN accounting_accounts ye3 ON ye3.id = s.legal_reserve_account_id
+    LEFT JOIN accounting_accounts ye4 ON ye4.id = s.other_reserves_account_id
+    LEFT JOIN accounting_accounts ye5 ON ye5.id = s.dividend_account_id
+    LEFT JOIN accounting_accounts ye6 ON ye6.id = s.directors_account_id
+    LEFT JOIN accounting_accounts ye7 ON ye7.id = s.employees_account_id
+    LEFT JOIN accounting_accounts ye8 ON ye8.id = s.other_beneficiaries_account_id
     ORDER BY s.id LIMIT 1
 "#;
 
@@ -93,6 +111,15 @@ impl InvoicingSettingsRepository for PgPool {
                  vat_period = coalesce($16, vat_period),
                  vat_settlement_payable_account_id = $17,
                  vat_settlement_recoverable_account_id = $18,
+                 closing_journal_id = CASE WHEN $19 THEN $20 ELSE closing_journal_id END,
+                 opening_journal_id = CASE WHEN $21 THEN $22 ELSE opening_journal_id END,
+                 carried_forward_account_id = CASE WHEN $23 THEN $24 ELSE carried_forward_account_id END,
+                 legal_reserve_account_id = CASE WHEN $25 THEN $26 ELSE legal_reserve_account_id END,
+                 other_reserves_account_id = CASE WHEN $27 THEN $28 ELSE other_reserves_account_id END,
+                 dividend_account_id = CASE WHEN $29 THEN $30 ELSE dividend_account_id END,
+                 directors_account_id = CASE WHEN $31 THEN $32 ELSE directors_account_id END,
+                 employees_account_id = CASE WHEN $33 THEN $34 ELSE employees_account_id END,
+                 other_beneficiaries_account_id = CASE WHEN $35 THEN $36 ELSE other_beneficiaries_account_id END,
                  updated_at = now()",
         )
         .bind(input.payment_days)
@@ -113,6 +140,24 @@ impl InvoicingSettingsRepository for PgPool {
         .bind(&input.vat_period)
         .bind(input.vat_settlement_payable_account_id)
         .bind(input.vat_settlement_recoverable_account_id)
+        .bind(input.closing_journal_id.is_some())
+        .bind(input.closing_journal_id.flatten())
+        .bind(input.opening_journal_id.is_some())
+        .bind(input.opening_journal_id.flatten())
+        .bind(input.carried_forward_account_id.is_some())
+        .bind(input.carried_forward_account_id.flatten())
+        .bind(input.legal_reserve_account_id.is_some())
+        .bind(input.legal_reserve_account_id.flatten())
+        .bind(input.other_reserves_account_id.is_some())
+        .bind(input.other_reserves_account_id.flatten())
+        .bind(input.dividend_account_id.is_some())
+        .bind(input.dividend_account_id.flatten())
+        .bind(input.directors_account_id.is_some())
+        .bind(input.directors_account_id.flatten())
+        .bind(input.employees_account_id.is_some())
+        .bind(input.employees_account_id.flatten())
+        .bind(input.other_beneficiaries_account_id.is_some())
+        .bind(input.other_beneficiaries_account_id.flatten())
         .execute(&mut *tx)
         .await?;
         let settings = settings_on(&mut tx).await?;

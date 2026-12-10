@@ -50,6 +50,11 @@ pub enum AccountingServiceError {
         field: &'static str,
     },
 
+    /// A rule refuses the request with messages already translated (joined
+    /// with a space), e.g. the accounts a year-end allocation misses.
+    #[error("{}", .0.join(" "))]
+    Messages(Vec<String>),
+
     /// The record changed after the client read it; the client reloads.
     #[error("{0}")]
     Conflict(&'static str),
@@ -98,12 +103,12 @@ impl From<AccountingServiceError> for AppError {
                 StatusCode::UNAUTHORIZED,
                 json!({"message": value.to_string()}),
             ),
-            AccountingServiceError::UnprocessableEntry(_) | AccountingServiceError::Rule(_) => {
-                user_facing(
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    json!({"message": value.to_string()}),
-                )
-            }
+            AccountingServiceError::UnprocessableEntry(_)
+            | AccountingServiceError::Rule(_)
+            | AccountingServiceError::Messages(_) => user_facing(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                json!({"message": value.to_string()}),
+            ),
             AccountingServiceError::Conflict(_) => {
                 user_facing(StatusCode::CONFLICT, json!({"message": value.to_string()}))
             }

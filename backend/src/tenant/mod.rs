@@ -53,6 +53,7 @@ pub mod vat_return;
 pub mod vat_returns;
 pub mod warehouses;
 pub mod worksheets;
+pub mod year_end;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum, Debug)]
 pub enum Modules {
