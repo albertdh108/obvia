@@ -46,7 +46,9 @@ import {
     type InvoicingSettings as Settings,
     type InvoicingSettingsError,
     LANGUAGES,
+    VAT_PERIODS,
 } from "@/components/modules/sales/lib/schemas";
+import { formatDate } from "@/components/modules/accounting_shared/format";
 
 interface FormState {
     payment_days: string;
@@ -64,6 +66,9 @@ interface FormState {
     suspense_account_id: string;
     peppol_enabled: boolean;
     default_expense_account_id: string;
+    vat_period: string;
+    vat_settlement_payable_account_id: string;
+    vat_settlement_recoverable_account_id: string;
 }
 
 const EMPTY: FormState = {
@@ -82,6 +87,9 @@ const EMPTY: FormState = {
     suspense_account_id: "",
     peppol_enabled: false,
     default_expense_account_id: "",
+    vat_period: "quarter",
+    vat_settlement_payable_account_id: "",
+    vat_settlement_recoverable_account_id: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -101,6 +109,11 @@ function toForm(settings: Settings): FormState {
         suspense_account_id: settings.suspense_account_id ?? "",
         peppol_enabled: settings.peppol_enabled ?? false,
         default_expense_account_id: settings.default_expense_account_id ?? "",
+        vat_period: settings.vat_period || "quarter",
+        vat_settlement_payable_account_id:
+            settings.vat_settlement_payable_account_id ?? "",
+        vat_settlement_recoverable_account_id:
+            settings.vat_settlement_recoverable_account_id ?? "",
     };
 }
 
@@ -111,7 +124,9 @@ type AccountField =
     | "payable_account_id"
     | "deductible_vat_account_id"
     | "suspense_account_id"
-    | "default_expense_account_id";
+    | "default_expense_account_id"
+    | "vat_settlement_payable_account_id"
+    | "vat_settlement_recoverable_account_id";
 
 /** Company-wide defaults for quotes and invoices. */
 export default function InvoicingSettings() {
@@ -122,6 +137,7 @@ export default function InvoicingSettings() {
         null,
     );
     const [busy, setBusy] = React.useState(false);
+    const [lockedUntil, setLockedUntil] = React.useState<string | null>(null);
 
     const journals = useSelectOptions(
         useCallback(() => dispatch(selectJournals({})).unwrap(), [dispatch]),
@@ -137,7 +153,9 @@ export default function InvoicingSettings() {
             .then((result) =>
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
-                        if (active) setForm(toForm(data));
+                        if (!active) return;
+                        setForm(toForm(data));
+                        setLockedUntil(data.vat_locked_until ?? null);
                     },
                 }),
             )
@@ -153,6 +171,11 @@ export default function InvoicingSettings() {
             previous ? { ...previous, [field]: null } : previous,
         );
     };
+
+    const vatPeriodOptions: SelectOptionList = VAT_PERIODS.map((code) => ({
+        value: code,
+        title: t(`invoicing_settings.vat_period_${code}`),
+    }));
 
     const languageOptions: SelectOptionList = LANGUAGES.map((code) => ({
         value: code,
@@ -182,6 +205,11 @@ export default function InvoicingSettings() {
                     peppol_enabled: form.peppol_enabled,
                     default_expense_account_id:
                         form.default_expense_account_id || null,
+                    vat_period: form.vat_period,
+                    vat_settlement_payable_account_id:
+                        form.vat_settlement_payable_account_id || null,
+                    vat_settlement_recoverable_account_id:
+                        form.vat_settlement_recoverable_account_id || null,
                 },
             }),
         ).unwrap();
@@ -334,6 +362,39 @@ export default function InvoicingSettings() {
                     t("invoicing_settings.suspense_account"),
                 )}
             </FieldGroup>
+            <FieldSet className="mt-6">
+                <FieldLegend>{t("nav.vat_returns")}</FieldLegend>
+                <FieldGroup className="grid gap-4">
+                    <Field data-invalid={!!errors?.vat_period}>
+                        <FieldLabel htmlFor="vat_period">
+                            {t("invoicing_settings.vat_period")}
+                        </FieldLabel>
+                        <OptionSelect
+                            id="vat_period"
+                            options={vatPeriodOptions}
+                            value={form.vat_period}
+                            onChange={(value) => set("vat_period", value)}
+                        />
+                        <FieldErrorV2 error={errors?.vat_period} />
+                    </Field>
+                    {accountField(
+                        "vat_settlement_payable_account_id",
+                        t("invoicing_settings.vat_settlement_payable_account"),
+                    )}
+                    {accountField(
+                        "vat_settlement_recoverable_account_id",
+                        t(
+                            "invoicing_settings.vat_settlement_recoverable_account",
+                        ),
+                    )}
+                    <FieldDescription data-testid="vat-locked-until">
+                        {t("invoicing_settings.vat_locked_until")}:{" "}
+                        {lockedUntil
+                            ? formatDate(lockedUntil)
+                            : t("invoicing_settings.vat_not_locked")}
+                    </FieldDescription>
+                </FieldGroup>
+            </FieldSet>
             <FieldSet className="mt-6">
                 <FieldLegend>{t("peppol.title")}</FieldLegend>
                 <PeppolSetupPanel />
