@@ -223,6 +223,188 @@ does not decide whether it is small or micro.
   resulting table is committed as country-pack data. Open question: confirm
   the terms of use of the taxonomy for that.
 
+## API (9a and 9b)
+
+All amounts are strings with two decimals, in and out; dates `YYYY-MM-DD`;
+empty strings count as empty. Hungarian messages are translated by the
+server like everywhere else.
+
+### Year-end closing: `/api/year_end`
+
+`GET /preview?fiscal_year_id=`
+
+```json
+{
+  "fiscal_year": { "id", "name", "start_date", "end_date", "status", "updated_at" },
+  "next_fiscal_year": { "id", "name", "start_date" } | null,
+  "checks": [ { "code", "level": "error" | "warning", "message", "count" } ],
+  "result_of_year": "1234.56",        // class 7 minus class 6, without 69/79; negative: loss
+  "carried_forward": "100.00",        // balance of the carried-forward account (14) in the year; + profit, - loss
+  "result_to_allocate": "1334.56",    // result_of_year + carried_forward
+  "accounts": {
+    "carried_forward":       { "id", "code", "name" } | null,
+    "legal_reserve":         ...,     // 130
+    "other_reserves":        ...,     // 133
+    "contribution":          ...,     // 110, else 100 (additions to / withdrawals from the contribution)
+    "dividend":              ...,     // 471
+    "directors":             ...,     // 472
+    "employees":             ...,     // 473
+    "other_beneficiaries":   ...,     // 473
+    "partners_contribution": ...      // 416
+  }
+}
+```
+
+Check codes (level): `already_closed` (error), `previous_open` (error: an
+earlier fiscal year is still open), `next_missing` (error),
+`draft_entries`, `draft_sales`, `draft_purchases`, `draft_bank_statements`
+(error, with `count`), `allocation_accounts_used` (error: 69/79 already
+used in the year), `accounts_missing` (error: an allocation account or the
+OPE/closing journal is missing; `message` names it), `vat_returns_open`
+(warning, `count`), `suspense_lines` (warning: balance on the suspense
+account, `count` = lines). `message` is a translated sentence ready to show.
+
+`POST /simulate`
+
+```json
+{ "fiscal_year_id": "...",
+  "allocation": { "legal_reserve", "other_reserves", "contribution_addition",
+                  "contribution_withdrawal", "reserves_withdrawal", "dividend",
+                  "directors", "employees", "other_beneficiaries",
+                  "partners_contribution" } }
+```
+
+Each allocation amount is empty or `>= 0`. Answer:
+
+```json
+{
+  "carry_forward": "-12.34",          // + profit carried forward (693), - loss carried forward (793)
+  "allocation_lines": [ { "account_code", "account_name", "debit", "credit" } ],
+  "opening_lines": [ { "account_code", "account_name", "contact_name" | null, "debit", "credit" } ],
+  "errors": [ "translated message" ],
+  "field_errors": { "dividend": "..." } // per allocation field, like other forms
+}
+```
+
+`carry_forward = result_to_allocate - legal_reserve - other_reserves -
+contribution_addition - dividend - directors - employees -
+other_beneficiaries + contribution_withdrawal + reserves_withdrawal +
+partners_contribution`. A distribution (dividend, directors, employees,
+other beneficiaries) while `carry_forward` would be negative is an error.
+
+`POST /close` with the same body plus `"updated_at"` of the fiscal year
+(from the preview). Answer:
+
+```json
+{ "fiscal_year": { ...fiscal year as /fiscal_years/get }, "allocation_entry_id": "..." | null,
+  "opening_entry_id": "..." | null }
+```
+
+`opening_entry_id` is null only when there is nothing to carry forward.
+Refused (422 with the message) while a check has level error; 409 when
+`updated_at` changed.
+
+### Opening balance: `/api/opening_balances`
+
+`GET /get?fiscal_year_id=`
+
+```json
+{
+  "id": "..." | null, "status": "draft" | "posted" | null,
+  "entry_id": "..." | null, "entry_display_number": "OPE/2027/00001" | null,
+  "allowed": true, "reason": null | "translated message",
+  "lines": [ { "id", "account_id", "account_code", "account_name",
+               "contact_id" | null, "contact_name" | null, "debit", "credit",
+               "document_number" | null, "document_date" | null,
+               "due_date" | null, "payment_reference" | null } ],
+  "total_debit": "0.00", "total_credit": "0.00",
+  "updated_at": "..." | null
+}
+```
+
+`allowed` is false (with `reason`) when the year is not the first fiscal
+year, is closed, or the opening balance is posted.
+
+`PUT /save`
+
+```json
+{ "fiscal_year_id": "...", "updated_at": "" | "...",
+  "lines": [ { "account_code", "contact_id", "debit", "credit", "document_number",
+               "document_date", "due_date", "payment_reference" } ] }
+```
+
+Saves the draft (replaces all lines); answer as `/get`. Field errors per
+line as `{ "lines": { "0": { "account_code": "..." } } }` (index of the
+line). A line needs an account that allows posting, debit or credit (not
+both). A document number needs a contact; document date and due date are
+optional (due date defaults to the document date); the payment reference
+is a Belgian structured reference (12 digits, with or without `+++`).
+
+`POST /import`: multipart, field `file` (CSV, UTF-8, separator `;` or `,`,
+optional header line). Columns: `account; contact_vat_or_name; debit;
+credit; document_number; document_date; due_date; payment_reference`.
+Amounts as `1234.56`, `1234,56` or `1.234,56`; dates `YYYY-MM-DD` or
+`DD/MM/YYYY`. The contact is found by VAT number, else by exact name.
+Nothing is saved:
+
+```json
+{ "lines": [ { "account_code", "contact_id", "contact_name", "debit", "credit",
+               "document_number", "document_date", "due_date", "payment_reference" } ],
+  "errors": [ { "line": 3, "message": "translated message" } ] }
+```
+
+`line` is the line number in the file (1 = first line).
+
+`POST /post` `{ "fiscal_year_id", "updated_at" }`: books the draft as entry
+in the opening journal (OPE) dated the first day of the year; it must
+balance. Lines with a document number become open items. Answer as `/get`.
+
+`DELETE /delete?fiscal_year_id=`: only a draft.
+
+`GET /open_items?customer_id=&open_only=true`: open items of the opening
+balance with `{ id, account_code, contact_id, contact_name, document_number,
+document_date, due_date, payment_reference, incoming, amount, open_amount,
+payment_status }`.
+
+### Open items in bank matching
+
+Open items of a posted opening balance are documents with
+`target: "opening_item"` everywhere the bank module lists documents
+(`open_documents`, suggestions, allocations; `kind: "opening_item"`,
+`display_number` = the document number). They are matched like invoices
+(allocate with `target: "opening_item"`): by structured reference with the
+exact open amount automatically, by IBAN of the contact as a proposal.
+A receivable (debit) is paid by money in, a payable (credit) by money out.
+Allocations show `opening_item_id`.
+
+### Reports
+
+`/accounting_reports/trial_balance` and `/general_ledger` of a fiscal year
+without an opening entry while an earlier year exists get
+`"opening_provisional": true` and:
+
+- trial balance: each row gets `opening_debit` and `opening_credit` (the
+  computed opening balance, also included in `debit`/`credit` and the
+  totals); results of earlier years not yet allocated are on the
+  carried-forward account (14);
+- general ledger: `opening_balance` (signed, debit positive); the
+  `running_balance` and `closing_balance` start from it.
+
+Otherwise `opening_provisional` is false and the opening fields are zero.
+
+### Settings
+
+`/invoicing_settings` gets, as ids with a label like the other accounts:
+`closing_journal_id` (default DIV), `opening_journal_id` (default OPE),
+`carried_forward_account_id` (14), `legal_reserve_account_id` (130),
+`other_reserves_account_id` (133), `dividend_account_id` (471),
+`directors_account_id` (472), `employees_account_id` (473),
+`other_beneficiaries_account_id` (473). A field left out of the update
+keeps its value; `""` or `null` clears it.
+
+Journal type `opening` is new (code OPE in nl/en, OUV in fr); it is created
+for every company that has the standard journals.
+
 ## Open questions
 
 | Nr | Question | Proposal |
