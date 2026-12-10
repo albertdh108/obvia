@@ -69,6 +69,15 @@ interface FormState {
     vat_period: string;
     vat_settlement_payable_account_id: string;
     vat_settlement_recoverable_account_id: string;
+    closing_journal_id: string;
+    opening_journal_id: string;
+    carried_forward_account_id: string;
+    legal_reserve_account_id: string;
+    other_reserves_account_id: string;
+    dividend_account_id: string;
+    directors_account_id: string;
+    employees_account_id: string;
+    other_beneficiaries_account_id: string;
 }
 
 const EMPTY: FormState = {
@@ -90,6 +99,15 @@ const EMPTY: FormState = {
     vat_period: "quarter",
     vat_settlement_payable_account_id: "",
     vat_settlement_recoverable_account_id: "",
+    closing_journal_id: "",
+    opening_journal_id: "",
+    carried_forward_account_id: "",
+    legal_reserve_account_id: "",
+    other_reserves_account_id: "",
+    dividend_account_id: "",
+    directors_account_id: "",
+    employees_account_id: "",
+    other_beneficiaries_account_id: "",
 };
 
 function toForm(settings: Settings): FormState {
@@ -114,6 +132,16 @@ function toForm(settings: Settings): FormState {
             settings.vat_settlement_payable_account_id ?? "",
         vat_settlement_recoverable_account_id:
             settings.vat_settlement_recoverable_account_id ?? "",
+        closing_journal_id: settings.closing_journal_id ?? "",
+        opening_journal_id: settings.opening_journal_id ?? "",
+        carried_forward_account_id: settings.carried_forward_account_id ?? "",
+        legal_reserve_account_id: settings.legal_reserve_account_id ?? "",
+        other_reserves_account_id: settings.other_reserves_account_id ?? "",
+        dividend_account_id: settings.dividend_account_id ?? "",
+        directors_account_id: settings.directors_account_id ?? "",
+        employees_account_id: settings.employees_account_id ?? "",
+        other_beneficiaries_account_id:
+            settings.other_beneficiaries_account_id ?? "",
     };
 }
 
@@ -126,7 +154,14 @@ type AccountField =
     | "suspense_account_id"
     | "default_expense_account_id"
     | "vat_settlement_payable_account_id"
-    | "vat_settlement_recoverable_account_id";
+    | "vat_settlement_recoverable_account_id"
+    | "carried_forward_account_id"
+    | "legal_reserve_account_id"
+    | "other_reserves_account_id"
+    | "dividend_account_id"
+    | "directors_account_id"
+    | "employees_account_id"
+    | "other_beneficiaries_account_id";
 
 /** Company-wide defaults for quotes and invoices. */
 export default function InvoicingSettings() {
@@ -210,6 +245,19 @@ export default function InvoicingSettings() {
                         form.vat_settlement_payable_account_id || null,
                     vat_settlement_recoverable_account_id:
                         form.vat_settlement_recoverable_account_id || null,
+                    closing_journal_id: form.closing_journal_id || null,
+                    opening_journal_id: form.opening_journal_id || null,
+                    carried_forward_account_id:
+                        form.carried_forward_account_id || null,
+                    legal_reserve_account_id:
+                        form.legal_reserve_account_id || null,
+                    other_reserves_account_id:
+                        form.other_reserves_account_id || null,
+                    dividend_account_id: form.dividend_account_id || null,
+                    directors_account_id: form.directors_account_id || null,
+                    employees_account_id: form.employees_account_id || null,
+                    other_beneficiaries_account_id:
+                        form.other_beneficiaries_account_id || null,
                 },
             }),
         ).unwrap();
@@ -393,6 +441,71 @@ export default function InvoicingSettings() {
                             ? formatDate(lockedUntil)
                             : t("invoicing_settings.vat_not_locked")}
                     </FieldDescription>
+                </FieldGroup>
+            </FieldSet>
+            <FieldSet className="mt-6">
+                <FieldLegend>{t("invoicing_settings.year_end")}</FieldLegend>
+                <FieldGroup className="grid gap-4">
+                    <Field data-invalid={!!errors?.closing_journal_id}>
+                        <FieldLabel htmlFor="closing_journal_id">
+                            {t("invoicing_settings.closing_journal")}
+                        </FieldLabel>
+                        <OptionCombobox
+                            id="closing_journal_id"
+                            options={journals}
+                            value={form.closing_journal_id}
+                            onChange={(value) =>
+                                set("closing_journal_id", value)
+                            }
+                            placeholder={t("invoicing_settings.choose_journal")}
+                            invalid={!!errors?.closing_journal_id}
+                        />
+                        <FieldErrorV2 error={errors?.closing_journal_id} />
+                    </Field>
+                    <Field data-invalid={!!errors?.opening_journal_id}>
+                        <FieldLabel htmlFor="opening_journal_id">
+                            {t("invoicing_settings.opening_journal")}
+                        </FieldLabel>
+                        <OptionCombobox
+                            id="opening_journal_id"
+                            options={journals}
+                            value={form.opening_journal_id}
+                            onChange={(value) =>
+                                set("opening_journal_id", value)
+                            }
+                            placeholder={t("invoicing_settings.choose_journal")}
+                            invalid={!!errors?.opening_journal_id}
+                        />
+                        <FieldErrorV2 error={errors?.opening_journal_id} />
+                    </Field>
+                    {accountField(
+                        "carried_forward_account_id",
+                        t("invoicing_settings.carried_forward_account"),
+                    )}
+                    {accountField(
+                        "legal_reserve_account_id",
+                        t("invoicing_settings.legal_reserve_account"),
+                    )}
+                    {accountField(
+                        "other_reserves_account_id",
+                        t("invoicing_settings.other_reserves_account"),
+                    )}
+                    {accountField(
+                        "dividend_account_id",
+                        t("invoicing_settings.dividend_account"),
+                    )}
+                    {accountField(
+                        "directors_account_id",
+                        t("invoicing_settings.directors_account"),
+                    )}
+                    {accountField(
+                        "employees_account_id",
+                        t("invoicing_settings.employees_account"),
+                    )}
+                    {accountField(
+                        "other_beneficiaries_account_id",
+                        t("invoicing_settings.other_beneficiaries_account"),
+                    )}
                 </FieldGroup>
             </FieldSet>
             <FieldSet className="mt-6">

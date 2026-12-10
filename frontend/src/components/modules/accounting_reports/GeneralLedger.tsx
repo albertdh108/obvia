@@ -20,6 +20,8 @@
 import React, { useCallback, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Info } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Card,
     CardContent,
@@ -138,6 +140,14 @@ export default function GeneralLedger() {
                         />
                     </Field>
                 </FieldGroup>
+                {ledger?.provisional ? (
+                    <Alert data-testid="opening-provisional">
+                        <Info />
+                        <AlertDescription>
+                            {t("reports.opening_provisional")}
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
                 {ledger !== null ? (
                     <Table>
                         <TableHeader>
@@ -162,6 +172,9 @@ export default function GeneralLedger() {
                             <TableRow>
                                 <TableCell colSpan={5}>
                                     {t("reports.opening_balance")}
+                                    {ledger.provisional
+                                        ? ` (${t("reports.provisional")})`
+                                        : ""}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     {formatAmount(ledger.opening)}

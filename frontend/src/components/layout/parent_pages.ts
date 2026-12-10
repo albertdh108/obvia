@@ -68,9 +68,10 @@ export function parentPages(
     if (pathname === start.to || pathname === "/") {
         return [];
     }
-    const record = /^\/([^/]+)\/(letrehozas|modositas|reszletek)(\/|$)/.exec(
-        pathname,
-    );
+    const record =
+        /^\/([^/]+)\/(letrehozas|modositas|reszletek|zaras|nyitomerleg)(\/|$)/.exec(
+            pathname,
+        );
     if (record && record[1] in LIST_TITLES) {
         const base = record[1] as keyof typeof LIST_TITLES;
         return [start, { label: t(LIST_TITLES[base]), to: `/${base}/lista` }];

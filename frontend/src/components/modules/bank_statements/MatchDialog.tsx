@@ -142,7 +142,8 @@ export function MatchDialog({
             mode === "account"
                 ? "account"
                 : chosen?.target === "invoice" ||
-                    chosen?.target === "purchase_invoice"
+                    chosen?.target === "purchase_invoice" ||
+                    chosen?.target === "opening_item"
                   ? chosen.target
                   : direction === "in"
                     ? "invoice"
@@ -270,6 +271,14 @@ export function MatchDialog({
                                                 <TableCell className="font-mono">
                                                     {document.display_number ??
                                                         ""}
+                                                    {document.target ===
+                                                    "opening_item" ? (
+                                                        <div className="text-xs text-muted-foreground">
+                                                            {t(
+                                                                "bank.opening_item",
+                                                            )}
+                                                        </div>
+                                                    ) : null}
                                                     {document.supplier_number ? (
                                                         <div className="text-xs text-muted-foreground">
                                                             {

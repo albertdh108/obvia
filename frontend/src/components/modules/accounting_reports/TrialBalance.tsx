@@ -20,7 +20,9 @@
 import React, { useCallback, useEffect } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { Info } from "lucide-react";
 import { Button, Input } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Card,
     CardContent,
@@ -125,12 +127,30 @@ export default function TrialBalance() {
                         {t("reports.no_data")}
                     </p>
                 ) : null}
+                {report?.provisional ? (
+                    <Alert data-testid="opening-provisional">
+                        <Info />
+                        <AlertDescription>
+                            {t("reports.opening_provisional")}
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
                 {report !== null && report.rows.length > 0 ? (
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>{t("accounts.code")}</TableHead>
                                 <TableHead>{t("common.name")}</TableHead>
+                                {report.provisional ? (
+                                    <>
+                                        <TableHead className="text-right">
+                                            {t("reports.opening_debit")}
+                                        </TableHead>
+                                        <TableHead className="text-right">
+                                            {t("reports.opening_credit")}
+                                        </TableHead>
+                                    </>
+                                ) : null}
                                 <TableHead className="text-right">
                                     {t("accounting.debit")}
                                 </TableHead>
@@ -157,6 +177,20 @@ export default function TrialBalance() {
                                         </Link>
                                     </TableCell>
                                     <TableCell>{row.account_name}</TableCell>
+                                    {report.provisional ? (
+                                        <>
+                                            <TableCell className="text-right">
+                                                {formatAmount(
+                                                    row.opening_debit,
+                                                )}
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                {formatAmount(
+                                                    row.opening_credit,
+                                                )}
+                                            </TableCell>
+                                        </>
+                                    ) : null}
                                     <TableCell className="text-right">
                                         {formatAmount(row.debit)}
                                     </TableCell>
@@ -177,6 +211,20 @@ export default function TrialBalance() {
                                 <TableCell colSpan={2}>
                                     {t("accounting.total")}
                                 </TableCell>
+                                {report.provisional ? (
+                                    <>
+                                        <TableCell className="text-right">
+                                            {formatAmount(
+                                                report.totals.opening_debit,
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {formatAmount(
+                                                report.totals.opening_credit,
+                                            )}
+                                        </TableCell>
+                                    </>
+                                ) : null}
                                 <TableCell className="text-right">
                                     {formatAmount(report.totals.debit)}
                                 </TableCell>

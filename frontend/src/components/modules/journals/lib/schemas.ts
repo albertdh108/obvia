@@ -33,6 +33,7 @@ export const JOURNAL_TYPES = [
     "purchase",
     "financial",
     "miscellaneous",
+    "opening",
 ] as const;
 export type JournalType = (typeof JOURNAL_TYPES)[number];
 

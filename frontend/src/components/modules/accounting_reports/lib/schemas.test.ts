@@ -43,6 +43,8 @@ describe("accounting reports", () => {
             row("700000", "0.00", "100.00", "0.00", "100.00"),
         ];
         const expected = {
+            opening_debit: 0,
+            opening_credit: 0,
             debit: 12100,
             credit: 10000,
             balance_debit: 12100,
@@ -52,6 +54,38 @@ describe("accounting reports", () => {
         expect(toTrialBalance({ rows, total_debit: "121.00" }).totals).toEqual(
             expected,
         );
+    });
+
+    it("show the computed opening balances while the previous year is open", () => {
+        const rows = [
+            {
+                ...row("400000", "221.00", "0.00", "221.00", "0.00"),
+                opening_debit: "100.00",
+                opening_credit: "0.00",
+            },
+            {
+                ...row("140000", "0.00", "100.00", "0.00", "100.00"),
+                opening_debit: "0.00",
+                opening_credit: "100.00",
+            },
+        ];
+        const report = toTrialBalance({ rows, opening_provisional: true });
+        expect(report.provisional).toBe(true);
+        expect(report.totals).toMatchObject({
+            opening_debit: 10000,
+            opening_credit: 10000,
+        });
+        expect(toTrialBalance(rows).provisional).toBe(false);
+        expect(
+            toTrialBalance({ rows, opening_provisional: false }).provisional,
+        ).toBe(false);
+        expect(
+            toGeneralLedger({
+                lines: [],
+                opening_balance: "-25.00",
+                opening_provisional: true,
+            }),
+        ).toMatchObject({ provisional: true, opening: -2500, closing: -2500 });
     });
 
     it("take the general ledger balances from the server or from the lines", () => {

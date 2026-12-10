@@ -19,19 +19,16 @@
 
 import React, { useCallback, useEffect } from "react";
 import { Link } from "react-router";
-import { Lock, MoreHorizontal, Pencil, Plus, Trash } from "lucide-react";
+import {
+    BookOpen,
+    Lock,
+    MoreHorizontal,
+    Pencil,
+    Plus,
+    Trash,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -58,19 +55,21 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table.tsx";
-import { toast } from "@/components/ui/toast-lib";
 import { useDataDisplayCommon } from "@/hooks/use_data_display_common.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatDate } from "@/components/modules/accounting_shared/format";
 import { useAppDispatch } from "@/store/hooks.ts";
-import { close, deleteItem, list } from "./lib/slice";
+import {
+    openingBalanceRoute,
+    yearEndRoute,
+} from "@/components/modules/year_end/lib/route";
+import { deleteItem, list } from "./lib/slice";
 import type { FiscalYear } from "./lib/schemas";
 
 export default function List() {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<FiscalYear[]>([]);
-    const [closing, setClosing] = React.useState<FiscalYear | null>(null);
     const {
         rawQuery,
         page,
@@ -116,49 +115,8 @@ export default function List() {
             .catch(() => undefined);
     };
 
-    const handleClose = (year: FiscalYear) => {
-        setClosing(null);
-        dispatch(close({ id: year.id }))
-            .unwrap()
-            .then((result) =>
-                handleApiResult(result, {
-                    onSuccess: () => {
-                        toast.add({
-                            type: "success",
-                            title: t("fiscal_years.closed_message"),
-                        });
-                        refresh();
-                    },
-                }),
-            )
-            .catch(() => undefined);
-    };
-
     return (
         <>
-            <AlertDialog open={closing !== null}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {t("fiscal_years.close_confirm_title")}
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            <span className="font-bold">{closing?.name}</span>{" "}
-                            {t("fiscal_years.close_confirm_text")}
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel onClick={() => setClosing(null)}>
-                            {t("common.cancel")}
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            onClick={() => closing && handleClose(closing)}
-                        >
-                            {t("fiscal_years.close")}
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
             <Card>
                 <CardHeader>
                     <CardTitle>{t("nav.fiscal_years")}</CardTitle>
@@ -243,19 +201,18 @@ export default function List() {
                                                                     )}
                                                                 </DropdownMenuItem>
                                                             </Link>
-                                                            <DropdownMenuItem
-                                                                className="cursor-pointer"
-                                                                onClick={() =>
-                                                                    setClosing(
-                                                                        item,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Lock />{" "}
-                                                                {t(
-                                                                    "fiscal_years.close",
+                                                            <Link
+                                                                to={yearEndRoute(
+                                                                    item.id,
                                                                 )}
-                                                            </DropdownMenuItem>
+                                                            >
+                                                                <DropdownMenuItem>
+                                                                    <Lock />{" "}
+                                                                    {t(
+                                                                        "fiscal_years.close",
+                                                                    )}
+                                                                </DropdownMenuItem>
+                                                            </Link>
                                                             <DropdownMenuSeparator />
                                                             <DropdownMenuItem
                                                                 className="cursor-pointer"
@@ -272,6 +229,18 @@ export default function List() {
                                                             </DropdownMenuItem>
                                                         </>
                                                     ) : null}
+                                                    <Link
+                                                        to={openingBalanceRoute(
+                                                            item.id,
+                                                        )}
+                                                    >
+                                                        <DropdownMenuItem>
+                                                            <BookOpen />{" "}
+                                                            {t(
+                                                                "fiscal_years.opening_balance",
+                                                            )}
+                                                        </DropdownMenuItem>
+                                                    </Link>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </TableCell>

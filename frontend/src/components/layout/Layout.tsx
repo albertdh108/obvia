@@ -124,6 +124,8 @@ export function Layout({ children }: { children: ReactNode }) {
         "/uzleti-ev/letrehozas": "breadcrumb.fiscal_year.create",
         "/uzleti-ev/modositas": "breadcrumb.fiscal_year.edit",
         "/uzleti-ev/lista": "breadcrumb.fiscal_year.list",
+        "/uzleti-ev/zaras": "breadcrumb.fiscal_year.close",
+        "/uzleti-ev/nyitomerleg": "breadcrumb.fiscal_year.opening_balance",
         "/konyveles/letrehozas": "breadcrumb.journal_entry.create",
         "/konyveles/modositas": "breadcrumb.journal_entry.edit",
         "/konyveles/lista": "breadcrumb.journal_entry.list",

@@ -65,6 +65,12 @@ const settings = {
     vat_settlement_payable_account_id: "acc-451",
     vat_settlement_recoverable_account_id: null,
     vat_locked_until: "2027-03-31",
+    closing_journal_id: "j-div",
+    opening_journal_id: "j-ope",
+    carried_forward_account_id: "acc-14",
+    legal_reserve_account_id: "acc-130",
+    other_reserves_account_id: null,
+    dividend_account_id: "acc-471",
     updated_at: "v1",
 };
 
@@ -97,6 +103,22 @@ describe("invoicing settings: VAT return", () => {
             vat_period: "month",
             vat_settlement_payable_account_id: "acc-451",
             vat_settlement_recoverable_account_id: null,
+        });
+    });
+
+    it("saves the year-end journals and accounts", async () => {
+        render(<InvoicingSettings />);
+        expect(await screen.findByText("Évzárás")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+        await waitFor(() => expect(calls("update")).toHaveLength(1));
+        expect(calls("update")[0].payload.input).toMatchObject({
+            closing_journal_id: "j-div",
+            opening_journal_id: "j-ope",
+            carried_forward_account_id: "acc-14",
+            legal_reserve_account_id: "acc-130",
+            other_reserves_account_id: null,
+            dividend_account_id: "acc-471",
+            directors_account_id: null,
         });
     });
 });

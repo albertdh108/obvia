@@ -36,6 +36,7 @@ export function isPaymentStatus(value: string): value is PaymentStatus {
 export const ALLOCATION_TARGETS = [
     "invoice",
     "purchase_invoice",
+    "opening_item",
     "account",
 ] as const;
 export type AllocationTarget = (typeof ALLOCATION_TARGETS)[number];
@@ -55,6 +56,8 @@ export const allocationSchema = z.looseObject({
     target: z.string(),
     invoice_id: nullableString,
     purchase_invoice_id: nullableString,
+    /** An open item of the opening balance (section 9). */
+    opening_item_id: nullableString,
     account_id: nullableString,
     customer_id: nullableString,
     amount: z.string(),
