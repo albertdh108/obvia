@@ -81,3 +81,16 @@ Gebruik een proefbedrijf, nooit echte klantgegevens.
 ## 9
 
 Wordt aangevuld als die sectie af is (jaarafsluiting, jaarrekening, 281.50).
+
+## Vragen voor de boekhouder
+
+Nog te beantwoorden (sectie 8, 10 dec 2026). Uitleg in het Engels: `vat-return.md`, "Open questions".
+
+| Nr | Vraag | Nu in Obvia |
+|---|---|---|
+| 1 | Creditnota met verlegde btw: in welke roosters? | verschuldigde btw in 64, afgetrokken btw in 63 |
+| 2 | Moeten bankuittreksels in een afgesloten btw-periode geweigerd worden? | geweigerd |
+| 3 | Noord-Ierland (XI): diensten ook als EU behandelen? | goederen en diensten als EU |
+| 4 | Klanten met alleen vrijgestelde verkopen (art. 44): uit de klantenlisting laten? | staan erin; Obvia kan dit niet weten |
+| 5 | Ontvangen creditnota's in rooster 85: met de niet-aftrekbare btw erbij, zoals 81-83? | met de niet-aftrekbare btw |
+| 6 | Concepten in de periode bij het afsluiten: waarschuwen of weigeren? | geen controle |
