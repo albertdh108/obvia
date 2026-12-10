@@ -62,6 +62,7 @@ import { select_list as selectContacts } from "@/components/modules/customers/li
 import { entryRoute } from "@/components/modules/year_end/lib/route";
 import {
     codeOfTitle,
+    isBalanceSheetCode,
     emptyLine,
     type LineForm,
     lineProblems,
@@ -101,6 +102,14 @@ export default function OpeningBalance() {
     );
     const contacts = useSelectOptions(
         useCallback(() => dispatch(selectContacts({})).unwrap(), [dispatch]),
+    );
+    // Only balance sheet accounts can be chosen.
+    const balanceAccounts = useMemo(
+        () =>
+            accounts.filter((option) =>
+                isBalanceSheetCode(codeOfTitle(option.title)),
+            ),
+        [accounts],
     );
     const accountTitles = useMemo(
         () => new Map(accounts.map((option) => [option.value, option.title])),
@@ -396,296 +405,326 @@ export default function OpeningBalance() {
                         </Alert>
                     ) : null}
 
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="min-w-56">
-                                    {t("opening_balance.account")}
-                                </TableHead>
-                                <TableHead className="min-w-48">
-                                    {t("opening_balance.contact")}
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    {t("opening_balance.debit")}
-                                </TableHead>
-                                <TableHead className="text-right">
-                                    {t("opening_balance.credit")}
-                                </TableHead>
-                                <TableHead>
-                                    {t("opening_balance.document_number")}
-                                </TableHead>
-                                <TableHead>
-                                    {t("opening_balance.document_date")}
-                                </TableHead>
-                                <TableHead>
-                                    {t("opening_balance.due_date")}
-                                </TableHead>
-                                <TableHead>
-                                    {t("opening_balance.payment_reference")}
-                                </TableHead>
-                                {editable ? <TableHead /> : null}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {editable
-                                ? lines.map((line, index) => {
-                                      const lineNo = index + 1;
-                                      const issues = isBlank(line)
-                                          ? []
-                                          : lineProblems(line);
-                                      return (
-                                          <TableRow
-                                              key={line.key}
-                                              data-invalid={issues.length > 0}
-                                          >
-                                              <TableCell>
-                                                  <OptionCombobox
-                                                      id={`account-${line.key}`}
-                                                      aria-label={t(
-                                                          "opening_balance.account_of_line",
-                                                          { line: lineNo },
-                                                      )}
-                                                      options={accounts}
-                                                      value={line.account_id}
-                                                      onChange={(value) =>
-                                                          setAccount(
-                                                              line.key,
-                                                              value,
-                                                          )
-                                                      }
-                                                      placeholder={
-                                                          line.account_code ||
-                                                          t(
-                                                              "invoicing_settings.choose_account",
-                                                          )
-                                                      }
-                                                  />
-                                                  {(lineErrors[line.key] ?? [])
-                                                      .length > 0 ? (
-                                                      <p className="text-xs text-destructive mt-1">
-                                                          {lineErrors[
-                                                              line.key
-                                                          ]?.join(" ")}
-                                                      </p>
-                                                  ) : null}
-                                                  {issues.length > 0 &&
-                                                  dirty ? (
-                                                      <p className="text-xs text-destructive mt-1">
-                                                          {issues
-                                                              .map((key) =>
-                                                                  t(
-                                                                      key as "opening_balance.problem_account",
-                                                                  ),
+                    {/* The wide table scrolls inside the card: `contain` keeps
+                        its width out of the page layout. */}
+                    <div
+                        className="w-full overflow-x-auto [contain:inline-size]"
+                        data-testid="lines-scroll"
+                    >
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="min-w-56">
+                                        {t("opening_balance.account")}
+                                    </TableHead>
+                                    <TableHead className="min-w-48">
+                                        {t("opening_balance.contact")}
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        {t("opening_balance.debit")}
+                                    </TableHead>
+                                    <TableHead className="text-right">
+                                        {t("opening_balance.credit")}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t("opening_balance.document_number")}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t("opening_balance.document_date")}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t("opening_balance.due_date")}
+                                    </TableHead>
+                                    <TableHead>
+                                        {t("opening_balance.payment_reference")}
+                                    </TableHead>
+                                    {editable ? <TableHead /> : null}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {editable
+                                    ? lines.map((line, index) => {
+                                          const lineNo = index + 1;
+                                          const issues = isBlank(line)
+                                              ? []
+                                              : lineProblems(line);
+                                          return (
+                                              <TableRow
+                                                  key={line.key}
+                                                  data-invalid={
+                                                      issues.length > 0
+                                                  }
+                                              >
+                                                  <TableCell>
+                                                      <OptionCombobox
+                                                          id={`account-${line.key}`}
+                                                          aria-label={t(
+                                                              "opening_balance.account_of_line",
+                                                              { line: lineNo },
+                                                          )}
+                                                          options={
+                                                              balanceAccounts
+                                                          }
+                                                          value={
+                                                              line.account_id
+                                                          }
+                                                          onChange={(value) =>
+                                                              setAccount(
+                                                                  line.key,
+                                                                  value,
                                                               )
-                                                              .join(" ")}
-                                                      </p>
-                                                  ) : null}
-                                              </TableCell>
-                                              <TableCell>
-                                                  <OptionCombobox
-                                                      id={`contact-${line.key}`}
-                                                      aria-label={t(
-                                                          "opening_balance.contact_of_line",
-                                                          { line: lineNo },
-                                                      )}
-                                                      options={contacts}
-                                                      value={line.contact_id}
-                                                      onChange={(value) =>
-                                                          update(line.key, {
-                                                              contact_id: value,
-                                                          })
-                                                      }
-                                                      placeholder={t(
-                                                          "opening_balance.no_contact",
-                                                      )}
-                                                  />
-                                              </TableCell>
-                                              <TableCell>
-                                                  <Input
-                                                      aria-label={t(
-                                                          "opening_balance.debit_of_line",
-                                                          { line: lineNo },
-                                                      )}
-                                                      inputMode="decimal"
-                                                      className="text-right w-28"
-                                                      value={line.debit}
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              debit: e.target
-                                                                  .value,
-                                                          })
-                                                      }
-                                                  />
-                                              </TableCell>
-                                              <TableCell>
-                                                  <Input
-                                                      aria-label={t(
-                                                          "opening_balance.credit_of_line",
-                                                          { line: lineNo },
-                                                      )}
-                                                      inputMode="decimal"
-                                                      className="text-right w-28"
-                                                      value={line.credit}
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              credit: e.target
-                                                                  .value,
-                                                          })
-                                                      }
-                                                  />
-                                              </TableCell>
-                                              <TableCell>
-                                                  <Input
-                                                      aria-label={t(
-                                                          "opening_balance.document_number",
-                                                      )}
-                                                      className="w-32"
-                                                      value={
-                                                          line.document_number
-                                                      }
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              document_number:
-                                                                  e.target
+                                                          }
+                                                          placeholder={
+                                                              line.account_code ||
+                                                              t(
+                                                                  "invoicing_settings.choose_account",
+                                                              )
+                                                          }
+                                                      />
+                                                      {(
+                                                          lineErrors[
+                                                              line.key
+                                                          ] ?? []
+                                                      ).length > 0 ? (
+                                                          <p className="text-xs text-destructive mt-1">
+                                                              {lineErrors[
+                                                                  line.key
+                                                              ]?.join(" ")}
+                                                          </p>
+                                                      ) : null}
+                                                      {issues.length > 0 &&
+                                                      dirty ? (
+                                                          <p className="text-xs text-destructive mt-1">
+                                                              {issues
+                                                                  .map((key) =>
+                                                                      t(
+                                                                          key as "opening_balance.problem_account",
+                                                                      ),
+                                                                  )
+                                                                  .join(" ")}
+                                                          </p>
+                                                      ) : null}
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <OptionCombobox
+                                                          id={`contact-${line.key}`}
+                                                          aria-label={t(
+                                                              "opening_balance.contact_of_line",
+                                                              { line: lineNo },
+                                                          )}
+                                                          options={contacts}
+                                                          value={
+                                                              line.contact_id
+                                                          }
+                                                          onChange={(value) =>
+                                                              update(line.key, {
+                                                                  contact_id:
+                                                                      value,
+                                                              })
+                                                          }
+                                                          placeholder={t(
+                                                              "opening_balance.no_contact",
+                                                          )}
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          aria-label={t(
+                                                              "opening_balance.debit_of_line",
+                                                              { line: lineNo },
+                                                          )}
+                                                          inputMode="decimal"
+                                                          className="text-right w-28"
+                                                          value={line.debit}
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  debit: e
+                                                                      .target
                                                                       .value,
-                                                          })
-                                                      }
-                                                  />
-                                              </TableCell>
-                                              <TableCell>
-                                                  <Input
-                                                      type="date"
-                                                      aria-label={t(
-                                                          "opening_balance.document_date",
-                                                      )}
-                                                      value={line.document_date}
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              document_date:
-                                                                  e.target
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          aria-label={t(
+                                                              "opening_balance.credit_of_line",
+                                                              { line: lineNo },
+                                                          )}
+                                                          inputMode="decimal"
+                                                          className="text-right w-28"
+                                                          value={line.credit}
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  credit: e
+                                                                      .target
                                                                       .value,
-                                                          })
-                                                      }
-                                                  />
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          aria-label={t(
+                                                              "opening_balance.document_number",
+                                                          )}
+                                                          className="w-32"
+                                                          value={
+                                                              line.document_number
+                                                          }
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  document_number:
+                                                                      e.target
+                                                                          .value,
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          type="date"
+                                                          aria-label={t(
+                                                              "opening_balance.document_date",
+                                                          )}
+                                                          value={
+                                                              line.document_date
+                                                          }
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  document_date:
+                                                                      e.target
+                                                                          .value,
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          type="date"
+                                                          aria-label={t(
+                                                              "opening_balance.due_date",
+                                                          )}
+                                                          value={line.due_date}
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  due_date:
+                                                                      e.target
+                                                                          .value,
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Input
+                                                          aria-label={t(
+                                                              "opening_balance.payment_reference",
+                                                          )}
+                                                          className="w-44"
+                                                          value={
+                                                              line.payment_reference
+                                                          }
+                                                          onChange={(e) =>
+                                                              update(line.key, {
+                                                                  payment_reference:
+                                                                      e.target
+                                                                          .value,
+                                                              })
+                                                          }
+                                                      />
+                                                  </TableCell>
+                                                  <TableCell>
+                                                      <Button
+                                                          variant="ghost"
+                                                          className="h-8 w-8 p-0"
+                                                          aria-label={t(
+                                                              "opening_balance.remove_line",
+                                                              { line: lineNo },
+                                                          )}
+                                                          onClick={() => {
+                                                              setLines(
+                                                                  (previous) =>
+                                                                      previous.filter(
+                                                                          (
+                                                                              item,
+                                                                          ) =>
+                                                                              item.key !==
+                                                                              line.key,
+                                                                      ),
+                                                              );
+                                                              setDirty(true);
+                                                          }}
+                                                      >
+                                                          <X />
+                                                      </Button>
+                                                  </TableCell>
+                                              </TableRow>
+                                          );
+                                      })
+                                    : (data.lines ?? []).map((line, index) => (
+                                          <TableRow key={line.id ?? index}>
+                                              <TableCell>
+                                                  <span className="font-mono">
+                                                      {line.account_code}
+                                                  </span>{" "}
+                                                  {line.account_name ?? ""}
                                               </TableCell>
                                               <TableCell>
-                                                  <Input
-                                                      type="date"
-                                                      aria-label={t(
-                                                          "opening_balance.due_date",
-                                                      )}
-                                                      value={line.due_date}
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              due_date:
-                                                                  e.target
-                                                                      .value,
-                                                          })
-                                                      }
-                                                  />
+                                                  {line.contact_name ?? ""}
+                                              </TableCell>
+                                              <TableCell className="text-right tabular-nums">
+                                                  {amountText(line.debit)}
+                                              </TableCell>
+                                              <TableCell className="text-right tabular-nums">
+                                                  {amountText(line.credit)}
                                               </TableCell>
                                               <TableCell>
-                                                  <Input
-                                                      aria-label={t(
-                                                          "opening_balance.payment_reference",
-                                                      )}
-                                                      className="w-44"
-                                                      value={
-                                                          line.payment_reference
-                                                      }
-                                                      onChange={(e) =>
-                                                          update(line.key, {
-                                                              payment_reference:
-                                                                  e.target
-                                                                      .value,
-                                                          })
-                                                      }
-                                                  />
+                                                  {line.document_number ?? ""}
                                               </TableCell>
                                               <TableCell>
-                                                  <Button
-                                                      variant="ghost"
-                                                      className="h-8 w-8 p-0"
-                                                      aria-label={t(
-                                                          "opening_balance.remove_line",
-                                                          { line: lineNo },
-                                                      )}
-                                                      onClick={() => {
-                                                          setLines((previous) =>
-                                                              previous.filter(
-                                                                  (item) =>
-                                                                      item.key !==
-                                                                      line.key,
-                                                              ),
-                                                          );
-                                                          setDirty(true);
-                                                      }}
-                                                  >
-                                                      <X />
-                                                  </Button>
+                                                  {formatDate(
+                                                      line.document_date,
+                                                  )}
+                                              </TableCell>
+                                              <TableCell>
+                                                  {formatDate(line.due_date)}
+                                              </TableCell>
+                                              <TableCell>
+                                                  {line.payment_reference ?? ""}
                                               </TableCell>
                                           </TableRow>
-                                      );
-                                  })
-                                : (data.lines ?? []).map((line, index) => (
-                                      <TableRow key={line.id ?? index}>
-                                          <TableCell>
-                                              <span className="font-mono">
-                                                  {line.account_code}
-                                              </span>{" "}
-                                              {line.account_name ?? ""}
-                                          </TableCell>
-                                          <TableCell>
-                                              {line.contact_name ?? ""}
-                                          </TableCell>
-                                          <TableCell className="text-right tabular-nums">
-                                              {amountText(line.debit)}
-                                          </TableCell>
-                                          <TableCell className="text-right tabular-nums">
-                                              {amountText(line.credit)}
-                                          </TableCell>
-                                          <TableCell>
-                                              {line.document_number ?? ""}
-                                          </TableCell>
-                                          <TableCell>
-                                              {formatDate(line.document_date)}
-                                          </TableCell>
-                                          <TableCell>
-                                              {formatDate(line.due_date)}
-                                          </TableCell>
-                                          <TableCell>
-                                              {line.payment_reference ?? ""}
-                                          </TableCell>
-                                      </TableRow>
-                                  ))}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TableCell colSpan={2}>
-                                    {t("opening_balance.total")}
-                                </TableCell>
-                                <TableCell
-                                    className="text-right tabular-nums"
-                                    data-testid="total-debit"
-                                >
-                                    {formatAmount(
-                                        editable ? sum.debit : data.total_debit,
-                                    )}
-                                </TableCell>
-                                <TableCell
-                                    className="text-right tabular-nums"
-                                    data-testid="total-credit"
-                                >
-                                    {formatAmount(
-                                        editable
-                                            ? sum.credit
-                                            : data.total_credit,
-                                    )}
-                                </TableCell>
-                                <TableCell colSpan={editable ? 5 : 4} />
-                            </TableRow>
-                        </TableFooter>
-                    </Table>
+                                      ))}
+                            </TableBody>
+                            <TableFooter>
+                                <TableRow>
+                                    <TableCell colSpan={2}>
+                                        {t("opening_balance.total")}
+                                    </TableCell>
+                                    <TableCell
+                                        className="text-right tabular-nums"
+                                        data-testid="total-debit"
+                                    >
+                                        {formatAmount(
+                                            editable
+                                                ? sum.debit
+                                                : data.total_debit,
+                                        )}
+                                    </TableCell>
+                                    <TableCell
+                                        className="text-right tabular-nums"
+                                        data-testid="total-credit"
+                                    >
+                                        {formatAmount(
+                                            editable
+                                                ? sum.credit
+                                                : data.total_credit,
+                                        )}
+                                    </TableCell>
+                                    <TableCell colSpan={editable ? 5 : 4} />
+                                </TableRow>
+                            </TableFooter>
+                        </Table>
+                    </div>
 
                     {editable && sum.difference !== 0 ? (
                         <p

@@ -25,6 +25,11 @@ export const get = createApiThunk(
     (args: { fiscal_year_id: string }, token, signal) =>
         api.get(args.fiscal_year_id, token, signal),
 );
+export const openItems = createApiThunk(
+    "opening_balances/open_items",
+    (args: { contact_id: string }, token, signal) =>
+        api.openItems(args.contact_id, token, signal),
+);
 export const save = createApiThunk(
     "opening_balances/save",
     (

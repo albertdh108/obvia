@@ -39,6 +39,7 @@ export const close = createApiThunk(
         args: {
             fiscal_year_id: string;
             updated_at: string;
+            result_to_allocate: string;
             allocation: api.AllocationInput;
         },
         token,
@@ -47,6 +48,7 @@ export const close = createApiThunk(
         api.close(
             args.fiscal_year_id,
             args.updated_at,
+            args.result_to_allocate,
             args.allocation,
             token,
             signal,

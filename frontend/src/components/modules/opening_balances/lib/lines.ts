@@ -105,6 +105,16 @@ export function isBlank(line: LineForm): boolean {
     );
 }
 
+/** Accounts of the balance sheet (classes 0 to 5): an opening balance has no others. */
+export function isBalanceSheetCode(code: string): boolean {
+    return /^[0-5]/.test(code);
+}
+
+/** Receivables and payables (40, 41, 44, 45): the accounts of open items. */
+export function isReceivableOrPayable(code: string): boolean {
+    return /^(40|41|44|45)/.test(code);
+}
+
 /** What is wrong with a line before it is sent, as translation keys. */
 export function lineProblems(line: LineForm): string[] {
     const problems: string[] = [];
@@ -116,6 +126,15 @@ export function lineProblems(line: LineForm): string[] {
         problems.push("opening_balance.problem_amount");
     else if ((debit === 0) === (credit === 0))
         problems.push("opening_balance.problem_debit_or_credit");
+    const code = line.account_code.trim();
+    if (code !== "" && !isBalanceSheetCode(code))
+        problems.push("opening_balance.problem_balance_sheet");
+    if (
+        code !== "" &&
+        line.document_number.trim() !== "" &&
+        !isReceivableOrPayable(code)
+    )
+        problems.push("opening_balance.problem_document_account");
     return problems;
 }
 

@@ -25,6 +25,7 @@ import {
     isOpeningBalanceResponse,
     isOpeningError,
     isOpeningImportResponse,
+    isOpenItemsResponse,
     type OpeningImport,
 } from "./schemas";
 
@@ -54,6 +55,18 @@ export function get(
         signal,
         guard: isOpeningBalanceResponse,
     });
+}
+
+/** The open items of the opening balance of a contact (only open ones). */
+export function openItems(
+    contactId: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(
+        `${BASE}/open_items?customer_id=${q(contactId)}&open_only=true`,
+        { method: "GET", token, signal, guard: isOpenItemsResponse },
+    );
 }
 
 /** Saves the draft opening balance; it is not posted yet. */

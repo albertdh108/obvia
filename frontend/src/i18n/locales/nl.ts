@@ -1203,6 +1203,7 @@ export const nl: Translation = {
         title: "Boekjaar {{name}} afsluiten",
         next_year: "Volgend boekjaar",
         checks: "Controles",
+        checks_ok: "Alle controles in orde",
         result: "Resultaat",
         result_of_year: "Resultaat van het boekjaar",
         carried_forward: "Overgedragen uit het vorige boekjaar",
@@ -1225,6 +1226,7 @@ export const nl: Translation = {
             other_beneficiaries: "Andere rechthebbenden",
         },
         profit_to_carry_forward: "Over te dragen winst",
+        nothing_to_carry_forward: "Niets over te dragen",
         loss_to_carry_forward: "Over te dragen verlies",
         invalid_amounts: "Vul geldige bedragen in (0 of meer).",
         allocation_entry_preview: "Boeking resultaatverwerking op {{date}}",
@@ -1246,6 +1248,12 @@ export const nl: Translation = {
         opening_entry: "Openingsboeking",
     },
     opening_balance: {
+        open_items_title: "Openstaande posten uit de beginbalans",
+        open_amount: "Openstaand",
+        receivable: "te ontvangen",
+        payable: "te betalen",
+        total_receivable: "Totaal te ontvangen",
+        total_payable: "Totaal te betalen",
         title: "Beginbalans",
         status_none: "Nog niet ingevuld",
         status_draft: "Concept",
@@ -1291,5 +1299,8 @@ export const nl: Translation = {
         problem_account: "Kies een rekening.",
         problem_amount: "Ongeldig bedrag.",
         problem_debit_or_credit: "Vul debet of credit in, niet allebei.",
+        problem_balance_sheet: "Alleen balansrekeningen (klassen 0 tot 5).",
+        problem_document_account:
+            "Een documentnummer kan alleen op 40, 41, 44 of 45.",
     },
 };

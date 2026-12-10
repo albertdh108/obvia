@@ -192,12 +192,6 @@ describe("accounting API", () => {
             "POST",
         ],
         [
-            "fiscal year close",
-            () => fiscalYears.close("fy-1", "token"),
-            "/api/fiscal_years/close",
-            "POST",
-        ],
-        [
             "fiscal year options",
             () => fiscalYears.select_list("token"),
             "/api/fiscal_years/select_list",
@@ -295,17 +289,13 @@ describe("accounting API", () => {
             id: "en-1",
             entry_date: "2027-02-01",
         });
-        await fiscalYears.close("fy-1", null);
-        expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
-            id: "fy-1",
-        });
         await entries.post("en-1", "2027-01-15T10:00:00Z", null);
-        expect(JSON.parse(fetchMock.mock.calls[3][1]?.body as string)).toEqual({
+        expect(JSON.parse(fetchMock.mock.calls[2][1]?.body as string)).toEqual({
             id: "en-1",
             updated_at: "2027-01-15T10:00:00Z",
         });
         await accounts.load_template("be_mar", null);
-        expect(JSON.parse(fetchMock.mock.calls[4][1]?.body as string)).toEqual({
+        expect(JSON.parse(fetchMock.mock.calls[3][1]?.body as string)).toEqual({
             template: "be_mar",
         });
     });

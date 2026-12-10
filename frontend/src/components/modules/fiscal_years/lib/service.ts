@@ -77,16 +77,6 @@ export function deleteItem(
     });
 }
 
-export function close(id: string, token: string | null, signal?: AbortSignal) {
-    return apiRequest(`${BASE}/close`, {
-        method: "POST",
-        token,
-        signal,
-        guard: isAnySuccessResponse,
-        body: { id },
-    });
-}
-
 export function select_list(token: string | null, signal?: AbortSignal) {
     return apiRequest(`${BASE}/select_list`, {
         method: "GET",

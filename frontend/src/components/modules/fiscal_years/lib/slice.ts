@@ -41,10 +41,6 @@ export const deleteItem = createApiThunk(
     (args: { uuid: string }, token, signal) =>
         api.deleteItem(args.uuid, token, signal),
 );
-export const close = createApiThunk(
-    "fiscal_years/close",
-    (args: { id: string }, token, signal) => api.close(args.id, token, signal),
-);
 export const select_list = createApiThunk(
     "fiscal_years/select_list",
     (_args: object, token, signal) => api.select_list(token, signal),

@@ -19,7 +19,7 @@
 
 import React, { useCallback, useEffect } from "react";
 import { Link, useParams } from "react-router";
-import { AlertTriangle, CircleX, Lock } from "lucide-react";
+import { AlertTriangle, CircleCheck, CircleX, Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FieldErrorV2, Input } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -141,8 +141,9 @@ export default function Close() {
     const remainderCents = simulation
         ? apiToCents(simulation.carry_forward)
         : carryForward(data.result_to_allocate, form);
-    const simulationErrors = shown?.errors ?? [];
-    const fieldErrors = shown?.field_errors ?? {};
+    // Errors only of the simulation of the amounts on the screen.
+    const simulationErrors = simulation?.errors ?? [];
+    const fieldErrors = simulation?.field_errors ?? {};
     const fieldError = (field: AllocationField) => fieldErrors[field] ?? null;
     const canClose =
         open &&
@@ -160,14 +161,24 @@ export default function Close() {
     const handleClose = async () => {
         setConfirm(false);
         setBusy(true);
-        const result = await dispatch(
-            close({
-                fiscal_year_id: year.id,
-                updated_at: year.updated_at ?? "",
-                allocation: allocationToApi(form),
-            }),
-        ).unwrap();
-        setBusy(false);
+        let result;
+        try {
+            result = await dispatch(
+                close({
+                    fiscal_year_id: year.id,
+                    updated_at: year.updated_at ?? "",
+                    result_to_allocate: data.result_to_allocate,
+                    allocation: allocationToApi(form),
+                }),
+            ).unwrap();
+        } finally {
+            setBusy(false);
+        }
+        if (result.kind === "http_error" && result.status === 409) {
+            // The year or its result changed since the preview: show the
+            // current figures (the message says so).
+            load().catch(() => undefined);
+        }
         handleApiResult(result, {
             onSuccess: ({ data: done }) => {
                 setClosed(done);
@@ -295,6 +306,16 @@ export default function Close() {
                         </Alert>
                     ) : null}
 
+                    {open && !closed && data.checks.length === 0 ? (
+                        <p
+                            className="flex items-center gap-2 text-green-700"
+                            data-testid="checks-ok"
+                        >
+                            <CircleCheck className="size-4" />
+                            {t("year_end.checks_ok")}
+                        </p>
+                    ) : null}
+
                     {open && data.checks.length > 0 ? (
                         <section>
                             <h3 className="font-semibold mb-2">
@@ -379,12 +400,11 @@ export default function Close() {
                                 data-testid="carry-forward"
                             >
                                 <span>
-                                    {remainderCents >= 0
-                                        ? t("year_end.profit_to_carry_forward")
-                                        : t(
-                                              "year_end.loss_to_carry_forward",
-                                          )}{" "}
-                                    ({remainderCents >= 0 ? "693" : "793"})
+                                    {remainderCents === 0
+                                        ? t("year_end.nothing_to_carry_forward")
+                                        : remainderCents > 0
+                                          ? `${t("year_end.profit_to_carry_forward")} (693)`
+                                          : `${t("year_end.loss_to_carry_forward")} (793)`}
                                 </span>
                                 <span className="tabular-nums">
                                     {formatAmount(Math.abs(remainderCents))}

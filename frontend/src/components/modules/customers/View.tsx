@@ -46,6 +46,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
 import { formatVatNumber } from "@/lib/vat_number";
 import { CustomerPeppolRows } from "@/components/modules/peppol/CustomerPeppolRows";
+import OpenItems from "@/components/modules/opening_balances/OpenItems";
 
 export default function View() {
     const { t } = useTranslation();
@@ -219,6 +220,7 @@ export default function View() {
                             </div>
                         </CardContent>
                     </Card>
+                    <OpenItems contactId={data.id} />
                     <ActivityFeed
                         resourceId={data.id}
                         resourceType="customers"

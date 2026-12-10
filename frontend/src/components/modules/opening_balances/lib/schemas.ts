@@ -73,6 +73,27 @@ export const openingImportSchema = z.looseObject({
     errors: z.array(importErrorSchema).nullish(),
 });
 
+/** An open item of the posted opening balance (receivable or payable). */
+export const openItemSchema = z.looseObject({
+    id: z.string(),
+    account_code: nullableString,
+    contact_id: nullableString,
+    contact_name: nullableString,
+    document_number: z.string(),
+    document_date: nullableString,
+    due_date: nullableString,
+    payment_reference: nullableString,
+    /** Paid by money in (a receivable); otherwise by money out. */
+    incoming: z.boolean(),
+    amount,
+    open_amount: amount,
+    payment_status: z.enum(["open", "partial", "paid"]),
+});
+
+export const isOpenItemsResponse = schemaGuard(
+    successResponseSchema(z.array(openItemSchema)),
+);
+
 export const isOpeningBalanceResponse = schemaGuard(
     successResponseSchema(openingBalanceSchema),
 );
@@ -87,3 +108,4 @@ export type OpeningBalance = z.infer<typeof openingBalanceSchema>;
 export type OpeningImport = z.infer<typeof openingImportSchema>;
 export type OpeningErrors = z.infer<typeof openingErrorSchema>;
 export type ImportError = z.infer<typeof importErrorSchema>;
+export type OpenItem = z.infer<typeof openItemSchema>;

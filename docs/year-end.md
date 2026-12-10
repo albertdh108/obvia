@@ -258,7 +258,8 @@ server like everywhere else.
 Check codes (level): `already_closed` (error), `previous_open` (error: an
 earlier fiscal year is still open), `next_missing` (error),
 `draft_entries`, `draft_sales`, `draft_purchases`, `draft_bank_statements`
-(error, with `count`), `allocation_accounts_used` (error: 69/79 already
+(error, with `count`), `opening_balance_draft` (error: the year has an
+opening balance that is not posted), `allocation_accounts_used` (error: 69/79 already
 used in the year), `accounts_missing` (error: an allocation account or the
 OPE/closing journal is missing; `message` names it), `vat_returns_open`
 (warning, `count`), `suspense_lines` (warning: balance on the suspense
@@ -293,7 +294,7 @@ partners_contribution`. A distribution (dividend, directors, employees,
 other beneficiaries) while `carry_forward` would be negative is an error.
 
 `POST /close` with the same body plus `"updated_at"` of the fiscal year
-(from the preview). Answer:
+and `"result_to_allocate"` (both from the preview). Answer:
 
 ```json
 { "fiscal_year": { ...fiscal year as /fiscal_years/get }, "allocation_entry_id": "..." | null,
@@ -302,7 +303,10 @@ other beneficiaries) while `carry_forward` would be negative is an error.
 
 `opening_entry_id` is null only when there is nothing to carry forward.
 Refused (422 with the message) while a check has level error; 409 when
-`updated_at` changed.
+`updated_at` changed or the result to allocate is no longer the one sent
+(new postings since the preview); the screen then reloads the preview.
+Closing goes only through `/year_end/close` (`/fiscal_years/close` is
+gone).
 
 ### Opening balance: `/api/opening_balances`
 
@@ -405,7 +409,7 @@ keeps its value; `""` or `null` clears it.
 Journal type `opening` is new (code OPE in nl/en, OUV in fr); it is created
 for every company that has the standard journals.
 
-### As built (server, 9a and 9b)
+### As built (9a and 9b)
 
 What the server does beyond or apart from the contract above:
 
@@ -413,16 +417,20 @@ What the server does beyond or apart from the contract above:
 |---|---|
 | Closing refused | 422 with one general message ("see the checks"), not the checks themselves; the client reloads the preview. Allocation errors (missing account, distribution with a loss) come as one 422 message. |
 | `allocation_accounts_used` | Lines of the allocation entry itself do not count. |
+| Preview of a closed year | The year's own allocation entry is left out of the balances: `carried_forward` is the balance of the carried-forward account (14) before the allocation (start of the year plus any ordinary entries on it in the year), `result_to_allocate` stays what was allocated. |
+| Carried-forward account | Like the other accounts only when postable and active; otherwise `accounts_missing`. |
 | Year-end entries | Allocation, opening entry and opening balance carry `kind` on the entry and cannot be reversed (422); they are not held by the VAT lock. |
 | Opening balance `/get` | 404 for an unknown fiscal year. `reason` order: posted, not the first year, closed year. |
-| Opening balance lines | Also refused: document date, due date or payment reference without a document number; a due date before the document date; a document number over 50 characters. Errors per line under `fields.lines.<index>.<field>`. |
-| Posting the opening balance | An empty document date of an open item becomes the first day of the year, an empty due date the document date. The journal is the opening journal of the settings, else any active journal of type opening. |
+| Opening balance lines | Only accounts of the classes 0 to 5 (the screen offers only those). A document number (open item) only on 40, 41, 44 or 45. Also refused: document date, due date or payment reference without a document number; a due date before the document date; a document number over 50 characters. Errors per line under `fields.lines.<index>.<field>`. |
+| Posting the opening balance | The accounts are checked again (postable, active, classes 0 to 5). An empty document date of an open item becomes the first day of the year, an empty due date the document date. The journal is the opening journal of the settings, else any active journal of type opening. |
 | `/delete` | 404 when there is no draft. |
 | `/open_items` | `payment_status` is `open`, `partial` or `paid` (as for invoices); `open_only` is `true` or `1`. |
-| CSV import | The first line is a header when its first field does not start with a digit. A contact is found by VAT number (also without `BE`, any punctuation), else by name (case is ignored); two contacts with the name is an error on that line. A file that is empty or not UTF-8: 422 under `fields.file`. |
+| CSV import | UTF-8, else read as Windows-1252 (Excel). The first line is a header when its first field does not start with a digit. A contact is found by VAT number (`BE` and punctuation ignored on both sides), else by name (case is ignored); two contacts with that VAT number or name is an error on that line. An empty file: 422 under `fields.file`. |
 | Bank suggestions | An open item found by the IBAN of its contact has the new reason `contact_iban` (a proposal, never automatic). By structured reference it is `structured_reference` (automatic with the exact open amount) as for invoices. |
-| Trial balance | Accounts with only a provisional opening balance get a row. |
+| Trial balance | Accounts with only a provisional opening balance get a row. `opening_provisional` is false when the computed opening has no balances (no banner). |
 | General ledger | `total_debit`/`total_credit` are the lines of the year only; `closing_balance` includes `opening_balance`. |
+| Open items per contact | The customer/supplier page shows the open items of the opening balance (`/open_items?customer_id=&open_only=true`) with their total still open (receivable or payable). |
+| Locking | The closing and the posting of an opening balance lock the fiscal year first and then the journal; an ordinary posting locks its journal first and then reads the year. A posting in the same year at the very moment of a closing can therefore deadlock; PostgreSQL then aborts one of the two with an error and nothing is half done. Accepted: closing is rare; the user retries. |
 | Down migration | Restores the schema exactly; meant for a database without year-end data (it fails when open items were matched in the bank, and drops `kind` and the opening balances). |
 
 ## Open questions

@@ -64,6 +64,7 @@ export function simulate(
 export function close(
     fiscalYearId: string,
     updatedAt: string,
+    resultToAllocate: string,
     allocation: AllocationInput,
     token: string | null,
     signal?: AbortSignal,
@@ -76,6 +77,7 @@ export function close(
         body: {
             fiscal_year_id: fiscalYearId,
             updated_at: updatedAt,
+            result_to_allocate: resultToAllocate,
             allocation,
         },
     });

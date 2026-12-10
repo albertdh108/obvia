@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     toast: vi.fn(),
     preview: null as unknown,
     simulation: null as unknown,
+    closeResult: null as unknown,
 }));
 
 vi.mock("react-router", () => ({
@@ -120,6 +121,7 @@ function respond(action: { kind: string }) {
         case "simulate":
             return ok(mocks.simulation);
         case "close":
+            if (mocks.closeResult) return mocks.closeResult;
             return ok({
                 fiscal_year: { ...year, status: "closed" },
                 allocation_entry_id: "e-1",
@@ -144,6 +146,7 @@ describe("year-end closing", () => {
         mocks.toast.mockReset();
         mocks.preview = preview({});
         mocks.simulation = simulation({});
+        mocks.closeResult = null;
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
             unwrap: async () => respond(action),
             abort: vi.fn(),
@@ -192,6 +195,7 @@ describe("year-end closing", () => {
         expect(calls("close")[0].payload).toMatchObject({
             fiscal_year_id: "fy-1",
             updated_at: "v1",
+            result_to_allocate: "800.00",
         });
         const done = await screen.findByTestId("year-end-done");
         expect(
@@ -231,6 +235,64 @@ describe("year-end closing", () => {
         ).toHaveTextContent("Geen uitkering bij een verlies");
         expect(screen.getByText("Te hoog")).toBeInTheDocument();
         expect(closeButton()).toBeDisabled();
+    });
+
+    it("reloads the preview when the year changed meanwhile", async () => {
+        mocks.closeResult = {
+            kind: "http_error",
+            status: 409,
+            body: { error: { message: "Az eredmény időközben módosult" } },
+        };
+        render(<Close />);
+        await waitFor(() => expect(closeButton()).toBeEnabled());
+        expect(calls("preview")).toHaveLength(1);
+        fireEvent.click(closeButton());
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Üzleti év zárása" }),
+        );
+        await waitFor(() => expect(calls("preview")).toHaveLength(2));
+        expect(screen.queryByTestId("year-end-done")).toBeNull();
+        await waitFor(() => expect(closeButton()).toBeEnabled());
+    });
+
+    it("says when all checks pass and when nothing is carried forward", async () => {
+        mocks.preview = preview({
+            checks: [],
+            result_of_year: "0.00",
+            carried_forward: "0.00",
+            result_to_allocate: "0.00",
+        });
+        mocks.simulation = simulation({
+            carry_forward: "0.00",
+            allocation_lines: [],
+        });
+        render(<Close />);
+        expect(await screen.findByTestId("checks-ok")).toHaveTextContent(
+            "Minden ellenőrzés rendben",
+        );
+        expect(screen.queryByTestId("checks")).toBeNull();
+        expect(screen.getByTestId("carry-forward")).toHaveTextContent(
+            "Nincs átviendő összeg",
+        );
+        expect(screen.getByTestId("carry-forward")).not.toHaveTextContent(
+            "693",
+        );
+    });
+
+    it("shows only the errors of the current simulation", async () => {
+        mocks.simulation = simulation({
+            errors: ["Geen uitkering bij een verlies"],
+        });
+        render(<Close />);
+        expect(
+            await screen.findByTestId("simulation-errors"),
+        ).toBeInTheDocument();
+        mocks.simulation = simulation({});
+        fireEvent.change(screen.getByLabelText(/osztalék/i), {
+            target: { value: "1" },
+        });
+        // While the new amounts are simulated, the old errors are gone.
+        expect(screen.queryByTestId("simulation-errors")).toBeNull();
     });
 
     it("refuses invalid amounts without asking the server", async () => {

@@ -113,7 +113,7 @@ describe("year-end service", () => {
         });
     });
 
-    it("closes with the version of the fiscal year", async () => {
+    it("closes with the version and the result of the preview", async () => {
         const fetch = vi.fn(async () =>
             jsonResponse(200, {
                 data: {
@@ -127,6 +127,7 @@ describe("year-end service", () => {
         const result = await close(
             "fy-1",
             "v1",
+            "1862.50",
             allocationToApi(emptyAllocation()),
             "token",
         );
@@ -137,6 +138,7 @@ describe("year-end service", () => {
         expect(JSON.parse(String(init.body))).toMatchObject({
             fiscal_year_id: "fy-1",
             updated_at: "v1",
+            result_to_allocate: "1862.50",
         });
     });
 });

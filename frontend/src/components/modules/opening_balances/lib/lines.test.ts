@@ -60,6 +60,27 @@ describe("opening balance lines", () => {
         expect(lineProblems(line({ account_code: "400", debit: "5" }))).toEqual(
             [],
         );
+        expect(lineProblems(line({ account_code: "604", debit: "5" }))).toEqual(
+            ["opening_balance.problem_balance_sheet"],
+        );
+        expect(
+            lineProblems(
+                line({
+                    account_code: "550",
+                    debit: "5",
+                    document_number: "F1",
+                }),
+            ),
+        ).toEqual(["opening_balance.problem_document_account"]);
+        expect(
+            lineProblems(
+                line({
+                    account_code: "4400",
+                    credit: "5",
+                    document_number: "L1",
+                }),
+            ),
+        ).toEqual([]);
     });
 
     it("sends the filled lines as text and skips empty ones", () => {

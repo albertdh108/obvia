@@ -1204,6 +1204,7 @@ export const fr: Translation = {
         title: "Clôturer l'exercice {{name}}",
         next_year: "Exercice suivant",
         checks: "Contrôles",
+        checks_ok: "Tous les contrôles sont en ordre",
         result: "Résultat",
         result_of_year: "Résultat de l'exercice",
         carried_forward: "Report de l'exercice précédent",
@@ -1226,6 +1227,7 @@ export const fr: Translation = {
             other_beneficiaries: "Autres allocataires",
         },
         profit_to_carry_forward: "Bénéfice à reporter",
+        nothing_to_carry_forward: "Rien à reporter",
         loss_to_carry_forward: "Perte à reporter",
         invalid_amounts: "Saisissez des montants valides (0 ou plus).",
         allocation_entry_preview: "Écriture d'affectation au {{date}}",
@@ -1247,6 +1249,12 @@ export const fr: Translation = {
         opening_entry: "Écriture d'ouverture",
     },
     opening_balance: {
+        open_items_title: "Postes ouverts du bilan d’ouverture",
+        open_amount: "Ouvert",
+        receivable: "à recevoir",
+        payable: "à payer",
+        total_receivable: "Total à recevoir",
+        total_payable: "Total à payer",
         title: "Bilan d'ouverture",
         status_none: "Pas encore saisi",
         status_draft: "Brouillon",
@@ -1261,8 +1269,7 @@ export const fr: Translation = {
             "Colonnes du fichier CSV : compte ; numéro de TVA ou nom du client ou fournisseur ; débit ; crédit ; numéro de facture ; date de facture ; échéance ; communication structurée.",
         import_errors: "Ces lignes du fichier n'ont pas pu être lues :",
         line_number: "Ligne {{line}}",
-        imported_message:
-            "{{count}} lignes lues. Vérifiez-les et enregistrez.",
+        imported_message: "{{count}} lignes lues. Vérifiez-les et enregistrez.",
         account: "Compte",
         contact: "Client ou fournisseur",
         debit: "Débit",
@@ -1294,5 +1301,8 @@ export const fr: Translation = {
         problem_amount: "Montant non valide.",
         problem_debit_or_credit:
             "Saisissez un débit ou un crédit, pas les deux.",
+        problem_balance_sheet: "Comptes de bilan uniquement (classes 0 à 5).",
+        problem_document_account:
+            "Un numéro de document seulement sur 40, 41, 44 ou 45.",
     },
 };

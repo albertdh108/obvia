@@ -1199,6 +1199,7 @@ export const en: Translation = {
         title: "Close fiscal year {{name}}",
         next_year: "Next fiscal year",
         checks: "Checks",
+        checks_ok: "All checks passed",
         result: "Result",
         result_of_year: "Result of the year",
         carried_forward: "Carried forward from the previous year",
@@ -1221,6 +1222,7 @@ export const en: Translation = {
             other_beneficiaries: "Other beneficiaries",
         },
         profit_to_carry_forward: "Profit to carry forward",
+        nothing_to_carry_forward: "Nothing to carry forward",
         loss_to_carry_forward: "Loss to carry forward",
         invalid_amounts: "Enter valid amounts (0 or more).",
         allocation_entry_preview: "Allocation entry on {{date}}",
@@ -1242,6 +1244,12 @@ export const en: Translation = {
         opening_entry: "Opening entry",
     },
     opening_balance: {
+        open_items_title: "Open items from the opening balance",
+        open_amount: "Open",
+        receivable: "to receive",
+        payable: "to pay",
+        total_receivable: "Total to receive",
+        total_payable: "Total to pay",
         title: "Opening balance",
         status_none: "Not entered yet",
         status_draft: "Draft",
@@ -1286,5 +1294,8 @@ export const en: Translation = {
         problem_account: "Choose an account.",
         problem_amount: "Invalid amount.",
         problem_debit_or_credit: "Enter debit or credit, not both.",
+        problem_balance_sheet: "Balance sheet accounts only (classes 0 to 5).",
+        problem_document_account:
+            "A document number only goes on 40, 41, 44 or 45.",
     },
 };

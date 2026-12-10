@@ -1203,6 +1203,7 @@ export const hu = {
         title: "{{name}} üzleti év zárása",
         next_year: "Következő üzleti év",
         checks: "Ellenőrzések",
+        checks_ok: "Minden ellenőrzés rendben",
         result: "Eredmény",
         result_of_year: "A tárgyév eredménye",
         carried_forward: "Az előző évről áthozott eredmény",
@@ -1225,6 +1226,7 @@ export const hu = {
             other_beneficiaries: "Egyéb jogosultak",
         },
         profit_to_carry_forward: "Átviendő nyereség",
+        nothing_to_carry_forward: "Nincs átviendő összeg",
         loss_to_carry_forward: "Átviendő veszteség",
         invalid_amounts: "Adjon meg érvényes összegeket (0 vagy több).",
         allocation_entry_preview: "Eredményfelosztás könyvelése: {{date}}",
@@ -1246,6 +1248,12 @@ export const hu = {
         opening_entry: "Nyitókönyvelés",
     },
     opening_balance: {
+        open_items_title: "Nyitott tételek a nyitómérlegből",
+        open_amount: "Nyitott",
+        receivable: "követelés",
+        payable: "tartozás",
+        total_receivable: "Összes követelés",
+        total_payable: "Összes tartozás",
         title: "Nyitómérleg",
         status_none: "Még nincs megadva",
         status_draft: "Piszkozat",
@@ -1291,6 +1299,9 @@ export const hu = {
         problem_amount: "Érvénytelen összeg.",
         problem_debit_or_credit:
             "Tartozik vagy követel összeget adjon meg, ne mindkettőt.",
+        problem_balance_sheet: "Csak mérlegszámlák (0–5. osztály).",
+        problem_document_account:
+            "Bizonylatszám csak 40, 41, 44 vagy 45 számlán adható meg.",
     },
 };
 
