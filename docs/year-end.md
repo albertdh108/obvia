@@ -423,7 +423,7 @@ What the server does beyond or apart from the contract above:
 | Bank suggestions | An open item found by the IBAN of its contact has the new reason `contact_iban` (a proposal, never automatic). By structured reference it is `structured_reference` (automatic with the exact open amount) as for invoices. |
 | Trial balance | Accounts with only a provisional opening balance get a row. |
 | General ledger | `total_debit`/`total_credit` are the lines of the year only; `closing_balance` includes `opening_balance`. |
-| Down migration | Restores the schema exactly; it refuses on a database with year-end data (allocations of open items, entries with `kind`). |
+| Down migration | Restores the schema exactly; meant for a database without year-end data (it fails when open items were matched in the bank, and drops `kind` and the opening balances). |
 
 ## Open questions
 
