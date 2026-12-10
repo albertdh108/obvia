@@ -10,9 +10,12 @@ accounting core (`docs/accounting.md`).
 
 1. **Monthly or quarterly**, a setting per company.
 2. **Settlement entry** at closing a period: 451 (VAT payable) and 411 (VAT
-   recoverable) against a current account for VAT; the two accounts (VAT to
-   pay, VAT to recover, typically sub-accounts 4512 and 4112) are settings,
-   to be agreed with the accountant. Closing is refused while they are empty.
+   recoverable) against a current account for VAT. The two accounts are
+   settings; their default is 4512 "Te betalen btw: rekening-courant btw" and
+   4112 "Terug te vorderen btw: rekening-courant btw", as in Belgian practice
+   (Odoo Community l10n_be as functional reference). Both are in the MAR
+   template and are added to existing companies whose chart has 411 and 451.
+   They can be changed; closing is refused while they are empty.
 3. **Period lock** after closing: nothing can be posted, made final or
    imported with a date in a closed period. Mistakes are corrected in a later
    return (grids 61/62), as the law provides.
@@ -175,3 +178,113 @@ All input fields text.
 - XML validated against the official XSDs.
 - Back-fill migration on the existing test data gives the same grids as new
   postings.
+
+## As built (10 Dec 2026)
+
+### Official sources
+
+| Source | Used for |
+|---|---|
+| FPS Finance, "Toelichting bij het invullen van de periodieke btw-aangiften" (form 625, https://financien.belgium.be/sites/default/files/downloads/165-625-richtlijnen-2019.pdf, linked from https://financien.belgium.be/nl/ondernemingen/btw/aangifte/periodieke-aangifte) | every grid rule below (Kader II-VII) |
+| FPS Finance, "Richtlijnen jaarlijkse listing klanten" 2025 (form 725, .../165-725-richtlijnen-2026.pdf) | client listing |
+| FPS Finance, "Richtlijnen intracommunautaire opgave" (form 723, .../165-723-richtlijnen-intracommunautaire-opgave-2024.pdf) | intra-Community listing |
+| Intervat technical documentation (https://financien.belgium.be/nl/E-services/Intervat/technische-documentatie): NewTVA-in_v0_9 (version 2023-12-31, current), NewLK-in_v0_9, NewICO-in_v0_9, IntervatInputCommon_v0_9 (2024-07-03), IntervatIsoTypes_v0_9 (2024-08-06), commontypes_v1, isotypes_v1 | the three XML files |
+| Odoo Community 18 `l10n_be/data/template/account.tax-be.csv` (LGPL), functional reference only, no code taken | cross-check of credit-note grids |
+
+The XSDs carry no licence that allows redistribution, so they are not in
+git; `backend/testing/xsd/README.md` says how to fetch them and run the
+validation (`OBVIA_INTERVAT_XSD_DIR`, JDK validator `XsdValidate.java` or
+xmllint). With them present the three files validate; a return closed on a
+scratch database validated too.
+
+### Rules per grid (pack `backend/src/tenant/vat_return/packs/be.json`)
+
+| Rule | Grids | Source (form 625 unless stated) |
+|---|---|---|
+| Sales S 6 / 12 / 21 % | 01 / 02 / 03, VAT 54; credit note 49, VAT 64 | Kader II B; IV A (54); G (49); V C (64) |
+| Sales Z (0 %) | 00; credit note 49 | Kader II A |
+| Sales E (exempt) | **00**; credit note 49 | Kader II A: art. 44 exemptions without deduction go to 00, not 47 |
+| Sales K goods / triangular | 46 (code L / T); credit note 48 | Kader II E, G; form 723 |
+| Sales AE to an EU customer | 44 (code S), goods 46 L; credit note 48 | Kader II C, G |
+| Sales AE to a Belgian customer (co-contractor) | 45; credit note 49 | Kader II D |
+| Sales AE outside the EU, G export | 47; credit note 49 | Kader II F |
+| Sales O | none | outside the scope |
+| Purchases, cost per expense account | 81 (60), 83 (class 2), 82 (rest), **including the non-deductible VAT** | Kader III A: "aftrekbare btw niet inbegrepen" |
+| Deductible VAT | 59; on a credit note 63 | Kader V A; IV D |
+| Purchase credit note | **lowers 81/82/83** and adds the amount to 85 | Kader III A header ("rekening houdend met de ontvangen creditnota's") and B |
+| Reverse charge, EU supplier, goods / services | 86 / 88 (plus 81-83), VAT due 55 | Kader III C, E; IV A |
+| Reverse charge, other supplier | 87, VAT due 56 | Kader III D; IV A |
+| Reverse-charge credit note | lowers 86/87/88 and 81-83, base to 84 (EU) or 85; VAT: due part 64, deducted part 63 | Kader III B; IV D; V C (see open questions) |
+| XX, YY, 71/72 | XX = 54+55+56+57+61+63, YY = 59+62+64; 71 = XX-YY or 72 = YY-XX; 71 = 0.00 when nothing | Kader IV-VI |
+| Goods or services (purchases) | tax supply kind; else K = goods; else account 60 or class 2 = goods | design |
+
+### Deviations from the design above
+
+- **E goes to grid 00**, not 47 (form 625 Kader II A / F).
+- **Grid amounts are signed** and stored on the document's contact line
+  (receivable/payable, which carries the customer), with the listing code
+  in the grid (46L, 46T, 48L, 48T, 48S). Purchase credit notes lower 81-83
+  and 86-88 as the form asks; the return sums by the first two digits.
+- **Non-deductible VAT** is reported in the base grid (81/82/83), as the
+  form says, not left out.
+- **Grid 91** is not in the current XSD (NewTVA-in_v0_9 of 2023-12-31): it
+  is kept on the return (December / Q4 only) but not written to the XML.
+- **Client listing threshold**: more than 250 euro (form 725: "meer dan
+  250,00 euro"), not "at least".
+- **Triangular** (`supply_kind = triangular`) only for category K.
+- **Imports that only create drafts**: a bank statement with a movement in
+  a closed period is refused; a Peppol document dated in a closed period is
+  not imported (reason shown in the inbox). Postings are refused by the
+  database (SQLSTATE OBV01, translated message).
+- The back-fill runs at server start (after the tenant migrations), not as
+  SQL, for entries in open periods; it is a no-op when done or when the
+  company is not Belgian.
+- Settlement entry: the balances up to the period end of the VAT accounts
+  (settings VAT and deductible VAT accounts and the accounts of the tax
+  rates) move to 4512 or 4112, in the active miscellaneous journal (code DIV
+  first), dated at the period end. Grids 61/62 are not booked by it.
+- Only the last return can be deleted (draft only); a new return is always
+  the period after the last one; earlier drafts must be closed first.
+
+### API as built
+
+| Call | Input | Output (`data`) |
+|---|---|---|
+| GET `/api/vat_returns/list` | | list of returns (fields as `get`) |
+| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
+| POST `/api/vat_returns/create` | `{period_start: ""}` (empty: next period) | the return (201) |
+| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62, grid_91}` text | the return; 409 when `updated_at` differs |
+| POST `/api/vat_returns/close` | `{id, updated_at}` | the closed return |
+| GET `/api/vat_returns/lines?id=&grid=` | grid "03", "46", ... | `entry_id, entry_display_number, entry_date, document_kind (invoice, credit_note, purchase_invoice, purchase_credit_note), document_id, document_display_number, contact_name, amount` |
+| GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed) |
+| DELETE `/api/vat_returns/delete?uuid=` | | message |
+| GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat` |
+| GET `/api/vat_listings/clients_xml?year=` | | XML file |
+| GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount` |
+| GET `/api/vat_listings/intra_xml?period_start=&period_end=` | whole month or quarter | XML file |
+| `/api/invoicing_settings` | `vat_period` (month, quarter; empty keeps), `vat_settlement_payable_account_id`, `vat_settlement_recoverable_account_id` (null or "" empty) | also `vat_settlement_*_account` names and read-only `vat_locked_until` |
+| `/api/taxes` | `supply_kind` (goods, services, triangular; K and AE only) | `supply_kind` |
+
+### Tests
+
+- Pack rules per grid (sales and purchases, invoice and credit note,
+  BE/EU/non-EU, non-deductible share), totals 71/72, periods, XML shape.
+- XSD validation of the three files (when the XSDs are present).
+- `vat_return_on_a_database` (ignored; scratch database): grids at
+  posting, back-fill equal to new postings, return sums and drill-down,
+  listings, XML, closing with the settlement entry, lock on finalize and on
+  posting, next period, delete rules.
+
+### Open questions (for the accountant)
+
+1. Reverse-charge credit notes: VAT in 64 (due part) and 63 (deducted part)
+   keeps both totals right; some software leaves it out. Confirm.
+2. Late purchase invoices dated in a closed period cannot be booked
+   (Obvia has no separate booking date). Belgian practice books them in the
+   period of receipt: a booking date on purchase invoices may be needed.
+3. Bank statements in a closed period are refused although they carry no
+   VAT; the owner decided "nothing"; confirm for bank journals.
+4. Northern Ireland (XI) counts as EU for goods only; services to XI are
+   still mapped as EU (44).
+5. Grid 00 also takes Z (0 %) sales; the client listing counts 00, 01-03,
+   45 and 47 minus 49.
