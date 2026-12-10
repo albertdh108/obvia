@@ -1,0 +1,95 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use bigdecimal::BigDecimal;
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::Serialize;
+use sqlx::FromRow;
+use std::collections::BTreeMap;
+use uuid::Uuid;
+
+/// A return as stored.
+#[derive(Clone, Debug, FromRow)]
+pub struct VatReturnRow {
+    pub id: Uuid,
+    pub period_start: NaiveDate,
+    pub period_end: NaiveDate,
+    pub status: String,
+    pub grids: serde_json::Value,
+    pub manual_grids: serde_json::Value,
+    pub settlement_entry_id: Option<Uuid>,
+    pub settlement_entry_display_number: Option<String>,
+    pub closed_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// A return as the API shows it: the live sums while draft, the frozen
+/// ones once closed. Amounts as text with two decimals; grids by their
+/// number on the form ("00", "01", ..., "71" or "72").
+#[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct VatReturnView {
+    pub id: Uuid,
+    pub period_start: NaiveDate,
+    pub period_end: NaiveDate,
+    /// draft | closed
+    pub status: String,
+    pub grids: BTreeMap<String, String>,
+    /// Grids typed in: 61, 62, 91.
+    pub manual_grids: BTreeMap<String, String>,
+    /// Grid 71: to pay to the State ("0.00" when there is a refund).
+    pub total_due: String,
+    /// Grid 72: owed by the State ("0.00" when there is something to pay).
+    pub total_refund: String,
+    /// Total VAT due, grid XX (54+55+56+57+61+63).
+    pub total_xx: String,
+    /// Total deductible VAT, grid YY (59+62+64).
+    pub total_yy: String,
+    pub settlement_entry_id: Option<Uuid>,
+    pub settlement_entry_display_number: Option<String>,
+    pub closed_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+/// A line behind a grid (drill-down).
+#[derive(Clone, Debug, PartialEq, Serialize, FromRow, utoipa::ToSchema)]
+pub struct GridLine {
+    pub entry_id: Uuid,
+    pub entry_display_number: Option<String>,
+    pub entry_date: NaiveDate,
+    /// invoice | credit_note | purchase_invoice | purchase_credit_note
+    pub document_kind: Option<String>,
+    pub document_id: Option<Uuid>,
+    pub document_display_number: Option<String>,
+    pub contact_name: Option<String>,
+    /// Signed, as it counts in the grid.
+    #[sqlx(skip)]
+    pub amount: String,
+    #[serde(skip)]
+    #[sqlx(rename = "amount")]
+    pub amount_value: BigDecimal,
+}
+
+/// A downloadable file.
+#[derive(Clone, Debug, PartialEq)]
+pub struct XmlFile {
+    pub file_name: String,
+    pub content: String,
+}

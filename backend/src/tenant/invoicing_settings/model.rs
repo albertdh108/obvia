@@ -53,6 +53,18 @@ pub struct InvoicingSettings {
     /// Expense account for a received invoice whose supplier has none.
     pub default_expense_account_id: Option<Uuid>,
     pub default_expense_account: Option<String>,
+    /// month | quarter: the period of the VAT return.
+    pub vat_period: String,
+    /// VAT current account for VAT to pay (4512), used by the settlement
+    /// entry when a VAT return is closed.
+    pub vat_settlement_payable_account_id: Option<Uuid>,
+    pub vat_settlement_payable_account: Option<String>,
+    /// VAT current account for VAT to recover (4112).
+    pub vat_settlement_recoverable_account_id: Option<Uuid>,
+    pub vat_settlement_recoverable_account: Option<String>,
+    /// Nothing can be posted on or before this date (closed VAT returns).
+    /// Read-only.
+    pub vat_locked_until: Option<chrono::NaiveDate>,
     pub updated_at: DateTime<Utc>,
 }
 
@@ -106,6 +118,12 @@ pub mod tests {
             peppol_enabled: false,
             default_expense_account_id: None,
             default_expense_account: None,
+            vat_period: "quarter".to_string(),
+            vat_settlement_payable_account_id: None,
+            vat_settlement_payable_account: None,
+            vat_settlement_recoverable_account_id: None,
+            vat_settlement_recoverable_account: None,
+            vat_locked_until: None,
             updated_at: *TEST_TIME,
         }
     }

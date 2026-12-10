@@ -155,7 +155,17 @@ impl DatabaseMigrator for PgPoolManager {
     async fn migrate_all_tenant_dbs(&self, tenants: &[Tenant]) -> RepositoryResult<()> {
         for tenant in tenants {
             match self.migrate_tenant_db(tenant.id).await {
-                Ok(_) => info!("Tenant database migration successful: {}", tenant.id),
+                Ok(_) => {
+                    info!("Tenant database migration successful: {}", tenant.id);
+                    // VAT grids of entries posted before the VAT return
+                    // existed (docs/vat-return.md); a no-op once done.
+                    let pool = self.get_tenant_pool(tenant.id)?;
+                    match crate::tenant::vat_return::record::backfill(&pool).await {
+                        Ok(0) => {}
+                        Ok(n) => info!("VAT grids filled in for {n} entries: {}", tenant.id),
+                        Err(e) => error!("VAT grids not filled in for {}: {e}", tenant.id),
+                    }
+                }
                 Err(e) => error!("Tenant database migration failed: {}", e),
             }
         }

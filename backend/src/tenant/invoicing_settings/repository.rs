@@ -38,6 +38,12 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
         s.suspense_account_id, sa.code || ' ' || sa.name as suspense_account,
         s.iban, s.bic, s.peppol_enabled,
         s.default_expense_account_id, ea.code || ' ' || ea.name as default_expense_account,
+        s.vat_period,
+        s.vat_settlement_payable_account_id,
+        vp.code || ' ' || vp.name as vat_settlement_payable_account,
+        s.vat_settlement_recoverable_account_id,
+        vr.code || ' ' || vr.name as vat_settlement_recoverable_account,
+        s.vat_locked_until,
         s.updated_at
     FROM invoicing_settings s
     LEFT JOIN accounting_journals j ON j.id = s.sales_journal_id
@@ -49,6 +55,8 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
     LEFT JOIN accounting_accounts da ON da.id = s.deductible_vat_account_id
     LEFT JOIN accounting_accounts sa ON sa.id = s.suspense_account_id
     LEFT JOIN accounting_accounts ea ON ea.id = s.default_expense_account_id
+    LEFT JOIN accounting_accounts vp ON vp.id = s.vat_settlement_payable_account_id
+    LEFT JOIN accounting_accounts vr ON vr.id = s.vat_settlement_recoverable_account_id
     ORDER BY s.id LIMIT 1
 "#;
 
@@ -82,6 +90,9 @@ impl InvoicingSettingsRepository for PgPool {
                  purchase_journal_id = $10, payable_account_id = $11,
                  deductible_vat_account_id = $12, suspense_account_id = $13,
                  peppol_enabled = $14, default_expense_account_id = $15,
+                 vat_period = coalesce($16, vat_period),
+                 vat_settlement_payable_account_id = $17,
+                 vat_settlement_recoverable_account_id = $18,
                  updated_at = now()",
         )
         .bind(input.payment_days)
@@ -99,6 +110,9 @@ impl InvoicingSettingsRepository for PgPool {
         .bind(input.suspense_account_id)
         .bind(input.peppol_enabled)
         .bind(input.default_expense_account_id)
+        .bind(&input.vat_period)
+        .bind(input.vat_settlement_payable_account_id)
+        .bind(input.vat_settlement_recoverable_account_id)
         .execute(&mut *tx)
         .await?;
         let settings = settings_on(&mut tx).await?;

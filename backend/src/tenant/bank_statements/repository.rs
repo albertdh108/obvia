@@ -922,6 +922,17 @@ impl BankStatementsRepository for PgPool {
             .execute(&mut *tx)
             .await?;
 
+        // Nothing is imported into a closed VAT period.
+        let locked = crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
+        if statements
+            .iter()
+            .flat_map(|s| s.lines.iter())
+            .any(|l| crate::tenant::vat_return::lock::is_locked(locked, l.entry_date))
+        {
+            return Err(crate::common::error::RepositoryError::VatRule(
+                crate::tenant::vat_return::lock::PERIOD_LOCKED,
+            ));
+        }
         let mut created = Vec::new();
         for (statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
             if statement.lines.is_empty() {

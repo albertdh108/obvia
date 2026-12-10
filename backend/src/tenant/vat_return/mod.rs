@@ -23,5 +23,6 @@
 
 pub mod lock;
 pub mod pack;
+pub mod period;
 pub mod record;
 pub mod xml;

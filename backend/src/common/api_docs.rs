@@ -70,6 +70,18 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::journals::handler::select_list,
         crate::tenant::invoicing_settings::handler::get,
         crate::tenant::invoicing_settings::handler::update,
+        crate::tenant::vat_returns::handler::list,
+        crate::tenant::vat_returns::handler::get,
+        crate::tenant::vat_returns::handler::create,
+        crate::tenant::vat_returns::handler::update,
+        crate::tenant::vat_returns::handler::close,
+        crate::tenant::vat_returns::handler::lines,
+        crate::tenant::vat_returns::handler::xml,
+        crate::tenant::vat_returns::handler::delete,
+        crate::tenant::vat_listings::handler::clients,
+        crate::tenant::vat_listings::handler::clients_xml,
+        crate::tenant::vat_listings::handler::intra,
+        crate::tenant::vat_listings::handler::intra_xml,
         crate::tenant::peppol::handler::status,
         crate::tenant::peppol::handler::register_company,
         crate::tenant::peppol::handler::verify_customer,
@@ -382,7 +394,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 190);
+        assert_eq!(paths.len(), 202);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -392,6 +404,8 @@ mod tests {
             ("/api/journals/", 7),
             ("/api/journal_entries/", 7),
             ("/api/invoicing_settings/", 2),
+            ("/api/vat_returns/", 8),
+            ("/api/vat_listings/", 4),
             ("/api/quotes/", 10),
             ("/api/invoices/", 9),
             ("/api/accounting_reports/", 2),

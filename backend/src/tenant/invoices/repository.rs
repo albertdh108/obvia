@@ -38,6 +38,8 @@ use crate::tenant::sales::repository::{
     LineTable, copy_lines, draft_totals_sql, get_lines, insert_lines, next_document_number, paged,
     replace_lines,
 };
+use crate::tenant::vat_return::lock::ensure_open;
+use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
@@ -421,6 +423,7 @@ impl InvoicesRepository for PgPool {
                 return Ok(FinalizeOutcome::UnusableTax);
             }
         }
+        ensure_open(&mut tx, head.invoice_date).await?;
         let settings = settings_on(&mut tx).await?;
         let (Some(journal_id), Some(receivable), Some(default_revenue), Some(default_vat)) = (
             settings.sales_journal_id,
@@ -585,6 +588,7 @@ impl InvoicesRepository for PgPool {
         .bind(sub)
         .execute(&mut *tx)
         .await?;
+        record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)
     }

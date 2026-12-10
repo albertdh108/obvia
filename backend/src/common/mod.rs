@@ -60,6 +60,8 @@ use crate::{
         services::repository::ServicesRepository, tasks::repository::TasksRepository,
         taxes::repository::TaxesRepository,
         users::repository::UsersRepository as TenantUsersRepository,
+        vat_listings::repository::VatListingsRepository,
+        vat_returns::repository::VatReturnsRepository,
         warehouses::repository::WarehousesRepository, worksheets::repository::WorksheetsRepository,
     },
 };
@@ -133,6 +135,18 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn vat_returns_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn VatReturnsRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn vat_listings_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn VatListingsRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn sales_repo(
@@ -533,6 +547,14 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>>;
+            fn vat_returns_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn VatReturnsRepository + Send + Sync>>;
+            fn vat_listings_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn VatListingsRepository + Send + Sync>>;
             fn sales_repo(
                 &self,
                 tenant_id: Uuid,

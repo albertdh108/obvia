@@ -101,6 +101,14 @@ where
                 "default_expense_account_id",
                 payload.default_expense_account_id,
             ),
+            (
+                "vat_settlement_payable_account_id",
+                payload.vat_settlement_payable_account_id,
+            ),
+            (
+                "vat_settlement_recoverable_account_id",
+                payload.vat_settlement_recoverable_account_id,
+            ),
         ]
         .into_iter()
         .filter_map(|(field, id)| id.map(|id| (field, id)))

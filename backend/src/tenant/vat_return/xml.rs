@@ -59,6 +59,27 @@ pub enum XmlError {
     NegativeGrid,
     /// The intra-Community listing has no customers.
     Empty,
+    /// Not a whole month or quarter.
+    Period,
+    /// A customer on the intra-Community listing has no VAT number.
+    ClientVat,
+}
+
+impl XmlError {
+    /// The message for the user (Hungarian key of the i18n catalog).
+    pub fn message(self) -> &'static str {
+        match self {
+            XmlError::DeclarantVat => {
+                "Hiányzik vagy hibás a cég belga adószáma (Beállítások / Saját adatok)"
+            }
+            XmlError::NegativeGrid => {
+                "Egy rovat összege negatív; a bevallásban csak pozitív összeg szerepelhet"
+            }
+            XmlError::Empty => "A listán nincs ügyfél; nincs mit beadni",
+            XmlError::Period => "Az időszak egy teljes hónap vagy negyedév kell legyen",
+            XmlError::ClientVat => "Egy ügyfélnek a listán nincs adószáma",
+        }
+    }
 }
 
 /// The 10 digits of a Belgian VAT number ("BE 0123.456.789" -> "0123456789").

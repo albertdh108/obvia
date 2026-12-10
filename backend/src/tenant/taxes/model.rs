@@ -35,6 +35,10 @@ pub struct Tax {
     pub reporting_code: Option<String>,
     #[sqlx(default)]
     pub account_id: Option<Uuid>,
+    /// goods | services | triangular, for categories K and AE (VAT return
+    /// and intra-Community listing).
+    #[sqlx(default)]
+    pub supply_kind: Option<String>,
     pub is_default: bool,
     pub status: String,
     pub created_by_id: Uuid,
@@ -56,6 +60,10 @@ pub struct TaxResolved {
     pub reporting_code: Option<String>,
     #[sqlx(default)]
     pub account_id: Option<Uuid>,
+    /// goods | services | triangular, for categories K and AE (VAT return
+    /// and intra-Community listing).
+    #[sqlx(default)]
+    pub supply_kind: Option<String>,
     pub is_default: bool,
     pub status: String,
     pub created_by_id: Uuid,

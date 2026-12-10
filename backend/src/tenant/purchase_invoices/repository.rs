@@ -39,6 +39,8 @@ use crate::tenant::purchase_invoices::model::{
 use crate::tenant::sales::calc::credits_exceed;
 use crate::tenant::sales::query::{PurchaseInvoiceFilterBy, PurchaseInvoiceOrderBy};
 use crate::tenant::sales::repository::{next_document_number, paged};
+use crate::tenant::vat_return::lock::ensure_open;
+use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
@@ -492,6 +494,7 @@ impl PurchaseInvoicesRepository for PgPool {
                 return Ok(FinalizeOutcome::UnusableTax);
             }
         }
+        ensure_open(&mut tx, head.invoice_date).await?;
         let settings = settings_on(&mut tx).await?;
         let (Some(journal_id), Some(payable), Some(deductible_vat)) = (
             settings.purchase_journal_id,
@@ -623,6 +626,7 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(sub)
         .execute(&mut *tx)
         .await?;
+        record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)
     }

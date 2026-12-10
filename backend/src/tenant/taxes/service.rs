@@ -304,6 +304,7 @@ where
             legal_text: None,
             reporting_code: None,
             account_id: None,
+            supply_kind: None,
             is_default: true,
             status: "active".to_string(),
             created_by_id,

@@ -32,6 +32,10 @@ use serde_json::json;
 use std::fmt::{Display, Formatter};
 use tracing::Level;
 
+pub const SUPPLY_KIND_INVALID: &str = "Válasszon: áru, szolgáltatás vagy háromszögügylet";
+pub const SUPPLY_KIND_CATEGORY: &str = "Az ügylet fajtája csak K és AE kategóriánál adható meg";
+pub const SUPPLY_KIND_TRIANGULAR: &str = "Háromszögügylet csak K kategóriánál választható";
+
 #[derive(Clone, Debug, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct TaxUserInputHelper {
     pub id: Option<String>,
@@ -44,6 +48,10 @@ pub struct TaxUserInputHelper {
     pub reporting_code: String,
     #[serde(default)]
     pub account_id: Option<String>,
+    /// goods | services | triangular (triangular only for K); only for
+    /// categories K and AE; empty: none.
+    #[serde(default)]
+    pub supply_kind: Option<String>,
     pub is_default: bool,
     pub status: String,
 }
@@ -59,6 +67,7 @@ pub struct TaxUserInputError {
     pub legal_text: Option<String>,
     pub reporting_code: Option<String>,
     pub account_id: Option<String>,
+    pub supply_kind: Option<String>,
     pub is_default: Option<String>,
     pub status: Option<String>,
 }
@@ -74,6 +83,7 @@ impl TaxUserInputError {
             && self.legal_text.is_none()
             && self.reporting_code.is_none()
             && self.account_id.is_none()
+            && self.supply_kind.is_none()
             && self.is_default.is_none()
             && self.status.is_none()
     }
@@ -119,6 +129,7 @@ pub struct TaxUserInput {
     pub legal_text: ValueObjectOptional<TaxLegalText>,
     pub reporting_code: ValueObjectOptional<TaxReportingCode>,
     pub account_id: Option<uuid::Uuid>,
+    pub supply_kind: Option<String>,
     pub is_default: bool,
     pub status: ValueObjectRequired<TaxStatus>,
 }
@@ -204,6 +215,21 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
             .ok()
             .and_then(|v| v.as_uuid());
 
+        let supply_kind = match value.supply_kind.as_deref().map(str::trim) {
+            None | Some("") => None,
+            Some(kind) => {
+                let category = value.tax_category.trim();
+                if !["goods", "services", "triangular"].contains(&kind) {
+                    error.supply_kind = Some(SUPPLY_KIND_INVALID.to_string());
+                } else if category != "K" && category != "AE" {
+                    error.supply_kind = Some(SUPPLY_KIND_CATEGORY.to_string());
+                } else if kind == "triangular" && category != "K" {
+                    error.supply_kind = Some(SUPPLY_KIND_TRIANGULAR.to_string());
+                }
+                Some(kind.to_string())
+            }
+        };
+
         let status = value
             .status
             .parse::<ValueObjectRequired<TaxStatus>>()
@@ -222,6 +248,7 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
                 legal_text: legal_text?,
                 reporting_code: reporting_code?,
                 account_id,
+                supply_kind,
                 is_default: value.is_default,
                 status: status?,
             })
@@ -247,6 +274,7 @@ mod tests {
             legal_text: String::from("legal text"),
             reporting_code: String::from("reporting code"),
             account_id: None,
+            supply_kind: None,
             is_default: false,
             status: String::from("active"),
         })
@@ -280,6 +308,7 @@ mod tests {
             legal_text: invalid_legal_text,
             reporting_code: invalid_reporting_code,
             account_id: None,
+            supply_kind: None,
             is_default: false,
             status: String::from("activee"),
         })

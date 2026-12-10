@@ -30,6 +30,7 @@ pub const VALIDITY_INVALID: &str = "Adjon meg egy egész számot 1 és 365 köz�
 pub const IBAN_INVALID: &str = "Hibás IBAN";
 pub const BIC_INVALID: &str = "Hibás BIC";
 pub const UUID_INVALID: &str = "Hibás uuid!";
+pub const VAT_PERIOD_INVALID: &str = "Válasszon: havi vagy negyedéves";
 
 /// A text field; `null` counts as empty (a cleared field in the screen).
 fn text<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
@@ -71,6 +72,13 @@ pub struct InvoicingSettingsInputHelper {
     /// Expense account for received invoices; empty: none.
     #[serde(default)]
     pub default_expense_account_id: Option<String>,
+    /// "month" or "quarter"; empty: unchanged.
+    #[serde(default, deserialize_with = "text")]
+    pub vat_period: String,
+    #[serde(default)]
+    pub vat_settlement_payable_account_id: Option<String>,
+    #[serde(default)]
+    pub vat_settlement_recoverable_account_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -90,6 +98,9 @@ pub struct InvoicingSettingsInputError {
     pub bic: Option<String>,
     pub peppol_enabled: Option<String>,
     pub default_expense_account_id: Option<String>,
+    pub vat_period: Option<String>,
+    pub vat_settlement_payable_account_id: Option<String>,
+    pub vat_settlement_recoverable_account_id: Option<String>,
 }
 
 impl std::fmt::Display for InvoicingSettingsInputError {
@@ -126,6 +137,10 @@ pub struct InvoicingSettingsInput {
     pub bic: Option<String>,
     pub peppol_enabled: bool,
     pub default_expense_account_id: Option<Uuid>,
+    /// None: unchanged.
+    pub vat_period: Option<String>,
+    pub vat_settlement_payable_account_id: Option<Uuid>,
+    pub vat_settlement_recoverable_account_id: Option<Uuid>,
 }
 
 fn days(text: &str, min: i32, message: &'static str) -> Result<i32, String> {
@@ -252,6 +267,22 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             &value.default_expense_account_id,
             &mut error.default_expense_account_id,
         );
+        let vat_period = match value.vat_period.trim() {
+            "" => None,
+            p @ ("month" | "quarter") => Some(p.to_string()),
+            _ => {
+                error.vat_period = Some(VAT_PERIOD_INVALID.to_string());
+                None
+            }
+        };
+        let vat_settlement_payable_account_id = id(
+            &value.vat_settlement_payable_account_id,
+            &mut error.vat_settlement_payable_account_id,
+        );
+        let vat_settlement_recoverable_account_id = id(
+            &value.vat_settlement_recoverable_account_id,
+            &mut error.vat_settlement_recoverable_account_id,
+        );
         if error != InvoicingSettingsInputError::default() {
             return Err(error);
         }
@@ -271,6 +302,9 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             bic,
             peppol_enabled,
             default_expense_account_id,
+            vat_period,
+            vat_settlement_payable_account_id,
+            vat_settlement_recoverable_account_id,
         })
     }
 }

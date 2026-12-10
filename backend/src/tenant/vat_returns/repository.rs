@@ -1,0 +1,655 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+use crate::common::error::RepositoryResult;
+use crate::tenant::invoicing_settings::repository::settings_on;
+use crate::tenant::journal_entries::dto::user_input::{
+    JournalEntryLineInput, JournalEntryUserInput,
+};
+use crate::tenant::journal_entries::model::JournalEntry;
+use crate::tenant::journal_entries::repository::{insert_lines, number_and_post};
+use crate::tenant::vat_return::pack::{Pack, ReturnTotals};
+use crate::tenant::vat_return::period::{
+    declarant_on, file_period, grid_sums, period_end, period_start_of,
+};
+use crate::tenant::vat_return::record::pack_on;
+use crate::tenant::vat_return::xml::{self, XmlError, amount};
+use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
+use async_trait::async_trait;
+use bigdecimal::{BigDecimal, Zero};
+use chrono::{DateTime, Datelike, NaiveDate, Utc};
+#[cfg(test)]
+use mockall::automock;
+use serde_json::Value;
+use sqlx::{PgConnection, PgPool};
+use std::collections::BTreeMap;
+use std::str::FromStr;
+use uuid::Uuid;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CreateOutcome {
+    Created(Uuid),
+    /// The company's country has no VAT return here.
+    NoPack,
+    /// Not the first day of a month or quarter (per the settings).
+    BadStart,
+    /// Returns follow each other: only the period after the last one.
+    NotNext,
+    Exists,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum UpdateOutcome {
+    Updated,
+    Changed,
+    Closed,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CloseOutcome {
+    Closed,
+    Changed,
+    AlreadyClosed,
+    EarlierOpen,
+    NoPack,
+    SettlementAccounts,
+    NoJournal,
+    NoFiscalYear,
+    Xml(XmlError),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum DeleteOutcome {
+    Deleted,
+    Closed,
+    /// Only the last return can go (returns follow each other).
+    NotLast,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum XmlOutcome {
+    File(XmlFile),
+    NoPack,
+    Xml(XmlError),
+}
+
+#[cfg_attr(test, automock)]
+#[async_trait]
+pub trait VatReturnsRepository: Send + Sync {
+    async fn list(&self) -> RepositoryResult<Vec<VatReturnView>>;
+    async fn get(&self, id: Uuid) -> RepositoryResult<VatReturnView>;
+    async fn create(&self, start: Option<NaiveDate>, sub: Uuid) -> RepositoryResult<CreateOutcome>;
+    async fn update_manual(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        manual: BTreeMap<String, String>,
+    ) -> RepositoryResult<UpdateOutcome>;
+    async fn close(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<CloseOutcome>;
+    async fn lines(&self, id: Uuid, grid: String) -> RepositoryResult<Vec<GridLine>>;
+    async fn xml(&self, id: Uuid) -> RepositoryResult<XmlOutcome>;
+    async fn delete(&self, id: Uuid) -> RepositoryResult<DeleteOutcome>;
+}
+
+const ROW_SELECT: &str = "SELECT r.id, r.period_start, r.period_end, r.status, r.grids,
+        r.manual_grids, r.settlement_entry_id,
+        CASE WHEN e.number IS NULL THEN NULL
+             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+            as settlement_entry_display_number,
+        r.closed_at, r.created_at, r.updated_at
+    FROM vat_returns r
+    LEFT JOIN accounting_entries e ON e.id = r.settlement_entry_id
+    LEFT JOIN accounting_journals j ON j.id = e.journal_id
+    LEFT JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id";
+
+fn decimal_map(value: &Value) -> BTreeMap<String, BigDecimal> {
+    value
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .filter_map(|(k, v)| {
+                    let text = v.as_str()?;
+                    Some((k.clone(), BigDecimal::from_str(text).ok()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn text_map(grids: &BTreeMap<String, BigDecimal>) -> BTreeMap<String, String> {
+    grids.iter().map(|(k, v)| (k.clone(), amount(v))).collect()
+}
+
+/// The sums of a return: frozen when closed, live otherwise.
+async fn totals_on(
+    conn: &mut PgConnection,
+    pack: &Pack,
+    row: &VatReturnRow,
+) -> RepositoryResult<ReturnTotals> {
+    let manual = decimal_map(&row.manual_grids);
+    let computed = if row.status == "closed" {
+        decimal_map(&row.grids)
+    } else {
+        grid_sums(conn, row.period_start, row.period_end).await?
+    };
+    Ok(pack.totals(&computed, &manual))
+}
+
+async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
+    let pack = pack_on(conn)
+        .await?
+        .unwrap_or(&crate::tenant::vat_return::pack::BE_PACK);
+    let totals = totals_on(conn, pack, &row).await?;
+    let grid = |code: &str| {
+        totals
+            .grids
+            .get(code)
+            .map(amount)
+            .unwrap_or_else(|| "0.00".into())
+    };
+    Ok(VatReturnView {
+        id: row.id,
+        period_start: row.period_start,
+        period_end: row.period_end,
+        total_due: grid(&pack.form.balance_due),
+        total_refund: grid(&pack.form.balance_recoverable),
+        total_xx: amount(&totals.due),
+        total_yy: amount(&totals.deductible),
+        grids: text_map(&totals.grids),
+        manual_grids: text_map(&decimal_map(&row.manual_grids)),
+        status: row.status,
+        settlement_entry_id: row.settlement_entry_id,
+        settlement_entry_display_number: row.settlement_entry_display_number,
+        closed_at: row.closed_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    })
+}
+
+async fn row_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<VatReturnRow> {
+    Ok(
+        sqlx::query_as::<_, VatReturnRow>(sqlx::AssertSqlSafe(format!(
+            "{ROW_SELECT} WHERE r.id = $1"
+        )))
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?,
+    )
+}
+
+fn file_name(start: NaiveDate, end: NaiveDate, prefix: &str) -> String {
+    match file_period(start, end) {
+        Some(xml::Period::Quarter(q, y)) => format!("{prefix}-{y}-Q{q}.xml"),
+        Some(xml::Period::Month(m, y)) => format!("{prefix}-{y}-{m:02}.xml"),
+        None => format!("{prefix}-{start}.xml"),
+    }
+}
+
+/// The client listing of the year is empty (for "nihil" on the last
+/// return of the year).
+async fn no_listed_clients(conn: &mut PgConnection, year: i32) -> RepositoryResult<bool> {
+    let pack = pack_on(conn).await?;
+    let Some(pack) = pack else {
+        return Ok(true);
+    };
+    Ok(
+        crate::tenant::vat_listings::repository::clients_on(conn, pack, year)
+            .await?
+            .is_empty(),
+    )
+}
+
+/// The XML of the return with these sums.
+async fn xml_on(
+    conn: &mut PgConnection,
+    pack: &Pack,
+    row: &VatReturnRow,
+    totals: &ReturnTotals,
+) -> RepositoryResult<Result<String, XmlError>> {
+    let declarant = declarant_on(conn).await?;
+    let Some(period) = file_period(row.period_start, row.period_end) else {
+        return Ok(Err(XmlError::Period));
+    };
+    let nihil = row.period_end.month() == 12
+        && row.period_end.day() == 31
+        && no_listed_clients(conn, row.period_end.year()).await?;
+    Ok(xml::vat_return(
+        &declarant,
+        period,
+        &totals.grids,
+        &pack.form.xml_grids,
+        nihil,
+    ))
+}
+
+#[async_trait]
+impl VatReturnsRepository for PgPool {
+    async fn list(&self) -> RepositoryResult<Vec<VatReturnView>> {
+        let mut conn = self.acquire().await?;
+        let rows = sqlx::query_as::<_, VatReturnRow>(sqlx::AssertSqlSafe(format!(
+            "{ROW_SELECT} ORDER BY r.period_start DESC"
+        )))
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut views = Vec::with_capacity(rows.len());
+        for row in rows {
+            views.push(view_on(&mut conn, row).await?);
+        }
+        Ok(views)
+    }
+
+    async fn get(&self, id: Uuid) -> RepositoryResult<VatReturnView> {
+        let mut conn = self.acquire().await?;
+        let row = row_on(&mut conn, id).await?;
+        view_on(&mut conn, row).await
+    }
+
+    async fn create(&self, start: Option<NaiveDate>, sub: Uuid) -> RepositoryResult<CreateOutcome> {
+        let mut tx = self.begin().await?;
+        if pack_on(&mut tx).await?.is_none() {
+            return Ok(CreateOutcome::NoPack);
+        }
+        // One creation at a time: the settings row is the lock.
+        let quarterly: bool = sqlx::query_scalar(
+            "SELECT vat_period = 'quarter' FROM invoicing_settings ORDER BY id LIMIT 1 FOR UPDATE",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        let last: Option<NaiveDate> = sqlx::query_scalar("SELECT max(period_end) FROM vat_returns")
+            .fetch_one(&mut *tx)
+            .await?;
+        let next = match last {
+            Some(end) => end.succ_opt(),
+            None => None,
+        };
+        let start = match (start, next) {
+            (Some(start), Some(next)) if start != next => {
+                let exists: bool = sqlx::query_scalar(
+                    "SELECT EXISTS (SELECT 1 FROM vat_returns WHERE period_start = $1)",
+                )
+                .bind(start)
+                .fetch_one(&mut *tx)
+                .await?;
+                return Ok(if exists {
+                    CreateOutcome::Exists
+                } else {
+                    CreateOutcome::NotNext
+                });
+            }
+            (Some(start), _) => start,
+            (None, Some(next)) => next,
+            (None, None) => {
+                let first: Option<NaiveDate> = sqlx::query_scalar(
+                    "SELECT min(e.entry_date) FROM accounting_entries e
+                     WHERE e.status = 'posted' AND EXISTS (
+                         SELECT 1 FROM accounting_entry_lines l
+                         JOIN accounting_line_vat_grids g ON g.line_id = l.id
+                         WHERE l.entry_id = e.id)",
+                )
+                .fetch_one(&mut *tx)
+                .await?;
+                period_start_of(first.unwrap_or_else(|| Utc::now().date_naive()), quarterly)
+            }
+        };
+        let Some(end) = period_end(start, quarterly) else {
+            return Ok(CreateOutcome::BadStart);
+        };
+        let id: Option<Uuid> = sqlx::query_scalar(
+            "INSERT INTO vat_returns (period_start, period_end, created_by_id) VALUES ($1, $2, $3)
+             ON CONFLICT DO NOTHING RETURNING id",
+        )
+        .bind(start)
+        .bind(end)
+        .bind(sub)
+        .fetch_optional(&mut *tx)
+        .await
+        .or_else(|e| match &e {
+            // The period overlaps another return (exclusion constraint).
+            sqlx::Error::Database(d) if d.code().as_deref() == Some("23P01") => Ok(None),
+            _ => Err(e),
+        })?;
+        let Some(id) = id else {
+            return Ok(CreateOutcome::Exists);
+        };
+        tx.commit().await?;
+        Ok(CreateOutcome::Created(id))
+    }
+
+    async fn update_manual(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        manual: BTreeMap<String, String>,
+    ) -> RepositoryResult<UpdateOutcome> {
+        let mut tx = self.begin().await?;
+        let (status, current): (String, DateTime<Utc>) =
+            sqlx::query_as("SELECT status, updated_at FROM vat_returns WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if status != "draft" {
+            return Ok(UpdateOutcome::Closed);
+        }
+        if current != updated_at {
+            return Ok(UpdateOutcome::Changed);
+        }
+        sqlx::query("UPDATE vat_returns SET manual_grids = $2 WHERE id = $1")
+            .bind(id)
+            .bind(serde_json::to_value(&manual).unwrap_or_default())
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(UpdateOutcome::Updated)
+    }
+
+    async fn close(
+        &self,
+        id: Uuid,
+        updated_at: DateTime<Utc>,
+        sub: Uuid,
+    ) -> RepositoryResult<CloseOutcome> {
+        let mut tx = self.begin().await?;
+        // The settings row first: closings (and lock changes) queue here.
+        let settings = settings_on(&mut tx).await?;
+        sqlx::query("SELECT id FROM invoicing_settings WHERE id = $1 FOR UPDATE")
+            .bind(settings.id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("SELECT id FROM vat_returns WHERE id = $1 FOR UPDATE")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+        let row = row_on(&mut tx, id).await?;
+        if row.status != "draft" {
+            return Ok(CloseOutcome::AlreadyClosed);
+        }
+        if row.updated_at != updated_at {
+            return Ok(CloseOutcome::Changed);
+        }
+        let earlier: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM vat_returns WHERE status = 'draft' AND period_start < $1)",
+        )
+        .bind(row.period_start)
+        .fetch_one(&mut *tx)
+        .await?;
+        if earlier {
+            return Ok(CloseOutcome::EarlierOpen);
+        }
+        let Some(pack) = pack_on(&mut tx).await? else {
+            return Ok(CloseOutcome::NoPack);
+        };
+        let (Some(payable), Some(recoverable)) = (
+            settings.vat_settlement_payable_account_id,
+            settings.vat_settlement_recoverable_account_id,
+        ) else {
+            return Ok(CloseOutcome::SettlementAccounts);
+        };
+        let computed = grid_sums(&mut tx, row.period_start, row.period_end).await?;
+        let totals = pack.totals(&computed, &decimal_map(&row.manual_grids));
+        let xml = match xml_on(&mut tx, pack, &row, &totals).await? {
+            Ok(xml) => xml,
+            Err(e) => return Ok(CloseOutcome::Xml(e)),
+        };
+
+        // The settlement entry: the balances of the VAT accounts up to the
+        // end of the period move to the VAT current account.
+        let mut vat_accounts: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT DISTINCT account_id FROM taxes WHERE account_id IS NOT NULL",
+        )
+        .fetch_all(&mut *tx)
+        .await?;
+        vat_accounts.extend(settings.vat_account_id);
+        vat_accounts.extend(settings.deductible_vat_account_id);
+        vat_accounts.retain(|a| *a != payable && *a != recoverable);
+        vat_accounts.sort();
+        vat_accounts.dedup();
+        let balances: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
+            "SELECT l.account_id, sum(l.debit - l.credit) FROM accounting_entry_lines l
+             JOIN accounting_entries e ON e.id = l.entry_id
+             WHERE e.status = 'posted' AND e.entry_date <= $1 AND l.account_id = ANY($2)
+             GROUP BY l.account_id HAVING sum(l.debit - l.credit) <> 0
+             ORDER BY l.account_id",
+        )
+        .bind(row.period_end)
+        .bind(&vat_accounts)
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut settlement_entry_id: Option<Uuid> = None;
+        if !balances.is_empty() {
+            let zero = BigDecimal::zero();
+            let line = |account_id: Uuid, balance: &BigDecimal| JournalEntryLineInput {
+                account_id,
+                description: String::new(),
+                // A debit balance is cleared by a credit and the other way.
+                debit: if balance < &zero {
+                    -balance.clone()
+                } else {
+                    zero.clone()
+                },
+                credit: if balance > &zero {
+                    balance.clone()
+                } else {
+                    zero.clone()
+                },
+                customer_id: None,
+            };
+            let mut lines: Vec<JournalEntryLineInput> =
+                balances.iter().map(|(a, b)| line(*a, b)).collect();
+            let net: BigDecimal = balances.iter().map(|(_, b)| b.clone()).sum();
+            let rest =
+                |account_id: Uuid, debit: BigDecimal, credit: BigDecimal| JournalEntryLineInput {
+                    account_id,
+                    description: String::new(),
+                    debit,
+                    credit,
+                    customer_id: None,
+                };
+            if net < zero {
+                // More VAT owed than deductible: the rest is owed.
+                lines.push(rest(payable, zero.clone(), -net.clone()));
+            } else if net > zero {
+                lines.push(rest(recoverable, net.clone(), zero.clone()));
+            }
+            let mut used: Vec<Uuid> = lines.iter().map(|l| l.account_id).collect();
+            used.sort();
+            used.dedup();
+            let usable: Vec<(bool,)> = sqlx::query_as(
+                "SELECT is_active AND allows_posting FROM accounting_accounts WHERE id = ANY($1)
+                 FOR SHARE",
+            )
+            .bind(&used)
+            .fetch_all(&mut *tx)
+            .await?;
+            if usable.len() != used.len() || usable.iter().any(|(ok,)| !ok) {
+                return Ok(CloseOutcome::SettlementAccounts);
+            }
+            let journal: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM accounting_journals
+                 WHERE journal_type = 'miscellaneous' AND is_active
+                 ORDER BY (code = 'DIV') DESC, code LIMIT 1 FOR UPDATE",
+            )
+            .fetch_optional(&mut *tx)
+            .await?;
+            let Some(journal_id) = journal else {
+                return Ok(CloseOutcome::NoJournal);
+            };
+            let year: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM accounting_fiscal_years
+                 WHERE $1 BETWEEN start_date AND end_date AND status = 'open' FOR SHARE",
+            )
+            .bind(row.period_end)
+            .fetch_optional(&mut *tx)
+            .await?;
+            let Some(fiscal_year_id) = year else {
+                return Ok(CloseOutcome::NoFiscalYear);
+            };
+            let description = format!(
+                "Btw-aangifte {}",
+                file_name(row.period_start, row.period_end, "")
+                    .trim_start_matches('-')
+                    .trim_end_matches(".xml")
+            );
+            let entry = sqlx::query_as::<_, JournalEntry>(
+                "INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, description, created_by_id)
+                 VALUES ($1, $2, $3, $4, $5) RETURNING *",
+            )
+            .bind(journal_id)
+            .bind(fiscal_year_id)
+            .bind(row.period_end)
+            .bind(&description)
+            .bind(sub)
+            .fetch_one(&mut *tx)
+            .await?;
+            let input = JournalEntryUserInput {
+                id: Some(entry.id),
+                journal_id,
+                entry_date: row.period_end,
+                description,
+                lines,
+            };
+            insert_lines(&mut tx, entry.id, &input).await?;
+            let posted = number_and_post(&mut tx, &entry, sub).await?;
+            settlement_entry_id = Some(posted.id);
+        }
+        let frozen: BTreeMap<String, String> = text_map(&totals.grids);
+        sqlx::query(
+            "UPDATE vat_returns SET status = 'closed', grids = $2, xml = $3,
+                 settlement_entry_id = $4, closed_at = now(), closed_by_id = $5
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(serde_json::to_value(&frozen).unwrap_or_default())
+        .bind(&xml)
+        .bind(settlement_entry_id)
+        .bind(sub)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "UPDATE invoicing_settings SET vat_locked_until = greatest(vat_locked_until, $1),
+                 updated_at = now()",
+        )
+        .bind(row.period_end)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(CloseOutcome::Closed)
+    }
+
+    async fn lines(&self, id: Uuid, grid: String) -> RepositoryResult<Vec<GridLine>> {
+        let mut conn = self.acquire().await?;
+        let row = row_on(&mut conn, id).await?;
+        let mut lines = sqlx::query_as::<_, GridLine>(
+            "SELECT e.id as entry_id,
+                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
+                     as entry_display_number,
+                 e.entry_date,
+                 coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
+                                              WHEN 'credit_note' THEN 'purchase_credit_note' END)
+                     as document_kind,
+                 coalesce(i.id, p.id) as document_id,
+                 coalesce(i.year || '/' || lpad(i.number::TEXT, 5, '0'),
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'))
+                     as document_display_number,
+                 c.name as contact_name,
+                 sum(g.amount) as amount
+             FROM accounting_line_vat_grids g
+             JOIN accounting_entry_lines l ON l.id = g.line_id
+             JOIN accounting_entries e ON e.id = l.entry_id
+             JOIN accounting_journals j ON j.id = e.journal_id
+             JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
+             LEFT JOIN invoices i ON i.journal_entry_id = e.id
+             LEFT JOIN purchase_invoices p ON p.journal_entry_id = e.id
+             LEFT JOIN customers c ON c.id = l.customer_id
+             WHERE e.status = 'posted' AND e.entry_date BETWEEN $1 AND $2
+               AND left(g.grid, 2) = $3
+             GROUP BY e.id, j.code, fy.name, i.id, p.id, c.name
+             ORDER BY e.entry_date, e.number, e.id",
+        )
+        .bind(row.period_start)
+        .bind(row.period_end)
+        .bind(&grid)
+        .fetch_all(&mut *conn)
+        .await?;
+        for line in &mut lines {
+            line.amount = amount(&line.amount_value);
+        }
+        Ok(lines)
+    }
+
+    async fn xml(&self, id: Uuid) -> RepositoryResult<XmlOutcome> {
+        let mut conn = self.acquire().await?;
+        let row = row_on(&mut conn, id).await?;
+        let name = file_name(row.period_start, row.period_end, "btw-aangifte");
+        if row.status == "closed" {
+            let stored: Option<String> =
+                sqlx::query_scalar("SELECT xml FROM vat_returns WHERE id = $1")
+                    .bind(id)
+                    .fetch_one(&mut *conn)
+                    .await?;
+            return Ok(XmlOutcome::File(XmlFile {
+                file_name: name,
+                content: stored.unwrap_or_default(),
+            }));
+        }
+        let Some(pack) = pack_on(&mut conn).await? else {
+            return Ok(XmlOutcome::NoPack);
+        };
+        let totals = totals_on(&mut conn, pack, &row).await?;
+        Ok(match xml_on(&mut conn, pack, &row, &totals).await? {
+            Ok(content) => XmlOutcome::File(XmlFile {
+                file_name: name,
+                content,
+            }),
+            Err(e) => XmlOutcome::Xml(e),
+        })
+    }
+
+    async fn delete(&self, id: Uuid) -> RepositoryResult<DeleteOutcome> {
+        let mut tx = self.begin().await?;
+        let status: String =
+            sqlx::query_scalar("SELECT status FROM vat_returns WHERE id = $1 FOR UPDATE")
+                .bind(id)
+                .fetch_one(&mut *tx)
+                .await?;
+        if status != "draft" {
+            return Ok(DeleteOutcome::Closed);
+        }
+        let later: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM vat_returns l, vat_returns r
+                            WHERE r.id = $1 AND l.period_start > r.period_start)",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if later {
+            return Ok(DeleteOutcome::NotLast);
+        }
+        sqlx::query("DELETE FROM vat_returns WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(DeleteOutcome::Deleted)
+    }
+}
