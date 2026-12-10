@@ -326,3 +326,56 @@ describe.each([
         );
     });
 });
+
+describe("supply kind", () => {
+    it("is asked for category K and goes along with the update", async () => {
+        const original = { ...tax };
+        Object.assign(tax, {
+            country_code: "BE",
+            tax_category: "K",
+            is_rate_applicable: false,
+            supply_kind: "triangular",
+        });
+        try {
+            mocks.id = "tax-id";
+            render(<TaxesEdit />);
+            expect(
+                await screen.findByText("Ügylet fajtája"),
+            ).toBeInTheDocument();
+            fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+            await waitFor(() =>
+                expect(mocks.dispatch).toHaveBeenCalledWith({
+                    kind: "tax/update",
+                    payload: {
+                        input: expect.objectContaining({
+                            supply_kind: "triangular",
+                        }),
+                    },
+                }),
+            );
+        } finally {
+            Object.assign(tax, original);
+            delete (tax as { supply_kind?: string }).supply_kind;
+        }
+    });
+
+    it("is not asked and sent empty for other categories", async () => {
+        mocks.id = "tax-id";
+        render(<TaxesEdit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Megnevezés")).toHaveValue(
+                "Existing tax",
+            ),
+        );
+        expect(screen.queryByText("Ügylet fajtája")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "tax/update",
+                payload: {
+                    input: expect.objectContaining({ supply_kind: "" }),
+                },
+            }),
+        );
+    });
+});

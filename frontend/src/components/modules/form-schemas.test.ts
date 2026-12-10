@@ -72,6 +72,7 @@ describe("derived form schemas", () => {
             is_default: false,
             status: "active",
             account_id: "",
+            supply_kind: "",
         };
         expect(taxFormSchema.safeParse(form).success).toBe(true);
         expect(

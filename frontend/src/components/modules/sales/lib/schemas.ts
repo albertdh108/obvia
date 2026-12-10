@@ -30,6 +30,8 @@ import { peppolErrorSchema } from "@/components/modules/peppol/lib/schemas";
 const nullableString = z.string().nullish();
 
 export const DISCOUNT_TYPES = ["none", "percent", "amount"] as const;
+export const VAT_PERIODS = ["month", "quarter"] as const;
+
 export const LANGUAGES = ["hu", "en", "nl", "fr"] as const;
 
 export const documentLineInputSchema = z.looseObject({
@@ -186,6 +188,11 @@ export const invoicingSettingsSchema = z.looseObject({
     suspense_account_id: nullableString.optional(),
     peppol_enabled: z.boolean().nullish(),
     default_expense_account_id: nullableString.optional(),
+    vat_period: nullableString,
+    vat_settlement_payable_account_id: nullableString,
+    vat_settlement_recoverable_account_id: nullableString,
+    /** Read-only: the end of the last closed VAT return. */
+    vat_locked_until: nullableString,
     updated_at: nullableString,
 });
 
@@ -205,6 +212,9 @@ export const invoicingSettingsInputSchema = z.looseObject({
     suspense_account_id: z.string().nullable().optional(),
     peppol_enabled: z.boolean().optional(),
     default_expense_account_id: z.string().nullable().optional(),
+    vat_period: z.string().optional(),
+    vat_settlement_payable_account_id: z.string().nullable().optional(),
+    vat_settlement_recoverable_account_id: z.string().nullable().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -223,6 +233,9 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     suspense_account_id: nullableString.optional(),
     peppol_enabled: nullableString.optional(),
     default_expense_account_id: nullableString.optional(),
+    vat_period: nullableString,
+    vat_settlement_payable_account_id: nullableString,
+    vat_settlement_recoverable_account_id: nullableString,
 });
 
 /** The customer fields a document needs when the customer is chosen. */

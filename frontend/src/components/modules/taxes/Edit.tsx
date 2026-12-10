@@ -57,6 +57,7 @@ import {
     Field,
     FieldGroup,
     FieldLabel,
+    FieldDescription,
     FieldLegend,
     FieldSet,
 } from "@/components/ui/field";
@@ -84,6 +85,14 @@ type TaxFormState = z.infer<typeof taxFormSchema>;
 const EUROPEAN_CATEGORIES = ["S", "Z", "E", "AE", "K", "G", "O"];
 const RATED_CATEGORIES = ["S", "Z"];
 const BELGIAN_LEGAL_TEXT_CATEGORIES = ["E", "AE", "K", "G", "O"] as const;
+// The categories whose VAT return grid depends on goods or services.
+const SUPPLY_KIND_CATEGORIES = ["K", "AE"];
+const SUPPLY_KINDS = ["goods", "services", "triangular"] as const;
+
+/** The supply kind as the API reads it: "" when the category has none. */
+function supplyKindFor(category: string, supplyKind: string): string {
+    return SUPPLY_KIND_CATEGORIES.includes(category) ? supplyKind : "";
+}
 
 function isBelgianLegalTextCategory(
     category: string,
@@ -111,6 +120,7 @@ export default function Edit({
         is_default: false,
         status: "active",
         account_id: "",
+        supply_kind: "",
     });
 
     // Outside Hungary the European categories decide whether a rate applies;
@@ -187,6 +197,10 @@ export default function Edit({
                         form.is_rate_applicable,
                     ),
                     account_id: form.account_id || null,
+                    supply_kind: supplyKindFor(
+                        form.tax_category,
+                        form.supply_kind,
+                    ),
                 },
             }),
         ).unwrap();
@@ -229,6 +243,10 @@ export default function Edit({
                         form.is_rate_applicable,
                     ),
                     account_id: form.account_id || null,
+                    supply_kind: supplyKindFor(
+                        form.tax_category,
+                        form.supply_kind,
+                    ),
                 },
             }),
         ).unwrap();
@@ -274,6 +292,7 @@ export default function Edit({
                                     is_default: data.is_default,
                                     status: data.status,
                                     account_id: data.account_id ?? "",
+                                    supply_kind: data.supply_kind ?? "",
                                 });
                             }
                         },
@@ -650,6 +669,55 @@ export default function Edit({
                                 </Select>
                                 <FieldErrorV2 error={errors?.tax_category} />
                             </Field>
+                            {form.country_code !== HUNGARY &&
+                            SUPPLY_KIND_CATEGORIES.includes(
+                                form.tax_category,
+                            ) ? (
+                                <Field
+                                    data-invalid={isInvalidField("supply_kind")}
+                                >
+                                    <FieldLabel htmlFor="supply_kind">
+                                        {t("taxes.supply_kind")}
+                                    </FieldLabel>
+                                    <Select
+                                        value={form.supply_kind}
+                                        onValueChange={(value) => {
+                                            resetError("supply_kind");
+                                            setFormField("supply_kind", value);
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            id="supply_kind"
+                                            className="w-full"
+                                            aria-invalid={isInvalidField(
+                                                "supply_kind",
+                                            )}
+                                        >
+                                            <SelectValue
+                                                placeholder={t(
+                                                    "taxes.choose_supply_kind",
+                                                )}
+                                            />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {SUPPLY_KINDS.map((kind) => (
+                                                <SelectItem
+                                                    key={kind}
+                                                    value={kind}
+                                                >
+                                                    {t(
+                                                        `taxes.supply_kinds.${kind}`,
+                                                    )}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FieldDescription>
+                                        {t("taxes.supply_kind_hint")}
+                                    </FieldDescription>
+                                    <FieldErrorV2 error={errors?.supply_kind} />
+                                </Field>
+                            ) : null}
                             <Field data-invalid={isInvalidField("legal_text")}>
                                 <FieldLabel htmlFor="legal_text">
                                     {t("taxes.legal_text")}

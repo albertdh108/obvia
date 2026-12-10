@@ -1,0 +1,172 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import type React from "react";
+import {
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from "@testing-library/react";
+import "@testing-library/jest-dom/vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import List from "./List";
+import ClientListing from "./ClientListing";
+import IntraListing from "./IntraListing";
+
+const mocks = vi.hoisted(() => ({
+    dispatch: vi.fn(),
+    navigate: vi.fn(),
+    toast: vi.fn(),
+    responses: {} as Record<string, unknown>,
+}));
+
+vi.mock("react-router", () => ({
+    useNavigate: () => mocks.navigate,
+    useSearchParams: () => [new URLSearchParams(), vi.fn()],
+    Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+        <a href={to}>{children}</a>
+    ),
+}));
+vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
+vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
+vi.mock("./lib/slice", () => {
+    const action = (kind: string) => (payload: unknown) => ({ kind, payload });
+    return {
+        list: action("list"),
+        create: action("create"),
+        remove: action("remove"),
+        clientListing: action("clients"),
+        intraListing: action("intra"),
+        download: action("download"),
+    };
+});
+
+const ok = (data: unknown) => ({
+    kind: "success",
+    status: 200,
+    data: { data },
+});
+
+const calls = (kind: string) =>
+    mocks.dispatch.mock.calls
+        .map(([action]) => action)
+        .filter((action) => action.kind === kind);
+
+beforeEach(() => {
+    mocks.dispatch.mockReset();
+    mocks.navigate.mockReset();
+    mocks.toast.mockReset();
+    mocks.responses = {};
+    mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+        unwrap: async () => ok(mocks.responses[action.kind] ?? []),
+    }));
+});
+afterEach(cleanup);
+
+describe("vat return list", () => {
+    it("shows the periods with their balance", async () => {
+        mocks.responses["list"] = [
+            {
+                id: "vr-1",
+                period_start: "2027-01-01",
+                period_end: "2027-03-31",
+                status: "closed",
+                grids: {},
+                total_due: "117.50",
+                total_refund: "0.00",
+            },
+        ];
+        render(<List />);
+        const row = await screen.findByTestId("return-row");
+        expect(row).toHaveTextContent("Lezárt");
+        expect(row).toHaveTextContent("117,50");
+    });
+
+    it("creates the next open period and opens it", async () => {
+        mocks.responses["create"] = { id: "vr-2" };
+        render(<List />);
+        fireEvent.click(screen.getByRole("button", { name: /Új bevallás/ }));
+        await waitFor(() =>
+            expect(mocks.navigate).toHaveBeenCalledWith(
+                "/afa-bevallas/reszletek/vr-2",
+            ),
+        );
+        expect(calls("create")[0].payload).toEqual({ period_start: "" });
+    });
+});
+
+describe("listings", () => {
+    it("show the client listing of last year with its total", async () => {
+        mocks.responses["clients"] = [
+            {
+                customer_id: "c-1",
+                name: "Klant nv",
+                vat_number: "BE0123456749",
+                turnover: "1000.00",
+                vat: "210.00",
+            },
+            {
+                customer_id: "c-2",
+                name: "Klant bv",
+                vat_number: "BE0987654321",
+                turnover: "500.00",
+                vat: "105.00",
+            },
+        ];
+        render(<ClientListing today={new Date(2027, 1, 10)} />);
+        expect(await screen.findAllByTestId("listing-row")).toHaveLength(2);
+        expect(calls("clients")[0].payload).toEqual({ year: "2026" });
+        expect(screen.getByTestId("total-turnover")).toHaveTextContent(
+            /1\s?500,00/,
+        );
+    });
+
+    it("show the intra-Community listing of the last quarter", async () => {
+        mocks.responses["intra"] = [
+            {
+                customer_id: "c-3",
+                name: "Kunde GmbH",
+                vat_number: "DE123456789",
+                code: "S",
+                amount: "800.00",
+            },
+        ];
+        render(<IntraListing today={new Date(2027, 4, 2)} />);
+        const row = await screen.findByTestId("listing-row");
+        expect(row).toHaveTextContent("S: szolgáltatás");
+        expect(calls("intra")[0].payload).toEqual({
+            period_start: "2027-01-01",
+            period_end: "2027-03-31",
+        });
+        fireEvent.change(screen.getByLabelText("Ettől"), {
+            target: { value: "2027-04-01" },
+        });
+        fireEvent.change(screen.getByLabelText("Eddig"), {
+            target: { value: "2027-06-30" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Mutat" }));
+        await waitFor(() => expect(calls("intra")).toHaveLength(2));
+        expect(calls("intra")[1].payload).toEqual({
+            period_start: "2027-04-01",
+            period_end: "2027-06-30",
+        });
+    });
+});
