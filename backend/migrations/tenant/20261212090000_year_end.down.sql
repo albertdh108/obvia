@@ -37,6 +37,7 @@ BEGIN
         FROM bank_statement_lines l JOIN bank_statements s ON s.id = l.statement_id
         WHERE l.id = rec.line_id;
     IF NOT FOUND THEN
+        -- the line goes with its draft statement
         RETURN OLD;
     END IF;
     IF posted AND rec.journal_entry_id IS NULL THEN

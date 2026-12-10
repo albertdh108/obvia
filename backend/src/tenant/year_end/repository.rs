@@ -286,6 +286,7 @@ pub async fn state_on(
              JOIN accounting_entries e ON e.id = l.entry_id
              JOIN accounting_accounts a ON a.id = l.account_id
              WHERE e.status = 'posted' AND e.entry_date BETWEEN $2 AND $3
+               AND e.kind IS DISTINCT FROM 'allocation'
                AND left(a.code, 2) IN ('69', '79') AND $1 IS NOT NULL",
             &fiscal_year,
         )
