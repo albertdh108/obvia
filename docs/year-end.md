@@ -405,6 +405,26 @@ keeps its value; `""` or `null` clears it.
 Journal type `opening` is new (code OPE in nl/en, OUV in fr); it is created
 for every company that has the standard journals.
 
+### As built (server, 9a and 9b)
+
+What the server does beyond or apart from the contract above:
+
+| Point | As built |
+|---|---|
+| Closing refused | 422 with one general message ("see the checks"), not the checks themselves; the client reloads the preview. Allocation errors (missing account, distribution with a loss) come as one 422 message. |
+| `allocation_accounts_used` | Lines of the allocation entry itself do not count. |
+| Year-end entries | Allocation, opening entry and opening balance carry `kind` on the entry and cannot be reversed (422); they are not held by the VAT lock. |
+| Opening balance `/get` | 404 for an unknown fiscal year. `reason` order: posted, not the first year, closed year. |
+| Opening balance lines | Also refused: document date, due date or payment reference without a document number; a due date before the document date; a document number over 50 characters. Errors per line under `fields.lines.<index>.<field>`. |
+| Posting the opening balance | An empty document date of an open item becomes the first day of the year, an empty due date the document date. The journal is the opening journal of the settings, else any active journal of type opening. |
+| `/delete` | 404 when there is no draft. |
+| `/open_items` | `payment_status` is `open`, `partial` or `paid` (as for invoices); `open_only` is `true` or `1`. |
+| CSV import | The first line is a header when its first field does not start with a digit. A contact is found by VAT number (also without `BE`, any punctuation), else by name (case is ignored); two contacts with the name is an error on that line. A file that is empty or not UTF-8: 422 under `fields.file`. |
+| Bank suggestions | An open item found by the IBAN of its contact has the new reason `contact_iban` (a proposal, never automatic). By structured reference it is `structured_reference` (automatic with the exact open amount) as for invoices. |
+| Trial balance | Accounts with only a provisional opening balance get a row. |
+| General ledger | `total_debit`/`total_credit` are the lines of the year only; `closing_balance` includes `opening_balance`. |
+| Down migration | Restores the schema exactly; it refuses on a database with year-end data (allocations of open items, entries with `kind`). |
+
 ## Open questions
 
 | Nr | Question | Proposal |
