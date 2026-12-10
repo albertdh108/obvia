@@ -5,6 +5,9 @@ new section starts.
 
 | Since | Point | When |
 |---|---|---|
+| 10 Dec 2026 | VAT: co-contractor in construction (grids 45/87), import with ET 14000 (grid 57), margin schemes | after section 8 |
+| 10 Dec 2026 | Direct filing in Intervat instead of uploading the XML | after section 8 |
+| 10 Dec 2026 | Corrections of earlier periods in the intra-Community listing | after section 8 |
 | 4 Dec 2026 | Peppol webhooks instead of polling (needs a public address) | after section 7 |
 | 4 Dec 2026 | Peppol Invoice Response (accept/refuse) and Message Level Response | after section 7 |
 | 4 Dec 2026 | Country formats Factur-X, XRechnung; other Peppol providers | with the country packs |
