@@ -1243,12 +1243,21 @@ export const en: Translation = {
             "Upload the file in Belcotax-on-web. Sending a form with the same key again replaces it.",
     },
     annual_accounts: {
+        other_errors: "Invalid fields that are not on the screen: {{fields}}",
+        upload_save_first:
+            "Save the chosen model first; the file is read in the saved model.",
+        previous_start: "Start of the previous fiscal year",
+        previous_end: "End of the previous fiscal year",
+        previous_dates: "Previous fiscal year: {{start}} – {{end}}",
+        previous_identical:
+            "Last year's amounts are identical to the published ones",
         title: "Annual accounts (National Bank)",
         hint: "The annual accounts of the fiscal year in the model of the National Bank of Belgium. Amounts come from the books; the input fields are typed in. After saving, download the PDF and the XBRL file; upload the XBRL file in the filing application of the National Bank.",
         model: "Model",
         meeting_date: "Date of the general meeting",
         no_employees: "No employees (no social balance sheet)",
-        model_changed: "The model changes when you save.",
+        model_changed:
+            "The model changes when you save; the PDF and XBRL follow the saved model.",
         save: "Save",
         saved: "Annual accounts saved",
         download_pdf: "Download PDF",

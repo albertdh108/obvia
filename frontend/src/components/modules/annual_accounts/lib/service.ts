@@ -64,6 +64,11 @@ export interface SaveInput {
     current: Record<string, string>;
     /** Rubric code to value, last year. */
     previous: Record<string, string>;
+    /** Last year's dates when typed in (YYYY-MM-DD or empty). */
+    previous_start: string;
+    previous_end: string;
+    /** `null`: the default (yes when last year comes from its filing). */
+    previous_identical: boolean | null;
 }
 
 export interface PreviousFilingInput {
@@ -97,17 +102,23 @@ export function saveCompany(
     });
 }
 
+/** `model`: show the annual account in another model than the saved one. */
 export function getAccount(
     fiscal_year_id: string,
+    model: string | undefined,
     token: string | null,
     signal?: AbortSignal,
 ) {
-    return apiRequest(`${BASE}/get?fiscal_year_id=${q(fiscal_year_id)}`, {
-        method: "GET",
-        token,
-        signal,
-        guard: isAnnualAccountResponse,
-    });
+    const other = model ? `&model=${q(model)}` : "";
+    return apiRequest(
+        `${BASE}/get?fiscal_year_id=${q(fiscal_year_id)}${other}`,
+        {
+            method: "GET",
+            token,
+            signal,
+            guard: isAnnualAccountResponse,
+        },
+    );
 }
 
 export function saveAccount(

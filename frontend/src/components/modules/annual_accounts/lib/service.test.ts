@@ -169,12 +169,17 @@ describe("annual accounts service", () => {
             jsonResponse(200, { data: accountData }),
         );
         vi.stubGlobal("fetch", fetch);
-        expect(await getAccount("fy-1", "t")).toMatchObject({
+        expect(await getAccount("fy-1", undefined, "t")).toMatchObject({
             kind: "success",
             data: { data: { tables: [{ rows: [{ code: "20/58" }] }] } },
         });
         expect(request(fetch)[0]).toBe(
             "/api/annual_accounts/get?fiscal_year_id=fy-1",
+        );
+        fetch.mockClear();
+        await getAccount("fy-1", "m01-f", "t");
+        expect(request(fetch)[0]).toBe(
+            "/api/annual_accounts/get?fiscal_year_id=fy-1&model=m01-f",
         );
 
         fetch.mockClear();
@@ -185,6 +190,9 @@ describe("annual accounts service", () => {
             no_employees: true,
             current: { "9087": "1,5" },
             previous: {},
+            previous_start: "",
+            previous_end: "",
+            previous_identical: null,
         };
         await saveAccount(input, "t");
         expect(request(fetch)[0]).toBe("/api/annual_accounts/save");

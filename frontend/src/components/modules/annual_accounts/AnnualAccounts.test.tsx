@@ -83,7 +83,7 @@ const account = (overrides: object = {}) => ({
     provisional: true,
     model: "m87-f",
     meeting_date: "2027-06-10",
-    no_employees: true,
+    no_employees: false,
     previous_source: "none",
     previous_year: null,
     previous_filing_name: null,
@@ -93,6 +93,7 @@ const account = (overrides: object = {}) => ({
         {
             section: "s.04.00",
             id: "balance",
+            title: "ACTIVA",
             part: "balance_sheet",
             columns: [
                 { id: "c1", label: "Boekjaar", period: "current" },
@@ -231,9 +232,9 @@ describe("annual accounts page", () => {
 
     it("shows the tables of the most recent year and saves the rubrics typed in", async () => {
         render(<AnnualAccounts />);
-        expect(await screen.findByTestId("table-balance")).toHaveTextContent(
-            /51\s170,00/,
-        );
+        expect(
+            await screen.findByTestId("table-s.04.00-balance"),
+        ).toHaveTextContent(/51\s170,00/);
         expect(calls("get")[0].payload).toEqual({ fiscal_year_id: "fy-2026" });
         expect(screen.getByTestId("checks")).toHaveTextContent(
             "Het boekjaar is nog niet afgesloten",
@@ -252,9 +253,12 @@ describe("annual accounts page", () => {
             fiscal_year_id: "fy-2026",
             model: "m81-f",
             meeting_date: "2027-06-10",
-            no_employees: true,
+            no_employees: false,
             current: { "1001": "1.5" },
             previous: { "20/58": "40000" },
+            previous_start: "",
+            previous_end: "",
+            previous_identical: null,
         });
     });
 
@@ -267,7 +271,7 @@ describe("annual accounts page", () => {
         };
         mocks.results.get = ok(filed);
         render(<AnnualAccounts />);
-        await screen.findByTestId("table-balance");
+        await screen.findByTestId("table-s.04.00-balance");
         const input = screen.getByLabelText("20/58 Vorig boekjaar");
         expect(input).toHaveValue("");
         expect(input).toHaveAttribute(
@@ -291,7 +295,7 @@ describe("annual accounts page", () => {
             },
         };
         render(<AnnualAccounts />);
-        await screen.findByTestId("table-balance");
+        await screen.findByTestId("table-s.04.00-balance");
         fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
         expect(
             await screen.findByText("Legfeljebb egy tizedes"),
@@ -300,7 +304,8 @@ describe("annual accounts page", () => {
 
     it("uploads last year's filing and downloads the files", async () => {
         render(<AnnualAccounts />);
-        await screen.findByTestId("table-balance");
+        await screen.findByTestId("table-s.04.00-balance");
+        mocks.results.get = mocks.results.upload;
         const file = new File(["<xbrl/>"], "vorig.xbrl");
         fireEvent.change(screen.getByTestId("previous-file"), {
             target: { files: [file] },
@@ -343,10 +348,110 @@ describe("annual accounts page", () => {
             }),
         );
         render(<AnnualAccounts />);
-        await screen.findByTestId("table-balance");
+        await screen.findByTestId("table-s.04.00-balance");
         expect(
             screen.getByRole("button", { name: /XBRL-fájl letöltése/ }),
         ).toBeDisabled();
+    });
+
+    it("shows a readable title and hides the social balance without employees", async () => {
+        render(<AnnualAccounts />);
+        const balance = await screen.findByTestId("table-s.04.00-balance");
+        expect(balance).toHaveTextContent("ACTIVA");
+        expect(balance).not.toHaveTextContent("s.04.00");
+        expect(screen.getByTestId("table-s.10.00-social")).toBeInTheDocument();
+        fireEvent.click(screen.getByLabelText(/Nincs alkalmazott/));
+        expect(screen.queryByTestId("table-s.10.00-social")).toBeNull();
+    });
+
+    it("shows another model before saving and keeps what is typed", async () => {
+        render(<AnnualAccounts />);
+        await screen.findByTestId("table-s.04.00-balance");
+        fireEvent.change(screen.getByLabelText("1001 Voltijds"), {
+            target: { value: "2" },
+        });
+        fireEvent.change(screen.getByLabelText("20/58 Vorig boekjaar"), {
+            target: { value: "7" },
+        });
+        // The other model has no editable 20/58 of last year.
+        const other = account({ model: "m81-f" });
+        other.tables[0].rows[0].cells[1] = {
+            ...other.tables[0].rows[0].cells[1],
+            editable: false,
+        };
+        mocks.results.get = ok(other);
+        fireEvent.change(screen.getByTestId("model"), {
+            target: { value: "m81-f" },
+        });
+        await waitFor(() => expect(calls("get")).toHaveLength(2));
+        expect(calls("get")[1].payload).toEqual({
+            fiscal_year_id: "fy-2026",
+            model: "m81-f",
+        });
+        await waitFor(() =>
+            expect(screen.getByLabelText("1001 Voltijds")).toHaveValue("2"),
+        );
+        expect(
+            screen.getByRole("button", {
+                name: /Tavalyi XBRL-fájl feltöltése/,
+            }),
+        ).toBeDisabled();
+        expect(
+            screen.getByRole("button", { name: /XBRL-fájl letöltése/ }),
+        ).toBeDisabled();
+
+        mocks.results.save = {
+            kind: "http_error",
+            status: 422,
+            body: {
+                error: {
+                    message: "Hibás mezők",
+                    fields: { "current.9999": "Nem írható" },
+                },
+            },
+        };
+        fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+        await waitFor(() => expect(calls("save")).toHaveLength(1));
+        const input = calls("save")[0].payload.input;
+        expect(input.model).toBe("m81-f");
+        expect(input.current).toEqual({ "1001": "2" });
+        expect(input.previous).toEqual({});
+        await waitFor(() =>
+            expect(mocks.toast).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: expect.stringContaining("current.9999"),
+                }),
+            ),
+        );
+    });
+
+    it("types last year's dates when last year is not known", async () => {
+        mocks.results.get = ok(
+            account({
+                previous_dates_editable: true,
+                previous_identical: false,
+                previous_identical_chosen: null,
+            }),
+        );
+        render(<AnnualAccounts />);
+        await screen.findByTestId("table-s.04.00-balance");
+        fireEvent.change(screen.getByLabelText("Az előző üzleti év kezdete"), {
+            target: { value: "2025-01-01" },
+        });
+        fireEvent.change(screen.getByLabelText("Az előző üzleti év vége"), {
+            target: { value: "2025-12-31" },
+        });
+        expect(
+            screen.getByLabelText(/megegyeznek a közzétettekkel/),
+        ).not.toBeChecked();
+        fireEvent.click(screen.getByLabelText(/megegyeznek a közzétettekkel/));
+        fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+        await waitFor(() => expect(calls("save")).toHaveLength(1));
+        expect(calls("save")[0].payload.input).toMatchObject({
+            previous_start: "2025-01-01",
+            previous_end: "2025-12-31",
+            previous_identical: true,
+        });
     });
 
     it("edits and saves the officers", async () => {
@@ -355,6 +460,9 @@ describe("annual accounts page", () => {
             "Kerkstraat 1, 9000 Gent, BE",
         );
         expect(screen.getAllByTestId("officer")).toHaveLength(1);
+        fireEvent.change(await screen.findByLabelText("1001 Voltijds"), {
+            target: { value: "3" },
+        });
         fireEvent.click(
             screen.getByRole("button", { name: /Személy hozzáadása/ }),
         );
@@ -376,7 +484,11 @@ describe("annual accounts page", () => {
             name: "Beheer BV",
             country: "BE",
         });
-        // The annual account is read again with the new data.
+        // The annual account is read again with the new data, keeping
+        // what is typed.
         await waitFor(() => expect(calls("get")).toHaveLength(2));
+        await waitFor(() =>
+            expect(screen.getByLabelText("1001 Voltijds")).toHaveValue("3"),
+        );
     });
 });

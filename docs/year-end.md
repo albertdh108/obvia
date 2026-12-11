@@ -248,18 +248,22 @@ does not decide whether it is small or micro.
 |---|---|---|
 | `GET /company` | | company data (name, enterprise number, address from the owner profile; legal form, court, last deed date), officers, and the lists `legal_forms`, `courts`, `functions` (code and label nl/fr/de/en) |
 | `PUT /company` | `legal_form`, `court`, `last_deed_date`, `officers[]` (`kind` person/company, `name`, `first_name`, `enterprise_number`, `function`, `mandate_start`, `mandate_end`, address, `country` ISO) | as `GET /company`; field errors `legal_form`, `officers.<n>.<field>` |
-| `GET /get?fiscal_year_id=` | | the annual account (below) |
-| `PUT /save` | `fiscal_year_id`, `model` (`m87-f`, `m81-f`, `m07-f`, `m01-f`), `meeting_date`, `no_employees`, `current` and `previous` (rubric code to value, only the cells typed in) | the annual account; field errors `model`, `meeting_date`, `current.<code>`, `previous.<code>` |
-| `POST /previous_filing` | `fiscal_year_id`, `model`, `file_name`, `content` (the XBRL file as text) | the annual account with last year from the file; 422 when the file is not XBRL or has nothing of the model |
+| `GET /get?fiscal_year_id=&model=` | `model` optional: show another model than the saved one (nothing saved) | the annual account (below) |
+| `PUT /save` | `fiscal_year_id`, `model` (`m87-f`, `m81-f`, `m07-f`, `m01-f`), `meeting_date`, `no_employees`, `current` and `previous` (rubric code to value, only the cells typed in), `previous_start`, `previous_end` (last year's dates when typed in), `previous_identical` (`true`/`false`, `null` = default) | the annual account; field errors `model`, `meeting_date`, `previous_start`, `previous_end`, `current.<code>`, `previous.<code>` |
+| `POST /previous_filing` | `fiscal_year_id`, `model` (used only before the first save; otherwise the saved model), `file_name`, `content` (the XBRL file as text) | the annual account with last year from the file; 422 when the file is not XBRL or has nothing of the model |
 | `DELETE /previous_filing?fiscal_year_id=` | | the annual account without the file |
-| `GET /xbrl?fiscal_year_id=` | | `<enterprise number>-<end date>-<model>.xbrl` |
+| `GET /xbrl?fiscal_year_id=` | | `<enterprise number>-<end date>-<model>.xbrl`; 422 while the checks have an error |
 | `GET /pdf?fiscal_year_id=` | | `annual-account-<end date>.pdf` |
 
 The annual account: `fiscal_year`, `saved`, `provisional`, `model` (default
 m87-f), `meeting_date`, `no_employees` (default true), `previous_source`
-(`books`, `filing` or `none`), `previous_year`, `previous_filing_name`, the
-company and officers as filed, `tables` (per table of the model: `section`,
-`part` balance_sheet/income_statement/allocation/notes/social, columns, rows
+(`books`, `filing` or `none`), `previous_year`, `previous_start` and
+`previous_end` (none without figures of last year), `previous_dates_editable`,
+`previous_identical` (as filed) and `previous_identical_chosen` (as saved,
+`null` = default), `previous_filing_name`, the company and officers as
+filed, `tables` (per table of the model: `section`, `title` (readable, may
+be null), `part` balance_sheet/income_statement/allocation/notes/social;
+without social tables when `no_employees`), columns, rows
 with `code`, `label` in the user's language, `depth`, and cells with
 `code`, `period`, `kind` amount/decimal/number/text, `value`, `source`
 books/manual/filing/last_year/none, `editable`), `checks` (`code`, `level`
@@ -270,18 +274,20 @@ no rubric), `taxonomy`.
 
 | Point | As built |
 |---|---|
-| Country pack | `backend/src/tenant/annual_accounts/packs/be/`: one JSON per model (cells generated from the taxonomy), `lists.json` (legal forms, courts, functions, countries, postcodes; generated), `mapping.json` (by hand: MAR accounts per rubric, with overrides for m07-f and m01-f). |
-| Figures | Classes 1-5: balance at the end of the year (opening balance and opening entry included); classes 6-7: movements of the year. Results of earlier years go to 14. Overdrafts on 55 go to the debts (430/8) by sign; 499 to 490/1 or 492/3 by sign. |
+| Country pack | `backend/src/tenant/annual_accounts/packs/be/`: one JSON per model (cells generated from the taxonomy), `lists.json` (legal forms, courts, functions, countries, postcodes; generated), `mapping.json` (by hand: MAR accounts per rubric, with overrides for m07-f and m01-f). The models are those of `fws/26.0` in the package (regenerated 11 Dec 2026; before, m07-f and m01-f came from 19.5 by mistake). |
+| Equity with capital (m07-f, m01-f) | 10 = 100 − 101; 11 = 1100/10 (accounts 1100, 1110) + 1109/19 (other 11); 10/11 = 10 + 11; 130/1 = 130 + 1311 + 1312 + 1313 + 1319 (other 131). |
+| Figures | Classes 1-5: balance at the end of the year (opening balance and opening entry included); classes 6-7: movements of the year. Results of earlier years go to 14. Credit institutions 550, 551, 552 and 553 are netted per group (issued cheques 5501 with the current account 5500) and go to the assets (54/58) or, when credit, to the debts (430/8); other 55 accounts by their own sign; 499 to 490/1 or 492/3 by sign. Several banks under 550 are netted together. |
 | Open year | Allowed, with the warning "provisional". The year's result goes into 14, and the allocation rubrics 690/790 and 693/793 are filled so that the allocation table adds up. |
-| Previous year | The fiscal year ending the day before the start, when it has posted entries; else the uploaded XBRL filing; else the figures typed in. A filing of another year gives a warning. |
+| Previous year | The fiscal year ending the day before the start, when it has posted entries; else the uploaded XBRL filing; else the figures typed in. A filing of another year gives a warning. Values of the filing go through the same check as typed values; those that do not fit are left out with a warning. Last year's dates: from Obvia, else from the filing (its start and end date facts), else typed in; figures of last year without dates are an error. "Identical to the published amounts": saved choice, default yes only for a filing. |
+| Model | The model select shows the tables of the chosen model at once (`/get?model=`), keeping what is typed; saving sends only the cells of that model, errors on other cells come as one message. The upload reads the filing in the saved model (the button waits for the save when the model was changed). |
 | Typed in | Every cell not computed from the books is editable (debts 8912/8913, social balance, notes without accounts); values are checked by metric (two decimals, not negative or not positive where the taxonomy says so, whole numbers, one decimal for FTE). |
 | Fixed-asset note | From classes 20-28: the digit after the MAR group says acquisition value (0), revaluation (8) or depreciation (9), or uncalled (1 under 280/282/284). Increases and decreases are the debit and credit movements of the year; write-backs and transfers are not split out. |
-| MAR template | 39 accounts added (2100 ... 279: acquisition value, revaluation, depreciation per group), names in nl and fr. Only new companies get them; existing companies add them by hand. |
+| MAR template | 39 accounts added (2100 ... 279: acquisition value, revaluation, depreciation per group), names in nl and fr. The migration `20261215090000_annual_accounts_review` adds them to existing companies where the parent account exists and the account does not (name in the language of the invoicing settings); an added account does not take postings when the company already has longer accounts under it (e.g. 230000 under 230). |
 | Company data | Legal form, court and last deed date in `company_legal_data`, officers in `company_officers`. Saving an annual account copies the company data and officers into it; a later change of the company data shows in that annual account only after it is saved again. |
-| Checks (errors) | Assets differ from liabilities; negative amount in a rubric that cannot be negative; accounts with a balance in no rubric; 8912 + 8913 differ from 17; legal form, enterprise number (10 digits), address, last deed date or officers missing. Warnings: provisional, meeting date missing, previous year missing, filing of another year. |
-| XBRL | Identification (s.01, s.02, officers) written by hand in `xbrl.rs`; postcode from the list when in Belgium; officer address type "official address"; facts 20/58 and 10/49 always present. Duplicate facts (same concept and dimensions in two tables) are written once. |
-| Screens | Accounting > Annual account (`/eves-beszamolo`): fiscal year (most recent first), model, meeting date, "no employees", save, PDF, XBRL (disabled while there are errors or before the first save), checks, unmapped accounts, last year (upload or remove a filing when the previous year is not in Obvia), the tables per part with inputs for the editable cells and their field errors (a value from last year's filing or annual account shows grey until typed over), and the company data with the officers editor. |
-| Arelle (26.0.15) | m87-f and m81-f: 0 errors, 0 warnings. m07-f and m01-f: 2 errors (`va_03.02.0_0003`, `va_03.02.0_0006`), see open question 13. |
+| Checks (errors) | Assets differ from liabilities; negative amount in a rubric that cannot be negative; accounts with a balance in no rubric; 8912 + 8913 differ from 17; legal form, enterprise number (10 digits), address, last deed date or officers missing. Last year's figures without its dates. Officers: two with the same name and kind are refused (names identify them in the XBRL file). Warnings: provisional, meeting date missing, previous year missing, filing of another year, filing values left out. |
+| XBRL | Identification (s.01, s.02, officers) written by hand in `xbrl.rs`; postcode from the list when in Belgium; officer address type atc:m001 ("address of the registered office or domicile"); facts 20/58 and 10/49 always present. Duplicate facts (same concept and dimensions in two tables) are written once. |
+| Screens | Accounting > Annual account (`/eves-beszamolo`): fiscal year (most recent first), model, meeting date, "no employees" (hides the social balance at once), save, PDF, XBRL (disabled while there are errors, before the first save or with an unsaved model), checks, unmapped accounts, last year (upload or remove a filing when the previous year is not in Obvia; last year's dates when typed in; "identical to the published amounts"), the tables per part with a readable title and inputs for the editable cells and their field errors (a value from last year's filing or annual account shows grey until typed over), and the company data with the officers editor. Reloads after an upload, a removal or saving the company data keep what is typed and not saved (model, dates, values). The PDF prints the first row of a table when it has a code (17/49, 9906). |
+| Arelle (26.0.15) | All four models: 0 errors, 0 warnings (sample year 2026). |
 
 ## API (9a and 9b)
 
@@ -509,10 +515,12 @@ What the server does beyond or apart from the contract above:
 | 10 | Non-deductible VAT is not on the fiche (boxes take the net of the lines). Most such beneficiaries are VAT-registered and excluded anyway. | no change unless a case comes up |
 | 11 | An invoice dated next year but paid this year (advance) is in neither year. | rare; enter by hand in Belcotax-on-web |
 | 12 | Unflagging a supplier, or a fiche that falls below the threshold after a correction, does not remove a fiche already sent: Obvia makes no delete file (`urn:f:x:1`) yet. | delete it in Belcotax-on-web; a delete file later |
-| 13 | m07-f and m01-f (with capital): the CBSO rules `va_03.02.0_0003` and `va_03.02.0_0006` expect 10/11 and 11, but in taxonomy 26.0 rubrics 11 and 130 are not valid cells of these models. | ask the CBSO; until then use m87-f or m81-f, or file m07-f/m01-f with the warning of the filing application |
+| 13 | m07-f and m01-f (with capital): Arelle errors on 10/11 and 11. | closed (11 Dec 2026): the tool had read the 19.5 models; with the 26.0 models and the new equity mapping, 0 errors |
 | 14 | A director that is a company must name a permanent representative; Obvia does not file one yet. | add the representative to the officer |
 | 15 | The box "verification by an external accountant" (s.01) is not filled. | ask the accountant whether LPI ticks it |
 | 16 | 8912/8913 (debts with more than a year left / guaranteed) are typed in, not split from the books. | keep typed in |
+| 17 | Several banks under 550 are netted together (one bank in overdraft, another in credit gives one net amount). The MAR nets per group 550-553; Obvia has no per-bank grouping. | ask the accountant whether banks should be kept apart (e.g. by sub-account) |
+| 18 | Unticking "no employees" shows the social balance only after saving. | fine for LPI (no employees) |
 
 ## Tests
 

@@ -1249,12 +1249,21 @@ export const nl: Translation = {
             "Laad het bestand op in Belcotax-on-web. Een fiche met dezelfde sleutel opnieuw versturen vervangt ze.",
     },
     annual_accounts: {
+        other_errors: "Foute velden die niet op het scherm staan: {{fields}}",
+        upload_save_first:
+            "Bewaar eerst het gekozen model; het bestand wordt in het bewaarde model gelezen.",
+        previous_start: "Begin van het vorige boekjaar",
+        previous_end: "Einde van het vorige boekjaar",
+        previous_dates: "Vorig boekjaar: {{start}} – {{end}}",
+        previous_identical:
+            "De bedragen van vorig jaar zijn gelijk aan de neergelegde",
         title: "Jaarrekening (Nationale Bank)",
         hint: "De jaarrekening van het boekjaar in het model van de Nationale Bank van België. De bedragen komen uit de boekhouding; de invulvakken typt u zelf. Na het bewaren downloadt u de PDF en het XBRL-bestand; het XBRL-bestand laadt u op in de neerleggingstoepassing van de Nationale Bank.",
         model: "Model",
         meeting_date: "Datum van de algemene vergadering",
         no_employees: "Geen personeel (geen sociale balans)",
-        model_changed: "Het model verandert bij het bewaren.",
+        model_changed:
+            "Het model verandert bij het bewaren; de PDF en het XBRL-bestand volgen het bewaarde model.",
         save: "Bewaren",
         saved: "Jaarrekening bewaard",
         download_pdf: "PDF downloaden",

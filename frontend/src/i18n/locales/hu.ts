@@ -1247,12 +1247,20 @@ export const hu = {
             "Töltse fel a fájlt a Belcotax-on-web oldalon. Az azonos kulcsú fiche-ek újraküldéskor felülírják a korábbiakat.",
     },
     annual_accounts: {
+        other_errors: "Hibás mezők, amelyek nincsenek a képernyőn: {{fields}}",
+        upload_save_first:
+            "Előbb mentse a választott modellt; a fájl a mentett modellben kerül beolvasásra.",
+        previous_start: "Az előző üzleti év kezdete",
+        previous_end: "Az előző üzleti év vége",
+        previous_dates: "Az előző üzleti év: {{start}} – {{end}}",
+        previous_identical: "Az előző év összegei megegyeznek a közzétettekkel",
         title: "Éves beszámoló (Nemzeti Bank)",
         hint: "Az üzleti év éves beszámolója a belga Nemzeti Bank modelljében. Az összegek a könyvelésből jönnek; a kék mezőket kézzel kell kitölteni. Mentés után a PDF és az XBRL-fájl letölthető; az XBRL-fájlt a Nemzeti Bank beadási alkalmazásában kell feltölteni.",
         model: "Modell",
         meeting_date: "A közgyűlés dátuma",
         no_employees: "Nincs alkalmazott (nincs szociális mérleg)",
-        model_changed: "A modell a mentés után változik.",
+        model_changed:
+            "A modell a mentéskor változik; a PDF és az XBRL a mentett modellt követi.",
         save: "Mentés",
         saved: "Az éves beszámoló mentve",
         download_pdf: "PDF letöltése",

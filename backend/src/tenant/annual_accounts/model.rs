@@ -170,6 +170,8 @@ pub struct AnnualAccountView {
     pub previous_dates_editable: bool,
     /// Last year's amounts are identical to the published ones.
     pub previous_identical: bool,
+    /// As saved; `None`: the default applies (yes for a filing).
+    pub previous_identical_chosen: Option<bool>,
     pub previous_filing_name: Option<String>,
     pub company: CompanyData,
     pub officers: Vec<Officer>,

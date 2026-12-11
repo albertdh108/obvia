@@ -81,8 +81,7 @@ OBVIA_NBB_TAXONOMY_DIR=~/nbb-taxonomie cargo test annual_accounts::tests::xbrl
 Without the variable the test passes without checking. With it, the test
 writes a sample filing per model (all four) to a temporary folder, runs the
 `obvia-arelle` container on it with `--formula run`, prints errors and
-warnings, and fails on an error in m87-f or m81-f. m07-f and m01-f are
-printed only: see docs/year-end.md, 9d, open questions.
+warnings, and fails on an error in any model.
 
 `OBVIA_NBB_KEEP_DIR=<folder>` keeps each generated filing and its Arelle log
 in that folder, to look at or to upload by hand in the filing application.
@@ -93,5 +92,15 @@ Result on 11 Dec 2026 (taxonomy 26.0.15):
 |---|---|---|
 | m87-f | 0 | 0 |
 | m81-f | 0 | 0 |
-| m07-f | 2 (`va_03.02.0_0003`, `va_03.02.0_0006`) | 0 |
-| m01-f | 2 (same) | 0 |
+| m07-f | 0 | 0 |
+| m01-f | 0 | 0 |
+
+The package also holds the models of earlier framework versions
+(`fws/19.5`, `23.0`, `25.0`); `taxonomy.py` takes the one of the version of
+`TAXONOMY` (`fws/26.0`) and stops when it is not exactly one file. Until
+11 Dec 2026 it took the first match, which gave m07-f and m01-f of 19.5
+(equity 131/1310 instead of 130/1 and 1100/10).
+
+A real filing with a fiscal year still running (or test data in the
+future) gets the CBSO's error that the period starts in the future; that
+one is expected.

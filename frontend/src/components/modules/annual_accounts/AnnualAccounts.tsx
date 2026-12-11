@@ -88,6 +88,28 @@ function typedValues(account: AnnualAccount): Record<string, string> {
     return values;
 }
 
+/** The keys of the cells that can be typed in. */
+function editableKeys(account: AnnualAccount): Set<string> {
+    const keys = new Set<string>();
+    for (const table of account.tables) {
+        for (const row of table.rows) {
+            for (const cell of row.cells) {
+                if (cell.editable) keys.add(cellKey(cell.period, cell.code));
+            }
+        }
+    }
+    return keys;
+}
+
+/** Fields of the form other than the cells. */
+const FORM_FIELDS = new Set([
+    "fiscal_year_id",
+    "model",
+    "meeting_date",
+    "previous_start",
+    "previous_end",
+]);
+
 function shown(cell: AccountCell): string {
     if (cell.value === null || cell.value === undefined) return "";
     return cell.kind === "amount" ? formatAmount(cell.value) : cell.value;
@@ -106,10 +128,10 @@ function AccountTableView({
 }) {
     const { t } = useTranslation();
     return (
-        <Table data-testid={`table-${table.id}`}>
+        <Table data-testid={`table-${table.section}-${table.id}`}>
             <TableHeader>
                 <TableRow>
-                    <TableHead>{table.section}</TableHead>
+                    <TableHead>{table.title ?? ""}</TableHead>
                     <TableHead>{t("annual_accounts.code")}</TableHead>
                     {table.columns.map((column) => (
                         <TableHead key={column.id} className="text-right">
@@ -190,39 +212,94 @@ export default function AnnualAccounts() {
             ? chosenFiscalYear
             : (fiscalYears[0]?.value ?? "");
     const [account, setAccount] = React.useState<AnnualAccount | null>(null);
+    // The model saved; the one chosen below may differ until saved.
+    const [savedModel, setSavedModel] = React.useState("");
     const [model, setModel] = React.useState("");
+    // The model the tables are shown in ("" = the saved one).
+    const [viewModel, setViewModel] = React.useState("");
     const [meetingDate, setMeetingDate] = React.useState("");
     const [noEmployees, setNoEmployees] = React.useState(true);
+    const [previousStart, setPreviousStart] = React.useState("");
+    const [previousEnd, setPreviousEnd] = React.useState("");
+    // `null`: not chosen, the default of the server applies.
+    const [identical, setIdentical] = React.useState<boolean | null>(null);
     const [values, setValues] = React.useState<Record<string, string>>({});
     const [errors, setErrors] = React.useState<FieldErrors | null>(null);
     const [busy, setBusy] = React.useState(false);
     const [reload, setReload] = React.useState(0);
+    // The next load keeps what was typed and not saved yet.
+    const keepTyped = React.useRef(false);
     const fileInput = React.useRef<HTMLInputElement>(null);
 
-    const apply = (data: AnnualAccount) => {
+    /** Shows an annual account; `keep`: keep what is typed and not saved. */
+    const apply = (data: AnnualAccount, keep: boolean) => {
         setAccount(data);
         setErrors(null);
+        if (keep) {
+            const editable = editableKeys(data);
+            setValues((typed) => {
+                const merged = typedValues(data);
+                for (const [key, value] of Object.entries(typed)) {
+                    if (editable.has(key)) merged[key] = value;
+                }
+                return merged;
+            });
+            return;
+        }
+        setSavedModel(data.model);
         setModel(data.model);
         setMeetingDate(data.meeting_date ?? "");
         setNoEmployees(data.no_employees);
+        setPreviousStart(
+            data.previous_dates_editable ? (data.previous_start ?? "") : "",
+        );
+        setPreviousEnd(
+            data.previous_dates_editable ? (data.previous_end ?? "") : "",
+        );
+        setIdentical(data.previous_identical_chosen ?? null);
         setValues(typedValues(data));
     };
 
     useEffect(() => {
         if (fiscalYearId === "") return;
-        const request = dispatch(getAccount({ fiscal_year_id: fiscalYearId }));
+        const request = dispatch(
+            getAccount({
+                fiscal_year_id: fiscalYearId,
+                ...(viewModel === "" ? {} : { model: viewModel }),
+            }),
+        );
         request
             .unwrap()
             .then((result) =>
                 handleApiResult(result, {
-                    onSuccess: ({ data }) => apply(data),
+                    onSuccess: ({ data }) => {
+                        apply(data, keepTyped.current);
+                        keepTyped.current = false;
+                    },
                     onError: (message) =>
                         toast.add({ type: "error", title: message }),
                 }),
             )
             .catch(() => undefined);
         return () => request.abort();
-    }, [dispatch, fiscalYearId, reload]);
+    }, [dispatch, fiscalYearId, viewModel, reload]);
+
+    /** Reads the annual account again, keeping what is typed. */
+    const refresh = () => {
+        keepTyped.current = true;
+        setReload((n) => n + 1);
+    };
+
+    const chooseYear = (id: string) => {
+        setViewModel("");
+        setChosenFiscalYear(id);
+    };
+
+    const chooseModel = (code: string) => {
+        setModel(code);
+        keepTyped.current = true;
+        setViewModel(code === savedModel ? "" : code);
+    };
 
     const showError = (message: string) =>
         toast.add({ type: "error", title: message });
@@ -230,6 +307,11 @@ export default function AnnualAccounts() {
     const handleSave = async () => {
         setErrors(null);
         setBusy(true);
+        // Only the cells of the model shown (the one chosen).
+        const editable = data ? editableKeys(data) : new Set<string>();
+        const typed = Object.fromEntries(
+            Object.entries(values).filter(([key]) => editable.has(key)),
+        );
         const result = await dispatch(
             saveAccount({
                 input: {
@@ -237,20 +319,37 @@ export default function AnnualAccounts() {
                     model,
                     meeting_date: meetingDate,
                     no_employees: noEmployees,
-                    ...splitValues(values),
+                    ...splitValues(typed),
+                    previous_start: previousStart,
+                    previous_end: previousEnd,
+                    previous_identical: identical,
                 },
             }),
         ).unwrap();
         setBusy(false);
         handleApiResult(result, {
             onSuccess: ({ data }) => {
-                apply(data);
+                setViewModel("");
+                apply(data, false);
                 toast.add({
                     type: "success",
                     title: t("annual_accounts.saved"),
                 });
             },
-            onFieldErrors: setErrors,
+            onFieldErrors: (fields) => {
+                setErrors(fields);
+                // Errors on cells that are not on the screen.
+                const other = Object.keys(fields).filter(
+                    (key) => !FORM_FIELDS.has(key) && !editable.has(key),
+                );
+                if (other.length > 0) {
+                    showError(
+                        t("annual_accounts.other_errors", {
+                            fields: other.join(", "),
+                        }),
+                    );
+                }
+            },
             onError: showError,
         });
     };
@@ -259,11 +358,14 @@ export default function AnnualAccounts() {
         setErrors(null);
         setBusy(true);
         const content = await file.text();
+        // The filing is read in the saved model; before the first save,
+        // in the model chosen (which is then saved with it).
+        const filingModel = data?.saved ? savedModel : model;
         const result = await dispatch(
             uploadPreviousFiling({
                 input: {
                     fiscal_year_id: fiscalYearId,
-                    model,
+                    model: filingModel,
                     file_name: file.name,
                     content,
                 },
@@ -271,7 +373,10 @@ export default function AnnualAccounts() {
         ).unwrap();
         setBusy(false);
         handleApiResult(result, {
-            onSuccess: ({ data }) => apply(data),
+            onSuccess: () => {
+                setSavedModel(filingModel);
+                refresh();
+            },
             onFieldErrors: setErrors,
             onError: showError,
         });
@@ -282,7 +387,7 @@ export default function AnnualAccounts() {
             removePreviousFiling({ fiscal_year_id: fiscalYearId }),
         ).unwrap();
         handleApiResult(result, {
-            onSuccess: ({ data }) => apply(data),
+            onSuccess: refresh,
             onError: showError,
         });
     };
@@ -295,7 +400,7 @@ export default function AnnualAccounts() {
         const name =
             kind === "pdf"
                 ? `annual-account-${end}.pdf`
-                : `${account?.company.enterprise_number ?? ""}-${end}-${account?.model ?? ""}.xbrl`;
+                : `${account?.company.enterprise_number ?? ""}-${end}-${savedModel}.xbrl`;
         handleApiResult(result, {
             onSuccess: (blob) => saveBlob(blob, name),
             onError: showError,
@@ -309,6 +414,8 @@ export default function AnnualAccounts() {
             : null;
     const errorCount =
         data?.checks.filter((c) => c.level === "error").length ?? 0;
+    // Downloads and the upload follow the saved model.
+    const modelChanged = data !== null && model !== savedModel;
 
     return (
         <div className="space-y-6">
@@ -329,7 +436,7 @@ export default function AnnualAccounts() {
                                 id="fiscal_year_id"
                                 options={fiscalYears}
                                 value={fiscalYearId}
-                                onChange={setChosenFiscalYear}
+                                onChange={chooseYear}
                                 placeholder={t("reports.choose_fiscal_year")}
                             />
                         </div>
@@ -348,7 +455,7 @@ export default function AnnualAccounts() {
                                             ),
                                         }))}
                                         value={model}
-                                        onChange={setModel}
+                                        onChange={chooseModel}
                                     />
                                     <FieldErrorV2 error={errors?.model} />
                                 </div>
@@ -386,7 +493,7 @@ export default function AnnualAccounts() {
                     </div>
                     {data === null ? null : (
                         <>
-                            {model !== data.model ? (
+                            {modelChanged ? (
                                 <p className="text-sm text-amber-600">
                                     {t("annual_accounts.model_changed")}
                                 </p>
@@ -410,14 +517,18 @@ export default function AnnualAccounts() {
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    disabled={errorCount > 0 || !data.saved}
+                                    disabled={
+                                        errorCount > 0 ||
+                                        !data.saved ||
+                                        modelChanged
+                                    }
                                     onClick={() => void handleDownload("xbrl")}
                                 >
                                     {t("annual_accounts.download_xbrl")}{" "}
                                     <Download />
                                 </Button>
                             </div>
-                            {errorCount > 0 || !data.saved ? (
+                            {errorCount > 0 || !data.saved || modelChanged ? (
                                 <p className="text-xs text-muted-foreground">
                                     {t("annual_accounts.xbrl_hint")}
                                 </p>
@@ -504,7 +615,10 @@ export default function AnnualAccounts() {
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            disabled={busy}
+                                            disabled={
+                                                busy ||
+                                                (data.saved && modelChanged)
+                                            }
                                             onClick={() =>
                                                 fileInput.current?.click()
                                             }
@@ -527,7 +641,87 @@ export default function AnnualAccounts() {
                                         ) : null}
                                     </div>
                                 )}
+                                {data.saved && modelChanged ? (
+                                    <p className="text-xs text-muted-foreground">
+                                        {t("annual_accounts.upload_save_first")}
+                                    </p>
+                                ) : null}
                                 <FieldErrorV2 error={errors?.content} />
+                                {data.previous_dates_editable ? (
+                                    <div className="flex flex-wrap gap-3">
+                                        <div className="grid gap-1">
+                                            <Label htmlFor="previous_start">
+                                                {t(
+                                                    "annual_accounts.previous_start",
+                                                )}
+                                            </Label>
+                                            <Input
+                                                id="previous_start"
+                                                type="date"
+                                                value={previousStart}
+                                                onChange={(e) =>
+                                                    setPreviousStart(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    !!errors?.previous_start
+                                                }
+                                            />
+                                            <FieldErrorV2
+                                                error={errors?.previous_start}
+                                            />
+                                        </div>
+                                        <div className="grid gap-1">
+                                            <Label htmlFor="previous_end">
+                                                {t(
+                                                    "annual_accounts.previous_end",
+                                                )}
+                                            </Label>
+                                            <Input
+                                                id="previous_end"
+                                                type="date"
+                                                value={previousEnd}
+                                                onChange={(e) =>
+                                                    setPreviousEnd(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                aria-invalid={
+                                                    !!errors?.previous_end
+                                                }
+                                            />
+                                            <FieldErrorV2
+                                                error={errors?.previous_end}
+                                            />
+                                        </div>
+                                    </div>
+                                ) : data.previous_start && data.previous_end ? (
+                                    <p data-testid="previous-dates">
+                                        {t("annual_accounts.previous_dates", {
+                                            start: data.previous_start,
+                                            end: data.previous_end,
+                                        })}
+                                    </p>
+                                ) : null}
+                                <div className="flex items-center gap-2">
+                                    <Checkbox
+                                        id="previous_identical"
+                                        checked={
+                                            identical ??
+                                            data.previous_identical ??
+                                            false
+                                        }
+                                        onCheckedChange={(checked) =>
+                                            setIdentical(checked === true)
+                                        }
+                                    />
+                                    <Label htmlFor="previous_identical">
+                                        {t(
+                                            "annual_accounts.previous_identical",
+                                        )}
+                                    </Label>
+                                </div>
                             </div>
                         </>
                     )}
@@ -536,6 +730,9 @@ export default function AnnualAccounts() {
             {data === null
                 ? null
                 : PARTS.map((part) => {
+                      // Ticked "no employees": no social balance, also
+                      // before saving.
+                      if (part === "social" && noEmployees) return null;
                       const tables = data.tables.filter(
                           (table) => table.part === part,
                       );
@@ -550,7 +747,7 @@ export default function AnnualAccounts() {
                               <CardContent className="space-y-6">
                                   {tables.map((table) => (
                                       <AccountTableView
-                                          key={table.id}
+                                          key={`${table.section}-${table.id}`}
                                           table={table}
                                           values={values}
                                           errors={errors}
@@ -566,7 +763,7 @@ export default function AnnualAccounts() {
                           </Card>
                       );
                   })}
-            <Company onSaved={() => setReload((n) => n + 1)} />
+            <Company onSaved={refresh} />
         </div>
     );
 }

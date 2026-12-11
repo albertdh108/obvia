@@ -1250,12 +1250,21 @@ export const fr: Translation = {
             "Chargez le fichier dans Belcotax-on-web. Renvoyer une fiche avec la même clé la remplace.",
     },
     annual_accounts: {
+        other_errors: "Champs erronés qui ne sont pas à l'écran : {{fields}}",
+        upload_save_first:
+            "Enregistrez d'abord le modèle choisi ; le fichier est lu dans le modèle enregistré.",
+        previous_start: "Début de l'exercice précédent",
+        previous_end: "Fin de l'exercice précédent",
+        previous_dates: "Exercice précédent : {{start}} – {{end}}",
+        previous_identical:
+            "Les montants de l'exercice précédent sont identiques à ceux publiés",
         title: "Comptes annuels (Banque nationale)",
         hint: "Les comptes annuels de l'exercice dans le modèle de la Banque nationale de Belgique. Les montants viennent de la comptabilité ; les champs de saisie sont à remplir. Après l'enregistrement, téléchargez le PDF et le fichier XBRL ; déposez le fichier XBRL dans l'application de dépôt de la Banque nationale.",
         model: "Modèle",
         meeting_date: "Date de l'assemblée générale",
         no_employees: "Pas de personnel (pas de bilan social)",
-        model_changed: "Le modèle change à l'enregistrement.",
+        model_changed:
+            "Le modèle change à l'enregistrement ; le PDF et le fichier XBRL suivent le modèle enregistré.",
         save: "Enregistrer",
         saved: "Comptes annuels enregistrés",
         download_pdf: "Télécharger le PDF",

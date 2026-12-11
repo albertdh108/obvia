@@ -608,6 +608,7 @@ pub fn view_as(data: &YearData, model: Model) -> AnnualAccountView {
                 .and_then(|f| f.0.start_date.zip(f.0.end_date))
                 .is_none(),
         previous_identical: a.previous_identical,
+        previous_identical_chosen: data.stored.as_ref().and_then(|s| s.previous_identical),
         previous_filing_name: data
             .stored
             .as_ref()

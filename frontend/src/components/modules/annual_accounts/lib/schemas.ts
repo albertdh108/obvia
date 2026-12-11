@@ -100,6 +100,7 @@ export const rowSchema = z.looseObject({
 export const tableSchema = z.looseObject({
     section: z.string(),
     id: z.string(),
+    title: text,
     part: z.string(),
     columns: z.array(
         z.looseObject({
@@ -126,6 +127,11 @@ export const annualAccountSchema = z.looseObject({
     no_employees: z.boolean(),
     previous_source: z.string(),
     previous_year: fiscalYearRefSchema.nullish(),
+    previous_start: text,
+    previous_end: text,
+    previous_dates_editable: z.boolean().nullish(),
+    previous_identical: z.boolean().nullish(),
+    previous_identical_chosen: z.boolean().nullish(),
     previous_filing_name: text,
     company: companySchema,
     officers: z.array(officerSchema),

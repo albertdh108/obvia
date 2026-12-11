@@ -31,8 +31,8 @@ export const saveCompany = createApiThunk(
 );
 export const getAccount = createApiThunk(
     "annual_accounts/get",
-    (args: { fiscal_year_id: string }, token, signal) =>
-        api.getAccount(args.fiscal_year_id, token, signal),
+    (args: { fiscal_year_id: string; model?: string }, token, signal) =>
+        api.getAccount(args.fiscal_year_id, args.model, token, signal),
 );
 export const saveAccount = createApiThunk(
     "annual_accounts/save",
