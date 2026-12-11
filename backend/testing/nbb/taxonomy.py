@@ -60,7 +60,10 @@ LABEL = "http://www.xbrl.org/2008/role/label"
 LANGS = ("nl", "fr", "en", "de")
 TAXONOMY = "26.0.15"
 NOTE = f"Derived from the CBSO taxonomy {TAXONOMY}, source: National Bank of Belgium"
-SCHEMA_BASE = "http://www.nbb.be/be/fr/cbso/fws/26.0/mod"
+# The framework version of the taxonomy: "26.0" for 26.0.15. The package
+# also holds the models of earlier versions (fws/19.5, 23.0, 25.0).
+FWS = ".".join(TAXONOMY.split(".")[:2])
+SCHEMA_BASE = f"http://www.nbb.be/be/fr/cbso/fws/{FWS}/mod"
 PREVIOUS = "prd:m2"
 
 
@@ -195,7 +198,11 @@ def cells(table):
 
 def extract(zip_path, model):
     z = zipfile.ZipFile(zip_path)
-    base = next(n for n in z.namelist() if n.endswith(f"/mod/{model.split('-')[0]}/{model}.xsd"))
+    wanted = f"/www.nbb.be/be/fr/cbso/fws/{FWS}/mod/{model.split('-')[0]}/{model}.xsd"
+    matches = [n for n in z.namelist() if n.endswith(wanted)]
+    if len(matches) != 1:
+        sys.exit(f"{model}: expected one {wanted} in the package, found {len(matches)}")
+    base = matches[0]
     sections = [
         posixpath.normpath(posixpath.join(posixpath.dirname(base), s))
         for s in re.findall(r'schemaLocation="(\.\./\.\./sect/s\.[^"]+\.xsd)"', read(z, base))
@@ -380,11 +387,11 @@ def domain_labels(z, root_dir, dom):
 
 def lists(zip_path, out_path):
     z = zipfile.ZipFile(zip_path)
-    base = next(n for n in z.namelist() if n.endswith("/fws/26.0/enum/lgf-enum.xsd"))
+    base = next(n for n in z.namelist() if n.endswith(f"/fws/{FWS}/enum/lgf-enum.xsd"))
     root_dir = base.split("/fws/")[0]
     out = {"note": NOTE}
     for key, (dom, lst) in LISTS.items():
-        text = read(z, f"{root_dir}/fws/26.0/enum/{dom}-enum-definition.xml")
+        text = read(z, f"{root_dir}/fws/{FWS}/enum/{dom}-enum-definition.xml")
         root = ET.fromstring(text)
         role = f"http://www.nbb.be/be/fr/cbso/dict/dom/{dom}/{lst}"
         link = next(l for l in root if l.get(XL + "role") == role)
