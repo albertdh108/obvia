@@ -206,7 +206,8 @@ async fn fiscal_year(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Opti
 
 const STORED: &str =
     "SELECT id, model, meeting_date, no_employees, manual_current, manual_previous,
-        previous_filing, previous_filing_name, company, officers, updated_at
+        previous_filing, previous_filing_name, previous_start, previous_end,
+        previous_identical, company, officers, updated_at
  FROM annual_accounts WHERE fiscal_year_id = $1";
 
 pub async fn year_data_on(
@@ -326,11 +327,13 @@ impl AnnualAccountsRepository for PgPool {
         sqlx::query(
             "INSERT INTO annual_accounts
                  (fiscal_year_id, model, meeting_date, no_employees, manual_current,
-                  manual_previous, company, officers, created_by_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+                  manual_previous, company, officers, created_by_id, previous_start,
+                  previous_end, previous_identical)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
              ON CONFLICT (fiscal_year_id) DO UPDATE SET
                  model = $2, meeting_date = $3, no_employees = $4, manual_current = $5,
-                 manual_previous = $6, company = $7, officers = $8, updated_at = now()",
+                 manual_previous = $6, company = $7, officers = $8, previous_start = $10,
+                 previous_end = $11, previous_identical = $12, updated_at = now()",
         )
         .bind(input.fiscal_year_id)
         .bind(input.model.code())
@@ -341,6 +344,9 @@ impl AnnualAccountsRepository for PgPool {
         .bind(Json(&company))
         .bind(Json(&officers))
         .bind(sub)
+        .bind(input.previous_start)
+        .bind(input.previous_end)
+        .bind(input.previous_identical)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;

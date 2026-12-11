@@ -122,6 +122,8 @@ pub struct Filing<'a> {
     pub start: NaiveDate,
     pub end: NaiveDate,
     pub previous: Option<(NaiveDate, NaiveDate)>,
+    /// Last year's amounts are identical to the published ones.
+    pub previous_identical: bool,
     pub meeting: Option<NaiveDate>,
     /// Rubric cells with their value (amounts with two decimals).
     pub facts: Vec<(&'a Cell, String)>,
@@ -289,10 +291,18 @@ fn identification(w: &mut Writer, f: &Filing) {
         w.date(year("m2", "m1"), Some(start));
         w.date(year("m2", "m2"), Some(end));
     }
-    // Previous-year amounts as published; not in liquidation; not a
-    // corrected filing.
+    // Previous-year amounts as published (or not); not in liquidation; not
+    // a corrected filing.
     let question = |dcl: &str| m2().with("bas", "m28").with("dcl", dcl);
-    w.add("met:bln1", question("m1"), "true");
+    w.add(
+        "met:bln1",
+        question("m1"),
+        if f.previous_identical {
+            "true"
+        } else {
+            "false"
+        },
+    );
     w.add("met:bln1", question("m39"), "false");
     w.add("met:bln1", question("m2"), "false");
 
@@ -359,7 +369,9 @@ fn identification(w: &mut Writer, f: &Filing) {
                 "nmt:m1",
             );
         }
-        // Address type: registered office or domicile.
+        // Address type atc:m001, "Adres maatschappelijke zetel of
+        // domicilie": the registered office of a company, the domicile of a
+        // person (the only address Obvia keeps of an officer).
         w.add(
             "atc-enum:list1",
             base.clone().with("bas", "m31").with("dcl", "m7"),
@@ -515,6 +527,9 @@ pub fn write(f: &Filing) -> String {
 /// What was read from last year's file.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PreviousFiling {
+    /// The start of the year the file is about.
+    #[serde(default)]
+    pub start_date: Option<NaiveDate>,
     /// The end of the year the file is about.
     pub end_date: Option<NaiveDate>,
     /// Rubric code to value, for the cells of this year's model.
@@ -595,6 +610,17 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
     }
     let pack = model.pack();
     let mut values = BTreeMap::new();
+    // The dates of the year the file is about: met:dte1 with part:m2,
+    // bas:m27, prd:m1 and mmt:m1 (start) or mmt:m2 (end).
+    let year_date = |dims: &BTreeMap<String, String>, mmt: &str| {
+        dims.len() == 4
+            && dims.get("dim:part").map(String::as_str) == Some("part:m2")
+            && dims.get("dim:bas").map(String::as_str) == Some("bas:m27")
+            && dims.get("dim:prd").map(String::as_str) == Some("prd:m1")
+            && dims.get("dim:mmt").map(String::as_str) == Some(mmt)
+    };
+    let mut start_date = None;
+    let mut declared_end = None;
     for fact in root.children().filter(|n| n.is_element()) {
         let Some(ctx) = fact.attribute("contextRef") else {
             continue;
@@ -606,6 +632,16 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
             continue;
         };
         let concept = format!("{prefix}:{}", fact.tag_name().name());
+        if concept == "met:dte1" {
+            let value = fact
+                .text()
+                .and_then(|t| NaiveDate::parse_from_str(t.trim(), "%Y-%m-%d").ok());
+            if year_date(dims, "mmt:m1") {
+                start_date = start_date.or(value);
+            } else if year_date(dims, "mmt:m2") {
+                declared_end = declared_end.or(value);
+            }
+        }
         // Some codes are the same fact shown twice ((21) in the note and 21).
         for cell in pack
             .cells_in(Period::Current)
@@ -617,5 +653,9 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
             );
         }
     }
-    Ok(PreviousFiling { end_date, values })
+    Ok(PreviousFiling {
+        start_date,
+        end_date: declared_end.or(end_date),
+        values,
+    })
 }

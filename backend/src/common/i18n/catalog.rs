@@ -3834,6 +3834,36 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le fichier chargé ne concerne pas l’exercice précédent ({0})",
     },
     Entry {
+        hu: "Ez a név már szerepel a listában",
+        en: "This name is already in the list",
+        nl: "Deze naam staat al in de lijst",
+        fr: "Ce nom figure déjà dans la liste",
+    },
+    Entry {
+        hu: "Az előző év vége a tárgyév kezdete előtt, a kezdete előtte legyen",
+        en: "Last year must end before this year starts, and start before it ends",
+        nl: "Het vorige boekjaar moet eindigen vóór dit boekjaar begint, en beginnen vóór het eindigt",
+        fr: "L’exercice précédent doit se terminer avant le début de cet exercice, et commencer avant sa fin",
+    },
+    Entry {
+        hu: "Adja meg az előző üzleti év kezdetét és végét (az előző év adataihoz)",
+        en: "Enter the start and end of the previous fiscal year (for last year's figures)",
+        nl: "Geef het begin en het einde van het vorige boekjaar op (voor de cijfers van vorig jaar)",
+        fr: "Indiquez le début et la fin de l’exercice précédent (pour les chiffres de l’an dernier)",
+    },
+    Entry {
+        hu: "A tavalyi fájl néhány értéke nem felel meg a rovatnak, ezért kimaradt: {0}",
+        en: "Some values of last year's file do not fit their rubric and were left out: {0}",
+        nl: "Enkele waarden uit het bestand van vorig jaar passen niet in hun rubriek en zijn weggelaten: {0}",
+        fr: "Certaines valeurs du fichier de l’an dernier ne conviennent pas à leur rubrique et ont été omises : {0}",
+    },
+    Entry {
+        hu: "Az XBRL-fájl csak hibák nélkül tölthető le: javítsa az ellenőrzések hibáit",
+        en: "The XBRL file can only be downloaded without errors: correct the errors of the checks",
+        nl: "Het XBRL-bestand kan pas gedownload worden zonder fouten: verbeter de fouten bij de controles",
+        fr: "Le fichier XBRL ne se télécharge que sans erreurs : corrigez les erreurs des contrôles",
+    },
+    Entry {
         hu: "Éves beszámoló",
         en: "Annual account",
         nl: "Jaarrekening",

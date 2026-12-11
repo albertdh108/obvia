@@ -26,7 +26,8 @@ use crate::common::pdf::{PdfGenerator, PdfTemplates};
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::annual_accounts::dto::{
-    CompanyInput, PreviousFilingInput, SaveInput, YearQuery, opening_code, parse_year_id,
+    CompanyInput, PreviousFilingInput, SaveInput, YearQuery, check_value, opening_code,
+    parse_year_id,
 };
 use crate::tenant::annual_accounts::figures::{
     Figures, book_codes, from_books, previous_value, unmapped,
@@ -40,6 +41,7 @@ use crate::tenant::annual_accounts::xbrl::{
     CompanyData, Filing, LISTS, ListItem, Officer, read_previous, write,
 };
 use bigdecimal::{BigDecimal, Signed, Zero};
+use chrono::NaiveDate;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::str::FromStr;
@@ -64,6 +66,12 @@ pub const MEETING_MISSING: &str = "Adja meg a közgyűlés dátumát";
 pub const PREVIOUS_MISSING: &str =
     "Nincs előző évi adat: töltse fel a tavalyi beszámoló XBRL-fájlját, vagy írja be a számokat";
 pub const PREVIOUS_FILING_YEAR: &str = "A feltöltött fájl nem az előző üzleti évről szól ({0})";
+pub const PREVIOUS_DATES_MISSING: &str =
+    "Adja meg az előző üzleti év kezdetét és végét (az előző év adataihoz)";
+pub const FILING_VALUES_DROPPED: &str =
+    "A tavalyi fájl néhány értéke nem felel meg a rovatnak, ezért kimaradt: {0}";
+pub const XBRL_HAS_ERRORS: &str =
+    "Az XBRL-fájl csak hibák nélkül tölthető le: javítsa az ellenőrzések hibáit";
 
 pub trait AnnualAccountsService {
     fn company(&self) -> impl Future<Output = AccountingServiceResult<CompanySettings>> + Send;
@@ -167,6 +175,12 @@ pub struct Assembled {
     pub previous_source: &'static str,
     pub checks: Vec<Check>,
     pub social: BTreeSet<String>,
+    /// No social balance: its tables are left out.
+    pub no_employees: bool,
+    /// Start and end of last year, when there are figures of last year.
+    pub previous_period: Option<(NaiveDate, NaiveDate)>,
+    /// Last year's amounts are identical to the published ones.
+    pub previous_identical: bool,
 }
 
 fn money(amount: &BigDecimal) -> String {
@@ -200,6 +214,13 @@ fn check(code: &str, level: &str, message: String) -> Check {
         level: level.into(),
         message,
     }
+}
+
+/// The model asked for (`/get?model=`), else the saved one, else m87-f.
+pub fn model_or(data: &YearData, asked: Option<&str>) -> Model {
+    asked
+        .and_then(|m| Model::parse(m.trim()))
+        .unwrap_or_else(|| model_of(data))
 }
 
 pub fn model_of(data: &YearData) -> Model {
@@ -245,6 +266,8 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
     let mut values = BTreeMap::new();
     let mut editable = BTreeSet::new();
     let mut social = BTreeSet::new();
+    // Values of last year's filing that do not fit their cell.
+    let dropped = std::cell::RefCell::new(BTreeSet::new());
     for cell in &pack.cells {
         let key = (cell.code.clone(), cell.period);
         if is_social(model, cell, &social_t) {
@@ -287,9 +310,16 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
                             .map(|v| (v.clone(), Source::LastYear))
                     };
                     let from_filing = || {
-                        filing
-                            .and_then(|f| previous_value(model, &cell.code, &f.values))
-                            .map(|v| (v.clone(), Source::Filing))
+                        let v =
+                            filing.and_then(|f| previous_value(model, &cell.code, &f.values))?;
+                        match check_value(&cell.metric, v) {
+                            Ok(Some(v)) => Some((v, Source::Filing)),
+                            Ok(None) => None,
+                            Err(_) => {
+                                dropped.borrow_mut().insert(cell.code.clone());
+                                None
+                            }
+                        }
                     };
                     manual_previous
                         .get(&cell.code)
@@ -399,6 +429,32 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
             tr_format(PREVIOUS_FILING_YEAR, end.format("%Y-%m-%d")),
         ));
     }
+    let dropped = dropped.into_inner();
+    if !dropped.is_empty() {
+        checks.push(check(
+            "previous_filing_values",
+            "warning",
+            tr_format(
+                FILING_VALUES_DROPPED,
+                dropped.into_iter().collect::<Vec<_>>().join(", "),
+            ),
+        ));
+    }
+    let stored = data.stored.as_ref();
+    let has_previous = values.keys().any(|(_, p)| *p == Period::Previous);
+    let previous_period = data
+        .previous
+        .as_ref()
+        .map(|p| (p.year.start_date, p.year.end_date))
+        .or_else(|| filing.and_then(|f| Some((f.start_date?, f.end_date?))))
+        .or_else(|| stored.and_then(|s| Some((s.previous_start?, s.previous_end?))))
+        .filter(|_| has_previous);
+    if has_previous && previous_period.is_none() {
+        checks.push(check("previous_dates", "error", tr(PREVIOUS_DATES_MISSING)));
+    }
+    let previous_identical = stored
+        .and_then(|s| s.previous_identical)
+        .unwrap_or(previous_source == "filing");
     Assembled {
         model,
         values,
@@ -406,6 +462,9 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
         previous_source,
         checks,
         social,
+        no_employees,
+        previous_period,
+        previous_identical,
     }
 }
 
@@ -444,6 +503,7 @@ pub fn tables(a: &Assembled, lang: &str) -> Vec<TableView> {
     let social = social_tables(a.model);
     pack.tables
         .iter()
+        .filter(|t| !(a.no_employees && social.contains(&(t.section.clone(), t.id.clone()))))
         .map(|t| {
             let cells: Vec<&Cell> = pack
                 .cells
@@ -466,9 +526,15 @@ pub fn tables(a: &Assembled, lang: &str) -> Vec<TableView> {
                     }
                 })
                 .collect();
+            // A first row without code and cells is the title of the table.
+            let title = t
+                .rows
+                .first()
+                .filter(|r| r.rub.is_none() && !cells.iter().any(|c| c.row == r.id));
             let rows = t
                 .rows
                 .iter()
+                .skip(usize::from(title.is_some()))
                 .map(|r| RowView {
                     id: r.id.clone(),
                     depth: r.depth,
@@ -497,6 +563,7 @@ pub fn tables(a: &Assembled, lang: &str) -> Vec<TableView> {
             TableView {
                 section: t.section.clone(),
                 id: t.id.clone(),
+                title: title.map(|r| label(&r.label, lang)),
                 part: part_of(t, &social).into(),
                 columns,
                 rows,
@@ -513,7 +580,12 @@ fn period_code(p: Period) -> &'static str {
 }
 
 pub fn view(data: &YearData) -> AnnualAccountView {
-    let model = model_of(data);
+    view_as(data, model_of(data))
+}
+
+/// The annual account in `model` (the saved one, or another one to look at
+/// before saving).
+pub fn view_as(data: &YearData, model: Model) -> AnnualAccountView {
     let a = assemble(data, model);
     let lang = label_lang(current());
     let (company, officers) = company_of(data);
@@ -526,6 +598,16 @@ pub fn view(data: &YearData) -> AnnualAccountView {
         no_employees: data.stored.as_ref().map(|s| s.no_employees).unwrap_or(true),
         previous_source: a.previous_source.into(),
         previous_year: data.previous.as_ref().map(|p| p.year.clone()),
+        previous_start: a.previous_period.map(|p| p.0),
+        previous_end: a.previous_period.map(|p| p.1),
+        previous_dates_editable: data.previous.is_none()
+            && data
+                .stored
+                .as_ref()
+                .and_then(|s| s.previous_filing.as_ref())
+                .and_then(|f| f.0.start_date.zip(f.0.end_date))
+                .is_none(),
+        previous_identical: a.previous_identical,
         previous_filing_name: data
             .stored
             .as_ref()
@@ -571,19 +653,8 @@ pub fn xbrl_file(data: &YearData) -> Download {
         officers: &officers,
         start: data.year.start_date,
         end: data.year.end_date,
-        previous: data
-            .previous
-            .as_ref()
-            .map(|p| (p.year.start_date, p.year.end_date))
-            .or_else(|| {
-                // Without last year in Obvia: the twelve months before.
-                let start = data
-                    .year
-                    .start_date
-                    .checked_sub_months(chrono::Months::new(12))?;
-                Some((start, data.year.start_date.pred_opt()?))
-            })
-            .filter(|_| a.values.keys().any(|(_, p)| *p == Period::Previous)),
+        previous: a.previous_period,
+        previous_identical: a.previous_identical,
         meeting: data.stored.as_ref().and_then(|s| s.meeting_date),
         facts: facts(&a),
     };
@@ -680,12 +751,11 @@ pub fn pdf_payload(data: &YearData) -> impl Serialize + 'static {
                 .any(|r| r.cells.iter().any(|c| c.value.is_some()))
         })
         .map(|t| PdfTable {
-            title: t.rows.first().map(|r| r.label.clone()).unwrap_or_default(),
+            title: t.title.clone().unwrap_or_default(),
             columns: t.columns.iter().map(|c| c.label.clone()).collect(),
             rows: t
                 .rows
                 .iter()
-                .skip(1)
                 .map(|r| PdfRow {
                     label: r.label.clone(),
                     code: r.code.clone().unwrap_or_default(),
@@ -802,7 +872,8 @@ where
 
     async fn get(&self, query: &YearQuery) -> AccountingServiceResult<AnnualAccountView> {
         let id = parse_year_id(query).map_err(AccountingServiceError::Fields)?;
-        Ok(view(&self.year_data(id).await?))
+        let data = self.year_data(id).await?;
+        Ok(view_as(&data, model_or(&data, query.model.as_deref())))
     }
 
     async fn save(&self, input: &SaveInput) -> AccountingServiceResult<AnnualAccountView> {
@@ -810,11 +881,12 @@ where
         let user_id = self.claims()?.sub();
         let id = parse_year_id(&YearQuery {
             fiscal_year_id: input.fiscal_year_id.clone(),
+            model: None,
         })
         .map_err(AccountingServiceError::Fields)?;
         let data = self.year_data(id).await?;
         let checked = input
-            .check(data.previous.is_none())
+            .check(data.previous.is_none(), data.year.start_date)
             .map_err(AccountingServiceError::Fields)?;
         let repo = self.module().annual_accounts_repo(tenant)?;
         if !repo.save(checked, user_id).await? {
@@ -831,10 +903,16 @@ where
         let user_id = self.claims()?.sub();
         let id = parse_year_id(&YearQuery {
             fiscal_year_id: input.fiscal_year_id.clone(),
+            model: None,
         })
         .map_err(AccountingServiceError::Fields)?;
         let data = self.year_data(id).await?;
-        let model = Model::parse(input.model.trim()).unwrap_or_else(|| model_of(&data));
+        // The saved model; the one sent only for a first save (the filing
+        // is read for the cells of that model).
+        let model = match &data.stored {
+            Some(_) => model_of(&data),
+            None => Model::parse(input.model.trim()).unwrap_or(Model::M87),
+        };
         let filing = read_previous(model, &input.content)
             .map_err(|_| AccountingServiceError::Rule(FILING_INVALID))?;
         if filing.values.is_empty() {
@@ -865,7 +943,15 @@ where
 
     async fn xbrl(&self, query: &YearQuery) -> AccountingServiceResult<Download> {
         let id = parse_year_id(query).map_err(AccountingServiceError::Fields)?;
-        Ok(xbrl_file(&self.year_data(id).await?))
+        let data = self.year_data(id).await?;
+        if assemble(&data, model_of(&data))
+            .checks
+            .iter()
+            .any(|c| c.level == "error")
+        {
+            return Err(AccountingServiceError::Rule(XBRL_HAS_ERRORS));
+        }
+        Ok(xbrl_file(&data))
     }
 
     async fn pdf(&self, query: &YearQuery) -> AccountingServiceResult<Download> {

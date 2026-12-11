@@ -54,6 +54,9 @@ pub struct StoredAccount {
     pub manual_previous: Json<BTreeMap<String, String>>,
     pub previous_filing: Option<Json<PreviousFiling>>,
     pub previous_filing_name: Option<String>,
+    pub previous_start: Option<NaiveDate>,
+    pub previous_end: Option<NaiveDate>,
+    pub previous_identical: Option<bool>,
     pub company: Json<CompanyData>,
     pub officers: Json<Vec<Officer>>,
     pub updated_at: DateTime<Utc>,
@@ -127,6 +130,9 @@ pub struct ColumnView {
 pub struct TableView {
     pub section: String,
     pub id: String,
+    /// Readable title: the first row of the table when it has no code and
+    /// no cells (e.g. "ACTIVA"); that row is then not in `rows`.
+    pub title: Option<String>,
     /// `balance_sheet`, `income_statement`, `allocation`, `notes`,
     /// `social`: the part of the model.
     pub part: String,
@@ -155,6 +161,15 @@ pub struct AnnualAccountView {
     /// `books`, `filing` or `none`.
     pub previous_source: String,
     pub previous_year: Option<FiscalYearRef>,
+    /// Dates of last year (from Obvia, the filing or as typed); none
+    /// without figures of last year.
+    pub previous_start: Option<NaiveDate>,
+    pub previous_end: Option<NaiveDate>,
+    /// Whether the dates of last year are typed in (neither in Obvia nor
+    /// in the filing).
+    pub previous_dates_editable: bool,
+    /// Last year's amounts are identical to the published ones.
+    pub previous_identical: bool,
     pub previous_filing_name: Option<String>,
     pub company: CompanyData,
     pub officers: Vec<Officer>,

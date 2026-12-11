@@ -87,7 +87,16 @@ pub fn balances(books: &Books) -> BTreeMap<String, BigDecimal> {
     for a in &books.accounts {
         match a.class() {
             '1'..='5' => {
-                add(&a.code, a.end());
+                // Credit institutions (550 current accounts, 551 cheques,
+                // 552 bills for collection, 553 term accounts): one balance
+                // per group, so that issued cheques (5501) are netted with
+                // the bank account before deciding asset or debt (54/58 or
+                // 430/8).
+                let code = match a.code.get(..3) {
+                    Some(g @ ("550" | "551" | "552" | "553")) => g,
+                    _ => a.code.as_str(),
+                };
+                add(code, a.end());
                 if a.code.starts_with("14") {
                     carried += a.end();
                 }

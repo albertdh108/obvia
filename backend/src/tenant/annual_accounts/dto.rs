@@ -48,12 +48,19 @@ pub const AMOUNT_NOT_NEGATIVE: &str = "Az összeg nem lehet negatív";
 pub const AMOUNT_NOT_POSITIVE: &str = "Az összeg nem lehet pozitív";
 pub const WHOLE_NUMBER: &str = "Adjon meg egy nem negatív egész számot";
 pub const ONE_DECIMAL: &str = "Adjon meg egy nem negatív számot legfeljebb egy tizedessel";
+pub const OFFICER_DUPLICATE: &str = "Ez a név már szerepel a listában";
+pub const PREVIOUS_DATES_INVALID: &str =
+    "Az előző év vége a tárgyév kezdete előtt, a kezdete előtte legyen";
 
 /// `?fiscal_year_id=`
 #[derive(Clone, Debug, Default, Deserialize, utoipa::IntoParams)]
 pub struct YearQuery {
     #[serde(default)]
     pub fiscal_year_id: String,
+    /// `/get` only: show the annual account in another model than the one
+    /// saved (not saved).
+    #[serde(default)]
+    pub model: Option<String>,
 }
 
 pub fn parse_year_id(query: &YearQuery) -> Result<Uuid, Value> {
@@ -200,6 +207,15 @@ impl CompanyInput {
             {
                 err("mandate_end", MANDATE_INVALID);
             }
+            // Names identify the officers in the XBRL file (typed members).
+            let same = |other: &Officer| {
+                other.kind == kind
+                    && other.name.to_lowercase() == name.to_lowercase()
+                    && (!person || other.first_name.to_lowercase() == first_name.to_lowercase())
+            };
+            if !name.is_empty() && officers.iter().any(same) {
+                err("name", OFFICER_DUPLICATE);
+            }
             officers.push(Officer {
                 kind,
                 name,
@@ -251,6 +267,16 @@ pub struct SaveInput {
     /// Rubric code to value, last year.
     #[serde(default)]
     pub previous: BTreeMap<String, String>,
+    /// Dates of last year when it is neither in Obvia nor read from a
+    /// filing (YYYY-MM-DD or empty).
+    #[serde(default)]
+    pub previous_start: String,
+    #[serde(default)]
+    pub previous_end: String,
+    /// Last year's amounts are identical to the ones published; `null`:
+    /// the default (yes when they come from last year's filing).
+    #[serde(default)]
+    pub previous_identical: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -261,6 +287,9 @@ pub struct CheckedSave {
     pub no_employees: bool,
     pub current: BTreeMap<String, String>,
     pub previous: BTreeMap<String, String>,
+    pub previous_start: Option<NaiveDate>,
+    pub previous_end: Option<NaiveDate>,
+    pub previous_identical: Option<bool>,
 }
 
 /// A value typed in a cell, checked against its metric. Empty: none.
@@ -315,7 +344,11 @@ pub fn opening_code(model: Model, code: &str) -> bool {
 impl SaveInput {
     /// `previous_editable`: whether last year's book figures may be typed
     /// in (no previous year in Obvia).
-    pub fn check(&self, previous_editable: bool) -> Result<CheckedSave, Value> {
+    pub fn check(
+        &self,
+        previous_editable: bool,
+        year_start: NaiveDate,
+    ) -> Result<CheckedSave, Value> {
         let mut errors = Map::new();
         let fiscal_year_id = Uuid::parse_str(self.fiscal_year_id.trim());
         if fiscal_year_id.is_err() {
@@ -371,6 +404,26 @@ impl SaveInput {
         };
         let current = values(Period::Current, &self.current);
         let previous = values(Period::Previous, &self.previous);
+        let previous_start = date(&self.previous_start).unwrap_or_else(|e| {
+            errors.insert("previous_start".into(), e.into());
+            None
+        });
+        let previous_end = date(&self.previous_end).unwrap_or_else(|e| {
+            errors.insert("previous_end".into(), e.into());
+            None
+        });
+        match (previous_start, previous_end) {
+            (Some(s), Some(e)) if s >= e || e >= year_start => {
+                errors.insert("previous_end".into(), PREVIOUS_DATES_INVALID.into());
+            }
+            (Some(_), None) => {
+                errors.insert("previous_end".into(), REQUIRED.into());
+            }
+            (None, Some(_)) => {
+                errors.insert("previous_start".into(), REQUIRED.into());
+            }
+            _ => {}
+        }
         if !errors.is_empty() {
             return Err(errors.into());
         }
@@ -381,6 +434,9 @@ impl SaveInput {
             no_employees: self.no_employees,
             current,
             previous,
+            previous_start,
+            previous_end,
+            previous_identical: self.previous_identical,
         })
     }
 }

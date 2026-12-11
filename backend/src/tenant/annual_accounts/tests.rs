@@ -39,7 +39,8 @@ use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
 use crate::common::tests::MockAppState;
 use crate::tenant::annual_accounts::dto::{
     AMOUNT_NOT_NEGATIVE, CELL_NOT_EDITABLE, CompanyInput, ENTERPRISE_NUMBER_INVALID,
-    FUNCTION_INVALID, OfficerInput, SaveInput, check_value,
+    FUNCTION_INVALID, OFFICER_DUPLICATE, OfficerInput, PREVIOUS_DATES_INVALID, REQUIRED, SaveInput,
+    check_value,
 };
 use crate::tenant::annual_accounts::figures::{
     AccountTotal, AssetPart, Books, asset_part, balances, book_codes, fixed_assets, from_books,
@@ -50,7 +51,7 @@ use crate::tenant::annual_accounts::pack::{MAPPING, Model, Period};
 use crate::tenant::annual_accounts::repository::{
     AnnualAccountsRepository, MockAnnualAccountsRepository, year_data_on,
 };
-use crate::tenant::annual_accounts::service::{assemble, facts, xbrl_file};
+use crate::tenant::annual_accounts::service::{assemble, facts, view, view_as, xbrl_file};
 use crate::tenant::annual_accounts::xbrl::{CompanyData, Officer, PreviousFiling, read_previous};
 use axum::Router;
 use axum::body::Body;
@@ -345,6 +346,34 @@ fn a_loss_is_carried_forward_negative_while_the_year_is_open() {
 }
 
 #[test]
+fn credit_institutions_are_netted_per_group() {
+    // Issued cheques (5501) reduce the bank account (5500); a term
+    // account (553) stays an asset beside an overdraft.
+    let entries = vec![
+        (
+            true,
+            vec![
+                ("550000", "1000", "0"),
+                ("553000", "2000", "0"),
+                ("100000", "0", "3000"),
+            ],
+        ),
+        (true, vec![("612000", "300", "0"), ("550100", "0", "300")]),
+        (true, vec![("612000", "1200", "0"), ("550000", "0", "1200")]),
+    ];
+    let books = books_from(&entries, false);
+    let bal = balances(&books);
+    assert_eq!(bal.get("550"), Some(&d("-500")));
+    assert_eq!(rubric(Model::M87, "54/58", &bal), Some(d("2000")));
+    assert_eq!(rubric(Model::M87, "430/8", &bal), Some(d("500")));
+    assert_eq!(
+        rubric(Model::M87, "20/58", &bal),
+        rubric(Model::M87, "10/49", &bal)
+    );
+    assert!(unmapped(Model::M87, &books).is_empty());
+}
+
+#[test]
 fn the_fixed_asset_note_follows_the_accounts() {
     let books = books_from(&sample_entries(false), false);
     let note = fixed_assets(&books);
@@ -411,23 +440,64 @@ fn only_rubrics_outside_the_books_can_be_typed_in() {
         ]
         .into(),
         previous: [("9087".to_string(), "2,5".to_string())].into(),
+        ..SaveInput::default()
     };
-    let errors = input.check(true).unwrap_err();
+    let start = date("2026-01-01");
+    let errors = input.check(true, start).unwrap_err();
     assert_eq!(errors, json!({"current.20/58": CELL_NOT_EDITABLE}));
     let mut ok = input.clone();
     ok.current.remove("20/58");
-    let checked = ok.check(true).unwrap();
+    let checked = ok.check(true, start).unwrap();
     assert_eq!(checked.current["8912"], "1000.00");
     assert_eq!(checked.previous["9087"], "2.5");
     // Last year's book figures only without last year in Obvia.
     let mut prev = ok.clone();
     prev.previous.insert("20/58".into(), "10".into());
-    assert!(prev.check(true).is_ok());
+    assert!(prev.check(true, start).is_ok());
     assert_eq!(
-        prev.check(false).unwrap_err(),
+        prev.check(false, start).unwrap_err(),
         json!({"previous.20/58": CELL_NOT_EDITABLE})
     );
     assert!(book_codes(Model::M81).contains("8199P"));
+    // Last year's dates: both, before this year.
+    let mut dates = ok.clone();
+    dates.previous_start = "2025-01-01".into();
+    dates.previous_end = "2025-12-31".into();
+    let checked = dates.check(true, start).unwrap();
+    assert_eq!(checked.previous_end, Some(date("2025-12-31")));
+    dates.previous_end = "2026-01-01".into();
+    assert_eq!(
+        dates.check(true, start).unwrap_err(),
+        json!({"previous_end": PREVIOUS_DATES_INVALID})
+    );
+    dates.previous_end = String::new();
+    assert_eq!(
+        dates.check(true, start).unwrap_err(),
+        json!({"previous_end": REQUIRED})
+    );
+}
+
+#[test]
+fn officers_with_the_same_name_are_refused() {
+    let person = |name: &str, first: &str| OfficerInput {
+        kind: "person".into(),
+        name: name.into(),
+        first_name: first.into(),
+        function: "m30".into(),
+        ..OfficerInput::default()
+    };
+    let input = CompanyInput {
+        officers: vec![
+            person("Peeters", "Jan"),
+            person("Peeters", "An"),
+            person("peeters", "jan"),
+        ],
+        ..CompanyInput::default()
+    };
+    assert_eq!(
+        input.check().unwrap_err(),
+        json!({"officers.2.name": OFFICER_DUPLICATE})
+    );
 }
 
 #[test]
@@ -555,6 +625,9 @@ fn sample_data(model: Model, closed: bool) -> YearData {
             manual_previous: Json(BTreeMap::new()),
             previous_filing: None,
             previous_filing_name: None,
+            previous_start: None,
+            previous_end: None,
+            previous_identical: None,
             company: Json(company()),
             officers: Json(officers()),
             updated_at: Utc::now(),
@@ -593,6 +666,7 @@ fn the_xbrl_file_reads_back_as_last_years_figures() {
         assert!(xml.contains("lgf:m610"));
         assert!(xml.contains("<open:str>Peeters</open:str>"));
         let read = read_previous(model, &xml).unwrap();
+        assert_eq!(read.start_date, Some(date("2026-01-01")));
         assert_eq!(read.end_date, Some(date("2026-12-31")));
         assert_eq!(read.values["20/58"], "51170.00", "{}", model.code());
         assert_eq!(read.values["9904"], "13600.00");
@@ -793,6 +867,111 @@ async fn files_download_and_bad_input_is_refused() {
 }
 
 #[tokio::test]
+async fn the_xbrl_file_is_refused_with_errors() {
+    let mut repo = MockAnnualAccountsRepository::new();
+    repo.expect_year_data().returning(|_| {
+        let mut data = sample_data(Model::M87, true);
+        data.stored.as_mut().unwrap().company.0.legal_form = String::new();
+        Ok(Some(data))
+    });
+    let response = app(repo)
+        .oneshot(request(
+            "GET",
+            &format!(
+                "/api/annual_accounts/xbrl?fiscal_year_id={}",
+                Uuid::now_v7()
+            ),
+            json!({}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[test]
+fn another_model_can_be_looked_at_before_saving() {
+    let data = sample_data(Model::M87, true);
+    let other = view_as(&data, Model::M01);
+    assert_eq!(other.model, "m01-f");
+    assert!(
+        other
+            .tables
+            .iter()
+            .any(|t| t.rows.iter().any(|r| r.code.as_deref() == Some("1100/10")))
+    );
+    assert_eq!(view(&data).model, "m87-f");
+}
+
+#[test]
+fn tables_have_a_title_and_the_social_balance_follows_no_employees() {
+    let mut data = sample_data(Model::M81, true);
+    let v = view(&data);
+    let assets = &v.tables[0];
+    assert_eq!(assets.part, "balance_sheet");
+    assert!(assets.title.is_some());
+    assert!(assets.rows.iter().all(|r| !r.label.is_empty()));
+    // A first row with a code stays a row (17/49 DEBTS).
+    let debts = v
+        .tables
+        .iter()
+        .find(|t| t.rows.iter().any(|r| r.code.as_deref() == Some("17/49")))
+        .unwrap();
+    assert_eq!(debts.rows[0].code.as_deref(), Some("17/49"));
+    assert!(v.tables.iter().all(|t| t.part != "social"));
+    data.stored.as_mut().unwrap().no_employees = false;
+    assert!(view(&data).tables.iter().any(|t| t.part == "social"));
+}
+
+#[test]
+fn last_years_filing_gives_its_dates_and_only_fitting_values() {
+    let mut data = sample_data(Model::M87, true);
+    data.previous = None;
+    let stored = data.stored.as_mut().unwrap();
+    stored.previous_filing = Some(Json(PreviousFiling {
+        start_date: Some(date("2024-07-01")),
+        end_date: Some(date("2025-12-31")),
+        values: [
+            ("20/58".to_string(), "100.00".to_string()),
+            ("21".to_string(), "-3".to_string()),
+        ]
+        .into(),
+    }));
+    let a = assemble(&data, Model::M87);
+    assert_eq!(
+        a.previous_period,
+        Some((date("2024-07-01"), date("2025-12-31")))
+    );
+    assert!(a.previous_identical);
+    assert!(!a.values.contains_key(&("21".to_string(), Period::Previous)));
+    assert!(a.checks.iter().any(|c| c.code == "previous_filing_values"));
+    let xml = String::from_utf8(xbrl_file(&data).content).unwrap();
+    assert!(xml.contains("2024-07-01"));
+
+    // Typed in: the dates as typed, not identical unless said so.
+    let stored = data.stored.as_mut().unwrap();
+    stored.previous_filing = None;
+    stored.manual_previous = Json([("20/58".to_string(), "100.00".to_string())].into());
+    let a = assemble(&data, Model::M87);
+    assert!(!a.previous_identical);
+    assert_eq!(a.previous_period, None);
+    assert!(
+        a.checks
+            .iter()
+            .any(|c| c.code == "previous_dates" && c.level == "error")
+    );
+    let stored = data.stored.as_mut().unwrap();
+    stored.previous_start = Some(date("2025-01-01"));
+    stored.previous_end = Some(date("2025-12-31"));
+    stored.previous_identical = Some(true);
+    let a = assemble(&data, Model::M87);
+    assert_eq!(
+        a.previous_period,
+        Some((date("2025-01-01"), date("2025-12-31")))
+    );
+    assert!(a.previous_identical);
+}
+
+#[tokio::test]
 async fn an_unknown_year_is_refused() {
     let mut repo = MockAnnualAccountsRepository::new();
     repo.expect_year_data().returning(|_| Ok(None));
@@ -953,13 +1132,14 @@ async fn annual_accounts_on_a_database() {
     };
     assert!(
         repo.save(
-            input.check(false).unwrap(),
+            input.check(false, date("2026-01-01")).unwrap(),
             Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap()
         )
         .await
         .unwrap()
     );
     let filing = PreviousFiling {
+        start_date: Some(date("2025-01-01")),
         end_date: Some(date("2025-12-31")),
         values: [("8912".to_string(), "5.00".to_string())].into(),
     };
@@ -1001,4 +1181,6 @@ fn the_pdf_shows_the_tables() {
     assert!(text.contains("Voorbeeld BV"), "{text}");
     assert!(text.contains("51.170,00"), "{text}");
     assert!(text.contains("20/58"));
+    // The first row of a table with a code is printed (debts, 17/49).
+    assert!(text.contains("17/49"), "{text}");
 }
