@@ -408,16 +408,52 @@
   "level": 3
  },
  {
+  "code": "2100",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2109",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "211",
   "name_nl": "Concessies, octrooien, licenties, know-how, merken en soortgelijke rechten",
   "name_fr": "Concessions, brevets, licences, savoir-faire, marques et droits similaires",
   "level": 3
  },
  {
+  "code": "2110",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2119",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "212",
   "name_nl": "Goodwill",
   "name_fr": "Goodwill",
   "level": 3
+ },
+ {
+  "code": "2120",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2129",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
  },
  {
   "code": "213",
@@ -438,10 +474,46 @@
   "level": 3
  },
  {
+  "code": "2200",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2208",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2209",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "221",
   "name_nl": "Gebouwen",
   "name_fr": "Constructions",
   "level": 3
+ },
+ {
+  "code": "2210",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2218",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2219",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
  },
  {
   "code": "222",
@@ -450,10 +522,46 @@
   "level": 3
  },
  {
+  "code": "2220",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2228",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2229",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "223",
   "name_nl": "Overige zakelijke rechten op onroerende goederen",
   "name_fr": "Autres droits réels sur des immeubles",
   "level": 3
+ },
+ {
+  "code": "2230",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2238",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2239",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
  },
  {
   "code": "23",
@@ -462,10 +570,46 @@
   "level": 2
  },
  {
+  "code": "230",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "238",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 3
+ },
+ {
+  "code": "239",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 3
+ },
+ {
   "code": "24",
   "name_nl": "Meubilair en rollend materieel",
   "name_fr": "Mobilier et matériel roulant",
   "level": 2
+ },
+ {
+  "code": "240",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "248",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 3
+ },
+ {
+  "code": "249",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 3
  },
  {
   "code": "25",
@@ -480,10 +624,46 @@
   "level": 3
  },
  {
+  "code": "2500",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2508",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2509",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "251",
   "name_nl": "Installaties, machines en uitrusting",
   "name_fr": "Installations, machines et outillage",
   "level": 3
+ },
+ {
+  "code": "2510",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2518",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2519",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
  },
  {
   "code": "252",
@@ -492,16 +672,70 @@
   "level": 3
  },
  {
+  "code": "2520",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 4
+ },
+ {
+  "code": "2528",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 4
+ },
+ {
+  "code": "2529",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 4
+ },
+ {
   "code": "26",
   "name_nl": "Overige materiële vaste activa",
   "name_fr": "Autres immobilisations corporelles",
   "level": 2
  },
  {
+  "code": "260",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "268",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 3
+ },
+ {
+  "code": "269",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 3
+ },
+ {
   "code": "27",
   "name_nl": "Vaste activa in aanbouw en vooruitbetalingen",
   "name_fr": "Immobilisations corporelles en cours et acomptes versés",
   "level": 2
+ },
+ {
+  "code": "270",
+  "name_nl": "Aanschaffingswaarde",
+  "name_fr": "Valeur d'acquisition",
+  "level": 3
+ },
+ {
+  "code": "278",
+  "name_nl": "Geboekte meerwaarden",
+  "name_fr": "Plus-values actées",
+  "level": 3
+ },
+ {
+  "code": "279",
+  "name_nl": "Geboekte afschrijvingen en waardeverminderingen (–)",
+  "name_fr": "Amortissements et réductions de valeur actés (–)",
+  "level": 3
  },
  {
   "code": "28",

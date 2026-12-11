@@ -167,7 +167,7 @@ pub enum AssetPart {
 }
 
 /// The group of the fixed-asset note (21, 22/27, 28) and the part, from the
-/// digit after the MAR group: 2109 and 239 depreciation, 2208 and 248
+/// digit after the MAR group (or the one after a 0: 230900): 2109 and 239 depreciation, 2208 and 248
 /// revaluation, 2801 uncalled; the others acquisition value.
 pub fn asset_part(code: &str) -> Option<(&'static str, AssetPart)> {
     let (group, group_len) = match code.get(..2)? {
@@ -177,7 +177,15 @@ pub fn asset_part(code: &str) -> Option<(&'static str, AssetPart)> {
         "28" => ("28", 3),
         _ => return None,
     };
-    let digit = code.chars().nth(group_len);
+    // 239 or 2309 (six-digit charts: 230900) for the depreciation of 23.
+    let digit = match code.chars().nth(group_len) {
+        Some('0') => code
+            .chars()
+            .nth(group_len + 1)
+            .filter(|d| matches!(d, '8' | '9'))
+            .or(Some('0')),
+        other => other,
+    };
     let part = match (group, digit) {
         (_, Some('9')) => AssetPart::Depreciation,
         ("21", _) => AssetPart::Acquisition,
@@ -255,9 +263,7 @@ pub fn fixed_assets(books: &Books) -> Figures {
             add(codes.end, &a.end());
         }
     }
-    out.into_iter()
-        .map(|(k, v)| (k, v.with_scale(2)))
-        .collect()
+    out.into_iter().map(|(k, v)| (k, v.with_scale(2))).collect()
 }
 
 /// Every rubric of the model that the books give, this year: from the
@@ -365,5 +371,9 @@ pub fn previous_value<'a, V>(
 
 /// Which period a code is filled in for, per cell of the model.
 pub fn cells_of(model: Model, period: Period) -> BTreeSet<String> {
-    model.pack().cells_in(period).map(|c| c.code.clone()).collect()
+    model
+        .pack()
+        .cells_in(period)
+        .map(|c| c.code.clone())
+        .collect()
 }

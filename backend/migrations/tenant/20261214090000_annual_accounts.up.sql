@@ -21,11 +21,15 @@
 
 -- Legal data of the company that the owner profile does not hold: the
 -- legal form and the court of the register of legal persons, as members of
--- the lists of the taxonomy (lgf:m610 = BV, cct:m09 = Gent, afdeling Gent).
+-- the lists of the taxonomy: lgf:m610 = BV, cct:m09 = Gent, afdeling Gent)
+-- and the filing date of the latest deed.
 CREATE TABLE company_legal_data (
     id          smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
     legal_form  varchar(10) NOT NULL DEFAULT '',
     court       varchar(10) NOT NULL DEFAULT '',
+    -- Filing date of the latest deed that mentions the publication of the
+    -- articles of association or of an amendment (asked by the CBSO).
+    last_deed_date date,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO company_legal_data DEFAULT VALUES;

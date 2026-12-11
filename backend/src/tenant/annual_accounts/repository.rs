@@ -18,11 +18,9 @@
  */
 
 use crate::common::error::RepositoryResult;
-use crate::tenant::annual_accounts::dto::CheckedSave;
+use crate::tenant::annual_accounts::dto::{CheckedCompany, CheckedSave};
 use crate::tenant::annual_accounts::figures::{AccountTotal, Books};
-use crate::tenant::annual_accounts::model::{
-    FiscalYearRef, PreviousYear, StoredAccount, YearData,
-};
+use crate::tenant::annual_accounts::model::{FiscalYearRef, PreviousYear, StoredAccount, YearData};
 use crate::tenant::annual_accounts::xbrl::{CompanyData, Officer, PreviousFiling};
 use crate::tenant::fiches_28150::rules::{FicheAddress, enterprise_number};
 use crate::tenant::sales::document::address_by_id;
@@ -40,12 +38,7 @@ use uuid::Uuid;
 pub trait AnnualAccountsRepository: Send + Sync {
     /// The company and its officers as they are now.
     async fn company(&self) -> RepositoryResult<(CompanyData, Vec<Officer>)>;
-    async fn save_company(
-        &self,
-        legal_form: String,
-        court: String,
-        officers: Vec<Officer>,
-    ) -> RepositoryResult<()>;
+    async fn save_company(&self, company: CheckedCompany) -> RepositoryResult<()>;
     /// `None` when the fiscal year does not exist.
     async fn year_data(&self, fiscal_year_id: Uuid) -> RepositoryResult<Option<YearData>>;
     /// Saves the annual account and copies the company data into it.
@@ -74,6 +67,7 @@ struct Owner {
 struct LegalData {
     legal_form: String,
     court: String,
+    last_deed_date: Option<NaiveDate>,
 }
 
 #[derive(FromRow)]
@@ -101,7 +95,7 @@ pub async fn company_on(conn: &mut PgConnection) -> RepositoryResult<(CompanyDat
     .fetch_optional(&mut *conn)
     .await?;
     let legal = sqlx::query_as::<_, LegalData>(
-        "SELECT legal_form, court FROM company_legal_data WHERE id = 1",
+        "SELECT legal_form, court, last_deed_date FROM company_legal_data WHERE id = 1",
     )
     .fetch_optional(&mut *conn)
     .await?;
@@ -137,6 +131,7 @@ pub async fn company_on(conn: &mut PgConnection) -> RepositoryResult<(CompanyDat
     if let Some(legal) = legal {
         company.legal_form = legal.legal_form;
         company.court = legal.court;
+        company.last_deed_date = legal.last_deed_date;
     }
     let officers = sqlx::query_as::<_, OfficerRow>(
         "SELECT kind, name, first_name, enterprise_number, function, mandate_start,
@@ -168,10 +163,7 @@ pub async fn company_on(conn: &mut PgConnection) -> RepositoryResult<(CompanyDat
 /// The account totals of a year: balance at the start (with an opening
 /// balance from earlier software), debits and credits of the year. Opening
 /// entries of the year-end closing repeat the balances and are left out.
-pub async fn books_on(
-    conn: &mut PgConnection,
-    year: &FiscalYearRef,
-) -> RepositoryResult<Books> {
+pub async fn books_on(conn: &mut PgConnection, year: &FiscalYearRef) -> RepositoryResult<Books> {
     let accounts = sqlx::query_as::<_, AccountTotal>(
         "SELECT a.code, a.name,
                 coalesce(sum(l.debit - l.credit)
@@ -203,10 +195,7 @@ pub async fn books_on(
     })
 }
 
-async fn fiscal_year(
-    conn: &mut PgConnection,
-    id: Uuid,
-) -> RepositoryResult<Option<FiscalYearRef>> {
+async fn fiscal_year(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Option<FiscalYearRef>> {
     Ok(sqlx::query_as::<_, FiscalYearRef>(
         "SELECT id, name, start_date, end_date, status FROM accounting_fiscal_years WHERE id = $1",
     )
@@ -215,7 +204,8 @@ async fn fiscal_year(
     .await?)
 }
 
-const STORED: &str = "SELECT id, model, meeting_date, no_employees, manual_current, manual_previous,
+const STORED: &str =
+    "SELECT id, model, meeting_date, no_employees, manual_current, manual_previous,
         previous_filing, previous_filing_name, company, officers, updated_at
  FROM annual_accounts WHERE fiscal_year_id = $1";
 
@@ -277,20 +267,18 @@ impl AnnualAccountsRepository for PgPool {
         company_on(&mut conn).await
     }
 
-    async fn save_company(
-        &self,
-        legal_form: String,
-        court: String,
-        officers: Vec<Officer>,
-    ) -> RepositoryResult<()> {
+    async fn save_company(&self, input: CheckedCompany) -> RepositoryResult<()> {
+        let officers = &input.officers;
         let mut tx = self.begin().await?;
         sqlx::query(
-            "INSERT INTO company_legal_data (id, legal_form, court, updated_at)
-             VALUES (1, $1, $2, now())
-             ON CONFLICT (id) DO UPDATE SET legal_form = $1, court = $2, updated_at = now()",
+            "INSERT INTO company_legal_data (id, legal_form, court, last_deed_date, updated_at)
+             VALUES (1, $1, $2, $3, now())
+             ON CONFLICT (id) DO UPDATE
+                 SET legal_form = $1, court = $2, last_deed_date = $3, updated_at = now()",
         )
-        .bind(&legal_form)
-        .bind(&court)
+        .bind(&input.legal_form)
+        .bind(&input.court)
+        .bind(input.last_deed_date)
         .execute(&mut *tx)
         .await?;
         sqlx::query("DELETE FROM company_officers")

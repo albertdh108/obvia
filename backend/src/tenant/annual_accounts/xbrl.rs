@@ -80,6 +80,10 @@ pub struct CompanyData {
     pub country: String,
     pub email: String,
     pub website: String,
+    /// Date of filing of the latest deed that mentions the publication of
+    /// the articles of association or of an amendment.
+    #[serde(default)]
+    pub last_deed_date: Option<NaiveDate>,
 }
 
 /// A director or auditor, as copied into the annual account.
@@ -174,7 +178,12 @@ struct Writer {
 impl Writer {
     fn add(&mut self, concept: &str, scenario: Scenario, value: impl Into<String>) {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty()
+            || self
+                .facts
+                .iter()
+                .any(|f| f.concept == concept && f.scenario == scenario)
+        {
             return;
         }
         self.facts.push(Fact {
@@ -228,6 +237,18 @@ impl Writer {
     }
 }
 
+/// A Belgian enterprise number: ten digits starting with 0 or 1, the last
+/// two 97 minus the first eight modulo 97.
+pub fn enterprise_number_valid(number: &str) -> bool {
+    if number.len() != 10 || !number.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    let (Ok(base), Ok(check)) = (number[..8].parse::<u64>(), number[8..].parse::<u64>()) else {
+        return false;
+    };
+    (number.starts_with('0') || number.starts_with('1')) && 97 - base % 97 == check
+}
+
 fn digits(text: &str) -> String {
     text.chars().filter(char::is_ascii_digit).collect()
 }
@@ -261,11 +282,7 @@ fn identification(w: &mut Writer, f: &Filing) {
         &digits(&c.enterprise_number),
     );
     w.date(m2().with("evt", "m1").with("bas", "m27"), f.meeting);
-    let year = |prd: &str, mmt: &str| {
-        m2().with("prd", prd)
-            .with("mmt", mmt)
-            .with("bas", "m27")
-    };
+    let year = |prd: &str, mmt: &str| m2().with("prd", prd).with("mmt", mmt).with("bas", "m27");
     w.date(year("m1", "m1"), Some(f.start));
     w.date(year("m1", "m2"), Some(f.end));
     if let Some((start, end)) = f.previous {
@@ -295,6 +312,7 @@ fn identification(w: &mut Writer, f: &Filing) {
         &c.city,
         &c.country,
     );
+    w.date(m2().with("bas", "m27").with("evt", "m2"), c.last_deed_date);
     if !c.court.is_empty() {
         w.add(
             "cct-enum:list1",
@@ -328,11 +346,7 @@ fn identification(w: &mut Writer, f: &Filing) {
         } else {
             ("m10", vec![("anlp", Typed::Str(o.name.trim().to_string()))])
         };
-        let named = |s: Scenario| {
-            names
-                .iter()
-                .fold(s, |s, (d, v)| s.typed(d, v.clone()))
-        };
+        let named = |s: Scenario| names.iter().fold(s, |s, (d, v)| s.typed(d, v.clone()));
         let base = named(m2().with("psn", psn));
         if !o.is_person() {
             w.str(
@@ -345,8 +359,20 @@ fn identification(w: &mut Writer, f: &Filing) {
                 "nmt:m1",
             );
         }
+        // Address type: registered office or domicile.
+        w.add(
+            "atc-enum:list1",
+            base.clone().with("bas", "m31").with("dcl", "m7"),
+            "atc:m001",
+        );
         w.address(
-            &base, &o.street, &o.number, &o.r#box, &o.postal_code, &o.city, &o.country,
+            &base,
+            &o.street,
+            &o.number,
+            &o.r#box,
+            &o.postal_code,
+            &o.city,
+            &o.country,
         );
         let mandate = || {
             named(
@@ -534,7 +560,10 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
         let Some(id) = ctx.attribute("id") else {
             continue;
         };
-        if ctx.descendants().any(|n| n.tag_name().name() == "typedMember") {
+        if ctx
+            .descendants()
+            .any(|n| n.tag_name().name() == "typedMember")
+        {
             continue;
         }
         let mut dims = BTreeMap::new();
@@ -557,7 +586,8 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
             .find(|n| n.tag_name().name() == "instant")
             .and_then(|n| n.text())
         {
-            end_date = end_date.or_else(|| NaiveDate::parse_from_str(instant.trim(), "%Y-%m-%d").ok());
+            end_date =
+                end_date.or_else(|| NaiveDate::parse_from_str(instant.trim(), "%Y-%m-%d").ok());
         }
         if ok {
             contexts.insert(id.to_string(), dims);
@@ -576,11 +606,15 @@ pub fn read_previous(model: Model, xml: &str) -> Result<PreviousFiling, String> 
             continue;
         };
         let concept = format!("{prefix}:{}", fact.tag_name().name());
-        if let Some(cell) = pack
+        // Some codes are the same fact shown twice ((21) in the note and 21).
+        for cell in pack
             .cells_in(Period::Current)
-            .find(|c| c.metric == concept && &c.dims == dims)
+            .filter(|c| c.metric == concept && &c.dims == dims)
         {
-            values.insert(cell.code.clone(), fact.text().unwrap_or("").trim().to_string());
+            values.insert(
+                cell.code.clone(),
+                fact.text().unwrap_or("").trim().to_string(),
+            );
         }
     }
     Ok(PreviousFiling { end_date, values })

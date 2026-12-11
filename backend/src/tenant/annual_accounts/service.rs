@@ -32,8 +32,8 @@ use crate::tenant::annual_accounts::figures::{
     Figures, book_codes, from_books, previous_value, unmapped,
 };
 use crate::tenant::annual_accounts::model::{
-    AnnualAccountView, CellView, Check, ColumnView, CompanySettings, Download, RowView,
-    TableView, YearData,
+    AnnualAccountView, CellView, Check, ColumnView, CompanySettings, Download, RowView, TableView,
+    YearData,
 };
 use crate::tenant::annual_accounts::pack::{Cell, Labels, Model, Period, TAXONOMY, Table};
 use crate::tenant::annual_accounts::xbrl::{
@@ -51,11 +51,15 @@ pub const PROVISIONAL: &str =
     "Az üzleti év nincs lezárva: ideiglenes beszámoló, az eredmény az átvitt eredményben szerepel";
 pub const BALANCE_DIFFERS: &str = "Az eszközök és a források összege eltér: {0}";
 pub const NEGATIVE_RUBRICS: &str = "Negatív összeg olyan rovatban, amely nem lehet negatív: {0}";
-pub const UNMAPPED_ACCOUNTS: &str = "Egyenleggel rendelkező számlák, amelyek egyik rovatba sem kerülnek: {0}";
+pub const UNMAPPED_ACCOUNTS: &str =
+    "Egyenleggel rendelkező számlák, amelyek egyik rovatba sem kerülnek: {0}";
 pub const LEGAL_FORM_MISSING: &str = "Adja meg a cég jogi formáját";
-pub const ENTERPRISE_NUMBER_MISSING: &str = "A cég vállalkozásszáma hiányzik (Saját adatok, adószám)";
+pub const ENTERPRISE_NUMBER_MISSING: &str =
+    "A cég vállalkozásszáma hiányzik (Saját adatok, adószám)";
 pub const ADDRESS_MISSING: &str = "A cég címe hiányos (Saját adatok)";
 pub const OFFICERS_MISSING: &str = "Adja meg legalább egy vezető tisztségviselőt";
+pub const LAST_DEED_MISSING: &str = "Adja meg az alapszabály vagy módosítása közzétételét említő legutóbbi irat letétbe helyezésének dátumát";
+pub const DEBTS_BREAKDOWN: &str = "A 8912 és 8913 rovat összege nem egyezik a 17-es rovattal ({0})";
 pub const MEETING_MISSING: &str = "Adja meg a közgyűlés dátumát";
 pub const PREVIOUS_MISSING: &str =
     "Nincs előző évi adat: töltse fel a tavalyi beszámoló XBRL-fájlját, vagy írja be a számokat";
@@ -83,10 +87,14 @@ pub trait AnnualAccountsService {
         &self,
         query: &YearQuery,
     ) -> impl Future<Output = AccountingServiceResult<AnnualAccountView>> + Send;
-    fn xbrl(&self, query: &YearQuery)
-    -> impl Future<Output = AccountingServiceResult<Download>> + Send;
-    fn pdf(&self, query: &YearQuery)
-    -> impl Future<Output = AccountingServiceResult<Download>> + Send;
+    fn xbrl(
+        &self,
+        query: &YearQuery,
+    ) -> impl Future<Output = AccountingServiceResult<Download>> + Send;
+    fn pdf(
+        &self,
+        query: &YearQuery,
+    ) -> impl Future<Output = AccountingServiceResult<Download>> + Send;
 }
 
 /// The language of the taxonomy labels: Dutch, French, else English.
@@ -208,8 +216,16 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
     let social_t = social_tables(model);
     let no_employees = data.stored.as_ref().map(|s| s.no_employees).unwrap_or(true);
     let empty = BTreeMap::new();
-    let manual_current = data.stored.as_ref().map(|s| &s.manual_current.0).unwrap_or(&empty);
-    let manual_previous = data.stored.as_ref().map(|s| &s.manual_previous.0).unwrap_or(&empty);
+    let manual_current = data
+        .stored
+        .as_ref()
+        .map(|s| &s.manual_current.0)
+        .unwrap_or(&empty);
+    let manual_previous = data
+        .stored
+        .as_ref()
+        .map(|s| &s.manual_previous.0)
+        .unwrap_or(&empty);
     let filing = data
         .stored
         .as_ref()
@@ -306,6 +322,16 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
             tr_format(BALANCE_DIFFERS, money(&difference)),
         ));
     }
+    if pack.cell("8912", Period::Current).is_some() {
+        let breakdown = amount("8912") + amount("8913");
+        if breakdown != amount("17") {
+            checks.push(check(
+                "debts_breakdown",
+                "error",
+                tr_format(DEBTS_BREAKDOWN, money(&amount("17"))),
+            ));
+        }
+    }
     let negative: Vec<String> = pack
         .cells
         .iter()
@@ -341,10 +367,17 @@ pub fn assemble(data: &YearData, model: Model) -> Assembled {
         checks.push(check("legal_form", "error", tr(LEGAL_FORM_MISSING)));
     }
     if company.enterprise_number.len() != 10 {
-        checks.push(check("enterprise_number", "error", tr(ENTERPRISE_NUMBER_MISSING)));
+        checks.push(check(
+            "enterprise_number",
+            "error",
+            tr(ENTERPRISE_NUMBER_MISSING),
+        ));
     }
     if company.street.is_empty() || company.postal_code.is_empty() {
         checks.push(check("address", "error", tr(ADDRESS_MISSING)));
+    }
+    if company.last_deed_date.is_none() {
+        checks.push(check("last_deed_date", "error", tr(LAST_DEED_MISSING)));
     }
     if officers.is_empty() {
         checks.push(check("officers", "error", tr(OFFICERS_MISSING)));
@@ -544,7 +577,10 @@ pub fn xbrl_file(data: &YearData) -> Download {
             .map(|p| (p.year.start_date, p.year.end_date))
             .or_else(|| {
                 // Without last year in Obvia: the twelve months before.
-                let start = data.year.start_date.checked_sub_months(chrono::Months::new(12))?;
+                let start = data
+                    .year
+                    .start_date
+                    .checked_sub_months(chrono::Months::new(12))?;
                 Some((start, data.year.start_date.pred_opt()?))
             })
             .filter(|_| a.values.keys().any(|(_, p)| *p == Period::Previous)),
@@ -638,7 +674,10 @@ pub fn pdf_payload(data: &YearData) -> impl Serialize + 'static {
             matches!(
                 t.part.as_str(),
                 "balance_sheet" | "income_statement" | "allocation"
-            ) || t.rows.iter().any(|r| r.cells.iter().any(|c| c.value.is_some()))
+            ) || t
+                .rows
+                .iter()
+                .any(|r| r.cells.iter().any(|c| c.value.is_some()))
         })
         .map(|t| PdfTable {
             title: t.rows.first().map(|r| r.label.clone()).unwrap_or_default(),
@@ -673,12 +712,16 @@ pub fn pdf_payload(data: &YearData) -> impl Serialize + 'static {
         enterprise_number: company.enterprise_number.clone(),
         legal_form: list_label(&LISTS.legal_forms, &company.legal_form),
         address: [
-            [company.street.as_str(), company.number.as_str(), company.r#box.as_str()]
-                .iter()
-                .filter(|s| !s.is_empty())
-                .copied()
-                .collect::<Vec<_>>()
-                .join(" "),
+            [
+                company.street.as_str(),
+                company.number.as_str(),
+                company.r#box.as_str(),
+            ]
+            .iter()
+            .filter(|s| !s.is_empty())
+            .copied()
+            .collect::<Vec<_>>()
+            .join(" "),
             [company.postal_code.as_str(), company.city.as_str()]
                 .iter()
                 .filter(|s| !s.is_empty())
@@ -708,7 +751,10 @@ pub fn pdf_payload(data: &YearData) -> impl Serialize + 'static {
                 function: list_label(&LISTS.functions, &o.function),
                 mandate: [o.mandate_start, o.mandate_end]
                     .iter()
-                    .map(|d| d.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default())
+                    .map(|d| {
+                        d.map(|d| d.format("%d/%m/%Y").to_string())
+                            .unwrap_or_default()
+                    })
                     .collect::<Vec<_>>()
                     .join(" - "),
             })
@@ -737,16 +783,19 @@ where
 {
     async fn company(&self) -> AccountingServiceResult<CompanySettings> {
         let tenant = self.active_tenant()?;
-        let (company, officers) = self.module().annual_accounts_repo(tenant)?.company().await?;
+        let (company, officers) = self
+            .module()
+            .annual_accounts_repo(tenant)?
+            .company()
+            .await?;
         Ok(settings(company, officers))
     }
 
     async fn save_company(&self, input: &CompanyInput) -> AccountingServiceResult<CompanySettings> {
         let tenant = self.active_tenant()?;
-        let (legal_form, court, officers) =
-            input.check().map_err(AccountingServiceError::Fields)?;
+        let checked = input.check().map_err(AccountingServiceError::Fields)?;
         let repo = self.module().annual_accounts_repo(tenant)?;
-        repo.save_company(legal_form, court, officers).await?;
+        repo.save_company(checked).await?;
         let (company, officers) = repo.company().await?;
         Ok(settings(company, officers))
     }
@@ -822,8 +871,9 @@ where
     async fn pdf(&self, query: &YearQuery) -> AccountingServiceResult<Download> {
         let id = parse_year_id(query).map_err(AccountingServiceError::Fields)?;
         let data = self.year_data(id).await?;
-        let content = PdfGenerator::gen_pdf_temporary(&PdfTemplates::AnnualAccountView, pdf_payload(&data))
-            .map_err(|e| AccountingServiceError::Internal(e.to_string()))?;
+        let content =
+            PdfGenerator::gen_pdf_temporary(&PdfTemplates::AnnualAccountView, pdf_payload(&data))
+                .map_err(|e| AccountingServiceError::Internal(e.to_string()))?;
         Ok(Download {
             file_name: format!(
                 "annual-account-{}.pdf",

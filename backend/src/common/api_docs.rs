@@ -416,7 +416,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 215);
+        assert_eq!(paths.len(), 221);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),

@@ -22,7 +22,7 @@
 
 use crate::tenant::annual_accounts::figures::book_codes;
 use crate::tenant::annual_accounts::pack::{Model, Period};
-use crate::tenant::annual_accounts::xbrl::{LISTS, Lists, Officer};
+use crate::tenant::annual_accounts::xbrl::{LISTS, Lists, Officer, enterprise_number_valid};
 use crate::tenant::vat_returns::dto::{DATE_INVALID, ID_INVALID};
 use bigdecimal::{BigDecimal, Signed};
 use chrono::NaiveDate;
@@ -39,7 +39,7 @@ pub const LEGAL_FORM_INVALID: &str = "Ismeretlen jogi forma";
 pub const COURT_INVALID: &str = "Ismeretlen bíróság";
 pub const FUNCTION_INVALID: &str = "Ismeretlen tisztség";
 pub const KIND_INVALID: &str = "Hibás típus";
-pub const ENTERPRISE_NUMBER_INVALID: &str = "Hibás vállalkozásszám (10 számjegy)";
+pub const ENTERPRISE_NUMBER_INVALID: &str = "Hibás vállalkozásszám (10 számjegy, 97-es ellenőrzés)";
 pub const COUNTRY_INVALID: &str = "Hibás országkód (két betű, pl. BE)";
 pub const MANDATE_INVALID: &str = "A megbízatás vége nem lehet a kezdete előtt";
 pub const CELL_NOT_EDITABLE: &str = "Ez a rovat nem tölthető ki kézzel";
@@ -108,12 +108,21 @@ pub struct CompanyInput {
     pub legal_form: String,
     #[serde(default)]
     pub court: String,
+    /// YYYY-MM-DD or empty.
+    #[serde(default)]
+    pub last_deed_date: String,
     #[serde(default)]
     pub officers: Vec<OfficerInput>,
 }
 
-/// The checked company data: legal form, court, officers.
-pub type CheckedCompany = (String, String, Vec<Officer>);
+/// The checked company data.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CheckedCompany {
+    pub legal_form: String,
+    pub court: String,
+    pub last_deed_date: Option<NaiveDate>,
+    pub officers: Vec<Officer>,
+}
 
 impl CompanyInput {
     pub fn check(&self) -> Result<CheckedCompany, Value> {
@@ -126,6 +135,10 @@ impl CompanyInput {
         if !court.is_empty() && !Lists::has(&LISTS.courts, &court) {
             errors.insert("court".into(), COURT_INVALID.into());
         }
+        let last_deed_date = date(&self.last_deed_date).unwrap_or_else(|e| {
+            errors.insert("last_deed_date".into(), e.into());
+            None
+        });
         let mut officers = Vec::new();
         for (i, o) in self.officers.iter().enumerate() {
             let mut err = |field: &str, message: &'static str| {
@@ -160,7 +173,7 @@ impl CompanyInput {
                 .chars()
                 .filter(char::is_ascii_digit)
                 .collect();
-            if !person && enterprise_number.len() != 10 {
+            if !person && !enterprise_number_valid(&enterprise_number) {
                 err("enterprise_number", ENTERPRISE_NUMBER_INVALID);
             }
             let function = o.function.trim().to_string();
@@ -208,7 +221,12 @@ impl CompanyInput {
             });
         }
         if errors.is_empty() {
-            Ok((legal_form, court, officers))
+            Ok(CheckedCompany {
+                legal_form,
+                court,
+                last_deed_date,
+                officers,
+            })
         } else {
             Err(errors.into())
         }
@@ -251,7 +269,10 @@ pub fn check_value(metric: &str, text: &str) -> Result<Option<String>, &'static 
     if text.is_empty() {
         return Ok(None);
     }
-    if !metric.starts_with("met:am") && !metric.starts_with("met:int") && !metric.starts_with("met:dec") {
+    if !metric.starts_with("met:am")
+        && !metric.starts_with("met:int")
+        && !metric.starts_with("met:dec")
+    {
         return Ok(Some(text));
     }
     let value = BigDecimal::from_str(&text).map_err(|_| AMOUNT_FORMAT)?;

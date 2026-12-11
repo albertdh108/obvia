@@ -52,21 +52,12 @@ pub fn download_response(file: Download) -> HandlerResult {
     Ok((StatusCode::OK, headers, file.content).into_response())
 }
 
-type View = crate::common::dto::SuccessResponse<
-    crate::common::dto::EmptyType,
-    crate::tenant::annual_accounts::model::AnnualAccountView,
->;
-type Settings = crate::common::dto::SuccessResponse<
-    crate::common::dto::EmptyType,
-    crate::tenant::annual_accounts::model::CompanySettings,
->;
-
 #[utoipa::path(
     get, path = "/api/annual_accounts/company", tag = "Accounting",
     summary = "Legal form, court and directors of the company, with the lists to choose from",
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Company data", body = Settings),
+        (status = 200, description = "Company data", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::CompanySettings>),
         (status = 401, description = "Authentication required")
     )
 )]
@@ -87,12 +78,15 @@ pub async fn company<A: AppStateInterface>(
     request_body = CompanyInput,
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Company data", body = Settings),
+        (status = 200, description = "Company data", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::CompanySettings>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Invalid fields")
     )
 )]
-#[instrument(name = "obvia::tenant::annual_accounts::handler::save_company", skip_all)]
+#[instrument(
+    name = "obvia::tenant::annual_accounts::handler::save_company",
+    skip_all
+)]
 pub async fn save_company<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -110,7 +104,7 @@ pub async fn save_company<A: AppStateInterface>(
     params(YearQuery),
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Annual account", body = View),
+        (status = 200, description = "Annual account", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::AnnualAccountView>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Unknown fiscal year")
     )
@@ -133,7 +127,7 @@ pub async fn get<A: AppStateInterface>(
     request_body = SaveInput,
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Annual account", body = View),
+        (status = 200, description = "Annual account", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::AnnualAccountView>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Invalid fields")
     )
@@ -156,12 +150,15 @@ pub async fn save<A: AppStateInterface>(
     request_body = PreviousFilingInput,
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Annual account", body = View),
+        (status = 200, description = "Annual account", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::AnnualAccountView>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Not a readable filing")
     )
 )]
-#[instrument(name = "obvia::tenant::annual_accounts::handler::previous_filing", skip_all)]
+#[instrument(
+    name = "obvia::tenant::annual_accounts::handler::previous_filing",
+    skip_all
+)]
 pub async fn previous_filing<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -169,7 +166,8 @@ pub async fn previous_filing<A: AppStateInterface>(
     ValidJson(payload): ValidJson<PreviousFilingInput>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.previous_filing(&payload).await, app_state.clone()).await?;
+    let result =
+        map_handler_err(service.previous_filing(&payload).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
 
@@ -179,12 +177,15 @@ pub async fn previous_filing<A: AppStateInterface>(
     params(YearQuery),
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Annual account", body = View),
+        (status = 200, description = "Annual account", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::annual_accounts::model::AnnualAccountView>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Unknown fiscal year")
     )
 )]
-#[instrument(name = "obvia::tenant::annual_accounts::handler::remove_previous_filing", skip_all)]
+#[instrument(
+    name = "obvia::tenant::annual_accounts::handler::remove_previous_filing",
+    skip_all
+)]
 pub async fn remove_previous_filing<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
@@ -192,8 +193,11 @@ pub async fn remove_previous_filing<A: AppStateInterface>(
     Query(query): Query<YearQuery>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result =
-        map_handler_err(service.remove_previous_filing(&query).await, app_state.clone()).await?;
+    let result = map_handler_err(
+        service.remove_previous_filing(&query).await,
+        app_state.clone(),
+    )
+    .await?;
     respond(app_state, StatusCode::OK, result).await
 }
 

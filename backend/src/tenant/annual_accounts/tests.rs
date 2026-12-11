@@ -109,29 +109,68 @@ fn books_from(entries: &[(bool, Vec<Line>)], closed: bool) -> Books {
 /// purchases, depreciation, tax. Last year's profit (3000) was carried
 /// forward; this year's profit is 13600.
 fn sample_entries(closed: bool) -> Vec<(bool, Vec<Line>)> {
+    sample_entries_with(closed, "110000")
+}
+
+/// `contribution`: 110000 (BV, no capital) or 100000 (NV, capital).
+fn sample_entries_with(closed: bool, contribution: &'static str) -> Vec<(bool, Vec<Line>)> {
     let mut entries = vec![
-        (false, vec![("550000", "18600", "0"), ("110000", "0", "18600")]),
-        (false, vec![("230000", "10000", "0"), ("550000", "0", "10000")]),
         (
             false,
-            vec![("400000", "12100", "0"), ("700000", "0", "10000"), ("451000", "0", "2100")],
+            vec![("550000", "18600", "0"), (contribution, "0", "18600")],
         ),
         (
             false,
-            vec![("604000", "5000", "0"), ("411000", "1050", "0"), ("440000", "0", "6050")],
-        ),
-        (false, vec![("630200", "2000", "0"), ("230900", "0", "2000")]),
-        (false, vec![("693000", "3000", "0"), ("140000", "0", "3000")]),
-        (
-            true,
-            vec![("400000", "36300", "0"), ("700000", "0", "30000"), ("451000", "0", "6300")],
+            vec![("230000", "10000", "0"), ("550000", "0", "10000")],
         ),
         (
-            true,
-            vec![("604000", "12000", "0"), ("411000", "2520", "0"), ("440000", "0", "14520")],
+            false,
+            vec![
+                ("400000", "12100", "0"),
+                ("700000", "0", "10000"),
+                ("451000", "0", "2100"),
+            ],
         ),
-        (true, vec![("550000", "30000", "0"), ("400000", "0", "30000")]),
-        (true, vec![("440000", "15000", "0"), ("550000", "0", "15000")]),
+        (
+            false,
+            vec![
+                ("604000", "5000", "0"),
+                ("411000", "1050", "0"),
+                ("440000", "0", "6050"),
+            ],
+        ),
+        (
+            false,
+            vec![("630200", "2000", "0"), ("230900", "0", "2000")],
+        ),
+        (
+            false,
+            vec![("693000", "3000", "0"), ("140000", "0", "3000")],
+        ),
+        (
+            true,
+            vec![
+                ("400000", "36300", "0"),
+                ("700000", "0", "30000"),
+                ("451000", "0", "6300"),
+            ],
+        ),
+        (
+            true,
+            vec![
+                ("604000", "12000", "0"),
+                ("411000", "2520", "0"),
+                ("440000", "0", "14520"),
+            ],
+        ),
+        (
+            true,
+            vec![("550000", "30000", "0"), ("400000", "0", "30000")],
+        ),
+        (
+            true,
+            vec![("440000", "15000", "0"), ("550000", "0", "15000")],
+        ),
         (true, vec![("230000", "4000", "0"), ("550000", "0", "4000")]),
         (true, vec![("630200", "2800", "0"), ("230900", "0", "2800")]),
         (true, vec![("670200", "2000", "0"), ("450000", "0", "2000")]),
@@ -140,7 +179,10 @@ fn sample_entries(closed: bool) -> Vec<(bool, Vec<Line>)> {
     ];
     if closed {
         entries.push((true, vec![("140000", "3000", "0"), ("790000", "0", "3000")]));
-        entries.push((true, vec![("693000", "16600", "0"), ("140000", "0", "16600")]));
+        entries.push((
+            true,
+            vec![("693000", "16600", "0"), ("140000", "0", "16600")],
+        ));
     }
     entries
 }
@@ -163,8 +205,17 @@ fn every_model_parses_with_unique_cells() {
         assert!(pack.cells.len() > 300, "{}", model.code());
         let mut seen = BTreeSet::new();
         for c in &pack.cells {
-            assert!(seen.insert((c.code.clone(), c.period)), "{} twice in {}", c.code, model.code());
-            assert!(pack.tables.iter().any(|t| t.section == c.section && t.id == c.table));
+            assert!(
+                seen.insert((c.code.clone(), c.period)),
+                "{} twice in {}",
+                c.code,
+                model.code()
+            );
+            assert!(
+                pack.tables
+                    .iter()
+                    .any(|t| t.section == c.section && t.id == c.table)
+            );
         }
     }
 }
@@ -236,7 +287,10 @@ fn the_balance_sheet_balances_and_9904_is_the_result_of_the_books() {
 #[test]
 fn a_loss_is_carried_forward_negative_while_the_year_is_open() {
     let entries = vec![
-        (false, vec![("550000", "1000", "0"), ("110000", "0", "1000")]),
+        (
+            false,
+            vec![("550000", "1000", "0"), ("110000", "0", "1000")],
+        ),
         (true, vec![("612000", "1500", "0"), ("550000", "0", "1500")]),
     ];
     let books = books_from(&entries, false);
@@ -248,7 +302,10 @@ fn a_loss_is_carried_forward_negative_while_the_year_is_open() {
     // The bank in overdraft is a debt, not a negative asset.
     assert_eq!(rubric(Model::M87, "54/58", &bal), Some(d("0")));
     assert_eq!(rubric(Model::M87, "430/8", &bal), Some(d("500")));
-    assert_eq!(rubric(Model::M87, "20/58", &bal), rubric(Model::M87, "10/49", &bal));
+    assert_eq!(
+        rubric(Model::M87, "20/58", &bal),
+        rubric(Model::M87, "10/49", &bal)
+    );
 }
 
 #[test]
@@ -268,7 +325,10 @@ fn the_fixed_asset_note_follows_the_accounts() {
     assert_eq!(asset_part("2100"), Some(("21", AssetPart::Acquisition)));
     assert_eq!(asset_part("2218"), Some(("22/27", AssetPart::Revaluation)));
     assert_eq!(asset_part("239"), Some(("22/27", AssetPart::Depreciation)));
-    assert_eq!(asset_part("241000"), Some(("22/27", AssetPart::Acquisition)));
+    assert_eq!(
+        asset_part("241000"),
+        Some(("22/27", AssetPart::Acquisition))
+    );
     assert_eq!(asset_part("2801"), Some(("28", AssetPart::Uncalled)));
     assert_eq!(asset_part("2851"), Some(("28", AssetPart::Acquisition)));
     assert_eq!(asset_part("2859"), Some(("28", AssetPart::Depreciation)));
@@ -309,9 +369,12 @@ fn only_rubrics_outside_the_books_can_be_typed_in() {
         model: "m81-f".into(),
         meeting_date: "2027-06-15".into(),
         no_employees: true,
-        current: [("8912".to_string(), "1000".to_string()), ("20/58".to_string(), "5".to_string())]
-            .into(),
-        previous: [("8912".to_string(), "800".to_string())].into(),
+        current: [
+            ("8912".to_string(), "1000".to_string()),
+            ("20/58".to_string(), "5".to_string()),
+        ]
+        .into(),
+        previous: [("9087".to_string(), "2,5".to_string())].into(),
     };
     let errors = input.check(true).unwrap_err();
     assert_eq!(errors, json!({"current.20/58": CELL_NOT_EDITABLE}));
@@ -319,7 +382,7 @@ fn only_rubrics_outside_the_books_can_be_typed_in() {
     ok.current.remove("20/58");
     let checked = ok.check(true).unwrap();
     assert_eq!(checked.current["8912"], "1000.00");
-    assert_eq!(checked.previous["8912"], "800.00");
+    assert_eq!(checked.previous["9087"], "2.5");
     // Last year's book figures only without last year in Obvia.
     let mut prev = ok.clone();
     prev.previous.insert("20/58".into(), "10".into());
@@ -336,6 +399,7 @@ fn officers_are_checked() {
     let input = CompanyInput {
         legal_form: "m610".into(),
         court: "m09".into(),
+        last_deed_date: "2024-01-10".into(),
         officers: vec![
             OfficerInput {
                 kind: "company".into(),
@@ -377,6 +441,7 @@ fn company() -> CompanyData {
         country: "BE".into(),
         email: "info@example.com".into(),
         website: String::new(),
+        last_deed_date: Some(date("2024-01-10")),
     }
 }
 
@@ -398,7 +463,7 @@ fn officers() -> Vec<Officer> {
         Officer {
             kind: "company".into(),
             name: "Beheer BV".into(),
-            enterprise_number: "0987654321".into(),
+            enterprise_number: "0987654394".into(),
             function: "m30".into(),
             mandate_start: Some(date("2024-01-01")),
             street: "Stationsstraat".into(),
@@ -423,14 +488,19 @@ fn year(id: Uuid, start: &str, end: &str, closed: bool) -> FiscalYearRef {
 }
 
 fn sample_data(model: Model, closed: bool) -> YearData {
-    let previous_entries: Vec<(bool, Vec<Line>)> = sample_entries(false)
+    let contribution = if model.with_capital() {
+        "100000"
+    } else {
+        "110000"
+    };
+    let previous_entries: Vec<(bool, Vec<Line>)> = sample_entries_with(false, contribution)
         .into_iter()
         .filter(|(in_year, _)| !in_year)
         .map(|(_, lines)| (true, lines))
         .collect();
     YearData {
         year: year(Uuid::now_v7(), "2026-01-01", "2026-12-31", closed),
-        books: books_from(&sample_entries(closed), closed),
+        books: books_from(&sample_entries_with(closed, contribution), closed),
         previous: Some(PreviousYear {
             year: year(Uuid::now_v7(), "2025-01-01", "2025-12-31", true),
             books: books_from(&previous_entries, true),
@@ -444,7 +514,7 @@ fn sample_data(model: Model, closed: bool) -> YearData {
             manual_current: Json(if model.is_micro() {
                 BTreeMap::new()
             } else {
-                [("8912".to_string(), "1000.00".to_string())].into()
+                [("9500".to_string(), "250.00".to_string())].into()
             }),
             manual_previous: Json(BTreeMap::new()),
             previous_filing: None,
@@ -467,7 +537,11 @@ fn last_years_figures_come_from_last_years_books() {
     // Last year: 18600 + 12100 + 1050 + 10000 - 2000 - 10000 = 29750.
     assert_eq!(value("20/58", Period::Previous), Some("29750.00".into()));
     assert_eq!(value("9904", Period::Previous), Some("3000.00".into()));
-    assert!(!a.checks.iter().any(|c| c.level == "error"), "{:?}", a.checks);
+    assert!(
+        !a.checks.iter().any(|c| c.level == "error"),
+        "{:?}",
+        a.checks
+    );
     assert!(!a.checks.iter().any(|c| c.code == "provisional"));
     let open = assemble(&sample_data(Model::M87, false), Model::M87);
     assert!(open.checks.iter().any(|c| c.code == "provisional"));
@@ -503,7 +577,10 @@ fn arelle(dir: &std::path::Path, xml: &str, name: &str) -> (Vec<String>, Vec<Str
     std::fs::write(work.path().join(name), xml).unwrap();
     let status = std::process::Command::new("docker")
         .args(["run", "--rm", "-v"])
-        .arg(format!("{}:/root/.config/arelle/cache", cache.path().display()))
+        .arg(format!(
+            "{}:/root/.config/arelle/cache",
+            cache.path().display()
+        ))
         .arg("-v")
         .arg(format!("{}:/tax:ro", dir.display()))
         .arg("-v")
@@ -517,7 +594,9 @@ fn arelle(dir: &std::path::Path, xml: &str, name: &str) -> (Vec<String>, Vec<Str
             "--file",
         ])
         .arg(format!("/data/{name}"))
-        .args(["--validate", "--formula", "run", "--logFile", "/data/arelle.log"])
+        .args(["--validate", "--formula", "run", "--logFormat"])
+        .arg("[%(levelname)s] [%(messageCode)s] %(message)s")
+        .args(["--logFile", "/data/arelle.log"])
         .stdout(std::process::Stdio::null())
         .status()
         .expect("docker runs");
@@ -529,20 +608,11 @@ fn arelle(dir: &std::path::Path, xml: &str, name: &str) -> (Vec<String>, Vec<Str
     }
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
-    for line in log.lines().filter(|l| l.starts_with('[')) {
-        let code = &line[1..line.find(']').unwrap_or(1)];
-        if code.starts_with("info") || code.is_empty() {
-            continue;
-        }
-        if code.starts_with("message:") {
-            // The CBSO's own rules: the level is in the message id or text.
-            if line.to_lowercase().contains("error") || code.contains("_e") || code.contains("-e") {
-                errors.push(line.to_string());
-            } else {
-                warnings.push(line.to_string());
-            }
-        } else {
+    for line in log.lines() {
+        if line.starts_with("[ERROR]") || line.starts_with("[CRITICAL]") {
             errors.push(line.to_string());
+        } else if line.starts_with("[WARNING]") {
+            warnings.push(line.to_string());
         }
     }
     (errors, warnings)
@@ -559,13 +629,20 @@ fn xbrl_files_pass_arelle_with_the_taxonomy() {
         let data = sample_data(model, true);
         let xml = String::from_utf8(xbrl_file(&data).content).unwrap();
         let (errors, warnings) = arelle(&dir, &xml, &format!("{}.xbrl", model.code()));
-        println!("{}: {} errors, {} warnings", model.code(), errors.len(), warnings.len());
+        println!(
+            "{}: {} errors, {} warnings",
+            model.code(),
+            errors.len(),
+            warnings.len()
+        );
         for w in &warnings {
             println!("  warning {w}");
         }
         for e in &errors {
             println!("  error {e}");
         }
+        // m07-f and m01-f (with capital) are not finished: see
+        // docs/year-end.md, 9d, open questions.
         if !errors.is_empty() && matches!(model, Model::M87 | Model::M81) {
             failed.push(model.code());
         }
@@ -650,7 +727,10 @@ async fn files_download_and_bad_input_is_refused() {
         .clone()
         .oneshot(request(
             "GET",
-            &format!("/api/annual_accounts/xbrl?fiscal_year_id={}", Uuid::now_v7()),
+            &format!(
+                "/api/annual_accounts/xbrl?fiscal_year_id={}",
+                Uuid::now_v7()
+            ),
             json!({}),
         ))
         .await
@@ -659,7 +739,11 @@ async fn files_download_and_bad_input_is_refused() {
     assert_eq!(response.headers()["content-type"], "application/xml");
     let response = app
         .clone()
-        .oneshot(request("GET", "/api/annual_accounts/get?fiscal_year_id=x", json!({})))
+        .oneshot(request(
+            "GET",
+            "/api/annual_accounts/get?fiscal_year_id=x",
+            json!({}),
+        ))
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -756,16 +840,44 @@ async fn annual_accounts_on_a_database() {
     let y2025 = "00000000-0000-0000-0000-0000000f2025";
     let y2026 = "00000000-0000-0000-0000-0000000f2026";
     let bank = "00000000-0000-0000-0000-00000000a550";
-    post(&pool, y2025, "2025-01-02", &[(bank, "1000", "0"), ("00000000-0000-0000-0000-00000000a110", "0", "1000")]).await;
-    post(&pool, y2025, "2025-05-01", &[(bank, "400", "0"), ("00000000-0000-0000-0000-00000000a700", "0", "400")]).await;
-    post(&pool, y2026, "2026-03-01", &[("00000000-0000-0000-0000-00000000a612", "150", "0"), (bank, "0", "150")]).await;
+    post(
+        &pool,
+        y2025,
+        "2025-01-02",
+        &[
+            (bank, "1000", "0"),
+            ("00000000-0000-0000-0000-00000000a110", "0", "1000"),
+        ],
+    )
+    .await;
+    post(
+        &pool,
+        y2025,
+        "2025-05-01",
+        &[
+            (bank, "400", "0"),
+            ("00000000-0000-0000-0000-00000000a700", "0", "400"),
+        ],
+    )
+    .await;
+    post(
+        &pool,
+        y2026,
+        "2026-03-01",
+        &[
+            ("00000000-0000-0000-0000-00000000a612", "150", "0"),
+            (bank, "0", "150"),
+        ],
+    )
+    .await;
 
     let repo: &dyn AnnualAccountsRepository = &pool;
-    repo.save_company(
-        "m610".into(),
-        "m09".into(),
-        officers(),
-    )
+    repo.save_company(crate::tenant::annual_accounts::dto::CheckedCompany {
+        legal_form: "m610".into(),
+        court: "m09".into(),
+        last_deed_date: Some(date("2024-01-10")),
+        officers: officers(),
+    })
     .await
     .unwrap();
     let (company, saved) = repo.company().await.unwrap();
@@ -798,19 +910,54 @@ async fn annual_accounts_on_a_database() {
         no_employees: true,
         ..SaveInput::default()
     };
-    assert!(repo.save(input.check(false).unwrap(), Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap()).await.unwrap());
+    assert!(
+        repo.save(
+            input.check(false).unwrap(),
+            Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap()
+        )
+        .await
+        .unwrap()
+    );
     let filing = PreviousFiling {
         end_date: Some(date("2025-12-31")),
         values: [("8912".to_string(), "5.00".to_string())].into(),
     };
-    assert!(repo
-        .save_previous_filing(Uuid::parse_str(y2026).unwrap(), "m87-f".into(), Some(("x.xbrl".into(), filing)), Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap())
+    assert!(
+        repo.save_previous_filing(
+            Uuid::parse_str(y2026).unwrap(),
+            "m87-f".into(),
+            Some(("x.xbrl".into(), filing)),
+            Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap()
+        )
         .await
-        .unwrap());
-    let data = repo.year_data(Uuid::parse_str(y2026).unwrap()).await.unwrap().unwrap();
+        .unwrap()
+    );
+    let data = repo
+        .year_data(Uuid::parse_str(y2026).unwrap())
+        .await
+        .unwrap()
+        .unwrap();
     let stored = data.stored.unwrap();
     assert_eq!(stored.model, "m87-f");
     assert_eq!(stored.company.0.legal_form, "m610");
     assert_eq!(stored.officers.0.len(), 2);
     assert_eq!(stored.previous_filing_name.as_deref(), Some("x.xbrl"));
+}
+
+#[test]
+fn the_pdf_shows_the_tables() {
+    let _lock = crate::common::pdf::tests::PDF_GENERATOR_TEST_SYNC
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let data = sample_data(Model::M81, false);
+    let pdf = crate::common::pdf::PdfGenerator::gen_pdf_temporary(
+        &crate::common::pdf::PdfTemplates::AnnualAccountView,
+        crate::tenant::annual_accounts::service::pdf_payload(&data),
+    )
+    .unwrap();
+    std::fs::write(std::env::temp_dir().join("obvia-annual-account.pdf"), &pdf).unwrap();
+    let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+    assert!(text.contains("Voorbeeld BV"), "{text}");
+    assert!(text.contains("51.170,00"), "{text}");
+    assert!(text.contains("20/58"));
 }
