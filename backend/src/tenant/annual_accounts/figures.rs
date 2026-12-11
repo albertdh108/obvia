@@ -87,15 +87,12 @@ pub fn balances(books: &Books) -> BTreeMap<String, BigDecimal> {
     for a in &books.accounts {
         match a.class() {
             '1'..='5' => {
-                // Credit institutions (550 current accounts, 551 cheques,
-                // 552 bills for collection, 553 term accounts): one balance
-                // per group, so that issued cheques (5501) are netted with
-                // the bank account before deciding asset or debt (54/58 or
-                // 430/8).
-                let code = match a.code.get(..3) {
-                    Some(g @ ("550" | "551" | "552" | "553")) => g,
-                    _ => a.code.as_str(),
-                };
+                // Each bank account keeps its own sign (no compensation:
+                // an overdraft is a debt, 430/8). Only the MAR siblings of
+                // a current account 55x0, issued cheques 55x1 and
+                // write-downs 55x9, belong to it and are netted with it.
+                let sibling = netted_with(&a.code);
+                let code = sibling.as_deref().unwrap_or(a.code.as_str());
                 add(code, a.end());
                 if a.code.starts_with("14") {
                     carried += a.end();
@@ -120,6 +117,14 @@ pub fn balances(books: &Books) -> BTreeMap<String, BigDecimal> {
         add(if to_carry.is_negative() { "793" } else { "693" }, to_carry);
     }
     out
+}
+
+/// The current account 55x0 that 55x1 (issued cheques) or 55x9
+/// (write-downs) belongs to; other accounts stand alone.
+fn netted_with(code: &str) -> Option<String> {
+    let b = code.as_bytes();
+    (b.len() == 4 && code.starts_with("55") && b[2].is_ascii_digit() && matches!(b[3], b'1' | b'9'))
+        .then(|| format!("{}0", &code[..3]))
 }
 
 fn matches(code: &str, prefixes: &[String]) -> bool {

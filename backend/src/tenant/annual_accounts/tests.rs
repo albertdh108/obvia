@@ -346,26 +346,32 @@ fn a_loss_is_carried_forward_negative_while_the_year_is_open() {
 }
 
 #[test]
-fn credit_institutions_are_netted_per_group() {
-    // Issued cheques (5501) reduce the bank account (5500); a term
-    // account (553) stays an asset beside an overdraft.
+fn each_bank_keeps_its_sign_with_its_cheques() {
+    // Bank A (5500) with issued cheques (5501) and a write-down (5509):
+    // one balance. Bank B (5510) in overdraft: a debt, not netted with A.
+    // Sub-accounts 550001 and 550002 stay apart as well.
     let entries = vec![
         (
             true,
             vec![
-                ("550000", "1000", "0"),
-                ("553000", "2000", "0"),
-                ("100000", "0", "3000"),
+                ("5500", "1000", "0"),
+                ("550001", "600", "0"),
+                ("100000", "0", "1600"),
             ],
         ),
-        (true, vec![("612000", "300", "0"), ("550100", "0", "300")]),
-        (true, vec![("612000", "1200", "0"), ("550000", "0", "1200")]),
+        (true, vec![("612000", "300", "0"), ("5501", "0", "300")]),
+        (true, vec![("650000", "50", "0"), ("5509", "0", "50")]),
+        (true, vec![("612000", "400", "0"), ("5510", "0", "400")]),
+        (true, vec![("612000", "200", "0"), ("550002", "0", "200")]),
     ];
     let books = books_from(&entries, false);
     let bal = balances(&books);
-    assert_eq!(bal.get("550"), Some(&d("-500")));
-    assert_eq!(rubric(Model::M87, "54/58", &bal), Some(d("2000")));
-    assert_eq!(rubric(Model::M87, "430/8", &bal), Some(d("500")));
+    assert_eq!(bal.get("5500"), Some(&d("650")));
+    assert_eq!(bal.get("5501"), None);
+    assert_eq!(bal.get("5510"), Some(&d("-400")));
+    // Assets: 650 (A) + 600 (550001); debts: 400 (B) + 200 (550002).
+    assert_eq!(rubric(Model::M87, "54/58", &bal), Some(d("1250")));
+    assert_eq!(rubric(Model::M87, "430/8", &bal), Some(d("600")));
     assert_eq!(
         rubric(Model::M87, "20/58", &bal),
         rubric(Model::M87, "10/49", &bal)
