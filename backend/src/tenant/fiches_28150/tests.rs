@@ -378,6 +378,69 @@ async fn saving_the_beneficiary_data() {
     assert!(!body.to_string().contains("12345678901"));
 }
 
+#[tokio::test]
+async fn checking_before_the_contact_exists() {
+    let mut repo = MockFiches28150Repository::new();
+    repo.expect_save_beneficiary().never();
+    let response = app(repo)
+        .oneshot(request(
+            "POST",
+            "/api/fiches_28150/beneficiary/check",
+            json!({"customer_id": "", "is_beneficiary": true,
+                   "national_number": national_number()}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let mut repo = MockFiches28150Repository::new();
+    repo.expect_save_beneficiary().never();
+    let response = app(repo)
+        .oneshot(request(
+            "POST",
+            "/api/fiches_28150/beneficiary/check",
+            json!({"customer_id": "", "is_beneficiary": true,
+                   "national_number": "12345678901"}),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body = extract_json_response(response).await;
+    assert_eq!(
+        body["error"]["fields"],
+        json!({"national_number": rules::NATIONAL_NUMBER_INVALID})
+    );
+}
+
+#[tokio::test]
+async fn the_full_number_only_on_request() {
+    for (uri, full) in [
+        ("/api/fiches_28150/beneficiary?customer_id=", false),
+        ("/api/fiches_28150/beneficiary?full=true&customer_id=", true),
+    ] {
+        let mut repo = MockFiches28150Repository::new();
+        repo.expect_beneficiary()
+            .withf(move |id, wanted| *id == JAN && *wanted == full)
+            .times(1)
+            .returning(|_, _| Ok(None));
+        let response = app(repo)
+            .oneshot(request("GET", &format!("{uri}{JAN}"), json!({})))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+}
+
+#[test]
+fn only_invoices_with_vat_are_excluded() {
+    let mut data = report_data();
+    data.docs[1].vat_number = Some("BE0987654321".into());
+    data.docs[1].under_vat_rules = true;
+    let (report, _) = build(2026, &data);
+    assert_eq!(report.rows[0].status, "excluded");
+    assert_eq!(format!("{:.2}", report.rows[0].excluded), "200.00");
+}
+
 /// The schema of a line of the file, by its "$s", from the folder of the
 /// pre-production schemas.
 fn schema_for(dir: &std::path::Path, urn: &str) -> Value {
@@ -760,22 +823,43 @@ async fn fiches_28150_on_a_database() {
     assert!(!off.is_beneficiary);
     assert_eq!(off.national_number, None);
     repo.save_beneficiary(jan, Some(data), sub).await.unwrap();
+    // A company keeps no personal data, whatever is sent.
     for supplier in [0xc0004, 0xc0005] {
-        repo.save_beneficiary(
-            Uuid::from_u128(supplier),
-            Some(BeneficiaryData::default()),
-            sub,
-        )
-        .await
-        .unwrap();
-    }
-    assert!(
-        repo.beneficiary(Uuid::from_u128(0xc0004))
+        let SaveOutcome::Saved(saved) = repo
+            .save_beneficiary(
+                Uuid::from_u128(supplier),
+                Some(BeneficiaryData {
+                    national_number: Some(national_number()),
+                    first_name: "X".into(),
+                    profession: "Advies".into(),
+                    ..BeneficiaryData::default()
+                }),
+                sub,
+            )
             .await
             .unwrap()
-            .unwrap()
-            .is_beneficiary
+        else {
+            panic!("not saved");
+        };
+        assert_eq!(
+            (
+                saved.national_number,
+                saved.first_name.as_str(),
+                saved.profession.as_str()
+            ),
+            (None, "", "Advies")
+        );
+    }
+    // The contact page gets the number masked; the edit form in full.
+    let shown = repo.beneficiary(jan, false).await.unwrap().unwrap();
+    assert!(shown.is_beneficiary);
+    assert_eq!(shown.national_number, None);
+    assert_eq!(
+        shown.national_number_masked,
+        Some(rules::mask_national_number(&national_number()))
     );
+    let edited = repo.beneficiary(jan, true).await.unwrap().unwrap();
+    assert_eq!(edited.national_number, Some(national_number()));
 
     // --- Purchases ---
     // Jan: fees 1000 and goods 500 without VAT (1500); half paid in 2026,
@@ -829,6 +913,17 @@ async fn fiches_28150_on_a_database() {
     )
     .await;
 
+    // Jan: an invoice of next year paid in advance: not in this year.
+    let jan_advance = purchase(
+        &pool,
+        6,
+        jan,
+        "2027-01-15",
+        None,
+        &[(FEES, TAX_0, "100.00")],
+    )
+    .await;
+
     // Nothing paid yet; payments on a draft statement do not count.
     statement(
         &pool,
@@ -840,6 +935,7 @@ async fn fiches_28150_on_a_database() {
             ("2026-05-01", "200.00", jan_commission),
             ("2026-05-02", "1210.00", advies),
             ("2026-05-03", "200.00", klein),
+            ("2026-05-04", "100.00", jan_advance),
         ],
         false,
     )
@@ -862,14 +958,7 @@ async fn fiches_28150_on_a_database() {
     assert_eq!(
         rows(&report),
         vec![
-            row(
-                "Advies BV",
-                "0.00",
-                "0.00",
-                "0.00",
-                "1000.00",
-                "below_threshold"
-            ),
+            row("Advies BV", "0.00", "0.00", "0.00", "1000.00", "excluded"),
             row("Jan Peeters", "200.00", "500.00", "700.00", "0.00", "fiche"),
             row(
                 "Klein BV",
@@ -895,7 +984,7 @@ async fn fiches_28150_on_a_database() {
         &pool,
         1,
         2027,
-        "7640.00",
+        "7540.00",
         &[("2027-01-10", "750.00", jan_fees)],
         true,
     )

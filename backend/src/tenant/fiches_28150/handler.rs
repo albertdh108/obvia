@@ -55,7 +55,7 @@ pub fn jsonl_response(file: JsonlFile) -> HandlerResult {
 
 #[utoipa::path(
     get, path = "/api/fiches_28150/beneficiary", tag = "Accounting",
-    summary = "The 281.50 data of a contact",
+    summary = "The 281.50 data of a contact (national register number masked unless full=true)",
     params(CustomerQuery),
     security(("bearer_auth" = [])),
     responses(
@@ -101,6 +101,32 @@ pub async fn save_beneficiary<A: AppStateInterface>(
     let result =
         map_handler_err(service.save_beneficiary(&payload).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
+    post, path = "/api/fiches_28150/beneficiary/check", tag = "Accounting",
+    summary = "Check the 281.50 data of a supplier before the contact is saved",
+    request_body = BeneficiaryInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The data can be saved"),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "Invalid fields")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::fiches_28150::handler::check_beneficiary",
+    skip_all
+)]
+pub async fn check_beneficiary<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    ValidJson(payload): ValidJson<BeneficiaryInput>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    map_handler_err(service.check_beneficiary(&payload).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, true).await
 }
 
 #[utoipa::path(

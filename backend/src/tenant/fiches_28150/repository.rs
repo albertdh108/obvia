@@ -57,8 +57,13 @@ pub struct ReportData {
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait Fiches28150Repository: Send + Sync {
-    /// None: no such contact.
-    async fn beneficiary(&self, customer_id: Uuid) -> RepositoryResult<Option<Beneficiary>>;
+    /// None: no such contact. The national register number only with
+    /// `full` (the edit form); otherwise masked.
+    async fn beneficiary(
+        &self,
+        customer_id: Uuid,
+        full: bool,
+    ) -> RepositoryResult<Option<Beneficiary>>;
     /// Sets (Some) or unsets (None) the 281.50 flag of a supplier.
     async fn save_beneficiary(
         &self,
@@ -87,6 +92,7 @@ struct BeneficiaryRow {
 pub async fn beneficiary_on(
     conn: &mut PgConnection,
     customer_id: Uuid,
+    full: bool,
 ) -> RepositoryResult<Option<Beneficiary>> {
     let row = sqlx::query_as::<_, BeneficiaryRow>(
         "SELECT c.id as customer_id, c.is_supplier, b.customer_id IS NOT NULL as is_beneficiary,
@@ -107,7 +113,7 @@ pub async fn beneficiary_on(
         first_name: r.first_name.unwrap_or_default(),
         last_name: r.last_name.unwrap_or_default(),
         national_number_masked: r.national_number.as_deref().map(mask_national_number),
-        national_number: r.national_number,
+        national_number: r.national_number.filter(|_| full),
         birth_date: r.birth_date,
         birth_place: r.birth_place.unwrap_or_default(),
         profession: r.profession.unwrap_or_default(),
@@ -121,17 +127,29 @@ async fn save_on(
     data: Option<BeneficiaryData>,
     user_id: Uuid,
 ) -> RepositoryResult<SaveOutcome> {
-    let supplier: Option<bool> = sqlx::query_scalar(
-        "SELECT is_supplier FROM customers WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    let contact: Option<(bool, String)> = sqlx::query_as(
+        "SELECT is_supplier, customer_type FROM customers
+         WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(customer_id)
     .fetch_optional(&mut *conn)
     .await?;
-    match (supplier, &data) {
+    let natural = match (&contact, &data) {
         (None, _) => return Ok(SaveOutcome::NotFound),
-        (Some(false), Some(_)) => return Ok(SaveOutcome::NotSupplier),
-        _ => {}
-    }
+        (Some((false, _)), Some(_)) => return Ok(SaveOutcome::NotSupplier),
+        (Some((_, kind)), _) => kind == "natural",
+    };
+    // Only a natural person keeps personal data.
+    let data = data.map(|data| {
+        if natural {
+            data
+        } else {
+            BeneficiaryData {
+                profession: data.profession,
+                ..BeneficiaryData::default()
+            }
+        }
+    });
     match data {
         None => {
             sqlx::query("DELETE FROM fiche_28150_beneficiaries WHERE customer_id = $1")
@@ -163,7 +181,7 @@ async fn save_on(
             .await?;
         }
     }
-    Ok(beneficiary_on(conn, customer_id)
+    Ok(beneficiary_on(conn, customer_id, true)
         .await?
         .map_or(SaveOutcome::NotFound, |b| SaveOutcome::Saved(Box::new(b))))
 }
@@ -303,7 +321,7 @@ pub async fn report_data_on(
                  WHERE l.purchase_invoice_id = p.id AND l.vat_rate > 0)) as under_vat_rules
          FROM purchase_invoices p
          JOIN fiche_28150_beneficiaries b ON b.customer_id = p.supplier_id
-         WHERE p.status = 'final'
+         WHERE p.status = 'final' AND p.invoice_date <= $2
            AND coalesce(p.credited_invoice_id, p.id) IN (SELECT group_id FROM paid_groups)
          ORDER BY p.id",
     )
@@ -368,9 +386,13 @@ pub async fn report_data_on(
 
 #[async_trait]
 impl Fiches28150Repository for PgPool {
-    async fn beneficiary(&self, customer_id: Uuid) -> RepositoryResult<Option<Beneficiary>> {
+    async fn beneficiary(
+        &self,
+        customer_id: Uuid,
+        full: bool,
+    ) -> RepositoryResult<Option<Beneficiary>> {
         let mut conn = self.acquire().await?;
-        beneficiary_on(&mut conn, customer_id).await
+        beneficiary_on(&mut conn, customer_id, full).await
     }
 
     async fn save_beneficiary(

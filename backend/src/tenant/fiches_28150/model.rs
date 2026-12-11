@@ -119,7 +119,8 @@ pub struct ReportRow {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub excluded: BigDecimal,
-    /// fiche | below_threshold
+    /// fiche | below_threshold | excluded (only invoices with VAT of an EU
+    /// VAT number)
     pub status: String,
     /// Sequence number on the file (2010), for rows with a fiche.
     pub sequence: Option<usize>,

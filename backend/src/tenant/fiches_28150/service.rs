@@ -51,6 +51,11 @@ pub trait Fiches28150Service {
         &self,
         input: &BeneficiaryInput,
     ) -> impl Future<Output = AccountingServiceResult<Beneficiary>> + Send;
+    /// Checks the 281.50 data before the contact is saved.
+    fn check_beneficiary(
+        &self,
+        input: &BeneficiaryInput,
+    ) -> impl Future<Output = AccountingServiceResult<()>> + Send;
     fn report(
         &self,
         query: &YearQuery,
@@ -99,6 +104,9 @@ pub fn build(year: i32, data: &ReportData) -> (Report, Vec<Fiche>) {
         if amount.negative {
             warnings.push(tr(rules::NEGATIVE_YEAR));
         }
+        if amount.unallocated {
+            warnings.push(tr(rules::UNALLOCATED));
+        }
         let sequence = fiche.then(|| fiches.len() + 1);
         let identification = if beneficiary.is_person() {
             beneficiary
@@ -127,7 +135,15 @@ pub fn build(year: i32, data: &ReportData) -> (Report, Vec<Fiche>) {
             box_2063: box_value(amount, "2063"),
             total: total.with_scale(2),
             excluded: amount.excluded.with_scale(2),
-            status: if fiche { "fiche" } else { "below_threshold" }.into(),
+            status: if fiche {
+                "fiche"
+            } else if total.is_zero() && !amount.excluded.is_zero() {
+                // Only invoices with VAT of an EU VAT number.
+                "excluded"
+            } else {
+                "below_threshold"
+            }
+            .into(),
             sequence,
             problems: blocking,
             warnings,
@@ -178,7 +194,7 @@ where
         let customer_id = parse_customer_id(query).map_err(AccountingServiceError::Fields)?;
         self.module()
             .fiches_28150_repo(tenant)?
-            .beneficiary(customer_id)
+            .beneficiary(customer_id, query.full())
             .await?
             .ok_or(AccountingServiceError::Rule(SUPPLIER_NOT_FOUND))
     }
@@ -202,6 +218,13 @@ where
             SaveOutcome::NotFound => Err(AccountingServiceError::Rule(SUPPLIER_NOT_FOUND)),
             SaveOutcome::NotSupplier => Err(AccountingServiceError::Rule(NOT_A_SUPPLIER)),
         }
+    }
+
+    async fn check_beneficiary(&self, input: &BeneficiaryInput) -> AccountingServiceResult<()> {
+        self.active_tenant()?;
+        input
+            .check_fields(Utc::now().date_naive())
+            .map_err(AccountingServiceError::Fields)
     }
 
     async fn report(&self, query: &YearQuery) -> AccountingServiceResult<Report> {

@@ -46,14 +46,15 @@ pub const DEBTOR_ENTERPRISE_NUMBER: &str =
     "A cég belga vállalkozásszáma (adószáma) hiányzik a cégadatokból";
 pub const DEBTOR_ADDRESS: &str = "A cég címe hiányos (utca, irányítószám, település)";
 pub const CONTACT_EMAIL: &str = "A kapcsolattartó e-mail-címe hiányzik vagy érvénytelen";
-pub const PERSON_IDENTITY: &str =
-    "Személyi azonosító szám vagy a teljes név és cím (utca, irányítószám, település) szükséges";
+pub const PERSON_IDENTITY: &str = "Személyi azonosító szám nélkül a teljes név (kereszt- és vezetéknév) és a teljes cím (utca, házszám, irányítószám, település) szükséges";
 pub const PERSON_NO_NATIONAL_NUMBER: &str = "Nincs személyi azonosító szám: 2028-tól kötelező";
 pub const PERSON_FIRST_NAME: &str = "A keresztnév hiányzik";
 pub const COMPANY_ENTERPRISE_NUMBER: &str = "A belga vállalkozás vállalkozásszáma hiányzik";
 pub const FOREIGN_ADDRESS: &str =
     "Külföldi kedvezményezett: a teljes cím (utca, irányítószám, település) szükséges";
 pub const COUNTRY_UNKNOWN: &str = "Az ország NIS-kódja ismeretlen";
+pub const UNALLOCATED: &str =
+    "Kifizetés vagy visszatérítés teljesen jóváírt számlán: kézzel ellenőrizze";
 pub const NEGATIVE_YEAR: &str =
     "Az évben visszatérítés több volt, mint a kifizetés: a dobozok 0-ra állnak";
 
@@ -125,7 +126,8 @@ pub fn mask_national_number(number: &str) -> String {
     format!("**.**.**-***.{tail}")
 }
 
-/// The Belgian enterprise number (ten digits) of a Belgian VAT number.
+/// The Belgian enterprise number (ten digits, starting with 0 or 1) of a
+/// Belgian VAT number.
 pub fn enterprise_number(vat_number: Option<&str>) -> Option<String> {
     let vat: String = vat_number?
         .chars()
@@ -140,7 +142,7 @@ pub fn enterprise_number(vat_number: Option<&str>) -> Option<String> {
     };
     (number.len() == 10
         && number.chars().all(|c| c.is_ascii_digit())
-        && (vat.starts_with("BE") || number.starts_with('0') || number.starts_with('1')))
+        && (number.starts_with('0') || number.starts_with('1')))
     .then_some(number)
 }
 
@@ -283,12 +285,21 @@ impl BeneficiaryFacts {
         }
         if self.is_person() {
             if self.national_number.is_none() {
-                if self.last_name.trim().is_empty() || !address_complete {
+                // Brochure 3.5: without the number, first and last name and
+                // the full address including the house number.
+                let has_number = self
+                    .address
+                    .as_ref()
+                    .is_some_and(|a| !a.number.trim().is_empty());
+                if self.first_name.trim().is_empty()
+                    || self.last_name.trim().is_empty()
+                    || !address_complete
+                    || !has_number
+                {
                     blocking.push(tr(PERSON_IDENTITY));
                 }
                 warnings.push(tr(PERSON_NO_NATIONAL_NUMBER));
-            }
-            if self.first_name.trim().is_empty() {
+            } else if self.first_name.trim().is_empty() {
                 warnings.push(tr(PERSON_FIRST_NAME));
             }
         } else if self.country() == "BE" {
@@ -385,6 +396,9 @@ pub struct Amounts {
     pub excluded: BigDecimal,
     /// Refunds in the year were larger than payments for a box.
     pub negative: bool,
+    /// A payment or refund in the year on an invoice credited in full: it
+    /// cannot be spread over the boxes.
+    pub unallocated: bool,
 }
 
 impl Amounts {
@@ -448,9 +462,17 @@ pub fn amounts(
             }
         }
     }
-    let mut sums: HashMap<Uuid, (BTreeMap<&'static str, BigDecimal>, BigDecimal)> = HashMap::new();
+    let mut sums: HashMap<Uuid, (BTreeMap<&'static str, BigDecimal>, BigDecimal, bool)> =
+        HashMap::new();
     for group in groups.values() {
-        if group.paid.is_zero() || group.to_pay.is_zero() || group.nets.is_empty() {
+        if group.paid.is_zero() || group.nets.is_empty() {
+            continue;
+        }
+        if group.to_pay <= BigDecimal::zero() {
+            // Credited in full (or more): no share to apply; say so.
+            sums.entry(group.supplier_id)
+                .or_insert_with(|| (BTreeMap::new(), BigDecimal::zero(), false))
+                .2 = true;
             continue;
         }
         // Never more than the whole document.
@@ -458,7 +480,7 @@ pub fn amounts(
         let share = (&group.paid / &group.to_pay).min(one);
         let entry = sums
             .entry(group.supplier_id)
-            .or_insert_with(|| (BTreeMap::new(), BigDecimal::zero()));
+            .or_insert_with(|| (BTreeMap::new(), BigDecimal::zero(), false));
         if group.excluded {
             entry.1 += &group.net_total * &share;
         } else {
@@ -468,7 +490,7 @@ pub fn amounts(
         }
     }
     sums.into_iter()
-        .map(|(supplier, (boxes, excluded))| {
+        .map(|(supplier, (boxes, excluded, unallocated))| {
             let mut negative = false;
             let boxes = boxes
                 .into_iter()
@@ -489,6 +511,7 @@ pub fn amounts(
                     boxes,
                     excluded: round2(&excluded),
                     negative,
+                    unallocated,
                 },
             )
         })
@@ -508,7 +531,9 @@ fn number(value: &BigDecimal) -> Value {
 /// A phone number in the international form the file wants (+32...), and
 /// whether it is a mobile number (Belgian 04..).
 pub fn international_phone(text: &str) -> Option<(String, bool)> {
-    let trimmed = text.trim();
+    // "+32 (0)470 ..." : the 0 in brackets is not dialled from abroad.
+    let trimmed = text.trim().replace("(0)", "");
+    let trimmed = trimmed.trim();
     let digits = digits(trimmed);
     let international = if trimmed.starts_with('+') {
         digits
@@ -557,8 +582,13 @@ impl Debtor {
         if enterprise_number(self.vat_number.as_deref()).is_none() {
             problems.push(tr(DEBTOR_ENTERPRISE_NUMBER));
         }
-        if !self.address.as_ref().is_some_and(FicheAddress::complete) {
-            problems.push(tr(DEBTOR_ADDRESS));
+        match &self.address {
+            Some(address) if address.complete() => {
+                if nis_code(&address.country_code).is_none() {
+                    problems.push(tr(COUNTRY_UNKNOWN));
+                }
+            }
+            _ => problems.push(tr(DEBTOR_ADDRESS)),
         }
         problems
     }
@@ -572,8 +602,21 @@ pub struct Fiche {
     pub sequence: usize,
 }
 
-pub const CONTACT_KEY: &str = "contact";
-pub const DEBTOR_KEY: &str = "debtor";
+/// Keys are unique per sender: the contact and the debtor carry the
+/// enterprise number of the company.
+pub fn contact_key(debtor: &Debtor) -> String {
+    format!(
+        "contact-{}",
+        enterprise_number(debtor.vat_number.as_deref()).unwrap_or_default()
+    )
+}
+
+pub fn debtor_key(debtor: &Debtor) -> String {
+    format!(
+        "debtor-{}",
+        enterprise_number(debtor.vat_number.as_deref()).unwrap_or_default()
+    )
+}
 
 pub fn beneficiary_key(customer_id: Uuid) -> String {
     format!("beneficiary-{customer_id}")
@@ -594,7 +637,9 @@ pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) ->
     let mut lines: Vec<Value> = Vec::new();
     let mut c = Map::new();
     c.insert("$s".into(), json!("urn:r:d:c:1"));
-    c.insert("k".into(), json!(CONTACT_KEY));
+    let contact_key = contact_key(debtor);
+    let debtor_key = debtor_key(debtor);
+    c.insert("k".into(), json!(contact_key));
     let name = |text: &str| -> Option<Value> {
         let text: String = text.trim().chars().take(50).collect();
         (!text.is_empty()).then(|| json!([text]))
@@ -614,7 +659,7 @@ pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) ->
 
     let mut d = Map::new();
     d.insert("$s".into(), json!("urn:r:d:o:1"));
-    d.insert("k".into(), json!(DEBTOR_KEY));
+    d.insert("k".into(), json!(debtor_key));
     if let Some(number) = enterprise_number(debtor.vat_number.as_deref()) {
         d.insert("i".into(), json!({ "cbein": number }));
     }
@@ -643,8 +688,8 @@ pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) ->
             "b".into(),
             json!(beneficiary_key(fiche.beneficiary.customer_id)),
         );
-        f.insert("c".into(), json!(CONTACT_KEY));
-        f.insert("d".into(), json!(DEBTOR_KEY));
+        f.insert("c".into(), json!(contact_key));
+        f.insert("d".into(), json!(debtor_key));
         f.insert("2010".into(), json!(fiche.sequence.to_string()));
         for (code, value) in &fiche.amounts.boxes {
             f.insert((*code).into(), number(value));
@@ -718,6 +763,12 @@ mod tests {
             Some("0123456749".into())
         );
         assert_eq!(enterprise_number(Some("NL123456789B01")), None);
+        // The first digit of an enterprise number is 0 or 1.
+        assert_eq!(enterprise_number(Some("BE2123456789")), None);
+        assert_eq!(
+            enterprise_number(Some("BE1123456789")),
+            Some("1123456789".into())
+        );
         assert_eq!(enterprise_number(None), None);
         assert!(eu_vat_number(Some("BE0123456749")));
         assert!(eu_vat_number(Some("el 123456789")));
@@ -742,6 +793,10 @@ mod tests {
         assert_eq!(
             international_phone("+31 20 123 4567"),
             Some(("+31201234567".into(), false))
+        );
+        assert_eq!(
+            international_phone("+32 (0)470 12 34 56"),
+            Some(("+32470123456".into(), true))
         );
         assert_eq!(international_phone("123"), None);
         assert_eq!(international_phone(""), None);
@@ -817,14 +872,6 @@ mod tests {
 
     #[test]
     fn a_refund_larger_than_payments_gives_zero() {
-        let docs = vec![doc(1, 1, 9, false, "500.00"), doc(2, 1, 9, true, "500.00")];
-        let nets = HashMap::from([
-            (Uuid::from_u128(1), vec![("2061".to_string(), d("500.00"))]),
-            (Uuid::from_u128(2), vec![("2061".to_string(), d("500.00"))]),
-        ]);
-        // Fully credited: nothing to pay; a refund gives no share.
-        let paid = HashMap::from([(Uuid::from_u128(2), d("500.00"))]);
-        assert!(amounts(&docs, &nets, &paid).is_empty());
         let docs = vec![doc(1, 1, 9, false, "500.00"), doc(2, 1, 9, true, "100.00")];
         let paid = HashMap::from([(Uuid::from_u128(2), d("100.00"))]);
         let nets = HashMap::from([
@@ -833,6 +880,20 @@ mod tests {
         ]);
         let mine = &amounts(&docs, &nets, &paid)[&Uuid::from_u128(9)];
         assert!(mine.negative);
+        assert_eq!(mine.total(), d("0"));
+    }
+
+    #[test]
+    fn a_refund_on_a_fully_credited_invoice_is_flagged() {
+        // Paid in full last year, credited in full, refunded this year.
+        let docs = vec![doc(1, 1, 9, false, "500.00"), doc(2, 1, 9, true, "500.00")];
+        let nets = HashMap::from([
+            (Uuid::from_u128(1), vec![("2061".to_string(), d("500.00"))]),
+            (Uuid::from_u128(2), vec![("2061".to_string(), d("500.00"))]),
+        ]);
+        let paid = HashMap::from([(Uuid::from_u128(2), d("500.00"))]);
+        let mine = &amounts(&docs, &nets, &paid)[&Uuid::from_u128(9)];
+        assert!(mine.unallocated);
         assert_eq!(mine.total(), d("0"));
     }
 
@@ -886,6 +947,36 @@ mod tests {
         let mut unknown = person();
         unknown.address.as_mut().unwrap().country_code = "ZZ".into();
         assert_eq!(unknown.problems().0, vec![COUNTRY_UNKNOWN.to_string()]);
+        // Without national register number: first name and house number too.
+        let mut no_first_name = person();
+        no_first_name.first_name.clear();
+        assert_eq!(
+            no_first_name.problems().0,
+            vec![PERSON_IDENTITY.to_string()]
+        );
+        let mut no_house_number = person();
+        no_house_number.address.as_mut().unwrap().number.clear();
+        assert_eq!(
+            no_house_number.problems().0,
+            vec![PERSON_IDENTITY.to_string()]
+        );
+        // With it, a missing first name only warns.
+        let mut with_number = no_first_name.clone();
+        with_number.national_number = Some("85073003328".into());
+        assert_eq!(
+            with_number.problems(),
+            (vec![], vec![PERSON_FIRST_NAME.to_string()])
+        );
+        // The debtor's country needs a NIS code.
+        let debtor = Debtor {
+            name: "X".into(),
+            vat_number: Some("BE0123456749".into()),
+            address: Some(FicheAddress {
+                country_code: "ZZ".into(),
+                ..person().address.unwrap()
+            }),
+        };
+        assert_eq!(debtor.problems(), vec![COUNTRY_UNKNOWN.to_string()]);
     }
 
     #[test]
@@ -927,12 +1018,12 @@ mod tests {
         assert_eq!(lines.len(), 4);
         assert_eq!(
             lines[0],
-            json!({"$s": "urn:r:d:c:1", "k": "contact", "fn": ["Eva"], "ln": ["Janssens"],
+            json!({"$s": "urn:r:d:c:1", "k": "contact-0123456749", "fn": ["Eva"], "ln": ["Janssens"],
                 "e": "boekhouding@example.com", "p": {"m": "+32470123456"}, "l": "nl"})
         );
         assert_eq!(
             lines[1],
-            json!({"$s": "urn:r:d:o:1", "k": "debtor", "i": {"cbein": "0123456749"},
+            json!({"$s": "urn:r:d:o:1", "k": "debtor-0123456749", "i": {"cbein": "0123456749"},
                 "n": {"nl": "Voorbeeld BV"},
                 "a": {"s": "Voorbeeldstraat", "n": "1", "p": "9000", "c": "Gent", "l": "150"}})
         );
@@ -944,7 +1035,8 @@ mod tests {
         );
         let mut expected = json!({"$s": "urn:f:d:2026:50:2",
             "k": fiche_key(2026, Uuid::from_u128(9)),
-            "b": key, "c": "contact", "d": "debtor", "2010": "1", "2107": "Spreker"});
+            "b": key, "c": "contact-0123456749", "d": "debtor-0123456749", "2010": "1",
+            "2107": "Spreker"});
         for (code, value) in [("2061", "900.00"), ("2063", "45.50"), ("2064", "945.50")] {
             expected[code] = serde_json::from_str(value).unwrap();
         }

@@ -3636,12 +3636,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "L’adresse e-mail de la personne de contact manque ou est invalide",
     },
     Entry {
-        hu: "Személyi azonosító szám vagy a teljes név és cím (utca, irányítószám, település) szükséges",
-        en: "A national register number, or the full name and address (street, postcode, city), is required",
-        nl: "Een rijksregisternummer, of de volledige naam en het adres (straat, postcode, gemeente), is nodig",
-        fr: "Un numéro de registre national, ou le nom complet et l’adresse (rue, code postal, commune), est requis",
-    },
-    Entry {
         hu: "Nincs személyi azonosító szám: 2028-tól kötelező",
         en: "No national register number: required from 2028",
         nl: "Geen rijksregisternummer: verplicht vanaf 2028",
@@ -3730,5 +3724,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The file cannot be made: first fix the problems shown",
         nl: "Het bestand kan niet worden gemaakt: verbeter eerst de getoonde problemen",
         fr: "Le fichier ne peut pas être créé : corrigez d’abord les problèmes indiqués",
+    },
+    Entry {
+        hu: "Személyi azonosító szám nélkül a teljes név (kereszt- és vezetéknév) és a teljes cím (utca, házszám, irányítószám, település) szükséges",
+        en: "Without a national register number, the full name (first and last name) and the full address (street, house number, postcode, city) are required",
+        nl: "Zonder rijksregisternummer zijn de volledige naam (voornaam en naam) en het volledige adres (straat, huisnummer, postcode, gemeente) nodig",
+        fr: "Sans numéro de registre national, le nom complet (prénom et nom) et l’adresse complète (rue, numéro, code postal, commune) sont requis",
+    },
+    Entry {
+        hu: "Kifizetés vagy visszatérítés teljesen jóváírt számlán: kézzel ellenőrizze",
+        en: "Payment or refund on a fully credited invoice: check by hand",
+        nl: "Betaling of terugbetaling op een volledig gecrediteerde factuur: controleer met de hand",
+        fr: "Paiement ou remboursement sur une facture entièrement créditée : vérifiez manuellement",
     },
 ];

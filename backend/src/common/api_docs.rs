@@ -83,6 +83,7 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::year_end::handler::close,
         crate::tenant::fiches_28150::handler::beneficiary,
         crate::tenant::fiches_28150::handler::save_beneficiary,
+        crate::tenant::fiches_28150::handler::check_beneficiary,
         crate::tenant::fiches_28150::handler::report,
         crate::tenant::fiches_28150::handler::jsonl,
         crate::tenant::opening_balances::handler::get,
@@ -407,7 +408,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 214);
+        assert_eq!(paths.len(), 215);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -423,7 +424,7 @@ mod tests {
             ("/api/invoices/", 9),
             ("/api/accounting_reports/", 2),
             ("/api/year_end/", 3),
-            ("/api/fiches_28150/", 3),
+            ("/api/fiches_28150/", 4),
             ("/api/opening_balances/", 6),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),

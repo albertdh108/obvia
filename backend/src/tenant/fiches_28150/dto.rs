@@ -31,11 +31,20 @@ pub const PROFESSION_TOO_LONG: &str = "A foglalkozás legfeljebb 100 karakter le
 pub const BIRTH_DATE_FUTURE: &str = "A születési dátum nem lehet a jövőben";
 pub const YEAR_TOO_EARLY: &str = "A Belcotax-on-web JSON-fájl 2026-tól érhető el";
 
-/// `?customer_id=`
+/// `?customer_id=&full=`
 #[derive(Clone, Debug, Default, Deserialize, utoipa::IntoParams)]
 pub struct CustomerQuery {
     #[serde(default)]
     pub customer_id: String,
+    /// "true": with the full national register number (edit form only).
+    #[serde(default)]
+    pub full: String,
+}
+
+impl CustomerQuery {
+    pub fn full(&self) -> bool {
+        matches!(self.full.trim(), "true" | "1")
+    }
 }
 
 /// `?year=`
@@ -94,8 +103,21 @@ pub type CheckedBeneficiary = (Uuid, Option<BeneficiaryData>);
 impl BeneficiaryInput {
     /// Checks the fields; errors per field (Hungarian, as stored).
     pub fn check(&self, today: NaiveDate) -> Result<CheckedBeneficiary, Value> {
+        self.check_with(today, true)
+    }
+
+    /// Checks the fields before the contact exists (its id may be empty),
+    /// so the contact and its 281.50 data are saved all or nothing.
+    pub fn check_fields(&self, today: NaiveDate) -> Result<(), Value> {
+        self.check_with(today, false).map(|_| ())
+    }
+
+    fn check_with(&self, today: NaiveDate, needs_id: bool) -> Result<CheckedBeneficiary, Value> {
         let mut errors = Map::new();
-        let customer_id = Uuid::parse_str(self.customer_id.trim());
+        let customer_id = match self.customer_id.trim() {
+            "" if !needs_id => Ok(Uuid::nil()),
+            text => Uuid::parse_str(text),
+        };
         if customer_id.is_err() {
             errors.insert("customer_id".into(), ID_INVALID.into());
         }

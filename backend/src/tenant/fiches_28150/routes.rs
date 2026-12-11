@@ -22,7 +22,7 @@ use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::get;
+use axum::routing::{get, post};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
@@ -33,6 +33,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 "/beneficiary",
                 get(handler::beneficiary::<A>).put(handler::save_beneficiary::<A>),
             )
+            .route("/beneficiary/check", post(handler::check_beneficiary::<A>))
             .route("/report", get(handler::report::<A>))
             .route("/jsonl", get(handler::jsonl::<A>))
             .layer(from_fn_with_state(module.clone(), require_auth))
