@@ -1,13 +1,20 @@
 # Country packs (phase A)
 
-Design of phase A of `docs/european-standard.md`: gather the Belgian and
-Hungarian code in country packs behind common interfaces, so that the
-company's country chooses the rules and a new country (the Netherlands in
-phase D) needs data and a small pack, not edits all over the modules.
+Design of phase A of `docs/european-standard.md`, as restructured with the
+owner on 11 December 2026: the legal rules of each country live as dated data
+in a top-level `countries/` folder, in three levels (core, EU, country), and
+the company's country chooses them.
 
-Phase A is a **refactor**: no new features, and nothing the user sees may
-change. Belgian and Hungarian output (screens, PDFs, Intervat XML, listings,
-Belcotax JSONL, NBB XBRL, Peppol UBL) stays byte for byte the same.
+Phase A does two things:
+
+- **Belgium and Hungary**: move the existing code and data into the new
+  structure. This is a refactor: nothing the user sees changes, and Belgian
+  and Hungarian output (screens, PDFs, Intervat XML, listings, Belcotax JSONL,
+  NBB XBRL, Peppol UBL) stays byte for byte the same.
+- **Netherlands, Germany, France**: folder, README with the legislation that
+  matters for ERP software, and basic data (VAT rates, a chart of accounts
+  where we may ship one). Their declarations and e-invoicing come in later
+  phases.
 
 ## Where we stand
 
@@ -51,34 +58,177 @@ holds "GR" next to "EL".
 
 No NAV Online Számla (real-time reporting) exists in the code.
 
-### What is already a pack
+### What is already data
 
 The VAT return (`vat_return/packs/be.json`) and the annual account
 (`annual_accounts/packs/be/`) are already data plus an engine. Phase A takes
-that pattern and puts one registry above all such pieces.
+that pattern, moves the data to `countries/` and puts one registry above it.
 
-## Design
+## Three levels
+
+| Level | Holds | Where |
+|---|---|---|
+| Core | what knows no country: double entry, journals, documents, contacts, stock, bank lines, posting, the engines that read the data below | `backend/src` (no country code in it after phase A) |
+| EU | what is the same in all member states, stated once | `countries/eu/` (data), `backend/src/countries/eu/` (code) |
+| Country | only what is specific to one country | `countries/<cc>/` (data), `backend/src/countries/<cc>/` (code) |
+
+Rule: a fact is written once, at the lowest level where it holds. A country
+pack refers to the EU level and does not repeat it (e.g. the EU list of
+member states, the EN 16931 categories, the RF reference).
+
+## Folder layout
+
+```
+countries/                     data, in English names, read by the server
+  README.md                    the three levels, file format, how to change a rule
+  eu/
+    README.md                  VAT directive, EN 16931, Peppol, SEPA, VIES; sources
+    member_states.json         ISO code, VAT prefix (EL for GR, XI), dated (e.g. GB until 2020-12-31)
+    vat_categories.json        S, Z, E, AE, K, G, O, L, M (UNCL5305) with their EN 16931 meaning
+    identifier_schemes.json    Peppol EAS codes per scheme (0208, 9925, 0106, ...)
+  be/
+    README.md                  legislation for ERP software, sources, what Obvia implements
+    vat_rates.json             21, 12, 6, 0, dated
+    legal_mentions.json        mention per VAT category and language, dated
+    chart_mar.json             minimum chart of accounts (today be_mar.json)
+    vat_return.json            Intervat grids (today vat_return/packs/be.json)
+    parameters.json            281.50 threshold, retention periods, ...
+    annual_accounts/           NBB models and mapping (today annual_accounts/packs/be/)
+    nis_countries.json         Belcotax country codes
+  hu/
+    README.md
+    vat_rates.json, tax_categories.json (AK, AAM, TAM, ...), address.json
+  nl/  de/  fr/
+    README.md, vat_rates.json, chart_*.json where allowed (see below)
+```
+
+Code stays in `backend/src`:
+
+```
+backend/src/countries/
+  mod.rs        registry: pack_for(country) -> &'static dyn CountryPack; dated lookup
+  data.rs       include_str! of every file under countries/, parsed once (LazyLock)
+  eu/           member states, VIES format check, RF reference, IBAN
+  neutral.rs    pack for countries without their own pack
+  be/  hu/  nl/  de/  fr/
+```
+
+The data is embedded at compile time (`include_str!`), as the VAT grids and
+NBB models are today; no files are read at run time. Today the Docker build
+context is `./backend` (`compose.yml:24`), so it cannot see `countries/`; step
+A1 changes the context to the repository root (`dockerfile: backend/Dockerfile`).
+
+Screens do not hold country data. They get it from the server:
+`GET /countries` (all packs: address formats, VAT categories, identifier
+kinds; small) and `GET /countries/company` (the company's pack: reports in
+the menu, VAT rates, legal mentions). The Belgian legal texts now in the
+locale files (`taxes.be_legal_text.*`) move to `countries/be/legal_mentions.json`.
+
+## Law as dated data
+
+Every legal parameter is an entry with a validity period and a source. A law
+change is one new entry; nothing is edited or deleted, so an old document
+keeps the rule of its own date.
+
+```json
+{
+  "vat_rates": [
+    {
+      "key": "reduced_6",
+      "rate": "6",
+      "category": "S",
+      "valid_from": "1971-01-01",
+      "source": { "law": "WBTW, KB nr. 20, table A", "url": "https://..." }
+    },
+    {
+      "key": "standard",
+      "rate": "21",
+      "category": "S",
+      "valid_from": "1996-01-01",
+      "source": { "law": "WBTW art. 37 and KB nr. 20 art. 1", "url": "https://..." }
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | stable name of the parameter within the file; entries with the same key are versions of one rule |
+| `valid_from` | first day the entry applies (ISO date, required) |
+| `valid_to` | last day, inclusive (optional; open-ended when absent) |
+| `source` | `law` (act, article), `url`, optional `note`; required |
+| other fields | the value: a rate, an amount, a text per language, a grid table, a chart |
+
+Lookup rule: for a key and a date, the entry with `valid_from <= date` and
+(`valid_to` absent or `date <= valid_to`). Exactly one entry may match; a test
+over all files fails when versions of a key overlap or leave a gap where the
+rule must exist. An entry without `valid_to` ends the day before the next
+version's `valid_from` when one is added later, so adding a version does not
+require editing the old one.
+
+Which date counts:
+
+| Rule | Date |
+|---|---|
+| VAT rate, VAT category, legal mention | date of the document (invoice, credit note, purchase invoice) |
+| VAT return grids, listings | last day of the period |
+| 281.50 threshold and boxes | 31 December of the income year |
+| Annual account models | last day of the fiscal year |
+| Chart of accounts | the date it is installed; later versions are offered as additions, never replace accounts already used |
+| Retention periods | the date of the document or entry |
+
+Large generated data that comes in versions from an authority (the NBB
+taxonomy, the Belcotax schemas) keeps its own version name, and a small dated
+index says which version applies from when.
+
+What exists today changes form only: `be.json` (VAT grids) gets
+`valid_from`/`source` around the current table; the 281.50 threshold
+(`fiches_28150/rules.rs:38`, 250 euro) becomes an entry in
+`be/parameters.json`. Output stays the same.
+
+## READMEs
+
+| README | Content |
+|---|---|
+| `countries/README.md` | the three levels, the file format and lookup rule above, how to add a law change (one entry, source, a test with a document before and after the date), how to add a country |
+| `countries/eu/README.md` | what holds in every member state: VAT directive 2006/112/EC (categories, intra-Community supply, reverse charge), EN 16931 and Peppol BIS 3.0, SEPA and IBAN (ISO 13616), RF reference (ISO 11649), VIES, OSS/IOSS, ViDA (to verify: dates of e-reporting); sources |
+| `countries/<cc>/README.md` | legislation that bears on ERP software, sources, status in Obvia (table: rule, source, implemented yes/no/later) |
+
+### Legislation per country (content of the country READMEs)
+
+Facts marked "to verify" are to be checked against the source before the
+README is written; no article number is written without a source.
+
+| Country | Relevant to ERP software | Status in Obvia |
+|---|---|---|
+| BE | retention of books and VAT documents 10 years (to verify: WER art. III.86 and WBTW art. 60); entries posted are final (KB 21 Oct 2018 and the gap-free numbering of journals); Peppol e-invoicing B2B compulsory from 1 Jan 2026 (law of 6 Feb 2024, to verify), e-reporting later (to verify: 2028); VAT return via Intervat; client listing; intra-Community listing; 281.50 via Belcotax-on-web; annual account to the NBB (XBRL) | all implemented (sections 3-9); retention not enforced yet |
+| HU | NAV Online Számla: real-time invoice reporting to the tax authority (to verify: compulsory for all invoices since 2021); retention 8 years (to verify: accounting act sec. 169); Hungarian VAT categories; address layout | categories and addresses implemented (upstream); no NAV reporting |
+| NL | retention 7 years (to verify: AWR art. 52); auditfile XAF (to verify: XML Auditfile Financieel 3.2); OB-aangifte and ICP-opgaaf; RGS chart (Referentie GrootboekSchema); e-invoicing B2G via Peppol, B2B planned (to verify: date) | nothing yet (phase D) |
+| DE | GoBD (immutable bookkeeping, procedure documentation, data access for audits); e-invoice reception compulsory since 1 Jan 2025, issuing in phases 2027/2028 (Wachstumschancengesetz, to verify); formats XRechnung and ZUGFeRD/Factur-X; UStVA via ELSTER (ERiC); retention 10 years for books, 8 for invoices (to verify: AO sec. 147 after the Bürokratieentlastungsgesetz IV) | nothing yet |
+| FR | FEC file (Fichier des écritures comptables, LPF art. L47 A and A47 A-1, to verify); e-invoicing reform: reception for all from 1 Sep 2026, issuing by size from 2026/2027 via approved platforms (PA, formerly PDP) (to verify: final calendar); CA3 VAT return; Factur-X; retention 10 years for accounting documents (to verify: Code de commerce L123-22) | nothing yet |
+
+### Charts of accounts we may ship
+
+| Country | Chart | Licence | Ship? |
+|---|---|---|---|
+| BE | MAR (KB 21 Oct 2018, annex 1) | law, public | yes (already) |
+| FR | PCG (ANC regulation 2014-03) | law, public | yes |
+| NL | RGS (Referentie GrootboekSchema, published by SBR Nexus / Stichting RGS) | to verify: published freely, terms of use to read | only after reading the terms |
+| DE | SKR03 / SKR04 | owned by DATEV | no; ship a minimal own chart or let the user import one; account codes typed by the user are fine |
+| HU | none in Obvia today | – | not in phase A |
+
+## Design of the code
 
 ### The company's country chooses the pack
 
-The country is the one already used by `vat_return/record.rs:44`
-(`home_country`): of the company's VAT number, else of its billing address.
-One function `country::pack_for(conn)` replaces `pack_on` and the scattered
-`== "BE"` / `== "HU"` checks. A company without a VAT number and address gets
+Today the country is derived from the company's VAT number, else its address
+(`vat_return/record.rs:44`). After onboarding (below) the country is stored
+explicitly with the company; existing companies get the derived country once,
+in a migration. One function `countries::pack_for(conn)` replaces `pack_on`
+and the scattered `== "BE"` / `== "HU"` checks. A country without a pack gets
 the neutral pack.
 
-### Server: `backend/src/country/`
-
-```
-country/
-  mod.rs          registry: pack_for(country) -> &'static dyn CountryPack
-  eu.rs           EU member states (one list), VAT prefix (EL for GR, XI)
-  neutral.rs      fallback pack
-  reference.rs    RF creditor reference (ISO 11649), shared
-  be/             mod.rs, vat_number.rs, ogm.rs, kbo.rs, nrn.rs, coda.rs,
-                  legal_text.rs, packs/ (MAR, VAT grids, NBB models, NIS)
-  hu/             mod.rs, address.rs, tax_category.rs, settlement lookup
-```
+### Interfaces
 
 ```rust
 pub trait CountryPack: Send + Sync {
@@ -96,92 +246,85 @@ pub trait CountryPack: Send + Sync {
 
 | Interface | What it decides | BE | HU | Neutral |
 |---|---|---|---|---|
-| `TaxRules` | category (EN 16931 S/Z/E/AE/K/G/O or national), rate applicable, legal text, reverse charge default, from: seller country, buyer country, buyer is a business with a VAT number, goods or services | European categories, Belgian legal mentions, reverse charge when the supplier is EU outside BE | Hungarian categories | European categories, no legal text |
-| `PaymentReference` | make and check the reference on an invoice; recognise it in a bank line | OGM `+++123/4567/89012+++` | none (free text) | RF reference |
+| `TaxRules` | category, rate applicable, legal mention, reverse charge default, from: seller country, buyer country, buyer is a business with a VAT number, goods or services, document date | EU categories, Belgian mentions, reverse charge when the supplier is EU outside BE | Hungarian categories | EU categories, no mention |
+| `PaymentReference` | make and check the reference on an invoice; find it in a bank line | OGM | none | RF (from `eu/`) |
 | `AddressFormat` | fields, order, required parts, one-line form, postal code lookup | street, number, box | Hungarian layout, settlement lookup | street, number, box, postcode, place |
-| `IdentifierKind` | company register number, check, Peppol scheme | KBO, 0208; VAT 9925 | adószám | VAT scheme of the country |
-| VAT number check | format and check digits | BE + mod 97 | as today (none) | format only (prefix + characters) |
-| `ChartTemplate` | chart of accounts to load at company creation | `be_mar` | none (as today) | none |
-| `ReportKind` | which reports exist and their routes | VAT return, client listing, intra-Community listing, 281.50, annual account | none | none |
-| `BankStatementFormat` | read a statement file | CODA (later also camt.053) | none | camt.053 later (EU layer) |
-
-Rules that are the same in every member state (EU list, `EL`/`XI`, IBAN
-check, EN 16931 categories, Peppol VAT schemes) go to `country/eu.rs` and
-`common/`, not into a pack.
+| `IdentifierKind` | register number, check, Peppol scheme | KBO (0208), VAT (9925) | adószám | VAT scheme of the country |
+| VAT number check | format and check digits | BE + mod 97 | as today | format only |
+| `ChartTemplate` | chart to install | MAR | none | none |
+| `ReportKind` | reports and their routes | VAT return, listings, 281.50, annual account | none | none |
+| `BankStatementFormat` | read a statement file | CODA | none | (camt.053 later, EU level) |
 
 The Belgian modules (`vat_return`, `vat_listings`, `fiches_28150`,
-`annual_accounts`, `year_end` MAR codes) stay where they are as modules: they
-are large and have their own tables. Their pure Belgian rules move to
-`country/be/`; the routes refuse with "not available for this country" when
-the company's pack does not list the report. The 1.2 MB NBB JSON and the VAT
-grid JSON move to `country/be/packs/` unchanged.
-
-### Screens
-
-- `GET /country/pack` returns the company's pack: country, reports, address
-  format (fields, order, required, lookup yes/no), identifier kinds, whether
-  a payment reference is shown, VAT category list.
-- The menu shows the report items from `reports`. The address form and view
-  are built from the address format instead of `HUNGARY` checks. The tax form
-  takes the category list and the legal texts from the server.
-- An address of a customer abroad uses the format of the customer's country
-  (the server sends the formats of all packs plus the neutral one; they are
-  small).
-- The default country of new records becomes the company's country instead of
-  "HU" (`lib/defaults.ts`; the last chosen country stays remembered).
+`annual_accounts`, `year_end`) stay modules with their own tables; their
+Belgian rules and data move to `countries/be/` and `backend/src/countries/be/`.
+Their routes refuse with "not available for this country" when the
+company's pack does not list the report.
 
 ### Neutral pack
 
-For every country without its own pack: EU VAT rules through `TaxRules` with
-European categories, no legal texts, RF reference, generic address, VAT
-number checked for format only, no chart template, no national reports. With
-it, a company in any EU country can already invoice, post and send Peppol.
+For a country without its own pack: EU VAT rules with the EN 16931
+categories, no legal mention, RF reference, generic address, VAT number
+checked for format only, no chart, no national reports. A company in any EU
+country can invoice, post and send Peppol with it.
 
-### Hungarian pack and upstream
+## Onboarding
 
-The Hungarian code moves to `country/hu/` with the same behaviour, so the
-upstream developer can take the pack design without losing anything
-(phase E). The Hungarian tax categories and address layout are his; they are
-moved, not rewritten.
+| Step | What happens |
+|---|---|
+| 1. First start | after creating the company (`manager/tenants`), the owner is sent to a short setup instead of an empty dashboard |
+| 2. Country | the owner chooses the company's country; the list shows which countries have a full pack, which basic data only, and which the neutral pack |
+| 3. Pack installs | chart of accounts (where the pack has one), VAT rates valid today, journals (sales, purchases, bank, miscellaneous, opening), the reports in the menu, the legal mentions on the rates; all in one transaction, and only on an empty company |
+| 4. Identifiers | the form asks for the identifiers of that country: BE KBO number and VAT number; NL KVK and VAT; DE Steuernummer and USt-IdNr.; FR SIREN/SIRET and VAT; HU adószám; checked with the pack's rules; Peppol identifier derived |
+| 5. Company data | name, address in the country's format, IBAN, fiscal year |
+| 6. Done | the dashboard; the country cannot be changed once anything is posted |
+
+Existing companies skip onboarding: the migration of step A1 stores their
+derived country, and nothing is installed again.
 
 ## Steps
 
 Each step is a separate merge; all existing tests stay green without changing
-what they expect.
+what they expect; the golden files of A0 stay identical.
 
 | Step | Content | Size |
 |---|---|---|
-| A0 | Golden files: generate today's output for a fixed test company in BE and in HU and store it under `backend/testing/golden/`: invoice and quote PDF (text via `pdftotext`, `backend/testing/pdf/snapshots` already exists for PDFs), Intervat XML, client listing and intra-Community XML, Belcotax JSONL, NBB XBRL (m87-f, m81-f, m07-f, m01-f), Peppol UBL invoice and credit note, address one-liners. One test compares; every later step must keep it green. | small, 1 agent |
-| A1 | `country/` skeleton: trait, registry, neutral pack, `eu.rs` (one EU list replacing the three), `pack_for` replacing `pack_on`. No behaviour change. | small |
-| A2 | Belgian rules into `country/be/`: VAT number, KBO (one copy), NRN, OGM (one copy for make and read), legal texts on the server, reverse charge default from the company's country (fixes the "BE" assumption in `purchase_invoices/calc.rs:229`). | medium |
-| A3 | Payment reference interface: OGM for BE, RF for the neutral pack, none for HU; the invoice keeps storing the reference it was finalized with. | small |
-| A4 | Address format interface: BE, HU (Hungarian layout and settlement lookup), neutral; server `Display` and input checks from the format; `GET /country/pack`; address form and view from the format. | large (server + screens) |
-| A5 | Tax rules interface: categories per pack (Hungarian list in HU, EN 16931 elsewhere), legal text, `fits_country` gone; tax form from the pack. Prepares the tax engine (align with upstream's VAT engine work first). | medium |
-| A6 | Reports and bank formats per pack: menu items from `reports`, routes refuse outside BE, CODA as a `BankStatementFormat`, MAR as a `ChartTemplate` (offered at company creation). | medium |
-| A7 | Peppol identifiers via `IdentifierKind` (0208/9925 in BE, VAT scheme elsewhere); default country of new records = company's country. | small |
+| A0 | Golden files: today's output for a fixed test company in BE and in HU, under `backend/testing/golden/`: invoice and quote PDF (text via `pdftotext`; `backend/testing/pdf/snapshots` exists for PDFs), Intervat XML, client and intra-Community listing XML, Belcotax JSONL, NBB XBRL (4 models), Peppol UBL invoice and credit note, address one-liners, tax form data. One test compares. | small |
+| A1 | Structure: `countries/` with the three READMEs (top, eu, empty country READMEs), dated-data loader with the lookup rule and the overlap test, `backend/src/countries/` registry with neutral pack, `pack_for` replacing `pack_on`, company country stored (migration from the derived one), Docker build context at the repository root | medium |
+| A2 | `eu/`: member states (one list replacing the three), VAT categories, identifier schemes, RF reference, IBAN check, VIES format; `eu/README.md` with sources | small |
+| A3 | `be/` data: MAR, VAT grids, NBB models and mapping, NIS codes, 281.50 threshold, VAT rates, legal mentions moved to `countries/be/` with `valid_from`/`source`; legal mentions served by the server instead of the locale files | medium |
+| A4 | `be/` code: VAT number, KBO (one copy), NRN, OGM (one copy), CODA, reverse charge default from the company's country (`purchase_invoices/calc.rs:229`), reports and menu per pack, routes refused outside BE; `be/README.md` with legislation | medium |
+| A5 | Address format interface for BE, HU and neutral; `GET /countries`; address form and view from the format; default country of new records = company's country | large (split server / screens) |
+| A6 | `hu/`: Hungarian tax categories, address layout and settlement lookup moved into the HU pack, same behaviour; `hu/README.md` | medium |
+| A7 | Onboarding: choose country, install pack, identifiers per country | medium |
+| A8 | `nl/`, `de/`, `fr/`: READMEs with legislation and sources, VAT rates, FR PCG chart, NL RGS only if its terms allow; no declarations or e-invoicing | medium (mostly research) |
 
-Order: A0 first (no refactor without the safety net), then A1, then A2-A7
-in this order; A4 is the largest and can be split into server and screens
-(two agents as in earlier sections).
+Order: A0 first (no refactor without the safety net), then A1-A8 in order.
+A5 and A6 touch the same address code and run one after the other.
 
 ## How we check
 
-- Golden files (A0) for all generated output; the comparison runs in
-  `cargo test`.
+- Golden files (A0) in `cargo test` for all generated output.
 - All existing server and screen tests unchanged.
-- Arelle on the XBRL of the four models, the Intervat XSD on the XML, the
-  Belcotax schemas on the JSONL, the Peppol/EN 16931 rules on the UBL, as in
-  sections 7 to 9.
-- Browser test with the test company in BE and a second test company in HU
-  and in NL (neutral pack): addresses, tax form, menu, an invoice.
+- Arelle on the XBRL of the four models, the Intervat XSD, the Belcotax
+  schemas, the Peppol/EN 16931 rules, as in sections 7 to 9.
+- Dated data: the overlap test, and per changed rule a test with a document
+  before and after the date.
+- Browser test with a test company in BE, one in HU, one in NL (neutral pack
+  plus NL data): onboarding, addresses, tax form, menu, an invoice.
 
 ## Decisions for the owner
 
 | Nr | Question | Proposal |
 |---|---|---|
-| 1 | Countries without a pack (e.g. the Netherlands before phase D): neutral pack so they can already invoice? | yes |
-| 2 | RF reference (international) also offered for Belgian invoices, as a choice next to OGM? | no in phase A (pure refactor); later as a setting |
-| 3 | Hungarian code moved to an HU pack now, or left in place? | move now, same behaviour; good for upstream |
-| 4 | Belgian reports (VAT return, listings, 281.50, annual account) hidden in the menu for companies outside Belgium? | yes |
+| 1 | Countries without a full pack get a neutral pack (EU VAT, RF reference, generic address) so they can already invoice? | yes |
+| 2 | RF reference (international) also offered for Belgian invoices, next to OGM? | no in phase A; later as a setting |
+| 3 | Hungarian code moved to an HU pack now, same behaviour? | yes (decided: owner, 11 Dec 2026) |
+| 4 | Belgian reports hidden in the menu for companies outside Belgium? | yes |
 | 5 | Default country of new records: the company's country instead of "HU"? | yes |
-| 6 | Order of the steps: A0 golden files first, then A1 to A7 as above? | yes |
+| 6 | Order of the steps: A0 golden files first, then A1-A8 as above? | yes |
+| 7 | Data files in JSON (as today) rather than YAML or TOML? | JSON: no new parser, same as the existing packs |
+| 8 | The company's country stored explicitly and fixed once something is posted? | yes |
+| 9 | Germany: no SKR03/SKR04 (DATEV), a minimal own chart or import by the user instead? | minimal own chart, import later |
+| 10 | Netherlands: ship RGS only after reading its terms of use; until then no NL chart? | yes |
+| 11 | Retention periods only recorded as data in phase A (no blocking of deletes yet)? | yes; enforcement later |
