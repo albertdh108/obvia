@@ -1,6 +1,6 @@
 # Status of the fork
 
-State on 10 December 2026, after section 8. The owner
+State on 11 December 2026, after section 9. The owner
 tests once all code is finished (decision of 4 Dec 2026); until then each section
 is checked with automated tests, a review and a browser test by the builder.
 
@@ -19,20 +19,21 @@ holds everything:
 | `bank` | 6 bank statements (CODA), reconciliation, payment status | `banking.md` |
 | `peppol` | 7 Peppol e-invoicing, send and receive | `peppol.md` |
 | `btw` | 8 VAT return (Intervat), client listing, intra-Community listing | `vat-return.md` |
+| `afsluiting` | 9 year-end close, opening balance, fiches 281.50, NBB annual account | `year-end.md` |
 
-`btw` is the current state. Upstream (`kovacsdavid/obvia` main) is fully
+`afsluiting` is the current state. Upstream (`kovacsdavid/obvia` main) is fully
 merged into it (last on 4 Dec 2026). Plan for the rest: `european-standard.md`.
 Postponed features: `open-points.md`.
 
 ## Numbers
 
-| | Upstream main | This fork (`btw`) |
+| | Upstream main | This fork (`afsluiting`) |
 |---|---|---|
-| Commits ahead | – | 131 |
-| Server modules (`backend/src/tenant`) | 18 | 34 |
-| Lines added | – | about 82,800 in 519 files |
-| Server tests | 944 | 1174 |
-| Screen tests | – | 922 |
+| Commits ahead | – | 170 |
+| Server modules (`backend/src/tenant`) | 18 | 38 |
+| Lines added | – | about 159,800 in 617 files (of which a large part is generated NBB taxonomy data) |
+| Server tests | 944 | 1242 |
+| Screen tests | – | 986 |
 
 ## What works (checked in the browser by the builder)
 
@@ -56,6 +57,15 @@ Postponed features: `open-points.md`.
   closing with settlement entry to 4512/4112 and a lock on the period; late
   purchase invoices are booked in the first open period; client listing and
   intra-Community listing with XML.
+- Year-end: closing with the allocation entry (69/79) and the opening entry per
+  contact in journal OPE; provisional opening balances until then; opening
+  balance of the first year from CSV, with open items that can be matched in the bank.
+- Fiches 281.50: supplier flag and box per expense account, paid part per
+  calendar year above 250 euro, Belcotax-on-web JSONL valid against the
+  (pre-production) schemas.
+- NBB annual account: micro and abbreviated models with and without capital
+  (m87-f, m81-f, m07-f, m01-f, taxonomy 26.0), figures from the books, PDF and
+  XBRL; Arelle finds no errors with the CBSO rules.
 
 ## Not yet tested for real
 
@@ -66,13 +76,14 @@ Postponed features: `open-points.md`.
 | E-mail of invoices | an SMTP account in the server configuration |
 | CODA files of a real bank | a statement file of each bank used |
 | Intervat upload of the XML | a test upload by the owner or the accountant |
+| Belcotax-on-web upload | the final schemas (Feb 2027) and a test upload |
+| NBB filing of the XBRL | a test in the filing application of the National Bank |
 | Everything by the owner | the test plan in `testplan.md`, once all code is finished |
 
 ## Remaining work
 
 | Step | Content |
 |---|---|
-| Section 9 | year-end closing, opening balances, NBB annual account, 281.50 |
 | Phase A | Belgian rules gathered in a Belgian country pack; tax engine, address format, payment reference, identifiers as interfaces |
 | Phase D | Dutch country pack as the second country |
 | Upstream | propose the country-pack design to the upstream developer once phase A works |

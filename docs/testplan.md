@@ -78,9 +78,18 @@ Gebruik een proefbedrijf, nooit echte klantgegevens.
 - [ ] Klantenlisting van een jaar: klanten boven 250 euro, XML downloaden.
 - [ ] Intracommunautaire opgave van een kwartaal: EU-klanten, XML downloaden.
 
-## 9
+## 9. Jaarafsluiting, beginbalans, 281.50 en jaarrekening
 
-Wordt aangevuld als die sectie af is (jaarafsluiting, jaarrekening, 281.50).
+- [ ] Beginbalans van het eerste jaar opladen (CSV): fouten per regel, de balans moet sluiten, openstaande posten per klant en leverancier.
+- [ ] Een openstaande post uit de beginbalans koppelen aan een bankregel.
+- [ ] Boekjaren > afsluiten: voorbeeld van de resultaatverwerking en de openingsboeking nakijken, dan afsluiten.
+- [ ] Na het afsluiten: openingsboeking in dagboek OPE van het volgende jaar; in het oude jaar kan niets meer geboekt worden.
+- [ ] Leverancier aanvinken voor fiche 281.50 en per kostenrekening het vak kiezen (2060-2063).
+- [ ] Fiches 281.50 van een jaar: alleen leveranciers boven 250 euro betaald in dat jaar; JSONL-bestand downloaden en in Belcotax-on-web opladen (testomgeving).
+- [ ] Jaarrekening: model kiezen (micro of verkort, met of zonder kapitaal), invulvakken invullen, bewaren.
+- [ ] Balans en resultatenrekening kloppen met de proefbalans; de balans sluit.
+- [ ] PDF downloaden en nakijken; XBRL-bestand downloaden en (met de boekhouder) in de neerleggingstoepassing van de Nationale Bank laden: geen fouten.
+- [ ] Twee bankrekeningen, één in het rood: de rekening in het rood staat bij de schulden (430/8), niet verrekend met de andere.
 
 ## Vragen voor de boekhouder
 
@@ -97,3 +106,7 @@ Nog te beantwoorden (sectie 8, 10 dec 2026; sectie 9, 11 dec 2026). Uitleg in he
 | 7 | Fiche 281.50: telt niet-aftrekbare btw mee in het bedrag? | niet meegeteld |
 | 8 | Fiche 281.50: factuur gedateerd in het volgende jaar maar al betaald dit jaar | telt in geen van beide jaren |
 | 9 | Fiche 281.50: contante betalingen en betaalde openstaande posten uit de beginbalans | tellen niet mee |
+| 10 | Jaarrekening: vakje "nazicht door een externe accountant" aanvinken voor LPI? | niet ingevuld |
+| 11 | Jaarrekening: schulden met meer dan een jaar looptijd of met zekerheden (8912/8913) | worden getypt, niet uit de boekhouding gehaald |
+| 12 | Winstdeelname van werknemers (696): op 473 of op 45x? | 473 |
+| 13 | Afsluiten terwijl btw-aangiftes van het jaar nog open zijn: waarschuwen of weigeren? | waarschuwen |
