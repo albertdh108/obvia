@@ -297,6 +297,17 @@ Run tests with verbose output:
 cargo test --verbose
 ```
 
+Annual account (Belgium): the XBRL files are checked against the taxonomy of
+the National Bank with Arelle in a container, only when the taxonomy is
+given. The taxonomy (`nbb-cbso-26.0.15.zip`) is not in the repository; how to
+get it, build the `obvia-arelle` container and regenerate the data derived
+from it is in [backend/testing/nbb/README.md](backend/testing/nbb/README.md).
+
+```bash
+docker build -t obvia-arelle backend/testing/nbb/arelle
+OBVIA_NBB_TAXONOMY_DIR=~/nbb-taxonomie cargo test annual_accounts::tests::xbrl -- --nocapture
+```
+
 ### Frontend Tests
 
 Run tests in watch mode (default for Vitest):

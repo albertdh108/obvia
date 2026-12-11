@@ -372,6 +372,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         isActive: location.pathname.includes("/fiche-28150"),
                     },
                     {
+                        title: t("nav.annual_accounts"),
+                        url: "/eves-beszamolo",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <Landmark />,
+                        isActive: location.pathname.includes("/eves-beszamolo"),
+                    },
+                    {
                         title: t("nav.accounts"),
                         url: "/fokonyvi-szamla/lista",
                         private: true,

@@ -134,6 +134,7 @@ export const nl: Translation = {
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
         fiches_28150: "Fiches 281.50 (erelonen)",
+        annual_accounts: "Jaarrekening",
     },
     breadcrumb: {
         database: {
@@ -286,6 +287,7 @@ export const nl: Translation = {
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
         fiches_28150: "Fiches 281.50",
+        annual_accounts: "Jaarrekening",
     },
     auth: {
         login: {
@@ -1245,6 +1247,71 @@ export const nl: Translation = {
         download: "JSON-bestand downloaden",
         download_hint:
             "Laad het bestand op in Belcotax-on-web. Een fiche met dezelfde sleutel opnieuw versturen vervangt ze.",
+    },
+    annual_accounts: {
+        title: "Jaarrekening (Nationale Bank)",
+        hint: "De jaarrekening van het boekjaar in het model van de Nationale Bank van België. De bedragen komen uit de boekhouding; de invulvakken typt u zelf. Na het bewaren downloadt u de PDF en het XBRL-bestand; het XBRL-bestand laadt u op in de neerleggingstoepassing van de Nationale Bank.",
+        model: "Model",
+        meeting_date: "Datum van de algemene vergadering",
+        no_employees: "Geen personeel (geen sociale balans)",
+        model_changed: "Het model verandert bij het bewaren.",
+        save: "Bewaren",
+        saved: "Jaarrekening bewaard",
+        download_pdf: "PDF downloaden",
+        download_xbrl: "XBRL-bestand downloaden",
+        xbrl_hint:
+            "Het XBRL-bestand kan pas gedownload worden na het bewaren en zonder fouten.",
+        unmapped: "Rekeningen zonder rubriek",
+        previous_year: "Vorig boekjaar",
+        previous_books: "Vorig boekjaar uit de boekhouding: {{name}}.",
+        previous_filing:
+            "Vorig boekjaar uit het neergelegde bestand: {{name}}.",
+        previous_none:
+            "Het vorige boekjaar staat niet in Obvia. Laad het XBRL-bestand van vorig jaar op of typ de bedragen.",
+        upload_filing: "XBRL-bestand van vorig jaar opladen",
+        remove_filing: "Bestand van vorig jaar verwijderen",
+        code: "Code",
+        company: "Bedrijfsgegevens voor de jaarrekening",
+        company_hint:
+            "Naam, ondernemingsnummer en adres komen uit de bedrijfsgegevens. Elke jaarrekening houdt de gegevens bij van het moment van bewaren: bewaar na een wijziging de jaarrekening opnieuw.",
+        legal_form: "Rechtsvorm",
+        court: "Ondernemingsrechtbank",
+        last_deed_date:
+            "Datum van neerlegging van de laatste statutenwijziging",
+        officers: "Bestuurders en commissarissen",
+        officer_kind: "Soort",
+        kind_person: "Natuurlijke persoon",
+        kind_company: "Vennootschap",
+        last_name: "Naam",
+        first_name: "Voornaam",
+        company_name: "Naam van de vennootschap",
+        enterprise_number: "Ondernemingsnummer",
+        function: "Functie",
+        mandate_start: "Begin mandaat",
+        mandate_end: "Einde mandaat",
+        street: "Straat",
+        number: "Nummer",
+        box: "Bus",
+        postal_code: "Postcode",
+        city: "Gemeente",
+        country: "Land (bv. BE)",
+        add_officer: "Persoon toevoegen",
+        remove_officer: "Persoon verwijderen",
+        save_company: "Bedrijfsgegevens bewaren",
+        company_saved: "Bedrijfsgegevens bewaard",
+        models: {
+            "m87-f": "Micromodel (m87)",
+            "m81-f": "Verkort model (m81)",
+            "m07-f": "Micromodel met kapitaal (m07)",
+            "m01-f": "Verkort model met kapitaal (m01)",
+        },
+        parts: {
+            balance_sheet: "Balans",
+            income_statement: "Resultatenrekening",
+            allocation: "Resultaatverwerking",
+            notes: "Toelichting",
+            social: "Sociale balans",
+        },
     },
     year_end: {
         title: "Boekjaar {{name}} afsluiten",

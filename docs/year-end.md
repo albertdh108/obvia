@@ -237,9 +237,51 @@ does not decide whether it is small or micro.
 - Validation in tests with Arelle and the official taxonomy when a folder is
   given (`OBVIA_NBB_TAXONOMY_DIR`); the taxonomy is not kept in git.
 - The mapping table (rubric code to XBRL concept and dimensions) is
-  generated from the taxonomy by a tool in `backend/testing/`, and the
-  resulting table is committed as country-pack data. Open question: confirm
-  the terms of use of the taxonomy for that.
+  generated from the taxonomy by a tool in `backend/testing/nbb/`, and the
+  resulting table is committed as country-pack data with the note "Derived
+  from the CBSO taxonomy 26.0.15, source: National Bank of Belgium" (owner,
+  11 Dec 2026).
+
+### API (9d): `/api/annual_accounts`
+
+| Method and path | In | Out |
+|---|---|---|
+| `GET /company` | | company data (name, enterprise number, address from the owner profile; legal form, court, last deed date), officers, and the lists `legal_forms`, `courts`, `functions` (code and label nl/fr/de/en) |
+| `PUT /company` | `legal_form`, `court`, `last_deed_date`, `officers[]` (`kind` person/company, `name`, `first_name`, `enterprise_number`, `function`, `mandate_start`, `mandate_end`, address, `country` ISO) | as `GET /company`; field errors `legal_form`, `officers.<n>.<field>` |
+| `GET /get?fiscal_year_id=` | | the annual account (below) |
+| `PUT /save` | `fiscal_year_id`, `model` (`m87-f`, `m81-f`, `m07-f`, `m01-f`), `meeting_date`, `no_employees`, `current` and `previous` (rubric code to value, only the cells typed in) | the annual account; field errors `model`, `meeting_date`, `current.<code>`, `previous.<code>` |
+| `POST /previous_filing` | `fiscal_year_id`, `model`, `file_name`, `content` (the XBRL file as text) | the annual account with last year from the file; 422 when the file is not XBRL or has nothing of the model |
+| `DELETE /previous_filing?fiscal_year_id=` | | the annual account without the file |
+| `GET /xbrl?fiscal_year_id=` | | `<enterprise number>-<end date>-<model>.xbrl` |
+| `GET /pdf?fiscal_year_id=` | | `annual-account-<end date>.pdf` |
+
+The annual account: `fiscal_year`, `saved`, `provisional`, `model` (default
+m87-f), `meeting_date`, `no_employees` (default true), `previous_source`
+(`books`, `filing` or `none`), `previous_year`, `previous_filing_name`, the
+company and officers as filed, `tables` (per table of the model: `section`,
+`part` balance_sheet/income_statement/allocation/notes/social, columns, rows
+with `code`, `label` in the user's language, `depth`, and cells with
+`code`, `period`, `kind` amount/decimal/number/text, `value`, `source`
+books/manual/filing/last_year/none, `editable`), `checks` (`code`, `level`
+error/warning, `message`), `unmapped` (accounts with a balance that go into
+no rubric), `taxonomy`.
+
+### As built (9d)
+
+| Point | As built |
+|---|---|
+| Country pack | `backend/src/tenant/annual_accounts/packs/be/`: one JSON per model (cells generated from the taxonomy), `lists.json` (legal forms, courts, functions, countries, postcodes; generated), `mapping.json` (by hand: MAR accounts per rubric, with overrides for m07-f and m01-f). |
+| Figures | Classes 1-5: balance at the end of the year (opening balance and opening entry included); classes 6-7: movements of the year. Results of earlier years go to 14. Overdrafts on 55 go to the debts (430/8) by sign; 499 to 490/1 or 492/3 by sign. |
+| Open year | Allowed, with the warning "provisional". The year's result goes into 14, and the allocation rubrics 690/790 and 693/793 are filled so that the allocation table adds up. |
+| Previous year | The fiscal year ending the day before the start, when it has posted entries; else the uploaded XBRL filing; else the figures typed in. A filing of another year gives a warning. |
+| Typed in | Every cell not computed from the books is editable (debts 8912/8913, social balance, notes without accounts); values are checked by metric (two decimals, not negative or not positive where the taxonomy says so, whole numbers, one decimal for FTE). |
+| Fixed-asset note | From classes 20-28: the digit after the MAR group says acquisition value (0), revaluation (8) or depreciation (9), or uncalled (1 under 280/282/284). Increases and decreases are the debit and credit movements of the year; write-backs and transfers are not split out. |
+| MAR template | 39 accounts added (2100 ... 279: acquisition value, revaluation, depreciation per group), names in nl and fr. Only new companies get them; existing companies add them by hand. |
+| Company data | Legal form, court and last deed date in `company_legal_data`, officers in `company_officers`. Saving an annual account copies the company data and officers into it; a later change of the company data shows in that annual account only after it is saved again. |
+| Checks (errors) | Assets differ from liabilities; negative amount in a rubric that cannot be negative; accounts with a balance in no rubric; 8912 + 8913 differ from 17; legal form, enterprise number (10 digits), address, last deed date or officers missing. Warnings: provisional, meeting date missing, previous year missing, filing of another year. |
+| XBRL | Identification (s.01, s.02, officers) written by hand in `xbrl.rs`; postcode from the list when in Belgium; officer address type "official address"; facts 20/58 and 10/49 always present. Duplicate facts (same concept and dimensions in two tables) are written once. |
+| Screens | Accounting > Annual account (`/eves-beszamolo`): fiscal year (most recent first), model, meeting date, "no employees", save, PDF, XBRL (disabled while there are errors or before the first save), checks, unmapped accounts, last year (upload or remove a filing when the previous year is not in Obvia), the tables per part with inputs for the editable cells and their field errors (a value from last year's filing or annual account shows grey until typed over), and the company data with the officers editor. |
+| Arelle (26.0.15) | m87-f and m81-f: 0 errors, 0 warnings. m07-f and m01-f: 2 errors (`va_03.02.0_0003`, `va_03.02.0_0006`), see open question 13. |
 
 ## API (9a and 9b)
 
@@ -455,7 +497,7 @@ What the server does beyond or apart from the contract above:
 
 | Nr | Question | Proposal |
 |---|---|---|
-| 1 | Taxonomy of the National Bank: may a derived table of concept names be in git? | yes as interoperability data; check the terms on nbb.be |
+| 1 | Taxonomy of the National Bank: may a derived table of concept names be in git? | decided (owner, 11 Dec 2026): yes, with the note "Derived from the CBSO taxonomy 26.0.15, source: National Bank of Belgium"; the terms of use on nbb.be are still to be read |
 | 2 | Employees' share of the profit (696): payable on 473 or 45x? | 473, changeable |
 | 3 | Closing with VAT returns of the year still open: warn or block? | warn |
 | 4 | 281.50 for payments in cash or by offsetting? | all payments recorded in Obvia count |
@@ -467,6 +509,10 @@ What the server does beyond or apart from the contract above:
 | 10 | Non-deductible VAT is not on the fiche (boxes take the net of the lines). Most such beneficiaries are VAT-registered and excluded anyway. | no change unless a case comes up |
 | 11 | An invoice dated next year but paid this year (advance) is in neither year. | rare; enter by hand in Belcotax-on-web |
 | 12 | Unflagging a supplier, or a fiche that falls below the threshold after a correction, does not remove a fiche already sent: Obvia makes no delete file (`urn:f:x:1`) yet. | delete it in Belcotax-on-web; a delete file later |
+| 13 | m07-f and m01-f (with capital): the CBSO rules `va_03.02.0_0003` and `va_03.02.0_0006` expect 10/11 and 11, but in taxonomy 26.0 rubrics 11 and 130 are not valid cells of these models. | ask the CBSO; until then use m87-f or m81-f, or file m07-f/m01-f with the warning of the filing application |
+| 14 | A director that is a company must name a permanent representative; Obvia does not file one yet. | add the representative to the officer |
+| 15 | The box "verification by an external accountant" (s.01) is not filled. | ask the accountant whether LPI ticks it |
+| 16 | 8912/8913 (debts with more than a year left / guaranteed) are typed in, not split from the books. | keep typed in |
 
 ## Tests
 
