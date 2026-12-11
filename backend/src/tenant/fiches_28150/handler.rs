@@ -109,7 +109,7 @@ pub async fn save_beneficiary<A: AppStateInterface>(
     request_body = BeneficiaryInput,
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "The data can be saved"),
+        (status = 200, description = "The data can be saved", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, bool>),
         (status = 401, description = "Authentication required"),
         (status = 422, description = "Invalid fields")
     )
