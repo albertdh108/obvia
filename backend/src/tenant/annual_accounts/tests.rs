@@ -285,6 +285,42 @@ fn the_balance_sheet_balances_and_9904_is_the_result_of_the_books() {
 }
 
 #[test]
+fn the_equity_of_a_company_with_capital_follows_the_26_0_models() {
+    let entries = vec![(
+        true,
+        vec![
+            ("550000", "19000", "0"),
+            ("101000", "5000", "0"),
+            ("100000", "0", "20000"),
+            ("110000", "0", "1000"),
+            ("110900", "0", "500"),
+            ("130000", "0", "2000"),
+            ("131200", "0", "300"),
+            ("131900", "0", "200"),
+        ],
+    )];
+    let books = books_from(&entries, true);
+    for model in [Model::M07, Model::M01] {
+        let f = |code| figure(model, &books, code);
+        assert_eq!(f("100"), d("20000"), "{}", model.code());
+        assert_eq!(f("101"), d("5000"));
+        assert_eq!(f("10"), d("15000"));
+        assert_eq!(f("1100/10"), d("1000"));
+        assert_eq!(f("1109/19"), d("500"));
+        assert_eq!(f("11"), d("1500"));
+        assert_eq!(f("10/11"), d("16500"));
+        assert_eq!(f("130"), d("2000"));
+        assert_eq!(f("1312"), d("300"));
+        assert_eq!(f("1319"), d("200"));
+        assert_eq!(f("130/1"), d("2500"));
+        assert_eq!(f("13"), d("2500"));
+        assert_eq!(f("10/15"), d("19000"));
+        assert_eq!(f("10/49"), f("20/58"));
+        assert!(unmapped(model, &books).is_empty());
+    }
+}
+
+#[test]
 fn a_loss_is_carried_forward_negative_while_the_year_is_open() {
     let entries = vec![
         (
@@ -641,9 +677,7 @@ fn xbrl_files_pass_arelle_with_the_taxonomy() {
         for e in &errors {
             println!("  error {e}");
         }
-        // m07-f and m01-f (with capital) are not finished: see
-        // docs/year-end.md, 9d, open questions.
-        if !errors.is_empty() && matches!(model, Model::M87 | Model::M81) {
+        if !errors.is_empty() {
             failed.push(model.code());
         }
     }
