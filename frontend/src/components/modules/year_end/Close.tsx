@@ -221,6 +221,32 @@ export default function Close() {
         );
     };
 
+    /** Links to the allocation and opening entry of a closed year. */
+    const entryLinks = (entries: {
+        allocation_entry_id?: string | null;
+        opening_entry_id?: string | null;
+    }) =>
+        entries.allocation_entry_id || entries.opening_entry_id ? (
+            <p className="flex gap-4">
+                {entries.allocation_entry_id ? (
+                    <Link
+                        className="underline"
+                        to={entryRoute(entries.allocation_entry_id)}
+                    >
+                        {t("year_end.allocation_entry")}
+                    </Link>
+                ) : null}
+                {entries.opening_entry_id ? (
+                    <Link
+                        className="underline"
+                        to={entryRoute(entries.opening_entry_id)}
+                    >
+                        {t("year_end.opening_entry")}
+                    </Link>
+                ) : null}
+            </p>
+        ) : null;
+
     const resultRow = (label: string, value: string, testId: string) => (
         <div className="flex justify-between py-1" data-testid={testId}>
             <span>{label}</span>
@@ -273,35 +299,15 @@ export default function Close() {
                             <Lock />
                             <AlertDescription>
                                 <p>{t("year_end.closed_message")}</p>
-                                <p className="flex gap-4">
-                                    {closed.allocation_entry_id ? (
-                                        <Link
-                                            className="underline"
-                                            to={entryRoute(
-                                                closed.allocation_entry_id,
-                                            )}
-                                        >
-                                            {t("year_end.allocation_entry")}
-                                        </Link>
-                                    ) : null}
-                                    {closed.opening_entry_id ? (
-                                        <Link
-                                            className="underline"
-                                            to={entryRoute(
-                                                closed.opening_entry_id,
-                                            )}
-                                        >
-                                            {t("year_end.opening_entry")}
-                                        </Link>
-                                    ) : null}
-                                </p>
+                                {entryLinks(closed)}
                             </AlertDescription>
                         </Alert>
                     ) : !open ? (
                         <Alert data-testid="year-end-already-closed">
                             <Lock />
                             <AlertDescription>
-                                {t("year_end.already_closed")}
+                                <p>{t("year_end.already_closed")}</p>
+                                {entryLinks(data)}
                             </AlertDescription>
                         </Alert>
                     ) : null}

@@ -317,4 +317,21 @@ describe("year-end closing", () => {
         expect(screen.queryByLabelText(/osztalék/i)).toBeNull();
         expect(calls("simulate")).toHaveLength(0);
     });
+
+    it("links the entries of a closed year after a reload", async () => {
+        mocks.preview = preview({
+            fiscal_year: { ...year, status: "closed" },
+            allocation_entry_id: "e-1",
+            opening_entry_id: "e-2",
+        });
+        const { container } = render(<Close />);
+        expect(
+            await screen.findByTestId("year-end-already-closed"),
+        ).toBeInTheDocument();
+        const links = [...container.querySelectorAll("a")].map((a) =>
+            a.getAttribute("href"),
+        );
+        expect(links.some((href) => href?.includes("e-1"))).toBe(true);
+        expect(links.some((href) => href?.includes("e-2"))).toBe(true);
+    });
 });

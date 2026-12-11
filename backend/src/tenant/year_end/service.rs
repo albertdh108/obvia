@@ -71,6 +71,8 @@ where
             carried_forward: state.carried_forward,
             result_to_allocate,
             accounts: state.accounts,
+            allocation_entry_id: state.allocation_entry_id,
+            opening_entry_id: state.opening_entry_id,
         })
     }
 

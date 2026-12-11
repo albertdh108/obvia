@@ -117,6 +117,10 @@ pub struct YearEndState {
     pub fiscal_year: YearRef,
     pub next_fiscal_year: Option<NextYearRef>,
     pub counts: CheckCounts,
+    /// The allocation entry of this year and the opening entry of the next
+    /// year, once the closing booked them.
+    pub allocation_entry_id: Option<Uuid>,
+    pub opening_entry_id: Option<Uuid>,
     /// Class 7 minus class 6, without 69 and 79.
     pub result_of_year: BigDecimal,
     /// Credit balance of the carried-forward account at the end of the year
@@ -145,6 +149,9 @@ pub struct Preview {
     #[serde(serialize_with = "serialize_money")]
     pub result_to_allocate: BigDecimal,
     pub accounts: AllocationAccounts,
+    /// Set once the year is closed (links on the closing page).
+    pub allocation_entry_id: Option<Uuid>,
+    pub opening_entry_id: Option<Uuid>,
 }
 
 /// A line of the allocation or opening entry.

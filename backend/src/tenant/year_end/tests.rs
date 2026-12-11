@@ -466,7 +466,7 @@ async fn year_end_on_a_database() {
         .unwrap();
     let CloseOutcome::Closed {
         allocation_entry_id: Some(allocation_entry),
-        opening_entry_id: Some(_),
+        opening_entry_id: Some(opening_entry),
     } = outcome
     else {
         panic!("{outcome:?}");
@@ -503,6 +503,9 @@ async fn year_end_on_a_database() {
     assert_eq!(format!("{:.2}", state.result_of_year), "200.00");
     assert_eq!(format!("{:.2}", state.carried_forward), "0.00");
     assert_eq!(state.counts.allocation_accounts_used, 0);
+    // The closing page links both entries after a reload.
+    assert_eq!(state.allocation_entry_id, Some(allocation_entry));
+    assert_eq!(state.opening_entry_id, Some(opening_entry));
     assert_eq!(
         year_end
             .close(

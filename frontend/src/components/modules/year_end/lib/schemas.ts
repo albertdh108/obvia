@@ -79,6 +79,9 @@ export const yearEndPreviewSchema = z.looseObject({
     carried_forward: amount,
     result_to_allocate: amount,
     accounts: yearEndAccountsSchema.nullish(),
+    /** Set once the year is closed: the entries of the closing. */
+    allocation_entry_id: nullableString,
+    opening_entry_id: nullableString,
 });
 
 export const previewLineSchema = z.looseObject({

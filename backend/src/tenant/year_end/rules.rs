@@ -481,6 +481,8 @@ mod tests {
                 name: "2028".into(),
                 start_date: NaiveDate::from_ymd_opt(2028, 1, 1).unwrap(),
             }),
+            allocation_entry_id: None,
+            opening_entry_id: None,
             counts: CheckCounts::default(),
             result_of_year: d(result),
             carried_forward: d(carried),

@@ -340,10 +340,29 @@ pub async fn state_on(
         .fetch_one(&mut *conn)
         .await?,
     };
+    // The entries booked by the closing, for links once the year is closed.
+    let allocation_entry_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM accounting_entries
+         WHERE fiscal_year_id = $1 AND kind = 'allocation' ORDER BY entry_date LIMIT 1",
+    )
+    .bind(fiscal_year.id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let opening_entry_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT e.id FROM accounting_entries e
+         JOIN accounting_fiscal_years y ON y.id = e.fiscal_year_id
+         WHERE e.kind = 'opening' AND y.start_date = $1 + 1
+         ORDER BY e.entry_date LIMIT 1",
+    )
+    .bind(fiscal_year.end_date)
+    .fetch_optional(&mut *conn)
+    .await?;
     Ok(YearEndState {
         fiscal_year,
         next_fiscal_year,
         counts,
+        allocation_entry_id,
+        opening_entry_id,
         result_of_year,
         carried_forward,
         accounts,
