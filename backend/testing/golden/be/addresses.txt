@@ -1,0 +1,44 @@
+## street, number, box
+nl address:  Kerkstraat 20 bus 3, BE-3400 Landen
+nl resolved: Kerkstraat 20 bus 3, BE-3400 Landen
+fr address:  Kerkstraat 20 boîte 3, BE-3400 Landen
+fr resolved: Kerkstraat 20 boîte 3, BE-3400 Landen
+en address:  Kerkstraat 20 box 3, BE-3400 Landen
+en resolved: Kerkstraat 20 box 3, BE-3400 Landen
+hu address:  Kerkstraat 20 bus 3, BE-3400 Landen
+hu resolved: Kerkstraat 20 bus 3, BE-3400 Landen
+parts: {"additional":"bus 3","city":"Landen","country_code":"BE","postal_code":"3400","street":"Kerkstraat 20"}
+
+## street and number
+nl address:  Voorbeeldstraat 1, BE-9000 Gent
+nl resolved: Voorbeeldstraat 1, BE-9000 Gent
+fr address:  Voorbeeldstraat 1, BE-9000 Gent
+fr resolved: Voorbeeldstraat 1, BE-9000 Gent
+en address:  Voorbeeldstraat 1, BE-9000 Gent
+en resolved: Voorbeeldstraat 1, BE-9000 Gent
+hu address:  Voorbeeldstraat 1, BE-9000 Gent
+hu resolved: Voorbeeldstraat 1, BE-9000 Gent
+parts: {"additional":"","city":"Gent","country_code":"BE","postal_code":"9000","street":"Voorbeeldstraat 1"}
+
+## place only
+nl address:  BE-1000 Brussel
+nl resolved: BE-1000 Brussel
+fr address:  BE-1000 Brussel
+fr resolved: BE-1000 Brussel
+en address:  BE-1000 Brussel
+en resolved: BE-1000 Brussel
+hu address:  BE-1000 Brussel
+hu resolved: BE-1000 Brussel
+parts: {"additional":"","city":"Brussel","country_code":"BE","postal_code":"1000","street":""}
+
+## customer abroad
+nl address:  Damrak 1, NL-1011 AB Amsterdam
+nl resolved: Damrak 1, NL-1011 AB Amsterdam
+fr address:  Damrak 1, NL-1011 AB Amsterdam
+fr resolved: Damrak 1, NL-1011 AB Amsterdam
+en address:  Damrak 1, NL-1011 AB Amsterdam
+en resolved: Damrak 1, NL-1011 AB Amsterdam
+hu address:  Damrak 1, NL-1011 AB Amsterdam
+hu resolved: Damrak 1, NL-1011 AB Amsterdam
+parts: {"additional":"","city":"Amsterdam","country_code":"NL","postal_code":"1011 AB","street":"Damrak 1"}
+

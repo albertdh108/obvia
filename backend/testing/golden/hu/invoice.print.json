@@ -1,0 +1,62 @@
+{
+  "kind": "invoice",
+  "draft": false,
+  "number": "2027/00001",
+  "date": "2027.01.15.",
+  "second_date": "2027.02.14.",
+  "seller": {
+    "address": "HU1132 Budapest, Váci út 1111. A épület, B lépcsőház, 1. emelet, 2. ajtó",
+    "bic": "OTPVHUHB",
+    "email": "info@pelda.example",
+    "iban": "HU42117730161111101800000000",
+    "name": "Példa Kft.",
+    "vat_number": "12345678-2-41"
+  },
+  "customer": {
+    "address": "HU6720 Szeged, Kossuth Lajos sugárút 12.",
+    "customer_type": "legal",
+    "name": "Vevő Bt.",
+    "vat_number": "87654321-1-42"
+  },
+  "incl_vat": false,
+  "lines": [
+    {
+      "description": "Tanácsadás",
+      "quantity": "3",
+      "unit_price": "10 000,00",
+      "discount": "",
+      "vat_rate": "27%",
+      "amount": "30 000,00"
+    },
+    {
+      "description": "Oktatás",
+      "quantity": "1",
+      "unit_price": "5 000,00",
+      "discount": "",
+      "vat_rate": "AAM ",
+      "amount": "5 000,00"
+    }
+  ],
+  "vat_breakdown": [
+    {
+      "label": "ÁFA 27%",
+      "rate": "27%",
+      "base": "30 000,00",
+      "vat": "8 100,00",
+      "legal_text": ""
+    },
+    {
+      "label": "AAM",
+      "rate": "",
+      "base": "5 000,00",
+      "vat": "0,00",
+      "legal_text": "Alanyi adómentes"
+    }
+  ],
+  "total_net": "35 000,00",
+  "total_vat": "8 100,00",
+  "total": "43 100,00",
+  "structured_reference": "+++202/7000/00122+++",
+  "credited_number": "",
+  "notes": ""
+}

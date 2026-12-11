@@ -599,7 +599,7 @@ fn year(id: Uuid, start: &str, end: &str, closed: bool) -> FiscalYearRef {
     }
 }
 
-fn sample_data(model: Model, closed: bool) -> YearData {
+pub(crate) fn sample_data(model: Model, closed: bool) -> YearData {
     let contribution = if model.with_capital() {
         "100000"
     } else {

@@ -214,7 +214,7 @@ README is written; no article number is written without a source.
 | BE | MAR (KB 21 Oct 2018, annex 1) | law, public | yes (already) |
 | FR | PCG (ANC regulation 2014-03) | law, public | yes |
 | NL | RGS (Referentie GrootboekSchema, published by SBR Nexus / Stichting RGS) | to verify: published freely, terms of use to read | only after reading the terms |
-| DE | SKR03 / SKR04 | Germany prescribes no chart of accounts by law; SKR03 and SKR04 are the standard charts of DATEV. Odoo Community (`l10n_de`, LGPL) ships both, so their copyright status is to verify | open (decision 9), decided in step A8 |
+| DE | SKR03 / SKR04 | Germany prescribes no chart of accounts by law; SKR03 and SKR04 are the standard charts of DATEV, with the account numbers German accountants expect. Odoo Community (`l10n_de`, LGPL-3) ships both | yes (decision 9): written by us from public sources in step A8, source noted; Odoo's files are not copied |
 | HU | none in Obvia today | – | not in phase A |
 
 ## Design of the code
@@ -321,9 +321,14 @@ what they expect; the golden files of A0 stay identical.
 | A5 | Address format interface for BE, HU and legacy; `GET /countries`; address form and view from the format; default country of new records = company's country | large (split server / screens) |
 | A6 | `hu/`: Hungarian tax categories, address layout and settlement lookup moved into the HU pack, same behaviour; `hu/README.md` | medium |
 | A7 | Onboarding: choose country, install pack, identifiers per country | medium |
-| A8 | `nl/`, `de/`, `fr/`: READMEs with legislation and sources, VAT rates, FR PCG chart, NL RGS only if its terms allow; no declarations or e-invoicing | medium (mostly research) |
+| A8 | `nl/`, `de/`, `fr/`: READMEs with legislation and sources, VAT rates, FR PCG chart, DE SKR03 and SKR04 (own data from public sources), NL RGS only if its terms allow; no declarations or e-invoicing | medium (mostly research) |
 
 Order: A0 first (no refactor without the safety net), then A1-A8 in order.
+
+A0 is built (11 Dec 2026): `backend/src/tenant/golden_tests.rs`, files and
+how to rewrite them on purpose in `backend/testing/golden/README.md`. It
+recorded one surprise: every final invoice gets a Belgian structured
+reference, so a Hungarian invoice prints an OGM too (decision 12).
 A5 and A6 touch the same address code and run one after the other.
 
 ## How we check
@@ -348,6 +353,7 @@ A5 and A6 touch the same address code and run one after the other.
 | 6 | Order of the steps: A0 golden files first, then A1-A8 as above? | decided (owner, 11 Dec 2026): yes |
 | 7 | Data files in JSON (as today) rather than YAML or TOML? | decided (owner, 11 Dec 2026): JSON: no new parser, same as the existing packs |
 | 8 | The company's country stored explicitly and fixed once something is posted? | decided (owner, 11 Dec 2026): yes |
-| 9 | Germany: SKR03/SKR04 or a minimal own chart? The owner asked whether SKR03/04 is a legal obligation: it is not (no chart is prescribed in Germany); they are DATEV's standard charts, and Odoo Community `l10n_de` ships them | open until step A8; copyright status to verify first |
+| 9 | Germany: SKR03/SKR04 or a chart of our own? | decided (owner, 11 Dec 2026): the German pack ships SKR03 and SKR04 with their usual account numbers (what German accountants expect; Odoo Community `l10n_de`, LGPL-3, ships them too). No own HGB-based chart. In step A8 we write the data ourselves from public sources, with the source noted, and do not copy Odoo's files |
 | 10 | Netherlands: ship RGS only after reading its terms of use; until then no NL chart? | decided (owner, 11 Dec 2026): yes |
 | 11 | Retention periods only recorded as data in phase A (no blocking of deletes yet)? | decided (owner, 11 Dec 2026): yes; enforcement later |
+| 12 | Every final invoice gets an OGM today, also in a Hungarian company. In the HU pack: keep it (identical output) or drop it (no payment reference, as in the table above; the HU golden files change on purpose)? | proposal: keep it in phase A; drop it in step A6 only with the owner's go and a regenerated golden file |

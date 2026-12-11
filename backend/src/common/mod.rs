@@ -85,6 +85,8 @@ pub mod database;
 pub mod dto;
 pub mod error;
 pub mod extractors;
+#[cfg(test)]
+pub mod golden;
 pub mod handler;
 pub mod i18n;
 pub mod init;

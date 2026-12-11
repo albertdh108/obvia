@@ -1,0 +1,44 @@
+Voorbeeld BV 
+Voorbeeldstraat 1, BE-9000 Gent 
+Numéro de TVA: BE 0123.456.749 
+info@voorbeeld.example 
++32 9 123 45 67 
+https://voorbeeld.example 
+Note de crédit 
+Client 
+Klant & Co NV 
+Marie Dupont 
+Rue de la Paix 5, FR-75002 Paris 
+Numéro de TVA: FR12345678901 
+Numéro 
+2027/00002 
+Date 
+15/01/2027 
+Facture créditée 
+2027/00001 
+Description 
+Quantité 
+Prix unitaire 
+Remise 
+TVA 
+Montant 
+Pièces détachées 
+1
+100,00 
+0% 
+100,00 
+Prix hors TVA 
+TVA 
+Base 
+TVA 
+Livraison intracommunautaire 
+100,00 
+0,00 
+Vrijgestelde intracommunautaire levering, art. 39bis W.btw 
+Total HTVA 
+100,00 
+Total TVA 
+0,00 
+Total 
+100,00 
+1/1 

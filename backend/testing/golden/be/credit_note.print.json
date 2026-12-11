@@ -1,0 +1,64 @@
+{
+  "kind": "credit_note",
+  "draft": false,
+  "number": "2027/00002",
+  "date": "15/01/2027",
+  "second_date": "14/02/2027",
+  "seller": {
+    "address": "Voorbeeldstraat 1, BE-9000 Gent",
+    "address_parts": {
+      "additional": "",
+      "city": "Gent",
+      "country_code": "BE",
+      "postal_code": "9000",
+      "street": "Voorbeeldstraat 1"
+    },
+    "bic": "GKCCBEBB",
+    "email": "info@voorbeeld.example",
+    "iban": "BE68539007547034",
+    "name": "Voorbeeld BV",
+    "phone_number": "+32 9 123 45 67",
+    "vat_number": "BE 0123.456.749",
+    "website": "https://voorbeeld.example"
+  },
+  "customer": {
+    "address": "Rue de la Paix 5, FR-75002 Paris",
+    "address_parts": {
+      "additional": "",
+      "city": "Paris",
+      "country_code": "FR",
+      "postal_code": "75002",
+      "street": "Rue de la Paix 5"
+    },
+    "contact_name": "Marie Dupont",
+    "customer_type": "legal",
+    "name": "Klant & Co NV",
+    "vat_number": "FR12345678901"
+  },
+  "incl_vat": false,
+  "lines": [
+    {
+      "description": "Pièces détachées",
+      "quantity": "1",
+      "unit_price": "100,00",
+      "discount": "",
+      "vat_rate": "0%",
+      "amount": "100,00"
+    }
+  ],
+  "vat_breakdown": [
+    {
+      "label": "Livraison intracommunautaire",
+      "rate": "0%",
+      "base": "100,00",
+      "vat": "0,00",
+      "legal_text": "Vrijgestelde intracommunautaire levering, art. 39bis W.btw"
+    }
+  ],
+  "total_net": "100,00",
+  "total_vat": "0,00",
+  "total": "100,00",
+  "structured_reference": "+++202/7000/00223+++",
+  "credited_number": "2027/00001",
+  "notes": ""
+}

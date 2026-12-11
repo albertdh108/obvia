@@ -32,6 +32,8 @@ pub mod currencies;
 pub mod customers;
 pub mod fiches_28150;
 pub mod fiscal_years;
+#[cfg(test)]
+mod golden_tests;
 pub mod handover_and_acceptance;
 pub mod inventory;
 pub mod inventory_movements;

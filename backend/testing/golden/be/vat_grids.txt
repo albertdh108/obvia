@@ -1,0 +1,513 @@
+# sales: category rate supply region credit -> grids
+S 21 None Home false -> 03=100.00 54=21
+S 21 None Home true -> 49=100.00 64=21
+S 21 None Eu false -> 03=100.00 54=21
+S 21 None Eu true -> 49=100.00 64=21
+S 21 None NonEu false -> 03=100.00 54=21
+S 21 None NonEu true -> 49=100.00 64=21
+S 21 Some(Goods) Home false -> 03=100.00 54=21
+S 21 Some(Goods) Home true -> 49=100.00 64=21
+S 21 Some(Goods) Eu false -> 03=100.00 54=21
+S 21 Some(Goods) Eu true -> 49=100.00 64=21
+S 21 Some(Goods) NonEu false -> 03=100.00 54=21
+S 21 Some(Goods) NonEu true -> 49=100.00 64=21
+S 21 Some(Services) Home false -> 03=100.00 54=21
+S 21 Some(Services) Home true -> 49=100.00 64=21
+S 21 Some(Services) Eu false -> 03=100.00 54=21
+S 21 Some(Services) Eu true -> 49=100.00 64=21
+S 21 Some(Services) NonEu false -> 03=100.00 54=21
+S 21 Some(Services) NonEu true -> 49=100.00 64=21
+S 21 Some(Triangular) Home false -> 03=100.00 54=21
+S 21 Some(Triangular) Home true -> 49=100.00 64=21
+S 21 Some(Triangular) Eu false -> 03=100.00 54=21
+S 21 Some(Triangular) Eu true -> 49=100.00 64=21
+S 21 Some(Triangular) NonEu false -> 03=100.00 54=21
+S 21 Some(Triangular) NonEu true -> 49=100.00 64=21
+S 21 Some(ExemptOther) Home false -> 03=100.00 54=21
+S 21 Some(ExemptOther) Home true -> 49=100.00 64=21
+S 21 Some(ExemptOther) Eu false -> 03=100.00 54=21
+S 21 Some(ExemptOther) Eu true -> 49=100.00 64=21
+S 21 Some(ExemptOther) NonEu false -> 03=100.00 54=21
+S 21 Some(ExemptOther) NonEu true -> 49=100.00 64=21
+S 12 None Home false -> 02=100.00 54=12
+S 12 None Home true -> 49=100.00 64=12
+S 12 None Eu false -> 02=100.00 54=12
+S 12 None Eu true -> 49=100.00 64=12
+S 12 None NonEu false -> 02=100.00 54=12
+S 12 None NonEu true -> 49=100.00 64=12
+S 12 Some(Goods) Home false -> 02=100.00 54=12
+S 12 Some(Goods) Home true -> 49=100.00 64=12
+S 12 Some(Goods) Eu false -> 02=100.00 54=12
+S 12 Some(Goods) Eu true -> 49=100.00 64=12
+S 12 Some(Goods) NonEu false -> 02=100.00 54=12
+S 12 Some(Goods) NonEu true -> 49=100.00 64=12
+S 12 Some(Services) Home false -> 02=100.00 54=12
+S 12 Some(Services) Home true -> 49=100.00 64=12
+S 12 Some(Services) Eu false -> 02=100.00 54=12
+S 12 Some(Services) Eu true -> 49=100.00 64=12
+S 12 Some(Services) NonEu false -> 02=100.00 54=12
+S 12 Some(Services) NonEu true -> 49=100.00 64=12
+S 12 Some(Triangular) Home false -> 02=100.00 54=12
+S 12 Some(Triangular) Home true -> 49=100.00 64=12
+S 12 Some(Triangular) Eu false -> 02=100.00 54=12
+S 12 Some(Triangular) Eu true -> 49=100.00 64=12
+S 12 Some(Triangular) NonEu false -> 02=100.00 54=12
+S 12 Some(Triangular) NonEu true -> 49=100.00 64=12
+S 12 Some(ExemptOther) Home false -> 02=100.00 54=12
+S 12 Some(ExemptOther) Home true -> 49=100.00 64=12
+S 12 Some(ExemptOther) Eu false -> 02=100.00 54=12
+S 12 Some(ExemptOther) Eu true -> 49=100.00 64=12
+S 12 Some(ExemptOther) NonEu false -> 02=100.00 54=12
+S 12 Some(ExemptOther) NonEu true -> 49=100.00 64=12
+S 6 None Home false -> 01=100.00 54=6
+S 6 None Home true -> 49=100.00 64=6
+S 6 None Eu false -> 01=100.00 54=6
+S 6 None Eu true -> 49=100.00 64=6
+S 6 None NonEu false -> 01=100.00 54=6
+S 6 None NonEu true -> 49=100.00 64=6
+S 6 Some(Goods) Home false -> 01=100.00 54=6
+S 6 Some(Goods) Home true -> 49=100.00 64=6
+S 6 Some(Goods) Eu false -> 01=100.00 54=6
+S 6 Some(Goods) Eu true -> 49=100.00 64=6
+S 6 Some(Goods) NonEu false -> 01=100.00 54=6
+S 6 Some(Goods) NonEu true -> 49=100.00 64=6
+S 6 Some(Services) Home false -> 01=100.00 54=6
+S 6 Some(Services) Home true -> 49=100.00 64=6
+S 6 Some(Services) Eu false -> 01=100.00 54=6
+S 6 Some(Services) Eu true -> 49=100.00 64=6
+S 6 Some(Services) NonEu false -> 01=100.00 54=6
+S 6 Some(Services) NonEu true -> 49=100.00 64=6
+S 6 Some(Triangular) Home false -> 01=100.00 54=6
+S 6 Some(Triangular) Home true -> 49=100.00 64=6
+S 6 Some(Triangular) Eu false -> 01=100.00 54=6
+S 6 Some(Triangular) Eu true -> 49=100.00 64=6
+S 6 Some(Triangular) NonEu false -> 01=100.00 54=6
+S 6 Some(Triangular) NonEu true -> 49=100.00 64=6
+S 6 Some(ExemptOther) Home false -> 01=100.00 54=6
+S 6 Some(ExemptOther) Home true -> 49=100.00 64=6
+S 6 Some(ExemptOther) Eu false -> 01=100.00 54=6
+S 6 Some(ExemptOther) Eu true -> 49=100.00 64=6
+S 6 Some(ExemptOther) NonEu false -> 01=100.00 54=6
+S 6 Some(ExemptOther) NonEu true -> 49=100.00 64=6
+Z 0 None Home false -> 00=100.00
+Z 0 None Home true -> 49=100.00
+Z 0 None Eu false -> 00=100.00
+Z 0 None Eu true -> 49=100.00
+Z 0 None NonEu false -> 00=100.00
+Z 0 None NonEu true -> 49=100.00
+Z 0 Some(Goods) Home false -> 00=100.00
+Z 0 Some(Goods) Home true -> 49=100.00
+Z 0 Some(Goods) Eu false -> 00=100.00
+Z 0 Some(Goods) Eu true -> 49=100.00
+Z 0 Some(Goods) NonEu false -> 00=100.00
+Z 0 Some(Goods) NonEu true -> 49=100.00
+Z 0 Some(Services) Home false -> 00=100.00
+Z 0 Some(Services) Home true -> 49=100.00
+Z 0 Some(Services) Eu false -> 00=100.00
+Z 0 Some(Services) Eu true -> 49=100.00
+Z 0 Some(Services) NonEu false -> 00=100.00
+Z 0 Some(Services) NonEu true -> 49=100.00
+Z 0 Some(Triangular) Home false -> 00=100.00
+Z 0 Some(Triangular) Home true -> 49=100.00
+Z 0 Some(Triangular) Eu false -> 00=100.00
+Z 0 Some(Triangular) Eu true -> 49=100.00
+Z 0 Some(Triangular) NonEu false -> 00=100.00
+Z 0 Some(Triangular) NonEu true -> 49=100.00
+Z 0 Some(ExemptOther) Home false -> 00=100.00
+Z 0 Some(ExemptOther) Home true -> 49=100.00
+Z 0 Some(ExemptOther) Eu false -> 00=100.00
+Z 0 Some(ExemptOther) Eu true -> 49=100.00
+Z 0 Some(ExemptOther) NonEu false -> 00=100.00
+Z 0 Some(ExemptOther) NonEu true -> 49=100.00
+E 0 None Home false -> 00=100.00
+E 0 None Home true -> 49=100.00
+E 0 None Eu false -> 00=100.00
+E 0 None Eu true -> 49=100.00
+E 0 None NonEu false -> 00=100.00
+E 0 None NonEu true -> 49=100.00
+E 0 Some(Goods) Home false -> 00=100.00
+E 0 Some(Goods) Home true -> 49=100.00
+E 0 Some(Goods) Eu false -> 00=100.00
+E 0 Some(Goods) Eu true -> 49=100.00
+E 0 Some(Goods) NonEu false -> 00=100.00
+E 0 Some(Goods) NonEu true -> 49=100.00
+E 0 Some(Services) Home false -> 00=100.00
+E 0 Some(Services) Home true -> 49=100.00
+E 0 Some(Services) Eu false -> 00=100.00
+E 0 Some(Services) Eu true -> 49=100.00
+E 0 Some(Services) NonEu false -> 00=100.00
+E 0 Some(Services) NonEu true -> 49=100.00
+E 0 Some(Triangular) Home false -> 00=100.00
+E 0 Some(Triangular) Home true -> 49=100.00
+E 0 Some(Triangular) Eu false -> 00=100.00
+E 0 Some(Triangular) Eu true -> 49=100.00
+E 0 Some(Triangular) NonEu false -> 00=100.00
+E 0 Some(Triangular) NonEu true -> 49=100.00
+E 0 Some(ExemptOther) Home false -> 47=100.00
+E 0 Some(ExemptOther) Home true -> 49=100.00
+E 0 Some(ExemptOther) Eu false -> 47=100.00
+E 0 Some(ExemptOther) Eu true -> 49=100.00
+E 0 Some(ExemptOther) NonEu false -> 47=100.00
+E 0 Some(ExemptOther) NonEu true -> 49=100.00
+AE 0 None Home false -> 45=100.00
+AE 0 None Home true -> 49=100.00
+AE 0 None Eu false -> 44=100.00
+AE 0 None Eu true -> 48S=100.00
+AE 0 None NonEu false -> 47=100.00
+AE 0 None NonEu true -> 49=100.00
+AE 0 Some(Goods) Home false -> 45=100.00
+AE 0 Some(Goods) Home true -> 49=100.00
+AE 0 Some(Goods) Eu false -> 46L=100.00
+AE 0 Some(Goods) Eu true -> 48L=100.00
+AE 0 Some(Goods) NonEu false -> 47=100.00
+AE 0 Some(Goods) NonEu true -> 49=100.00
+AE 0 Some(Services) Home false -> 45=100.00
+AE 0 Some(Services) Home true -> 49=100.00
+AE 0 Some(Services) Eu false -> 44=100.00
+AE 0 Some(Services) Eu true -> 48S=100.00
+AE 0 Some(Services) NonEu false -> 47=100.00
+AE 0 Some(Services) NonEu true -> 49=100.00
+AE 0 Some(Triangular) Home false -> 45=100.00
+AE 0 Some(Triangular) Home true -> 49=100.00
+AE 0 Some(Triangular) Eu false -> 44=100.00
+AE 0 Some(Triangular) Eu true -> 48S=100.00
+AE 0 Some(Triangular) NonEu false -> 47=100.00
+AE 0 Some(Triangular) NonEu true -> 49=100.00
+AE 0 Some(ExemptOther) Home false -> 45=100.00
+AE 0 Some(ExemptOther) Home true -> 49=100.00
+AE 0 Some(ExemptOther) Eu false -> 44=100.00
+AE 0 Some(ExemptOther) Eu true -> 48S=100.00
+AE 0 Some(ExemptOther) NonEu false -> 47=100.00
+AE 0 Some(ExemptOther) NonEu true -> 49=100.00
+K 0 None Home false -> 46L=100.00
+K 0 None Home true -> 48L=100.00
+K 0 None Eu false -> 46L=100.00
+K 0 None Eu true -> 48L=100.00
+K 0 None NonEu false -> 46L=100.00
+K 0 None NonEu true -> 48L=100.00
+K 0 Some(Goods) Home false -> 46L=100.00
+K 0 Some(Goods) Home true -> 48L=100.00
+K 0 Some(Goods) Eu false -> 46L=100.00
+K 0 Some(Goods) Eu true -> 48L=100.00
+K 0 Some(Goods) NonEu false -> 46L=100.00
+K 0 Some(Goods) NonEu true -> 48L=100.00
+K 0 Some(Services) Home false -> 46L=100.00
+K 0 Some(Services) Home true -> 48L=100.00
+K 0 Some(Services) Eu false -> 46L=100.00
+K 0 Some(Services) Eu true -> 48L=100.00
+K 0 Some(Services) NonEu false -> 46L=100.00
+K 0 Some(Services) NonEu true -> 48L=100.00
+K 0 Some(Triangular) Home false -> 46T=100.00
+K 0 Some(Triangular) Home true -> 48T=100.00
+K 0 Some(Triangular) Eu false -> 46T=100.00
+K 0 Some(Triangular) Eu true -> 48T=100.00
+K 0 Some(Triangular) NonEu false -> 46T=100.00
+K 0 Some(Triangular) NonEu true -> 48T=100.00
+K 0 Some(ExemptOther) Home false -> 46L=100.00
+K 0 Some(ExemptOther) Home true -> 48L=100.00
+K 0 Some(ExemptOther) Eu false -> 46L=100.00
+K 0 Some(ExemptOther) Eu true -> 48L=100.00
+K 0 Some(ExemptOther) NonEu false -> 46L=100.00
+K 0 Some(ExemptOther) NonEu true -> 48L=100.00
+G 0 None Home false -> 47=100.00
+G 0 None Home true -> 49=100.00
+G 0 None Eu false -> 47=100.00
+G 0 None Eu true -> 49=100.00
+G 0 None NonEu false -> 47=100.00
+G 0 None NonEu true -> 49=100.00
+G 0 Some(Goods) Home false -> 47=100.00
+G 0 Some(Goods) Home true -> 49=100.00
+G 0 Some(Goods) Eu false -> 47=100.00
+G 0 Some(Goods) Eu true -> 49=100.00
+G 0 Some(Goods) NonEu false -> 47=100.00
+G 0 Some(Goods) NonEu true -> 49=100.00
+G 0 Some(Services) Home false -> 47=100.00
+G 0 Some(Services) Home true -> 49=100.00
+G 0 Some(Services) Eu false -> 47=100.00
+G 0 Some(Services) Eu true -> 49=100.00
+G 0 Some(Services) NonEu false -> 47=100.00
+G 0 Some(Services) NonEu true -> 49=100.00
+G 0 Some(Triangular) Home false -> 47=100.00
+G 0 Some(Triangular) Home true -> 49=100.00
+G 0 Some(Triangular) Eu false -> 47=100.00
+G 0 Some(Triangular) Eu true -> 49=100.00
+G 0 Some(Triangular) NonEu false -> 47=100.00
+G 0 Some(Triangular) NonEu true -> 49=100.00
+G 0 Some(ExemptOther) Home false -> 47=100.00
+G 0 Some(ExemptOther) Home true -> 49=100.00
+G 0 Some(ExemptOther) Eu false -> 47=100.00
+G 0 Some(ExemptOther) Eu true -> 49=100.00
+G 0 Some(ExemptOther) NonEu false -> 47=100.00
+G 0 Some(ExemptOther) NonEu true -> 49=100.00
+O - None Home false -> 
+O - None Home true -> 
+O - None Eu false -> 
+O - None Eu true -> 
+O - None NonEu false -> 
+O - None NonEu true -> 
+O - Some(Goods) Home false -> 
+O - Some(Goods) Home true -> 
+O - Some(Goods) Eu false -> 
+O - Some(Goods) Eu true -> 
+O - Some(Goods) NonEu false -> 
+O - Some(Goods) NonEu true -> 
+O - Some(Services) Home false -> 
+O - Some(Services) Home true -> 
+O - Some(Services) Eu false -> 
+O - Some(Services) Eu true -> 
+O - Some(Services) NonEu false -> 
+O - Some(Services) NonEu true -> 
+O - Some(Triangular) Home false -> 
+O - Some(Triangular) Home true -> 
+O - Some(Triangular) Eu false -> 
+O - Some(Triangular) Eu true -> 
+O - Some(Triangular) NonEu false -> 
+O - Some(Triangular) NonEu true -> 
+O - Some(ExemptOther) Home false -> 
+O - Some(ExemptOther) Home true -> 
+O - Some(ExemptOther) Eu false -> 
+O - Some(ExemptOther) Eu true -> 
+O - Some(ExemptOther) NonEu false -> 
+O - Some(ExemptOther) NonEu true -> 
+
+# purchases: account category supply region reverse_charge credit -> grids
+604000 S None Home false false -> 59=21.00 81=100.00
+604000 S None Home false true -> 63=21.00 85=100.00
+604000 S None Home true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 S None Home true true -> 63=21.00 64=21.00 85=100.00
+604000 S None Eu false false -> 59=21.00 81=100.00
+604000 S None Eu false true -> 63=21.00 85=100.00
+604000 S None Eu true false -> 55=21.00 59=21.00 81=100.00 86=100.00
+604000 S None Eu true true -> 63=21.00 64=21.00 84=100.00
+604000 S None NonEu false false -> 59=21.00 81=100.00
+604000 S None NonEu false true -> 63=21.00 85=100.00
+604000 S None NonEu true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 S None NonEu true true -> 63=21.00 64=21.00 85=100.00
+604000 AE Some(Goods) Home false false -> 59=21.00 81=100.00
+604000 AE Some(Goods) Home false true -> 63=21.00 85=100.00
+604000 AE Some(Goods) Home true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 AE Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+604000 AE Some(Goods) Eu false false -> 59=21.00 81=100.00
+604000 AE Some(Goods) Eu false true -> 63=21.00 85=100.00
+604000 AE Some(Goods) Eu true false -> 55=21.00 59=21.00 81=100.00 86=100.00
+604000 AE Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+604000 AE Some(Goods) NonEu false false -> 59=21.00 81=100.00
+604000 AE Some(Goods) NonEu false true -> 63=21.00 85=100.00
+604000 AE Some(Goods) NonEu true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 AE Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+604000 AE Some(Services) Home false false -> 59=21.00 81=100.00
+604000 AE Some(Services) Home false true -> 63=21.00 85=100.00
+604000 AE Some(Services) Home true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 AE Some(Services) Home true true -> 63=21.00 64=21.00 85=100.00
+604000 AE Some(Services) Eu false false -> 59=21.00 81=100.00
+604000 AE Some(Services) Eu false true -> 63=21.00 85=100.00
+604000 AE Some(Services) Eu true false -> 55=21.00 59=21.00 81=100.00 88=100.00
+604000 AE Some(Services) Eu true true -> 63=21.00 64=21.00 84=100.00
+604000 AE Some(Services) NonEu false false -> 59=21.00 81=100.00
+604000 AE Some(Services) NonEu false true -> 63=21.00 85=100.00
+604000 AE Some(Services) NonEu true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 AE Some(Services) NonEu true true -> 63=21.00 64=21.00 85=100.00
+604000 K Some(Goods) Home false false -> 59=21.00 81=100.00
+604000 K Some(Goods) Home false true -> 63=21.00 85=100.00
+604000 K Some(Goods) Home true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 K Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+604000 K Some(Goods) Eu false false -> 59=21.00 81=100.00
+604000 K Some(Goods) Eu false true -> 63=21.00 85=100.00
+604000 K Some(Goods) Eu true false -> 55=21.00 59=21.00 81=100.00 86=100.00
+604000 K Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+604000 K Some(Goods) NonEu false false -> 59=21.00 81=100.00
+604000 K Some(Goods) NonEu false true -> 63=21.00 85=100.00
+604000 K Some(Goods) NonEu true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 K Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+604000 E None Home false false -> 59=21.00 81=100.00
+604000 E None Home false true -> 63=21.00 85=100.00
+604000 E None Home true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 E None Home true true -> 63=21.00 64=21.00 85=100.00
+604000 E None Eu false false -> 59=21.00 81=100.00
+604000 E None Eu false true -> 63=21.00 85=100.00
+604000 E None Eu true false -> 55=21.00 59=21.00 81=100.00 86=100.00
+604000 E None Eu true true -> 63=21.00 64=21.00 84=100.00
+604000 E None NonEu false false -> 59=21.00 81=100.00
+604000 E None NonEu false true -> 63=21.00 85=100.00
+604000 E None NonEu true false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 E None NonEu true true -> 63=21.00 64=21.00 85=100.00
+610000 S None Home false false -> 59=21.00 82=100.00
+610000 S None Home false true -> 63=21.00 85=100.00
+610000 S None Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 S None Home true true -> 63=21.00 64=21.00 85=100.00
+610000 S None Eu false false -> 59=21.00 82=100.00
+610000 S None Eu false true -> 63=21.00 85=100.00
+610000 S None Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+610000 S None Eu true true -> 63=21.00 64=21.00 84=100.00
+610000 S None NonEu false false -> 59=21.00 82=100.00
+610000 S None NonEu false true -> 63=21.00 85=100.00
+610000 S None NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 S None NonEu true true -> 63=21.00 64=21.00 85=100.00
+610000 AE Some(Goods) Home false false -> 59=21.00 82=100.00
+610000 AE Some(Goods) Home false true -> 63=21.00 85=100.00
+610000 AE Some(Goods) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 AE Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+610000 AE Some(Goods) Eu false false -> 59=21.00 82=100.00
+610000 AE Some(Goods) Eu false true -> 63=21.00 85=100.00
+610000 AE Some(Goods) Eu true false -> 55=21.00 59=21.00 82=100.00 86=100.00
+610000 AE Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+610000 AE Some(Goods) NonEu false false -> 59=21.00 82=100.00
+610000 AE Some(Goods) NonEu false true -> 63=21.00 85=100.00
+610000 AE Some(Goods) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 AE Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+610000 AE Some(Services) Home false false -> 59=21.00 82=100.00
+610000 AE Some(Services) Home false true -> 63=21.00 85=100.00
+610000 AE Some(Services) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 AE Some(Services) Home true true -> 63=21.00 64=21.00 85=100.00
+610000 AE Some(Services) Eu false false -> 59=21.00 82=100.00
+610000 AE Some(Services) Eu false true -> 63=21.00 85=100.00
+610000 AE Some(Services) Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+610000 AE Some(Services) Eu true true -> 63=21.00 64=21.00 84=100.00
+610000 AE Some(Services) NonEu false false -> 59=21.00 82=100.00
+610000 AE Some(Services) NonEu false true -> 63=21.00 85=100.00
+610000 AE Some(Services) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 AE Some(Services) NonEu true true -> 63=21.00 64=21.00 85=100.00
+610000 K Some(Goods) Home false false -> 59=21.00 82=100.00
+610000 K Some(Goods) Home false true -> 63=21.00 85=100.00
+610000 K Some(Goods) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 K Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+610000 K Some(Goods) Eu false false -> 59=21.00 82=100.00
+610000 K Some(Goods) Eu false true -> 63=21.00 85=100.00
+610000 K Some(Goods) Eu true false -> 55=21.00 59=21.00 82=100.00 86=100.00
+610000 K Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+610000 K Some(Goods) NonEu false false -> 59=21.00 82=100.00
+610000 K Some(Goods) NonEu false true -> 63=21.00 85=100.00
+610000 K Some(Goods) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 K Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+610000 E None Home false false -> 59=21.00 82=100.00
+610000 E None Home false true -> 63=21.00 85=100.00
+610000 E None Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 E None Home true true -> 63=21.00 64=21.00 85=100.00
+610000 E None Eu false false -> 59=21.00 82=100.00
+610000 E None Eu false true -> 63=21.00 85=100.00
+610000 E None Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+610000 E None Eu true true -> 63=21.00 64=21.00 84=100.00
+610000 E None NonEu false false -> 59=21.00 82=100.00
+610000 E None NonEu false true -> 63=21.00 85=100.00
+610000 E None NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+610000 E None NonEu true true -> 63=21.00 64=21.00 85=100.00
+230000 S None Home false false -> 59=21.00 83=100.00
+230000 S None Home false true -> 63=21.00 85=100.00
+230000 S None Home true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 S None Home true true -> 63=21.00 64=21.00 85=100.00
+230000 S None Eu false false -> 59=21.00 83=100.00
+230000 S None Eu false true -> 63=21.00 85=100.00
+230000 S None Eu true false -> 55=21.00 59=21.00 83=100.00 86=100.00
+230000 S None Eu true true -> 63=21.00 64=21.00 84=100.00
+230000 S None NonEu false false -> 59=21.00 83=100.00
+230000 S None NonEu false true -> 63=21.00 85=100.00
+230000 S None NonEu true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 S None NonEu true true -> 63=21.00 64=21.00 85=100.00
+230000 AE Some(Goods) Home false false -> 59=21.00 83=100.00
+230000 AE Some(Goods) Home false true -> 63=21.00 85=100.00
+230000 AE Some(Goods) Home true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 AE Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+230000 AE Some(Goods) Eu false false -> 59=21.00 83=100.00
+230000 AE Some(Goods) Eu false true -> 63=21.00 85=100.00
+230000 AE Some(Goods) Eu true false -> 55=21.00 59=21.00 83=100.00 86=100.00
+230000 AE Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+230000 AE Some(Goods) NonEu false false -> 59=21.00 83=100.00
+230000 AE Some(Goods) NonEu false true -> 63=21.00 85=100.00
+230000 AE Some(Goods) NonEu true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 AE Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+230000 AE Some(Services) Home false false -> 59=21.00 83=100.00
+230000 AE Some(Services) Home false true -> 63=21.00 85=100.00
+230000 AE Some(Services) Home true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 AE Some(Services) Home true true -> 63=21.00 64=21.00 85=100.00
+230000 AE Some(Services) Eu false false -> 59=21.00 83=100.00
+230000 AE Some(Services) Eu false true -> 63=21.00 85=100.00
+230000 AE Some(Services) Eu true false -> 55=21.00 59=21.00 83=100.00 88=100.00
+230000 AE Some(Services) Eu true true -> 63=21.00 64=21.00 84=100.00
+230000 AE Some(Services) NonEu false false -> 59=21.00 83=100.00
+230000 AE Some(Services) NonEu false true -> 63=21.00 85=100.00
+230000 AE Some(Services) NonEu true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 AE Some(Services) NonEu true true -> 63=21.00 64=21.00 85=100.00
+230000 K Some(Goods) Home false false -> 59=21.00 83=100.00
+230000 K Some(Goods) Home false true -> 63=21.00 85=100.00
+230000 K Some(Goods) Home true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 K Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+230000 K Some(Goods) Eu false false -> 59=21.00 83=100.00
+230000 K Some(Goods) Eu false true -> 63=21.00 85=100.00
+230000 K Some(Goods) Eu true false -> 55=21.00 59=21.00 83=100.00 86=100.00
+230000 K Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+230000 K Some(Goods) NonEu false false -> 59=21.00 83=100.00
+230000 K Some(Goods) NonEu false true -> 63=21.00 85=100.00
+230000 K Some(Goods) NonEu true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 K Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+230000 E None Home false false -> 59=21.00 83=100.00
+230000 E None Home false true -> 63=21.00 85=100.00
+230000 E None Home true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 E None Home true true -> 63=21.00 64=21.00 85=100.00
+230000 E None Eu false false -> 59=21.00 83=100.00
+230000 E None Eu false true -> 63=21.00 85=100.00
+230000 E None Eu true false -> 55=21.00 59=21.00 83=100.00 86=100.00
+230000 E None Eu true true -> 63=21.00 64=21.00 84=100.00
+230000 E None NonEu false false -> 59=21.00 83=100.00
+230000 E None NonEu false true -> 63=21.00 85=100.00
+230000 E None NonEu true false -> 56=21.00 59=21.00 83=100.00 87=100.00
+230000 E None NonEu true true -> 63=21.00 64=21.00 85=100.00
+613000 S None Home false false -> 59=21.00 82=100.00
+613000 S None Home false true -> 63=21.00 85=100.00
+613000 S None Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 S None Home true true -> 63=21.00 64=21.00 85=100.00
+613000 S None Eu false false -> 59=21.00 82=100.00
+613000 S None Eu false true -> 63=21.00 85=100.00
+613000 S None Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+613000 S None Eu true true -> 63=21.00 64=21.00 84=100.00
+613000 S None NonEu false false -> 59=21.00 82=100.00
+613000 S None NonEu false true -> 63=21.00 85=100.00
+613000 S None NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 S None NonEu true true -> 63=21.00 64=21.00 85=100.00
+613000 AE Some(Goods) Home false false -> 59=21.00 82=100.00
+613000 AE Some(Goods) Home false true -> 63=21.00 85=100.00
+613000 AE Some(Goods) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 AE Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+613000 AE Some(Goods) Eu false false -> 59=21.00 82=100.00
+613000 AE Some(Goods) Eu false true -> 63=21.00 85=100.00
+613000 AE Some(Goods) Eu true false -> 55=21.00 59=21.00 82=100.00 86=100.00
+613000 AE Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+613000 AE Some(Goods) NonEu false false -> 59=21.00 82=100.00
+613000 AE Some(Goods) NonEu false true -> 63=21.00 85=100.00
+613000 AE Some(Goods) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 AE Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+613000 AE Some(Services) Home false false -> 59=21.00 82=100.00
+613000 AE Some(Services) Home false true -> 63=21.00 85=100.00
+613000 AE Some(Services) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 AE Some(Services) Home true true -> 63=21.00 64=21.00 85=100.00
+613000 AE Some(Services) Eu false false -> 59=21.00 82=100.00
+613000 AE Some(Services) Eu false true -> 63=21.00 85=100.00
+613000 AE Some(Services) Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+613000 AE Some(Services) Eu true true -> 63=21.00 64=21.00 84=100.00
+613000 AE Some(Services) NonEu false false -> 59=21.00 82=100.00
+613000 AE Some(Services) NonEu false true -> 63=21.00 85=100.00
+613000 AE Some(Services) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 AE Some(Services) NonEu true true -> 63=21.00 64=21.00 85=100.00
+613000 K Some(Goods) Home false false -> 59=21.00 82=100.00
+613000 K Some(Goods) Home false true -> 63=21.00 85=100.00
+613000 K Some(Goods) Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 K Some(Goods) Home true true -> 63=21.00 64=21.00 85=100.00
+613000 K Some(Goods) Eu false false -> 59=21.00 82=100.00
+613000 K Some(Goods) Eu false true -> 63=21.00 85=100.00
+613000 K Some(Goods) Eu true false -> 55=21.00 59=21.00 82=100.00 86=100.00
+613000 K Some(Goods) Eu true true -> 63=21.00 64=21.00 84=100.00
+613000 K Some(Goods) NonEu false false -> 59=21.00 82=100.00
+613000 K Some(Goods) NonEu false true -> 63=21.00 85=100.00
+613000 K Some(Goods) NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 K Some(Goods) NonEu true true -> 63=21.00 64=21.00 85=100.00
+613000 E None Home false false -> 59=21.00 82=100.00
+613000 E None Home false true -> 63=21.00 85=100.00
+613000 E None Home true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 E None Home true true -> 63=21.00 64=21.00 85=100.00
+613000 E None Eu false false -> 59=21.00 82=100.00
+613000 E None Eu false true -> 63=21.00 85=100.00
+613000 E None Eu true false -> 55=21.00 59=21.00 82=100.00 88=100.00
+613000 E None Eu true true -> 63=21.00 64=21.00 84=100.00
+613000 E None NonEu false false -> 59=21.00 82=100.00
+613000 E None NonEu false true -> 63=21.00 85=100.00
+613000 E None NonEu true false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 E None NonEu true true -> 63=21.00 64=21.00 85=100.00

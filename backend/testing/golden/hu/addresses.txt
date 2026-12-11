@@ -1,0 +1,44 @@
+## full
+nl address:  HU1132 Budapest, Váci út 1111. gebouw A, trappenhal B, verdieping 1, deur 2
+nl resolved: Magyarország HU1132 Budapest, Váci út 1111. gebouw A, trappenhal B, verdieping 1, deur 2
+fr address:  HU1132 Budapest, Váci út 1111. bâtiment A, cage d'escalier B, étage 1, porte 2
+fr resolved: Magyarország HU1132 Budapest, Váci út 1111. bâtiment A, cage d'escalier B, étage 1, porte 2
+en address:  HU1132 Budapest, Váci út 1111. building A, stairwell B, floor 1, door 2
+en resolved: Magyarország HU1132 Budapest, Váci út 1111. building A, stairwell B, floor 1, door 2
+hu address:  HU1132 Budapest, Váci út 1111. A épület, B lépcsőház, 1. emelet, 2. ajtó
+hu resolved: Magyarország HU1132 Budapest, Váci út 1111. A épület, B lépcsőház, 1. emelet, 2. ajtó
+parts: {"additional":"bus 2","city":"Budapest","country_code":"HU","postal_code":"1132","street":"Váci út 1111"}
+
+## street, type, number
+nl address:  HU6720 Szeged, Kossuth Lajos sugárút 12.
+nl resolved: Magyarország HU6720 Szeged, Kossuth Lajos sugárút 12.
+fr address:  HU6720 Szeged, Kossuth Lajos sugárút 12.
+fr resolved: Magyarország HU6720 Szeged, Kossuth Lajos sugárút 12.
+en address:  HU6720 Szeged, Kossuth Lajos sugárút 12.
+en resolved: Magyarország HU6720 Szeged, Kossuth Lajos sugárút 12.
+hu address:  HU6720 Szeged, Kossuth Lajos sugárút 12.
+hu resolved: Magyarország HU6720 Szeged, Kossuth Lajos sugárút 12.
+parts: {"additional":"","city":"Szeged","country_code":"HU","postal_code":"6720","street":"Kossuth Lajos sugárút 12"}
+
+## mailbox
+nl address:  HU1132 Budapest, Postbus 123
+nl resolved: Magyarország HU1132 Budapest, Postbus 123
+fr address:  HU1132 Budapest, BP 123
+fr resolved: Magyarország HU1132 Budapest, BP 123
+en address:  HU1132 Budapest, PO Box 123
+en resolved: Magyarország HU1132 Budapest, PO Box 123
+hu address:  HU1132 Budapest, PF. 123
+hu resolved: Magyarország HU1132 Budapest, PF. 123
+parts: {"additional":"123","city":"Budapest","country_code":"HU","postal_code":"1132","street":""}
+
+## topographic number
+nl address:  HU2000 Szentendre, Perceel: 4521/3
+nl resolved: Magyarország HU2000 Szentendre, Perceel: 4521/3
+fr address:  HU2000 Szentendre, Parcelle : 4521/3
+fr resolved: Magyarország HU2000 Szentendre, Parcelle : 4521/3
+en address:  HU2000 Szentendre, Plot: 4521/3
+en resolved: Magyarország HU2000 Szentendre, Plot: 4521/3
+hu address:  HU2000 Szentendre, HRSZ.: 4521/3
+hu resolved: Magyarország HU2000 Szentendre, HRSZ.: 4521/3
+parts: {"additional":"","city":"Szentendre","country_code":"HU","postal_code":"2000","street":""}
+

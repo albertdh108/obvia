@@ -1,0 +1,87 @@
+{
+  "kind": "invoice",
+  "draft": false,
+  "number": "2027/00001",
+  "date": "15/01/2027",
+  "second_date": "14/02/2027",
+  "seller": {
+    "address": "Voorbeeldstraat 1, BE-9000 Gent",
+    "address_parts": {
+      "additional": "",
+      "city": "Gent",
+      "country_code": "BE",
+      "postal_code": "9000",
+      "street": "Voorbeeldstraat 1"
+    },
+    "bic": "GKCCBEBB",
+    "email": "info@voorbeeld.example",
+    "iban": "BE68539007547034",
+    "name": "Voorbeeld BV",
+    "phone_number": "+32 9 123 45 67",
+    "vat_number": "BE 0123.456.749",
+    "website": "https://voorbeeld.example"
+  },
+  "customer": {
+    "address": "Havenlaan 5 bus 2, BE-2000 Antwerpen",
+    "address_parts": {
+      "additional": "bus 2",
+      "city": "Antwerpen",
+      "country_code": "BE",
+      "postal_code": "2000",
+      "street": "Havenlaan 5"
+    },
+    "contact_name": "Marie Dupont",
+    "customer_type": "legal",
+    "name": "Klant & Co NV",
+    "vat_number": "BE0876543270"
+  },
+  "incl_vat": false,
+  "lines": [
+    {
+      "description": "Advies",
+      "quantity": "2",
+      "unit_price": "50,00",
+      "discount": "",
+      "vat_rate": "21%",
+      "amount": "100,00"
+    },
+    {
+      "description": "Verplaatsing",
+      "quantity": "1",
+      "unit_price": "10,00",
+      "discount": "",
+      "vat_rate": "21%",
+      "amount": "10,00"
+    },
+    {
+      "description": "Renovatiewerk",
+      "quantity": "4",
+      "unit_price": "2,50",
+      "discount": "",
+      "vat_rate": "6%",
+      "amount": "10,00"
+    }
+  ],
+  "vat_breakdown": [
+    {
+      "label": "Btw 21%",
+      "rate": "21%",
+      "base": "110,00",
+      "vat": "23,10",
+      "legal_text": ""
+    },
+    {
+      "label": "Btw 6%",
+      "rate": "6%",
+      "base": "10,00",
+      "vat": "0,60",
+      "legal_text": ""
+    }
+  ],
+  "total_net": "120,00",
+  "total_vat": "23,70",
+  "total": "143,70",
+  "structured_reference": "+++202/7000/00122+++",
+  "credited_number": "",
+  "notes": "Levering op de werf."
+}

@@ -1,0 +1,62 @@
+Voorbeeld BV 
+Voorbeeldstraat 1, BE-9000 Gent 
+Btw-nummer: BE 0123.456.749 
+info@voorbeeld.example 
++32 9 123 45 67 
+https://voorbeeld.example 
+Factuur 
+Klant 
+Klant & Co NV 
+Marie Dupont 
+Havenlaan 5 bus 2, BE-2000 Antwerpen 
+Btw-nummer: BE0876543270 
+Nummer 
+2027/00001 
+Datum 
+15/01/2027 
+Vervaldatum 
+14/02/2027 
+Omschrijving 
+Aantal 
+Eenheidsprijs 
+Korting 
+Btw 
+Bedrag 
+Advies 
+2
+50,00 
+21% 
+100,00 
+Verplaatsing 
+1
+10,00 
+21% 
+10,00 
+Renovatiewerk 
+4
+2,50 
+6% 
+10,00 
+Prijzen exclusief btw 
+Btw 
+Basis 
+Btw 
+Btw 21% 
+110,00 
+23,10 
+Btw 6% 
+10,00 
+0,60 
+Totaal excl. btw 
+120,00 
+Totaal btw 
+23,70 
+Te betalen 
+143,70 
+Bankrekening 
+BE68539007547034 (BIC GKCCBEBB) 
+Gestructureerde mededeling 
++++202/7000/00122+++ 
+Opmerking 
+Levering op de werf. 
+1/1 
