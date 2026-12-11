@@ -29,6 +29,7 @@ pub mod bank_statements;
 pub mod comments;
 pub mod currencies;
 pub mod customers;
+pub mod fiches_28150;
 pub mod fiscal_years;
 pub mod handover_and_acceptance;
 pub mod inventory;

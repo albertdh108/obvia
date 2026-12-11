@@ -30,6 +30,10 @@ pub struct Account {
     pub name: String,
     pub allows_posting: bool,
     pub is_active: bool,
+    /// Box of fiche 281.50 (2060-2063) for costs booked on this account.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub fiche_28150_box: Option<String>,
     pub created_by_id: Uuid,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -42,6 +46,10 @@ pub struct AccountResolved {
     pub name: String,
     pub allows_posting: bool,
     pub is_active: bool,
+    /// Box of fiche 281.50 (2060-2063) for costs booked on this account.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub fiche_28150_box: Option<String>,
     pub created_by_id: Uuid,
     pub created_by: String,
     pub created_at: DateTime<Utc>,

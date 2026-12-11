@@ -44,6 +44,7 @@ use crate::{
         bank_statements::repository::BankStatementsRepository,
         comments::repository::CommentsRepository, currencies::repository::CurrenciesRepository,
         customers::repository::CustomersRepository,
+        fiches_28150::repository::Fiches28150Repository,
         fiscal_years::repository::FiscalYearsRepository,
         handover_and_acceptance::Repository as HandoverAndAcceptanceRepository,
         inventory::repository::InventoryRepository,
@@ -155,6 +156,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn fiches_28150_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn Fiches28150Repository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn opening_balances_repo(
@@ -573,6 +580,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>>;
+            fn fiches_28150_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn Fiches28150Repository + Send + Sync>>;
             fn opening_balances_repo(
                 &self,
                 tenant_id: Uuid,

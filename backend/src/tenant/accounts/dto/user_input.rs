@@ -40,6 +40,9 @@ pub struct AccountUserInputHelper {
     pub allows_posting: bool,
     #[serde(default = "yes")]
     pub is_active: bool,
+    /// Box of fiche 281.50: "2060" to "2063", or empty.
+    #[serde(default)]
+    pub fiche_28150_box: String,
 }
 
 #[derive(Debug, Serialize, Default, PartialEq)]
@@ -47,11 +50,15 @@ pub struct AccountUserInputError {
     pub id: Option<String>,
     pub code: Option<String>,
     pub name: Option<String>,
+    pub fiche_28150_box: Option<String>,
 }
 
 impl AccountUserInputError {
     pub fn is_empty(&self) -> bool {
-        self.id.is_none() && self.code.is_none() && self.name.is_none()
+        self.id.is_none()
+            && self.code.is_none()
+            && self.name.is_none()
+            && self.fiche_28150_box.is_none()
     }
 }
 
@@ -91,7 +98,12 @@ pub struct AccountUserInput {
     pub name: ValueObjectRequired<AccountName>,
     pub allows_posting: bool,
     pub is_active: bool,
+    pub fiche_28150_box: Option<String>,
 }
+
+/// The boxes of fiche 281.50 a cost account can feed.
+pub const FICHE_28150_BOXES: [&str; 4] = ["2060", "2061", "2062", "2063"];
+pub const FICHE_28150_BOX_INVALID: &str = "Érvénytelen 281.50 rovat (2060, 2061, 2062 vagy 2063)";
 
 impl TryFrom<AccountUserInputHelper> for AccountUserInput {
     type Error = AccountUserInputError;
@@ -110,6 +122,14 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
             .name
             .parse::<ValueObjectRequired<AccountName>>()
             .inspect_err(|e| error.name = Some(e.to_string()));
+        let fiche_28150_box = match value.fiche_28150_box.trim() {
+            "" => None,
+            code if FICHE_28150_BOXES.contains(&code) => Some(code.to_string()),
+            _ => {
+                error.fiche_28150_box = Some(FICHE_28150_BOX_INVALID.to_string());
+                None
+            }
+        };
         if error.is_empty() {
             Ok(AccountUserInput {
                 id: id?,
@@ -117,6 +137,7 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
                 name: name?,
                 allows_posting: value.allows_posting,
                 is_active: value.is_active,
+                fiche_28150_box,
             })
         } else {
             Err(error)
@@ -142,6 +163,7 @@ mod tests {
             name: name.to_string(),
             allows_posting: true,
             is_active: true,
+            fiche_28150_box: String::new(),
         }
     }
 
@@ -156,5 +178,21 @@ mod tests {
         let error = AccountUserInput::try_from(helper("40A", "")).unwrap_err();
         assert_eq!(error.code, Some(AccountCode::VALIDATION_ERROR.to_string()));
         assert_eq!(error.name, Some(ValueObjectError::REQUIRED.to_string()));
+    }
+
+    #[test]
+    fn test_fiche_28150_box() {
+        let mut fees = helper("6130", "Erelonen");
+        fees.fiche_28150_box = " 2061 ".to_string();
+        let input = AccountUserInput::try_from(fees.clone()).unwrap();
+        assert_eq!(input.fiche_28150_box.as_deref(), Some("2061"));
+        fees.fiche_28150_box = "2064".to_string();
+        let error = AccountUserInput::try_from(fees).unwrap_err();
+        assert_eq!(
+            error.fiche_28150_box,
+            Some(FICHE_28150_BOX_INVALID.to_string())
+        );
+        let none = AccountUserInput::try_from(helper("604", "Goederen")).unwrap();
+        assert_eq!(none.fiche_28150_box, None);
     }
 }

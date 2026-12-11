@@ -57,6 +57,7 @@ const RESOLVED_COLUMNS: &str = r#"
     accounting_accounts.name as name,
     accounting_accounts.allows_posting as allows_posting,
     accounting_accounts.is_active as is_active,
+    accounting_accounts.fiche_28150_box as fiche_28150_box,
     accounting_accounts.created_by_id as created_by_id,
     coalesce(users.last_name || ' ' || users.first_name, '') as created_by,
     accounting_accounts.created_at as created_at,
@@ -156,13 +157,15 @@ impl AccountsRepository for PgPool {
 
     async fn insert(&self, input: AccountUserInput, sub: Uuid) -> RepositoryResult<Account> {
         Ok(sqlx::query_as::<_, Account>(
-            "INSERT INTO accounting_accounts (code, name, allows_posting, is_active, created_by_id)
-             VALUES ($1, $2, $3, $4, $5) RETURNING *",
+            "INSERT INTO accounting_accounts
+                 (code, name, allows_posting, is_active, fiche_28150_box, created_by_id)
+             VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
         )
         .bind(input.code.as_str()?)
         .bind(input.name.as_str()?)
         .bind(input.allows_posting)
         .bind(input.is_active)
+        .bind(&input.fiche_28150_box)
         .bind(sub)
         .fetch_one(self)
         .await?)
@@ -175,13 +178,15 @@ impl AccountsRepository for PgPool {
             .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
         Ok(sqlx::query_as::<_, Account>(
             "UPDATE accounting_accounts
-             SET code = $1, name = $2, allows_posting = $3, is_active = $4
-             WHERE id = $5 RETURNING *",
+             SET code = $1, name = $2, allows_posting = $3, is_active = $4,
+                 fiche_28150_box = $5
+             WHERE id = $6 RETURNING *",
         )
         .bind(input.code.as_str()?)
         .bind(input.name.as_str()?)
         .bind(input.allows_posting)
         .bind(input.is_active)
+        .bind(&input.fiche_28150_box)
         .bind(id)
         .fetch_one(self)
         .await?)

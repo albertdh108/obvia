@@ -49,6 +49,7 @@ encoding_rs = "0.8.44"
 pretty_assertions = "1.4.1"
 mockall = "0.15.0"
 lopdf = "0.45.0"
+jsonschema = { version = "0.63.2", default-features = false }
 
 [package.metadata]
 clippy = { deny = ["unsafe_code"] }
