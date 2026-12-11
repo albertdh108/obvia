@@ -37,6 +37,15 @@ describe("parentPages", () => {
         ]);
     });
 
+    it("leads a contact made from the supplier list back to it", () => {
+        expect(
+            parentPages("/vevo/letrehozas", true, t, "?role=supplier"),
+        ).toEqual([
+            { label: "Vezérlőpult", to: "/vezerlopult" },
+            { label: "Beszállítók", to: "/beszallito/lista" },
+        ]);
+    });
+
     it("leads from an accounting record back to its list", () => {
         expect(parentPages("/konyveles/reszletek/1", true, t)).toEqual([
             { label: "Vezérlőpult", to: "/vezerlopult" },

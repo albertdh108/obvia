@@ -21,6 +21,7 @@ import { currentLocale } from "@/i18n";
 import { apiRequest, isApiErrorBody } from "@/lib/api/request";
 import type { ApiResult } from "@/lib/api/types";
 import {
+    isAnySuccessResponse,
     isBeneficiaryError,
     isBeneficiaryResponse,
     isJsonlError,
@@ -44,12 +45,15 @@ export interface BeneficiaryInput {
     profession: string;
 }
 
+/** `full`: with the whole national register number (edit form only). */
 export function getBeneficiary(
     customer_id: string,
+    full: boolean,
     token: string | null,
     signal?: AbortSignal,
 ) {
-    return apiRequest(`${BASE}/beneficiary?customer_id=${q(customer_id)}`, {
+    const query = `customer_id=${q(customer_id)}${full ? "&full=true" : ""}`;
+    return apiRequest(`${BASE}/beneficiary?${query}`, {
         method: "GET",
         token,
         signal,
@@ -67,6 +71,22 @@ export function saveBeneficiary(
         token,
         signal,
         guard: isBeneficiaryResponse,
+        formErrorGuard: isBeneficiaryError,
+        body: input,
+    });
+}
+
+/** Checks the 281.50 data before the contact is saved. */
+export function checkBeneficiary(
+    input: BeneficiaryInput,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE}/beneficiary/check`, {
+        method: "POST",
+        token,
+        signal,
+        guard: isAnySuccessResponse,
         formErrorGuard: isBeneficiaryError,
         body: input,
     });

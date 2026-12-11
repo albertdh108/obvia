@@ -151,7 +151,8 @@ export function Layout({ children }: { children: ReactNode }) {
         "/felhasznalo/beallitasok": "nav.settings",
         "/": "nav.home",
     } as const satisfies Record<string, ParseKeys>;
-    const { pathname } = useLocation();
+    const { pathname, search } = useLocation();
+    const supplierRole = new URLSearchParams(search).get("role") === "supplier";
     let currentTitle = "";
     const match = (
         Object.keys(breadcrumbMap) as (keyof typeof breadcrumbMap)[]
@@ -159,9 +160,12 @@ export function Layout({ children }: { children: ReactNode }) {
         return pathname.includes(key);
     });
     if (match.length > 0) {
-        currentTitle = t(breadcrumbMap[match[0]]);
+        currentTitle =
+            match[0] === "/vevo/letrehozas" && supplierRole
+                ? t("breadcrumb.supplier.create")
+                : t(breadcrumbMap[match[0]]);
     }
-    const trail = parentPages(pathname, isLoggedIn, t);
+    const trail = parentPages(pathname, isLoggedIn, t, search);
     return (
         <SidebarProvider>
             <AppSidebar />

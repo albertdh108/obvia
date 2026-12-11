@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => {
             update: action("service/update"),
             select_list: action("service/list"),
         },
+        owner: { get_full: action("owner/get_full") },
+        ownerCountry: "BE" as string | null,
         tasks: {
             create: action("task/create"),
             get: action("task/get"),
@@ -67,6 +69,10 @@ vi.mock("@/components/modules/tasks/lib/slice.ts", () => mocks.tasks);
 vi.mock("@/components/modules/worksheets/Edit.tsx", () => ({
     default: () => null,
 }));
+vi.mock(
+    "@/components/modules/settings/owner_profile/lib/slice.ts",
+    () => mocks.owner,
+);
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));
 
 const tax = {
@@ -114,6 +120,20 @@ beforeEach(() => {
                           due_date: null,
                       }
                     : [];
+        if (action.kind === "owner/get_full") {
+            return {
+                unwrap: async () => ({
+                    kind: "success",
+                    data: {
+                        data: {
+                            billing_address: mocks.ownerCountry
+                                ? { country_code: mocks.ownerCountry }
+                                : null,
+                        },
+                    },
+                }),
+            };
+        }
         if (
             action.kind.startsWith("task/") ||
             action.kind.startsWith("service/") ||
@@ -135,6 +155,29 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("tax editor mode", () => {
+    it("starts a new tax rate in the company's country", async () => {
+        localStorage.removeItem("obvia.country");
+        render(<TaxesEdit />);
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "owner/get_full" }),
+            ),
+        );
+        // Let the answer arrive, then save.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.click(screen.getByRole("button", { name: "Létrehozás" }));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    kind: "tax/create",
+                    payload: {
+                        input: expect.objectContaining({ country_code: "BE" }),
+                    },
+                }),
+            ),
+        );
+    });
+
     it("shows and clears backend field errors without navigating", async () => {
         const fields = {
             id: null,

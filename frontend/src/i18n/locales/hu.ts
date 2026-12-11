@@ -265,6 +265,7 @@ export const hu = {
             view: "Számla részletek",
         },
         supplier: {
+            create: "Beszállító létrehozása",
             list: "Beszállítók",
         },
         purchase_invoice: {
@@ -474,6 +475,7 @@ export const hu = {
     },
     customers: {
         title_create: "Vevő létrehozás",
+        title_create_supplier: "Beszállító létrehozás",
         title_edit: "Vevő módosítás",
         natural_person: "Természetes személy",
         legal_person: "Jogi személy",
@@ -1204,6 +1206,14 @@ export const hu = {
             "Belga adószámmal rendelkező vevők legalább 250 euró éves forgalommal.",
     },
     fiches_28150: {
+        error_profession_length: "A foglalkozás legfeljebb 100 karakter lehet",
+        error_birth_place_length:
+            "A születési hely legfeljebb 255 karakter lehet",
+        error_birth_date: "Hibás vagy jövőbeli születési dátum",
+        error_name_length: "A név legfeljebb 50 karakter lehet",
+        error_national_number: "Érvénytelen belga személyi azonosító szám",
+        excluded_status: "Áfás számlák (nincs fiche)",
+        beneficiary: "Kedvezményezett",
         title: "Fiche 281.50",
         is_beneficiary: "Fiche 281.50 (díjak, jutalékok)",
         beneficiary_hint:

@@ -79,7 +79,7 @@ export default function Report({ today = new Date() }: { today?: Date }) {
     const dispatch = useAppDispatch();
     const [year, setYear] = React.useState(String(today.getFullYear() - 1));
     const [shown, setShown] = React.useState(year);
-    const [data, setData] = React.useState<ReportData | null>(null);
+    const [loaded, setData] = React.useState<ReportData | null>(null);
     const [email, setEmail] = React.useState("");
     const [phone, setPhone] = React.useState("");
     const [errors, setErrors] = React.useState<JsonlErrors | null>(null);
@@ -117,6 +117,10 @@ export default function Report({ today = new Date() }: { today?: Date }) {
         });
     };
 
+    // Never show the figures of another year under the one asked for.
+    const data =
+        loaded !== null && String(loaded.year) === shown ? loaded : null;
+
     const contactName = [data?.contact.first_name, data?.contact.last_name]
         .filter(Boolean)
         .join(" ");
@@ -134,6 +138,7 @@ export default function Report({ today = new Date() }: { today?: Date }) {
                     className="flex flex-wrap items-end gap-3"
                     onSubmit={(e) => {
                         e.preventDefault();
+                        setErrors(null);
                         setShown(year.trim());
                     }}
                 >
@@ -188,7 +193,9 @@ export default function Report({ today = new Date() }: { today?: Date }) {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>{t("vat.name")}</TableHead>
+                                        <TableHead>
+                                            {t("fiches_28150.beneficiary")}
+                                        </TableHead>
                                         <TableHead>
                                             {t("fiches_28150.identification")}
                                         </TableHead>
@@ -265,9 +272,13 @@ export default function Report({ today = new Date() }: { today?: Date }) {
                                                                   "",
                                                           },
                                                       )
-                                                    : t(
-                                                          "fiches_28150.below_threshold",
-                                                      )}
+                                                    : row.status === "excluded"
+                                                      ? t(
+                                                            "fiches_28150.excluded_status",
+                                                        )
+                                                      : t(
+                                                            "fiches_28150.below_threshold",
+                                                        )}
                                             </TableCell>
                                         </TableRow>
                                     ))}

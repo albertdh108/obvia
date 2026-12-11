@@ -61,6 +61,7 @@ export function parentPages(
     pathname: string,
     isLoggedIn: boolean,
     t: TFunction,
+    search = "",
 ): ParentPage[] {
     const start: ParentPage = isLoggedIn
         ? { label: t("nav.dashboard"), to: "/vezerlopult" }
@@ -72,6 +73,16 @@ export function parentPages(
         /^\/([^/]+)\/(letrehozas|modositas|reszletek|zaras|nyitomerleg)(\/|$)/.exec(
             pathname,
         );
+    // A contact created from the supplier list belongs to that list.
+    if (
+        record?.[1] === "vevo" &&
+        new URLSearchParams(search).get("role") === "supplier"
+    ) {
+        return [
+            start,
+            { label: t("breadcrumb.supplier.list"), to: "/beszallito/lista" },
+        ];
+    }
     if (record && record[1] in LIST_TITLES) {
         const base = record[1] as keyof typeof LIST_TITLES;
         return [start, { label: t(LIST_TITLES[base]), to: `/${base}/lista` }];

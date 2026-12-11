@@ -265,6 +265,7 @@ export const nl: Translation = {
             view: "Factuur bekijken",
         },
         supplier: {
+            create: "Leverancier aanmaken",
             list: "Leveranciers",
         },
         purchase_invoice: {
@@ -471,6 +472,7 @@ export const nl: Translation = {
     },
     customers: {
         title_create: "Klant aanmaken",
+        title_create_supplier: "Leverancier aanmaken",
         title_edit: "Klant wijzigen",
         natural_person: "Particuliere klant",
         legal_person: "Zakelijke klant",
@@ -1204,6 +1206,15 @@ export const nl: Translation = {
             "Klanten met een Belgisch btw-nummer en minstens 250 euro omzet in het jaar.",
     },
     fiches_28150: {
+        error_profession_length:
+            "Het beroep mag hoogstens 100 tekens lang zijn",
+        error_birth_place_length:
+            "De geboorteplaats mag hoogstens 255 tekens lang zijn",
+        error_birth_date: "Ongeldige geboortedatum of een datum in de toekomst",
+        error_name_length: "De naam mag hoogstens 50 tekens lang zijn",
+        error_national_number: "Ongeldig rijksregisternummer",
+        excluded_status: "Facturen met btw (geen fiche)",
+        beneficiary: "Verkrijger",
         title: "Fiches 281.50",
         is_beneficiary: "Fiche 281.50 (erelonen, commissies)",
         beneficiary_hint:

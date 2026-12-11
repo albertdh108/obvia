@@ -264,6 +264,7 @@ export const en: Translation = {
             view: "Invoice details",
         },
         supplier: {
+            create: "Create supplier",
             list: "Suppliers",
         },
         purchase_invoice: {
@@ -471,6 +472,7 @@ export const en: Translation = {
     },
     customers: {
         title_create: "Create customer",
+        title_create_supplier: "Create supplier",
         title_edit: "Edit customer",
         natural_person: "Private customer",
         legal_person: "Business customer",
@@ -1200,6 +1202,14 @@ export const en: Translation = {
             "Customers with a Belgian VAT number and at least 250 euro turnover in the year.",
     },
     fiches_28150: {
+        error_profession_length: "The profession can be at most 100 characters",
+        error_birth_place_length:
+            "The place of birth can be at most 255 characters",
+        error_birth_date: "Invalid date of birth or a date in the future",
+        error_name_length: "The name can be at most 50 characters",
+        error_national_number: "Invalid Belgian national register number",
+        excluded_status: "Invoices with VAT (no form)",
+        beneficiary: "Beneficiary",
         title: "Forms 281.50",
         is_beneficiary: "Form 281.50 (fees, commissions)",
         beneficiary_hint:

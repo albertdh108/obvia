@@ -137,6 +137,9 @@ describe("fiches 281.50 page", () => {
         expect(rows[0]).toHaveTextContent("645,50");
         expect(rows[0]).toHaveTextContent("1. fiche");
         expect(rows[1]).toHaveTextContent("250 euró alatt");
+        expect(
+            screen.getByRole("columnheader", { name: "Kedvezményezett" }),
+        ).toBeInTheDocument();
         expect(screen.getByTestId("debtor")).toHaveTextContent("0123456749");
         expect(screen.getByLabelText("E-mail cím")).toHaveValue(
             "eva@example.com",
@@ -203,6 +206,30 @@ describe("fiches 281.50 page", () => {
         expect(mocks.saveBlob).not.toHaveBeenCalled();
     });
 
+    it("names rows with only invoices with VAT", async () => {
+        mocks.report = {
+            kind: "success",
+            status: 200,
+            data: {
+                data: data({
+                    rows: [
+                        row({
+                            box_2061: "0.00",
+                            box_2063: "0.00",
+                            total: "0.00",
+                            excluded: "1000.00",
+                            status: "excluded",
+                            sequence: null,
+                        }),
+                    ],
+                }),
+            },
+        };
+        render(<Report today={new Date(2027, 1, 1)} />);
+        const [only] = await screen.findAllByTestId("fiche-row");
+        expect(only).toHaveTextContent("Áfás számlák (nincs fiche)");
+    });
+
     it("loads another year", async () => {
         render(<Report today={new Date(2027, 1, 1)} />);
         await screen.findAllByTestId("fiche-row");
@@ -212,5 +239,7 @@ describe("fiches 281.50 page", () => {
         fireEvent.click(screen.getByRole("button", { name: "Mutat" }));
         await waitFor(() => expect(calls("report")).toHaveLength(2));
         expect(calls("report")[1].payload).toEqual({ year: "2027" });
+        // The rows of 2026 do not stay under 2027.
+        expect(screen.queryAllByTestId("fiche-row")).toHaveLength(0);
     });
 });

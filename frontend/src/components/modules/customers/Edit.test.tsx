@@ -31,6 +31,7 @@ vi.mock("@/components/modules/customers/lib/slice.ts", () => ({
 }));
 vi.mock("@/components/modules/fiches_28150/lib/slice", () => ({
     getBeneficiary: (payload: unknown) => ({ kind: "get_fiche", payload }),
+    checkBeneficiary: (payload: unknown) => ({ kind: "check_fiche", payload }),
     saveBeneficiary: (payload: unknown) => ({ kind: "save_fiche", payload }),
 }));
 vi.mock("@/components/modules/address/Address", () => ({
@@ -141,19 +142,18 @@ describe("customer editor mode", () => {
         });
     });
 
-    it("saves the 281.50 data of a supplier after the contact", async () => {
+    it("checks the 281.50 data before saving the contact", async () => {
         mocks.id = "customer-id";
         const supplier = { ...customer, is_supplier: true };
-        let saveFiche: unknown = {
+        const base = 850730033;
+        const valid = `${base}${String(97 - (base % 97)).padStart(2, "0")}`;
+        let check: unknown = {
             kind: "http_error",
             status: 422,
             body: {
                 error: {
                     message: "Kérjük ellenőrizze a hibás mezőket!",
-                    fields: {
-                        national_number:
-                            "Érvénytelen belga személyi azonosító szám",
-                    },
+                    fields: { birth_place: "Túl hosszú" },
                 },
             },
         };
@@ -174,49 +174,85 @@ describe("customer editor mode", () => {
                                 },
                             },
                         };
+                    case "check_fiche":
+                        return check;
                     case "save_fiche":
-                        return saveFiche;
+                        return {
+                            kind: "success",
+                            status: 200,
+                            data: {
+                                data: {
+                                    customer_id: "customer-id",
+                                    is_beneficiary: true,
+                                },
+                            },
+                        };
                     default:
                         return { kind: "success", data: { data: supplier } };
                 }
             },
         }));
+        const kinds = () =>
+            mocks.dispatch.mock.calls.map(([action]) => action.kind);
         render(<Edit />);
 
         const number = await screen.findByLabelText(
             "Belga személyi azonosító szám",
         );
+        expect(mocks.dispatch).toHaveBeenCalledWith({
+            kind: "get_fiche",
+            payload: { customer_id: "customer-id", full: true },
+        });
+        // A wrong check digit is refused here: nothing is saved.
         fireEvent.change(number, { target: { value: "12345678901" } });
         fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
-        // Refused: the form stays with the message.
         expect(
             await screen.findByText(
                 "Érvénytelen belga személyi azonosító szám",
             ),
         ).toBeInTheDocument();
-        expect(mocks.navigate).not.toHaveBeenCalled();
+        expect(kinds()).not.toContain("check_fiche");
+        expect(kinds()).not.toContain("update");
+
+        // The server refuses: still nothing saved.
+        fireEvent.change(number, { target: { value: valid } });
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        expect(await screen.findByText("Túl hosszú")).toBeInTheDocument();
+        expect(kinds()).not.toContain("update");
+        expect(kinds()).not.toContain("save_fiche");
+
+        // Accepted: the contact, then its 281.50 data.
+        check = { kind: "success", status: 200, data: { data: true } };
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() =>
+            expect(mocks.navigate).toHaveBeenCalledWith("/vevo/lista"),
+        );
+        const order = kinds();
+        expect(order.indexOf("update")).toBeLessThan(
+            order.indexOf("save_fiche"),
+        );
         expect(mocks.dispatch).toHaveBeenCalledWith({
             kind: "save_fiche",
             payload: {
                 input: expect.objectContaining({
                     customer_id: "customer-id",
                     is_beneficiary: true,
-                    national_number: "12345678901",
+                    national_number: valid,
                 }),
             },
         });
+    });
 
-        saveFiche = {
-            kind: "success",
-            status: 200,
-            data: {
-                data: { customer_id: "customer-id", is_beneficiary: true },
-            },
-        };
-        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+    it("calls success after an update in a dialog", async () => {
+        mocks.id = "customer-id";
+        const onSuccess = vi.fn();
+        render(<Edit onSuccess={onSuccess} />);
         await waitFor(() =>
-            expect(mocks.navigate).toHaveBeenCalledWith("/vevo/lista"),
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
         );
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(customer));
+        expect(mocks.navigate).not.toHaveBeenCalled();
     });
 
     it("hides the 281.50 data of a contact that is no supplier", async () => {

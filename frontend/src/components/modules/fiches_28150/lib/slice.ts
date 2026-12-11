@@ -22,8 +22,13 @@ import * as api from "./service";
 
 export const getBeneficiary = createApiThunk(
     "fiches_28150/get_beneficiary",
-    (args: { customer_id: string }, token, signal) =>
-        api.getBeneficiary(args.customer_id, token, signal),
+    (args: { customer_id: string; full?: boolean }, token, signal) =>
+        api.getBeneficiary(args.customer_id, args.full ?? false, token, signal),
+);
+export const checkBeneficiary = createApiThunk(
+    "fiches_28150/check_beneficiary",
+    (args: { input: api.BeneficiaryInput }, token, signal) =>
+        api.checkBeneficiary(args.input, token, signal),
 );
 export const saveBeneficiary = createApiThunk(
     "fiches_28150/save_beneficiary",

@@ -68,6 +68,7 @@ import { HUNGARY } from "@/components/modules/address/lib/utils";
 import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
 import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
 import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
+import { get_full as getOwnerProfile } from "@/components/modules/settings/owner_profile/lib/slice.ts";
 
 /** Option value for "use the VAT account from the invoicing settings". */
 const DEFAULT_OPTION = "default";
@@ -162,7 +163,11 @@ export default function Edit({
         });
     };
 
+    // Set once the user picks a country: the company's country then no
+    // longer replaces it.
+    const countryChosen = React.useRef(false);
     const changeCountry = (countryCode: string) => {
+        countryChosen.current = true;
         setForm((previous) => {
             const european = EUROPEAN_CATEGORIES.includes(
                 previous.tax_category,
@@ -286,6 +291,22 @@ export default function Edit({
             onSuccess: ({ data }) => setCountryList(data ?? []),
         });
     }, [dispatch]);
+
+    // A new tax rate starts in the company's own country.
+    useEffect(() => {
+        if (typeof id === "string") return;
+        dispatch(getOwnerProfile({ silent: true }))
+            .unwrap()
+            .then((result) => {
+                if (result.kind !== "success") return;
+                const country = result.data.data?.billing_address?.country_code;
+                if (country && !countryChosen.current) {
+                    changeCountry(country);
+                    countryChosen.current = false;
+                }
+            })
+            .catch(() => undefined);
+    }, [dispatch, id]);
 
     useEffect(() => {
         loadLists()

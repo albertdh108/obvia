@@ -265,6 +265,7 @@ export const fr: Translation = {
             view: "Détails de la facture",
         },
         supplier: {
+            create: "Créer un fournisseur",
             list: "Fournisseurs",
         },
         purchase_invoice: {
@@ -473,6 +474,7 @@ export const fr: Translation = {
     },
     customers: {
         title_create: "Créer un client",
+        title_create_supplier: "Créer un fournisseur",
         title_edit: "Modifier le client",
         natural_person: "Client particulier",
         legal_person: "Client professionnel",
@@ -1205,6 +1207,15 @@ export const fr: Translation = {
             "Clients avec un numéro de TVA belge et au moins 250 euros de chiffre d'affaires dans l'année.",
     },
     fiches_28150: {
+        error_profession_length:
+            "La profession peut compter au plus 100 caractères",
+        error_birth_place_length:
+            "Le lieu de naissance peut compter au plus 255 caractères",
+        error_birth_date: "Date de naissance invalide ou dans le futur",
+        error_name_length: "Le nom peut compter au plus 50 caractères",
+        error_national_number: "Numéro de registre national invalide",
+        excluded_status: "Factures avec TVA (pas de fiche)",
+        beneficiary: "Bénéficiaire",
         title: "Fiches 281.50",
         is_beneficiary: "Fiche 281.50 (honoraires, commissions)",
         beneficiary_hint:

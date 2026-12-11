@@ -86,11 +86,16 @@ describe("fiches 281.50 service", () => {
             }),
         );
         vi.stubGlobal("fetch", fetch);
-        expect(await getBeneficiary("c-1", "token")).toMatchObject({
+        expect(await getBeneficiary("c-1", false, "token")).toMatchObject({
             kind: "success",
         });
         expect(request(fetch)[0]).toBe(
             "/api/fiches_28150/beneficiary?customer_id=c-1",
+        );
+        fetch.mockClear();
+        await getBeneficiary("c-1", true, "token");
+        expect(request(fetch)[0]).toBe(
+            "/api/fiches_28150/beneficiary?customer_id=c-1&full=true",
         );
 
         fetch.mockClear();

@@ -68,10 +68,12 @@ import {
 import BeneficiaryFields from "@/components/modules/fiches_28150/BeneficiaryFields";
 import {
     beneficiaryFromApi,
+    checkBeneficiary,
     emptyBeneficiary,
     type BeneficiaryForm,
 } from "@/components/modules/fiches_28150/lib/beneficiary";
 import {
+    checkBeneficiary as checkFiche,
     getBeneficiary,
     saveBeneficiary,
 } from "@/components/modules/fiches_28150/lib/slice";
@@ -97,11 +99,7 @@ export default function Edit({
 }: EditProps) {
     const { t } = useTranslation();
     const params = useParams();
-    const routeId = createOnly ? null : (params["id"] ?? null);
-    // Set when the contact was created but its 281.50 data was refused:
-    // the next save updates it.
-    const [createdId, setCreatedId] = React.useState<string | null>(null);
-    const id = routeId ?? createdId;
+    const id = createOnly ? null : (params["id"] ?? null);
     const [searchParams] = useSearchParams();
     // A new contact made from the supplier list starts as a supplier.
     const newSupplier = searchParams.get("role") === "supplier";
@@ -136,30 +134,59 @@ export default function Edit({
     const [beneficiaryErrors, setBeneficiaryErrors] =
         React.useState<BeneficiaryErrors | null>(null);
 
-    /** Saves the 281.50 data after the contact; false when refused. */
-    const saveFiche = async (customerId: string): Promise<boolean> => {
-        const flagged = beneficiary.is_beneficiary && form.is_supplier === true;
-        if (!flagged && !wasBeneficiary) return true;
+    const ficheFlagged =
+        beneficiary.is_beneficiary && form.is_supplier === true;
+    const ficheInput = (customerId: string) => ({
+        ...beneficiary,
+        is_beneficiary: ficheFlagged,
+        customer_id: customerId,
+    });
+
+    /**
+     * Checks the 281.50 data before the contact is saved (here, then on the
+     * server), so the contact and its 281.50 data are saved all or nothing.
+     */
+    const ficheReady = async (): Promise<boolean> => {
+        if (!ficheFlagged) return true;
+        const local = checkBeneficiary(beneficiary);
+        if (local !== null) {
+            setBeneficiaryErrors(
+                Object.fromEntries(
+                    Object.entries(local).map(([field, key]) => [
+                        field,
+                        t(key),
+                    ]),
+                ),
+            );
+            return false;
+        }
         const result = await dispatch(
-            saveBeneficiary({
-                input: {
-                    ...beneficiary,
-                    is_beneficiary: flagged,
-                    customer_id: customerId,
-                },
-            }),
+            checkFiche({ input: ficheInput(id ?? "") }),
         ).unwrap();
-        let saved = false;
+        let ready = false;
         handleApiResult(result, {
-            onSuccess: ({ data }) => {
-                saved = true;
-                setWasBeneficiary(data.is_beneficiary);
-                setBeneficiaryErrors(null);
+            onSuccess: () => {
+                ready = true;
             },
             onFieldErrors: setBeneficiaryErrors,
             onError: (message) => toast.add({ type: "error", title: message }),
         });
-        return saved;
+        return ready;
+    };
+
+    /** Saves the 281.50 data once the contact is saved. */
+    const saveFiche = async (customerId: string) => {
+        if (!ficheFlagged && !wasBeneficiary) return;
+        const result = await dispatch(
+            saveBeneficiary({ input: ficheInput(customerId) }),
+        ).unwrap();
+        handleApiResult(result, {
+            onSuccess: ({ data }) => {
+                setWasBeneficiary(data.is_beneficiary);
+                setBeneficiaryErrors(null);
+            },
+            onError: (message) => toast.add({ type: "error", title: message }),
+        });
     };
 
     function setFormField<Key extends keyof CustomerFormState>(
@@ -181,6 +208,7 @@ export default function Edit({
     };
 
     const handleCreate = async () => {
+        if (!(await ficheReady())) return;
         const result = await dispatch(
             create({
                 input: {
@@ -194,11 +222,7 @@ export default function Edit({
             result.kind === "success" &&
             typeof result.data.data !== "undefined"
         ) {
-            const created = result.data.data.id;
-            if (!(await saveFiche(created))) {
-                setCreatedId(created);
-                return;
-            }
+            await saveFiche(result.data.data.id);
         }
         handleApiResult(result, {
             onSuccess: ({ data }) => {
@@ -235,6 +259,7 @@ export default function Edit({
     );
 
     const handleUpdate = async () => {
+        if (!(await ficheReady())) return;
         const result = await dispatch(
             update({
                 input: {
@@ -245,10 +270,10 @@ export default function Edit({
         ).unwrap();
 
         if (result.kind === "success" && id !== null) {
-            if (!(await saveFiche(id))) return;
+            await saveFiche(id);
         }
         handleApiResult(result, {
-            onSuccess: () => {
+            onSuccess: ({ data }) => {
                 toast.add({
                     type: "success",
                     title: t("common.saved"),
@@ -256,15 +281,22 @@ export default function Edit({
                 if (id !== null && canLookUp(form)) {
                     void lookUpQuietly(dispatch, id);
                 }
-                navigate(listPath);
+                if (
+                    typeof onSuccess === "function" &&
+                    typeof data !== "undefined"
+                ) {
+                    onSuccess(data);
+                } else {
+                    navigate(listPath);
+                }
             },
             onFieldErrors: setErrors,
         });
     };
 
     useEffect(() => {
-        if (typeof routeId !== "string") return;
-        dispatch(getBeneficiary({ customer_id: routeId }))
+        if (typeof id !== "string") return;
+        dispatch(getBeneficiary({ customer_id: id, full: true }))
             .unwrap()
             .then((result) =>
                 handleApiResult(result, {
@@ -275,11 +307,11 @@ export default function Edit({
                 }),
             )
             .catch(() => undefined);
-    }, [dispatch, routeId]);
+    }, [dispatch, id]);
 
     useEffect(() => {
-        if (typeof routeId === "string") {
-            dispatch(get_full({ uuid: routeId }))
+        if (typeof id === "string") {
+            dispatch(get_full({ uuid: id }))
                 .unwrap()
                 .then(async (result) => {
                     handleApiResult(result, {
@@ -331,7 +363,7 @@ export default function Edit({
                     });
                 });
         }
-    }, [dispatch, routeId, setErrors]);
+    }, [dispatch, id, setErrors]);
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
@@ -391,7 +423,9 @@ export default function Edit({
                         <FieldLegend>
                             {id
                                 ? t("customers.title_edit")
-                                : t("customers.title_create")}
+                                : newSupplier
+                                  ? t("customers.title_create_supplier")
+                                  : t("customers.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             <Field
