@@ -38,7 +38,7 @@
  },
  "tables": [
   {
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "id": "table1",
    "label": {},
    "open": false,
@@ -146,7 +146,7 @@
      "label": {
       "nl": "Leasing en soortgelijke rechten",
       "fr": "Location-financement et droits similaires",
-      "en": "Leasing and similar rights",
+      "en": "Leasing and other similar rights",
       "de": "Leasing und ähnliche Rechte"
      }
     },
@@ -170,7 +170,7 @@
      "label": {
       "nl": "Activa in aanbouw en vooruitbetalingen",
       "fr": "Immobilisations en cours et acomptes versés",
-      "en": "Tangible fixed assets under construction and advance payments",
+      "en": "Assets under construction and advance payments",
       "de": "Anlagen im Bau und geleistete Anzahlungen"
      }
     },
@@ -338,7 +338,7 @@
      "label": {
       "nl": "Overlopende rekeningen",
       "fr": "Comptes de régularisation",
-      "en": "Deferred charges and accrued income",
+      "en": "Accruals and deferred income",
       "de": "Rechnungsabgrenzungsposten"
      }
     },
@@ -413,6 +413,18 @@
      "id": "ruleNode_5",
      "depth": 2,
      "abstract": false,
+     "rub": "10/11",
+     "label": {
+      "nl": "Inbreng",
+      "fr": "Apport",
+      "en": "Contribution",
+      "de": "Einlage"
+     }
+    },
+    {
+     "id": "ruleNode_6",
+     "depth": 3,
+     "abstract": false,
      "rub": "10",
      "label": {
       "nl": "Kapitaal",
@@ -423,7 +435,7 @@
     },
     {
      "id": "ruleNode_7",
-     "depth": 3,
+     "depth": 4,
      "abstract": false,
      "rub": "100",
      "label": {
@@ -435,7 +447,7 @@
     },
     {
      "id": "ruleNode_8",
-     "depth": 3,
+     "depth": 4,
      "abstract": false,
      "rub": "101",
      "label": {
@@ -446,15 +458,39 @@
      }
     },
     {
-     "id": "ruleNode_6",
-     "depth": 2,
+     "id": "ruleNode_9",
+     "depth": 3,
      "abstract": false,
      "rub": "11",
+     "label": {
+      "nl": "Buiten kapitaal",
+      "fr": "En dehors du capital",
+      "en": "Outside the capital",
+      "de": "Sacheinlage"
+     }
+    },
+    {
+     "id": "ruleNode_10",
+     "depth": 4,
+     "abstract": false,
+     "rub": "1100/10",
      "label": {
       "nl": "Uitgiftepremies",
       "fr": "Primes d'émission",
       "en": "Share premium account",
       "de": "Agio"
+     }
+    },
+    {
+     "id": "ruleNode_11",
+     "depth": 4,
+     "abstract": false,
+     "rub": "1109/19",
+     "label": {
+      "nl": "Andere",
+      "fr": "Autres",
+      "en": "Others",
+      "de": "Sonstige"
      }
     },
     {
@@ -482,8 +518,20 @@
      }
     },
     {
-     "id": "ruleNode_9",
+     "id": "ruleNode_14",
      "depth": 3,
+     "abstract": false,
+     "rub": "130/1",
+     "label": {
+      "nl": "Onbeschikbare reserves",
+      "fr": "Réserves indisponibles",
+      "en": "Reserves not available",
+      "de": "Nicht verfügbare Rücklagen"
+     }
+    },
+    {
+     "id": "ruleNode_15",
+     "depth": 4,
      "abstract": false,
      "rub": "130",
      "label": {
@@ -494,34 +542,46 @@
      }
     },
     {
-     "id": "ruleNode_14",
-     "depth": 3,
-     "abstract": false,
-     "rub": "131",
-     "label": {
-      "nl": "Onbeschikbare reserves",
-      "fr": "Réserves indisponibles",
-      "en": "Reserves not available",
-      "de": "Nicht verfügbare Rücklagen"
-     }
-    },
-    {
-     "id": "ruleNode_11",
-     "depth": 4,
-     "abstract": false,
-     "rub": "1310",
-     "label": {
-      "nl": "Voor eigen aandelen",
-      "fr": "Pour actions propres",
-      "en": "In respect of own shares held",
-      "de": "Für eigene Aktien oder Anteile"
-     }
-    },
-    {
      "id": "ruleNode_16",
      "depth": 4,
      "abstract": false,
      "rub": "1311",
+     "label": {
+      "nl": "Statutair onbeschikbare reserves",
+      "fr": "Réserves statutairement indisponibles",
+      "en": "Reserves statutorily not available",
+      "de": "Satzungsmäßige nicht verfügbare Rücklagen"
+     }
+    },
+    {
+     "id": "ruleNode_17",
+     "depth": 4,
+     "abstract": false,
+     "rub": "1312",
+     "label": {
+      "nl": "Inkoop eigen aandelen",
+      "fr": "Acquisition d'actions propres",
+      "en": "Purchase of own shares",
+      "de": "Erwerb eigener Aktien"
+     }
+    },
+    {
+     "id": "ruleNode_18",
+     "depth": 4,
+     "abstract": false,
+     "rub": "1313",
+     "label": {
+      "nl": "Financiële steunverlening",
+      "fr": "Soutien financier",
+      "en": "Financial support",
+      "de": "Finanzielle Unterstützung"
+     }
+    },
+    {
+     "id": "ruleNode_19",
+     "depth": 4,
+     "abstract": false,
+     "rub": "1319",
      "label": {
       "nl": "Andere",
       "fr": "Autres",
@@ -530,7 +590,7 @@
      }
     },
     {
-     "id": "ruleNode_17",
+     "id": "ruleNode_20",
      "depth": 3,
      "abstract": false,
      "rub": "132",
@@ -542,7 +602,7 @@
      }
     },
     {
-     "id": "ruleNode_18",
+     "id": "ruleNode_21",
      "depth": 3,
      "abstract": false,
      "rub": "133",
@@ -562,7 +622,7 @@
       "nl": "Overgedragen winst (verlies)",
       "fr": "Bénéfice (Perte) reporté(e)",
       "en": "Accumulated profits (losses)",
-      "de": "Gewinnvortrag (Verlustvortrag) auf neue Rechnung"
+      "de": "Gewinnvortrag (Verlustvortrag)"
      }
     },
     {
@@ -631,10 +691,10 @@
      "abstract": false,
      "rub": "161",
      "label": {
-      "nl": "Fiscale lasten",
+      "nl": "Belastingen",
       "fr": "Charges fiscales",
       "en": "Taxes",
-      "de": "Steuerrückstellungen"
+      "de": "Steuern"
      }
     },
     {
@@ -694,7 +754,7 @@
      "label": {
       "nl": "Boekjaar",
       "fr": "Exercice",
-      "en": "Period",
+      "en": "Financial period",
       "de": "Geschäftsjahr"
      }
     },
@@ -705,7 +765,7 @@
      "label": {
       "nl": "Vorig boekjaar",
       "fr": "Exercice précédent",
-      "en": "Preceding period",
+      "en": "Financial previous period",
       "de": "Vorhergehendes Geschäftsjahr"
      }
     }
@@ -754,7 +814,7 @@
      }
     },
     {
-     "id": "ruleNode_41",
+     "id": "ruleNode_38",
      "depth": 3,
      "abstract": false,
      "rub": "172/3",
@@ -766,7 +826,7 @@
      }
     },
     {
-     "id": "ruleNode_42",
+     "id": "ruleNode_39",
      "depth": 3,
      "abstract": false,
      "rub": "174/0",
@@ -795,10 +855,10 @@
      "abstract": false,
      "rub": "176",
      "label": {
-      "nl": "Ontvangen vooruitbetalingen op bestellingen",
+      "nl": "Vooruitbetalingen op bestellingen",
       "fr": "Acomptes sur commandes",
       "en": "Advance payments on contracts in progress",
-      "de": "Erhaltene Anzahlungen auf Bestellungen"
+      "de": "Anzahlungen auf Bestellungen"
      }
     },
     {
@@ -915,10 +975,10 @@
      "abstract": false,
      "rub": "46",
      "label": {
-      "nl": "Ontvangen vooruitbetalingen op bestellingen",
+      "nl": "Vooruitbetalingen op bestellingen",
       "fr": "Acomptes sur commandes",
       "en": "Advance payments on contracts in progress",
-      "de": "Erhaltene Anzahlungen auf Bestellungen"
+      "de": "Anzahlungen auf Bestellungen"
      }
     },
     {
@@ -1002,7 +1062,7 @@
      "label": {
       "nl": "Boekjaar",
       "fr": "Exercice",
-      "en": "Period",
+      "en": "Financial period",
       "de": "Geschäftsjahr"
      }
     },
@@ -1013,14 +1073,14 @@
      "label": {
       "nl": "Vorig boekjaar",
       "fr": "Exercice précédent",
-      "en": "Preceding period",
+      "en": "Financial previous period",
       "de": "Vorhergehendes Geschäftsjahr"
      }
     }
    ]
   },
   {
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -1032,7 +1092,7 @@
      "label": {
       "nl": "Bedrijfsopbrengsten en bedrijfskosten",
       "fr": "Produits et charges d'exploitation",
-      "en": "Operating income and charges",
+      "en": "Operating income and operating charges",
       "de": "Betriebliche Erträge und Aufwendungen"
      }
     },
@@ -1043,8 +1103,8 @@
      "rub": "9900",
      "label": {
       "nl": "Brutomarge",
-      "fr": "Marge brute d'exploitation",
-      "en": "Gross operating margin",
+      "fr": "Marge brute",
+      "en": "Gross margin",
       "de": "Brutto-Betriebsmarge"
      }
     },
@@ -1056,7 +1116,7 @@
      "label": {
       "nl": "Waarvan: niet-recurrente bedrijfsopbrengsten",
       "fr": "Dont: produits d'exploitation non récurrents",
-      "en": "Of which non-recurring operating income",
+      "en": "Of which: non-recurring operating income",
       "de": "Wovon: nicht wiederkehrende betriebliche Erträge"
      }
     },
@@ -1080,7 +1140,7 @@
      "label": {
       "nl": "Handelsgoederen, grond- en hulpstoffen, diensten en diverse goederen",
       "fr": "Approvisionnements, marchandises, services et biens divers",
-      "en": "Raw materials, consumables, services and other goods",
+      "en": "Goods for resale, raw materials, consumables, services and other goods",
       "de": "Waren, Roh-, Hilfs- und Betriebsstoffe, übrige Lieferungen und Leistungen"
      }
     },
@@ -1104,7 +1164,7 @@
      "label": {
       "nl": "Afschrijvingen en waardeverminderingen op oprichtingskosten, op immateriële en materiële vaste activa",
       "fr": "Amortissements et réductions de valeur sur frais d'établissement, sur immobilisations incorporelles et corporelles",
-      "en": "Depreciation of and other amounts written off formation expenses, intangible and tangible fixed assets",
+      "en": "Amortisations of and other amounts written down on formation expenses, intangible and tangible fixed assets",
       "de": "Abschreibungen und Wertminderungen auf Errichtungs- und Erweiterungsaufwendungen, auf immaterielle Anlagewerte und Sachanlagen"
      }
     },
@@ -1116,7 +1176,7 @@
      "label": {
       "nl": "Waardeverminderingen op voorraden, op bestellingen in uitvoering en op handelsvorderingen: toevoegingen (terugnemingen)",
       "fr": "Réductions de valeur sur stocks, sur commandes en cours d'exécution et sur créances commerciales: dotations (reprises)",
-      "en": "Amounts written off stocks, contracts in progress and trade debtors: Appropriations (write-backs)",
+      "en": "Amounts written down on stocks, contracts in progress and trade debtors: additions (write-backs)",
       "de": "Wertminderungen von Vorräten, in Ausführung befindlichen Bestellungen und Forderungen aus Lieferungen und Leistungen: Zuführungen (Rücknahmen)"
      }
     },
@@ -1152,7 +1212,7 @@
      "label": {
       "nl": "Als herstructureringskosten geactiveerde bedrijfskosten",
       "fr": "Charges d'exploitation portées à l'actif au titre de frais de restructuration",
-      "en": "Operating charges carried to assets as restructuring costs",
+      "en": "Operating charges reported as assets under restructuring costs",
       "de": "Auf der Aktivseite als Restrukturierungskosten ausgewiesene betriebliche Aufwendungen"
      }
     },
@@ -1188,7 +1248,7 @@
      "label": {
       "nl": "Financiële opbrengsten",
       "fr": "Produits financiers",
-      "en": "Financial income Financial income",
+      "en": "Financial income",
       "de": "Finanzerträge"
      }
     },
@@ -1212,7 +1272,7 @@
      "label": {
       "nl": "Waarvan: kapitaal- en interestsubsidies",
       "fr": "Dont: subsides en capital et en intérêts",
-      "en": "Of which: investment grants and interest subsidies",
+      "en": "Of which: capital and interest subsidies",
       "de": "Wovon: Kapital- und Zinssubventionen"
      }
     },
@@ -1272,7 +1332,7 @@
      "label": {
       "nl": "Winst (Verlies) van het boekjaar vóór belasting",
       "fr": "Bénéfice (Perte) de l'exercice avant impôts",
-      "en": "Gain (loss) for the period before taxes",
+      "en": "Profit (loss) for the period before taxes",
       "de": "Gewinn (Verlust) des Geschäftsjahres vor Steuern"
      }
     },
@@ -1308,7 +1368,7 @@
      "label": {
       "nl": "Belastingen op het resultaat",
       "fr": "Impôts sur le résultat",
-      "en": "Income taxes",
+      "en": "Income taxes on the result",
       "de": "Steuern auf das Ergebnis"
      }
     },
@@ -1320,7 +1380,7 @@
      "label": {
       "nl": "Winst (Verlies) van het boekjaar",
       "fr": "Bénéfice (Perte) de l'exercice",
-      "en": "Gain (loss) of the period",
+      "en": "Profit (loss) of the period",
       "de": "Gewinn (Verlust) des Geschäftsjahres"
      }
     },
@@ -1356,7 +1416,7 @@
      "label": {
       "nl": "Te bestemmen winst (verlies) van het boekjaar",
       "fr": "Bénéfice (Perte) de l'exercice à affecter",
-      "en": "Gain (loss) of the period available for appropriation",
+      "en": "Profit (loss) of the period available for appropriation",
       "de": "Zu verwendender Gewinn (anzurechnender Verlust) des Geschäftsjahres"
      }
     }
@@ -1387,7 +1447,7 @@
    ]
   },
   {
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -1412,7 +1472,7 @@
      "label": {
       "nl": "Te bestemmen winst (verlies) van het boekjaar",
       "fr": "Bénéfice (Perte) de l'exercice à affecter",
-      "en": "Gain (loss) of the period available for appropriation",
+      "en": "Profit (Loss) of the period available for appropriation",
       "de": "Zu verwendender Gewinn (anzurechnender Verlust) des Geschäftsjahres"
      }
     },
@@ -1424,7 +1484,7 @@
      "label": {
       "nl": "Overgedragen winst (verlies) van het vorige boekjaar",
       "fr": "Bénéfice (Perte) reporté(e) de l'exercice précédent",
-      "en": "Profit (loss) brought forward",
+      "en": "Profit (Loss) of the preceding period brought forward",
       "de": "Gewinnvortrag (Verlustvortrag) aus dem Vorjahr"
      }
     },
@@ -1436,7 +1496,7 @@
      "label": {
       "nl": "Onttrekking aan het eigen vermogen",
       "fr": "Prélèvement sur les capitaux propres",
-      "en": "Withdrawals from capital and reserves",
+      "en": "Transfers from equity",
       "de": "Entnahmen aus dem Eigenkapital"
      }
     },
@@ -1448,7 +1508,7 @@
      "label": {
       "nl": "Toevoeging aan het eigen vermogen",
       "fr": "Affectation aux capitaux propres",
-      "en": "Transfer to capital and reserves",
+      "en": "Appropriations to equity",
       "de": "Zuweisungen an das Eigenkapital"
      }
     },
@@ -1458,10 +1518,10 @@
      "abstract": false,
      "rub": "691",
      "label": {
-      "nl": "aan het kapitaal en aan de uitgiftepremies",
-      "fr": "au capital et aux primes d'émission",
-      "en": "to capital and share premium account",
-      "de": "an das Kapital und das Agio"
+      "nl": "aan de inbreng",
+      "fr": "à l'apport",
+      "en": "to contributions",
+      "de": "an der Einlage"
      }
     },
     {
@@ -1508,7 +1568,7 @@
      "label": {
       "nl": "Tussenkomst van de vennoten in het verlies",
       "fr": "Intervention des associés dans la perte",
-      "en": "Owners' contribution in respect of losses",
+      "en": "Shareholders' contribution in respect of losses",
       "de": "Teilnahme der Gesellschafter am Verlust"
      }
     },
@@ -1530,10 +1590,10 @@
      "abstract": false,
      "rub": "694",
      "label": {
-      "nl": "Vergoeding van het kapitaal",
-      "fr": "Rémunération du capital",
-      "en": "Dividends",
-      "de": "Vergütung des Kapitals"
+      "nl": "Vergoeding van de inbreng",
+      "fr": "Rémunération de l'apport",
+      "en": "Compensation for contributions",
+      "de": "Vergütung der Einlage"
      }
     },
     {
@@ -1544,7 +1604,7 @@
      "label": {
       "nl": "Bestuurders of zaakvoerders",
       "fr": "Administrateurs ou gérants",
-      "en": "Directors' or managers' entitlements",
+      "en": "Directors or managers",
       "de": "Verwalter oder Geschäftsführer"
      }
     },
@@ -1555,7 +1615,7 @@
      "rub": "696",
      "label": {
       "nl": "Werknemers",
-      "fr": "Employés",
+      "fr": "Travailleurs",
       "en": "Employees",
       "de": "Arbeitnehmer"
      }
@@ -1599,7 +1659,7 @@
    ]
   },
   {
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "id": "table1",
    "label": {},
    "open": false,
@@ -1612,7 +1672,7 @@
       "nl": "IMMATERIËLE VASTE ACTIVA",
       "fr": "IMMOBILISATIONS INCORPORELLES",
       "en": "INTANGIBLE FIXED ASSETS",
-      "de": "IMMATERIELLEN ANLAGEWERTE"
+      "de": "IMMATERIELLE ANLAGEWERTE"
      }
     },
     {
@@ -1694,7 +1754,7 @@
      "label": {
       "nl": "Afschrijvingen en waardeverminderingen per einde van het boekjaar",
       "fr": "Amortissements et réductions de valeur au terme de l'exercice",
-      "en": "Depreciations and amounts written down at the end of the period",
+      "en": "Amortisations and amounts written down at the end of the period",
       "de": "Abschreibungen und Wertminderungen am Ende des Geschäftsjahres"
      }
     },
@@ -1777,7 +1837,7 @@
      "label": {
       "nl": "Afschrijvingen en waardeverminderingen per einde van het boekjaar",
       "fr": "Amortissements et réductions de valeur au terme de l'exercice",
-      "en": "Depreciations and amounts written down at the end of the period",
+      "en": "Amortisations and amounts written down at the end of the period",
       "de": "Abschreibungen und Wertminderungen am Ende des Geschäftsjahres"
      }
     },
@@ -1820,7 +1880,7 @@
    ]
   },
   {
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -1998,7 +2058,7 @@
      "label": {
       "nl": "Afschrijvingen en waardeverminderingen per einde van het boekjaar",
       "fr": "Amortissements et réductions de valeur au terme de l'exercice",
-      "en": "Depreciations and amounts written down at the end of the period",
+      "en": "Amortisations and amounts written down at the end of the period",
       "de": "Abschreibungen und Wertminderungen am Ende des Geschäftsjahres"
      }
     },
@@ -2081,7 +2141,7 @@
      "label": {
       "nl": "Afschrijvingen en waardeverminderingen per einde van het boekjaar",
       "fr": "Amortissements et réductions de valeur au terme de l'exercice",
-      "en": "Depreciations and amounts written down at the end of the period",
+      "en": "Amortisations and amounts written down at the end of the period",
       "de": "Abschreibungen und Wertminderungen am Ende des Geschäftsjahres"
      }
     },
@@ -2124,7 +2184,7 @@
    ]
   },
   {
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "id": "table1",
    "label": {},
    "open": false,
@@ -2372,7 +2432,7 @@
      "rub": "8505",
      "label": {
       "nl": "Afgeboekt na overdrachten en buitengebruikstellingen",
-      "fr": "Annulées à la suite de cessions et désaffectations",
+      "fr": "Annulées à la suite de cessions et retraits",
       "en": "Cancelled owing to sales and disposals",
       "de": "Aufgrund von Veräußerungen und Außerdienststellungen gelöscht"
      }
@@ -2500,7 +2560,7 @@
       "nl": "Gehouden door de vennootschap zelf",
       "fr": "Détenues par la société elle-même",
       "en": "Held by the company itself",
-      "de": "Durch das Unternehmen selbst gehalten"
+      "de": "Durch die Gesellschaft selbst gehalten"
      }
     },
     {
@@ -2523,7 +2583,7 @@
      "label": {
       "nl": "Aantal aandelen",
       "fr": "Nombre d'actions correspondantes",
-      "en": "Corresponding number of shares",
+      "en": "Number of shares",
       "de": "Entsprechende Anzahl der Anteile"
      }
     }
@@ -2543,7 +2603,7 @@
    ]
   },
   {
-   "section": "s.06.03.0.e",
+   "section": "s.06.03.0.ef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -2554,10 +2614,10 @@
      "abstract": false,
      "rub": "9149",
      "label": {
-      "nl": "DOOR DE ONDERNEMING GESTELDE OF ONHERROEPELIJK BELOOFDE PERSOONLIJKE ZEKERHEDEN ALS WAARBORG VOOR SCHULDEN OF VERPLICHTINGEN VAN DERDEN",
-      "fr": "GARANTIES PERSONNELLES CONSTITUÉES OU IRRÉVOCABLEMENT PROMISES PAR L'ENTREPRISE POUR SÛRETÉ DE DETTES OU D'ENGAGEMENTS DE TIERS",
-      "en": "PERSONAL GUARANTEES PROVIDED OR IRREVOCABLY PROMISED BY THE ENTERPRISE AS SECURITY FOR DEBTS AND COMMITMENTS OF THIRD PARTIES",
-      "de": "PERSÖNLICHE SICHERHEITEN, DIE VOM UNTERNEHMEN ZUR BESICHERUNG VON VERBINDLICHKEITEN ODER VERPFLICHTUNGEN DRITTER GESTELLT ODER UNWIDERRUFLICH ZUGESAGT WURDEN"
+      "nl": "DOOR DE VENNOOTSCHAP GESTELDE OF ONHERROEPELIJK BELOOFDE PERSOONLIJKE ZEKERHEDEN ALS WAARBORG VOOR SCHULDEN OF VERPLICHTINGEN VAN DERDEN",
+      "fr": "GARANTIES PERSONNELLES CONSTITUÉES OU IRRÉVOCABLEMENT PROMISES PAR LA SOCIÉTÉ POUR SÛRETÉ DE DETTES OU D'ENGAGEMENTS DE TIERS",
+      "en": "PERSONAL GUARANTEES PROVIDED OR IRREVOCABLY PROMISED BY THE COMPANY AS SECURITY FOR DEBTS AND COMMITMENTS OF THIRD PARTIES",
+      "de": "PERSÖNLICHE SICHERHEITEN, DIE DURCH DIE GESELLSCHAFT ZUR BESICHERUNG VON VERBINDLICHKEITEN ODER VERPFLICHTUNGEN DRITTER GESTELLT ODER UNWIDERRUFLICH ZUGESAGT WURDEN"
      }
     },
     {
@@ -2577,10 +2637,10 @@
      "abstract": false,
      "rub": "9150",
      "label": {
-      "nl": "Door de onderneming geëndosseerde handelseffecten in omloop",
-      "fr": "Effets de commerce en circulation endossés par l'entreprise",
-      "en": "Bills of exchange in circulation endorsed by the enterprise",
-      "de": "Durch das Unternehmen indossierte, in Umlauf befindliche Handelswechsel"
+      "nl": "Door de vennootschap geëndosseerde handelseffecten in omloop",
+      "fr": "Effets de commerce en circulation endossés par la société",
+      "en": "Bills of exchange in circulation endorsed by the company",
+      "de": "Durch die Gesellschaft indossierte, in Umlauf befindliche Handelswechsel"
      }
     },
     {
@@ -2599,10 +2659,10 @@
      "depth": 1,
      "abstract": true,
      "label": {
-      "nl": "Zakelijke zekerheden die door de onderneming op haar eigen activa werden gesteld of onherroepelijk beloofd als waarborg voor schulden en verplichtingen van de onderneming",
-      "fr": "Garanties réelles constituées ou irrévocablement promises par l'entreprise sur ses actifs propres pour sûreté de dettes et engagements de l'entreprise",
-      "en": "Real guarantees provided or irrevocably promised by the enterprise on its own assets as security of debts and commitments of the enterprise",
-      "de": "Dingliche Sicherheiten, die durch das Unternehmen an eigenen Aktiva zur Besicherung von Verbindlichkeiten und Verpflichtungen des Unternehmens gestellt oder unwiderruflich zugesagt wurden"
+      "nl": "Zakelijke zekerheden die door de vennootschap op haar eigen activa werden gesteld of onherroepelijk beloofd als waarborg voor schulden en verplichtingen van de vennootschap",
+      "fr": "Garanties réelles constituées ou irrévocablement promises par la société sur ses actifs propres pour sûreté de dettes et engagements de la société",
+      "en": "Real guarantees provided or irrevocably promised by the company on its own assets as security of debts and commitments of the company",
+      "de": "Dingliche Sicherheiten, die durch die Gesellschaft an eigenen Aktiva zur Besicherung von Verbindlichkeiten und Verpflichtungen der Gesellschaft gestellt oder unwiderruflich zugesagt wurden"
      }
     },
     {
@@ -2620,7 +2680,7 @@
      "id": "ruleNode_14",
      "depth": 3,
      "abstract": false,
-     "rub": "9161",
+     "rub": "91611",
      "label": {
       "nl": "Boekwaarde van de bezwaarde activa",
       "fr": "Valeur comptable des immeubles grevés",
@@ -2632,130 +2692,164 @@
      "id": "ruleNode_15",
      "depth": 3,
      "abstract": false,
-     "rub": "9171",
+     "rub": "91621",
      "label": {
       "nl": "Bedrag van de inschrijving",
       "fr": "Montant de l'inscription",
       "en": "Amount of registration",
       "de": "Betrag der Eintragung"
-     }
-    },
-    {
-     "id": "ruleNode_10",
-     "depth": 2,
-     "abstract": false,
-     "rub": "9181",
-     "label": {
-      "nl": "Pand op het handelsfonds - Bedrag van de inschrijving",
-      "fr": "Gages sur fonds de commerce - Montant de l'inscription",
-      "en": "Pledging of goodwill - Amount of the registration",
-      "de": "Verpfändung des Firmenwertes - Betrag der Eintragung"
-     }
-    },
-    {
-     "id": "ruleNode_11",
-     "depth": 2,
-     "abstract": false,
-     "rub": "9191",
-     "label": {
-      "nl": "Pand op andere activa - Boekwaarde van de in pand gegeven activa",
-      "fr": "Gages sur d'autres actifs - Valeur comptable des actifs gagés",
-      "en": "Pledging of other assets - Book value of other assets pledged",
-      "de": "Verpfändung anderer Aktiva - Buchwert der verpfändeten Aktiva"
-     }
-    },
-    {
-     "id": "ruleNode_12",
-     "depth": 2,
-     "abstract": false,
-     "rub": "9201",
-     "label": {
-      "nl": "Zekerheden op de nog door de onderneming te verwerven activa - Bedrag van de betrokken activa",
-      "fr": "Sûretés constituées sur actifs futurs - Montant des actifs en cause",
-      "en": "Guarantees provided on future assets - Amount of assets involved",
-      "de": "Sicherheiten, die an zukünftige Aktiva gestellt wurden - Betrag der betreffenden Aktiva"
-     }
-    },
-    {
-     "id": "ruleNode_6",
-     "depth": 1,
-     "abstract": true,
-     "label": {
-      "nl": "Zakelijke zekerheden die door de onderneming op haar eigen activa werden gesteld of onherroepelijk beloofd als waarborg voor schulden en verplichtingen van derden",
-      "fr": "Garanties réelles constituées ou irrévocablement promises par l'entreprise sur ses actifs propres pour sûreté de dettes et engagements de tiers",
-      "en": "Real guarantees provided or irrevocably promised by the enterprise on its own assets as security of debts and commitments of third parties",
-      "de": "Dingliche Sicherheiten, die durch das Unternehmen an eigenen Aktiva zur Besicherung von Verbindlichkeiten und Verpflichtungen Dritter gestellt oder unwiderruflich zugesagt wurden"
-     }
-    },
-    {
-     "id": "ruleNode_7",
-     "depth": 2,
-     "abstract": true,
-     "label": {
-      "nl": "Hypotheken",
-      "fr": "Hypothèques",
-      "en": "Mortgages",
-      "de": "Hypotheken"
-     }
-    },
-    {
-     "id": "ruleNode_13",
-     "depth": 3,
-     "abstract": false,
-     "rub": "9162",
-     "label": {
-      "nl": "Boekwaarde van de bezwaarde activa",
-      "fr": "Valeur comptable des immeubles grevés",
-      "en": "Book value of the immovable properties mortgaged",
-      "de": "Buchwert der belasteten Aktiva"
      }
     },
     {
      "id": "ruleNode_16",
      "depth": 3,
      "abstract": false,
-     "rub": "9172",
+     "rub": "91631",
      "label": {
-      "nl": "Bedrag van de inschrijving",
-      "fr": "Montant de l'inscription",
-      "en": "Amount of registration",
-      "de": "Betrag der Eintragung"
+      "nl": "Voor de onherroepelijke mandaten tot hypothekeren, het bedrag waarvoor de volmachthebber krachtens het mandaat inschrijving mag nemen",
+      "fr": "Pour les mandats irrévocables d'hypothéquer, le montant pour lequel le mandataire est autorisé à prendre inscription en vertu du mandat",
+      "en": "For irrevocable mortgage mandates, the amount for which the agent can take registration",
+      "de": "Im Falle von unwiderruflichen Hypothekarmandaten: der Betrag, den der Bevollmächtigte aufgrund des Mandats eintragen kann"
+     }
+    },
+    {
+     "id": "ruleNode_10",
+     "depth": 2,
+     "abstract": true,
+     "label": {
+      "nl": "Pand op het handelsfonds",
+      "fr": "Gages sur fonds de commerce",
+      "en": "Pledging of goodwill",
+      "de": "Verpfändung des Firmenwertes"
      }
     },
     {
      "id": "ruleNode_17",
-     "depth": 2,
+     "depth": 3,
      "abstract": false,
-     "rub": "9182",
+     "rub": "91711",
      "label": {
-      "nl": "Pand op het handelsfonds - Bedrag van de inschrijving",
-      "fr": "Gages sur fonds de commerce - Montant de l'inscription",
-      "en": "Pledging of goodwill - Amount of the registration",
-      "de": "Verpfändung des Firmenwertes - Betrag der Eintragung"
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd en waarvoor registratie plaatsvindt",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie et qui fait l'objet de l'enregistrement",
+      "en": "Maximum amount up to which the debt is secured and which is the subject of registration",
+      "de": "Höchstbetrag der Schuldbesicherung und der Eintragung"
      }
     },
     {
      "id": "ruleNode_18",
-     "depth": 2,
+     "depth": 3,
      "abstract": false,
-     "rub": "9192",
+     "rub": "91721",
      "label": {
-      "nl": "Pand op andere activa - Boekwaarde van de in pand gegeven activa",
-      "fr": "Gages sur d'autres actifs - Valeur comptable des actifs gagés",
-      "en": "Pledging of other assets - Book value of other assets pledged",
-      "de": "Verpfändung anderer Aktiva - Buchwert der verpfändeten Aktiva"
+      "nl": "Voor de onherroepelijke mandaten tot verpanding van het handelsfonds, het bedrag waarvoor de volmachthebber krachtens het mandaat tot registratie mag overgaan",
+      "fr": "Pour les mandats irrévocables de mise en gage du fonds de commerce, le montant pour lequel le mandataire est autorisé à procéder à l'enregistrement en vertu du mandat",
+      "en": "For irrevocable mandates to pledge goodwill, the amount for which the agent can take the inscription",
+      "de": "Im Falle von unwiderruflichen Mandaten zur Verpfändung des Firmenwertes: der Betrag, den der Bevollmächtigte aufgrund des Mandats eintragen kann"
+     }
+    },
+    {
+     "id": "ruleNode_11",
+     "depth": 2,
+     "abstract": true,
+     "label": {
+      "nl": "Pand op andere activa of onherroepelijke mandaten tot verpanding van andere activa",
+      "fr": "Gages sur d'autres actifs ou mandats irrévocables de mise en gage d'autres actifs",
+      "en": "Pledging of other assets or irrevocable mandates to pledge other assets",
+      "de": "Verpfändung anderer Aktiva oder unwiderrufliche Mandate zur Verpfändung anderer Aktiva"
      }
     },
     {
      "id": "ruleNode_19",
-     "depth": 2,
+     "depth": 3,
      "abstract": false,
-     "rub": "9202",
+     "rub": "91811",
      "label": {
-      "nl": "Zekerheden op de nog door de onderneming te verwerven activa - Bedrag van de betrokken activa",
-      "fr": "Sûretés constituées sur actifs futurs - Montant des actifs en cause",
-      "en": "Guarantees provided on future assets - Amount of assets involved",
-      "de": "Sicherheiten, die an zukünftige Aktiva gestellt wurden - Betrag der betreffenden Aktiva"
+      "nl": "Boekwaarde van de bezwaarde activa",
+      "fr": "La valeur comptable des actifs grevés",
+      "en": "Book value of the immovable properties mortgaged",
+      "de": "Buchwert der belasteten Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_20",
+     "depth": 3,
+     "abstract": false,
+     "rub": "91821",
+     "label": {
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie",
+      "en": "Maximum amount up to which the debt is secured",
+      "de": "Höchstbetrag der Schuldbesicherung"
+     }
+    },
+    {
+     "id": "ruleNode_12",
+     "depth": 2,
+     "abstract": true,
+     "label": {
+      "nl": "Gestelde of onherroepelijk belGestelde of onherroepelijk beloofde zekerheden op nog te verwerven activa",
+      "fr": "Sûretés constituées ou irrévocablement promises sur actifs futurs",
+      "en": "Guarantees provided or irrevocably promised on future assets",
+      "de": "Sicherheiten, die in Form von noch nicht erworbenen Aktiva gestellt oder unwiderruflich zugesagt wurden"
+     }
+    },
+    {
+     "id": "ruleNode_21",
+     "depth": 3,
+     "abstract": false,
+     "rub": "91911",
+     "label": {
+      "nl": "Bedrag van de betrokken activa",
+      "fr": "Le montant des actifs en cause",
+      "en": "Amount of assets in question",
+      "de": "Betrag der betreffenden Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_22",
+     "depth": 3,
+     "abstract": false,
+     "rub": "91921",
+     "label": {
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie",
+      "en": "Maximum amount up to which the debt is secured",
+      "de": "Höchstbetrag der Schuldbesicherung"
+     }
+    },
+    {
+     "id": "ruleNode_13",
+     "depth": 2,
+     "abstract": true,
+     "label": {
+      "nl": "Voorrecht van de verkoper",
+      "fr": "Privilège du vendeur",
+      "en": "Vendor’s privilege",
+      "de": "Verkäuferprivileg"
+     }
+    },
+    {
+     "id": "ruleNode_23",
+     "depth": 3,
+     "abstract": false,
+     "rub": "92011",
+     "label": {
+      "nl": "Boekwaarde van het verkochte goed",
+      "fr": "La valeur comptable du bien vendu",
+      "en": "Book value of sold goods",
+      "de": "Buchwert des verkauften Guts"
+     }
+    },
+    {
+     "id": "ruleNode_24",
+     "depth": 3,
+     "abstract": false,
+     "rub": "92021",
+     "label": {
+      "nl": "Bedrag van de niet-betaalde prijs",
+      "fr": "Le montant du prix non payé",
+      "en": "Amount of the unpaid price",
+      "de": "Betrag des unbezahlten Preises"
      }
     }
    ],
@@ -2774,8 +2868,227 @@
    ]
   },
   {
-   "section": "s.06.03.0.e",
-   "id": "table5",
+   "section": "s.06.03.0.ef",
+   "id": "table2",
+   "label": {},
+   "open": false,
+   "rows": [
+    {
+     "id": "ruleNode_26",
+     "depth": 0,
+     "abstract": true,
+     "label": {
+      "nl": "Zakelijke zekerheden die door de venootschap op haar eigen activa werden gesteld of onherroepelijk beloofd als waarborg voor schulden en verplichtingen van derden",
+      "fr": "Garanties réelles constituées ou irrévocablement promises par la société sur ses actifs propres pour sûreté de dettes et engagements de tiers",
+      "en": "Real guarantees provided or irrevocably promised by the company on its own assets as security of debts and commitments of third parties",
+      "de": "Dingliche Sicherheiten, die durch die Gesellschaft an eigenen Aktiva zur Besicherung von Verbindlichkeiten und Verpflichtungen Dritter gestellt oder unwiderruflich zugesagt wurden"
+     }
+    },
+    {
+     "id": "ruleNode_27",
+     "depth": 1,
+     "abstract": true,
+     "label": {
+      "nl": "Hypotheken",
+      "fr": "Hypothèques",
+      "en": "Mortgages",
+      "de": "Hypotheken"
+     }
+    },
+    {
+     "id": "ruleNode_32",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91612",
+     "label": {
+      "nl": "Boekwaarde van de bezwaarde activa",
+      "fr": "Valeur comptable des immeubles grevés",
+      "en": "Book value of the immovable properties mortgaged",
+      "de": "Buchwert der belasteten Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_33",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91622",
+     "label": {
+      "nl": "Bedrag van de inschrijving",
+      "fr": "Montant de l'inscription",
+      "en": "Amount of registration",
+      "de": "Betrag der Eintragung"
+     }
+    },
+    {
+     "id": "ruleNode_34",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91632",
+     "label": {
+      "nl": "Voor de onherroepelijke mandaten tot hypothekeren, het bedrag waarvoor de volmachthebber krachtens het mandaat inschrijving mag nemen",
+      "fr": "Pour les mandats irrévocables d'hypothéquer, le montant pour lequel le mandataire est autorisé à prendre inscription en vertu du mandat",
+      "en": "For irrevocable mortgage mandates, the amount for which the agent can take registration",
+      "de": "Im Falle von unwiderruflichen Hypothekarmandaten: der Betrag, den der Bevollmächtigte aufgrund des Mandats eintragen kann"
+     }
+    },
+    {
+     "id": "ruleNode_28",
+     "depth": 1,
+     "abstract": true,
+     "label": {
+      "nl": "Pand op het handelsfonds",
+      "fr": "Gages sur fonds de commerce",
+      "en": "Pledging of goodwill",
+      "de": "Verpfändung des Firmenwertes"
+     }
+    },
+    {
+     "id": "ruleNode_35",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91712",
+     "label": {
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd en waarvoor registratie plaatsvindt",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie et qui fait l'objet de l'enregistrement",
+      "en": "Maximum amount up to which the debt is secured and which is the subject of registration",
+      "de": "Höchstbetrag der Schuldbesicherung und der Eintragung"
+     }
+    },
+    {
+     "id": "ruleNode_36",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91722",
+     "label": {
+      "nl": "Voor de onherroepelijke mandaten tot verpanding van het handelsfonds, het bedrag waarvoor de volmachthebber krachtens het mandaat tot registratie mag overgaan",
+      "fr": "Pour les mandats irrévocables de mise en gage du fonds de commerce, le montant pour lequel le mandataire est autorisé à procéder à l'enregistrement en vertu du mandat",
+      "en": "For irrevocable mandates to pledge goodwill, the amount for which the agent can take the inscription",
+      "de": "Im Falle von unwiderruflichen Mandaten zur Verpfändung des Firmenwertes: der Betrag, den der Bevollmächtigte aufgrund des Mandats eintragen kann"
+     }
+    },
+    {
+     "id": "ruleNode_29",
+     "depth": 1,
+     "abstract": true,
+     "label": {
+      "nl": "Pand op andere activa of onherroepelijke mandaten tot verpanding van andere activa",
+      "fr": "Gages sur d'autres actifs ou mandats irrévocables de mise en gage d'autres actifs",
+      "en": "Pledging of other assets or irrevocable mandates to pledge other assets",
+      "de": "Verpfändung anderer Aktiva oder unwiderrufliche Mandate zur Verpfändung anderer Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_37",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91812",
+     "label": {
+      "nl": "Boekwaarde van de bezwaarde activa",
+      "fr": "La valeur comptable des actifs grevés",
+      "en": "Book value of the immovable properties mortgaged",
+      "de": "Buchwert der belasteten Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_38",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91822",
+     "label": {
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie",
+      "en": "Maximum amount up to which the debt is secured",
+      "de": "Höchstbetrag der Schuldbesicherung"
+     }
+    },
+    {
+     "id": "ruleNode_30",
+     "depth": 1,
+     "abstract": true,
+     "label": {
+      "nl": "Gestelde of onherroepelijk beloofde zekerheden op nog te verwerven activa",
+      "fr": "Sûretés constituées ou irrévocablement promises sur actifs futurs",
+      "en": "Guarantees provided or irrevocably promised on future assets",
+      "de": "Sicherheiten, die in Form von noch nicht erworbenen Aktiva gestellt oder unwiderruflich zugesagt wurden"
+     }
+    },
+    {
+     "id": "ruleNode_39",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91912",
+     "label": {
+      "nl": "Bedrag van de betrokken activa",
+      "fr": "Le montant des actifs en cause",
+      "en": "Amount of assets in question",
+      "de": "Betrag der betreffenden Aktiva"
+     }
+    },
+    {
+     "id": "ruleNode_40",
+     "depth": 2,
+     "abstract": false,
+     "rub": "91922",
+     "label": {
+      "nl": "Maximumbedrag waarvoor de schuld is gewaarborgd",
+      "fr": "Le montant maximum à concurrence duquel la dette est garantie",
+      "en": "Maximum amount up to which the debt is secured",
+      "de": "Höchstbetrag der Schuldbesicherung"
+     }
+    },
+    {
+     "id": "ruleNode_31",
+     "depth": 1,
+     "abstract": true,
+     "label": {
+      "nl": "Voorrecht van de verkoper",
+      "fr": "Privilège du vendeur",
+      "en": "Vendor’s privilege",
+      "de": "Verkäuferprivileg"
+     }
+    },
+    {
+     "id": "ruleNode_41",
+     "depth": 2,
+     "abstract": false,
+     "rub": "92012",
+     "label": {
+      "nl": "Boekwaarde van het verkochte goed",
+      "fr": "La valeur comptable du bien vendu",
+      "en": "Book value of sold goods",
+      "de": "Buchwert des verkauften Guts"
+     }
+    },
+    {
+     "id": "ruleNode_42",
+     "depth": 2,
+     "abstract": false,
+     "rub": "92022",
+     "label": {
+      "nl": "Bedrag van de niet-betaalde prijs",
+      "fr": "Le montant du prix non payé",
+      "en": "Amount of the unpaid price",
+      "de": "Betrag des unbezahlten Preises"
+     }
+    }
+   ],
+   "columns": [
+    {
+     "id": "ruleNode_25",
+     "depth": 0,
+     "abstract": false,
+     "label": {
+      "nl": "Boekjaar",
+      "fr": "Exercice",
+      "en": "Financial period",
+      "de": "Geschäftsjahr"
+     }
+    }
+   ]
+  },
+  {
+   "section": "s.06.03.0.ef",
+   "id": "table6",
    "label": {},
    "open": false,
    "rows": [
@@ -2784,10 +3097,10 @@
      "depth": 0,
      "abstract": true,
      "label": {
-      "nl": "PENSIOENEN DIE DOOR DE ONDERNEMING ZELF WORDEN GEDRAGEN",
-      "fr": "PENSIONS DONT LE SERVICE INCOMBE À L'ENTREPRISE ELLE-MÊME",
-      "en": "PENSIONS FUNDED BY THE ENTERPRISE ITSELF",
-      "de": "PENSIONEN FÜR DIE DAS UNTERNEHMEN SELBST AUFZUKOMMEN HAT"
+      "nl": "PENSIOENEN DIE DOOR DE VENNOOTSCHAP ZELF WORDEN GEDRAGEN",
+      "fr": "PENSIONS DONT LE SERVICE INCOMBE À LA SOCIÉTÉ ELLE-MÊME",
+      "en": "PENSIONS FUNDED BY THE COMPANY ITSELF",
+      "de": "PENSIONEN, FÜR DIE DIE GESELLSCHAFT SELBST AUFZUKOMMEN HAT"
      }
     },
     {
@@ -2818,7 +3131,7 @@
    ]
   },
   {
-   "section": "s.06.04.0.e",
+   "section": "s.06.04.0.ef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -2862,7 +3175,7 @@
    ]
   },
   {
-   "section": "s.06.04.0.e",
+   "section": "s.06.04.0.ef",
    "id": "table3",
    "label": {},
    "open": false,
@@ -2907,7 +3220,7 @@
    ]
   },
   {
-   "section": "s.08.00.0.e",
+   "section": "s.08.00.0.ef",
    "id": "table1",
    "label": {},
    "open": false,
@@ -2920,7 +3233,7 @@
       "nl": "SCHULDEN MET BETREKKING TOT BELASTINGEN, BEZOLDIGINGEN EN SOCIALE LASTEN (posten 45 en 178/9 van de passiva)",
       "fr": "DETTES FISCALES, SALARIALES ET SOCIALES (rubriques 45 et 178/9 du passif)",
       "en": "TAXES, REMUNERATION AND SOCIAL SECURITY (headings 45 and 178/9 of liabilities)",
-      "de": "VERBINDLICHKEITEN AUFGRUND VON STEUERN, ARBEITSENTGELTEN UND SOZIALLASTEN (Passivposten 45 und 178/9)"
+      "de": "VERBINDLICHKEITEN AUFGRUND VON STEUERN, ARBEITSENTGELTEN UND SOZIALLASTEN (Passivposten 45 und 179)"
      }
     },
     {
@@ -2967,7 +3280,7 @@
      "label": {
       "nl": "BEDRAG VAN DE KAPITAAL- EN INTERESTSUBSIDIES TOEGEKEND OF AANGEREKEND DOOR DE OVERHEID OF DOOR OVERHEIDSINSTELLINGEN",
       "fr": "MONTANT DES SUBSIDES EN CAPITAUX OU EN INTÉRÊTS PAYÉS OU ALLOUÉS PAR DES POUVOIRS OU INSTITUTIONS PUBLICS",
-      "en": "AMOUNTS OF INVESTMENT GRANTS OR INTEREST PAID OR ALLOCATED BY PUBLIC AUTHORITIES OR INSTITUTIONS",
+      "en": "AMOUNT OF CAPITAL AND INTEREST SUBSIDIES PAID OR ADDED BY THE GOVERNMNET OR PUBLIC AUTHORITIES",
       "de": "BETRAG DER DURCH DIE ÖFFENTLICHE HAND UND DURCH ÖFFENTLICHE EINRICHTUNGEN GEWÄHRTE ODER VEREINNAHMTE KAPITAL- UND ZINSSUBVENTIONEN"
      }
     }
@@ -2987,7 +3300,7 @@
    ]
   },
   {
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "id": "table2",
    "label": {},
    "open": false,
@@ -2997,10 +3310,10 @@
      "depth": 0,
      "abstract": true,
      "label": {
-      "nl": "WERKNEMERS WAARVOOR DE ONDERNEMING EEN DIMONA-VERKLARING HEEFT INGEDIEND OF DIE ZIJN INGESCHREVEN IN HET ALGEMEEN PERSONEELSREGISTER",
-      "fr": "TRAVAILLEURS POUR LESQUELS L'ENTREPRISE A INTRODUIT UNE DÉCLARATION DIMONA OU QUI SONT INSCRITS AU REGISTRE GÉNÉRAL DU PERSONNEL",
-      "en": "EMPLOYEES FOR WHOM THE ENTERPRISE SUBMITTED A DIMONA DECLARATION OR WHO ARE RECORDED IN THE GENERAL PERSONNEL REGISTER",
-      "de": "ARBEITNEHMER, FÜR DIE DAS UNTERNEHMEN EINE DIMONA-MELDUNG EINGEREICHT HAT ODER DIE IM ALLGEMEINEN PERSONALREGISTER EINGETRAGEN SIND"
+      "nl": "WERKNEMERS WAARVOOR DE VENNOOTSCHAP EEN DIMONA-VERKLARING HEEFT INGEDIEND OF DIE ZIJN INGESCHREVEN IN HET ALGEMEEN PERSONEELSREGISTER",
+      "fr": "TRAVAILLEURS POUR LESQUELS LA SOCIÉTÉ A INTRODUIT UNE DÉCLARATION DIMONA OU QUI SONT INSCRITS AU REGISTRE GÉNÉRAL DU PERSONNEL",
+      "en": "EMPLOYEES FOR WHOM THE COMPANY SUBMITTED A DIMONA DECLARATION OR WHO ARE RECORDED IN THE GENERAL PERSONNEL REGISTER",
+      "de": "ARBEITNEHMER, FÜR DIE DIE GESELLSCHAFT EINE DIMONA-MELDUNG EINGEREICHT HAT ODER DIE IM ALLGEMEINEN PERSONALREGISTER EINGETRAGEN SIND"
      }
     },
     {
@@ -3034,7 +3347,7 @@
      "label": {
       "nl": "Aantal daadwerkelijk gepresteerde uren",
       "fr": "Nombre d'heures effectivement prestées",
-      "en": "Number of hours actually worked",
+      "en": "Number of actual hours worked",
       "de": "Anzahl der tatsächlich geleisteten Arbeitsstunden"
      }
     },
@@ -3099,7 +3412,7 @@
    ]
   },
   {
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "id": "table3",
    "label": {},
    "open": false,
@@ -3227,7 +3540,7 @@
      "abstract": false,
      "rub": "12011-12012-12013",
      "label": {
-      "nl": "lager onderwijs",
+      "nl": "secundair onderwijs",
       "fr": "de niveau secondaire",
       "en": "secondary education",
       "de": "Sekundarschulunterricht"
@@ -3348,7 +3661,7 @@
      "label": {
       "nl": "Bedienden",
       "fr": "Employés",
-      "en": "Employees",
+      "en": "Salaried employees",
       "de": "Angestellte"
      }
     },
@@ -3360,7 +3673,7 @@
      "label": {
       "nl": "Arbeiders",
       "fr": "Ouvriers",
-      "en": "Workers",
+      "en": "Hourly employees",
       "de": "Arbeiter"
      }
     },
@@ -3372,7 +3685,7 @@
      "label": {
       "nl": "Andere",
       "fr": "Autres",
-      "en": "Others",
+      "en": "Other",
       "de": "Sonstige"
      }
     }
@@ -3408,13 +3721,13 @@
       "nl": "3. Totaal in voltijdse equivalenten",
       "fr": "3. Total en équivalents temps plein",
       "en": "3. Total in full-time equivalents",
-      "de": "3. Summe in Vollzeitäquivalenzen"
+      "de": "3. Summe in Vollzeitäquiva- lenzen"
      }
     }
    ]
   },
   {
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "id": "table4",
    "label": {},
    "open": false,
@@ -3447,10 +3760,10 @@
      "abstract": false,
      "rub": "2051-2052-2053",
      "label": {
-      "nl": "Aantal werknemers waarvoor de onderneming tijdens het boekjaar een DIMONA-verklaring heeft ingediend of die tijdens het boekjaar werden ingeschreven in het algemeen personeelsregister",
-      "fr": "Nombre de travailleurs pour lesquels l'entreprise a introduit une déclaration DIMONA ou qui ont été inscrits au registre général du personnel au cours de l'exercice",
-      "en": "Number of employees for whom the entreprise submitted a DIMONA declaration or who have been recorded in the general personnel register during the financial year",
-      "de": "Anzahl der Arbeitnehmer, für die das Unternehmen eine DIMONA-Meldung eingereicht hat oder die im Laufe des Geschäftsjahres in das allgemeine Personalregister eingetragen wurden"
+      "nl": "Aantal werknemers waarvoor de vennootschap tijdens het boekjaar een DIMONA-verklaring heeft ingediend of die tijdens het boekjaar werden ingeschreven in het algemeen personeelsregister",
+      "fr": "Nombre de travailleurs pour lesquels la société a introduit une déclaration DIMONA ou qui ont été inscrits au registre général du personnel au cours de l'exercice",
+      "en": "Number of employees for whom the company submitted a DIMONA declaration or who have been recorded in the general personnel register during the period",
+      "de": "Anzahl der Arbeitnehmer, für die die Gesellschaft eine DIMONA-Meldung eingereicht hat oder die im Laufe des Geschäftsjahres in das allgemeine Personalregister eingetragen wurden"
      }
     },
     {
@@ -3472,7 +3785,7 @@
      "label": {
       "nl": "Aantal werknemers met een in de DIMONA-verklaring aangegeven of een in het algemeen personeelsregister opgetekende datum waarop hun overeenkomst tijdens het boekjaar een einde nam",
       "fr": "Nombre de travailleurs dont la date de fin de contrat a été inscrite dans une déclaration DIMONA ou au registre général du personnel au cours de l'exercice",
-      "en": "Number of employees whose contract-termination date has been entered in DIMONA declaration or in the general personnel register during the financial year",
+      "en": "Number of employees whose contract-termination date has been included in the DIMONA declaration or in the general personnel register during the period",
       "de": "Anzahl der Arbeitnehmer, bei denen das Datum der Beendigung des Arbeitsverhältnisses in einer DIMONA-Meldung steht oder im Laufe des Geschäftsjahres in das allgemeine Personalregister eingetragen wurde"
      }
     }
@@ -3508,13 +3821,13 @@
       "nl": "3. Totaal in voltijdse equivalenten",
       "fr": "3. Total en équivalents temps plein",
       "en": "3. Total in full-time equivalents",
-      "de": "3. Summe in Vollzeitäquivalenzen"
+      "de": "3. Summe in Vollzeitäquiva- lenzen"
      }
     }
    ]
   },
   {
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "id": "table5",
    "label": {},
    "open": false,
@@ -3571,10 +3884,10 @@
      "abstract": false,
      "rub": "5803-5813",
      "label": {
-      "nl": "Nettokosten voor de onderneming",
-      "fr": "Coût net pour l'entreprise",
-      "en": "Net costs for the enterprise",
-      "de": "Nettokosten für das Unternehmen"
+      "nl": "Nettokosten voor de vennootschap",
+      "fr": "Coût net pour la société",
+      "en": "Net costs for the company",
+      "de": "Nettokosten für die Gesellschaft"
      }
     },
     {
@@ -3597,7 +3910,7 @@
      "label": {
       "nl": "waarvan betaalde bijdragen en stortingen aan collectieve fondsen",
       "fr": "dont cotisations payées et versements à des fonds collectifs",
-      "en": "of which fees paid and paiments to collective funds",
+      "en": "of which contributions paid and payments to collective funds",
       "de": "wovon gezahlte Beiträge und Einzahlungen an Kollektivfonds"
      }
     },
@@ -3654,10 +3967,10 @@
      "abstract": false,
      "rub": "5823-5833",
      "label": {
-      "nl": "Nettokosten voor de onderneming",
-      "fr": "Coût net pour l'entreprise",
-      "en": "Net costs for the enterprise",
-      "de": "Nettokosten für das Unternehmen"
+      "nl": "Nettokosten voor de vennootschap",
+      "fr": "Coût net pour la société",
+      "en": "Net costs for the company",
+      "de": "Nettokosten für die Gesellschaft"
      }
     },
     {
@@ -3701,10 +4014,10 @@
      "abstract": false,
      "rub": "5843-5853",
      "label": {
-      "nl": "Nettokosten voor de onderneming",
-      "fr": "Coût net pour l'entreprise",
-      "en": "Net costs for the enterprise",
-      "de": "Nettokosten für das Unternehmen"
+      "nl": "Nettokosten voor de vennootschap",
+      "fr": "Coût net pour la société",
+      "en": "Net costs for the company",
+      "de": "Nettokosten für die Gesellschaft"
      }
     }
    ],
@@ -3737,7 +4050,7 @@
  "cells": [
   {
    "code": "20",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode",
@@ -3752,7 +4065,7 @@
   },
   {
    "code": "20",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode_2",
@@ -3767,7 +4080,7 @@
   },
   {
    "code": "21/28",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode",
@@ -3781,7 +4094,7 @@
   },
   {
    "code": "21/28",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -3795,7 +4108,7 @@
   },
   {
    "code": "21",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_43",
    "column": "ruleNode",
@@ -3810,7 +4123,7 @@
   },
   {
    "code": "21",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_43",
    "column": "ruleNode_2",
@@ -3825,7 +4138,7 @@
   },
   {
    "code": "22/27",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_36",
    "column": "ruleNode",
@@ -3840,7 +4153,7 @@
   },
   {
    "code": "22/27",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_36",
    "column": "ruleNode_2",
@@ -3855,7 +4168,7 @@
   },
   {
    "code": "22",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_42",
    "column": "ruleNode",
@@ -3870,7 +4183,7 @@
   },
   {
    "code": "22",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_42",
    "column": "ruleNode_2",
@@ -3885,7 +4198,7 @@
   },
   {
    "code": "23",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_41",
    "column": "ruleNode",
@@ -3900,7 +4213,7 @@
   },
   {
    "code": "23",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_41",
    "column": "ruleNode_2",
@@ -3915,7 +4228,7 @@
   },
   {
    "code": "24",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_40",
    "column": "ruleNode",
@@ -3930,7 +4243,7 @@
   },
   {
    "code": "24",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_40",
    "column": "ruleNode_2",
@@ -3945,7 +4258,7 @@
   },
   {
    "code": "25",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_39",
    "column": "ruleNode",
@@ -3960,7 +4273,7 @@
   },
   {
    "code": "25",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_39",
    "column": "ruleNode_2",
@@ -3975,7 +4288,7 @@
   },
   {
    "code": "26",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_38",
    "column": "ruleNode",
@@ -3991,7 +4304,7 @@
   },
   {
    "code": "26",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_38",
    "column": "ruleNode_2",
@@ -4007,7 +4320,7 @@
   },
   {
    "code": "27",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_37",
    "column": "ruleNode",
@@ -4022,7 +4335,7 @@
   },
   {
    "code": "27",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_37",
    "column": "ruleNode_2",
@@ -4037,7 +4350,7 @@
   },
   {
    "code": "28",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_26",
    "column": "ruleNode",
@@ -4052,7 +4365,7 @@
   },
   {
    "code": "28",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_26",
    "column": "ruleNode_2",
@@ -4067,7 +4380,7 @@
   },
   {
    "code": "29/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_27",
    "column": "ruleNode",
@@ -4081,7 +4394,7 @@
   },
   {
    "code": "29/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_27",
    "column": "ruleNode_2",
@@ -4095,7 +4408,7 @@
   },
   {
    "code": "29",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -4110,7 +4423,7 @@
   },
   {
    "code": "29",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode_2",
@@ -4125,7 +4438,7 @@
   },
   {
    "code": "290",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -4141,7 +4454,7 @@
   },
   {
    "code": "290",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode_2",
@@ -4157,7 +4470,7 @@
   },
   {
    "code": "291",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -4173,7 +4486,7 @@
   },
   {
    "code": "291",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode_2",
@@ -4189,7 +4502,7 @@
   },
   {
    "code": "3",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -4204,7 +4517,7 @@
   },
   {
    "code": "3",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode_2",
@@ -4219,7 +4532,7 @@
   },
   {
    "code": "30/36",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -4234,7 +4547,7 @@
   },
   {
    "code": "30/36",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode_2",
@@ -4249,7 +4562,7 @@
   },
   {
    "code": "37",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -4264,7 +4577,7 @@
   },
   {
    "code": "37",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode_2",
@@ -4279,7 +4592,7 @@
   },
   {
    "code": "40/41",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_28",
    "column": "ruleNode",
@@ -4294,7 +4607,7 @@
   },
   {
    "code": "40/41",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_28",
    "column": "ruleNode_2",
@@ -4309,7 +4622,7 @@
   },
   {
    "code": "40",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_29",
    "column": "ruleNode",
@@ -4325,7 +4638,7 @@
   },
   {
    "code": "40",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_29",
    "column": "ruleNode_2",
@@ -4341,7 +4654,7 @@
   },
   {
    "code": "41",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_30",
    "column": "ruleNode",
@@ -4357,7 +4670,7 @@
   },
   {
    "code": "41",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_30",
    "column": "ruleNode_2",
@@ -4373,7 +4686,7 @@
   },
   {
    "code": "50/53",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_31",
    "column": "ruleNode",
@@ -4387,7 +4700,7 @@
   },
   {
    "code": "50/53",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_31",
    "column": "ruleNode_2",
@@ -4401,7 +4714,7 @@
   },
   {
    "code": "54/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_32",
    "column": "ruleNode",
@@ -4415,7 +4728,7 @@
   },
   {
    "code": "54/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_32",
    "column": "ruleNode_2",
@@ -4429,7 +4742,7 @@
   },
   {
    "code": "490/1",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_33",
    "column": "ruleNode",
@@ -4443,7 +4756,7 @@
   },
   {
    "code": "490/1",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_33",
    "column": "ruleNode_2",
@@ -4457,7 +4770,7 @@
   },
   {
    "code": "20/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_34",
    "column": "ruleNode",
@@ -4471,7 +4784,7 @@
   },
   {
    "code": "20/58",
-   "section": "s.03.01.0.ce",
+   "section": "s.03.01.0.cdefhi",
    "table": "table1",
    "row": "ruleNode_34",
    "column": "ruleNode_2",
@@ -4508,6 +4821,36 @@
    "period": "previous",
    "dims": {
     "dim:bas": "bas:m37",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2"
+   }
+  },
+  {
+   "code": "10/11",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_5",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m38",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1"
+   }
+  },
+  {
+   "code": "10/11",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_5",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m38",
     "dim:ntr": "ntr:m4",
     "dim:part": "part:m3",
     "dim:prd": "prd:m2"
@@ -4517,7 +4860,7 @@
    "code": "10",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_5",
+   "row": "ruleNode_6",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -4532,7 +4875,7 @@
    "code": "10",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_5",
+   "row": "ruleNode_6",
    "column": "ruleNode_2",
    "metric": "met:am1",
    "period": "previous",
@@ -4608,6 +4951,98 @@
    }
   },
   {
+   "code": "11",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_9",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m40",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1"
+   }
+  },
+  {
+   "code": "11",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_9",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m40",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2"
+   }
+  },
+  {
+   "code": "1100/10",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_10",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m41",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1"
+   }
+  },
+  {
+   "code": "1100/10",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_10",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m41",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2"
+   }
+  },
+  {
+   "code": "1109/19",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_11",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m40",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1",
+    "dim:typ": "typ:m2"
+   }
+  },
+  {
+   "code": "1109/19",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_11",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m40",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2",
+    "dim:typ": "typ:m2"
+   }
+  },
+  {
    "code": "12",
    "section": "s.03.02.0.e",
    "table": "table1",
@@ -4668,7 +5103,7 @@
    }
   },
   {
-   "code": "131",
+   "code": "130/1",
    "section": "s.03.02.0.e",
    "table": "table1",
    "row": "ruleNode_14",
@@ -4684,7 +5119,7 @@
    }
   },
   {
-   "code": "131",
+   "code": "130/1",
    "section": "s.03.02.0.e",
    "table": "table1",
    "row": "ruleNode_14",
@@ -4700,10 +5135,10 @@
    }
   },
   {
-   "code": "1310",
+   "code": "130",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_11",
+   "row": "ruleNode_15",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -4712,15 +5147,15 @@
     "dim:ntr": "ntr:m4",
     "dim:part": "part:m3",
     "dim:prd": "prd:m1",
-    "dim:rsn": "rsn:m3",
+    "dim:rsn": "rsn:m1",
     "dim:sts": "sts:m5"
    }
   },
   {
-   "code": "1310",
+   "code": "130",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_11",
+   "row": "ruleNode_15",
    "column": "ruleNode_2",
    "metric": "met:am1",
    "period": "previous",
@@ -4729,7 +5164,7 @@
     "dim:ntr": "ntr:m4",
     "dim:part": "part:m3",
     "dim:prd": "prd:m2",
-    "dim:rsn": "rsn:m3",
+    "dim:rsn": "rsn:m1",
     "dim:sts": "sts:m5"
    }
   },
@@ -4738,6 +5173,108 @@
    "section": "s.03.02.0.e",
    "table": "table1",
    "row": "ruleNode_16",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1",
+    "dim:rsn": "rsn:m2",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1311",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_16",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2",
+    "dim:rsn": "rsn:m2",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1312",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_17",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1",
+    "dim:rsn": "rsn:m3",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1312",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_17",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2",
+    "dim:rsn": "rsn:m3",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1313",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_18",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m1",
+    "dim:rsn": "rsn:m4",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1313",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_18",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m43",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m3",
+    "dim:prd": "prd:m2",
+    "dim:rsn": "rsn:m4",
+    "dim:sts": "sts:m5"
+   }
+  },
+  {
+   "code": "1319",
+   "section": "s.03.02.0.e",
+   "table": "table1",
+   "row": "ruleNode_19",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -4751,10 +5288,10 @@
    }
   },
   {
-   "code": "1311",
+   "code": "1319",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_16",
+   "row": "ruleNode_19",
    "column": "ruleNode_2",
    "metric": "met:am1",
    "period": "previous",
@@ -4771,7 +5308,7 @@
    "code": "132",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_17",
+   "row": "ruleNode_20",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -4787,7 +5324,7 @@
    "code": "132",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_17",
+   "row": "ruleNode_20",
    "column": "ruleNode_2",
    "metric": "met:am1",
    "period": "previous",
@@ -4803,7 +5340,7 @@
    "code": "133",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_18",
+   "row": "ruleNode_21",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -4819,7 +5356,7 @@
    "code": "133",
    "section": "s.03.02.0.e",
    "table": "table1",
-   "row": "ruleNode_18",
+   "row": "ruleNode_21",
    "column": "ruleNode_2",
    "metric": "met:am1",
    "period": "previous",
@@ -5265,7 +5802,7 @@
    "code": "172/3",
    "section": "s.03.02.0.e",
    "table": "table2",
-   "row": "ruleNode_41",
+   "row": "ruleNode_38",
    "column": "ruleNode_33",
    "metric": "met:am1",
    "period": "current",
@@ -5282,7 +5819,7 @@
    "code": "172/3",
    "section": "s.03.02.0.e",
    "table": "table2",
-   "row": "ruleNode_41",
+   "row": "ruleNode_38",
    "column": "ruleNode_34",
    "metric": "met:am1",
    "period": "previous",
@@ -5299,7 +5836,7 @@
    "code": "174/0",
    "section": "s.03.02.0.e",
    "table": "table2",
-   "row": "ruleNode_42",
+   "row": "ruleNode_39",
    "column": "ruleNode_33",
    "metric": "met:am1",
    "period": "current",
@@ -5316,7 +5853,7 @@
    "code": "174/0",
    "section": "s.03.02.0.e",
    "table": "table2",
-   "row": "ruleNode_42",
+   "row": "ruleNode_39",
    "column": "ruleNode_34",
    "metric": "met:am1",
    "period": "previous",
@@ -5903,7 +6440,7 @@
   },
   {
    "code": "9900",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode",
@@ -5918,7 +6455,7 @@
   },
   {
    "code": "9900",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -5933,7 +6470,7 @@
   },
   {
    "code": "76A",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_5",
    "column": "ruleNode",
@@ -5949,7 +6486,7 @@
   },
   {
    "code": "76A",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_5",
    "column": "ruleNode_2",
@@ -5965,7 +6502,7 @@
   },
   {
    "code": "70",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode",
@@ -5980,7 +6517,7 @@
   },
   {
    "code": "70",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode_2",
@@ -5995,7 +6532,7 @@
   },
   {
    "code": "60/61",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_7",
    "column": "ruleNode",
@@ -6010,7 +6547,7 @@
   },
   {
    "code": "60/61",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_7",
    "column": "ruleNode_2",
@@ -6025,7 +6562,7 @@
   },
   {
    "code": "62",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode",
@@ -6040,7 +6577,7 @@
   },
   {
    "code": "62",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode_2",
@@ -6055,7 +6592,7 @@
   },
   {
    "code": "630",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_8",
    "column": "ruleNode",
@@ -6072,7 +6609,7 @@
   },
   {
    "code": "630",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_8",
    "column": "ruleNode_2",
@@ -6089,7 +6626,7 @@
   },
   {
    "code": "631/4",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_11",
    "column": "ruleNode",
@@ -6107,7 +6644,7 @@
   },
   {
    "code": "631/4",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_11",
    "column": "ruleNode_2",
@@ -6125,7 +6662,7 @@
   },
   {
    "code": "635/8",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_10",
    "column": "ruleNode",
@@ -6140,7 +6677,7 @@
   },
   {
    "code": "635/8",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_10",
    "column": "ruleNode_2",
@@ -6155,7 +6692,7 @@
   },
   {
    "code": "640/8",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -6171,7 +6708,7 @@
   },
   {
    "code": "640/8",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode_2",
@@ -6187,7 +6724,7 @@
   },
   {
    "code": "649",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -6204,7 +6741,7 @@
   },
   {
    "code": "649",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode_2",
@@ -6221,7 +6758,7 @@
   },
   {
    "code": "66A",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -6237,7 +6774,7 @@
   },
   {
    "code": "66A",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode_2",
@@ -6253,7 +6790,7 @@
   },
   {
    "code": "9901",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode",
@@ -6268,7 +6805,7 @@
   },
   {
    "code": "9901",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode_2",
@@ -6283,7 +6820,7 @@
   },
   {
    "code": "75/76B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -6298,7 +6835,7 @@
   },
   {
    "code": "75/76B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode_2",
@@ -6313,7 +6850,7 @@
   },
   {
    "code": "75",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -6329,7 +6866,7 @@
   },
   {
    "code": "75",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode_2",
@@ -6345,7 +6882,7 @@
   },
   {
    "code": "753",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -6361,7 +6898,7 @@
   },
   {
    "code": "753",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode_2",
@@ -6377,7 +6914,7 @@
   },
   {
    "code": "76B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode",
@@ -6393,7 +6930,7 @@
   },
   {
    "code": "76B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode_2",
@@ -6409,7 +6946,7 @@
   },
   {
    "code": "65/66B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_20",
    "column": "ruleNode",
@@ -6424,7 +6961,7 @@
   },
   {
    "code": "65/66B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_20",
    "column": "ruleNode_2",
@@ -6439,7 +6976,7 @@
   },
   {
    "code": "65",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_21",
    "column": "ruleNode",
@@ -6455,7 +6992,7 @@
   },
   {
    "code": "65",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_21",
    "column": "ruleNode_2",
@@ -6471,7 +7008,7 @@
   },
   {
    "code": "66B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_46",
    "column": "ruleNode",
@@ -6487,7 +7024,7 @@
   },
   {
    "code": "66B",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_46",
    "column": "ruleNode_2",
@@ -6503,7 +7040,7 @@
   },
   {
    "code": "9903",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_47",
    "column": "ruleNode",
@@ -6518,7 +7055,7 @@
   },
   {
    "code": "9903",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_47",
    "column": "ruleNode_2",
@@ -6533,7 +7070,7 @@
   },
   {
    "code": "780",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_48",
    "column": "ruleNode",
@@ -6549,7 +7086,7 @@
   },
   {
    "code": "780",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_48",
    "column": "ruleNode_2",
@@ -6565,7 +7102,7 @@
   },
   {
    "code": "680",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_49",
    "column": "ruleNode",
@@ -6581,7 +7118,7 @@
   },
   {
    "code": "680",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_49",
    "column": "ruleNode_2",
@@ -6597,7 +7134,7 @@
   },
   {
    "code": "67/77",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_50",
    "column": "ruleNode",
@@ -6612,7 +7149,7 @@
   },
   {
    "code": "67/77",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_50",
    "column": "ruleNode_2",
@@ -6627,7 +7164,7 @@
   },
   {
    "code": "9904",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_51",
    "column": "ruleNode",
@@ -6641,7 +7178,7 @@
   },
   {
    "code": "9904",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_51",
    "column": "ruleNode_2",
@@ -6655,7 +7192,7 @@
   },
   {
    "code": "789",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_52",
    "column": "ruleNode",
@@ -6671,7 +7208,7 @@
   },
   {
    "code": "789",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_52",
    "column": "ruleNode_2",
@@ -6687,7 +7224,7 @@
   },
   {
    "code": "689",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_53",
    "column": "ruleNode",
@@ -6703,7 +7240,7 @@
   },
   {
    "code": "689",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_53",
    "column": "ruleNode_2",
@@ -6719,7 +7256,7 @@
   },
   {
    "code": "9905",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_54",
    "column": "ruleNode",
@@ -6734,7 +7271,7 @@
   },
   {
    "code": "9905",
-   "section": "s.04.00.0.e",
+   "section": "s.04.00.0.ef",
    "table": "table1",
    "row": "ruleNode_54",
    "column": "ruleNode_2",
@@ -6749,7 +7286,7 @@
   },
   {
    "code": "9906",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode",
@@ -6764,7 +7301,7 @@
   },
   {
    "code": "9906",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode_2",
@@ -6779,7 +7316,7 @@
   },
   {
    "code": "(9905)",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode",
@@ -6794,7 +7331,7 @@
   },
   {
    "code": "(9905)",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -6809,7 +7346,7 @@
   },
   {
    "code": "14P",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_5",
    "column": "ruleNode",
@@ -6824,7 +7361,7 @@
   },
   {
    "code": "14P",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_5",
    "column": "ruleNode_2",
@@ -6839,7 +7376,7 @@
   },
   {
    "code": "791/2",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode",
@@ -6855,7 +7392,7 @@
   },
   {
    "code": "791/2",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode_2",
@@ -6871,7 +7408,7 @@
   },
   {
    "code": "691/2",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode",
@@ -6887,7 +7424,7 @@
   },
   {
    "code": "691/2",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode_2",
@@ -6895,6 +7432,38 @@
    "period": "previous",
    "dims": {
     "dim:bas": "bas:m37",
+    "dim:mdp": "mdp:m5",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m5",
+    "dim:prd": "prd:m2"
+   }
+  },
+  {
+   "code": "691",
+   "section": "s.05.00.0.cdef",
+   "table": "table1",
+   "row": "ruleNode_10",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m38",
+    "dim:mdp": "mdp:m5",
+    "dim:ntr": "ntr:m4",
+    "dim:part": "part:m5",
+    "dim:prd": "prd:m1"
+   }
+  },
+  {
+   "code": "691",
+   "section": "s.05.00.0.cdef",
+   "table": "table1",
+   "row": "ruleNode_10",
+   "column": "ruleNode_2",
+   "metric": "met:am1",
+   "period": "previous",
+   "dims": {
+    "dim:bas": "bas:m38",
     "dim:mdp": "mdp:m5",
     "dim:ntr": "ntr:m4",
     "dim:part": "part:m5",
@@ -6903,7 +7472,7 @@
   },
   {
    "code": "6920",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_11",
    "column": "ruleNode",
@@ -6920,7 +7489,7 @@
   },
   {
    "code": "6920",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_11",
    "column": "ruleNode_2",
@@ -6937,7 +7506,7 @@
   },
   {
    "code": "6921",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode",
@@ -6954,7 +7523,7 @@
   },
   {
    "code": "6921",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode_2",
@@ -6971,7 +7540,7 @@
   },
   {
    "code": "(14)",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -6987,7 +7556,7 @@
   },
   {
    "code": "(14)",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode_2",
@@ -7003,7 +7572,7 @@
   },
   {
    "code": "794",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -7017,7 +7586,7 @@
   },
   {
    "code": "794",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode_2",
@@ -7031,7 +7600,7 @@
   },
   {
    "code": "694/7",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -7046,7 +7615,7 @@
   },
   {
    "code": "694/7",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode_2",
@@ -7061,7 +7630,7 @@
   },
   {
    "code": "694",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -7077,7 +7646,7 @@
   },
   {
    "code": "694",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode_2",
@@ -7093,7 +7662,7 @@
   },
   {
    "code": "695",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -7109,7 +7678,7 @@
   },
   {
    "code": "695",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode_2",
@@ -7125,7 +7694,7 @@
   },
   {
    "code": "696",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -7141,7 +7710,7 @@
   },
   {
    "code": "696",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode_2",
@@ -7157,7 +7726,7 @@
   },
   {
    "code": "697",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode",
@@ -7173,7 +7742,7 @@
   },
   {
    "code": "697",
-   "section": "s.05.00.0.ce",
+   "section": "s.05.00.0.cdef",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode_2",
@@ -7189,7 +7758,7 @@
   },
   {
    "code": "8059P",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -7207,7 +7776,7 @@
   },
   {
    "code": "8029",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode",
@@ -7224,7 +7793,7 @@
   },
   {
    "code": "8039",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_7",
    "column": "ruleNode",
@@ -7240,7 +7809,7 @@
   },
   {
    "code": "8049",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_8",
    "column": "ruleNode",
@@ -7256,7 +7825,7 @@
   },
   {
    "code": "8059",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode",
@@ -7272,7 +7841,7 @@
   },
   {
    "code": "8129P",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_10",
    "column": "ruleNode_2",
@@ -7290,7 +7859,7 @@
   },
   {
    "code": "8079",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode",
@@ -7307,7 +7876,7 @@
   },
   {
    "code": "8089",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -7324,7 +7893,7 @@
   },
   {
    "code": "8099",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -7341,7 +7910,7 @@
   },
   {
    "code": "8109",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -7358,7 +7927,7 @@
   },
   {
    "code": "8119",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -7375,7 +7944,7 @@
   },
   {
    "code": "8129",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -7391,7 +7960,7 @@
   },
   {
    "code": "(21)",
-   "section": "s.06.01.1.ce",
+   "section": "s.06.01.1.cdefhi",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -7406,7 +7975,7 @@
   },
   {
    "code": "8199P",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -7424,7 +7993,7 @@
   },
   {
    "code": "8169",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode",
@@ -7441,7 +8010,7 @@
   },
   {
    "code": "8179",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_7",
    "column": "ruleNode",
@@ -7458,7 +8027,7 @@
   },
   {
    "code": "8189",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_8",
    "column": "ruleNode",
@@ -7475,7 +8044,7 @@
   },
   {
    "code": "8199",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode",
@@ -7491,7 +8060,7 @@
   },
   {
    "code": "8259P",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode_2",
@@ -7509,7 +8078,7 @@
   },
   {
    "code": "8219",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_22",
    "column": "ruleNode",
@@ -7526,7 +8095,7 @@
   },
   {
    "code": "8229",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_23",
    "column": "ruleNode",
@@ -7543,7 +8112,7 @@
   },
   {
    "code": "8239",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_24",
    "column": "ruleNode",
@@ -7560,7 +8129,7 @@
   },
   {
    "code": "8249",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_25",
    "column": "ruleNode",
@@ -7577,7 +8146,7 @@
   },
   {
    "code": "8259",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_21",
    "column": "ruleNode",
@@ -7593,7 +8162,7 @@
   },
   {
    "code": "8329P",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_10",
    "column": "ruleNode_2",
@@ -7611,7 +8180,7 @@
   },
   {
    "code": "8279",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode",
@@ -7628,7 +8197,7 @@
   },
   {
    "code": "8289",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -7645,7 +8214,7 @@
   },
   {
    "code": "8299",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -7662,7 +8231,7 @@
   },
   {
    "code": "8309",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -7679,7 +8248,7 @@
   },
   {
    "code": "8319",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -7696,7 +8265,7 @@
   },
   {
    "code": "8329",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -7712,7 +8281,7 @@
   },
   {
    "code": "(22/27)",
-   "section": "s.06.01.2.ce",
+   "section": "s.06.01.2.cdef",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -7727,7 +8296,7 @@
   },
   {
    "code": "8395P",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_2",
@@ -7746,7 +8315,7 @@
   },
   {
    "code": "8365",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_6",
    "column": "ruleNode",
@@ -7764,7 +8333,7 @@
   },
   {
    "code": "8375",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_7",
    "column": "ruleNode",
@@ -7782,7 +8351,7 @@
   },
   {
    "code": "8385",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_8",
    "column": "ruleNode",
@@ -7800,7 +8369,7 @@
   },
   {
    "code": "8386",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_40",
    "column": "ruleNode",
@@ -7818,7 +8387,7 @@
   },
   {
    "code": "8395",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_9",
    "column": "ruleNode",
@@ -7835,7 +8404,7 @@
   },
   {
    "code": "8455P",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_19",
    "column": "ruleNode_2",
@@ -7854,7 +8423,7 @@
   },
   {
    "code": "8415",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_22",
    "column": "ruleNode",
@@ -7872,7 +8441,7 @@
   },
   {
    "code": "8425",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_23",
    "column": "ruleNode",
@@ -7890,7 +8459,7 @@
   },
   {
    "code": "8435",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_24",
    "column": "ruleNode",
@@ -7908,7 +8477,7 @@
   },
   {
    "code": "8445",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_25",
    "column": "ruleNode",
@@ -7926,7 +8495,7 @@
   },
   {
    "code": "8455",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_21",
    "column": "ruleNode",
@@ -7943,7 +8512,7 @@
   },
   {
    "code": "8525P",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_10",
    "column": "ruleNode_2",
@@ -7962,7 +8531,7 @@
   },
   {
    "code": "8475",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_12",
    "column": "ruleNode",
@@ -7980,7 +8549,7 @@
   },
   {
    "code": "8485",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_13",
    "column": "ruleNode",
@@ -7998,7 +8567,7 @@
   },
   {
    "code": "8495",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -8016,7 +8585,7 @@
   },
   {
    "code": "8505",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -8034,7 +8603,7 @@
   },
   {
    "code": "8515",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_16",
    "column": "ruleNode",
@@ -8052,7 +8621,7 @@
   },
   {
    "code": "8525",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_17",
    "column": "ruleNode",
@@ -8069,7 +8638,7 @@
   },
   {
    "code": "8555P",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_26",
    "column": "ruleNode_2",
@@ -8088,7 +8657,7 @@
   },
   {
    "code": "8545",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_27",
    "column": "ruleNode",
@@ -8106,7 +8675,7 @@
   },
   {
    "code": "8555",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_28",
    "column": "ruleNode",
@@ -8123,7 +8692,7 @@
   },
   {
    "code": "(28)",
-   "section": "s.06.01.3.ce",
+   "section": "s.06.01.3.cdefhi",
    "table": "table1",
    "row": "ruleNode_18",
    "column": "ruleNode",
@@ -8170,7 +8739,7 @@
   },
   {
    "code": "9149",
-   "section": "s.06.03.0.e",
+   "section": "s.06.03.0.ef",
    "table": "table1",
    "row": "ruleNode_2",
    "column": "ruleNode",
@@ -8187,7 +8756,7 @@
   },
   {
    "code": "9150",
-   "section": "s.06.03.0.e",
+   "section": "s.06.03.0.ef",
    "table": "table1",
    "row": "ruleNode_5",
    "column": "ruleNode",
@@ -8204,8 +8773,8 @@
    }
   },
   {
-   "code": "9161",
-   "section": "s.06.03.0.e",
+   "code": "91611",
+   "section": "s.06.03.0.ef",
    "table": "table1",
    "row": "ruleNode_14",
    "column": "ruleNode",
@@ -8224,8 +8793,8 @@
    }
   },
   {
-   "code": "9171",
-   "section": "s.06.03.0.e",
+   "code": "91621",
+   "section": "s.06.03.0.ef",
    "table": "table1",
    "row": "ruleNode_15",
    "column": "ruleNode",
@@ -8243,10 +8812,106 @@
    }
   },
   {
-   "code": "9201",
-   "section": "s.06.03.0.e",
+   "code": "91631",
+   "section": "s.06.03.0.ef",
    "table": "table1",
-   "row": "ruleNode_12",
+   "row": "ruleNode_16",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m62",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m23"
+   }
+  },
+  {
+   "code": "91711",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_17",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m63",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m24"
+   }
+  },
+  {
+   "code": "91721",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_18",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m64",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m25"
+   }
+  },
+  {
+   "code": "91811",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_19",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:qlt": "qlt:m2",
+    "dim:spec": "spec:m60",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m26"
+   }
+  },
+  {
+   "code": "91821",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_20",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m65",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m26"
+   }
+  },
+  {
+   "code": "91911",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_21",
    "column": "ruleNode",
    "metric": "met:am1",
    "period": "current",
@@ -8262,11 +8927,69 @@
    }
   },
   {
-   "code": "9162",
-   "section": "s.06.03.0.e",
+   "code": "91921",
+   "section": "s.06.03.0.ef",
    "table": "table1",
-   "row": "ruleNode_13",
+   "row": "ruleNode_22",
    "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m65",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m27"
+   }
+  },
+  {
+   "code": "92011",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_23",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:qlt": "qlt:m2",
+    "dim:spec": "spec:m67",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m28"
+   }
+  },
+  {
+   "code": "92021",
+   "section": "s.06.03.0.ef",
+   "table": "table1",
+   "row": "ruleNode_24",
+   "column": "ruleNode",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m68",
+    "dim:spu": "spu:m16",
+    "dim:typ": "typ:m28"
+   }
+  },
+  {
+   "code": "91612",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_32",
+   "column": "ruleNode_25",
    "metric": "met:am1",
    "period": "current",
    "dims": {
@@ -8282,11 +9005,11 @@
    }
   },
   {
-   "code": "9172",
-   "section": "s.06.03.0.e",
-   "table": "table1",
-   "row": "ruleNode_16",
-   "column": "ruleNode",
+   "code": "91622",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_33",
+   "column": "ruleNode_25",
    "metric": "met:am1",
    "period": "current",
    "dims": {
@@ -8301,11 +9024,107 @@
    }
   },
   {
-   "code": "9202",
-   "section": "s.06.03.0.e",
-   "table": "table1",
-   "row": "ruleNode_19",
-   "column": "ruleNode",
+   "code": "91632",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_34",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m62",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m23"
+   }
+  },
+  {
+   "code": "91712",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_35",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m63",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m24"
+   }
+  },
+  {
+   "code": "91722",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_36",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m64",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m25"
+   }
+  },
+  {
+   "code": "91812",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_37",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:qlt": "qlt:m2",
+    "dim:spec": "spec:m60",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m26"
+   }
+  },
+  {
+   "code": "91822",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_38",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m65",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m26"
+   }
+  },
+  {
+   "code": "91912",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_39",
+   "column": "ruleNode_25",
    "metric": "met:am1",
    "period": "current",
    "dims": {
@@ -8320,9 +9139,67 @@
    }
   },
   {
+   "code": "91922",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_40",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m65",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m27"
+   }
+  },
+  {
+   "code": "92012",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_41",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:qlt": "qlt:m2",
+    "dim:spec": "spec:m67",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m28"
+   }
+  },
+  {
+   "code": "92022",
+   "section": "s.06.03.0.ef",
+   "table": "table2",
+   "row": "ruleNode_42",
+   "column": "ruleNode_25",
+   "metric": "met:am1",
+   "period": "current",
+   "dims": {
+    "dim:bas": "bas:m87",
+    "dim:gtd": "gtd:m3",
+    "dim:ntr": "ntr:m13",
+    "dim:part": "part:m6",
+    "dim:prd": "prd:m1",
+    "dim:spec": "spec:m68",
+    "dim:spu": "spu:m17",
+    "dim:typ": "typ:m28"
+   }
+  },
+  {
    "code": "9220",
-   "section": "s.06.03.0.e",
-   "table": "table5",
+   "section": "s.06.03.0.ef",
+   "table": "table6",
    "row": "ruleNode_75",
    "column": "ruleNode_73",
    "metric": "met:am1",
@@ -8336,7 +9213,7 @@
   },
   {
    "code": "9500",
-   "section": "s.06.04.0.e",
+   "section": "s.06.04.0.ef",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode",
@@ -8353,7 +9230,7 @@
   },
   {
    "code": "9501",
-   "section": "s.06.04.0.e",
+   "section": "s.06.04.0.ef",
    "table": "table3",
    "row": "ruleNode_7",
    "column": "ruleNode_6",
@@ -8370,7 +9247,7 @@
   },
   {
    "code": "9502",
-   "section": "s.06.04.0.e",
+   "section": "s.06.04.0.ef",
    "table": "table3",
    "row": "ruleNode_8",
    "column": "ruleNode_6",
@@ -8389,7 +9266,7 @@
   },
   {
    "code": "9072",
-   "section": "s.08.00.0.e",
+   "section": "s.08.00.0.ef",
    "table": "table1",
    "row": "ruleNode",
    "column": "ruleNode_74",
@@ -8405,7 +9282,7 @@
   },
   {
    "code": "9076",
-   "section": "s.08.00.0.e",
+   "section": "s.08.00.0.ef",
    "table": "table1",
    "row": "ruleNode_2",
    "column": "ruleNode_74",
@@ -8421,7 +9298,7 @@
   },
   {
    "code": "9061",
-   "section": "s.08.00.0.e",
+   "section": "s.08.00.0.ef",
    "table": "table1",
    "row": "ruleNode_4",
    "column": "ruleNode_74",
@@ -8436,7 +9313,7 @@
   },
   {
    "code": "9078",
-   "section": "s.08.00.0.e",
+   "section": "s.08.00.0.ef",
    "table": "table1",
    "row": "ruleNode_3",
    "column": "ruleNode_74",
@@ -8450,7 +9327,7 @@
   },
   {
    "code": "1001",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_11",
    "column": "ruleNode_4",
@@ -8468,7 +9345,7 @@
   },
   {
    "code": "1002",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_11",
    "column": "ruleNode_5",
@@ -8486,7 +9363,7 @@
   },
   {
    "code": "1003",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_11",
    "column": "ruleNode_7",
@@ -8504,7 +9381,7 @@
   },
   {
    "code": "1003P",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_11",
    "column": "ruleNode_110",
@@ -8522,7 +9399,7 @@
   },
   {
    "code": "1011",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_12",
    "column": "ruleNode_4",
@@ -8540,7 +9417,7 @@
   },
   {
    "code": "1012",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_12",
    "column": "ruleNode_5",
@@ -8558,7 +9435,7 @@
   },
   {
    "code": "1013",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_12",
    "column": "ruleNode_7",
@@ -8576,7 +9453,7 @@
   },
   {
    "code": "1013P",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_12",
    "column": "ruleNode_110",
@@ -8594,7 +9471,7 @@
   },
   {
    "code": "1021",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_13",
    "column": "ruleNode_4",
@@ -8612,7 +9489,7 @@
   },
   {
    "code": "1022",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_13",
    "column": "ruleNode_5",
@@ -8630,7 +9507,7 @@
   },
   {
    "code": "1023",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_13",
    "column": "ruleNode_7",
@@ -8648,7 +9525,7 @@
   },
   {
    "code": "1023P",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table2",
    "row": "ruleNode_13",
    "column": "ruleNode_110",
@@ -8666,7 +9543,7 @@
   },
   {
    "code": "1051",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_37",
    "column": "ruleNode_32",
@@ -8683,7 +9560,7 @@
   },
   {
    "code": "1052",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_37",
    "column": "ruleNode_33",
@@ -8700,7 +9577,7 @@
   },
   {
    "code": "1053",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_37",
    "column": "ruleNode_34",
@@ -8718,7 +9595,7 @@
   },
   {
    "code": "1101",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_41",
    "column": "ruleNode_32",
@@ -8736,7 +9613,7 @@
   },
   {
    "code": "1102",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_41",
    "column": "ruleNode_33",
@@ -8754,7 +9631,7 @@
   },
   {
    "code": "1103",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_41",
    "column": "ruleNode_34",
@@ -8773,7 +9650,7 @@
   },
   {
    "code": "1111",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_42",
    "column": "ruleNode_32",
@@ -8791,7 +9668,7 @@
   },
   {
    "code": "1112",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_42",
    "column": "ruleNode_33",
@@ -8809,7 +9686,7 @@
   },
   {
    "code": "1113",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_42",
    "column": "ruleNode_34",
@@ -8828,7 +9705,7 @@
   },
   {
    "code": "1121",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_43",
    "column": "ruleNode_32",
@@ -8846,7 +9723,7 @@
   },
   {
    "code": "1122",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_43",
    "column": "ruleNode_33",
@@ -8864,7 +9741,7 @@
   },
   {
    "code": "1123",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_43",
    "column": "ruleNode_34",
@@ -8883,7 +9760,7 @@
   },
   {
    "code": "1131",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_44",
    "column": "ruleNode_32",
@@ -8901,7 +9778,7 @@
   },
   {
    "code": "1132",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_44",
    "column": "ruleNode_33",
@@ -8919,7 +9796,7 @@
   },
   {
    "code": "1133",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_44",
    "column": "ruleNode_34",
@@ -8938,7 +9815,7 @@
   },
   {
    "code": "1201",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_45",
    "column": "ruleNode_32",
@@ -8956,7 +9833,7 @@
   },
   {
    "code": "1202",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_45",
    "column": "ruleNode_33",
@@ -8974,7 +9851,7 @@
   },
   {
    "code": "1203",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_45",
    "column": "ruleNode_34",
@@ -8993,7 +9870,7 @@
   },
   {
    "code": "12001",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_47",
    "column": "ruleNode_32",
@@ -9012,7 +9889,7 @@
   },
   {
    "code": "12002",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_47",
    "column": "ruleNode_33",
@@ -9031,7 +9908,7 @@
   },
   {
    "code": "12003",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_47",
    "column": "ruleNode_34",
@@ -9051,7 +9928,7 @@
   },
   {
    "code": "12011",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_48",
    "column": "ruleNode_32",
@@ -9070,7 +9947,7 @@
   },
   {
    "code": "12012",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_48",
    "column": "ruleNode_33",
@@ -9089,7 +9966,7 @@
   },
   {
    "code": "12013",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_48",
    "column": "ruleNode_34",
@@ -9109,7 +9986,7 @@
   },
   {
    "code": "12021",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_49",
    "column": "ruleNode_32",
@@ -9128,7 +10005,7 @@
   },
   {
    "code": "12022",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_49",
    "column": "ruleNode_33",
@@ -9147,7 +10024,7 @@
   },
   {
    "code": "12023",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_49",
    "column": "ruleNode_34",
@@ -9167,7 +10044,7 @@
   },
   {
    "code": "12031",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_50",
    "column": "ruleNode_32",
@@ -9186,7 +10063,7 @@
   },
   {
    "code": "12032",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_50",
    "column": "ruleNode_33",
@@ -9205,7 +10082,7 @@
   },
   {
    "code": "12033",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_50",
    "column": "ruleNode_34",
@@ -9225,7 +10102,7 @@
   },
   {
    "code": "1211",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_46",
    "column": "ruleNode_32",
@@ -9243,7 +10120,7 @@
   },
   {
    "code": "1212",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_46",
    "column": "ruleNode_33",
@@ -9261,7 +10138,7 @@
   },
   {
    "code": "1213",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_46",
    "column": "ruleNode_34",
@@ -9280,7 +10157,7 @@
   },
   {
    "code": "12101",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_51",
    "column": "ruleNode_32",
@@ -9299,7 +10176,7 @@
   },
   {
    "code": "12102",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_51",
    "column": "ruleNode_33",
@@ -9318,7 +10195,7 @@
   },
   {
    "code": "12103",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_51",
    "column": "ruleNode_34",
@@ -9338,7 +10215,7 @@
   },
   {
    "code": "12111",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_52",
    "column": "ruleNode_32",
@@ -9357,7 +10234,7 @@
   },
   {
    "code": "12112",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_52",
    "column": "ruleNode_33",
@@ -9376,7 +10253,7 @@
   },
   {
    "code": "12113",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_52",
    "column": "ruleNode_34",
@@ -9396,7 +10273,7 @@
   },
   {
    "code": "12121",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_53",
    "column": "ruleNode_32",
@@ -9415,7 +10292,7 @@
   },
   {
    "code": "12122",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_53",
    "column": "ruleNode_33",
@@ -9434,7 +10311,7 @@
   },
   {
    "code": "12123",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_53",
    "column": "ruleNode_34",
@@ -9454,7 +10331,7 @@
   },
   {
    "code": "12131",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_54",
    "column": "ruleNode_32",
@@ -9473,7 +10350,7 @@
   },
   {
    "code": "12132",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_54",
    "column": "ruleNode_33",
@@ -9492,7 +10369,7 @@
   },
   {
    "code": "12133",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_54",
    "column": "ruleNode_34",
@@ -9512,7 +10389,7 @@
   },
   {
    "code": "1301",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_55",
    "column": "ruleNode_32",
@@ -9530,7 +10407,7 @@
   },
   {
    "code": "1302",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_55",
    "column": "ruleNode_33",
@@ -9548,7 +10425,7 @@
   },
   {
    "code": "1303",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_55",
    "column": "ruleNode_34",
@@ -9567,7 +10444,7 @@
   },
   {
    "code": "1341",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_56",
    "column": "ruleNode_32",
@@ -9585,7 +10462,7 @@
   },
   {
    "code": "1342",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_56",
    "column": "ruleNode_33",
@@ -9603,7 +10480,7 @@
   },
   {
    "code": "1343",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_56",
    "column": "ruleNode_34",
@@ -9622,7 +10499,7 @@
   },
   {
    "code": "1321",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_57",
    "column": "ruleNode_32",
@@ -9640,7 +10517,7 @@
   },
   {
    "code": "1322",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_57",
    "column": "ruleNode_33",
@@ -9658,7 +10535,7 @@
   },
   {
    "code": "1323",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_57",
    "column": "ruleNode_34",
@@ -9677,7 +10554,7 @@
   },
   {
    "code": "1331",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_58",
    "column": "ruleNode_32",
@@ -9695,7 +10572,7 @@
   },
   {
    "code": "1332",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_58",
    "column": "ruleNode_33",
@@ -9713,7 +10590,7 @@
   },
   {
    "code": "1333",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table3",
    "row": "ruleNode_58",
    "column": "ruleNode_34",
@@ -9732,7 +10609,7 @@
   },
   {
    "code": "2051",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_71",
    "column": "ruleNode_66",
@@ -9748,7 +10625,7 @@
   },
   {
    "code": "2052",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_71",
    "column": "ruleNode_67",
@@ -9764,7 +10641,7 @@
   },
   {
    "code": "2053",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_71",
    "column": "ruleNode_68",
@@ -9781,7 +10658,7 @@
   },
   {
    "code": "3051",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_15",
    "column": "ruleNode_66",
@@ -9797,7 +10674,7 @@
   },
   {
    "code": "3052",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_15",
    "column": "ruleNode_67",
@@ -9813,7 +10690,7 @@
   },
   {
    "code": "3053",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table4",
    "row": "ruleNode_15",
    "column": "ruleNode_68",
@@ -9830,7 +10707,7 @@
   },
   {
    "code": "5801",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_98",
    "column": "ruleNode_93",
@@ -9846,7 +10723,7 @@
   },
   {
    "code": "5811",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_98",
    "column": "ruleNode_127",
@@ -9862,7 +10739,7 @@
   },
   {
    "code": "5802",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_99",
    "column": "ruleNode_93",
@@ -9879,7 +10756,7 @@
   },
   {
    "code": "5812",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_99",
    "column": "ruleNode_127",
@@ -9896,7 +10773,7 @@
   },
   {
    "code": "5803",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_100",
    "column": "ruleNode_93",
@@ -9913,7 +10790,7 @@
   },
   {
    "code": "5813",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_100",
    "column": "ruleNode_127",
@@ -9930,7 +10807,7 @@
   },
   {
    "code": "58031",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_101",
    "column": "ruleNode_93",
@@ -9948,7 +10825,7 @@
   },
   {
    "code": "58131",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_101",
    "column": "ruleNode_127",
@@ -9966,7 +10843,7 @@
   },
   {
    "code": "58032",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_102",
    "column": "ruleNode_93",
@@ -9985,7 +10862,7 @@
   },
   {
    "code": "58132",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_102",
    "column": "ruleNode_127",
@@ -10004,7 +10881,7 @@
   },
   {
    "code": "58033",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_103",
    "column": "ruleNode_93",
@@ -10022,7 +10899,7 @@
   },
   {
    "code": "58133",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_103",
    "column": "ruleNode_127",
@@ -10040,7 +10917,7 @@
   },
   {
    "code": "5821",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_104",
    "column": "ruleNode_93",
@@ -10056,7 +10933,7 @@
   },
   {
    "code": "5831",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_104",
    "column": "ruleNode_127",
@@ -10072,7 +10949,7 @@
   },
   {
    "code": "5822",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_105",
    "column": "ruleNode_93",
@@ -10089,7 +10966,7 @@
   },
   {
    "code": "5832",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_105",
    "column": "ruleNode_127",
@@ -10106,7 +10983,7 @@
   },
   {
    "code": "5823",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_106",
    "column": "ruleNode_93",
@@ -10123,7 +11000,7 @@
   },
   {
    "code": "5833",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_106",
    "column": "ruleNode_127",
@@ -10140,7 +11017,7 @@
   },
   {
    "code": "5841",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_107",
    "column": "ruleNode_93",
@@ -10156,7 +11033,7 @@
   },
   {
    "code": "5851",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_107",
    "column": "ruleNode_127",
@@ -10172,7 +11049,7 @@
   },
   {
    "code": "5842",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_108",
    "column": "ruleNode_93",
@@ -10189,7 +11066,7 @@
   },
   {
    "code": "5852",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_108",
    "column": "ruleNode_127",
@@ -10206,7 +11083,7 @@
   },
   {
    "code": "5843",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_109",
    "column": "ruleNode_93",
@@ -10223,7 +11100,7 @@
   },
   {
    "code": "5853",
-   "section": "s.11.00.0.e",
+   "section": "s.11.00.0.ef",
    "table": "table5",
    "row": "ruleNode_109",
    "column": "ruleNode_127",
