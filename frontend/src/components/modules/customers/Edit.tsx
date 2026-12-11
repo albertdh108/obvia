@@ -65,6 +65,17 @@ import {
     canLookUp,
     lookUpQuietly,
 } from "@/components/modules/peppol/lib/lookup";
+import BeneficiaryFields from "@/components/modules/fiches_28150/BeneficiaryFields";
+import {
+    beneficiaryFromApi,
+    emptyBeneficiary,
+    type BeneficiaryForm,
+} from "@/components/modules/fiches_28150/lib/beneficiary";
+import {
+    getBeneficiary,
+    saveBeneficiary,
+} from "@/components/modules/fiches_28150/lib/slice";
+import type { BeneficiaryErrors } from "@/components/modules/fiches_28150/lib/schemas";
 
 /** Select value for "no language of its own: use the company language". */
 const NO_LANGUAGE = "default";
@@ -86,7 +97,11 @@ export default function Edit({
 }: EditProps) {
     const { t } = useTranslation();
     const params = useParams();
-    const id = createOnly ? null : (params["id"] ?? null);
+    const routeId = createOnly ? null : (params["id"] ?? null);
+    // Set when the contact was created but its 281.50 data was refused:
+    // the next save updates it.
+    const [createdId, setCreatedId] = React.useState<string | null>(null);
+    const id = routeId ?? createdId;
     const [searchParams] = useSearchParams();
     // A new contact made from the supplier list starts as a supplier.
     const newSupplier = searchParams.get("role") === "supplier";
@@ -115,6 +130,37 @@ export default function Edit({
         useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
     );
     const [errors, setErrors] = React.useState<CustomerErrors | null>(null);
+    const [beneficiary, setBeneficiary] =
+        React.useState<BeneficiaryForm>(emptyBeneficiary());
+    const [wasBeneficiary, setWasBeneficiary] = React.useState(false);
+    const [beneficiaryErrors, setBeneficiaryErrors] =
+        React.useState<BeneficiaryErrors | null>(null);
+
+    /** Saves the 281.50 data after the contact; false when refused. */
+    const saveFiche = async (customerId: string): Promise<boolean> => {
+        const flagged = beneficiary.is_beneficiary && form.is_supplier === true;
+        if (!flagged && !wasBeneficiary) return true;
+        const result = await dispatch(
+            saveBeneficiary({
+                input: {
+                    ...beneficiary,
+                    is_beneficiary: flagged,
+                    customer_id: customerId,
+                },
+            }),
+        ).unwrap();
+        let saved = false;
+        handleApiResult(result, {
+            onSuccess: ({ data }) => {
+                saved = true;
+                setWasBeneficiary(data.is_beneficiary);
+                setBeneficiaryErrors(null);
+            },
+            onFieldErrors: setBeneficiaryErrors,
+            onError: (message) => toast.add({ type: "error", title: message }),
+        });
+        return saved;
+    };
 
     function setFormField<Key extends keyof CustomerFormState>(
         field: Key,
@@ -144,6 +190,16 @@ export default function Edit({
             }),
         ).unwrap();
 
+        if (
+            result.kind === "success" &&
+            typeof result.data.data !== "undefined"
+        ) {
+            const created = result.data.data.id;
+            if (!(await saveFiche(created))) {
+                setCreatedId(created);
+                return;
+            }
+        }
         handleApiResult(result, {
             onSuccess: ({ data }) => {
                 toast.add({
@@ -188,6 +244,9 @@ export default function Edit({
             }),
         ).unwrap();
 
+        if (result.kind === "success" && id !== null) {
+            if (!(await saveFiche(id))) return;
+        }
         handleApiResult(result, {
             onSuccess: () => {
                 toast.add({
@@ -204,8 +263,23 @@ export default function Edit({
     };
 
     useEffect(() => {
-        if (typeof id === "string") {
-            dispatch(get_full({ uuid: id }))
+        if (typeof routeId !== "string") return;
+        dispatch(getBeneficiary({ customer_id: routeId }))
+            .unwrap()
+            .then((result) =>
+                handleApiResult(result, {
+                    onSuccess: ({ data }) => {
+                        setBeneficiary(beneficiaryFromApi(data));
+                        setWasBeneficiary(data.is_beneficiary);
+                    },
+                }),
+            )
+            .catch(() => undefined);
+    }, [dispatch, routeId]);
+
+    useEffect(() => {
+        if (typeof routeId === "string") {
+            dispatch(get_full({ uuid: routeId }))
                 .unwrap()
                 .then(async (result) => {
                     handleApiResult(result, {
@@ -257,7 +331,7 @@ export default function Edit({
                     });
                 });
         }
-    }, [dispatch, id, setErrors]);
+    }, [dispatch, routeId, setErrors]);
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
@@ -676,6 +750,17 @@ export default function Edit({
                             </Field>
                         </FieldGroup>
                     </FieldSet>
+                    {form.is_supplier ? (
+                        <BeneficiaryFields
+                            customerType={form.customer_type ?? "natural"}
+                            value={beneficiary}
+                            onChange={(value) => {
+                                setBeneficiaryErrors(null);
+                                setBeneficiary(value);
+                            }}
+                            errors={beneficiaryErrors}
+                        />
+                    ) : null}
                     <div className="mt-8">
                         <Address
                             label={t("customers.billing_address")}

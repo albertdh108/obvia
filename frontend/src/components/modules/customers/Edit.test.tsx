@@ -29,6 +29,10 @@ vi.mock("@/components/modules/customers/lib/slice.ts", () => ({
     create: (payload: unknown) => ({ kind: "create", payload }),
     update: (payload: unknown) => ({ kind: "update", payload }),
 }));
+vi.mock("@/components/modules/fiches_28150/lib/slice", () => ({
+    getBeneficiary: (payload: unknown) => ({ kind: "get_fiche", payload }),
+    saveBeneficiary: (payload: unknown) => ({ kind: "save_fiche", payload }),
+}));
 vi.mock("@/components/modules/address/Address", () => ({
     default: () => null,
 }));
@@ -135,5 +139,97 @@ describe("customer editor mode", () => {
             kind: "create",
             payload: { input: expect.objectContaining({ id: null }) },
         });
+    });
+
+    it("saves the 281.50 data of a supplier after the contact", async () => {
+        mocks.id = "customer-id";
+        const supplier = { ...customer, is_supplier: true };
+        let saveFiche: unknown = {
+            kind: "http_error",
+            status: 422,
+            body: {
+                error: {
+                    message: "Kérjük ellenőrizze a hibás mezőket!",
+                    fields: {
+                        national_number:
+                            "Érvénytelen belga személyi azonosító szám",
+                    },
+                },
+            },
+        };
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () => {
+                switch (action.kind) {
+                    case "accounts":
+                        return { kind: "success", data: { data: [] } };
+                    case "get_fiche":
+                        return {
+                            kind: "success",
+                            data: {
+                                data: {
+                                    customer_id: "customer-id",
+                                    is_beneficiary: true,
+                                    customer_type: "natural",
+                                    national_number: null,
+                                },
+                            },
+                        };
+                    case "save_fiche":
+                        return saveFiche;
+                    default:
+                        return { kind: "success", data: { data: supplier } };
+                }
+            },
+        }));
+        render(<Edit />);
+
+        const number = await screen.findByLabelText(
+            "Belga személyi azonosító szám",
+        );
+        fireEvent.change(number, { target: { value: "12345678901" } });
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        // Refused: the form stays with the message.
+        expect(
+            await screen.findByText(
+                "Érvénytelen belga személyi azonosító szám",
+            ),
+        ).toBeInTheDocument();
+        expect(mocks.navigate).not.toHaveBeenCalled();
+        expect(mocks.dispatch).toHaveBeenCalledWith({
+            kind: "save_fiche",
+            payload: {
+                input: expect.objectContaining({
+                    customer_id: "customer-id",
+                    is_beneficiary: true,
+                    national_number: "12345678901",
+                }),
+            },
+        });
+
+        saveFiche = {
+            kind: "success",
+            status: 200,
+            data: {
+                data: { customer_id: "customer-id", is_beneficiary: true },
+            },
+        };
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() =>
+            expect(mocks.navigate).toHaveBeenCalledWith("/vevo/lista"),
+        );
+    });
+
+    it("hides the 281.50 data of a contact that is no supplier", async () => {
+        mocks.id = "customer-id";
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
+        );
+        expect(screen.queryByTestId("fiche-28150")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+        expect(mocks.dispatch).not.toHaveBeenCalledWith(
+            expect.objectContaining({ kind: "save_fiche" }),
+        );
     });
 });

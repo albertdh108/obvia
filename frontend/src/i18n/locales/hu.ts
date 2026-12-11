@@ -133,6 +133,7 @@ export const hu = {
         vat_returns: "Áfabevallások",
         client_listing: "Vevőlista",
         intra_listing: "Közösségi összesítő",
+        fiches_28150: "Fiche 281.50 (díjak)",
     },
     breadcrumb: {
         database: {
@@ -283,6 +284,7 @@ export const hu = {
         },
         client_listing: "Vevőlista",
         intra_listing: "Közösségi összesítő",
+        fiches_28150: "Fiche 281.50",
     },
     auth: {
         login: {
@@ -737,6 +739,8 @@ export const hu = {
         example_code: "400000",
         example_name: "Vevők",
         filter_field: "Keresés ebben",
+        fiche_28150_box: "281.50 rovat",
+        fiche_28150_none: "Nincs",
     },
     fiscal_years: {
         entity: "Üzleti év",
@@ -1198,6 +1202,37 @@ export const hu = {
         no_rows: "Ebben a listában nincs vevő.",
         client_listing_hint:
             "Belga adószámmal rendelkező vevők legalább 250 euró éves forgalommal.",
+    },
+    fiches_28150: {
+        title: "Fiche 281.50",
+        is_beneficiary: "Fiche 281.50 (díjak, jutalékok)",
+        beneficiary_hint:
+            "A díjakról, jutalékokról és költségtérítésekről évente fiche 281.50 készül, ha a kifizetés több mint 250 euró.",
+        national_number: "Belga személyi azonosító szám",
+        first_name: "Keresztnév",
+        last_name: "Vezetéknév",
+        birth_date: "Születési dátum",
+        birth_place: "Születési hely",
+        profession: "Foglalkozás",
+        missing: "Hiányzik",
+        box_2060: "2060 jutalékok",
+        box_2061: "2061 díjak, tiszteletdíjak",
+        box_2062: "2062 természetbeni juttatások",
+        box_2063: "2063 költségtérítések",
+        box_2064: "2064 összesen",
+        report_hint:
+            "A naptári évben kifizetett összeg (áfa nélkül) azoknak a beszállítóknak, akiknél be van jelölve a 281.50. A beszerzési számla sorai a főkönyvi számla 281.50 rovata szerint oszlanak meg. Fiche csak 250 euró felett készül; áfás számlát kiállító uniós adószámos beszállító nem kap fiche-t.",
+        debtor: "Kifizető",
+        identification: "Azonosító",
+        excluded: "Áfás számlák (nem kerül rá)",
+        status: "Fiche",
+        fiche_number: "{{number}}. fiche",
+        below_threshold: "250 euró alatt",
+        no_rows: "Ebben az évben nem volt kifizetés 281.50-es beszállítónak.",
+        contact: "Kapcsolattartó",
+        download: "JSON-fájl letöltése",
+        download_hint:
+            "Töltse fel a fájlt a Belcotax-on-web oldalon. Az azonos kulcsú fiche-ek újraküldéskor felülírják a korábbiakat.",
     },
     year_end: {
         title: "{{name}} üzleti év zárása",

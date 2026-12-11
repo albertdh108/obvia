@@ -39,6 +39,7 @@ import { formatDateLocal } from "@/lib/utils.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { get } from "./lib/slice";
 import type { Account } from "./lib/schemas";
+import { isFiche28150Box } from "./lib/schemas";
 
 export default function View() {
     const { t } = useTranslation();
@@ -68,6 +69,12 @@ export default function View() {
         [
             t("accounts.allows_posting"),
             data.allows_posting ? t("common.yes") : t("common.no"),
+        ],
+        [
+            t("accounts.fiche_28150_box"),
+            isFiche28150Box(data.fiche_28150_box)
+                ? t(`fiches_28150.box_${data.fiche_28150_box}`)
+                : t("accounts.fiche_28150_none"),
         ],
         [
             t("common.status"),

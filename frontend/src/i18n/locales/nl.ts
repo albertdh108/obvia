@@ -133,6 +133,7 @@ export const nl: Translation = {
         vat_returns: "Btw-aangiftes",
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
+        fiches_28150: "Fiches 281.50 (erelonen)",
     },
     breadcrumb: {
         database: {
@@ -283,6 +284,7 @@ export const nl: Translation = {
         },
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
+        fiches_28150: "Fiches 281.50",
     },
     auth: {
         login: {
@@ -734,6 +736,8 @@ export const nl: Translation = {
         example_code: "400000",
         example_name: "Handelsdebiteuren",
         filter_field: "Zoeken in",
+        fiche_28150_box: "Vak fiche 281.50",
+        fiche_28150_none: "Geen",
     },
     fiscal_years: {
         entity: "Boekjaar",
@@ -1198,6 +1202,38 @@ export const nl: Translation = {
         no_rows: "Geen klanten in deze listing.",
         client_listing_hint:
             "Klanten met een Belgisch btw-nummer en minstens 250 euro omzet in het jaar.",
+    },
+    fiches_28150: {
+        title: "Fiches 281.50",
+        is_beneficiary: "Fiche 281.50 (erelonen, commissies)",
+        beneficiary_hint:
+            "Commissies, erelonen en kosten betaald aan deze leverancier komen op een jaarlijkse fiche 281.50 als ze meer dan 250 euro bedragen.",
+        national_number: "Rijksregisternummer",
+        first_name: "Voornaam",
+        last_name: "Naam",
+        birth_date: "Geboortedatum",
+        birth_place: "Geboorteplaats",
+        profession: "Beroep",
+        missing: "Ontbreekt",
+        box_2060: "2060 commissies",
+        box_2061: "2061 erelonen",
+        box_2062: "2062 voordelen van alle aard",
+        box_2063: "2063 kosten",
+        box_2064: "2064 totaal",
+        report_hint:
+            "Wat in het kalenderjaar betaald werd (zonder btw) aan leveranciers met fiche 281.50 aangevinkt, verdeeld volgens het vak 281.50 van de kostenrekeningen. Een fiche alleen boven 250 euro; geen fiche voor leveranciers met een Europees btw-nummer die btw aanrekenden.",
+        debtor: "Schuldenaar",
+        identification: "Identificatie",
+        excluded: "Facturen met btw (niet op de fiche)",
+        status: "Fiche",
+        fiche_number: "Fiche {{number}}",
+        below_threshold: "Onder 250 euro",
+        no_rows:
+            "Geen betalingen aan leveranciers met fiche 281.50 in dit jaar.",
+        contact: "Contactpersoon",
+        download: "JSON-bestand downloaden",
+        download_hint:
+            "Laad het bestand op in Belcotax-on-web. Een fiche met dezelfde sleutel opnieuw versturen vervangt ze.",
     },
     year_end: {
         title: "Boekjaar {{name}} afsluiten",

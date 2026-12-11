@@ -47,6 +47,7 @@ import { useTranslation } from "react-i18next";
 import { formatVatNumber } from "@/lib/vat_number";
 import { CustomerPeppolRows } from "@/components/modules/peppol/CustomerPeppolRows";
 import OpenItems from "@/components/modules/opening_balances/OpenItems";
+import BeneficiaryRows from "@/components/modules/fiches_28150/BeneficiaryRows";
 
 export default function View() {
     const { t } = useTranslation();
@@ -149,6 +150,9 @@ export default function View() {
                                             }}
                                             tz={claims?.tz}
                                         />
+                                    ) : null}
+                                    {data.is_supplier ? (
+                                        <BeneficiaryRows customerId={data.id} />
                                     ) : null}
                                     <TableRow>
                                         <TableCell>

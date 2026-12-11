@@ -33,14 +33,25 @@ import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { YesNoSelect } from "@/components/modules/accounting_shared/YesNoSelect";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select.tsx";
 import { get, save } from "./lib/slice";
-import type { AccountError } from "./lib/schemas";
+import { FICHE_28150_BOXES, type AccountError } from "./lib/schemas";
+
+/** The select cannot hold "": this stands for "no box". */
+const NO_BOX = "none";
 
 interface AccountForm {
     code: string;
     name: string;
     allows_posting: boolean;
     is_active: boolean;
+    fiche_28150_box: string;
 }
 
 export default function Edit() {
@@ -53,6 +64,7 @@ export default function Edit() {
         name: "",
         allows_posting: true,
         is_active: true,
+        fiche_28150_box: "",
     });
     const [errors, setErrors] = React.useState<AccountError | null>(null);
     const isInvalid = (field: keyof AccountError) => !!errors?.[field];
@@ -78,6 +90,7 @@ export default function Edit() {
                             name: data.name,
                             allows_posting: data.allows_posting,
                             is_active: data.is_active,
+                            fiche_28150_box: data.fiche_28150_box ?? "",
                         }),
                 }),
             )
@@ -170,6 +183,39 @@ export default function Edit() {
                                 invalid={isInvalid("is_active")}
                             />
                             <FieldErrorV2 error={errors?.is_active} />
+                        </Field>
+                        <Field data-invalid={isInvalid("fiche_28150_box")}>
+                            <FieldLabel htmlFor="fiche_28150_box">
+                                {t("accounts.fiche_28150_box")}
+                            </FieldLabel>
+                            <Select
+                                value={form.fiche_28150_box || NO_BOX}
+                                onValueChange={(value) =>
+                                    setField(
+                                        "fiche_28150_box",
+                                        value === NO_BOX ? "" : value,
+                                    )
+                                }
+                            >
+                                <SelectTrigger
+                                    id="fiche_28150_box"
+                                    className="w-full"
+                                    aria-invalid={isInvalid("fiche_28150_box")}
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={NO_BOX}>
+                                        {t("accounts.fiche_28150_none")}
+                                    </SelectItem>
+                                    {FICHE_28150_BOXES.map((code) => (
+                                        <SelectItem key={code} value={code}>
+                                            {t(`fiches_28150.box_${code}`)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FieldErrorV2 error={errors?.fiche_28150_box} />
                         </Field>
                     </FieldGroup>
                 </FieldSet>

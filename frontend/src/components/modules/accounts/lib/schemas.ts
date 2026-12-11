@@ -34,7 +34,16 @@ export const accountUserInputSchema = z.looseObject({
     name: z.string(),
     allows_posting: z.boolean(),
     is_active: z.boolean(),
+    /** Box of fiche 281.50 (2060-2063); "" for none. */
+    fiche_28150_box: z.string().optional(),
 });
+
+/** The boxes of fiche 281.50 an expense account can feed. */
+export const FICHE_28150_BOXES = ["2060", "2061", "2062", "2063"] as const;
+export type Fiche28150Box = (typeof FICHE_28150_BOXES)[number];
+
+export const isFiche28150Box = (code: unknown): code is Fiche28150Box =>
+    FICHE_28150_BOXES.some((box) => box === code);
 
 export const accountErrorSchema = z.looseObject({
     id: nullableString,
@@ -42,6 +51,7 @@ export const accountErrorSchema = z.looseObject({
     name: nullableString,
     allows_posting: nullableString,
     is_active: nullableString,
+    fiche_28150_box: nullableString,
 });
 
 export const accountSchema = z.looseObject({
@@ -50,6 +60,7 @@ export const accountSchema = z.looseObject({
     name: z.string(),
     allows_posting: z.boolean(),
     is_active: z.boolean(),
+    fiche_28150_box: nullableString,
     created_by_id: nullableString,
     created_by: nullableString,
     created_at: z.string(),

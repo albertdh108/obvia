@@ -132,6 +132,7 @@ export const en: Translation = {
         vat_returns: "VAT returns",
         client_listing: "Client listing",
         intra_listing: "Intra-Community listing",
+        fiches_28150: "Forms 281.50 (fees)",
     },
     breadcrumb: {
         database: {
@@ -282,6 +283,7 @@ export const en: Translation = {
         },
         client_listing: "Client listing",
         intra_listing: "Intra-Community listing",
+        fiches_28150: "Forms 281.50",
     },
     auth: {
         login: {
@@ -733,6 +735,8 @@ export const en: Translation = {
         example_code: "400000",
         example_name: "Trade debtors",
         filter_field: "Search in",
+        fiche_28150_box: "281.50 box",
+        fiche_28150_none: "None",
     },
     fiscal_years: {
         entity: "Fiscal year",
@@ -1194,6 +1198,37 @@ export const en: Translation = {
         no_rows: "No customers in this listing.",
         client_listing_hint:
             "Customers with a Belgian VAT number and at least 250 euro turnover in the year.",
+    },
+    fiches_28150: {
+        title: "Forms 281.50",
+        is_beneficiary: "Form 281.50 (fees, commissions)",
+        beneficiary_hint:
+            "Fees, commissions and expenses paid to this supplier go on a yearly form 281.50 when they exceed 250 euro.",
+        national_number: "Belgian national register number",
+        first_name: "First name",
+        last_name: "Last name",
+        birth_date: "Date of birth",
+        birth_place: "Place of birth",
+        profession: "Profession",
+        missing: "Missing",
+        box_2060: "2060 commissions",
+        box_2061: "2061 fees",
+        box_2062: "2062 benefits in kind",
+        box_2063: "2063 expenses",
+        box_2064: "2064 total",
+        report_hint:
+            "What was paid in the calendar year (excluding VAT) to suppliers with the 281.50 flag, split by the 281.50 box of the expense accounts. A form only above 250 euro; none for suppliers with an EU VAT number whose invoices carry VAT.",
+        debtor: "Debtor",
+        identification: "Identification",
+        excluded: "Invoices with VAT (not on the form)",
+        status: "Form",
+        fiche_number: "Form {{number}}",
+        below_threshold: "Below 250 euro",
+        no_rows: "No payments to 281.50 suppliers in this year.",
+        contact: "Contact person",
+        download: "Download JSON file",
+        download_hint:
+            "Upload the file in Belcotax-on-web. Sending a form with the same key again replaces it.",
     },
     year_end: {
         title: "Close fiscal year {{name}}",

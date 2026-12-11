@@ -133,6 +133,7 @@ export const fr: Translation = {
         vat_returns: "Déclarations TVA",
         client_listing: "Listing clients",
         intra_listing: "Relevé intracommunautaire",
+        fiches_28150: "Fiches 281.50 (honoraires)",
     },
     breadcrumb: {
         database: {
@@ -283,6 +284,7 @@ export const fr: Translation = {
         },
         client_listing: "Listing clients",
         intra_listing: "Relevé intracommunautaire",
+        fiches_28150: "Fiches 281.50",
     },
     auth: {
         login: {
@@ -736,6 +738,8 @@ export const fr: Translation = {
         example_code: "400000",
         example_name: "Clients",
         filter_field: "Rechercher dans",
+        fiche_28150_box: "Case fiche 281.50",
+        fiche_28150_none: "Aucune",
     },
     fiscal_years: {
         entity: "Exercice",
@@ -1199,6 +1203,38 @@ export const fr: Translation = {
         no_rows: "Aucun client dans ce listing.",
         client_listing_hint:
             "Clients avec un numéro de TVA belge et au moins 250 euros de chiffre d'affaires dans l'année.",
+    },
+    fiches_28150: {
+        title: "Fiches 281.50",
+        is_beneficiary: "Fiche 281.50 (honoraires, commissions)",
+        beneficiary_hint:
+            "Les commissions, honoraires et frais payés à ce fournisseur figurent sur une fiche 281.50 annuelle lorsqu'ils dépassent 250 euros.",
+        national_number: "Numéro de registre national",
+        first_name: "Prénom",
+        last_name: "Nom",
+        birth_date: "Date de naissance",
+        birth_place: "Lieu de naissance",
+        profession: "Profession",
+        missing: "Manquant",
+        box_2060: "2060 commissions",
+        box_2061: "2061 honoraires",
+        box_2062: "2062 avantages de toute nature",
+        box_2063: "2063 frais",
+        box_2064: "2064 total",
+        report_hint:
+            "Ce qui a été payé pendant l'année civile (hors TVA) aux fournisseurs avec la fiche 281.50 cochée, réparti selon la case 281.50 des comptes de charges. Une fiche seulement au-delà de 250 euros ; aucune pour les fournisseurs avec un numéro de TVA européen qui ont facturé la TVA.",
+        debtor: "Débiteur",
+        identification: "Identification",
+        excluded: "Factures avec TVA (pas sur la fiche)",
+        status: "Fiche",
+        fiche_number: "Fiche {{number}}",
+        below_threshold: "Moins de 250 euros",
+        no_rows:
+            "Aucun paiement à des fournisseurs avec fiche 281.50 cette année.",
+        contact: "Personne de contact",
+        download: "Télécharger le fichier JSON",
+        download_hint:
+            "Chargez le fichier dans Belcotax-on-web. Renvoyer une fiche avec la même clé la remplace.",
     },
     year_end: {
         title: "Clôturer l'exercice {{name}}",

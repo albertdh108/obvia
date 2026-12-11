@@ -66,6 +66,7 @@ import {
     UserRoundCog,
     House,
     FileSpreadsheet,
+    FileUser,
     Users,
     Globe,
 } from "lucide-react";
@@ -361,6 +362,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         isActive: location.pathname.includes(
                             "/afa-lista/kozossegi",
                         ),
+                    },
+                    {
+                        title: t("nav.fiches_28150"),
+                        url: "/fiche-28150",
+                        private: true,
+                        needActiveDatabase: true,
+                        icon: <FileUser />,
+                        isActive: location.pathname.includes("/fiche-28150"),
                     },
                     {
                         title: t("nav.accounts"),
