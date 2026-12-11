@@ -1,0 +1,3994 @@
+{
+ "note": "Derived from the CBSO taxonomy 26.0.15, source: National Bank of Belgium",
+ "legal_forms": [
+  {
+   "code": "m001",
+   "label": {
+    "en": "European cooperative society",
+    "fr": "Société coopérative européenne",
+    "nl": "Europese coöperatieve vennootschap",
+    "de": "Europäische Genossenschaft"
+   }
+  },
+  {
+   "code": "m002",
+   "label": {
+    "en": "Pension scheme organisation",
+    "fr": "Organisme de financement de pensions",
+    "nl": "Organisme voor de financiering van pensioenen",
+    "de": "Organismus für die Finanzierung von Pensionen"
+   }
+  },
+  {
+   "code": "m011",
+   "label": {
+    "en": "General partnership",
+    "fr": "Société en nom collectif",
+    "nl": "Vennootschap onder firma",
+    "de": "Offene Handelsgesellschaft"
+   }
+  },
+  {
+   "code": "m014",
+   "label": {
+    "en": "Public limited company",
+    "fr": "Société anonyme",
+    "nl": "Naamloze vennootschap",
+    "de": "Aktiengesellschaft"
+   }
+  },
+  {
+   "code": "m017",
+   "label": {
+    "en": "Non-profit organization",
+    "fr": "Association sans but lucratif",
+    "nl": "Vereniging zonder winstoogmerk",
+    "de": "Vereinigung ohne Gewinnerzielungsabsicht"
+   }
+  },
+  {
+   "code": "m021",
+   "label": {
+    "en": "Private mutual insurance fund",
+    "fr": "Soc. d'assur. mutuelle / Caisse commune d'assur. droit privé",
+    "nl": "Onderlinge verzekeringsvereniging/Gemeenschappelijke verzekeringskas (privaat recht)",
+    "de": "Privatrechtl. Versicherungsgesellschaft auf Gegenseitigkeit"
+   }
+  },
+  {
+   "code": "m026",
+   "label": {
+    "en": "Private foundation",
+    "fr": "Fondation privée",
+    "nl": "Private stichting",
+    "de": "Private Stiftung"
+   }
+  },
+  {
+   "code": "m027",
+   "label": {
+    "en": "European company (Societas Europaea)",
+    "fr": "Société européenne (Societas Europaea)",
+    "nl": "Europese vennootschap (Societas Europaea)",
+    "de": "Europäische Gesellschaft"
+   }
+  },
+  {
+   "code": "m029",
+   "label": {
+    "en": "Public utility foundation",
+    "fr": "Fondation d'utilité publique",
+    "nl": "Stichting van openbaar nut",
+    "de": "Gemeinnützige Stiftung"
+   }
+  },
+  {
+   "code": "m030",
+   "label": {
+    "en": "Foreign company",
+    "fr": "Entreprise étrangère",
+    "nl": "Buitenlandse entiteit",
+    "de": "Ausländische Gesellschaft"
+   }
+  },
+  {
+   "code": "m065",
+   "label": {
+    "en": "European economic assoc with registered seat in Belgium",
+    "fr": "Groupement européen d'intérêt économique, siège en Belgique",
+    "nl": "Europees economisch samenwerkingsverband met zetel in België",
+    "de": "Europäische wirtschaftl. Interessenvereinigung Sitz Belgien"
+   }
+  },
+  {
+   "code": "m114",
+   "label": {
+    "en": "Public limited company",
+    "fr": "Société anonyme de droit public",
+    "nl": "Naamloze vennootschap (Publiek recht)",
+    "de": "Öffentlich-rechtliche Aktiengesellschaft"
+   }
+  },
+  {
+   "code": "m125",
+   "label": {
+    "en": "International non-profit organization",
+    "fr": "Association internationale sans but lucratif",
+    "nl": "Internationale vereniging zonder winstoogmerk",
+    "de": "Internationale Vereinigung ohne Gewinnerzielungsabsicht"
+   }
+  },
+  {
+   "code": "m265",
+   "label": {
+    "en": "Europ. Econ. assoc wo reg.seat but with est. unit in Belgium",
+    "fr": "Groupement européen d'intérêt économique sans siège",
+    "nl": "Europees economisch samenwerkingsverband zonder zetel met vestiging in België",
+    "de": "Europ. wirtschaft. Interessenv. ohne Sitz mit Niederl. Belg."
+   }
+  },
+  {
+   "code": "m418",
+   "label": {
+    "en": "Autonomous municipal company",
+    "fr": "Régie communale autonome",
+    "nl": "Autonoom gemeentebedrijf",
+    "de": "Autonome Gemeinderegie"
+   }
+  },
+  {
+   "code": "m610",
+   "label": {
+    "en": "Private limited company",
+    "fr": "Société à responsabilité limitée",
+    "nl": "Besloten vennootschap",
+    "de": "Gesellschaft mit beschränkter Haftung"
+   }
+  },
+  {
+   "code": "m612",
+   "label": {
+    "en": "Limited partnership",
+    "fr": "Société en commandite",
+    "nl": "Commanditaire vennootschap",
+    "de": "Kommanditgesellschaft"
+   }
+  },
+  {
+   "code": "m706",
+   "label": {
+    "en": "Cooperative society",
+    "fr": "Société coopérative",
+    "nl": "Coöperatieve vennootschap",
+    "de": "Genossenschaft"
+   }
+  },
+  {
+   "code": "m716",
+   "label": {
+    "en": "Cooperative society governed by public law",
+    "fr": "Société coopérative de droit public",
+    "nl": "Coöperatieve vennootschap van publiek recht",
+    "de": "Öffentlich-rechtlicheGenossenschaft"
+   }
+  },
+  {
+   "code": "m616",
+   "label": {
+    "en": "Private limited company governed by public law",
+    "fr": "Société à responsabilité limitée de droit public",
+    "nl": "Besloten Vennootschap van publiek recht",
+    "de": "Öffentlich-rechtliche Gesellschaft mit beschränkter Haftung"
+   }
+  }
+ ],
+ "courts": [
+  {
+   "code": "m31",
+   "label": {
+    "en": "Brussels, French-speaking",
+    "fr": "Bruxelles, francophone",
+    "nl": "Brussel, Franstalige",
+    "de": "Brüssel, französischsprachig"
+   }
+  },
+  {
+   "code": "m32",
+   "label": {
+    "en": "Brussels, Dutch-speaking",
+    "fr": "Bruxelles, néerlandophone",
+    "nl": "Brussel, Nederlandstalige",
+    "de": "Brüssel, niederländischsprachig"
+   }
+  },
+  {
+   "code": "m03",
+   "label": {
+    "en": "Antwerp, division Antwerp",
+    "fr": "Anvers, division Anvers",
+    "nl": "Antwerpen, afdeling Antwerpen",
+    "de": "Antwerpen, Abteilung Antwerpen"
+   }
+  },
+  {
+   "code": "m10",
+   "label": {
+    "en": "Antwerp, division Hasselt",
+    "fr": "Anvers, division Hasselt",
+    "nl": "Antwerpen, afdeling Hasselt",
+    "de": "Antwerpen, Abteilung Hasselt"
+   }
+  },
+  {
+   "code": "m17",
+   "label": {
+    "en": "Antwerp, division Mechelen",
+    "fr": "Anvers, division Malines",
+    "nl": "Antwerpen, afdeling Mechelen",
+    "de": "Antwerpen, Abteilung Mecheln"
+   }
+  },
+  {
+   "code": "m25",
+   "label": {
+    "en": "Antwerp, division Tongeren",
+    "fr": "Anvers, division Tongres",
+    "nl": "Antwerpen, afdeling Tongeren",
+    "de": "Antwerpen, Abteilung Tongern"
+   }
+  },
+  {
+   "code": "m27",
+   "label": {
+    "en": "Antwerp, division Turnhout",
+    "fr": "Anvers, division Turnhout",
+    "nl": "Antwerpen, afdeling Turnhout",
+    "de": "Antwerpen, Abteilung Turnhout"
+   }
+  },
+  {
+   "code": "m30",
+   "label": {
+    "en": "Eupen",
+    "fr": "Eupen",
+    "nl": "Eupen",
+    "de": "Eupen"
+   }
+  },
+  {
+   "code": "m05",
+   "label": {
+    "en": "Ghent, division Bruges",
+    "fr": "Gand, division Bruges",
+    "nl": "Gent, afdeling Brugge",
+    "de": "Gent, Abteilung Brügge"
+   }
+  },
+  {
+   "code": "m07",
+   "label": {
+    "en": "Ghent, division Dendermonde",
+    "fr": "Gand, division Termonde",
+    "nl": "Gent, afdeling Dendermonde",
+    "de": "Gent, Abteilung Dendermonde"
+   }
+  },
+  {
+   "code": "m09",
+   "label": {
+    "en": "Ghent, division Ghent",
+    "fr": "Gand, division Gand",
+    "nl": "Gent, afdeling Gent",
+    "de": "Gent, Abteilung Gent"
+   }
+  },
+  {
+   "code": "m12",
+   "label": {
+    "en": "Ghent, division Ieper",
+    "fr": "Gand, division Ypres",
+    "nl": "Gent, afdeling Ieper",
+    "de": "Gent, Abteilung Ypern"
+   }
+  },
+  {
+   "code": "m13",
+   "label": {
+    "en": "Ghent, division Kortrijk",
+    "fr": "Gand, division Courtrai",
+    "nl": "Gent, afdeling Kortrijk",
+    "de": "Gent, Abteilung Kortrijk"
+   }
+  },
+  {
+   "code": "m22",
+   "label": {
+    "en": "Ghent, division Ostend",
+    "fr": "Gand, division Ostende",
+    "nl": "Gent, afdeling Oostende",
+    "de": "Gent, Abteilung Ostende"
+   }
+  },
+  {
+   "code": "m23",
+   "label": {
+    "en": "Ghent, division Oudenaarde",
+    "fr": "Gand, division Audenarde",
+    "nl": "Gent, afdeling Oudenaarde",
+    "de": "Gent, Abteilung Oudenaarde"
+   }
+  },
+  {
+   "code": "m29",
+   "label": {
+    "en": "Ghent, division Veurne",
+    "fr": "Gand, division Veurne",
+    "nl": "Gent, afdeling Veurne",
+    "de": "Gent, Abteilung Veurne"
+   }
+  },
+  {
+   "code": "m14",
+   "label": {
+    "en": "Leuven",
+    "fr": "Louvain",
+    "nl": "Leuven",
+    "de": "Löwen"
+   }
+  },
+  {
+   "code": "m04",
+   "label": {
+    "en": "Liège, division Arlon",
+    "fr": "Liège, division Arlon",
+    "nl": "Luik, afdeling Aarlen",
+    "de": "Lüttich, Abteilung Arlon"
+   }
+  },
+  {
+   "code": "m08",
+   "label": {
+    "en": "Liège, division Dinant",
+    "fr": "Liège, division Dinant",
+    "nl": "Luik, afdeling Dinant",
+    "de": "Lüttich, Abteilung Dinant"
+   }
+  },
+  {
+   "code": "m11",
+   "label": {
+    "en": "Liège, division Huy",
+    "fr": "Liège, division Huy",
+    "nl": "Luik, afdeling Hoei",
+    "de": "Lüttich, Abteilung Huy"
+   }
+  },
+  {
+   "code": "m15",
+   "label": {
+    "en": "Liège, division Liège",
+    "fr": "Liège, division Liège",
+    "nl": "Luik, afdeling Luik",
+    "de": "Lüttich, Abteilung Lüttich"
+   }
+  },
+  {
+   "code": "m16",
+   "label": {
+    "en": "Liège, division Marche-en-Famenne",
+    "fr": "Liège, division Marche-en-Famenne",
+    "nl": "Luik, afdeling Marche-en-Famenne",
+    "de": "Lüttich, Abteilung Marche-en-Famenne"
+   }
+  },
+  {
+   "code": "m19",
+   "label": {
+    "en": "Liège, division Namur",
+    "fr": "Liège, division Namur",
+    "nl": "Luik, afdeling Namen",
+    "de": "Lüttich, Abteilung Namur"
+   }
+  },
+  {
+   "code": "m20",
+   "label": {
+    "en": "Liège, division Neufchâteau",
+    "fr": "Liège, division Neufchâteau",
+    "nl": "Luik, afdeling Neufchâteau",
+    "de": "Lüttich, Abteilung Neufchâteau"
+   }
+  },
+  {
+   "code": "m28",
+   "label": {
+    "en": "Liège, division Verviers",
+    "fr": "Liège, division Verviers",
+    "nl": "Luik, afdeling Verviers",
+    "de": "Lüttich, Abteilung Verviers"
+   }
+  },
+  {
+   "code": "m06",
+   "label": {
+    "en": "Hainaut, division Charleroi",
+    "fr": "Hainaut, division Charleroi",
+    "nl": "Henegouwen, afdeling Charleroi",
+    "de": "Hennegau, Abteilung Charleroi"
+   }
+  },
+  {
+   "code": "m18",
+   "label": {
+    "en": "Hainaut, division Mons",
+    "fr": "Hainaut, division Mons",
+    "nl": "Henegouwen, afdeling Bergen",
+    "de": "Hennegau, Abteilung Mons"
+   }
+  },
+  {
+   "code": "m26",
+   "label": {
+    "en": "Hainaut, division Tournai",
+    "fr": "Hainaut, division Tournai",
+    "nl": "Henegouwen, afdeling Doornik",
+    "de": "Hennegau, Abteilung Tournai"
+   }
+  },
+  {
+   "code": "m21",
+   "label": {
+    "en": "Walloon Brabant",
+    "fr": "Brabant wallon",
+    "nl": "Waals Brabant",
+    "de": "Wallonisch-Brabant"
+   }
+  }
+ ],
+ "functions": [
+  {
+   "code": "m10",
+   "label": {
+    "en": "Chairman of the board of directors",
+    "fr": "Président du Conseil d'Administration",
+    "nl": "Voorzitter van de Raad van Bestuur",
+    "de": "Vorsitzender des Verwaltungsrats"
+   }
+  },
+  {
+   "code": "m11",
+   "label": {
+    "en": "Vice-chairman of the board of directors",
+    "fr": "Vice-président du Conseil d'Administration",
+    "nl": "Ondervoorzitter van de Raad van Bestuur",
+    "de": "Stellv. Vorsitzender des Verwaltungsrats"
+   }
+  },
+  {
+   "code": "m13",
+   "label": {
+    "en": "Director",
+    "fr": "Administrateur",
+    "nl": "Bestuurder",
+    "de": "Verwaltungsratsmitglied"
+   }
+  },
+  {
+   "code": "m14",
+   "label": {
+    "en": "Managing director",
+    "fr": "Administrateur délégué",
+    "nl": "Gedelegeerd bestuurder",
+    "de": "Bevollmächtigtes Verwaltungsratsmitglied"
+   }
+  },
+  {
+   "code": "m20",
+   "label": {
+    "en": "Administrator - manager",
+    "fr": "Administrateur gérant",
+    "nl": "Bestuurder-zaakvoerder",
+    "de": "Geschäftsführendes Verwaltungsratsmitglied"
+   }
+  },
+  {
+   "code": "m30",
+   "label": {
+    "en": "Manager",
+    "fr": "Gérant",
+    "nl": "Zaakvoerder",
+    "de": "Geschäftsführer"
+   }
+  },
+  {
+   "code": "m40",
+   "label": {
+    "en": "Associate",
+    "fr": "Associé",
+    "nl": "Vennoot",
+    "de": "Gesellschafter"
+   }
+  },
+  {
+   "code": "m60",
+   "label": {
+    "en": "Chair of statutory auditors",
+    "fr": "Président du Collège des Commissaires",
+    "nl": "Voorzitter van de Raad van Commissarissen",
+    "de": "Vorsitzender des Kollegiums der Kommissare"
+   }
+  },
+  {
+   "code": "m61",
+   "label": {
+    "en": "Auditor",
+    "fr": "Commissaire",
+    "nl": "Commissaris",
+    "de": "Kommissar"
+   }
+  },
+  {
+   "code": "m63",
+   "label": {
+    "en": "Government commissioner",
+    "fr": "Commissaire du Gouvernement",
+    "nl": "Regeringscommissaris",
+    "de": "Regierungskommissar"
+   }
+  },
+  {
+   "code": "m70",
+   "label": {
+    "en": "External accountant",
+    "fr": "Expert-comptable externe",
+    "nl": "Externe accountant",
+    "de": "Externer Abschlussprüfer"
+   }
+  },
+  {
+   "code": "m71",
+   "label": {
+    "en": "Registered auditor",
+    "fr": "Réviseur d'entreprises",
+    "nl": "Bedrijfsrevisor",
+    "de": "Betriebsrevisor"
+   }
+  },
+  {
+   "code": "m80",
+   "label": {
+    "en": "Liquidator",
+    "fr": "Liquidateur",
+    "nl": "Vereffenaar",
+    "de": "Liquidator"
+   }
+  },
+  {
+   "code": "m81",
+   "label": {
+    "en": "Trustee",
+    "fr": "Curateur",
+    "nl": "Curator",
+    "de": "Kurator"
+   }
+  },
+  {
+   "code": "m72",
+   "label": {
+    "en": "Chartered accountant",
+    "fr": "Comptable agréé",
+    "nl": "Erkende boekhouder",
+    "de": "Zugelassener Buchhalter"
+   }
+  },
+  {
+   "code": "m73",
+   "label": {
+    "en": "Registered tax expert",
+    "fr": "Comptable-fiscaliste agréé",
+    "nl": "Erkende boekhouder-fiscalist",
+    "de": "Zugelassener Buchhalter-Fiskalist"
+   }
+  }
+ ],
+ "countries": [
+  {
+   "code": "mBE",
+   "label": {
+    "en": "Belgium",
+    "fr": "Belgique",
+    "nl": "België",
+    "de": "Belgien"
+   }
+  },
+  {
+   "code": "mAD",
+   "label": {
+    "en": "Andorra",
+    "fr": "Andorre",
+    "nl": "Andorra",
+    "de": "Andorra"
+   }
+  },
+  {
+   "code": "mAE",
+   "label": {
+    "en": "United Arab Emirates",
+    "fr": "Emirats arabes unis",
+    "nl": "Verenigde Arabische Emiraten",
+    "de": "Vereinigten Arabische Emirate"
+   }
+  },
+  {
+   "code": "mAF",
+   "label": {
+    "en": "Afghanistan",
+    "fr": "Afghanistan",
+    "nl": "Afghanistan",
+    "de": "Afghanistan"
+   }
+  },
+  {
+   "code": "mAG",
+   "label": {
+    "en": "Antigua and Barbuda",
+    "fr": "Antigua et Barbuda",
+    "nl": "Antigua en Barbuda",
+    "de": "Antigua und Barbuda"
+   }
+  },
+  {
+   "code": "mAI",
+   "label": {
+    "en": "Anguilla",
+    "fr": "Anguilla",
+    "nl": "Anguilla",
+    "de": "Anguilla"
+   }
+  },
+  {
+   "code": "mAL",
+   "label": {
+    "en": "Albania",
+    "fr": "Albanie",
+    "nl": "Albanië",
+    "de": "Albanien"
+   }
+  },
+  {
+   "code": "mAM",
+   "label": {
+    "en": "Armenia",
+    "fr": "Arménie",
+    "nl": "Armenië",
+    "de": "Armenien"
+   }
+  },
+  {
+   "code": "mAN",
+   "label": {
+    "en": "Netherlands Antilles",
+    "fr": "Antilles néerlandaises",
+    "nl": "Nederlandse Antillen",
+    "de": "Niederländischen Antillen"
+   }
+  },
+  {
+   "code": "mAO",
+   "label": {
+    "en": "Angola",
+    "fr": "Angola",
+    "nl": "Angola",
+    "de": "Angola"
+   }
+  },
+  {
+   "code": "mAQ",
+   "label": {
+    "en": "Antarctica",
+    "fr": "Antarctique",
+    "nl": "Antarctica",
+    "de": "Antarktika"
+   }
+  },
+  {
+   "code": "mAR",
+   "label": {
+    "en": "Argentina",
+    "fr": "Argentine",
+    "nl": "Argentinië",
+    "de": "Argentinien"
+   }
+  },
+  {
+   "code": "mAS",
+   "label": {
+    "en": "American Samoa",
+    "fr": "Samoa Américaines",
+    "nl": "Amerikaans-Samoa",
+    "de": "Amerikanisch-Samoa"
+   }
+  },
+  {
+   "code": "mAT",
+   "label": {
+    "en": "Austria",
+    "fr": "Autriche",
+    "nl": "Oostenrijk",
+    "de": "Österreich"
+   }
+  },
+  {
+   "code": "mAU",
+   "label": {
+    "en": "Australia",
+    "fr": "Australie",
+    "nl": "Australië",
+    "de": "Australien"
+   }
+  },
+  {
+   "code": "mAW",
+   "label": {
+    "en": "Aruba",
+    "fr": "Aruba",
+    "nl": "Aruba",
+    "de": "Aruba"
+   }
+  },
+  {
+   "code": "mAX",
+   "label": {
+    "en": "Aland Islands",
+    "fr": "Iles Aland",
+    "nl": "Alandseilanden",
+    "de": "Aland Inseln"
+   }
+  },
+  {
+   "code": "mAZ",
+   "label": {
+    "en": "Azerbaijan",
+    "fr": "Azerbaïdjan",
+    "nl": "Azerbeidzjan",
+    "de": "Aserbaidschan"
+   }
+  },
+  {
+   "code": "mBA",
+   "label": {
+    "en": "Bosnia and Herzegovina",
+    "fr": "Bosnie-Herzégovine",
+    "nl": "Bosnië-Herzegovina",
+    "de": "Bosnien-Herczegowina"
+   }
+  },
+  {
+   "code": "mBB",
+   "label": {
+    "en": "Barbados",
+    "fr": "Barbade",
+    "nl": "Barbados",
+    "de": "Barbados"
+   }
+  },
+  {
+   "code": "mBD",
+   "label": {
+    "en": "Bangladesh",
+    "fr": "Bangladesh",
+    "nl": "Bangladesh",
+    "de": "Bangladesh"
+   }
+  },
+  {
+   "code": "mBF",
+   "label": {
+    "en": "Burkina Faso",
+    "fr": "Burkina Faso",
+    "nl": "Burkina Faso",
+    "de": "Burkina Faso"
+   }
+  },
+  {
+   "code": "mBG",
+   "label": {
+    "en": "Bulgaria",
+    "fr": "Bulgarie",
+    "nl": "Bulgarije",
+    "de": "Bulgarien"
+   }
+  },
+  {
+   "code": "mBH",
+   "label": {
+    "en": "Bahrain",
+    "fr": "Bahreïn",
+    "nl": "Bahrein",
+    "de": "Bahrein"
+   }
+  },
+  {
+   "code": "mBI",
+   "label": {
+    "en": "Burundi",
+    "fr": "Burundi",
+    "nl": "Burundi",
+    "de": "Burundi"
+   }
+  },
+  {
+   "code": "mBJ",
+   "label": {
+    "en": "Benin",
+    "fr": "Bénin",
+    "nl": "Benin",
+    "de": "Benin"
+   }
+  },
+  {
+   "code": "mBL",
+   "label": {
+    "en": "Saint Barthélemy",
+    "fr": "Saint-Barthélemy",
+    "nl": "Saint Barthélemy",
+    "de": "Saint Barthélemy"
+   }
+  },
+  {
+   "code": "mBM",
+   "label": {
+    "en": "Bermuda",
+    "fr": "Bermudes",
+    "nl": "Bermuda",
+    "de": "Bermuda"
+   }
+  },
+  {
+   "code": "mBN",
+   "label": {
+    "en": "Brunei Darussalam",
+    "fr": "Brunéi Darussalam",
+    "nl": "Brunei",
+    "de": "Brunei"
+   }
+  },
+  {
+   "code": "mBO",
+   "label": {
+    "en": "Bolivia",
+    "fr": "Bolivie",
+    "nl": "Bolivië",
+    "de": "Bolivien"
+   }
+  },
+  {
+   "code": "mBQ",
+   "label": {
+    "en": "Bonaire, St. Eustatius and Saba",
+    "fr": "Bonaire, Saint-Eustache et Saba",
+    "nl": "Bonaire, Sint Eustatius en Saba",
+    "de": "Bonaire, St. Eustatius und Saba"
+   }
+  },
+  {
+   "code": "mBR",
+   "label": {
+    "en": "Brazil",
+    "fr": "Brésil",
+    "nl": "Brazilië",
+    "de": "Brasilien"
+   }
+  },
+  {
+   "code": "mBS",
+   "label": {
+    "en": "Bahamas",
+    "fr": "Bahamas",
+    "nl": "Bahama's",
+    "de": "Bahamas"
+   }
+  },
+  {
+   "code": "mBT",
+   "label": {
+    "en": "Bhutan",
+    "fr": "Bhoutan",
+    "nl": "Bhutan",
+    "de": "Bhutan"
+   }
+  },
+  {
+   "code": "mBV",
+   "label": {
+    "en": "Bouvet Island",
+    "fr": "Ile Bouvet",
+    "nl": "Bouvet Eiland",
+    "de": "Bouvet Inseln"
+   }
+  },
+  {
+   "code": "mBW",
+   "label": {
+    "en": "Botswana",
+    "fr": "Botswana",
+    "nl": "Botswana",
+    "de": "Botswana"
+   }
+  },
+  {
+   "code": "mBY",
+   "label": {
+    "en": "Belarus",
+    "fr": "Bélarus",
+    "nl": "Belarus",
+    "de": "Belarus"
+   }
+  },
+  {
+   "code": "mBZ",
+   "label": {
+    "en": "Belize",
+    "fr": "Belize",
+    "nl": "Belize",
+    "de": "Belize"
+   }
+  },
+  {
+   "code": "mCA",
+   "label": {
+    "en": "Canada",
+    "fr": "Canada",
+    "nl": "Canada",
+    "de": "Kanada"
+   }
+  },
+  {
+   "code": "mCC",
+   "label": {
+    "en": "Cocos (Keeling) Islands",
+    "fr": "Iles Cocos (Keeling)",
+    "nl": "Cocoseilanden",
+    "de": "Cocos Inseln"
+   }
+  },
+  {
+   "code": "mCD",
+   "label": {
+    "en": "Congo (Dem. Rep.)",
+    "fr": "Congo (Rép. dém.)",
+    "nl": "Congo (Dem. Rep.)",
+    "de": "Kongo (Dem. Rep.)"
+   }
+  },
+  {
+   "code": "mCF",
+   "label": {
+    "en": "Central African Republic",
+    "fr": "République centrafricaine",
+    "nl": "Centraal-Afrikaanse Republiek",
+    "de": "Zentralafrikanische Republik"
+   }
+  },
+  {
+   "code": "mCG",
+   "label": {
+    "en": "Congo",
+    "fr": "Congo",
+    "nl": "Congo",
+    "de": "Kongo"
+   }
+  },
+  {
+   "code": "mCH",
+   "label": {
+    "en": "Switzerland",
+    "fr": "Suisse",
+    "nl": "Zwitserland",
+    "de": "Schweiz"
+   }
+  },
+  {
+   "code": "mCI",
+   "label": {
+    "en": "Côte d'Ivoire",
+    "fr": "Côte d'Ivoire",
+    "nl": "Ivoorkust",
+    "de": "Elfenbeinküste"
+   }
+  },
+  {
+   "code": "mCK",
+   "label": {
+    "en": "Cook Islands",
+    "fr": "Iles Cook",
+    "nl": "Cookeilanden",
+    "de": "Cookinseln"
+   }
+  },
+  {
+   "code": "mCL",
+   "label": {
+    "en": "Chile",
+    "fr": "Chili",
+    "nl": "Chili",
+    "de": "Chile"
+   }
+  },
+  {
+   "code": "mCM",
+   "label": {
+    "en": "Cameroon",
+    "fr": "Cameroun",
+    "nl": "Kameroen",
+    "de": "Kamerun"
+   }
+  },
+  {
+   "code": "mCN",
+   "label": {
+    "en": "China",
+    "fr": "Chine",
+    "nl": "China",
+    "de": "China"
+   }
+  },
+  {
+   "code": "mCO",
+   "label": {
+    "en": "Colombia",
+    "fr": "Colombie",
+    "nl": "Colombia",
+    "de": "Kolumbien"
+   }
+  },
+  {
+   "code": "mCR",
+   "label": {
+    "en": "Costa Rica",
+    "fr": "Costa Rica",
+    "nl": "Costa Rica",
+    "de": "Costa Rica"
+   }
+  },
+  {
+   "code": "mCU",
+   "label": {
+    "en": "Cuba",
+    "fr": "Cuba",
+    "nl": "Cuba",
+    "de": "Kuba"
+   }
+  },
+  {
+   "code": "mCV",
+   "label": {
+    "en": "Cape Verde",
+    "fr": "Cap-Vert",
+    "nl": "Kaapverdië",
+    "de": "Kap Verde"
+   }
+  },
+  {
+   "code": "mCW",
+   "label": {
+    "en": "Curaçao",
+    "fr": "Curaçao",
+    "nl": "Curaçao",
+    "de": "Curaçao"
+   }
+  },
+  {
+   "code": "mCX",
+   "label": {
+    "en": "Christmas Island",
+    "fr": "Ile Christmas",
+    "nl": "Christmaseiland",
+    "de": "Weinachtsinseln"
+   }
+  },
+  {
+   "code": "mCY",
+   "label": {
+    "en": "Cyprus",
+    "fr": "Chypre",
+    "nl": "Cyprus",
+    "de": "Zypern"
+   }
+  },
+  {
+   "code": "mCZ",
+   "label": {
+    "en": "Czech Republic",
+    "fr": "République Tchèque",
+    "nl": "Tsjechische Republiek",
+    "de": "Tschechische Republik"
+   }
+  },
+  {
+   "code": "mDE",
+   "label": {
+    "en": "Germany",
+    "fr": "Allemagne",
+    "nl": "Duitsland",
+    "de": "Deutschland"
+   }
+  },
+  {
+   "code": "mDJ",
+   "label": {
+    "en": "Djibouti",
+    "fr": "Djibouti",
+    "nl": "Djibouti",
+    "de": "Dschibuti"
+   }
+  },
+  {
+   "code": "mDK",
+   "label": {
+    "en": "Denmark",
+    "fr": "Danemark",
+    "nl": "Denemarken",
+    "de": "Dänemark"
+   }
+  },
+  {
+   "code": "mDM",
+   "label": {
+    "en": "Dominica",
+    "fr": "Dominique",
+    "nl": "Dominica",
+    "de": "Dominica"
+   }
+  },
+  {
+   "code": "mDO",
+   "label": {
+    "en": "Dominican Republic",
+    "fr": "République dominicaine",
+    "nl": "Dominikaanse Republiek",
+    "de": "Dominikanische Republik"
+   }
+  },
+  {
+   "code": "mDZ",
+   "label": {
+    "en": "Algeria",
+    "fr": "Algérie",
+    "nl": "Algerije",
+    "de": "Algerien"
+   }
+  },
+  {
+   "code": "mEC",
+   "label": {
+    "en": "Ecuador",
+    "fr": "Equateur",
+    "nl": "Ecuador",
+    "de": "Ecuador"
+   }
+  },
+  {
+   "code": "mEE",
+   "label": {
+    "en": "Estonia",
+    "fr": "Estonie",
+    "nl": "Estland",
+    "de": "Estland"
+   }
+  },
+  {
+   "code": "mEG",
+   "label": {
+    "en": "Egypt",
+    "fr": "Egypte",
+    "nl": "Egypte",
+    "de": "Ägypten"
+   }
+  },
+  {
+   "code": "mEH",
+   "label": {
+    "en": "Western Sahara",
+    "fr": "Sahara occidental",
+    "nl": "Westelijke Sahara",
+    "de": "Westsahara"
+   }
+  },
+  {
+   "code": "mER",
+   "label": {
+    "en": "Eritrea",
+    "fr": "Erythrée",
+    "nl": "Eritrea",
+    "de": "Eritrea"
+   }
+  },
+  {
+   "code": "mES",
+   "label": {
+    "en": "Spain",
+    "fr": "Espagne",
+    "nl": "Spanje",
+    "de": "Spanien"
+   }
+  },
+  {
+   "code": "mET",
+   "label": {
+    "en": "Ethiopia",
+    "fr": "Ethiopie",
+    "nl": "Ethiopië",
+    "de": "Äthiopien"
+   }
+  },
+  {
+   "code": "mFI",
+   "label": {
+    "en": "Finland",
+    "fr": "Finlande",
+    "nl": "Finland",
+    "de": "Finnland"
+   }
+  },
+  {
+   "code": "mFJ",
+   "label": {
+    "en": "Fiji",
+    "fr": "Fidji",
+    "nl": "Fiji",
+    "de": "Fidschi"
+   }
+  },
+  {
+   "code": "mFK",
+   "label": {
+    "en": "Falkland Islands (Malvinas)",
+    "fr": "Iles Falkland (Malvinas)",
+    "nl": "Falkland Eilanden",
+    "de": "Falklandinseln"
+   }
+  },
+  {
+   "code": "mFM",
+   "label": {
+    "en": "Federated States of Micronesia",
+    "fr": "Etats Fédérés de Micronésie",
+    "nl": "Federale Staten van Micronesië",
+    "de": "Föderierte Staaten von Mikronesien"
+   }
+  },
+  {
+   "code": "mFO",
+   "label": {
+    "en": "Faroe Islands",
+    "fr": "Iles Féroé",
+    "nl": "Faeröer",
+    "de": "Färöer"
+   }
+  },
+  {
+   "code": "mFR",
+   "label": {
+    "en": "France",
+    "fr": "France",
+    "nl": "Frankrijk",
+    "de": "Frankreich"
+   }
+  },
+  {
+   "code": "mGA",
+   "label": {
+    "en": "Gabon",
+    "fr": "Gabon",
+    "nl": "Gabon",
+    "de": "Gabun"
+   }
+  },
+  {
+   "code": "mGB",
+   "label": {
+    "en": "United Kingdom",
+    "fr": "Royaume-Uni",
+    "nl": "Verenigd Koninkrijk",
+    "de": "Vereinigtes Königreich"
+   }
+  },
+  {
+   "code": "mGD",
+   "label": {
+    "en": "Grenada",
+    "fr": "Grenade",
+    "nl": "Grenada",
+    "de": "Grenada"
+   }
+  },
+  {
+   "code": "mGE",
+   "label": {
+    "en": "Georgia",
+    "fr": "Géorgie",
+    "nl": "Georgië",
+    "de": "Georgien"
+   }
+  },
+  {
+   "code": "mGF",
+   "label": {
+    "en": "French Guiana",
+    "fr": "Guyane Française",
+    "nl": "Frans-Guyana",
+    "de": "Französisch-Guyana"
+   }
+  },
+  {
+   "code": "mGG",
+   "label": {
+    "en": "Guernsey",
+    "fr": "Guernesey",
+    "nl": "Guernesey",
+    "de": "Guernesey"
+   }
+  },
+  {
+   "code": "mGH",
+   "label": {
+    "en": "Ghana",
+    "fr": "Ghana",
+    "nl": "Ghana",
+    "de": "Ghana"
+   }
+  },
+  {
+   "code": "mGI",
+   "label": {
+    "en": "Gibraltar",
+    "fr": "Gibraltar",
+    "nl": "Gibraltar",
+    "de": "Gibraltar"
+   }
+  },
+  {
+   "code": "mGL",
+   "label": {
+    "en": "Greenland",
+    "fr": "Groenland",
+    "nl": "Groenland",
+    "de": "Grönland"
+   }
+  },
+  {
+   "code": "mGM",
+   "label": {
+    "en": "Gambia",
+    "fr": "Gambie",
+    "nl": "Gambia",
+    "de": "Gambia"
+   }
+  },
+  {
+   "code": "mGN",
+   "label": {
+    "en": "Guinea",
+    "fr": "Guinée",
+    "nl": "Guinea",
+    "de": "Guinea"
+   }
+  },
+  {
+   "code": "mGP",
+   "label": {
+    "en": "Guadeloupe",
+    "fr": "Guadeloupe",
+    "nl": "Guadeloupe",
+    "de": "Guadeloupe"
+   }
+  },
+  {
+   "code": "mGQ",
+   "label": {
+    "en": "Equatorial Guinea",
+    "fr": "Guinée équatoriale",
+    "nl": "Equatoriaal-Guinea",
+    "de": "Äquatorialguinea"
+   }
+  },
+  {
+   "code": "mGR",
+   "label": {
+    "en": "Greece",
+    "fr": "Grèce",
+    "nl": "Griekenland",
+    "de": "Griechenland"
+   }
+  },
+  {
+   "code": "mGS",
+   "label": {
+    "en": "South Georgia and the South Sandwich Islands",
+    "fr": "Géorgie du Sud et les Iles Sandwich du Sud",
+    "nl": "Zuid-Georgië en de Zuidelijke Sandwicheilanden",
+    "de": "Südgeorgien und die Sandwich Inseln"
+   }
+  },
+  {
+   "code": "mGT",
+   "label": {
+    "en": "Guatemala",
+    "fr": "Guatemala",
+    "nl": "Guatemala",
+    "de": "Guatemala"
+   }
+  },
+  {
+   "code": "mGU",
+   "label": {
+    "en": "Guam",
+    "fr": "Guam",
+    "nl": "Guam",
+    "de": "Guam"
+   }
+  },
+  {
+   "code": "mGW",
+   "label": {
+    "en": "Guinea-Bissau",
+    "fr": "Guinée-Bissau",
+    "nl": "Guinee-Bissau",
+    "de": "Guinea-Bissau"
+   }
+  },
+  {
+   "code": "mGY",
+   "label": {
+    "en": "Guyana",
+    "fr": "Guyana",
+    "nl": "Guyana",
+    "de": "Guyana"
+   }
+  },
+  {
+   "code": "mHK",
+   "label": {
+    "en": "Hong Kong",
+    "fr": "Hong-Kong",
+    "nl": "Hongkong",
+    "de": "Hongkong"
+   }
+  },
+  {
+   "code": "mHM",
+   "label": {
+    "en": "Heard Island and McDonald Islands",
+    "fr": "Ile Heard et Iles McDonald",
+    "nl": "Heard- en McDonaldeilanden",
+    "de": "Heard und McDonald Inseln"
+   }
+  },
+  {
+   "code": "mHN",
+   "label": {
+    "en": "Honduras",
+    "fr": "Honduras",
+    "nl": "Honduras",
+    "de": "Honduras"
+   }
+  },
+  {
+   "code": "mHR",
+   "label": {
+    "en": "Croatia",
+    "fr": "Croatie",
+    "nl": "Kroatië",
+    "de": "Kroatien"
+   }
+  },
+  {
+   "code": "mHT",
+   "label": {
+    "en": "Haiti",
+    "fr": "Haïti",
+    "nl": "Haïti",
+    "de": "Haiti"
+   }
+  },
+  {
+   "code": "mHU",
+   "label": {
+    "en": "Hungary",
+    "fr": "Hongrie",
+    "nl": "Hongarije",
+    "de": "Ungarn"
+   }
+  },
+  {
+   "code": "mID",
+   "label": {
+    "en": "Indonesia",
+    "fr": "Indonésie",
+    "nl": "Indonesië",
+    "de": "Indonesien"
+   }
+  },
+  {
+   "code": "mIE",
+   "label": {
+    "en": "Ireland",
+    "fr": "Irlande",
+    "nl": "Ierland",
+    "de": "Irland"
+   }
+  },
+  {
+   "code": "mIL",
+   "label": {
+    "en": "Israel",
+    "fr": "Israël",
+    "nl": "Israël",
+    "de": "Israel"
+   }
+  },
+  {
+   "code": "mIM",
+   "label": {
+    "en": "Isle of Man",
+    "fr": "Ile de Man",
+    "nl": "Maneilanden",
+    "de": "Man Inseln"
+   }
+  },
+  {
+   "code": "mIN",
+   "label": {
+    "en": "India",
+    "fr": "Inde",
+    "nl": "India",
+    "de": "Indien"
+   }
+  },
+  {
+   "code": "mIO",
+   "label": {
+    "en": "British Indian Ocean Territory",
+    "fr": "Territoire britannique de l'Océan indien",
+    "nl": "Brits Indische Oceaan Territorium",
+    "de": "Britisches Territorium im Indischen Ozean"
+   }
+  },
+  {
+   "code": "mIQ",
+   "label": {
+    "en": "Iraq",
+    "fr": "Iraq",
+    "nl": "Irak",
+    "de": "Irak"
+   }
+  },
+  {
+   "code": "mIR",
+   "label": {
+    "en": "Iran",
+    "fr": "Iran",
+    "nl": "Iran",
+    "de": "Iran"
+   }
+  },
+  {
+   "code": "mIS",
+   "label": {
+    "en": "Iceland",
+    "fr": "Islande",
+    "nl": "Ijsland",
+    "de": "Island"
+   }
+  },
+  {
+   "code": "mIT",
+   "label": {
+    "en": "Italy",
+    "fr": "Italie",
+    "nl": "Italië",
+    "de": "Italien"
+   }
+  },
+  {
+   "code": "mJE",
+   "label": {
+    "en": "Jersey",
+    "fr": "Jersey",
+    "nl": "Jersey",
+    "de": "Jersey"
+   }
+  },
+  {
+   "code": "mJM",
+   "label": {
+    "en": "Jamaica",
+    "fr": "Jamaïque",
+    "nl": "Jamaica",
+    "de": "Jamaika"
+   }
+  },
+  {
+   "code": "mJO",
+   "label": {
+    "en": "Jordan",
+    "fr": "Jordanie",
+    "nl": "Jordanië",
+    "de": "Jordanien"
+   }
+  },
+  {
+   "code": "mJP",
+   "label": {
+    "en": "Japan",
+    "fr": "Japon",
+    "nl": "Japan",
+    "de": "Japan"
+   }
+  },
+  {
+   "code": "mKE",
+   "label": {
+    "en": "Kenya",
+    "fr": "Kenya",
+    "nl": "Kenia",
+    "de": "Kenia"
+   }
+  },
+  {
+   "code": "mKG",
+   "label": {
+    "en": "Kyrgyzstan",
+    "fr": "Kirghizistan",
+    "nl": "Kirgizstan",
+    "de": "Kirgisistan"
+   }
+  },
+  {
+   "code": "mKH",
+   "label": {
+    "en": "Cambodia",
+    "fr": "Cambodge",
+    "nl": "Cambodja",
+    "de": "Kambodscha"
+   }
+  },
+  {
+   "code": "mKI",
+   "label": {
+    "en": "Kiribati",
+    "fr": "Kiribati",
+    "nl": "Kiribati",
+    "de": "Kiribati"
+   }
+  },
+  {
+   "code": "mKM",
+   "label": {
+    "en": "Comoros",
+    "fr": "Comores",
+    "nl": "Comoren",
+    "de": "Komoren"
+   }
+  },
+  {
+   "code": "mKN",
+   "label": {
+    "en": "Saint Kitts and Nevis",
+    "fr": "Saint Kitts et Nevis",
+    "nl": "Sint-Kitts en Nevis",
+    "de": "Sankt Kitts und Nevis"
+   }
+  },
+  {
+   "code": "mKP",
+   "label": {
+    "en": "Korea (Dem. People's Rep.)",
+    "fr": "Corée (Rep. Pop. Dem.)",
+    "nl": "Korea (Dem. Volksrep.)",
+    "de": "Korea (Dem. VolksRep.)"
+   }
+  },
+  {
+   "code": "mKR",
+   "label": {
+    "en": "Republic of Korea",
+    "fr": "République de Corée",
+    "nl": "Republiek van Korea",
+    "de": "Republik von Korea"
+   }
+  },
+  {
+   "code": "mKW",
+   "label": {
+    "en": "Kuwait",
+    "fr": "Koweït",
+    "nl": "Koeweit",
+    "de": "Kuwait"
+   }
+  },
+  {
+   "code": "mKY",
+   "label": {
+    "en": "Cayman Islands",
+    "fr": "Iles Caïmanes",
+    "nl": "Caymaneilanden",
+    "de": "Kaimaninseln"
+   }
+  },
+  {
+   "code": "mKZ",
+   "label": {
+    "en": "Kazakhstan",
+    "fr": "Kazakhstan",
+    "nl": "Kazachstan",
+    "de": "Kasachstan"
+   }
+  },
+  {
+   "code": "mLA",
+   "label": {
+    "en": "Lao",
+    "fr": "Lao",
+    "nl": "Laos",
+    "de": "Laos"
+   }
+  },
+  {
+   "code": "mLB",
+   "label": {
+    "en": "Lebanon",
+    "fr": "Liban",
+    "nl": "Libanon",
+    "de": "Libanon"
+   }
+  },
+  {
+   "code": "mLC",
+   "label": {
+    "en": "Saint Lucia",
+    "fr": "Sainte-Lucie",
+    "nl": "Saint Lucia",
+    "de": "Saint Lucia"
+   }
+  },
+  {
+   "code": "mLI",
+   "label": {
+    "en": "Liechtenstein",
+    "fr": "Liechtenstein",
+    "nl": "Liechtenstein",
+    "de": "Liechtenstein"
+   }
+  },
+  {
+   "code": "mLK",
+   "label": {
+    "en": "Sri Lanka",
+    "fr": "Sri Lanka",
+    "nl": "Sri Lanka",
+    "de": "Sri Lanka"
+   }
+  },
+  {
+   "code": "mLR",
+   "label": {
+    "en": "Liberia",
+    "fr": "Libéria",
+    "nl": "Liberia",
+    "de": "Liberia"
+   }
+  },
+  {
+   "code": "mLS",
+   "label": {
+    "en": "Lesotho",
+    "fr": "Lesotho",
+    "nl": "Lesotho",
+    "de": "Lesotho"
+   }
+  },
+  {
+   "code": "mLT",
+   "label": {
+    "en": "Lithuania",
+    "fr": "Lituanie",
+    "nl": "Litouwen",
+    "de": "Litauen"
+   }
+  },
+  {
+   "code": "mLU",
+   "label": {
+    "en": "Luxembourg",
+    "fr": "Luxembourg",
+    "nl": "Luxemburg",
+    "de": "Luxemburg"
+   }
+  },
+  {
+   "code": "mLV",
+   "label": {
+    "en": "Latvia",
+    "fr": "Lettonie",
+    "nl": "Letland",
+    "de": "Lettland"
+   }
+  },
+  {
+   "code": "mLY",
+   "label": {
+    "en": "Libya",
+    "fr": "Libye",
+    "nl": "Libië",
+    "de": "Libyen"
+   }
+  },
+  {
+   "code": "mMA",
+   "label": {
+    "en": "Morocco",
+    "fr": "Maroc",
+    "nl": "Marokko",
+    "de": "Marokko"
+   }
+  },
+  {
+   "code": "mMC",
+   "label": {
+    "en": "Monaco",
+    "fr": "Monaco",
+    "nl": "Monaco",
+    "de": "Monaco"
+   }
+  },
+  {
+   "code": "mMD",
+   "label": {
+    "en": "Moldova",
+    "fr": "Moldova",
+    "nl": "Moldowa",
+    "de": "Moldau"
+   }
+  },
+  {
+   "code": "mME",
+   "label": {
+    "en": "Montenegro",
+    "fr": "Monténégro",
+    "nl": "Montenegro",
+    "de": "Montenegro"
+   }
+  },
+  {
+   "code": "mMF",
+   "label": {
+    "en": "Saint Martin",
+    "fr": "Saint-Martin",
+    "nl": "Saint Martin",
+    "de": "Saint Martin"
+   }
+  },
+  {
+   "code": "mMG",
+   "label": {
+    "en": "Madagascar",
+    "fr": "Madagascar",
+    "nl": "Madagascar",
+    "de": "Madagaskar"
+   }
+  },
+  {
+   "code": "mMH",
+   "label": {
+    "en": "Marshall Islands",
+    "fr": "Iles Marshall",
+    "nl": "Marshalleilanden",
+    "de": "Marschall Inseln"
+   }
+  },
+  {
+   "code": "mMK",
+   "label": {
+    "en": "Macedonia",
+    "fr": "Macédoine",
+    "nl": "Macedonië",
+    "de": "Mazedonien"
+   }
+  },
+  {
+   "code": "mML",
+   "label": {
+    "en": "Mali",
+    "fr": "Mali",
+    "nl": "Mali",
+    "de": "Mali"
+   }
+  },
+  {
+   "code": "mMM",
+   "label": {
+    "en": "Myanmar",
+    "fr": "Myanmar",
+    "nl": "Myanmar",
+    "de": "Myanmar"
+   }
+  },
+  {
+   "code": "mMN",
+   "label": {
+    "en": "Mongolia",
+    "fr": "Mongolie",
+    "nl": "Mongolië",
+    "de": "Mongolei"
+   }
+  },
+  {
+   "code": "mMO",
+   "label": {
+    "en": "Macao",
+    "fr": "Macao",
+    "nl": "Macao",
+    "de": "Macau"
+   }
+  },
+  {
+   "code": "mMP",
+   "label": {
+    "en": "Northern Mariana Islands",
+    "fr": "Iles Mariannes du Nord",
+    "nl": "Noordelijke Marianen",
+    "de": "Nördliche Marianen"
+   }
+  },
+  {
+   "code": "mMQ",
+   "label": {
+    "en": "Martinique",
+    "fr": "Martinique",
+    "nl": "Martinique",
+    "de": "Martinique"
+   }
+  },
+  {
+   "code": "mMR",
+   "label": {
+    "en": "Mauritania",
+    "fr": "Mauritanie",
+    "nl": "Mauritanië",
+    "de": "Mauretanien"
+   }
+  },
+  {
+   "code": "mMS",
+   "label": {
+    "en": "Montserrat",
+    "fr": "Montserrat",
+    "nl": "Montserrat",
+    "de": "Montserrat"
+   }
+  },
+  {
+   "code": "mMT",
+   "label": {
+    "en": "Malta",
+    "fr": "Malte",
+    "nl": "Malta",
+    "de": "Malta"
+   }
+  },
+  {
+   "code": "mMU",
+   "label": {
+    "en": "Mauritius",
+    "fr": "Maurice",
+    "nl": "Mauritius",
+    "de": "Mauritius"
+   }
+  },
+  {
+   "code": "mMV",
+   "label": {
+    "en": "Maldives",
+    "fr": "Maldives",
+    "nl": "Maldiven",
+    "de": "Malediven"
+   }
+  },
+  {
+   "code": "mMW",
+   "label": {
+    "en": "Malawi",
+    "fr": "Malawi",
+    "nl": "Malawi",
+    "de": "Malawi"
+   }
+  },
+  {
+   "code": "mMX",
+   "label": {
+    "en": "Mexico",
+    "fr": "Mexique",
+    "nl": "Mexico",
+    "de": "Mexiko"
+   }
+  },
+  {
+   "code": "mMY",
+   "label": {
+    "en": "Malaysia",
+    "fr": "Malaisie",
+    "nl": "Maleisië",
+    "de": "Malaysia"
+   }
+  },
+  {
+   "code": "mMZ",
+   "label": {
+    "en": "Mozambique",
+    "fr": "Mozambique",
+    "nl": "Mozambique",
+    "de": "Mosambik"
+   }
+  },
+  {
+   "code": "mNA",
+   "label": {
+    "en": "Namibia",
+    "fr": "Namibie",
+    "nl": "Namibië",
+    "de": "Namibia"
+   }
+  },
+  {
+   "code": "mNC",
+   "label": {
+    "en": "New Caledonia",
+    "fr": "Nouvelle-Calédonie",
+    "nl": "Nieuw-Caledonië",
+    "de": "Neukaledonien"
+   }
+  },
+  {
+   "code": "mNE",
+   "label": {
+    "en": "Niger",
+    "fr": "Niger",
+    "nl": "Niger",
+    "de": "Niger"
+   }
+  },
+  {
+   "code": "mNF",
+   "label": {
+    "en": "Norfolk Island",
+    "fr": "Ile Norfolk",
+    "nl": "Norfolkeiland",
+    "de": "Norfolk Inseln"
+   }
+  },
+  {
+   "code": "mNG",
+   "label": {
+    "en": "Nigeria",
+    "fr": "Nigéria",
+    "nl": "Nigeria",
+    "de": "Nigeria"
+   }
+  },
+  {
+   "code": "mNI",
+   "label": {
+    "en": "Nicaragua",
+    "fr": "Nicaragua",
+    "nl": "Nicaragua",
+    "de": "Nicaragua"
+   }
+  },
+  {
+   "code": "mNL",
+   "label": {
+    "en": "Netherlands",
+    "fr": "Pays-Bas",
+    "nl": "Nederland",
+    "de": "Niederlande"
+   }
+  },
+  {
+   "code": "mNO",
+   "label": {
+    "en": "Norway",
+    "fr": "Norvège",
+    "nl": "Noorwegen",
+    "de": "Norwegen"
+   }
+  },
+  {
+   "code": "mNP",
+   "label": {
+    "en": "Nepal",
+    "fr": "Népal",
+    "nl": "Nepal",
+    "de": "Nepal"
+   }
+  },
+  {
+   "code": "mNR",
+   "label": {
+    "en": "Nauru",
+    "fr": "Nauru",
+    "nl": "Nauru",
+    "de": "Nauru"
+   }
+  },
+  {
+   "code": "mNU",
+   "label": {
+    "en": "Niue",
+    "fr": "Niué",
+    "nl": "Niue",
+    "de": "Niuë"
+   }
+  },
+  {
+   "code": "mNZ",
+   "label": {
+    "en": "New Zealand",
+    "fr": "Nouvelle-Zélande",
+    "nl": "Nieuw-Zeeland",
+    "de": "Neuseeland"
+   }
+  },
+  {
+   "code": "mOM",
+   "label": {
+    "en": "Oman",
+    "fr": "Oman",
+    "nl": "Oman",
+    "de": "Oman"
+   }
+  },
+  {
+   "code": "mPA",
+   "label": {
+    "en": "Panama",
+    "fr": "Panama",
+    "nl": "Panama",
+    "de": "Panama"
+   }
+  },
+  {
+   "code": "mPE",
+   "label": {
+    "en": "Peru",
+    "fr": "Pérou",
+    "nl": "Peru",
+    "de": "Peru"
+   }
+  },
+  {
+   "code": "mPF",
+   "label": {
+    "en": "French Polynesia",
+    "fr": "Polynésie française",
+    "nl": "Frans-Polynesië",
+    "de": "Französisch-Polinesien"
+   }
+  },
+  {
+   "code": "mPG",
+   "label": {
+    "en": "Papua New Guinea",
+    "fr": "Papouasie-Nouvelle-Guinée",
+    "nl": "Papoua-Nieuw-Guinea",
+    "de": "Papua-Neuguinea"
+   }
+  },
+  {
+   "code": "mPH",
+   "label": {
+    "en": "Philippines",
+    "fr": "Philippines",
+    "nl": "Filipijnen",
+    "de": "Philippinen"
+   }
+  },
+  {
+   "code": "mPK",
+   "label": {
+    "en": "Pakistan",
+    "fr": "Pakistan",
+    "nl": "Pakistan",
+    "de": "Pakistan"
+   }
+  },
+  {
+   "code": "mPL",
+   "label": {
+    "en": "Poland",
+    "fr": "Pologne",
+    "nl": "Polen",
+    "de": "Polen"
+   }
+  },
+  {
+   "code": "mPM",
+   "label": {
+    "en": "Saint-Pierre and Miquelon",
+    "fr": "Saint-Pierre et Miquelon",
+    "nl": "Saint-Pierre en Miquelon",
+    "de": "Saint-Pierre und Miquelon"
+   }
+  },
+  {
+   "code": "mPN",
+   "label": {
+    "en": "Pitcairn",
+    "fr": "Pitcairn",
+    "nl": "Pitcairn",
+    "de": "Pitcairn"
+   }
+  },
+  {
+   "code": "mPR",
+   "label": {
+    "en": "Puerto Rico",
+    "fr": "Porto Rico",
+    "nl": "Puerto Rico",
+    "de": "Puerto Rico"
+   }
+  },
+  {
+   "code": "mPS",
+   "label": {
+    "en": "Palestinia",
+    "fr": "Palestine",
+    "nl": "Palestina",
+    "de": "Palästina"
+   }
+  },
+  {
+   "code": "mPT",
+   "label": {
+    "en": "Portugal",
+    "fr": "Portugal",
+    "nl": "Portugal",
+    "de": "Portugal"
+   }
+  },
+  {
+   "code": "mPW",
+   "label": {
+    "en": "Palau",
+    "fr": "Palaos",
+    "nl": "Palau",
+    "de": "Palau"
+   }
+  },
+  {
+   "code": "mPY",
+   "label": {
+    "en": "Paraguay",
+    "fr": "Paraguay",
+    "nl": "Paraguay",
+    "de": "Paraguay"
+   }
+  },
+  {
+   "code": "mQA",
+   "label": {
+    "en": "Qatar",
+    "fr": "Qatar",
+    "nl": "Qatar",
+    "de": "Katar"
+   }
+  },
+  {
+   "code": "mRE",
+   "label": {
+    "en": "Réunion",
+    "fr": "Réunion",
+    "nl": "Réunion",
+    "de": "Réunion"
+   }
+  },
+  {
+   "code": "mRO",
+   "label": {
+    "en": "Romania",
+    "fr": "Roumanie",
+    "nl": "Roemenië",
+    "de": "Rumänien"
+   }
+  },
+  {
+   "code": "mRS",
+   "label": {
+    "en": "Serbia",
+    "fr": "Serbie",
+    "nl": "Servië",
+    "de": "Serbien"
+   }
+  },
+  {
+   "code": "mRU",
+   "label": {
+    "en": "Russian Federation",
+    "fr": "Russie",
+    "nl": "Rusland",
+    "de": "Russland"
+   }
+  },
+  {
+   "code": "mRW",
+   "label": {
+    "en": "Rwanda",
+    "fr": "Rwanda",
+    "nl": "Rwanda",
+    "de": "Ruanda"
+   }
+  },
+  {
+   "code": "mSA",
+   "label": {
+    "en": "Saudi Arabia",
+    "fr": "Arabie Saoudite",
+    "nl": "Saudi-Arabië",
+    "de": "Saudi-Arabien"
+   }
+  },
+  {
+   "code": "mSB",
+   "label": {
+    "en": "Solomon Islands",
+    "fr": "Iles Salomon",
+    "nl": "Salomoneilanden",
+    "de": "Salomoninseln"
+   }
+  },
+  {
+   "code": "mSC",
+   "label": {
+    "en": "Seychelles",
+    "fr": "Seychelles",
+    "nl": "Seychellen",
+    "de": "Seychellen"
+   }
+  },
+  {
+   "code": "mSD",
+   "label": {
+    "en": "Sudan",
+    "fr": "Soudan",
+    "nl": "Soedan",
+    "de": "Sudan"
+   }
+  },
+  {
+   "code": "mSE",
+   "label": {
+    "en": "Sweden",
+    "fr": "Suède",
+    "nl": "Zweden",
+    "de": "Schweden"
+   }
+  },
+  {
+   "code": "mSG",
+   "label": {
+    "en": "Singapore",
+    "fr": "Singapour",
+    "nl": "Singapore",
+    "de": "Singapur"
+   }
+  },
+  {
+   "code": "mSH",
+   "label": {
+    "en": "Saint Helena, Ascension and Tristan Da Cunha",
+    "fr": "Sainte-Hélène, Ascension et Tristan Da Cunha",
+    "nl": "Saint Helena, Ascension en Tristan Da Cunha",
+    "de": "Sankt Helena, Ascension und Tristan Da Cunha"
+   }
+  },
+  {
+   "code": "mSI",
+   "label": {
+    "en": "Slovenia",
+    "fr": "Slovénie",
+    "nl": "Slovenië",
+    "de": "Slowenien"
+   }
+  },
+  {
+   "code": "mSJ",
+   "label": {
+    "en": "Svalbard and Jan Mayen",
+    "fr": "Svalbard et Ile Jan Mayen",
+    "nl": "Svalbard en Jan Mayen",
+    "de": "Svalbard und Jan Mayen"
+   }
+  },
+  {
+   "code": "mSK",
+   "label": {
+    "en": "Slovakia",
+    "fr": "Slovaquie",
+    "nl": "Slowakije",
+    "de": "Slowakei"
+   }
+  },
+  {
+   "code": "mSL",
+   "label": {
+    "en": "Sierra Leone",
+    "fr": "Sierra Leone",
+    "nl": "Sierra Leone",
+    "de": "Sierra Leone"
+   }
+  },
+  {
+   "code": "mSM",
+   "label": {
+    "en": "San Marino",
+    "fr": "Saint-Marin",
+    "nl": "San Marino",
+    "de": "San Marino"
+   }
+  },
+  {
+   "code": "mSN",
+   "label": {
+    "en": "Senegal",
+    "fr": "Sénégal",
+    "nl": "Senegal",
+    "de": "Senegal"
+   }
+  },
+  {
+   "code": "mSO",
+   "label": {
+    "en": "Somalia",
+    "fr": "Somalie",
+    "nl": "Somalië",
+    "de": "Somalia"
+   }
+  },
+  {
+   "code": "mSR",
+   "label": {
+    "en": "Suriname",
+    "fr": "Suriname",
+    "nl": "Suriname",
+    "de": "Suriname"
+   }
+  },
+  {
+   "code": "mSS",
+   "label": {
+    "en": "South Sudan",
+    "fr": "Sud-Soudan",
+    "nl": "Zuid-Soedan",
+    "de": "Südsudan"
+   }
+  },
+  {
+   "code": "mST",
+   "label": {
+    "en": "Sao Tomé and Principe",
+    "fr": "Sao Tomé-et-Principe",
+    "nl": "Sao Tomé en Principe",
+    "de": "Sao Tomé und Principe"
+   }
+  },
+  {
+   "code": "mSV",
+   "label": {
+    "en": "El Salvador",
+    "fr": "El Salvador",
+    "nl": "El Salvador",
+    "de": "El Salvador"
+   }
+  },
+  {
+   "code": "mSX",
+   "label": {
+    "en": "St. Maarten",
+    "fr": "Sint-Maarten",
+    "nl": "Sint-Maarten",
+    "de": "St. Maarten"
+   }
+  },
+  {
+   "code": "mSY",
+   "label": {
+    "en": "Syria",
+    "fr": "Syrie",
+    "nl": "Syrië",
+    "de": "Syrien"
+   }
+  },
+  {
+   "code": "mSZ",
+   "label": {
+    "en": "Swaziland",
+    "fr": "Swaziland",
+    "nl": "Swaziland",
+    "de": "Swasiland"
+   }
+  },
+  {
+   "code": "mTC",
+   "label": {
+    "en": "Turks en Caicos Islands",
+    "fr": "Iles Turks et Caïques",
+    "nl": "Turks-en Caicoseilanden",
+    "de": "Turks-und Caicosinseln"
+   }
+  },
+  {
+   "code": "mTD",
+   "label": {
+    "en": "Chad",
+    "fr": "Tchad",
+    "nl": "Tsjaad",
+    "de": "Tschad"
+   }
+  },
+  {
+   "code": "mTF",
+   "label": {
+    "en": "French southern Territories",
+    "fr": "Terres Australes Françaises",
+    "nl": "Franse Zuidelijke Gebieden",
+    "de": "Französische Südteritorien"
+   }
+  },
+  {
+   "code": "mTG",
+   "label": {
+    "en": "Togo",
+    "fr": "Togo",
+    "nl": "Togo",
+    "de": "Togo"
+   }
+  },
+  {
+   "code": "mTH",
+   "label": {
+    "en": "Thailand",
+    "fr": "Thaïlande",
+    "nl": "Thailand",
+    "de": "Thailand"
+   }
+  },
+  {
+   "code": "mTJ",
+   "label": {
+    "en": "Tajikistan",
+    "fr": "Tadjikistan",
+    "nl": "Tadzjikistan",
+    "de": "Tadschikistan"
+   }
+  },
+  {
+   "code": "mTK",
+   "label": {
+    "en": "Tokelau",
+    "fr": "Tokelau",
+    "nl": "Tokelau",
+    "de": "Tokelau"
+   }
+  },
+  {
+   "code": "mTL",
+   "label": {
+    "en": "Timor-Leste",
+    "fr": "Timor-Leste",
+    "nl": "Timor Leste",
+    "de": "Timor-Leste"
+   }
+  },
+  {
+   "code": "mTM",
+   "label": {
+    "en": "Turkmenistan",
+    "fr": "Turkménistan",
+    "nl": "Turkmenistan",
+    "de": "Turkmenistan"
+   }
+  },
+  {
+   "code": "mTN",
+   "label": {
+    "en": "Tunisia",
+    "fr": "Tunisie",
+    "nl": "Tunesië",
+    "de": "Tunesien"
+   }
+  },
+  {
+   "code": "mTO",
+   "label": {
+    "en": "Tonga",
+    "fr": "Tonga",
+    "nl": "Tonga",
+    "de": "Tonga"
+   }
+  },
+  {
+   "code": "mTR",
+   "label": {
+    "en": "Turkey",
+    "fr": "Turquie",
+    "nl": "Turkije",
+    "de": "Türkei"
+   }
+  },
+  {
+   "code": "mTT",
+   "label": {
+    "en": "Trinidad and Tobago",
+    "fr": "Trinidé-et-Tobago",
+    "nl": "Trinidad en Tobago",
+    "de": "Trinidad und Tobago"
+   }
+  },
+  {
+   "code": "mTV",
+   "label": {
+    "en": "Tuvalu",
+    "fr": "Tuvalu",
+    "nl": "Tuvalu",
+    "de": "Tuvalu"
+   }
+  },
+  {
+   "code": "mTW",
+   "label": {
+    "en": "China-Taiwan",
+    "fr": "Chine-Taïwan",
+    "nl": "China-Taïwan",
+    "de": "China-Taïwan"
+   }
+  },
+  {
+   "code": "mTZ",
+   "label": {
+    "en": "Tanzania",
+    "fr": "Tanzanie",
+    "nl": "Tanzania",
+    "de": "Tansania"
+   }
+  },
+  {
+   "code": "mUA",
+   "label": {
+    "en": "Ukraine",
+    "fr": "Ukraine",
+    "nl": "Oekraïne",
+    "de": "Ukraine"
+   }
+  },
+  {
+   "code": "mUG",
+   "label": {
+    "en": "Uganda",
+    "fr": "Ouganda",
+    "nl": "Uganda",
+    "de": "Uganda"
+   }
+  },
+  {
+   "code": "mUM",
+   "label": {
+    "en": "United States Minor Outlying Islands",
+    "fr": "Iles Mineures éloignées des US",
+    "nl": "Ver afgelegen eilandjes van de Verenigde Staten",
+    "de": "Kleinere Amerikanische Überseeinseln"
+   }
+  },
+  {
+   "code": "mUS",
+   "label": {
+    "en": "United States",
+    "fr": "Etats-Unis",
+    "nl": "Verenigde Staten",
+    "de": "Vereinigten Staaten"
+   }
+  },
+  {
+   "code": "mUY",
+   "label": {
+    "en": "Uruguay",
+    "fr": "Uruguay",
+    "nl": "Uruguay",
+    "de": "Uruguay"
+   }
+  },
+  {
+   "code": "mUZ",
+   "label": {
+    "en": "Uzbekistan",
+    "fr": "Ouzbékistan",
+    "nl": "Oezbekistan",
+    "de": "Usbekistan"
+   }
+  },
+  {
+   "code": "mVA",
+   "label": {
+    "en": "Holy See (Vatican City State)",
+    "fr": "Saint-Siège (Etat de la Cité du Vatican)",
+    "nl": "Heilige Stoel (Vaticaanstad)",
+    "de": "Heiliger Stuhl (Vatican Stadt)"
+   }
+  },
+  {
+   "code": "mVC",
+   "label": {
+    "en": "Saint Vincent and the Grenadines",
+    "fr": "Saint-Vincent-et-les Grenadines",
+    "nl": "Sint Vincent en de Grenadines",
+    "de": "Sankt Vincent und die Grenadines"
+   }
+  },
+  {
+   "code": "mVE",
+   "label": {
+    "en": "Venezuela",
+    "fr": "Venezuela",
+    "nl": "Venezuela",
+    "de": "Venezuela"
+   }
+  },
+  {
+   "code": "mVG",
+   "label": {
+    "en": "Virgin Islands (British)",
+    "fr": "Iles Vierges Britanniques",
+    "nl": "Britse Maagdeneilanden",
+    "de": "Britsche Jungferninseln"
+   }
+  },
+  {
+   "code": "mVI",
+   "label": {
+    "en": "Virgin Islands (U.S.)",
+    "fr": "Iles Vierges des Etats-Unis",
+    "nl": "Amerikaanse Maagdeneilanden",
+    "de": "Amerikanische Jungferninseln"
+   }
+  },
+  {
+   "code": "mVN",
+   "label": {
+    "en": "Viet Nam",
+    "fr": "Viet Nam",
+    "nl": "Vietnam",
+    "de": "Vietnam"
+   }
+  },
+  {
+   "code": "mVU",
+   "label": {
+    "en": "Vanuatu",
+    "fr": "Vanuatu",
+    "nl": "Vanuatu",
+    "de": "Vanuatu"
+   }
+  },
+  {
+   "code": "mWF",
+   "label": {
+    "en": "Wallis and Futuna",
+    "fr": "Wallis et Futuna",
+    "nl": "Wallis en Futuna",
+    "de": "Wallis und Futuna"
+   }
+  },
+  {
+   "code": "mWS",
+   "label": {
+    "en": "Samoa",
+    "fr": "Samoa",
+    "nl": "Samoa",
+    "de": "Samoa"
+   }
+  },
+  {
+   "code": "mYE",
+   "label": {
+    "en": "Yemen",
+    "fr": "Yémen",
+    "nl": "Jemen",
+    "de": "Jemen"
+   }
+  },
+  {
+   "code": "mYT",
+   "label": {
+    "en": "Mayotte",
+    "fr": "Mayotte",
+    "nl": "Mayotte",
+    "de": "Mayotte"
+   }
+  },
+  {
+   "code": "mZA",
+   "label": {
+    "en": "South Africa",
+    "fr": "Afrique du Sud",
+    "nl": "Zuid-Afrika",
+    "de": "Südafrika"
+   }
+  },
+  {
+   "code": "mZM",
+   "label": {
+    "en": "Zambia",
+    "fr": "Zambie",
+    "nl": "Zambia",
+    "de": "Sambia"
+   }
+  },
+  {
+   "code": "mZW",
+   "label": {
+    "en": "Zimbabwe",
+    "fr": "Zimbabwe",
+    "nl": "Zimbabwe",
+    "de": "Simbabwe"
+   }
+  }
+ ],
+ "postcodes": [
+  "1000",
+  "1020",
+  "1030",
+  "1040",
+  "1050",
+  "1060",
+  "1070",
+  "1080",
+  "1081",
+  "1082",
+  "1083",
+  "1090",
+  "1120",
+  "1130",
+  "1140",
+  "1150",
+  "1160",
+  "1170",
+  "1180",
+  "1190",
+  "1200",
+  "1210",
+  "1300",
+  "1301",
+  "1310",
+  "1315",
+  "1320",
+  "1325",
+  "1330",
+  "1331",
+  "1332",
+  "1340",
+  "1341",
+  "1342",
+  "1348",
+  "1350",
+  "1357",
+  "1360",
+  "1367",
+  "1370",
+  "1380",
+  "1390",
+  "1400",
+  "1401",
+  "1402",
+  "1404",
+  "1410",
+  "1420",
+  "1421",
+  "1428",
+  "1430",
+  "1435",
+  "1440",
+  "1450",
+  "1457",
+  "1460",
+  "1461",
+  "1470",
+  "1471",
+  "1472",
+  "1473",
+  "1474",
+  "1476",
+  "1480",
+  "1490",
+  "1495",
+  "1500",
+  "1501",
+  "1502",
+  "1540",
+  "1541",
+  "1547",
+  "1560",
+  "1570",
+  "1600",
+  "1601",
+  "1602",
+  "1620",
+  "1630",
+  "1640",
+  "1650",
+  "1651",
+  "1652",
+  "1653",
+  "1654",
+  "1670",
+  "1671",
+  "1673",
+  "1674",
+  "1700",
+  "1701",
+  "1702",
+  "1703",
+  "1730",
+  "1731",
+  "1740",
+  "1741",
+  "1742",
+  "1745",
+  "1750",
+  "1755",
+  "1760",
+  "1761",
+  "1770",
+  "1780",
+  "1785",
+  "1790",
+  "1800",
+  "1820",
+  "1830",
+  "1831",
+  "1840",
+  "1850",
+  "1851",
+  "1852",
+  "1853",
+  "1860",
+  "1861",
+  "1880",
+  "1910",
+  "1930",
+  "1932",
+  "1933",
+  "1950",
+  "1970",
+  "1980",
+  "1981",
+  "1982",
+  "2000",
+  "2018",
+  "2020",
+  "2030",
+  "2040",
+  "2050",
+  "2060",
+  "2070",
+  "2100",
+  "2110",
+  "2140",
+  "2150",
+  "2160",
+  "2170",
+  "2180",
+  "2200",
+  "2220",
+  "2221",
+  "2222",
+  "2223",
+  "2230",
+  "2235",
+  "2240",
+  "2242",
+  "2243",
+  "2250",
+  "2260",
+  "2270",
+  "2275",
+  "2280",
+  "2288",
+  "2290",
+  "2300",
+  "2310",
+  "2320",
+  "2321",
+  "2322",
+  "2323",
+  "2328",
+  "2330",
+  "2340",
+  "2350",
+  "2360",
+  "2370",
+  "2380",
+  "2381",
+  "2382",
+  "2387",
+  "2390",
+  "2400",
+  "2430",
+  "2431",
+  "2440",
+  "2450",
+  "2460",
+  "2470",
+  "2480",
+  "2490",
+  "2491",
+  "2500",
+  "2520",
+  "2530",
+  "2531",
+  "2540",
+  "2547",
+  "2550",
+  "2560",
+  "2570",
+  "2580",
+  "2590",
+  "2600",
+  "2610",
+  "2620",
+  "2627",
+  "2630",
+  "2640",
+  "2650",
+  "2660",
+  "2800",
+  "2801",
+  "2811",
+  "2812",
+  "2820",
+  "2830",
+  "2840",
+  "2845",
+  "2850",
+  "2860",
+  "2861",
+  "2870",
+  "2880",
+  "2890",
+  "2900",
+  "2910",
+  "2920",
+  "2930",
+  "2940",
+  "2950",
+  "2960",
+  "2970",
+  "2980",
+  "2990",
+  "3000",
+  "3001",
+  "3010",
+  "3012",
+  "3018",
+  "3020",
+  "3040",
+  "3050",
+  "3051",
+  "3052",
+  "3053",
+  "3054",
+  "3060",
+  "3061",
+  "3070",
+  "3071",
+  "3078",
+  "3080",
+  "3090",
+  "3110",
+  "3111",
+  "3118",
+  "3120",
+  "3128",
+  "3130",
+  "3140",
+  "3150",
+  "3190",
+  "3191",
+  "3200",
+  "3201",
+  "3202",
+  "3210",
+  "3211",
+  "3212",
+  "3220",
+  "3221",
+  "3270",
+  "3271",
+  "3272",
+  "3290",
+  "3293",
+  "3294",
+  "3300",
+  "3320",
+  "3321",
+  "3350",
+  "3360",
+  "3370",
+  "3380",
+  "3381",
+  "3384",
+  "3390",
+  "3391",
+  "3400",
+  "3401",
+  "3404",
+  "3440",
+  "3450",
+  "3454",
+  "3460",
+  "3461",
+  "3470",
+  "3471",
+  "3472",
+  "3473",
+  "3500",
+  "3501",
+  "3510",
+  "3511",
+  "3512",
+  "3520",
+  "3530",
+  "3540",
+  "3545",
+  "3550",
+  "3560",
+  "3570",
+  "3580",
+  "3581",
+  "3582",
+  "3583",
+  "3590",
+  "3600",
+  "3620",
+  "3621",
+  "3630",
+  "3631",
+  "3640",
+  "3650",
+  "3660",
+  "3665",
+  "3668",
+  "3670",
+  "3680",
+  "3690",
+  "3700",
+  "3717",
+  "3720",
+  "3721",
+  "3722",
+  "3723",
+  "3724",
+  "3730",
+  "3732",
+  "3740",
+  "3742",
+  "3746",
+  "3770",
+  "3790",
+  "3791",
+  "3792",
+  "3793",
+  "3798",
+  "3800",
+  "3803",
+  "3806",
+  "3830",
+  "3831",
+  "3832",
+  "3840",
+  "3850",
+  "3870",
+  "3890",
+  "3891",
+  "3900",
+  "3910",
+  "3920",
+  "3930",
+  "3940",
+  "3941",
+  "3945",
+  "3950",
+  "3960",
+  "3970",
+  "3971",
+  "3980",
+  "3990",
+  "4000",
+  "4020",
+  "4030",
+  "4031",
+  "4032",
+  "4040",
+  "4041",
+  "4042",
+  "4050",
+  "4051",
+  "4052",
+  "4053",
+  "4100",
+  "4101",
+  "4102",
+  "4120",
+  "4121",
+  "4122",
+  "4130",
+  "4140",
+  "4141",
+  "4160",
+  "4161",
+  "4162",
+  "4163",
+  "4170",
+  "4171",
+  "4180",
+  "4181",
+  "4190",
+  "4210",
+  "4217",
+  "4218",
+  "4219",
+  "4250",
+  "4252",
+  "4253",
+  "4254",
+  "4257",
+  "4260",
+  "4261",
+  "4263",
+  "4280",
+  "4287",
+  "4300",
+  "4317",
+  "4340",
+  "4342",
+  "4347",
+  "4350",
+  "4351",
+  "4357",
+  "4360",
+  "4367",
+  "4400",
+  "4420",
+  "4430",
+  "4431",
+  "4432",
+  "4450",
+  "4451",
+  "4452",
+  "4453",
+  "4458",
+  "4460",
+  "4470",
+  "4480",
+  "4500",
+  "4520",
+  "4530",
+  "4537",
+  "4540",
+  "4550",
+  "4557",
+  "4560",
+  "4570",
+  "4577",
+  "4590",
+  "4600",
+  "4601",
+  "4602",
+  "4606",
+  "4607",
+  "4608",
+  "4610",
+  "4620",
+  "4621",
+  "4623",
+  "4624",
+  "4630",
+  "4631",
+  "4632",
+  "4633",
+  "4650",
+  "4651",
+  "4652",
+  "4653",
+  "4654",
+  "4670",
+  "4671",
+  "4672",
+  "4680",
+  "4681",
+  "4682",
+  "4683",
+  "4684",
+  "4690",
+  "4700",
+  "4701",
+  "4710",
+  "4711",
+  "4720",
+  "4721",
+  "4728",
+  "4730",
+  "4731",
+  "4750",
+  "4760",
+  "4761",
+  "4770",
+  "4771",
+  "4780",
+  "4782",
+  "4783",
+  "4784",
+  "4790",
+  "4791",
+  "4800",
+  "4801",
+  "4802",
+  "4820",
+  "4821",
+  "4830",
+  "4831",
+  "4834",
+  "4837",
+  "4840",
+  "4841",
+  "4845",
+  "4850",
+  "4851",
+  "4852",
+  "4860",
+  "4861",
+  "4870",
+  "4877",
+  "4880",
+  "4890",
+  "4900",
+  "4910",
+  "4920",
+  "4950",
+  "4960",
+  "4970",
+  "4980",
+  "4983",
+  "4987",
+  "4990",
+  "5000",
+  "5001",
+  "5002",
+  "5003",
+  "5004",
+  "5020",
+  "5021",
+  "5022",
+  "5024",
+  "5030",
+  "5031",
+  "5032",
+  "5060",
+  "5070",
+  "5080",
+  "5081",
+  "5100",
+  "5101",
+  "5140",
+  "5150",
+  "5170",
+  "5190",
+  "5300",
+  "5310",
+  "5330",
+  "5332",
+  "5333",
+  "5334",
+  "5336",
+  "5340",
+  "5350",
+  "5351",
+  "5352",
+  "5353",
+  "5354",
+  "5360",
+  "5361",
+  "5362",
+  "5363",
+  "5364",
+  "5370",
+  "5372",
+  "5374",
+  "5376",
+  "5377",
+  "5380",
+  "5500",
+  "5501",
+  "5502",
+  "5503",
+  "5504",
+  "5520",
+  "5521",
+  "5522",
+  "5523",
+  "5524",
+  "5530",
+  "5537",
+  "5540",
+  "5541",
+  "5542",
+  "5543",
+  "5544",
+  "5550",
+  "5555",
+  "5560",
+  "5561",
+  "5562",
+  "5563",
+  "5564",
+  "5570",
+  "5571",
+  "5572",
+  "5573",
+  "5574",
+  "5575",
+  "5576",
+  "5580",
+  "5590",
+  "5600",
+  "5620",
+  "5621",
+  "5630",
+  "5640",
+  "5641",
+  "5644",
+  "5646",
+  "5650",
+  "5651",
+  "5660",
+  "5670",
+  "5680",
+  "6000",
+  "6001",
+  "6010",
+  "6020",
+  "6030",
+  "6031",
+  "6032",
+  "6040",
+  "6041",
+  "6042",
+  "6043",
+  "6044",
+  "6060",
+  "6061",
+  "6110",
+  "6111",
+  "6120",
+  "6140",
+  "6141",
+  "6142",
+  "6150",
+  "6180",
+  "6181",
+  "6182",
+  "6183",
+  "6200",
+  "6210",
+  "6211",
+  "6220",
+  "6221",
+  "6222",
+  "6223",
+  "6224",
+  "6230",
+  "6238",
+  "6240",
+  "6250",
+  "6280",
+  "6440",
+  "6441",
+  "6460",
+  "6461",
+  "6462",
+  "6463",
+  "6464",
+  "6470",
+  "6500",
+  "6511",
+  "6530",
+  "6531",
+  "6532",
+  "6533",
+  "6534",
+  "6536",
+  "6540",
+  "6542",
+  "6543",
+  "6560",
+  "6567",
+  "6590",
+  "6591",
+  "6592",
+  "6593",
+  "6594",
+  "6596",
+  "6600",
+  "6630",
+  "6637",
+  "6640",
+  "6642",
+  "6660",
+  "6661",
+  "6662",
+  "6663",
+  "6666",
+  "6670",
+  "6671",
+  "6672",
+  "6673",
+  "6674",
+  "6680",
+  "6681",
+  "6686",
+  "6687",
+  "6688",
+  "6690",
+  "6692",
+  "6698",
+  "6700",
+  "6704",
+  "6706",
+  "6717",
+  "6720",
+  "6721",
+  "6723",
+  "6724",
+  "6730",
+  "6740",
+  "6741",
+  "6742",
+  "6743",
+  "6747",
+  "6750",
+  "6760",
+  "6761",
+  "6762",
+  "6767",
+  "6769",
+  "6780",
+  "6781",
+  "6782",
+  "6790",
+  "6791",
+  "6792",
+  "6800",
+  "6810",
+  "6811",
+  "6812",
+  "6813",
+  "6820",
+  "6821",
+  "6823",
+  "6824",
+  "6830",
+  "6831",
+  "6832",
+  "6833",
+  "6834",
+  "6836",
+  "6838",
+  "6840",
+  "6850",
+  "6851",
+  "6852",
+  "6853",
+  "6856",
+  "6860",
+  "6870",
+  "6880",
+  "6887",
+  "6890",
+  "6900",
+  "6920",
+  "6921",
+  "6922",
+  "6924",
+  "6927",
+  "6929",
+  "6940",
+  "6941",
+  "6950",
+  "6951",
+  "6952",
+  "6953",
+  "6960",
+  "6970",
+  "6971",
+  "6972",
+  "6980",
+  "6982",
+  "6983",
+  "6984",
+  "6986",
+  "6987",
+  "6990",
+  "6997",
+  "7000",
+  "7011",
+  "7012",
+  "7020",
+  "7021",
+  "7022",
+  "7024",
+  "7030",
+  "7031",
+  "7032",
+  "7033",
+  "7034",
+  "7040",
+  "7041",
+  "7050",
+  "7060",
+  "7061",
+  "7062",
+  "7063",
+  "7070",
+  "7080",
+  "7090",
+  "7100",
+  "7110",
+  "7120",
+  "7130",
+  "7131",
+  "7133",
+  "7134",
+  "7140",
+  "7141",
+  "7160",
+  "7170",
+  "7180",
+  "7181",
+  "7190",
+  "7191",
+  "7300",
+  "7301",
+  "7320",
+  "7321",
+  "7322",
+  "7330",
+  "7331",
+  "7332",
+  "7333",
+  "7334",
+  "7340",
+  "7350",
+  "7370",
+  "7380",
+  "7382",
+  "7387",
+  "7390",
+  "7500",
+  "7501",
+  "7502",
+  "7503",
+  "7504",
+  "7506",
+  "7520",
+  "7521",
+  "7522",
+  "7530",
+  "7531",
+  "7532",
+  "7533",
+  "7534",
+  "7536",
+  "7538",
+  "7540",
+  "7542",
+  "7543",
+  "7548",
+  "7600",
+  "7601",
+  "7602",
+  "7603",
+  "7604",
+  "7608",
+  "7610",
+  "7611",
+  "7618",
+  "7620",
+  "7621",
+  "7622",
+  "7623",
+  "7624",
+  "7640",
+  "7641",
+  "7642",
+  "7643",
+  "7700",
+  "7711",
+  "7712",
+  "7730",
+  "7740",
+  "7742",
+  "7743",
+  "7750",
+  "7760",
+  "7780",
+  "7781",
+  "7782",
+  "7783",
+  "7784",
+  "7800",
+  "7801",
+  "7802",
+  "7803",
+  "7804",
+  "7810",
+  "7811",
+  "7812",
+  "7822",
+  "7823",
+  "7830",
+  "7850",
+  "7860",
+  "7861",
+  "7862",
+  "7863",
+  "7864",
+  "7866",
+  "7870",
+  "7880",
+  "7890",
+  "7900",
+  "7901",
+  "7903",
+  "7904",
+  "7906",
+  "7910",
+  "7911",
+  "7912",
+  "7940",
+  "7941",
+  "7942",
+  "7943",
+  "7950",
+  "7951",
+  "7970",
+  "7971",
+  "7972",
+  "7973",
+  "8000",
+  "8020",
+  "8200",
+  "8210",
+  "8211",
+  "8300",
+  "8301",
+  "8310",
+  "8340",
+  "8370",
+  "8377",
+  "8380",
+  "8400",
+  "8420",
+  "8421",
+  "8430",
+  "8431",
+  "8432",
+  "8433",
+  "8434",
+  "8450",
+  "8460",
+  "8470",
+  "8480",
+  "8490",
+  "8500",
+  "8501",
+  "8510",
+  "8511",
+  "8520",
+  "8530",
+  "8531",
+  "8540",
+  "8550",
+  "8551",
+  "8552",
+  "8553",
+  "8554",
+  "8560",
+  "8570",
+  "8572",
+  "8573",
+  "8580",
+  "8581",
+  "8582",
+  "8583",
+  "8587",
+  "8600",
+  "8610",
+  "8620",
+  "8630",
+  "8640",
+  "8647",
+  "8650",
+  "8660",
+  "8670",
+  "8680",
+  "8690",
+  "8691",
+  "8700",
+  "8710",
+  "8720",
+  "8730",
+  "8740",
+  "8750",
+  "8755",
+  "8760",
+  "8770",
+  "8780",
+  "8790",
+  "8791",
+  "8792",
+  "8793",
+  "8800",
+  "8810",
+  "8820",
+  "8830",
+  "8840",
+  "8850",
+  "8851",
+  "8860",
+  "8870",
+  "8880",
+  "8890",
+  "8900",
+  "8902",
+  "8904",
+  "8906",
+  "8908",
+  "8920",
+  "8930",
+  "8940",
+  "8950",
+  "8951",
+  "8952",
+  "8953",
+  "8954",
+  "8956",
+  "8957",
+  "8958",
+  "8970",
+  "8972",
+  "8978",
+  "8980",
+  "9000",
+  "9030",
+  "9031",
+  "9032",
+  "9040",
+  "9041",
+  "9042",
+  "9050",
+  "9051",
+  "9052",
+  "9060",
+  "9070",
+  "9080",
+  "9090",
+  "9100",
+  "9111",
+  "9112",
+  "9120",
+  "9130",
+  "9140",
+  "9150",
+  "9160",
+  "9170",
+  "9180",
+  "9185",
+  "9190",
+  "9200",
+  "9220",
+  "9230",
+  "9240",
+  "9250",
+  "9255",
+  "9260",
+  "9270",
+  "9280",
+  "9290",
+  "9300",
+  "9308",
+  "9310",
+  "9320",
+  "9340",
+  "9400",
+  "9401",
+  "9402",
+  "9403",
+  "9404",
+  "9406",
+  "9420",
+  "9450",
+  "9451",
+  "9470",
+  "9472",
+  "9473",
+  "9500",
+  "9506",
+  "9520",
+  "9521",
+  "9550",
+  "9551",
+  "9552",
+  "9570",
+  "9571",
+  "9572",
+  "9600",
+  "9620",
+  "9630",
+  "9636",
+  "9660",
+  "9661",
+  "9667",
+  "9680",
+  "9681",
+  "9688",
+  "9690",
+  "9700",
+  "9750",
+  "9770",
+  "9771",
+  "9772",
+  "9790",
+  "9800",
+  "9810",
+  "9820",
+  "9830",
+  "9831",
+  "9840",
+  "9850",
+  "9860",
+  "9870",
+  "9880",
+  "9881",
+  "9890",
+  "9900",
+  "9910",
+  "9920",
+  "9921",
+  "9930",
+  "9931",
+  "9932",
+  "9940",
+  "9950",
+  "9960",
+  "9961",
+  "9968",
+  "9970",
+  "9971",
+  "9980",
+  "9981",
+  "9982",
+  "9988",
+  "9990",
+  "9991",
+  "9992"
+ ]
+}
