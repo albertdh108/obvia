@@ -84,7 +84,7 @@ Wordt aangevuld als die sectie af is (jaarafsluiting, jaarrekening, 281.50).
 
 ## Vragen voor de boekhouder
 
-Nog te beantwoorden (sectie 8, 10 dec 2026). Uitleg in het Engels: `vat-return.md`, "Open questions".
+Nog te beantwoorden (sectie 8, 10 dec 2026; sectie 9, 11 dec 2026). Uitleg in het Engels: `vat-return.md`, "Open questions".
 
 | Nr | Vraag | Nu in Obvia |
 |---|---|---|
@@ -94,3 +94,6 @@ Nog te beantwoorden (sectie 8, 10 dec 2026). Uitleg in het Engels: `vat-return.m
 | 4 | Klanten met alleen vrijgestelde verkopen (art. 44): uit de klantenlisting laten? | staan erin; Obvia kan dit niet weten |
 | 5 | Ontvangen creditnota's in rooster 85: met de niet-aftrekbare btw erbij, zoals 81-83? | met de niet-aftrekbare btw |
 | 6 | Concepten in de periode bij het afsluiten: waarschuwen of weigeren? | geen controle |
+| 7 | Fiche 281.50: telt niet-aftrekbare btw mee in het bedrag? | niet meegeteld |
+| 8 | Fiche 281.50: factuur gedateerd in het volgende jaar maar al betaald dit jaar | telt in geen van beide jaren |
+| 9 | Fiche 281.50: contante betalingen en betaalde openstaande posten uit de beginbalans | tellen niet mee |
