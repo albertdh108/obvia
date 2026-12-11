@@ -810,7 +810,7 @@ async fn post(pool: &sqlx::PgPool, year: &str, day: &str, lines: &[(&str, &str, 
     .unwrap();
     for (i, (account, debit, credit)) in lines.iter().enumerate() {
         sqlx::query(
-            "INSERT INTO accounting_entry_lines (entry_id, line_number, account_id, debit, credit)
+            "INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit)
              VALUES ($1, $2, $3, $4, $5)",
         )
         .bind(id)
@@ -822,11 +822,18 @@ async fn post(pool: &sqlx::PgPool, year: &str, day: &str, lines: &[(&str, &str, 
         .await
         .unwrap();
     }
-    sqlx::query("UPDATE accounting_entries SET status = 'posted' WHERE id = $1")
-        .bind(id)
-        .execute(pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE accounting_entries SET status = 'posted', posted_at = now(),
+             posted_by_id = created_by_id,
+             number = (SELECT coalesce(max(number), 0) + 1 FROM accounting_entries
+                       WHERE fiscal_year_id = $2)
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(Uuid::parse_str(year).unwrap())
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 #[tokio::test]
