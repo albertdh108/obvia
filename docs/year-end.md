@@ -177,9 +177,27 @@ folder is given (`OBVIA_BELCOTAX_SCHEMA_DIR`).
 | National register number, first name, last name, birth date and place | contact, only shown for natural persons with the 281.50 flag; the national register number is personal data: only on the contact and in the file |
 | Report | Accounting > Fiches 281.50: year, list per beneficiary with the boxes, warnings for missing data, JSONL download |
 
-The paid part comes from the payments of section 6 (bank matching and
-manual payments) dated in the calendar year, pro rata per invoice over its
-expense lines.
+The paid part comes from the payments of section 6 (bank matching)
+dated in the calendar year, pro rata per invoice over its expense lines.
+
+### As built (9c)
+
+| Point | As built |
+|---|---|
+| Beneficiary data | Own table `fiche_28150_beneficiaries` (one row per flagged supplier; unsetting the flag deletes the row and its data). Fields: first name, last name (50 each, as the schema), national register number (11 digits, check digits 97 - n mod 97, with a "2" in front for births from 2000, and the schema pattern), birth date (not in the future), birth place, profession (box 2107). Only suppliers can be flagged. |
+| API | `GET /api/fiches_28150/beneficiary?customer_id=`, `PUT /api/fiches_28150/beneficiary` (fields as text), `GET /api/fiches_28150/report?year=`, `GET /api/fiches_28150/jsonl?year=&email=&phone=` (file `fiches-28150-<year>.jsonl`). The handlers log no arguments (`skip_all`); `Debug` of the input and data hides the number. |
+| National register number | Full only in the beneficiary GET/PUT (the edit form) and in the file; masked (`**.**.**-***.CC`) on the contact page and in the report. |
+| Payments counted | Bank allocations to purchase invoices and credit notes on **posted** bank statements, by the date of the bank line. A draft statement does not count. Open items of the opening balance (9b) do not count: they have no expense lines. |
+| Amount per beneficiary | Per invoice with its credit notes: share = (payments - refunds in the year) / (invoice - credit notes, total or net with reverse charge), at most 1; box = sum of the net of the lines on accounts with that box (credit notes negative) x share. Lines on accounts without a box are left out. Rounded per box (half up); 2064 = sum of the rounded boxes. A negative box (more refunded than paid in the year) becomes 0 with a warning. |
+| EU VAT exclusion | Per invoice: the VAT number on the final invoice (frozen supplier copy) has an EU prefix and the invoice had VAT on a line or reverse charge. Such amounts show in the column "invoices with VAT", not on the fiche. A Belgian exempt small business (0 % on all lines) counts. |
+| Threshold | Fiche when 2064 > 250.00. Rows below show in the report, without problems. |
+| Problems (block the file) | Debtor: no Belgian enterprise number (from the owner's VAT number) or no street, postcode, city. Person without national register number and without last name plus full address. Belgian company without enterprise number. Foreign company without full address. Country without NIS code. Year before 2026. Contact e-mail missing or invalid, phone not convertible to `+<9-15 digits>`. |
+| Warnings | Person without national register number (mandatory from 1 Jan 2028), person without first name, negative box. |
+| File | Line 1 contact (`k` "contact", the user's name, e-mail, phone; `m` for +324..., else `l`; `l` = nl, fr for a French-speaking user), line 2 debtor organisation (`k` "debtor"), then one resource per beneficiary (`k` "beneficiary-<uuid>", person with `ssin` or organisation with `cbein`, or `vat` for a foreign EU company) and the fiches (`$s` `urn:f:d:<year>:50:2`, `k` "28150-<year>-<uuid>", 2010 = sequence, boxes, 2064, 2107). Keys stay the same, so sending the file again replaces the fiches. Names in the language of the file (nl or fr). Amounts as JSON numbers with two decimals. |
+| Address | `s` street (name and type of public space), `n` house number, `b` door, else mailbox, `p` postcode, `c` city, `l` NIS code of the country. |
+| NIS codes | `backend/src/tenant/fiches_28150/nis_countries.json`: ISO 3166 to NIS, 236 countries, from the Statbel country table (Geobel 2007, M000.05N). Greece as `GR` and `EL`. |
+| Schema check | `the_file_follows_the_belcotax_schemas` validates a file with a person, a Belgian and a foreign company, a person without number, in nl and fr, against the pre-production schemas (passes, Dec 2026). The schemas name their own meta-schemas (belcotax.be, not online): the test drops `$schema` and validates with JSON Schema 2020-12. See `backend/testing/belcotax/README.md`. |
+| Screens | Account form: 281.50 box. Contact form: section "Fiche 281.50" for suppliers, saved after the contact (a refused 281.50 part keeps the form open; a new contact is then updated on the next save). Contact page: flag, masked number, profession. Accounting > Fiches 281.50: year, debtor, rows with boxes, "invoices with VAT", status, problems and warnings per row, contact e-mail and phone (filled from the user), download. |
 
 ## 9d Annual account (National Bank)
 
@@ -441,6 +459,11 @@ What the server does beyond or apart from the contract above:
 | 2 | Employees' share of the profit (696): payable on 473 or 45x? | 473, changeable |
 | 3 | Closing with VAT returns of the year still open: warn or block? | warn |
 | 4 | 281.50 for payments in cash or by offsetting? | all payments recorded in Obvia count |
+| 5 | The Belcotax schemas are pre-production (Oct 2026): fiche version `2` for 2026, later years unknown; 2064 is marked `readOnly` but sent (the brochure checks 2064 = 2060+...+2063). | rerun the schema test with the final schemas (Feb 2027); change `FICHE_SCHEMA_VERSION` if needed |
+| 6 | Open items of the opening balance paid in the year are not on the fiche (no expense lines). | enter them by hand in Belcotax-on-web if needed, or add a box to the open item later |
+| 7 | Cash payments and payments booked by hand (not via a bank statement) do not count. | only bank allocations exist for purchase invoices today |
+| 8 | Boxes 2065-2068 (withholding, already declared, FOD Justitie) and 2099/2103 are not filled. | not needed for LPI; later if asked |
+| 9 | `multipleOf: 0.01` on JSON numbers: the file writes exactly two decimals; validators using floating point may differ. | passes with the Rust validator; check with the FPS test module |
 
 ## Tests
 
@@ -465,6 +488,8 @@ What the server does beyond or apart from the contract above:
 - CBSO (National Bank): taxonomy 26.0 and the "XBRL technical guide"
   (schemaRef table of the models).
 - FPS Finance: Belcotax-on-web brochure and JSON schemas (pre-production,
-  October 2026).
+  October 2026): `161-brochure-preopening-belcotax-on-web.pdf`,
+  `161-schemas-preproduction-bow.zip` on financien.belgium.be.
+- Statbel: country codes (NIS), Geobel 2007 table M000.05N.
 - OCA `account-closing` / `account_fiscal_year_closing` (functional
   reference for closing and opening entries per partner).
