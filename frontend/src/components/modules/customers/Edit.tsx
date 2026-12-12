@@ -66,6 +66,7 @@ import {
     lookUpQuietly,
 } from "@/components/modules/peppol/lib/lookup";
 import BeneficiaryFields from "@/components/modules/fiches_28150/BeneficiaryFields";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import {
     beneficiaryFromApi,
     checkBeneficiary,
@@ -134,8 +135,11 @@ export default function Edit({
     const [beneficiaryErrors, setBeneficiaryErrors] =
         React.useState<BeneficiaryErrors | null>(null);
 
+    // Fiche 281.50 only for a company whose country pack has it.
+    const ficheEnabled =
+        useCompanyPack()?.reports.includes("fiches_28150") ?? false;
     const ficheFlagged =
-        beneficiary.is_beneficiary && form.is_supplier === true;
+        ficheEnabled && beneficiary.is_beneficiary && form.is_supplier === true;
     const ficheInput = (customerId: string) => ({
         ...beneficiary,
         is_beneficiary: ficheFlagged,
@@ -176,7 +180,7 @@ export default function Edit({
 
     /** Saves the 281.50 data once the contact is saved. */
     const saveFiche = async (customerId: string) => {
-        if (!ficheFlagged && !wasBeneficiary) return;
+        if (!ficheEnabled || (!ficheFlagged && !wasBeneficiary)) return;
         const result = await dispatch(
             saveBeneficiary({ input: ficheInput(customerId) }),
         ).unwrap();
@@ -295,7 +299,7 @@ export default function Edit({
     };
 
     useEffect(() => {
-        if (typeof id !== "string") return;
+        if (typeof id !== "string" || !ficheEnabled) return;
         dispatch(getBeneficiary({ customer_id: id, full: true }))
             .unwrap()
             .then((result) =>
@@ -307,7 +311,7 @@ export default function Edit({
                 }),
             )
             .catch(() => undefined);
-    }, [dispatch, id]);
+    }, [dispatch, id, ficheEnabled]);
 
     useEffect(() => {
         if (typeof id === "string") {
@@ -784,7 +788,7 @@ export default function Edit({
                             </Field>
                         </FieldGroup>
                     </FieldSet>
-                    {form.is_supplier ? (
+                    {form.is_supplier && ficheEnabled ? (
                         <BeneficiaryFields
                             customerType={form.customer_type ?? "natural"}
                             value={beneficiary}

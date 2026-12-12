@@ -50,7 +50,7 @@ use crate::tenant::sales::document::address_parts;
 use crate::tenant::sales::model::{SalesLineView, VatBreakdownView};
 use crate::tenant::sales::print::{PrintSource, print_document, render};
 use crate::tenant::vat_return::pack::{
-    BE_PACK, PurchaseFacts, PurchaseLineFacts, Region, SaleLineFacts, Supply,
+    PurchaseFacts, PurchaseLineFacts, Region, SaleLineFacts, Supply, be_test_pack,
 };
 use crate::tenant::vat_return::xml::{
     IntraClient, ListedClient, Period, client_listing, intra_listing, tests::test_declarant,
@@ -605,7 +605,7 @@ fn vat_grids() -> String {
                 for credit in [false, true] {
                     let lines = vec![sale(1, category, rate, supply, "100.00")];
                     let vat = rate.map(|r| vec![(id(1), d(r))]).unwrap_or_default();
-                    let result = match BE_PACK.sale_grids(credit, region, &lines, &vat) {
+                    let result = match be_test_pack().sale_grids(credit, region, &lines, &vat) {
                         Ok(grids) => grids_text(&grids),
                         Err(_) => "unmapped".into(),
                     };
@@ -648,7 +648,7 @@ fn vat_grids() -> String {
                         writeln!(
                             out,
                             "{account} {category} {supply:?} {region:?} {reverse_charge} {credit_note} -> {}",
-                            grids_text(&BE_PACK.purchase_grids(&facts))
+                            grids_text(&be_test_pack().purchase_grids(&facts))
                         )
                         .unwrap();
                     }
@@ -683,7 +683,7 @@ fn golden_intervat_xml_be() {
     .iter()
     .map(|(g, a)| (g.to_string(), d(a)))
     .collect();
-    let allowed = BE_PACK.form.xml_grids.clone();
+    let allowed = be_test_pack().form.xml_grids.clone();
     let declarant = test_declarant();
     let quarter = vat_return(
         &declarant,

@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::tenant::invoicing_settings::model::InvoicingSettings;
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
@@ -29,7 +29,9 @@ use crate::tenant::vat_return::pack::{Pack, ReturnTotals};
 use crate::tenant::vat_return::period::{
     declarant_on, file_period, grid_sums, period_end, period_start_of,
 };
-use crate::tenant::vat_return::record::{ENTRIES_WITHOUT_GRIDS, pack_on, regrade_period};
+use crate::tenant::vat_return::record::{
+    ENTRIES_WITHOUT_GRIDS, NO_GRIDS, has_vat_return, pack_on, regrade_period,
+};
 use crate::tenant::vat_return::xml::{self, XmlError, amount};
 use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
 use async_trait::async_trait;
@@ -220,9 +222,13 @@ async fn totals_on(
 }
 
 async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
-    let pack = pack_on(conn, row.period_start)
+    // A return stays viewable: the Belgian grids of its period when the
+    // company's pack has none (as before the packs).
+    let pack = crate::countries::pack_for(conn)
         .await?
-        .unwrap_or(*crate::tenant::vat_return::pack::BE_PACK);
+        .vat_return(row.period_start)
+        .or_else(|| crate::countries::be::vat_return_pack(row.period_start))
+        .ok_or(RepositoryError::VatRule(NO_GRIDS))?;
     let totals = totals_on(conn, pack, &row).await?;
     // The balance of the return without the manual grids 61 and 62, which
     // the settlement entry does not book: positive is to pay.
@@ -351,10 +357,7 @@ impl VatReturnsRepository for PgPool {
 
     async fn create(&self, start: Option<NaiveDate>, sub: Uuid) -> RepositoryResult<CreateOutcome> {
         let mut tx = self.begin().await?;
-        if pack_on(&mut tx, start.unwrap_or_else(crate::countries::eu::today))
-            .await?
-            .is_none()
-        {
+        if !has_vat_return(&mut tx).await? {
             return Ok(CreateOutcome::NoPack);
         }
         // One creation at a time: the settings row is the lock.
@@ -402,6 +405,11 @@ impl VatReturnsRepository for PgPool {
         let Some(end) = period_end(start, quarterly) else {
             return Ok(CreateOutcome::BadStart);
         };
+        // Grids for the period itself, or NO_GRIDS: a return that could
+        // never be closed is not made.
+        if pack_on(&mut tx, start).await?.is_none() {
+            return Ok(CreateOutcome::NoPack);
+        }
         let id: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO vat_returns (period_start, period_end, created_by_id) VALUES ($1, $2, $3)
              ON CONFLICT DO NOTHING RETURNING id",

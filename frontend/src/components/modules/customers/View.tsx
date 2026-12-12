@@ -48,9 +48,13 @@ import { formatVatNumber } from "@/lib/vat_number";
 import { CustomerPeppolRows } from "@/components/modules/peppol/CustomerPeppolRows";
 import OpenItems from "@/components/modules/opening_balances/OpenItems";
 import BeneficiaryRows from "@/components/modules/fiches_28150/BeneficiaryRows";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 
 export default function View() {
     const { t } = useTranslation();
+    // Fiche 281.50 only for a company whose country pack has it.
+    const ficheEnabled =
+        useCompanyPack()?.reports.includes("fiches_28150") ?? false;
     const [data, setData] = React.useState<CustomerFull | null>(null);
     const dispatch = useAppDispatch();
     const params = useParams();
@@ -151,7 +155,7 @@ export default function View() {
                                             tz={claims?.tz}
                                         />
                                     ) : null}
-                                    {data.is_supplier ? (
+                                    {data.is_supplier && ficheEnabled ? (
                                         <BeneficiaryRows customerId={data.id} />
                                     ) : null}
                                     <TableRow>

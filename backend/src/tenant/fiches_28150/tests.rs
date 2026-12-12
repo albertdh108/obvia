@@ -201,6 +201,19 @@ fn the_report_of_a_year() {
         ]
     );
     assert!(!report.can_download);
+    // 2025 still has the 250 euro rule: the amounts count.
+    assert_eq!(report.rows.len(), build(2026, &report_data()).0.rows.len());
+    assert!(report.rows.iter().any(|r| r.status == "fiche"));
+
+    // A year before the rules Obvia has: no fiches, and the report says why.
+    let (report, fiches) = build(2009, &report_data());
+    assert!(
+        report
+            .problems
+            .contains(&rules::NO_RULES_FOR_YEAR.to_string())
+    );
+    assert!(fiches.is_empty());
+    assert!(!report.rows.iter().any(|r| r.status == "fiche"));
 }
 
 fn app(repo: MockFiches28150Repository) -> Router {

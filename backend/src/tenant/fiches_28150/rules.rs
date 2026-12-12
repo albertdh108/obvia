@@ -40,6 +40,7 @@ pub const FIRST_JSONL_YEAR: i32 = 2026;
 /// Version of the fiche schema in the pre-production schemas.
 pub const FICHE_SCHEMA_VERSION: &str = "2";
 
+pub const NO_RULES_FOR_YEAR: &str = "Erre az évre az Obviában nincsenek 281.50-es szabályok";
 pub const DEBTOR_ENTERPRISE_NUMBER: &str =
     "A cég belga vállalkozásszáma (adószáma) hiányzik a cégadatokból";
 pub const DEBTOR_ADDRESS: &str = "A cég címe hiányos (utca, irányítószám, település)";
@@ -476,14 +477,17 @@ pub fn amounts(
         .collect()
 }
 
+/// The threshold of income year `year` (250 euro); `None` for a year
+/// before the rules Obvia has.
+pub fn threshold(year: i32) -> Option<BigDecimal> {
+    crate::countries::be::fiche_28150_threshold(income_year_end(year))
+        .and_then(|amount| BigDecimal::from_str(amount).ok())
+}
+
 /// Whether the amounts of income year `year` make a fiche: more than the
-/// threshold of that year (250 euro).
+/// threshold of that year. Never for a year without rules.
 pub fn above_threshold(total: &BigDecimal, year: i32) -> bool {
-    total
-        > &BigDecimal::from_str(crate::countries::be::fiche_28150_threshold(
-            income_year_end(year),
-        ))
-        .unwrap_or_default()
+    threshold(year).is_some_and(|threshold| total > &threshold)
 }
 
 /// A JSON number with two decimals.
@@ -816,6 +820,8 @@ mod tests {
         assert!(above_threshold(&mine.total(), 2026));
         assert!(!above_threshold(&d("250.00"), 2026));
         assert!(above_threshold(&d("250.01"), 2026));
+        assert!(!above_threshold(&d("1000.00"), 2009));
+        assert_eq!(threshold(2010), Some(d("250.00")));
     }
 
     #[test]

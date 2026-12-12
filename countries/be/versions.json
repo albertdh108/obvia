@@ -15,11 +15,11 @@
     {
       "key": "form_625",
       "file": "vat_return_grids.json",
-      "valid_from": "2024-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "Periodic VAT return, form 625 (KB nr. 1 art. 18); Intervat XSD NewTVA-in_v0_9 (2023-12-31)",
         "url": "https://finances.belgium.be/fr/E-services/Intervat",
-        "note": "Rules per grid with their sources: docs/vat-return.md, As built. valid_from: date of the XSD version used (to verify)."
+        "note": "Rules per grid with their sources: docs/vat-return.md, As built. valid_from: the grid layout with grids 44 and 88 for intra-Community services, in use since the VAT package of 1 January 2010 (to verify); later changes to single grids are not recorded as versions. The grid codes of the XML follow the XSD NewTVA-in_v0_9 (2023-12-31)."
       }
     }
   ],

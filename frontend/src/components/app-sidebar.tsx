@@ -502,9 +502,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                             (!item.needActiveDatabase ||
                                 (item.needActiveDatabase &&
                                     hasActiveDatabase)) &&
+                            // While the pack is unknown (loading or failed) the item
+                            // shows; the server refuses what the pack lacks.
                             (item.report === undefined ||
-                                (companyPack?.reports.includes(item.report) ??
-                                    false)),
+                                companyPack === null ||
+                                companyPack.reports.includes(item.report)),
                     );
                     return filteredItems.length === 0 ? null : (
                         <SidebarGroup key={item.title}>

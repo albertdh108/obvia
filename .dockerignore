@@ -8,4 +8,8 @@ backend/target
 backend/local_logs
 backend/local_scripts
 backend/testing
-backend/config/default.toml
+# Configuration with secrets stays out; only the examples go in.
+backend/config/*.toml
+!backend/config/*.example
+**/.env*
+**/*.pem

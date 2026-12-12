@@ -27,14 +27,14 @@ use chrono::NaiveDate;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::str::FromStr;
-use std::sync::LazyLock;
 use uuid::Uuid;
 
-/// The Belgian grids valid today.
-pub static BE_PACK: LazyLock<&'static Pack> = LazyLock::new(|| {
-    crate::countries::be::vat_return_pack(crate::countries::be::today())
-        .expect("countries/be: VAT return grids valid today")
-});
+/// The Belgian grids of a 2027 period, for tests.
+#[cfg(test)]
+pub fn be_test_pack() -> &'static Pack {
+    crate::countries::be::vat_return_pack(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap())
+        .expect("countries/be: VAT return grids for 2027")
+}
 
 /// Where the other party is established, as seen from the company.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -478,7 +478,7 @@ mod tests {
 
     #[test]
     fn test_pack_parses() {
-        assert_eq!(BE_PACK.country, "BE");
+        assert_eq!(be_test_pack().country, "BE");
     }
 
     #[test]
@@ -489,13 +489,13 @@ mod tests {
         ];
         let vat = vec![(lines[0].tax_id, d("21.00")), (lines[1].tax_id, d("3.00"))];
         assert_eq!(
-            BE_PACK
+            be_test_pack()
                 .sale_grids(false, Region::Home, &lines, &vat)
                 .unwrap(),
             grids(&[("01", "50.00"), ("03", "100.00"), ("54", "24.00")])
         );
         assert_eq!(
-            BE_PACK
+            be_test_pack()
                 .sale_grids(true, Region::Home, &lines, &vat)
                 .unwrap(),
             grids(&[("49", "150.00"), ("64", "24.00")])
@@ -532,20 +532,24 @@ mod tests {
         for (line, region, base, credit) in cases {
             let lines = vec![line];
             assert_eq!(
-                BE_PACK.sale_grids(false, region, &lines, &[]).unwrap(),
+                be_test_pack()
+                    .sale_grids(false, region, &lines, &[])
+                    .unwrap(),
                 grids(&[(base, "10.00")]),
                 "{} {:?}",
                 lines[0].category,
                 region
             );
             assert_eq!(
-                BE_PACK.sale_grids(true, region, &lines, &[]).unwrap(),
+                be_test_pack()
+                    .sale_grids(true, region, &lines, &[])
+                    .unwrap(),
                 grids(&[(credit, "10.00")])
             );
         }
         let outside = vec![sale("O", None, None, "10.00")];
         assert_eq!(
-            BE_PACK
+            be_test_pack()
                 .sale_grids(false, Region::Home, &outside, &[])
                 .unwrap(),
             Grids::new()
@@ -556,7 +560,7 @@ mod tests {
     fn test_unknown_rate_is_refused() {
         let lines = vec![sale("S", Some("7"), None, "10.00")];
         assert_eq!(
-            BE_PACK.sale_grids(false, Region::Home, &lines, &[]),
+            be_test_pack().sale_grids(false, Region::Home, &lines, &[]),
             Err(Unmapped {
                 category: "S".into(),
                 rate: Some(d("7"))
@@ -573,7 +577,7 @@ mod tests {
         vat: &str,
         deductible: &str,
     ) -> Grids {
-        BE_PACK.purchase_grids(&PurchaseFacts {
+        be_test_pack().purchase_grids(&PurchaseFacts {
             credit_note,
             reverse_charge,
             region,
@@ -749,7 +753,7 @@ mod tests {
             ("91", "99.00"),
             ("12", "1.00"),
         ]);
-        let t = BE_PACK.totals(&computed, &manual);
+        let t = be_test_pack().totals(&computed, &manual);
         assert_eq!(t.due, d("220.00"));
         assert_eq!(t.deductible, d("50.00"));
         assert_eq!(t.grids.get("71"), Some(&d("170.00")));
@@ -757,10 +761,10 @@ mod tests {
         assert_eq!(t.grids.get("46"), Some(&d("10.00")));
         assert_eq!(t.grids.get("91"), Some(&d("99.00")));
         assert_eq!(t.grids.get("12"), None);
-        let t = BE_PACK.totals(&grids(&[("59", "30.00")]), &Grids::new());
+        let t = be_test_pack().totals(&grids(&[("59", "30.00")]), &Grids::new());
         assert_eq!(t.grids.get("72"), Some(&d("30.00")));
         // Nothing at all: grid 71 is 0.00 (a "nihil" return).
-        let t = BE_PACK.totals(&Grids::new(), &Grids::new());
+        let t = be_test_pack().totals(&Grids::new(), &Grids::new());
         assert_eq!(t.grids.get("71"), Some(&d("0.00")));
     }
 

@@ -349,7 +349,7 @@ pub mod tests {
     }
 
     fn allowed() -> Vec<String> {
-        crate::tenant::vat_return::pack::BE_PACK
+        crate::tenant::vat_return::pack::be_test_pack()
             .form
             .xml_grids
             .clone()

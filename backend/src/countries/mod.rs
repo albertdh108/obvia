@@ -305,7 +305,7 @@ mod tests {
         let on = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
         assert!(pack("BE").vat_return(on).is_some());
         // Before the first version of the grids Obvia has: none.
-        let before = NaiveDate::from_ymd_opt(2023, 12, 31).unwrap();
+        let before = NaiveDate::from_ymd_opt(2009, 12, 31).unwrap();
         assert!(pack("BE").vat_return(before).is_none());
         for country in ["HU", "NL", "GR", "XX"] {
             assert!(pack(country).vat_return(on).is_none(), "{country}");
@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn all_dated_data_is_valid() {
         let mut stack = vec![root()];
-        let mut files = 0;
+        let mut found: Vec<String> = Vec::new();
         while let Some(dir) = stack.pop() {
             for entry in std::fs::read_dir(&dir).unwrap() {
                 let path = entry.unwrap().path();
@@ -363,7 +363,8 @@ mod tests {
                         .as_array()
                         .is_some_and(|a| a.iter().any(|e| e.get("valid_from").is_some()));
                     if dated {
-                        files += 1;
+                        let relative = path.strip_prefix(root()).unwrap().display().to_string();
+                        found.push(format!("{relative} {name}"));
                         if let Err(errors) = DatedList::<Value>::parse(&list.to_string()) {
                             panic!("{} {name}: {errors:?}", path.display());
                         }
@@ -371,7 +372,22 @@ mod tests {
                 }
             }
         }
-        // Step A1 has no dated lists yet; A2 and later add them.
-        let _ = files;
+        // Every dated list, so that a file the walk misses (or a list that
+        // lost its dates) is noticed. A new dated list is added here.
+        found.sort();
+        let mut expected = [
+            "be/fiche_28150.json boxes",
+            "be/fiche_28150.json threshold",
+            "be/legal_mentions.json legal_mentions",
+            "be/versions.json annual_accounts",
+            "be/versions.json chart_of_accounts",
+            "be/versions.json vat_return",
+            "eu/identifier_schemes.json identifier_schemes",
+            "eu/member_states.json member_states",
+            "eu/member_states.json other_vat_areas",
+            "eu/vat_categories.json vat_categories",
+        ];
+        expected.sort();
+        assert_eq!(found, expected);
     }
 }

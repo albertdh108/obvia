@@ -1062,6 +1062,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Travaux autorisés",
     },
     Entry {
+        hu: "Erre a dátumra az Obviában nincsenek áfabevallási rovatok",
+        en: "Obvia has no VAT return grids for this date",
+        nl: "Obvia heeft geen roosters van de btw-aangifte voor deze datum",
+        fr: "Obvia n’a pas de grilles de déclaration TVA pour cette date",
+    },
+    Entry {
+        hu: "Erre az évre az Obviában nincsenek 281.50-es szabályok",
+        en: "Obvia has no 281.50 rules for this year",
+        nl: "Obvia heeft geen regels voor fiche 281.50 voor dit jaar",
+        fr: "Obvia n’a pas de règles pour la fiche 281.50 pour cette année",
+    },
+    Entry {
         hu: "Ez a dátum nem lehet korábbi a dokumentum dátumánál",
         en: "This date cannot be before the document date",
         nl: "Deze datum mag niet voor de documentdatum liggen",

@@ -46,7 +46,7 @@ describe("countries service", () => {
         );
         vi.stubGlobal("fetch", fetch);
         const result = await companyPack("token");
-        expect(String(fetch.mock.calls[0]?.[0])).toContain(
+        expect(String((fetch.mock.calls[0] as unknown[])[0])).toContain(
             "/api/countries/company",
         );
         expect(result).toMatchObject({

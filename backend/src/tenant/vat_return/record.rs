@@ -39,13 +39,34 @@ use uuid::Uuid;
 pub const UNMAPPED_TAX: &str =
     "A tétel adókulcsa nem szerepel az áfabevallásban; válasszon másik adókulcsot";
 
+/// The company's pack has VAT return grids, but none for this date.
+pub const NO_GRIDS: &str = "Erre a dátumra az Obviában nincsenek áfabevallási rovatok";
+
+/// Whether the company's country pack has a VAT return at all (grids valid
+/// today).
+pub async fn has_vat_return(conn: &mut PgConnection) -> RepositoryResult<bool> {
+    Ok(crate::countries::pack_for(conn)
+        .await?
+        .vat_return(crate::countries::eu::today())
+        .is_some())
+}
+
 /// The VAT return grids of the company's country pack valid on `on` (the
-/// date of the entry or the start of the period), if it has them.
+/// start of the period), `None` when the pack has no VAT return. A pack
+/// with a VAT return but no grids for `on` is refused with [`NO_GRIDS`], so
+/// no return is made for a period it could never close.
 pub async fn pack_on(
     conn: &mut PgConnection,
     on: NaiveDate,
 ) -> RepositoryResult<Option<&'static Pack>> {
-    Ok(crate::countries::pack_for(conn).await?.vat_return(on))
+    let pack = crate::countries::pack_for(conn).await?;
+    match pack.vat_return(on) {
+        Some(grids) => Ok(Some(grids)),
+        None if pack.vat_return(crate::countries::eu::today()).is_some() => {
+            Err(RepositoryError::VatRule(NO_GRIDS))
+        }
+        None => Ok(None),
+    }
 }
 
 async fn address_country(
@@ -221,7 +242,11 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
             .bind(entry_id)
             .fetch_one(&mut *conn)
             .await?;
-    let Some(pack) = pack_on(conn, entry_date).await? else {
+    // An entry dated before the first grids gets none, as without a pack.
+    let Some(pack) = crate::countries::pack_for(conn)
+        .await?
+        .vat_return(entry_date)
+    else {
         return Ok(());
     };
     let grids = match sale_grids(conn, pack, entry_id).await? {
@@ -312,7 +337,7 @@ pub async fn regrade_period(
     start: NaiveDate,
     end: NaiveDate,
 ) -> RepositoryResult<u64> {
-    if pack_on(conn, start).await?.is_none() {
+    if !has_vat_return(conn).await? {
         return Ok(0);
     }
     let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -339,10 +364,7 @@ pub async fn regrade_period(
 pub async fn backfill(pool: &PgPool) -> RepositoryResult<u64> {
     let mut conn = pool.acquire().await?;
     // Whether the company has grids at all; each entry uses its own date.
-    if pack_on(&mut conn, crate::countries::eu::today())
-        .await?
-        .is_none()
-    {
+    if !has_vat_return(&mut conn).await? {
         return Ok(0);
     }
     let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

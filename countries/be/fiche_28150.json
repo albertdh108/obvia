@@ -3,10 +3,10 @@
     {
       "key": "threshold",
       "amount": "250.00",
-      "valid_from": "2026-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "WIB 92 art. 57 and KB/WIB 92 art. 30bis (fiche 281.50); FPS Finance, Belcotax-on-web brochure",
-        "note": "A fiche is made when the amounts of the year are more than 250 euro. valid_from: income year 2026, the first year Obvia makes the file; earlier history not recorded (to verify)."
+        "note": "A fiche is made when the amounts of the year are more than 250 euro. valid_from: an early date so that older income years are reported, not the date the 250 euro amount took effect (to verify)."
       }
     }
   ],
@@ -14,37 +14,37 @@
     {
       "key": "2060",
       "name": "Commissions, brokerage fees, trade discounts",
-      "valid_from": "2026-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
-        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total. valid_from: an early date so that older income years are reported; the boxes are those of the 2026 schemas (to verify for older years)."
       }
     },
     {
       "key": "2061",
       "name": "Fees or vacation fees",
-      "valid_from": "2026-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
-        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total. valid_from: an early date so that older income years are reported; the boxes are those of the 2026 schemas (to verify for older years)."
       }
     },
     {
       "key": "2062",
       "name": "Benefits in kind",
-      "valid_from": "2026-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
-        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total. valid_from: an early date so that older income years are reported; the boxes are those of the 2026 schemas (to verify for older years)."
       }
     },
     {
       "key": "2063",
       "name": "Expenses on behalf of the beneficiary",
-      "valid_from": "2026-01-01",
+      "valid_from": "2010-01-01",
       "source": {
         "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
-        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total. valid_from: an early date so that older income years are reported; the boxes are those of the 2026 schemas (to verify for older years)."
       }
     }
   ]

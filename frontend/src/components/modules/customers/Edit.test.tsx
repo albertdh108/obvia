@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     id: undefined as string | undefined,
     dispatch: vi.fn(),
     navigate: vi.fn(),
+    reports: ["fiches_28150"] as string[],
 }));
 
 vi.mock("react-router", () => ({
@@ -37,6 +38,15 @@ vi.mock("@/components/modules/fiches_28150/lib/slice", () => ({
 vi.mock("@/components/modules/address/Address", () => ({
     default: () => null,
 }));
+vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
+    useCompanyPack: () => ({
+        country: "BE",
+        pack: "BE",
+        reports: mocks.reports,
+        bank_formats: [],
+        chart_templates: [],
+    }),
+}));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));
 
 const customer = {
@@ -54,6 +64,7 @@ const customer = {
 describe("customer editor mode", () => {
     beforeEach(() => {
         mocks.id = undefined;
+        mocks.reports = ["fiches_28150"];
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
@@ -267,5 +278,29 @@ describe("customer editor mode", () => {
         expect(mocks.dispatch).not.toHaveBeenCalledWith(
             expect.objectContaining({ kind: "save_fiche" }),
         );
+    });
+
+    it("has no 281.50 data for a company outside Belgium", async () => {
+        mocks.id = "customer-id";
+        mocks.reports = [];
+        const supplier = { ...customer, is_supplier: true };
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "accounts"
+                    ? { kind: "success", data: { data: [] } }
+                    : { kind: "success", data: { data: supplier } },
+        }));
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
+        );
+        expect(screen.queryByTestId("fiche-28150")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+        for (const kind of ["get_fiche", "check_fiche", "save_fiche"]) {
+            expect(mocks.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ kind }),
+            );
+        }
     });
 });

@@ -87,6 +87,10 @@ pub fn build(year: i32, data: &ReportData) -> (Report, Vec<Fiche>) {
     if year < FIRST_JSONL_YEAR {
         problems.push(tr(YEAR_TOO_EARLY));
     }
+    // A year before the rules Obvia has: no fiches, and the report says why.
+    if rules::threshold(year).is_none() {
+        problems.push(tr(rules::NO_RULES_FOR_YEAR));
+    }
     problems.extend(data.debtor.problems());
     let mut rows = Vec::new();
     let mut fiches = Vec::new();

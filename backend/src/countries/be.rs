@@ -210,13 +210,13 @@ static FICHE_28150: LazyLock<Fiche28150> = LazyLock::new(|| {
     }
 });
 
-/// The amount above which a fiche 281.50 is made, on `on`.
-pub fn fiche_28150_threshold(on: NaiveDate) -> &'static str {
-    &FICHE_28150
+/// The amount above which a fiche 281.50 is made, on `on`; `None` before
+/// the first rule Obvia has.
+pub fn fiche_28150_threshold(on: NaiveDate) -> Option<&'static str> {
+    FICHE_28150
         .threshold
         .value_at("threshold", on)
-        .unwrap_or_else(|| panic!("no 281.50 threshold for {on}"))
-        .amount
+        .map(|t| t.amount.as_str())
 }
 
 /// The boxes of fiche 281.50 an expense account can feed, on `on`.
@@ -337,7 +337,11 @@ mod tests {
     #[test]
     fn the_values_of_before() {
         let on = today();
-        assert_eq!(fiche_28150_threshold(on), "250.00");
+        assert_eq!(fiche_28150_threshold(on), Some("250.00"));
+        assert_eq!(
+            fiche_28150_threshold(NaiveDate::from_ymd_opt(2009, 12, 31).unwrap()),
+            None
+        );
         assert_eq!(fiche_28150_boxes(on), vec!["2060", "2061", "2062", "2063"]);
         assert_eq!(taxonomy(on).version, "26.0.15");
         assert!(chart_of_accounts("mar", on).is_some());

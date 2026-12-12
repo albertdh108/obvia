@@ -333,7 +333,16 @@ country; table `company_country`, filled once by migration
 20261216090000 from the owner profile; `vat_return::record::pack_on` now
 asks the company's pack. The Docker build context is the repository root;
 `.dockerignore` there lets in only `backend/` (without `target`, local
-scripts, tests and `config/default.toml`) and `countries/`.
+scripts, tests and `backend/config/*.toml` except the examples, nor any
+`.env*` or `*.pem` file) and `countries/`.
+The stored country covers only companies that had an owner profile when
+the migration ran; for the others (and every company made since) the
+country is derived at run time until A7 writes the table at onboarding.
+Column `derived` (true when the migration derived it, false when the owner
+chose it) is not read yet; A7 uses it to ask the owner to confirm a
+derived country. Performance (review of 12 Dec 2026): `pack_for` reads the
+country on every call (one small query per request on the refused routes
+and per posted entry); left as is, to cache when it shows.
 
 A2 is built (12 Dec 2026): `countries/eu/` holds the member states (with
 GB until 2020 and XI apart), the VAT categories and the Peppol identifier
@@ -358,10 +367,22 @@ országában", translated); `GET /api/countries/company` gives the pack and the
 menu hides the report items. The reverse-charge default compares the
 supplier with the company's country (Belgium when unknown) on the invoice
 date. Lookups take the document date: entry date or period start for the
-VAT grids and the EU list, the last day of the income year for 281.50. The
-VAT grids exist from 1 January 2024 (`versions.json`): an older entry gets
-none and an older period counts as without pack. Peppol identifiers and
+VAT grids and the EU list, the last day of the income year for 281.50. An
+entry dated before the first grids gets none. Peppol identifiers and
 the NBB taxonomy stay on today: they follow the day of sending or filing.
+A Hungarian company cannot load `be_mar` (nor CODA, nor the Belgian
+reports): intended, each country follows its own rules (decision 12).
+Review fixes (12 Dec 2026): the first VAT grids, the 281.50 rules and the
+legal mentions apply from 1 January 2010 (an early date, "to verify" in
+their source notes), so older periods are not silently empty; a date
+before them gets its own message ("Erre a dátumra az Obviában nincsenek
+áfabevallási rovatok", "Erre az évre az Obviában nincsenek 281.50-es
+szabályok") and a VAT return is created only when its own period has
+grids. There is no grid set fixed at server start: every lookup goes by
+date (cached per version). The customer screens show and load the 281.50
+data only when the pack has the report; the menu shows the report items
+while the pack is unknown and reads the pack again after the owner profile
+is saved.
 
 A3 is built (12 Dec 2026): the Belgian data moved to `countries/be/` (files
 listed in its README): the MAR chart, the VAT return grids and the NBB

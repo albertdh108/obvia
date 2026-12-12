@@ -266,7 +266,7 @@ mod tests {
         let date: NaiveDate = "2027-01-15".parse().unwrap();
         assert!(legal_mentions("HU", date).legal_mentions.is_empty());
         assert!(legal_mentions("NL", date).legal_mentions.is_empty());
-        let before = "2025-12-31".parse().unwrap();
+        let before = "2009-12-31".parse().unwrap();
         assert!(legal_mentions("BE", before).legal_mentions.is_empty());
     }
 }

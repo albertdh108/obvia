@@ -24,6 +24,14 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { companyPack } from "./slice";
 import type { CompanyPack } from "./schemas";
 
+/** Hooks to tell when the company's data (and so maybe its country) changed. */
+const listeners = new Set<() => void>();
+
+/** Call after the owner profile is saved: every user of the pack reads it again. */
+export function companyChanged() {
+    listeners.forEach((listener) => listener());
+}
+
 /**
  * The pack of the active company, `null` while unknown (no company, still
  * loading or the request failed). Read again when the company changes.
@@ -37,6 +45,16 @@ export function useCompanyPack(): CompanyPack | null {
         tenant: string;
         pack: CompanyPack;
     } | null>(null);
+
+    const [version, setVersion] = useState(0);
+
+    useEffect(() => {
+        const listener = () => setVersion((v) => v + 1);
+        listeners.add(listener);
+        return () => {
+            listeners.delete(listener);
+        };
+    }, []);
 
     useEffect(() => {
         if (!ready || tenant === null) return;
@@ -54,7 +72,7 @@ export function useCompanyPack(): CompanyPack | null {
         return () => {
             active = false;
         };
-    }, [dispatch, ready, tenant]);
+    }, [dispatch, ready, tenant, version]);
 
     return ready && found?.tenant === tenant ? found.pack : null;
 }

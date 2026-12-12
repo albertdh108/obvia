@@ -56,6 +56,11 @@ period for the VAT return grids, the last day of the income year for the
 281.50 threshold and boxes. The NBB taxonomy is the one valid on the day
 of filing (today).
 
+The VAT grids, the 281.50 rules and the legal mentions apply from 1 January
+2010: an early date so that older documents are covered, not the legal
+start (to verify, see the source notes). Before it, the VAT return and the
+281.50 report say that Obvia has no rules for that date.
+
 The screens still have the legal mentions in their language files
 (`taxes.be_legal_text`) until step A5; a test checks that both say the same.
 The database checks the 281.50 boxes with its own list (migration
