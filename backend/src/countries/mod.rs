@@ -26,6 +26,7 @@
 //! the `legacy` pack, which keeps the behaviour from before the packs.
 
 pub mod dated;
+pub mod eu;
 
 use crate::common::error::RepositoryResult;
 use crate::tenant::vat_return::pack::{BE_PACK, Pack as VatReturnPack, party_country};

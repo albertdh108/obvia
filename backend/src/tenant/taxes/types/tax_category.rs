@@ -27,14 +27,10 @@ impl TaxCategory {
     pub const VALIDATION_ERROR: &'static str = "Hibás adó kategória";
     pub const COUNTRY_ERROR: &'static str = "Ez az adókategória nem használható ebben az országban";
 
-    /// VAT categories of EN 16931 (UNCL5305), as used in Peppol invoices.
-    /// Every country except Hungary uses these.
-    pub const EUROPEAN: &'static [&'static str] = &["S", "Z", "E", "AE", "K", "G", "O"];
-
     /// Whether the category belongs to the system of `country_code`:
     /// the Hungarian categories in Hungary, the European ones elsewhere.
     pub fn fits_country(category: &str, country_code: &str) -> bool {
-        Self::EUROPEAN.contains(&category) != (country_code == "HU")
+        crate::countries::eu::is_general_vat_category(category) != (country_code == "HU")
     }
 }
 
@@ -70,7 +66,7 @@ impl ValueObjectData for TaxCategory {
             | "REFUNDABLE_VAT"     // Az áfát a kedvezményezett megtéríti
             | "NONREFUNDABLE_VAT"  // Az áfát a kedvezményezett nem téríti meg
             => Ok(()),
-            code if Self::EUROPEAN.contains(&code) => Ok(()),
+            code if crate::countries::eu::is_general_vat_category(code) => Ok(()),
             _ => Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR)),
         }
     }

@@ -21,6 +21,7 @@
 //! deductible part of it, the cost per expense account, and the lines of
 //! its journal entry.
 
+use crate::countries::eu;
 use crate::tenant::journal_entries::dto::user_input::JournalEntryLineInput;
 use crate::tenant::sales::calc::{Totals, VatInput, cents, totals};
 use bigdecimal::{BigDecimal, Zero};
@@ -210,12 +211,6 @@ pub fn entry_lines(
     lines
 }
 
-/// EU member states by the prefix of their VAT number (Greece is EL).
-const EU_PREFIXES: [&str; 27] = [
-    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT",
-    "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
-];
-
 /// Reverse charge by default for a supplier with a VAT number of another EU
 /// country.
 pub fn default_reverse_charge(vat_number: Option<&str>) -> bool {
@@ -226,7 +221,7 @@ pub fn default_reverse_charge(vat_number: Option<&str>) -> bool {
         .take(2)
         .collect::<String>()
         .to_uppercase();
-    prefix != "BE" && EU_PREFIXES.contains(&prefix.as_str())
+    prefix != "BE" && eu::is_member_vat_prefix(&prefix, eu::today())
 }
 
 #[cfg(test)]

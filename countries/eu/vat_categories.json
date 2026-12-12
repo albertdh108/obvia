@@ -1,0 +1,103 @@
+{
+  "vat_categories": [
+    {
+      "key": "S",
+      "name": "Standard rate",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "Z",
+      "name": "Zero rated goods",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "E",
+      "name": "Exempt from tax",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "AE",
+      "name": "VAT reverse charge",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "K",
+      "name": "VAT exempt for EEA intra-community supply of goods and services",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "G",
+      "name": "Free export item, tax not charged",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "O",
+      "name": "Services outside scope of tax",
+      "general": true,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date)."
+      }
+    },
+    {
+      "key": "L",
+      "name": "Canary Islands general indirect tax",
+      "general": false,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date). Only for the Spanish territories named; Obvia offers the general categories only."
+      }
+    },
+    {
+      "key": "M",
+      "name": "Tax for production, services and importation in Ceuta and Melilla",
+      "general": false,
+      "valid_from": "2017-10-01",
+      "source": {
+        "law": "EN 16931-1:2017, code list UNCL5305 (subset used by Peppol BIS Billing 3.0)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/UNCL5305/",
+        "note": "valid_from: publication of EN 16931-1 (to verify the exact date). Only for the Spanish territories named; Obvia offers the general categories only."
+      }
+    }
+  ]
+}

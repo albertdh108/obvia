@@ -89,6 +89,13 @@ impl<T> DatedList<T> {
         self.at(key, date).map(|e| &e.value)
     }
 
+    /// The version of every key that applies on `date`, by key.
+    pub fn on(&self, date: NaiveDate) -> impl Iterator<Item = &Dated<T>> {
+        let mut keys: Vec<&str> = self.entries.iter().map(|e| e.key.as_str()).collect();
+        keys.dedup();
+        keys.into_iter().filter_map(move |key| self.at(key, date))
+    }
+
     /// All versions, by key and start date.
     pub fn entries(&self) -> &[Dated<T>] {
         &self.entries

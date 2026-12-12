@@ -335,6 +335,15 @@ asks the company's pack. The Docker build context is the repository root;
 `.dockerignore` there lets in only `backend/` (without `target`, local
 scripts, tests and `config/default.toml`) and `countries/`.
 
+A2 is built (12 Dec 2026): `countries/eu/` holds the member states (with
+GB until 2020 and XI apart), the VAT categories and the Peppol identifier
+schemes as dated data; `backend/src/countries/eu.rs` reads them and holds
+the IBAN check and the RF reference. The three EU lists of the server are
+gone; each caller gets the same answer as before (tested against the old
+lists). Callers without a document date look up today's list; passing the
+document date instead would change the answer only for documents before
+2021 (GB, XI) or before July 2013 (HR), and is left for a later step.
+
 A0 is built (11 Dec 2026): `backend/src/tenant/golden_tests.rs`, files and
 how to rewrite them on purpose in `backend/testing/golden/README.md`. It
 recorded one surprise: every final invoice gets a Belgian structured

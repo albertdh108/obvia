@@ -1,0 +1,356 @@
+{
+  "member_states": [
+    {
+      "key": "BE",
+      "name": "Belgium",
+      "vat_prefix": "BE",
+      "vat_format": "[01][0-9]{9}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "DE",
+      "name": "Germany",
+      "vat_prefix": "DE",
+      "vat_format": "[0-9]{9}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "FR",
+      "name": "France",
+      "vat_prefix": "FR",
+      "vat_format": "[A-HJ-NP-Z0-9]{2}[0-9]{9}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "IT",
+      "name": "Italy",
+      "vat_prefix": "IT",
+      "vat_format": "[0-9]{11}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "LU",
+      "name": "Luxembourg",
+      "vat_prefix": "LU",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "NL",
+      "name": "Netherlands",
+      "vat_prefix": "NL",
+      "vat_format": "[0-9]{9}B[0-9]{2}",
+      "valid_from": "1958-01-01",
+      "source": {
+        "law": "Treaty of Rome (founding members of the EEC); VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "DK",
+      "name": "Denmark",
+      "vat_prefix": "DK",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "1973-01-01",
+      "source": {
+        "law": "Treaty of Accession 1972; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "IE",
+      "name": "Ireland",
+      "vat_prefix": "IE",
+      "vat_format": "[0-9]{7}[A-W][A-IW]?|[0-9][A-Z+*][0-9]{5}[A-W]",
+      "valid_from": "1973-01-01",
+      "source": {
+        "law": "Treaty of Accession 1972; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "GB",
+      "name": "United Kingdom",
+      "vat_prefix": "GB",
+      "vat_format": "[0-9]{9}|[0-9]{12}|GD[0-9]{3}|HA[0-9]{3}",
+      "valid_from": "1973-01-01",
+      "valid_to": "2020-12-31",
+      "source": {
+        "law": "Treaty of Accession 1972; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "Left the EU on 31 January 2020; EU VAT rules applied until the end of the transition period, 31 December 2020 (Withdrawal Agreement art. 126-127). VAT number format: to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "GR",
+      "name": "Greece",
+      "vat_prefix": "EL",
+      "vat_format": "[0-9]{9}",
+      "valid_from": "1981-01-01",
+      "source": {
+        "law": "Treaty of Accession 1979; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "Greece uses the prefix EL in VAT numbers (art. 215); GR is its ISO code. VAT number format: to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "ES",
+      "name": "Spain",
+      "vat_prefix": "ES",
+      "vat_format": "[A-Z0-9][0-9]{7}[A-Z0-9]",
+      "valid_from": "1986-01-01",
+      "source": {
+        "law": "Treaty of Accession 1985; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "PT",
+      "name": "Portugal",
+      "vat_prefix": "PT",
+      "vat_format": "[0-9]{9}",
+      "valid_from": "1986-01-01",
+      "source": {
+        "law": "Treaty of Accession 1985; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "AT",
+      "name": "Austria",
+      "vat_prefix": "AT",
+      "vat_format": "U[0-9]{8}",
+      "valid_from": "1995-01-01",
+      "source": {
+        "law": "Treaty of Accession 1994; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "FI",
+      "name": "Finland",
+      "vat_prefix": "FI",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "1995-01-01",
+      "source": {
+        "law": "Treaty of Accession 1994; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "SE",
+      "name": "Sweden",
+      "vat_prefix": "SE",
+      "vat_format": "[0-9]{12}",
+      "valid_from": "1995-01-01",
+      "source": {
+        "law": "Treaty of Accession 1994; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "CY",
+      "name": "Cyprus",
+      "vat_prefix": "CY",
+      "vat_format": "[0-9]{8}[A-Z]",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "CZ",
+      "name": "Czechia",
+      "vat_prefix": "CZ",
+      "vat_format": "[0-9]{8,10}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "EE",
+      "name": "Estonia",
+      "vat_prefix": "EE",
+      "vat_format": "[0-9]{9}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "HU",
+      "name": "Hungary",
+      "vat_prefix": "HU",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "LT",
+      "name": "Lithuania",
+      "vat_prefix": "LT",
+      "vat_format": "[0-9]{9}|[0-9]{12}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "LV",
+      "name": "Latvia",
+      "vat_prefix": "LV",
+      "vat_format": "[0-9]{11}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "MT",
+      "name": "Malta",
+      "vat_prefix": "MT",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "PL",
+      "name": "Poland",
+      "vat_prefix": "PL",
+      "vat_format": "[0-9]{10}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "SI",
+      "name": "Slovenia",
+      "vat_prefix": "SI",
+      "vat_format": "[0-9]{8}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "SK",
+      "name": "Slovakia",
+      "vat_prefix": "SK",
+      "vat_format": "[0-9]{10}",
+      "valid_from": "2004-05-01",
+      "source": {
+        "law": "Treaty of Accession 2003; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "BG",
+      "name": "Bulgaria",
+      "vat_prefix": "BG",
+      "vat_format": "[0-9]{9,10}",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "Treaty of Accession 2005; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "RO",
+      "name": "Romania",
+      "vat_prefix": "RO",
+      "vat_format": "[0-9]{2,10}",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "Treaty of Accession 2005; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    },
+    {
+      "key": "HR",
+      "name": "Croatia",
+      "vat_prefix": "HR",
+      "vat_format": "[0-9]{11}",
+      "valid_from": "2013-07-01",
+      "source": {
+        "law": "Treaty of Accession 2011; VAT prefix: Directive 2006/112/EC art. 215",
+        "url": "https://eur-lex.europa.eu/eli/dir/2006/112/oj",
+        "note": "VAT number format (characters after the prefix): to verify against the VIES technical information."
+      }
+    }
+  ],
+  "other_vat_areas": [
+    {
+      "key": "XI",
+      "name": "Northern Ireland (goods)",
+      "vat_prefix": "XI",
+      "vat_format": "[0-9]{9}|[0-9]{12}|GD[0-9]{3}|HA[0-9]{3}",
+      "goods_only": true,
+      "valid_from": "2021-01-01",
+      "source": {
+        "law": "Withdrawal Agreement, Protocol on Ireland/Northern Ireland art. 8 (EU VAT rules for goods)",
+        "url": "https://eur-lex.europa.eu/eli/treaty/withd_2020/oj",
+        "note": "XI is the VAT prefix for traders in Northern Ireland for supplies of goods; services follow the United Kingdom. Article number and format: to verify."
+      }
+    }
+  ]
+}

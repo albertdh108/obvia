@@ -224,25 +224,7 @@ pub fn normalize_iban(text: &str) -> Result<Option<String>, &'static str> {
     if iban.is_empty() {
         return Ok(None);
     }
-    // ASCII first: the slices below are byte positions.
-    let shape = iban.is_ascii()
-        && iban.len() >= 15
-        && iban.len() <= 34
-        && iban[..2].bytes().all(|b| b.is_ascii_uppercase())
-        && iban[2..4].bytes().all(|b| b.is_ascii_digit())
-        && iban.bytes().all(|b| b.is_ascii_alphanumeric());
-    if !shape {
-        return Err(IBAN_INVALID);
-    }
-    let rearranged = format!("{}{}", &iban[4..], &iban[..4]);
-    let mut rest: u32 = 0;
-    for c in rearranged.chars() {
-        let value = c.to_digit(36).ok_or(IBAN_INVALID)?;
-        for digit in value.to_string().chars() {
-            rest = (rest * 10 + digit.to_digit(10).ok_or(IBAN_INVALID)?) % 97;
-        }
-    }
-    if rest == 1 {
+    if crate::countries::eu::iban_valid(&iban) {
         Ok(Some(iban))
     } else {
         Err(IBAN_INVALID)

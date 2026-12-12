@@ -21,6 +21,7 @@
 //! the facts of a posted sales or purchase document into grid amounts.
 //! Pure functions: the database side is in `record.rs`.
 
+use crate::countries::eu;
 use bigdecimal::{BigDecimal, Zero};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -168,13 +169,6 @@ pub fn form_grid(code: &str) -> &str {
     code.get(..2).unwrap_or(code)
 }
 
-/// EU member states by the prefix of their VAT number (Greece is EL) and
-/// Northern Ireland for goods (XI).
-pub const EU_PREFIXES: [&str; 28] = [
-    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU", "IE", "IT",
-    "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK", "XI",
-];
-
 /// The country of a party: the two letters in front of its VAT number,
 /// otherwise the country of its address. ISO GR is written EL as in VAT
 /// numbers.
@@ -206,7 +200,7 @@ pub fn region(home: &str, country: Option<&str>) -> Region {
     match country {
         None => Region::Home,
         Some(c) if c == home => Region::Home,
-        Some(c) if EU_PREFIXES.contains(&c) => Region::Eu,
+        Some(c) if eu::is_eu_vat_prefix(c, eu::today()) => Region::Eu,
         Some(_) => Region::NonEu,
     }
 }

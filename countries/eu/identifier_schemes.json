@@ -1,0 +1,329 @@
+{
+  "identifier_schemes": [
+    {
+      "key": "0208",
+      "eas": "0208",
+      "country": "BE",
+      "kind": "register",
+      "name": "Belgian enterprise number (KBO/BCE)",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9914",
+      "eas": "9914",
+      "country": "AT",
+      "kind": "vat",
+      "name": "Austria VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9925",
+      "eas": "9925",
+      "country": "BE",
+      "kind": "vat",
+      "name": "Belgium VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9926",
+      "eas": "9926",
+      "country": "BG",
+      "kind": "vat",
+      "name": "Bulgaria VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9928",
+      "eas": "9928",
+      "country": "CY",
+      "kind": "vat",
+      "name": "Cyprus VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9929",
+      "eas": "9929",
+      "country": "CZ",
+      "kind": "vat",
+      "name": "Czechia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9930",
+      "eas": "9930",
+      "country": "DE",
+      "kind": "vat",
+      "name": "Germany VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9931",
+      "eas": "9931",
+      "country": "EE",
+      "kind": "vat",
+      "name": "Estonia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9933",
+      "eas": "9933",
+      "country": "GR",
+      "kind": "vat",
+      "name": "Greece VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9934",
+      "eas": "9934",
+      "country": "HR",
+      "kind": "vat",
+      "name": "Croatia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9935",
+      "eas": "9935",
+      "country": "IE",
+      "kind": "vat",
+      "name": "Ireland VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9937",
+      "eas": "9937",
+      "country": "LT",
+      "kind": "vat",
+      "name": "Lithuania VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9938",
+      "eas": "9938",
+      "country": "LU",
+      "kind": "vat",
+      "name": "Luxembourg VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9939",
+      "eas": "9939",
+      "country": "LV",
+      "kind": "vat",
+      "name": "Latvia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9943",
+      "eas": "9943",
+      "country": "MT",
+      "kind": "vat",
+      "name": "Malta VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9944",
+      "eas": "9944",
+      "country": "NL",
+      "kind": "vat",
+      "name": "Netherlands VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9945",
+      "eas": "9945",
+      "country": "PL",
+      "kind": "vat",
+      "name": "Poland VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9946",
+      "eas": "9946",
+      "country": "PT",
+      "kind": "vat",
+      "name": "Portugal VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9947",
+      "eas": "9947",
+      "country": "RO",
+      "kind": "vat",
+      "name": "Romania VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9949",
+      "eas": "9949",
+      "country": "SI",
+      "kind": "vat",
+      "name": "Slovenia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9950",
+      "eas": "9950",
+      "country": "SK",
+      "kind": "vat",
+      "name": "Slovakia VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9920",
+      "eas": "9920",
+      "country": "ES",
+      "kind": "vat",
+      "name": "Spain VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9957",
+      "eas": "9957",
+      "country": "FR",
+      "kind": "vat",
+      "name": "France VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "9910",
+      "eas": "9910",
+      "country": "HU",
+      "kind": "vat",
+      "name": "Hungary VAT number",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    },
+    {
+      "key": "0211",
+      "eas": "0211",
+      "country": "IT",
+      "kind": "vat",
+      "name": "Italy VAT number (Partita IVA)",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Peppol EAS code list (Electronic Address Scheme)",
+        "url": "https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/",
+        "note": "valid_from: not researched, the date from which Obvia relies on the code (to verify when the code was added to the list)."
+      }
+    }
+  ]
+}

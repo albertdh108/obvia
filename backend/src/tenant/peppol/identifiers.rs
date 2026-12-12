@@ -51,33 +51,7 @@ impl Participant {
 
 /// The EAS scheme of the VAT number of a country (`9925` for BE:VAT).
 pub fn vat_scheme(country: &str) -> Option<&'static str> {
-    Some(match country {
-        "AT" => "9914",
-        "BE" => "9925",
-        "BG" => "9926",
-        "CY" => "9928",
-        "CZ" => "9929",
-        "DE" => "9930",
-        "EE" => "9931",
-        "GR" | "EL" => "9933",
-        "HR" => "9934",
-        "IE" => "9935",
-        "LT" => "9937",
-        "LU" => "9938",
-        "LV" => "9939",
-        "MT" => "9943",
-        "NL" => "9944",
-        "PL" => "9945",
-        "PT" => "9946",
-        "RO" => "9947",
-        "SI" => "9949",
-        "SK" => "9950",
-        "ES" => "9920",
-        "FR" => "9957",
-        "HU" => "9910",
-        "IT" => "0211",
-        _ => return None,
-    })
+    crate::countries::eu::vat_scheme(country, crate::countries::eu::today())
 }
 
 /// A Belgian enterprise number (10 digits, starting with 0 or 1) from a

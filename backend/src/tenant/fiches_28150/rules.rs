@@ -22,6 +22,7 @@
 //! 2026, pre-production October 2026) and the JSON Lines file.
 
 use crate::common::i18n::tr;
+use crate::countries::eu;
 use crate::tenant::address::model::Address;
 use bigdecimal::{BigDecimal, RoundingMode, Zero};
 use chrono::NaiveDate;
@@ -146,12 +147,6 @@ pub fn enterprise_number(vat_number: Option<&str>) -> Option<String> {
     .then_some(number)
 }
 
-/// Prefixes of VAT numbers of the EU member states (Greece: EL, often GR).
-const EU_PREFIXES: [&str; 28] = [
-    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "GR", "ES", "FI", "FR", "HR", "HU", "IE",
-    "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
-];
-
 /// Whether a VAT number belongs to an EU member state.
 pub fn eu_vat_number(vat_number: Option<&str>) -> bool {
     let vat: String = vat_number
@@ -160,7 +155,10 @@ pub fn eu_vat_number(vat_number: Option<&str>) -> bool {
         .filter(|c| c.is_ascii_alphanumeric())
         .collect::<String>()
         .to_uppercase();
-    vat.len() > 4 && EU_PREFIXES.iter().any(|p| vat.starts_with(p))
+    vat.len() > 4
+        && vat
+            .get(..2)
+            .is_some_and(|p| eu::is_member_prefix_or_code(p, eu::today()))
 }
 
 /// An address as the fiche wants it.
