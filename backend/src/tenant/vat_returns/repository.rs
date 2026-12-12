@@ -220,9 +220,9 @@ async fn totals_on(
 }
 
 async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
-    let pack = pack_on(conn)
+    let pack = pack_on(conn, row.period_start)
         .await?
-        .unwrap_or(&crate::tenant::vat_return::pack::BE_PACK);
+        .unwrap_or(*crate::tenant::vat_return::pack::BE_PACK);
     let totals = totals_on(conn, pack, &row).await?;
     // The balance of the return without the manual grids 61 and 62, which
     // the settlement entry does not book: positive is to pay.
@@ -283,7 +283,11 @@ fn file_name(start: NaiveDate, end: NaiveDate, prefix: &str) -> String {
 /// The client listing of the year is empty (for "nihil" on the last
 /// return of the year).
 async fn no_listed_clients(conn: &mut PgConnection, year: i32) -> RepositoryResult<bool> {
-    let pack = pack_on(conn).await?;
+    let pack = pack_on(
+        conn,
+        crate::tenant::vat_listings::repository::year_start(year),
+    )
+    .await?;
     let Some(pack) = pack else {
         return Ok(true);
     };
@@ -347,7 +351,10 @@ impl VatReturnsRepository for PgPool {
 
     async fn create(&self, start: Option<NaiveDate>, sub: Uuid) -> RepositoryResult<CreateOutcome> {
         let mut tx = self.begin().await?;
-        if pack_on(&mut tx).await?.is_none() {
+        if pack_on(&mut tx, start.unwrap_or_else(crate::countries::eu::today))
+            .await?
+            .is_none()
+        {
             return Ok(CreateOutcome::NoPack);
         }
         // One creation at a time: the settings row is the lock.
@@ -476,7 +483,7 @@ impl VatReturnsRepository for PgPool {
         if earlier {
             return Ok(CloseOutcome::EarlierOpen);
         }
-        let Some(pack) = pack_on(&mut tx).await? else {
+        let Some(pack) = pack_on(&mut tx, row.period_start).await? else {
             return Ok(CloseOutcome::NoPack);
         };
         let (Some(payable), Some(recoverable)) = (
@@ -728,7 +735,7 @@ impl VatReturnsRepository for PgPool {
                 content: stored.unwrap_or_default(),
             }));
         }
-        let Some(pack) = pack_on(&mut conn).await? else {
+        let Some(pack) = pack_on(&mut conn, row.period_start).await? else {
             return Ok(XmlOutcome::NoPack);
         };
         let totals = totals_on(&mut conn, pack, &row).await?;

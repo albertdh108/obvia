@@ -345,6 +345,24 @@ document date instead would change the answer only for documents before
 2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
 predates 2021, so it changes no output).
 
+A4 is built (12 Dec 2026): the Belgian rules have one copy each in
+`backend/src/countries/be/`: the enterprise number (`kbo.rs`, used by the
+VAT number, Peppol, fiche 281.50 and the annual account), the national
+register number (`nrn.rs`) and the structured reference (`ogm.rs`, made on
+invoices, read in CODA and the opening balance). The pack trait has
+`reports`, `bank_formats` and `chart_templates`; BE has all four reports,
+CODA and `be_mar`; HU has none; `legacy` has no reports but keeps CODA and
+`be_mar`. A middleware refuses the report routes and the CODA import for a
+company whose pack lacks them ("Ez a funkció nem érhető el a cég
+országában", translated); `GET /api/countries/company` gives the pack and the
+menu hides the report items. The reverse-charge default compares the
+supplier with the company's country (Belgium when unknown) on the invoice
+date. Lookups take the document date: entry date or period start for the
+VAT grids and the EU list, the last day of the income year for 281.50. The
+VAT grids exist from 1 January 2024 (`versions.json`): an older entry gets
+none and an older period counts as without pack. Peppol identifiers and
+the NBB taxonomy stay on today: they follow the day of sending or filing.
+
 A3 is built (12 Dec 2026): the Belgian data moved to `countries/be/` (files
 listed in its README): the MAR chart, the VAT return grids and the NBB
 taxonomy files are versioned files behind the dated index `versions.json`;

@@ -18,6 +18,7 @@
  */
 
 use crate::common::value_object::*;
+use crate::countries::be;
 use regex::Regex;
 use std::fmt::Display;
 
@@ -47,15 +48,6 @@ impl VatNumber {
             compact
         }
     }
-
-    /// Belgian check: the last two digits are 97 minus the first eight
-    /// digits modulo 97.
-    fn belgian_check_digits_valid(digits: &str) -> bool {
-        let (Ok(base), Ok(check)) = (digits[..8].parse::<u64>(), digits[8..].parse::<u64>()) else {
-            return false;
-        };
-        97 - base % 97 == check
-    }
 }
 
 impl ValueObjectData for VatNumber {
@@ -72,10 +64,10 @@ impl ValueObjectData for VatNumber {
 
     fn validate(&self) -> Result<(), ValueObjectError> {
         if let Some(digits) = self.0.strip_prefix("BE") {
-            if !Regex::new(r"^[01]\d{9}$")?.is_match(digits) {
+            if !be::kbo::well_formed(digits) {
                 return Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR));
             }
-            if !Self::belgian_check_digits_valid(digits) {
+            if !be::kbo::valid(digits) {
                 return Err(ValueObjectError::InvalidInput(Self::BELGIAN_CHECK_ERROR));
             }
             return Ok(());

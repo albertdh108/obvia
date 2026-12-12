@@ -23,18 +23,17 @@
 
 use crate::countries::eu;
 use bigdecimal::{BigDecimal, Zero};
+use chrono::NaiveDate;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
-/// The Belgian pack, parsed once.
-pub static BE_PACK: LazyLock<Pack> = LazyLock::new(|| {
-    serde_json::from_str(crate::countries::be::vat_return_grids(
-        crate::countries::be::today(),
-    ))
-    .expect("countries/be/vat_return_grids.json is valid")
+/// The Belgian grids valid today.
+pub static BE_PACK: LazyLock<&'static Pack> = LazyLock::new(|| {
+    crate::countries::be::vat_return_pack(crate::countries::be::today())
+        .expect("countries/be: VAT return grids valid today")
 });
 
 /// Where the other party is established, as seen from the company.
@@ -196,13 +195,13 @@ pub fn party_country(vat_number: Option<&str>, address_country: Option<&str>) ->
     })
 }
 
-/// The region of a party for a company established in `home`. A party
-/// without a known country counts as domestic.
-pub fn region(home: &str, country: Option<&str>) -> Region {
+/// The region of a party for a company established in `home`, on `on` (the
+/// document date). A party without a known country counts as domestic.
+pub fn region(home: &str, country: Option<&str>, on: NaiveDate) -> Region {
     match country {
         None => Region::Home,
         Some(c) if c == home => Region::Home,
-        Some(c) if eu::is_eu_vat_prefix(c, eu::today()) => Region::Eu,
+        Some(c) if eu::is_eu_vat_prefix(c, on) => Region::Eu,
         Some(_) => Region::NonEu,
     }
 }
@@ -777,9 +776,14 @@ mod tests {
         );
         assert_eq!(party_country(None, Some("GR")).as_deref(), Some("EL"));
         assert_eq!(party_country(None, None), None);
-        assert_eq!(region("BE", Some("BE")), Region::Home);
-        assert_eq!(region("BE", Some("FR")), Region::Eu);
-        assert_eq!(region("BE", Some("US")), Region::NonEu);
-        assert_eq!(region("BE", None), Region::Home);
+        let on = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+        assert_eq!(region("BE", Some("BE"), on), Region::Home);
+        assert_eq!(region("BE", Some("FR"), on), Region::Eu);
+        assert_eq!(region("BE", Some("US"), on), Region::NonEu);
+        assert_eq!(region("BE", None, on), Region::Home);
+        // EU VAT rules applied to the United Kingdom until 31 December 2020.
+        let before = NaiveDate::from_ymd_opt(2019, 6, 1).unwrap();
+        assert_eq!(region("BE", Some("GB"), on), Region::NonEu);
+        assert_eq!(region("BE", Some("GB"), before), Region::Eu);
     }
 }

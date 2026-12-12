@@ -39,9 +39,13 @@ use uuid::Uuid;
 pub const UNMAPPED_TAX: &str =
     "A tétel adókulcsa nem szerepel az áfabevallásban; válasszon másik adókulcsot";
 
-/// The VAT return grids of the company's country pack, if it has them.
-pub async fn pack_on(conn: &mut PgConnection) -> RepositoryResult<Option<&'static Pack>> {
-    Ok(crate::countries::pack_for(conn).await?.vat_return())
+/// The VAT return grids of the company's country pack valid on `on` (the
+/// date of the entry or the start of the period), if it has them.
+pub async fn pack_on(
+    conn: &mut PgConnection,
+    on: NaiveDate,
+) -> RepositoryResult<Option<&'static Pack>> {
+    Ok(crate::countries::pack_for(conn).await?.vat_return(on))
 }
 
 async fn address_country(
@@ -63,13 +67,14 @@ async fn sale_grids(
     pack: &Pack,
     entry_id: Uuid,
 ) -> RepositoryResult<Option<Grids>> {
-    let doc: Option<(Uuid, String, Uuid, Option<Value>)> = sqlx::query_as(
-        "SELECT id, kind, customer_id, customer FROM invoices WHERE journal_entry_id = $1",
+    let doc: Option<(Uuid, String, Uuid, Option<Value>, NaiveDate)> = sqlx::query_as(
+        "SELECT id, kind, customer_id, customer, invoice_date FROM invoices
+         WHERE journal_entry_id = $1",
     )
     .bind(entry_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((id, kind, customer_id, copy)) = doc else {
+    let Some((id, kind, customer_id, copy, invoice_date)) = doc else {
         return Ok(None);
     };
     let copy = copy.unwrap_or(Value::Null);
@@ -82,7 +87,7 @@ async fn sale_grids(
         country = address_country(conn, customer_id).await?;
     }
     let party = party_country(vat_number, country.as_deref());
-    let region = region(&pack.country, party.as_deref());
+    let region = region(&pack.country, party.as_deref(), invoice_date);
 
     let rows = get_lines(conn, LineTable::Invoice, id).await?;
     let totals = document_totals(&rows);
@@ -129,14 +134,14 @@ async fn purchase_grids(
     pack: &Pack,
     entry_id: Uuid,
 ) -> RepositoryResult<Option<Grids>> {
-    let doc: Option<(Uuid, String, bool, Uuid, Option<Value>)> = sqlx::query_as(
-        "SELECT id, kind, reverse_charge, supplier_id, supplier FROM purchase_invoices
-         WHERE journal_entry_id = $1",
+    let doc: Option<(Uuid, String, bool, Uuid, Option<Value>, NaiveDate)> = sqlx::query_as(
+        "SELECT id, kind, reverse_charge, supplier_id, supplier, invoice_date
+         FROM purchase_invoices WHERE journal_entry_id = $1",
     )
     .bind(entry_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((id, kind, reverse_charge, supplier_id, copy)) = doc else {
+    let Some((id, kind, reverse_charge, supplier_id, copy, invoice_date)) = doc else {
         return Ok(None);
     };
     // The supplier as copied onto the document when it became final;
@@ -153,7 +158,7 @@ async fn purchase_grids(
         None => address_country(conn, supplier_id).await?,
     };
     let party = party_country(vat_number.as_deref(), country.as_deref());
-    let region = region(&pack.country, party.as_deref());
+    let region = region(&pack.country, party.as_deref(), invoice_date);
 
     let lines = lines_on(conn, id).await?;
     let totals = totals_of(&lines, reverse_charge);
@@ -211,7 +216,12 @@ async fn purchase_grids(
 /// miscellaneous entries get none. Nothing happens when the company's
 /// country has no pack.
 pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> RepositoryResult<()> {
-    let Some(pack) = pack_on(conn).await? else {
+    let entry_date: NaiveDate =
+        sqlx::query_scalar("SELECT entry_date FROM accounting_entries WHERE id = $1")
+            .bind(entry_id)
+            .fetch_one(&mut *conn)
+            .await?;
+    let Some(pack) = pack_on(conn, entry_date).await? else {
         return Ok(());
     };
     let grids = match sale_grids(conn, pack, entry_id).await? {
@@ -302,7 +312,7 @@ pub async fn regrade_period(
     start: NaiveDate,
     end: NaiveDate,
 ) -> RepositoryResult<u64> {
-    if pack_on(conn).await?.is_none() {
+    if pack_on(conn, start).await?.is_none() {
         return Ok(0);
     }
     let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -328,7 +338,11 @@ pub async fn regrade_period(
 /// once done. Entries in closed periods keep their frozen grids.
 pub async fn backfill(pool: &PgPool) -> RepositoryResult<u64> {
     let mut conn = pool.acquire().await?;
-    if pack_on(&mut conn).await?.is_none() {
+    // Whether the company has grids at all; each entry uses its own date.
+    if pack_on(&mut conn, crate::countries::eu::today())
+        .await?
+        .is_none()
+    {
         return Ok(0);
     }
     let entries: Vec<Uuid> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

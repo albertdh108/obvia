@@ -29,6 +29,8 @@ pub mod be;
 pub mod dated;
 pub mod eu;
 pub mod handler;
+pub mod middleware;
+pub mod repository;
 pub mod routes;
 
 use crate::common::error::RepositoryResult;
@@ -87,15 +89,42 @@ pub trait CountryPack: Send + Sync {
     fn country(&self) -> &str;
     /// Whether a company can choose this pack.
     fn selectable(&self) -> bool;
-    /// The VAT return grids of the country, if Obvia has them.
-    fn vat_return(&self) -> Option<&'static VatReturnPack> {
+    /// The VAT return grids of the country valid on `on`, if Obvia has them.
+    fn vat_return(&self, _on: NaiveDate) -> Option<&'static VatReturnPack> {
         None
     }
     /// The legal mention per VAT category on invoices, valid on `on`.
     fn legal_mentions(&self, _on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
         Vec::new()
     }
+    /// The reports of the country Obvia makes, as keys of [`REPORTS`].
+    fn reports(&self) -> &'static [&'static str] {
+        &[]
+    }
+    /// The bank statement formats Obvia reads for the country.
+    fn bank_formats(&self) -> &'static [&'static str] {
+        &[]
+    }
+    /// The names of the chart of accounts templates of the country.
+    fn chart_templates(&self) -> &'static [&'static str] {
+        &[]
+    }
+    /// The JSON text of template `name`, in the version valid on `on`.
+    fn chart_template(&self, _name: &str, _on: NaiveDate) -> Option<&'static str> {
+        None
+    }
 }
+
+/// Every report a pack can have: the routes and menu items of the same name.
+pub const REPORTS: [&str; 4] = [
+    "vat_returns",
+    "vat_listings",
+    "fiches_28150",
+    "annual_accounts",
+];
+
+/// The bank statement format CODA (Febelfin).
+pub const CODA: &str = "coda";
 
 /// Hungary.
 struct Hungary;
@@ -120,6 +149,17 @@ impl CountryPack for Legacy {
     fn selectable(&self) -> bool {
         false
     }
+    // No reports (as the VAT return since A1), but CODA and the Belgian
+    // chart stay, as before the packs.
+    fn bank_formats(&self) -> &'static [&'static str] {
+        be::Belgium.bank_formats()
+    }
+    fn chart_templates(&self) -> &'static [&'static str] {
+        be::Belgium.chart_templates()
+    }
+    fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
+        be::Belgium.chart_template(name, on)
+    }
 }
 
 static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &Hungary];
@@ -139,6 +179,11 @@ pub fn pack(country: &str) -> &'static dyn CountryPack {
 /// The packs a new company can choose.
 pub fn selectable() -> Vec<&'static dyn CountryPack> {
     PACKS.iter().copied().filter(|p| p.selectable()).collect()
+}
+
+/// Every pack (without the legacy pack), also those not offered yet.
+pub fn packs() -> &'static [&'static dyn CountryPack] {
+    &PACKS
 }
 
 /// The data of every country folder, also those without a pack yet.
@@ -172,12 +217,26 @@ pub async fn company_country(conn: &mut PgConnection) -> RepositoryResult<Option
     Ok(row.and_then(|(vat, country)| derive_country(vat.as_deref(), country.as_deref())))
 }
 
+/// The pack of a company country, the legacy pack when it is unknown.
+pub fn pack_of(country: Option<&str>) -> &'static dyn CountryPack {
+    country.map_or(LEGACY, pack)
+}
+
+/// The pack of the company of a tenant.
+pub async fn company_pack<A: crate::common::TenantRepositoryProvider + ?Sized>(
+    app_state: &A,
+    tenant_id: uuid::Uuid,
+) -> RepositoryResult<&'static dyn CountryPack> {
+    let country = app_state
+        .countries_repo(tenant_id)?
+        .company_country()
+        .await?;
+    Ok(pack_of(country.as_deref()))
+}
+
 /// The pack of the company.
 pub async fn pack_for(conn: &mut PgConnection) -> RepositoryResult<&'static dyn CountryPack> {
-    Ok(match company_country(conn).await? {
-        Some(country) => pack(&country),
-        None => LEGACY,
-    })
+    Ok(pack_of(company_country(conn).await?.as_deref()))
 }
 
 #[cfg(test)]
@@ -243,11 +302,15 @@ mod tests {
     /// for Belgium only.
     #[test]
     fn the_vat_return_comes_with_the_belgian_pack_only() {
-        assert!(pack("BE").vat_return().is_some());
+        let on = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+        assert!(pack("BE").vat_return(on).is_some());
+        // Before the first version of the grids Obvia has: none.
+        let before = NaiveDate::from_ymd_opt(2023, 12, 31).unwrap();
+        assert!(pack("BE").vat_return(before).is_none());
         for country in ["HU", "NL", "GR", "XX"] {
-            assert!(pack(country).vat_return().is_none(), "{country}");
+            assert!(pack(country).vat_return(on).is_none(), "{country}");
         }
-        assert!(LEGACY.vat_return().is_none());
+        assert!(LEGACY.vat_return(on).is_none());
     }
 
     #[test]

@@ -521,6 +521,7 @@ mod tests {
         state
             .expect_invoicing_settings_repo()
             .returning(move |_| Ok(settings.clone()));
+        crate::countries::repository::tests::with_country(state, Some("BE"));
     }
 
     fn body(supplier_id: Uuid, tax_id: Uuid) -> serde_json::Value {

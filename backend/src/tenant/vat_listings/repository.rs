@@ -230,6 +230,11 @@ pub fn intra_vat_number(vat_number: Option<&str>, address_country: Option<&str>)
     format!("{prefix}{rest}")
 }
 
+/// The first day of a year: the grids of the year's listing.
+pub fn year_start(year: i32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or_default()
+}
+
 fn decimal(text: &str) -> BigDecimal {
     BigDecimal::from_str(text).unwrap_or_default()
 }
@@ -238,7 +243,7 @@ fn decimal(text: &str) -> BigDecimal {
 impl VatListingsRepository for PgPool {
     async fn clients(&self, year: i32) -> RepositoryResult<Option<Vec<ClientListingRow>>> {
         let mut conn = self.acquire().await?;
-        let Some(pack) = pack_on(&mut conn).await? else {
+        let Some(pack) = pack_on(&mut conn, year_start(year)).await? else {
             return Ok(None);
         };
         Ok(Some(clients_on(&mut conn, pack, year).await?))
@@ -246,7 +251,7 @@ impl VatListingsRepository for PgPool {
 
     async fn clients_xml(&self, year: i32) -> RepositoryResult<XmlOutcome> {
         let mut conn = self.acquire().await?;
-        let Some(pack) = pack_on(&mut conn).await? else {
+        let Some(pack) = pack_on(&mut conn, year_start(year)).await? else {
             return Ok(XmlOutcome::NoPack);
         };
         let rows = clients_on(&mut conn, pack, year).await?;
@@ -274,7 +279,7 @@ impl VatListingsRepository for PgPool {
         end: NaiveDate,
     ) -> RepositoryResult<Option<Vec<IntraListingRow>>> {
         let mut conn = self.acquire().await?;
-        let Some(pack) = pack_on(&mut conn).await? else {
+        let Some(pack) = pack_on(&mut conn, start).await? else {
             return Ok(None);
         };
         Ok(Some(intra_on(&mut conn, pack, start, end).await?))
@@ -282,7 +287,7 @@ impl VatListingsRepository for PgPool {
 
     async fn intra_xml(&self, start: NaiveDate, end: NaiveDate) -> RepositoryResult<XmlOutcome> {
         let mut conn = self.acquire().await?;
-        let Some(pack) = pack_on(&mut conn).await? else {
+        let Some(pack) = pack_on(&mut conn, start).await? else {
             return Ok(XmlOutcome::NoPack);
         };
         let Some(period) = file_period(start, end) else {

@@ -24,10 +24,11 @@ use crate::common::i18n;
 use crate::common::model::SelectOption;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
+use crate::countries::middleware::UNAVAILABLE;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::accounts::dto::user_input::{AccountUserInput, LoadTemplateInput};
 use crate::tenant::accounts::model::{Account, AccountResolved, LoadTemplateResult};
-use crate::tenant::accounts::template::{TemplateAccount, accounts_for, template_source};
+use crate::tenant::accounts::template::{TemplateAccount, accounts_for, template_known};
 use crate::tenant::accounts::types::account::{AccountFilterBy, AccountOrderBy};
 use uuid::Uuid;
 
@@ -141,15 +142,23 @@ where
         &self,
         payload: &LoadTemplateInput,
     ) -> AccountingServiceResult<LoadTemplateResult> {
-        let source = template_source(&payload.template).ok_or(AccountingServiceError::Rule(
-            "Ismeretlen számlatükör-sablon",
-        ))?;
+        let tenant_id = self.active_tenant()?;
+        let pack = crate::countries::company_pack(self.module(), tenant_id).await?;
+        let source = pack
+            .chart_template(&payload.template, crate::countries::eu::today())
+            .ok_or(AccountingServiceError::Rule(
+                if template_known(&payload.template) {
+                    UNAVAILABLE
+                } else {
+                    "Ismeretlen számlatükör-sablon"
+                },
+            ))?;
         let template: Vec<TemplateAccount> = serde_json::from_str(source)
             .map_err(|e| AccountingServiceError::Internal(e.to_string()))?;
         let accounts = accounts_for(&template, i18n::current());
         let added = self
             .module()
-            .accounts_repo(self.active_tenant()?)?
+            .accounts_repo(tenant_id)?
             .insert_missing(accounts, self.claims()?.sub())
             .await?;
         Ok(LoadTemplateResult { added })

@@ -1,7 +1,7 @@
 # Belgium
 
 Complete pack (`docs/country-pack.md`). Data here, code in
-`backend/src/countries/be.rs`.
+`backend/src/countries/be.rs` and `backend/src/countries/be/`.
 
 Facts marked "to verify" are to be checked against the source before they
 are relied on.
@@ -21,6 +21,8 @@ are relied on.
 | Fiches 281.50 via Belcotax-on-web | WIB 92 art. 57 and 30bis (to verify); threshold 250 euro per year | yes (section 9) |
 | Annual account to the National Bank (XBRL) | WVV art. 3:1-3:12, KB 29 April 2019 | yes (section 9), taxonomy 26.0 |
 | Bank statements (CODA) | Febelfin CODA 2.x | yes (section 6) |
+| Enterprise number (KBO/BCE): 10 digits, check digits 97 minus the first 8 modulo 97 | WER art. III.17 (to verify) | yes, `be/kbo.rs` |
+| National register number: 11 digits, check digits 97 minus the first 9 modulo 97, with a 2 in front for births from 2000 | law of 8 August 1983 (to verify) | yes, `be/nrn.rs` (fiche 281.50) |
 
 ## Files
 
@@ -33,6 +35,26 @@ are relied on.
 | `fiche_28150.json` | threshold (250 euro) and boxes 2060-2063 | entries |
 | `legal_mentions.json` | mention per VAT category on invoices, in nl, fr, en, hu; served by `GET /api/countries/legal_mentions?country=BE&date=` | entries |
 | `nis_countries.json` | Statbel NIS country codes for Belcotax-on-web (a code list, not dated) | – |
+
+## What the pack offers
+
+Only companies in Belgium get these; the menu hides them for other
+companies and their routes refuse them (`GET /api/countries/company` tells
+the screens).
+
+| What | Key |
+|---|---|
+| Reports | `vat_returns`, `vat_listings`, `fiches_28150`, `annual_accounts` |
+| Bank statement format | `coda` |
+| Chart of accounts template | `be_mar` |
+
+Companies whose country is not known (the hidden `legacy` pack) keep CODA
+and `be_mar`, as before the packs, but get no reports.
+
+Lookups use the date of the document: the entry date or the start of the
+period for the VAT return grids, the last day of the income year for the
+281.50 threshold and boxes. The NBB taxonomy is the one valid on the day
+of filing (today).
 
 The screens still have the legal mentions in their language files
 (`taxes.be_legal_text`) until step A5; a test checks that both say the same.

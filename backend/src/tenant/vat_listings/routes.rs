@@ -19,6 +19,7 @@
 
 use super::handler;
 use crate::common::AppStateInterface;
+use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
@@ -33,6 +34,10 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route("/clients_xml", get(handler::clients_xml::<A>))
             .route("/intra", get(handler::intra::<A>))
             .route("/intra_xml", get(handler::intra_xml::<A>))
+            .layer(from_fn_with_state(
+                (module.clone(), Feature::Report("vat_listings")),
+                require_feature::<A>,
+            ))
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

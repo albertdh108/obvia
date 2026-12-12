@@ -20,7 +20,7 @@
 //! Input of the opening balance calls. All fields are text, parsed here.
 
 use crate::common::value_object::ValueObjectError;
-use crate::tenant::bank_statements::coda::structured_digits;
+use crate::countries::be::ogm;
 use crate::tenant::year_end::dto::{parse_amount, text};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
@@ -143,7 +143,7 @@ pub fn parse_reference(text: &str) -> Result<Option<String>, &'static str> {
     let allowed = text
         .chars()
         .all(|c| c.is_ascii_digit() || matches!(c, '+' | '*' | '/' | ' ' | '.'));
-    match structured_digits(text) {
+    match ogm::digits_if_valid(text) {
         Some(digits) if allowed => Ok(Some(digits)),
         _ => Err(REFERENCE_INVALID),
     }

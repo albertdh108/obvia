@@ -22,6 +22,7 @@
 //! docs/european-standard.md: each country says which identifier its
 //! companies use on Peppol; the VAT number scheme is the fallback.
 
+use crate::countries::be::kbo;
 use std::fmt::Display;
 
 /// A participant identifier such as `0208:0123456749`.
@@ -54,21 +55,6 @@ pub fn vat_scheme(country: &str) -> Option<&'static str> {
     crate::countries::eu::vat_scheme(country, crate::countries::eu::today())
 }
 
-/// A Belgian enterprise number (10 digits, starting with 0 or 1) from a
-/// VAT number such as `BE0123456749`, or from a bare number.
-pub fn belgian_enterprise_number(text: &str) -> Option<String> {
-    let compact: String = text
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_uppercase();
-    let digits = compact.strip_prefix("BE").unwrap_or(&compact);
-    (digits.len() == 10
-        && digits.starts_with(['0', '1'])
-        && digits.chars().all(|c| c.is_ascii_digit()))
-    .then(|| digits.to_string())
-}
-
 /// The country of a VAT number from its prefix (`BE0123456749` -> `BE`).
 pub fn vat_country(vat_number: &str) -> Option<String> {
     let prefix: String = vat_number
@@ -84,7 +70,7 @@ pub fn vat_country(vat_number: &str) -> Option<String> {
 pub fn legal_registration(country: &str, vat_number: Option<&str>) -> Option<Participant> {
     match country {
         "BE" => vat_number
-            .and_then(belgian_enterprise_number)
+            .and_then(kbo::from_text)
             .map(|value| Participant {
                 scheme: "0208".into(),
                 value,
@@ -171,7 +157,7 @@ pub fn sender_vat_numbers(vat_number: Option<&str>, sender: Option<&Participant>
     }
     if let Some(p) = sender {
         let from_id = match p.scheme.as_str() {
-            "0208" => belgian_enterprise_number(&p.value).map(|n| format!("BE{n}")),
+            "0208" => kbo::from_text(&p.value).map(|n| format!("BE{n}")),
             scheme
                 if (scheme.starts_with("99") || scheme == "0211")
                     && vat_country(&p.value).is_some() =>

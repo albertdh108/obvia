@@ -278,7 +278,13 @@ mod tests {
     }
 
     fn app(repo: MockAccountsRepository) -> Router {
+        app_in(repo, Some("BE"))
+    }
+
+    /// The routes for a company in `country`.
+    fn app_in(repo: MockAccountsRepository, country: Option<&str>) -> Router {
         let mut state = app_state();
+        crate::countries::repository::tests::with_country(&mut state, country);
         let repo = Arc::new(repo);
         state
             .expect_accounts_repo()
@@ -379,5 +385,39 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn test_template_of_another_country() {
+        // The Belgian chart for a Hungarian company: refused; for a company
+        // whose country is unknown: loaded, as before the packs.
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_insert_missing().never();
+        let response = app_in(repo, Some("HU"))
+            .oneshot(request(
+                "POST",
+                "/api/accounts/load_template",
+                json!({"template": "be_mar"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            crate::countries::middleware::UNAVAILABLE
+        );
+        let mut repo = MockAccountsRepository::new();
+        repo.expect_insert_missing()
+            .times(1)
+            .returning(|accounts, _| Ok(accounts.len() as u64));
+        let response = app_in(repo, None)
+            .oneshot(request(
+                "POST",
+                "/api/accounts/load_template",
+                json!({"template": "be_mar"}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 }

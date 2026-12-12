@@ -20,6 +20,7 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
+use crate::countries::be::ogm;
 use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
 use crate::tenant::invoicing_settings::repository::settings_on;
@@ -30,7 +31,7 @@ use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{
     insert_lines as insert_entry_lines, number_and_post,
 };
-use crate::tenant::sales::calc::{credits_exceed, structured_reference};
+use crate::tenant::sales::calc::credits_exceed;
 use crate::tenant::sales::document::{DocumentDraft, customer_copy, customer_facts, seller_copy};
 use crate::tenant::sales::model::{SalesLineRow, content, document_totals};
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
@@ -581,7 +582,7 @@ impl InvoicesRepository for PgPool {
         .bind(id)
         .bind(number)
         .bind(year)
-        .bind(structured_reference(year, number))
+        .bind(ogm::make(year, number))
         .bind(&seller)
         .bind(&customer_json)
         .bind(&totals.total_net)

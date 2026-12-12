@@ -73,6 +73,8 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelect } from "@/components/language-select";
 import { useTranslation } from "react-i18next";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import type { PackReport } from "@/components/modules/countries/lib/schemas";
 
 interface NavigationItem {
     title: string;
@@ -81,6 +83,8 @@ interface NavigationItem {
     publicOnly?: boolean;
     private?: boolean;
     needActiveDatabase: boolean;
+    /** Shown only when the company's country pack has this report. */
+    report?: PackReport;
     icon?: React.ReactNode;
     isActive: boolean;
 }
@@ -100,6 +104,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const dispatch = useAppDispatch();
     const location = useLocation();
     const { isLoggedIn, hasActiveDatabase } = useAuth();
+    const companyPack = useCompanyPack();
     const handleLogout = () => {
         dispatch(logoutAndRevokeRefreshToken());
     };
@@ -341,6 +346,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         url: "/afa-bevallas/lista",
                         private: true,
                         needActiveDatabase: true,
+                        report: "vat_returns",
                         icon: <FileSpreadsheet />,
                         isActive: location.pathname.includes("/afa-bevallas/"),
                     },
@@ -349,6 +355,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         url: "/afa-lista/ugyfel",
                         private: true,
                         needActiveDatabase: true,
+                        report: "vat_listings",
                         icon: <Users />,
                         isActive:
                             location.pathname.includes("/afa-lista/ugyfel"),
@@ -358,6 +365,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         url: "/afa-lista/kozossegi",
                         private: true,
                         needActiveDatabase: true,
+                        report: "vat_listings",
                         icon: <Globe />,
                         isActive: location.pathname.includes(
                             "/afa-lista/kozossegi",
@@ -368,6 +376,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         url: "/fiche-28150",
                         private: true,
                         needActiveDatabase: true,
+                        report: "fiches_28150",
                         icon: <FileUser />,
                         isActive: location.pathname.includes("/fiche-28150"),
                     },
@@ -376,6 +385,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         url: "/eves-beszamolo",
                         private: true,
                         needActiveDatabase: true,
+                        report: "annual_accounts",
                         icon: <Landmark />,
                         isActive: location.pathname.includes("/eves-beszamolo"),
                     },
@@ -490,7 +500,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                                 (item.publicOnly && isLoggedIn)
                             ) &&
                             (!item.needActiveDatabase ||
-                                (item.needActiveDatabase && hasActiveDatabase)),
+                                (item.needActiveDatabase &&
+                                    hasActiveDatabase)) &&
+                            (item.report === undefined ||
+                                (companyPack?.reports.includes(item.report) ??
+                                    false)),
                     );
                     return filteredItems.length === 0 ? null : (
                         <SidebarGroup key={item.title}>

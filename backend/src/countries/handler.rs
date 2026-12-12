@@ -124,6 +124,63 @@ pub async fn get_legal_mentions<A: AppStateInterface>(
     .await
 }
 
+/// What the company's pack offers, for the menu and the screens.
+#[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct CompanyPack {
+    /// ISO code of the company's country; `null` when unknown.
+    pub country: Option<String>,
+    /// ISO code of the pack; empty for the legacy pack.
+    pub pack: String,
+    /// Keys of the reports, as the routes (`vat_returns`, `fiches_28150`...).
+    pub reports: Vec<String>,
+    pub bank_formats: Vec<String>,
+    pub chart_templates: Vec<String>,
+}
+
+/// The pack of a company in `country`.
+pub fn company_pack_view(country: Option<String>) -> CompanyPack {
+    let pack = crate::countries::pack_of(country.as_deref());
+    let owned = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect();
+    CompanyPack {
+        country,
+        pack: pack.country().to_string(),
+        reports: owned(pack.reports()),
+        bank_formats: owned(pack.bank_formats()),
+        chart_templates: owned(pack.chart_templates()),
+    }
+}
+
+#[utoipa::path(
+    get, path = "/api/countries/company", tag = "Accounting",
+    summary = "The country pack of the active company: its reports and formats",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The company's pack", body = CompanyPack),
+        (status = 401, description = "Authentication required")
+    )
+)]
+#[instrument(name = "obvia::countries::handler::company", skip_all)]
+pub async fn get_company<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+) -> HandlerResult {
+    let country = async {
+        let tenant_id = claims
+            .active_tenant()
+            .ok_or(AccountingServiceError::Unauthorized)?;
+        Ok::<_, AccountingServiceError>(
+            app_state
+                .countries_repo(tenant_id)?
+                .company_country()
+                .await?,
+        )
+    }
+    .await;
+    let country = map_handler_err(country, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, company_pack_view(country)).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,6 +205,60 @@ mod tests {
         let json = serde_json::to_value(&found).unwrap();
         assert_eq!(json["legal_mentions"][0]["category"], "AE");
         assert!(json["legal_mentions"][0]["text"]["fr"].is_string());
+    }
+
+    #[tokio::test]
+    async fn the_company_pack_through_the_api() {
+        use crate::common::config::tests::test_app_config_builder;
+        use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+        use crate::common::tests::MockAppState;
+        use crate::countries::repository::tests::with_country;
+        use axum::Router;
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let mut state = MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        with_country(&mut state, Some("HU"));
+        let app = Router::new().nest("/api", crate::countries::routes::routes(Arc::new(state)));
+        let token = generate_valid_jwt(None, Some(uuid::Uuid::now_v7()));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .header("Authorization", format!("Bearer {token}"))
+                    .uri("/api/countries/company")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        assert_eq!(body["data"]["country"], "HU");
+        assert_eq!(body["data"]["reports"], json!([]));
+    }
+
+    #[test]
+    fn company_pack_per_country() {
+        let be = company_pack_view(Some("BE".into()));
+        assert_eq!(be.pack, "BE");
+        assert_eq!(be.reports.len(), 4);
+        assert_eq!(be.bank_formats, ["coda"]);
+        assert_eq!(be.chart_templates, ["be_mar"]);
+        let hu = company_pack_view(Some("HU".into()));
+        assert!(hu.reports.is_empty() && hu.bank_formats.is_empty());
+        assert!(hu.chart_templates.is_empty());
+        // Unknown country or a country without a pack: no reports, but CODA
+        // and the Belgian chart as before the packs.
+        for legacy in [None, Some("NL".to_string())] {
+            let view = company_pack_view(legacy);
+            assert_eq!(view.pack, "");
+            assert!(view.reports.is_empty());
+            assert_eq!(view.bank_formats, ["coda"]);
+        }
     }
 
     #[test]

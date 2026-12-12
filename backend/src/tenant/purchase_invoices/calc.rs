@@ -25,6 +25,7 @@ use crate::countries::eu;
 use crate::tenant::journal_entries::dto::user_input::JournalEntryLineInput;
 use crate::tenant::sales::calc::{Totals, VatInput, cents, totals};
 use bigdecimal::{BigDecimal, Zero};
+use chrono::NaiveDate;
 use uuid::Uuid;
 
 /// A line as far as the amounts are concerned.
@@ -211,9 +212,11 @@ pub fn entry_lines(
     lines
 }
 
-/// Reverse charge by default for a supplier with a VAT number of another EU
-/// country.
-pub fn default_reverse_charge(vat_number: Option<&str>) -> bool {
+/// Reverse charge by default for a supplier with a VAT number of an EU
+/// country other than the company's (`home`, an ISO code) on `on`, the
+/// invoice date. A company whose country is unknown counts as Belgian, as
+/// before the packs.
+pub fn default_reverse_charge(vat_number: Option<&str>, home: Option<&str>, on: NaiveDate) -> bool {
     let prefix: String = vat_number
         .unwrap_or_default()
         .trim()
@@ -221,7 +224,13 @@ pub fn default_reverse_charge(vat_number: Option<&str>) -> bool {
         .take(2)
         .collect::<String>()
         .to_uppercase();
-    prefix != "BE" && eu::is_member_vat_prefix(&prefix, eu::today())
+    // Greece is EL in VAT numbers, GR as a country.
+    let country = if prefix == "EL" {
+        "GR"
+    } else {
+        prefix.as_str()
+    };
+    country != home.unwrap_or("BE") && eu::is_member_vat_prefix(&prefix, on)
 }
 
 #[cfg(test)]
@@ -333,10 +342,21 @@ mod tests {
 
     #[test]
     fn test_default_reverse_charge() {
-        assert!(default_reverse_charge(Some("NL123456789B01")));
-        assert!(default_reverse_charge(Some("de 123")));
-        assert!(!default_reverse_charge(Some("BE0123456789")));
-        assert!(!default_reverse_charge(Some("GB123")));
-        assert!(!default_reverse_charge(None));
+        let on = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+        let be = Some("BE");
+        assert!(default_reverse_charge(Some("NL123456789B01"), be, on));
+        assert!(default_reverse_charge(Some("de 123"), be, on));
+        assert!(!default_reverse_charge(Some("BE0123456789"), be, on));
+        assert!(!default_reverse_charge(Some("GB123"), be, on));
+        assert!(!default_reverse_charge(None, be, on));
+        // Unknown country: as a Belgian company.
+        assert!(!default_reverse_charge(Some("BE0123456789"), None, on));
+        assert!(default_reverse_charge(Some("NL123456789B01"), None, on));
+        // From the company's country, not from Belgium.
+        let hu = Some("HU");
+        assert!(default_reverse_charge(Some("BE0123456789"), hu, on));
+        assert!(!default_reverse_charge(Some("HU12345678"), hu, on));
+        assert!(!default_reverse_charge(Some("EL123456789"), Some("GR"), on));
+        assert!(default_reverse_charge(Some("EL123456789"), be, on));
     }
 }

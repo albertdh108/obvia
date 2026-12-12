@@ -82,7 +82,7 @@ fn box_value(amounts: &Amounts, code: &str) -> BigDecimal {
 
 /// The report of a year and the fiches of the file.
 pub fn build(year: i32, data: &ReportData) -> (Report, Vec<Fiche>) {
-    let amounts = rules::amounts(&data.docs, &data.box_nets, &data.paid);
+    let amounts = rules::amounts(year, &data.docs, &data.box_nets, &data.paid);
     let mut problems = Vec::new();
     if year < FIRST_JSONL_YEAR {
         problems.push(tr(YEAR_TOO_EARLY));
@@ -95,7 +95,7 @@ pub fn build(year: i32, data: &ReportData) -> (Report, Vec<Fiche>) {
             continue;
         };
         let total = amount.total();
-        let fiche = above_threshold(&total);
+        let fiche = above_threshold(&total, year);
         let (blocking, mut warnings) = if fiche {
             beneficiary.problems()
         } else {

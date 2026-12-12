@@ -240,18 +240,6 @@ impl Writer {
     }
 }
 
-/// A Belgian enterprise number: ten digits starting with 0 or 1, the last
-/// two 97 minus the first eight modulo 97.
-pub fn enterprise_number_valid(number: &str) -> bool {
-    if number.len() != 10 || !number.chars().all(|c| c.is_ascii_digit()) {
-        return false;
-    }
-    let (Ok(base), Ok(check)) = (number[..8].parse::<u64>(), number[8..].parse::<u64>()) else {
-        return false;
-    };
-    (number.starts_with('0') || number.starts_with('1')) && 97 - base % 97 == check
-}
-
 fn digits(text: &str) -> String {
     text.chars().filter(char::is_ascii_digit).collect()
 }

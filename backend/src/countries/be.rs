@@ -24,13 +24,17 @@
 //! file applies from which date. Small parameters (281.50 threshold and
 //! boxes, legal mentions) are dated lists.
 
+pub mod kbo;
+pub mod nrn;
+pub mod ogm;
+
 use crate::countries::CountryPack;
 use crate::countries::dated::{Dated, DatedList};
-use crate::tenant::vat_return::pack::{BE_PACK, Pack as VatReturnPack};
+use crate::tenant::vat_return::pack::Pack as VatReturnPack;
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::sync::LazyLock;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
 const FILES: [(&str, &str); 10] = [
@@ -142,6 +146,22 @@ pub fn vat_return_grids(on: NaiveDate) -> &'static str {
     file(&version.file)
 }
 
+/// The VAT return grids valid on `on`, parsed once per version; `None`
+/// before the first version Obvia has.
+pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
+    static PARSED: LazyLock<Mutex<HashMap<&'static str, &'static VatReturnPack>>> =
+        LazyLock::new(Mutex::default);
+    let version = VERSIONS.vat_return.value_at("form_625", on)?;
+    let mut parsed = PARSED.lock().unwrap_or_else(PoisonError::into_inner);
+    Some(*parsed.entry(version.file.as_str()).or_insert_with(|| {
+        // Leaked once per version file: a handful in the life of the server.
+        Box::leak(Box::new(
+            serde_json::from_str(file(&version.file))
+                .expect("countries/be: the VAT return grids are valid"),
+        ))
+    }))
+}
+
 /// The NBB taxonomy version valid on `on`.
 pub fn taxonomy(on: NaiveDate) -> &'static TaxonomyVersion {
     VERSIONS
@@ -238,11 +258,26 @@ impl CountryPack for Belgium {
     fn selectable(&self) -> bool {
         crate::countries::info("BE").complete
     }
-    fn vat_return(&self) -> Option<&'static VatReturnPack> {
-        Some(&BE_PACK)
+    fn vat_return(&self, on: NaiveDate) -> Option<&'static VatReturnPack> {
+        vat_return_pack(on)
     }
     fn legal_mentions(&self, on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
         legal_mentions(on)
+    }
+    fn reports(&self) -> &'static [&'static str] {
+        &crate::countries::REPORTS
+    }
+    fn bank_formats(&self) -> &'static [&'static str] {
+        &[crate::countries::CODA]
+    }
+    fn chart_templates(&self) -> &'static [&'static str] {
+        &["be_mar"]
+    }
+    fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
+        match name {
+            "be_mar" => chart_of_accounts("mar", on),
+            _ => None,
+        }
     }
 }
 

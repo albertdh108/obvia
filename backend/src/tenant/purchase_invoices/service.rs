@@ -246,15 +246,28 @@ where
                     .unwrap_or(input.invoice_date)
             }
         };
+        let reverse_charge = match input.reverse_charge {
+            Some(given) => given,
+            None => {
+                let home = self
+                    .module()
+                    .countries_repo(tenant)?
+                    .company_country()
+                    .await?;
+                default_reverse_charge(
+                    supplier.vat_number.as_deref(),
+                    home.as_deref(),
+                    input.invoice_date,
+                )
+            }
+        };
         Ok(PurchaseDraft {
             id: input.id,
             supplier_id: input.supplier_id,
             supplier_number: input.supplier_number.clone(),
             invoice_date: input.invoice_date,
             due_date,
-            reverse_charge: input
-                .reverse_charge
-                .unwrap_or_else(|| default_reverse_charge(supplier.vat_number.as_deref())),
+            reverse_charge,
             notes: input.notes.clone(),
             lines,
         })

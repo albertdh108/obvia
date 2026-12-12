@@ -32,6 +32,7 @@ use crate::{
         database::{DatabaseMigrator, PoolManager},
         error::RepositoryResult,
     },
+    countries::repository::CountriesRepository,
     manager::{
         auth::repository::AuthRepository,
         tenants::{model::Tenant, repository::TenantsRepository},
@@ -125,6 +126,12 @@ pub trait ManagerRepositoryProvider: PoolManager {
 }
 
 pub trait TenantRepositoryProvider: PoolManager {
+    fn countries_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn CountriesRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
     fn accounting_reports_repo(
         &self,
         tenant_id: Uuid,
@@ -565,6 +572,10 @@ pub mod tests {
             ) -> Arc<dyn ManagerUsersRepository + Send + Sync>;
         }
         impl TenantRepositoryProvider for AppState {
+            fn countries_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn CountriesRepository + Send + Sync>>;
             fn accounting_reports_repo(
                 &self,
                 tenant_id: Uuid,

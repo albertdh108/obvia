@@ -369,7 +369,13 @@ mod tests {
     use uuid::Uuid;
 
     fn app_with(repo: MockBankStatementsRepository) -> Router {
+        app_in(repo, Some("BE"))
+    }
+
+    /// The routes for a company in `country`.
+    fn app_in(repo: MockBankStatementsRepository, country: Option<&str>) -> Router {
         let mut state = MockAppState::new();
+        crate::countries::repository::tests::with_country(&mut state, country);
         state
             .expect_config()
             .return_const(test_app_config_builder().build().unwrap());
@@ -448,6 +454,21 @@ mod tests {
         assert_eq!(
             extract_json_response(response).await["error"]["fields"]["file"],
             json!("A CODA-fájl hibás ebben a sorban: 1")
+        );
+    }
+
+    #[tokio::test]
+    async fn import_refuses_a_company_without_coda() {
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_import().never();
+        let response = app_in(repo, Some("HU"))
+            .oneshot(upload(sample("090933755493").as_bytes()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(crate::countries::middleware::UNAVAILABLE)
         );
     }
 

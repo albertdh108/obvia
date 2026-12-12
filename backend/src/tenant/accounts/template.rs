@@ -17,17 +17,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Chart of accounts templates. `be_mar` is the Belgian minimum chart of
-//! accounts (MAR/PCMN).
+//! Chart of accounts templates: the accounts of a template in the user's
+//! language. The templates themselves are in the country packs (`be_mar`,
+//! the Belgian minimum chart of accounts MAR/PCMN, in `countries/be/`).
 
 use crate::common::i18n::Lang;
 use serde::Deserialize;
-
-/// The Belgian minimum chart of accounts valid today (`countries/be/`).
-pub fn be_mar() -> &'static str {
-    crate::countries::be::chart_of_accounts("mar", crate::countries::be::today())
-        .expect("countries/be: chart of accounts mar")
-}
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct TemplateAccount {
@@ -48,12 +43,12 @@ pub struct NewAccount {
     pub allows_posting: bool,
 }
 
-/// The template's JSON text, if `name` is a known template.
-pub fn template_source(name: &str) -> Option<&'static str> {
-    match name {
-        "be_mar" => Some(be_mar()),
-        _ => None,
-    }
+/// Whether some pack has a template of this name; the company's pack gives
+/// its text (`CountryPack::chart_template`).
+pub fn template_known(name: &str) -> bool {
+    crate::countries::packs()
+        .iter()
+        .any(|pack| pack.chart_templates().contains(&name))
 }
 
 /// The accounts of a template with names in `lang` (French in French,
@@ -105,7 +100,12 @@ mod tests {
 
     #[test]
     fn test_be_mar_template_parses() {
-        let parsed: Vec<TemplateAccount> = serde_json::from_str(be_mar()).unwrap();
+        let parsed: Vec<TemplateAccount> = serde_json::from_str(
+            crate::countries::pack("BE")
+                .chart_template("be_mar", crate::countries::eu::today())
+                .unwrap(),
+        )
+        .unwrap();
         assert!(parsed.iter().all(|a| !a.code.is_empty()));
     }
 

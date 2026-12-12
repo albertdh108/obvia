@@ -27,6 +27,7 @@
 //! detail) before them. Positions below are 1-based, as in the Febelfin
 //! standard.
 
+use crate::countries::be::ogm;
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use bigdecimal::num_bigint::BigInt;
 use bigdecimal::{BigDecimal, Zero};
@@ -173,21 +174,6 @@ fn account(line: &[char], start: usize) -> (String, String) {
     (account, currency.trim().to_string())
 }
 
-/// The 12 digits of a Belgian structured reference when they pass mod 97.
-pub fn structured_digits(text: &str) -> Option<String> {
-    let digits: String = text.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() != 12 {
-        return None;
-    }
-    let base: u64 = digits[..10].parse().ok()?;
-    let check: u64 = digits[10..].parse().ok()?;
-    let expected = match base % 97 {
-        0 => 97,
-        rest => rest,
-    };
-    (check == expected).then_some(digits)
-}
-
 /// A structured reference written in free text, such as
 /// `+++090/9337/55493+++` or `***090/9337/55493***`.
 fn structured_in_text(text: &str) -> Option<String> {
@@ -204,7 +190,7 @@ fn structured_in_text(text: &str) -> Option<String> {
             && candidate.ends_with(&wanted)
             && candidate.chars().nth(6) == Some('/')
             && candidate.chars().nth(11) == Some('/')
-            && let Some(digits) = structured_digits(&candidate)
+            && let Some(digits) = ogm::digits_if_valid(&candidate)
         {
             return Some(digits);
         }
@@ -390,7 +376,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                     let (communication, reference) = if structured {
                         if communication_type == "101" || communication_type == "102" {
                             let digits = field(&line, 66, 77);
-                            match structured_digits(&digits) {
+                            match ogm::digits_if_valid(&digits) {
                                 Some(digits) => (String::new(), Some(digits)),
                                 None => (tidy(&digits), None),
                             }
@@ -902,15 +888,15 @@ pub(crate) mod tests {
     #[test]
     fn checks_structured_digits() {
         assert_eq!(
-            structured_digits("090/9337/55493").as_deref(),
+            ogm::digits_if_valid("090/9337/55493").as_deref(),
             Some("090933755493")
         );
         assert_eq!(
-            structured_digits("000000009797").as_deref(),
+            ogm::digits_if_valid("000000009797").as_deref(),
             Some("000000009797")
         );
-        assert_eq!(structured_digits("090933755494"), None);
-        assert_eq!(structured_digits("12345"), None);
+        assert_eq!(ogm::digits_if_valid("090933755494"), None);
+        assert_eq!(ogm::digits_if_valid("12345"), None);
     }
 
     fn file(records: &[String], debit: i64, credit: i64) -> String {

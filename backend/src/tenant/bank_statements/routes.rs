@@ -19,6 +19,8 @@
 
 use super::handler;
 use crate::common::AppStateInterface;
+use crate::countries::CODA;
+use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
@@ -36,7 +38,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 "/import",
                 // 5 MB file plus the rest of the form.
                 post(handler::import::<A>)
-                    .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024)),
+                    .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024))
+                    .layer(from_fn_with_state(
+                        (module.clone(), Feature::BankFormat(CODA)),
+                        require_feature::<A>,
+                    )),
             )
             .route("/delete", delete(handler::delete::<A>))
             .route("/post", post(handler::post::<A>))

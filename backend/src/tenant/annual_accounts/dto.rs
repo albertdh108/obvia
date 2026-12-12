@@ -20,9 +20,10 @@
 //! Inputs of the annual-account API: every field as typed (strings), checked
 //! here with errors per field.
 
+use crate::countries::be::kbo;
 use crate::tenant::annual_accounts::figures::book_codes;
 use crate::tenant::annual_accounts::pack::{Model, Period};
-use crate::tenant::annual_accounts::xbrl::{LISTS, Lists, Officer, enterprise_number_valid};
+use crate::tenant::annual_accounts::xbrl::{LISTS, Lists, Officer};
 use crate::tenant::vat_returns::dto::{DATE_INVALID, ID_INVALID};
 use bigdecimal::{BigDecimal, Signed};
 use chrono::NaiveDate;
@@ -180,7 +181,7 @@ impl CompanyInput {
                 .chars()
                 .filter(char::is_ascii_digit)
                 .collect();
-            if !person && !enterprise_number_valid(&enterprise_number) {
+            if !person && !kbo::valid(&enterprise_number) {
                 err("enterprise_number", ENTERPRISE_NUMBER_INVALID);
             }
             let function = o.function.trim().to_string();

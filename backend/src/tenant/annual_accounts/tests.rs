@@ -768,6 +768,7 @@ fn xbrl_files_pass_arelle_with_the_taxonomy() {
 
 fn app(repo: MockAnnualAccountsRepository) -> Router {
     let mut state = MockAppState::new();
+    crate::countries::repository::tests::with_country(&mut state, Some("BE"));
     state
         .expect_config()
         .return_const(test_app_config_builder().build().unwrap());

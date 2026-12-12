@@ -239,24 +239,6 @@ pub fn credits_exceed(invoice: &Totals, credits: &[Totals]) -> bool {
         })
 }
 
-/// Belgian structured reference ("OGM") for a document number: ten digits
-/// (the year and the number on six digits) and two check digits (the ten
-/// digits modulo 97, 97 when that is 0), written +++123/4567/89012+++.
-pub fn structured_reference(year: i32, number: i32) -> String {
-    let base = i64::from(year) * 1_000_000 + i64::from(number % 1_000_000);
-    let check = match base % 97 {
-        0 => 97,
-        rest => rest,
-    };
-    let digits = format!("{:010}{:02}", base % 10_000_000_000, check);
-    format!(
-        "+++{}/{}/{}+++",
-        &digits[0..3],
-        &digits[3..7],
-        &digits[7..12]
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -400,16 +382,5 @@ mod tests {
         let small = doc(&[(t21, Some("21"), "0.10")]);
         let half = doc(&[(t21, Some("21"), "0.05")]);
         assert!(!credits_exceed(&small, &[half.clone(), half]));
-    }
-
-    #[test]
-    fn test_structured_reference_check_digits() {
-        // 2027000001 mod 97 = 2027000001 - 97 × 20896907 = 22
-        assert_eq!(structured_reference(2027, 1), "+++202/7000/00122+++");
-        let reference = structured_reference(2027, 12345);
-        let digits: String = reference.chars().filter(char::is_ascii_digit).collect();
-        let base: i64 = digits[..10].parse().unwrap();
-        let check: i64 = digits[10..].parse().unwrap();
-        assert_eq!(if base % 97 == 0 { 97 } else { base % 97 }, check);
     }
 }

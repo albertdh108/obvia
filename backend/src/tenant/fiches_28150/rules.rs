@@ -40,7 +40,6 @@ pub const FIRST_JSONL_YEAR: i32 = 2026;
 /// Version of the fiche schema in the pre-production schemas.
 pub const FICHE_SCHEMA_VERSION: &str = "2";
 
-pub const NATIONAL_NUMBER_INVALID: &str = "Érvénytelen belga személyi azonosító szám";
 pub const DEBTOR_ENTERPRISE_NUMBER: &str =
     "A cég belga vállalkozásszáma (adószáma) hiányzik a cégadatokból";
 pub const DEBTOR_ADDRESS: &str = "A cég címe hiányos (utca, irányítószám, település)";
@@ -84,70 +83,26 @@ fn digits(text: &str) -> String {
     text.chars().filter(char::is_ascii_digit).collect()
 }
 
-/// Whether eleven digits are a Belgian national register (or BIS) number:
-/// a possible birth date and the check digits (97 minus the first nine
-/// digits modulo 97, with a "2" in front for births from 2000).
-pub fn national_number_valid(number: &str) -> bool {
-    static FORM: LazyLock<regex::Regex> = LazyLock::new(|| {
-        regex::Regex::new(
-            r"^[0-9]{2}(0[0-9]|1[0-2]|2[0-9]|3[0-2]|4[0-9]|5[0-2])([0-2][0-9]|3[01])[0-9]{3}([0-8][0-9]|9[0-7])$",
-        )
-        .expect("valid pattern")
-    });
-    if !FORM.is_match(number) {
-        return false;
-    }
-    let (Ok(base), Ok(check)) = (number[..9].parse::<u64>(), number[9..].parse::<u64>()) else {
-        return false;
-    };
-    97 - base % 97 == check || 97 - (2_000_000_000 + base) % 97 == check
-}
-
-/// A national register number as typed ("85.07.30-033.28") to its eleven
-/// digits; empty stays empty.
-pub fn parse_national_number(text: &str) -> Result<Option<String>, &'static str> {
-    if text.trim().is_empty() {
-        return Ok(None);
-    }
-    let number = digits(text);
-    if text
-        .chars()
-        .any(|c| !(c.is_ascii_digit() || " .-/".contains(c)))
-        || !national_number_valid(&number)
-    {
-        return Err(NATIONAL_NUMBER_INVALID);
-    }
-    Ok(Some(number))
-}
-
-/// A national register number for lists: only the check digits show.
-pub fn mask_national_number(number: &str) -> String {
-    let tail = if number.len() == 11 { &number[9..] } else { "" };
-    format!("**.**.**-***.{tail}")
-}
+// The national register number and the enterprise number are Belgian
+// rules of the pack.
+pub use crate::countries::be::nrn::{
+    NATIONAL_NUMBER_INVALID, mask as mask_national_number, parse as parse_national_number,
+    valid as national_number_valid,
+};
 
 /// The Belgian enterprise number (ten digits, starting with 0 or 1) of a
 /// Belgian VAT number.
 pub fn enterprise_number(vat_number: Option<&str>) -> Option<String> {
-    let vat: String = vat_number?
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_uppercase();
-    let number = vat.strip_prefix("BE").unwrap_or(&vat);
-    let number = if number.len() == 9 {
-        format!("0{number}")
-    } else {
-        number.to_string()
-    };
-    (number.len() == 10
-        && number.chars().all(|c| c.is_ascii_digit())
-        && (number.starts_with('0') || number.starts_with('1')))
-    .then_some(number)
+    crate::countries::be::kbo::from_vat_number(vat_number)
 }
 
-/// Whether a VAT number belongs to an EU member state.
-pub fn eu_vat_number(vat_number: Option<&str>) -> bool {
+/// The date the rules of an income year are looked up on: its last day.
+pub fn income_year_end(year: i32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or_default()
+}
+
+/// Whether a VAT number belongs to an EU member state on `on`.
+pub fn eu_vat_number(vat_number: Option<&str>, on: NaiveDate) -> bool {
     let vat: String = vat_number
         .unwrap_or_default()
         .chars()
@@ -157,7 +112,7 @@ pub fn eu_vat_number(vat_number: Option<&str>) -> bool {
     vat.len() > 4
         && vat
             .get(..2)
-            .is_some_and(|p| eu::is_member_prefix_or_code(p, eu::today()))
+            .is_some_and(|p| eu::is_member_prefix_or_code(p, on))
 }
 
 /// An address as the fiche wants it.
@@ -310,7 +265,7 @@ impl BeneficiaryFacts {
     }
 
     /// The beneficiary as a resource of the file.
-    pub fn resource(&self, key: &str, language: &str) -> Value {
+    pub fn resource(&self, key: &str, language: &str, on: NaiveDate) -> Value {
         let mut r = Map::new();
         let names = |text: &str| -> Value {
             let text: String = text.trim().chars().take(50).collect();
@@ -347,7 +302,7 @@ impl BeneficiaryFacts {
             r.insert("k".into(), json!(key));
             if let Some(number) = enterprise_number(self.vat_number.as_deref()) {
                 r.insert("i".into(), json!({ "cbein": number }));
-            } else if eu_vat_number(self.vat_number.as_deref()) {
+            } else if eu_vat_number(self.vat_number.as_deref(), on) {
                 let vat: String = self
                     .vat_number
                     .as_deref()
@@ -417,6 +372,7 @@ pub fn round2(value: &BigDecimal) -> BigDecimal {
 /// `box_nets`: per document, the net per box. `paid`: per document, the
 /// bank allocations dated in the year (payments out negative).
 pub fn amounts(
+    year: i32,
     docs: &[PurchaseDoc],
     box_nets: &HashMap<Uuid, Vec<(String, BigDecimal)>>,
     paid: &HashMap<Uuid, BigDecimal>,
@@ -429,6 +385,8 @@ pub fn amounts(
         excluded: bool,
         net_total: BigDecimal,
     }
+    let on = income_year_end(year);
+    let boxes = crate::countries::be::fiche_28150_boxes(on);
     let mut groups: BTreeMap<Uuid, Group> = BTreeMap::new();
     for doc in docs {
         let group = groups.entry(doc.group_id).or_insert_with(|| Group {
@@ -449,15 +407,14 @@ pub fn amounts(
         if let Some(allocated) = paid.get(&doc.id) {
             group.paid -= allocated;
         }
-        if !doc.is_credit_note && eu_vat_number(doc.vat_number.as_deref()) && doc.under_vat_rules {
+        if !doc.is_credit_note
+            && eu_vat_number(doc.vat_number.as_deref(), on)
+            && doc.under_vat_rules
+        {
             group.excluded = true;
         }
         for (code, net) in box_nets.get(&doc.id).into_iter().flatten() {
-            if let Some(code) =
-                crate::countries::be::fiche_28150_boxes(crate::countries::be::today())
-                    .into_iter()
-                    .find(|b| *b == code.as_str())
-            {
+            if let Some(code) = boxes.iter().copied().find(|b| *b == code.as_str()) {
                 *group.nets.entry(code).or_insert_with(BigDecimal::zero) += net * &sign;
                 group.net_total += net * &sign;
             }
@@ -519,11 +476,12 @@ pub fn amounts(
         .collect()
 }
 
-/// Whether the amounts make a fiche: more than 250 euro in the year.
-pub fn above_threshold(total: &BigDecimal) -> bool {
+/// Whether the amounts of income year `year` make a fiche: more than the
+/// threshold of that year (250 euro).
+pub fn above_threshold(total: &BigDecimal, year: i32) -> bool {
     total
         > &BigDecimal::from_str(crate::countries::be::fiche_28150_threshold(
-            crate::countries::be::today(),
+            income_year_end(year),
         ))
         .unwrap_or_default()
 }
@@ -677,7 +635,11 @@ pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) ->
 
     for fiche in fiches {
         let key = beneficiary_key(fiche.beneficiary.customer_id);
-        lines.push(fiche.beneficiary.resource(&key, &language));
+        lines.push(
+            fiche
+                .beneficiary
+                .resource(&key, &language, income_year_end(year)),
+        );
     }
     for fiche in fiches {
         let mut f = Map::new();
@@ -775,10 +737,13 @@ mod tests {
             Some("1123456789".into())
         );
         assert_eq!(enterprise_number(None), None);
-        assert!(eu_vat_number(Some("BE0123456749")));
-        assert!(eu_vat_number(Some("el 123456789")));
-        assert!(!eu_vat_number(Some("CHE-123.456.789")));
-        assert!(!eu_vat_number(None));
+        let on = income_year_end(2026);
+        assert!(eu_vat_number(Some("BE0123456749"), on));
+        assert!(eu_vat_number(Some("el 123456789"), on));
+        assert!(!eu_vat_number(Some("CHE-123.456.789"), on));
+        assert!(!eu_vat_number(None, on));
+        assert!(!eu_vat_number(Some("GB123456789"), on));
+        assert!(eu_vat_number(Some("GB123456789"), income_year_end(2020)));
         assert_eq!(nis_code("be"), Some("150"));
         assert_eq!(nis_code("NL"), Some("129"));
         assert_eq!(nis_code("EL"), nis_code("GR"));
@@ -842,15 +807,15 @@ mod tests {
             (Uuid::from_u128(1), d("-726.00")),
             (Uuid::from_u128(2), d("-400.00")),
         ]);
-        let result = amounts(&docs, &nets, &paid);
+        let result = amounts(2026, &docs, &nets, &paid);
         let mine = &result[&Uuid::from_u128(9)];
         assert_eq!(mine.boxes["2061"], d("500.00"));
         assert_eq!(mine.boxes["2060"], d("400.00"));
         assert_eq!(mine.total(), d("900.00"));
         assert!(!mine.negative);
-        assert!(above_threshold(&mine.total()));
-        assert!(!above_threshold(&d("250.00")));
-        assert!(above_threshold(&d("250.01")));
+        assert!(above_threshold(&mine.total(), 2026));
+        assert!(!above_threshold(&d("250.00"), 2026));
+        assert!(above_threshold(&d("250.01"), 2026));
     }
 
     #[test]
@@ -868,7 +833,7 @@ mod tests {
             (Uuid::from_u128(1), d("-1210.00")),
             (Uuid::from_u128(2), d("-400.00")),
         ]);
-        let result = amounts(&[vat_invoice, small_business], &nets, &paid);
+        let result = amounts(2026, &[vat_invoice, small_business], &nets, &paid);
         let mine = &result[&Uuid::from_u128(9)];
         assert_eq!(mine.excluded, d("1000.00"));
         // Without VAT on the invoice (exemption scheme) it counts.
@@ -883,7 +848,7 @@ mod tests {
             (Uuid::from_u128(1), vec![("2061".to_string(), d("500.00"))]),
             (Uuid::from_u128(2), vec![("2061".to_string(), d("100.00"))]),
         ]);
-        let mine = &amounts(&docs, &nets, &paid)[&Uuid::from_u128(9)];
+        let mine = &amounts(2026, &docs, &nets, &paid)[&Uuid::from_u128(9)];
         assert!(mine.negative);
         assert_eq!(mine.total(), d("0"));
     }
@@ -897,7 +862,7 @@ mod tests {
             (Uuid::from_u128(2), vec![("2061".to_string(), d("500.00"))]),
         ]);
         let paid = HashMap::from([(Uuid::from_u128(2), d("500.00"))]);
-        let mine = &amounts(&docs, &nets, &paid)[&Uuid::from_u128(9)];
+        let mine = &amounts(2026, &docs, &nets, &paid)[&Uuid::from_u128(9)];
         assert!(mine.unallocated);
         assert_eq!(mine.total(), d("0"));
     }

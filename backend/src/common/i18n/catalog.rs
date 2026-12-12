@@ -1068,6 +1068,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Cette date ne peut pas précéder la date du document",
     },
     Entry {
+        hu: "Ez a funkció nem érhető el a cég országában",
+        en: "This feature is not available in the company's country",
+        nl: "Deze functie is niet beschikbaar in het land van het bedrijf",
+        fr: "Cette fonction n’est pas disponible dans le pays de l’entreprise",
+    },
+    Entry {
         hu: "Ez a könyvelés már sztornózva van",
         en: "This entry has already been reversed",
         nl: "Deze boeking is al tegengeboekt",

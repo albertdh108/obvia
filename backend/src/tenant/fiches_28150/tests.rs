@@ -204,7 +204,13 @@ fn the_report_of_a_year() {
 }
 
 fn app(repo: MockFiches28150Repository) -> Router {
+    app_in(repo, Some("BE"))
+}
+
+/// The routes for a company in `country`.
+fn app_in(repo: MockFiches28150Repository, country: Option<&str>) -> Router {
     let mut state = MockAppState::new();
+    crate::countries::repository::tests::with_country(&mut state, country);
     state
         .expect_config()
         .return_const(test_app_config_builder().build().unwrap());
@@ -229,6 +235,27 @@ fn request(method: &str, uri: &str, body: Value) -> Request<Body> {
         .uri(uri)
         .body(Body::from(body.to_string()))
         .unwrap()
+}
+
+#[tokio::test]
+async fn the_belgian_report_is_refused_outside_belgium() {
+    for country in [Some("HU"), Some("NL"), None] {
+        let mut repo = MockFiches28150Repository::new();
+        repo.expect_report_data().never();
+        let response = app_in(repo, country)
+            .oneshot(request(
+                "GET",
+                "/api/fiches_28150/report?year=2026",
+                json!({}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(crate::countries::middleware::UNAVAILABLE)
+        );
+    }
 }
 
 #[tokio::test]
