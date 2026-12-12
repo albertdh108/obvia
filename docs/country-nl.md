@@ -139,6 +139,26 @@ Open after D1:
   choice, not asked of the owner.
 - The chart is not reviewed by a Dutch accountant (D10).
 
+### "Voorstel Licentievrij gebruik RGS" (read 12 Dec 2026)
+
+[Page](https://www.referentiegrootboekschema.nl/voorstel-licentievrij-gebruik-rgs)
+with one document:
+[Voorstel Licentievrij gebruik RGS v06092013.pdf](https://www.referentiegrootboekschema.nl/sites/default/files/kennisbank/Voorstel%20Licentievrij%20gebruik%20RGS%20v06092013.pdf).
+
+| | |
+|---|---|
+| What | a proposal ("Voorstel m.b.t. licentievrijgebruik Referentie Grootboekschema"), two pages |
+| From, to, date | Marc van Hilvoorde (member of the working group Beheer en Implementatie), to the participants of the RGS meeting of 23 September 2013; dated 6 September 2013 |
+| Starting point | the standard "vrij is - en blijft - van licentiekosten"; the participants decided to work "expliciet onder een licentiemodel" |
+| Proposal | Creative Commons Zero (CC0): "Je mag het werk zonder toestemming kopiëren, veranderen, verspreiden en uitvoeren, zelfs voor commerciële doeleinden"; no attribution required. GPL and CC BY were considered and not proposed |
+| Asked | that the participants agree to CC0 and record their agreement in writing; CC0 to be part of the management when it moves to a manager |
+| Status | not stated: the page and the document do not say whether CC0 was adopted. No CC0 mark is on the RGS 3.9 file or the download page (read in A8 and D1) |
+
+Effect: none yet. It shows the intent of 2013 to put RGS under CC0, but
+not that it was done. If the Taakgroep RGS confirms CC0, the RGS file
+itself (codes and descriptions) may be shipped; decision 2 (own numbers
+and names, RGS codes only) stays as it is until then.
+
 ## VAT rates
 
 Already in `countries/nl/vat_rates.json` (A8), read in Wet OB 1968 art. 9:
