@@ -394,15 +394,27 @@ mod tests {
         assert!(be["tax_categories"].is_null());
         assert_eq!(be["setup"]["identifiers"], json!(["vat_number", "iban"]));
         assert_eq!(be["setup"]["chart_template"], "be_mar");
-        let nl = data["countries"]
+        // A pack that is not complete (on its own branch `land-<cc>`) is
+        // listed, cannot be chosen, and has no address format or setup yet.
+        let listed: Vec<&str> = data["countries"]
             .as_array()
             .unwrap()
             .iter()
-            .find(|c| c["country"] == "NL")
-            .unwrap();
-        assert_eq!(nl["selectable"], false);
-        assert!(nl["address_format"].is_null());
-        assert!(nl["setup"].is_null());
+            .map(|c| c["country"].as_str().unwrap())
+            .collect();
+        for folder in crate::countries::unfinished_pack_folders() {
+            let code = folder.to_uppercase();
+            assert!(listed.contains(&code.as_str()), "{code}");
+            let pack = data["countries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["country"] == code.as_str())
+                .unwrap();
+            assert_eq!(pack["selectable"], false);
+            assert!(pack["address_format"].is_null());
+            assert!(pack["setup"].is_null());
+        }
         assert_eq!(
             data["international_address_format"]["types"],
             json!(["full_address"])

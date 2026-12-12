@@ -99,7 +99,7 @@ countries/                     data, in English names, read by the server
   hu/
     README.md
     vat_rates.json, tax_categories.json (AK, AAM, TAM, ...), address.json
-  nl/  de/  fr/
+  <cc>/                        an unfinished pack: on its own branch land-<cc>
     README.md, vat_rates.json, chart_*.json where allowed (see below)
 ```
 
@@ -213,7 +213,7 @@ README is written; no article number is written without a source.
 |---|---|---|---|
 | BE | MAR (KB 21 Oct 2018, annex 1) | law, public | yes (already) |
 | FR | PCG (ANC regulation 2014-03) | law, public | yes |
-| NL | RGS (Referentie GrootboekSchema, SBR governance, Taakgroep RGS) | read in step A8: no licence or terms of use published, on the site or in the RGS 3.9 file | no, until the Taakgroep RGS allows redistribution (`countries/nl/README.md`) |
+| NL | RGS (Referentie GrootboekSchema, SBR governance, Taakgroep RGS) | read in step A8: no licence or terms of use published, on the site or in the RGS 3.9 file | no, until the Taakgroep RGS allows redistribution (`countries/nl/README.md` on branch `land-nl`) |
 | DE | SKR03 / SKR04 | Germany prescribes no chart of accounts by law; SKR03 and SKR04 are the standard charts of DATEV, with the account numbers German accountants expect. Odoo Community (`l10n_de`, LGPL-3) ships both | yes (decision 9): written by us from public sources in step A8, source noted; Odoo's files are not copied |
 | HU | none in Obvia today | – | not in phase A |
 
@@ -237,7 +237,9 @@ packs, not a pack of its own.
 
 A pack can be chosen once it is marked complete (`complete: true` in its
 `countries/<cc>/pack.json`). After phase A that is BE and HU; NL, DE and FR
-then hold basic data and documentation only and are not selectable yet.
+then hold basic data and documentation only, each on its own branch
+`land-nl`, `land-de`, `land-fr`, and are not selectable yet. `main` holds
+only finished packs (`countries/README.md`, "Country packs in progress").
 
 ### Existing companies
 
@@ -363,6 +365,12 @@ against DATEV's PDFs 2026, names written by us; NL ships no chart (RGS has
 no published licence). The packs stay not complete; each README lists
 what is missing. Tests: every chart in a `versions.json` is well formed;
 the rates and address formats of the unfinished packs are consistent.
+Owner decision (12 Dec 2026): `main` holds only finished work, so the three
+packs live on the branches `land-nl`, `land-de` and `land-fr` (each this
+branch plus that one country) until they are complete; the table
+"Country packs in progress" in `countries/README.md` lists them. The server
+finds the country folders by itself (`backend/build.rs`), so a land branch
+adds only its own folder.
 
 A7 is built (12 Dec 2026): onboarding. A company without a stored country
 is sent to `/elso-inditas` (the database list and the user settings stay

@@ -134,9 +134,6 @@ mod tests {
     use crate::countries::{packs, selectable};
     use pretty_assertions::assert_eq;
 
-    /// Packs with data but not complete yet.
-    const UNFINISHED: [&str; 3] = ["FR", "DE", "NL"];
-
     fn rates_on_list(list: &DatedList<VatRate>, on: NaiveDate) -> Vec<&Dated<VatRate>> {
         list.on(on).collect()
     }
@@ -148,9 +145,13 @@ mod tests {
     fn rates_of_unfinished_packs_are_consistent() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries");
         let dates = ["2014-01-15", "2020-08-01", "2023-06-01", "2027-01-15"];
-        for country in UNFINISHED {
-            let path = format!("{}/vat_rates.json", country.to_lowercase());
-            let text = std::fs::read_to_string(root.join(&path)).unwrap();
+        for folder in crate::countries::unfinished_pack_folders() {
+            let country = folder.to_uppercase();
+            let country = country.as_str();
+            let path = format!("{folder}/vat_rates.json");
+            let Ok(text) = std::fs::read_to_string(root.join(&path)) else {
+                continue;
+            };
             let list = parse_rates(&path, &text);
             for date in dates {
                 let on: NaiveDate = date.parse().unwrap();

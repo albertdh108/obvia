@@ -131,7 +131,8 @@ tests pass without changing what they expect; golden files unchanged
 - The NL pack adds data and at most format code (XML of the declarations);
   no change in core modules is needed. Any core change found is recorded as
   a gap in the pack design and fixed in the core first.
-- `nl/pack.json` `complete: true` only after the above and a review by a
+- `nl/pack.json` (branch `land-nl`) `complete: true`, and the merge into
+  `main`, only after the above and a review by a
   Dutch accountant.
 
 ### Phase E: upstream

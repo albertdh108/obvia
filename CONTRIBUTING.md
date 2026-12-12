@@ -24,6 +24,14 @@ Thank you for your interest in contributing! Your help is greatly appreciated. B
     5. **Sign off your commits (see DCO section below).**
     6. Submit a pull request (PR) to the main repository.
 
+    **Branches:**
+    - `main` holds only finished work.
+    - A country pack that is not complete lives on its own branch
+      `land-<cc>` (ISO code, lower case) and is merged into `main` once it is
+      complete (`"complete": true` in its `pack.json`, with the declarations
+      the law asks for). The branches in progress are listed in
+      [countries/README.md](countries/README.md), "Country packs in progress".
+
 4. **Code Review**
     - All pull requests are reviewed before merging.
     - Please respond to feedback and make requested changes promptly.

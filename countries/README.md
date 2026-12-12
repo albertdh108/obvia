@@ -103,12 +103,30 @@ the annual account; the install date for a chart of accounts.
 
 ## Add a country
 
-1. Make the folder `countries/<cc>/` with `pack.json` (`"complete": false`)
-   and a `README.md` with the legislation and its sources.
-2. Add the folder to `PACK_FILES` in `backend/src/countries/mod.rs`.
-3. Add the data (VAT rates, chart of accounts, legal mentions) and the code
+1. Make the branch `land-<cc>` from `main`, and on it the folder
+   `countries/<cc>/` with `pack.json` (`"complete": false`) and a
+   `README.md` with the legislation and its sources. The server finds the
+   folder by itself (`backend/build.rs`); the tests check the data of every
+   unfinished pack.
+2. Add the data (VAT rates, chart of accounts, legal mentions) and the code
    of the pack in `backend/src/countries/`.
-4. Set `"complete": true` once a company can work with it: invoices, VAT
-   return, the reports the law asks for.
+3. Set `"complete": true` once a company can work with it: invoices, VAT
+   return, the reports the law asks for. Then the branch is merged into
+   `main`.
 
 Send the data or a pull request to the project if you want us to build it.
+
+## Country packs in progress
+
+`main` holds only finished packs. An unfinished pack lives on its own
+branch `land-<cc>` (the branch of the packs work plus that one country) and
+is merged into `main` when it is complete. On such a branch the country can
+be seen in the list of countries but not chosen for a company.
+
+| Country | Branch | Status | Missing before it is complete |
+|---|---|---|---|
+| Netherlands | `land-nl` | README with the legislation (Wet OB 1968, AWR), dated VAT rates (21/19 %, 9/6 %, 0 %), identifiers (btw-id, KvK, OIN), address format; no chart: RGS publishes no licence (decision 10) | verify the "to verify" facts; a chart (RGS after permission of the Taakgroep RGS, or another); pack code and `setup.json`; OB-aangifte and ICP-opgaaf; XAF audit file; Peppol with the Dutch identifiers |
+| Germany | `land-de` | README with the legislation (UStG, AO § 147), dated VAT rates (19/16 %, 7/5 %, 0 % photovoltaics), SKR 03 and SKR 04 (98 accounts each, decision 9), identifiers, address format | verify the "to verify" facts; German in the screens or a decision on the language; pack code and `setup.json`; XRechnung and ZUGFeRD; UStVA and ZM via ELSTER; GoBD export |
+| France | `land-fr` | README with the legislation (CGI, LPF, Code de commerce: to verify, Legifrance was not readable), dated VAT rates (20, 10, 5.5, 2.1 %), the PCG (ANC list 2025, 836 accounts), identifiers (SIREN, SIRET, TVA), address format | verify the articles; a chart loader for a chart in French only; number-first address line; pack code and `setup.json`; CA3 and FEC; e-invoicing through an approved platform |
+
+Each country's own `README.md` on its branch has the details and the sources.

@@ -1,29 +1,26 @@
 # Status of the fork
 
-State on 11 December 2026, after section 9. The owner
+State on 12 December 2026, after section 9 and phase A. The owner
 tests once all code is finished (decision of 4 Dec 2026); until then each section
 is checked with automated tests, a review and a browser test by the builder.
 
 ## Branches
 
-Each section is a branch that builds on the previous one, so the last branch
-holds everything:
+`main` holds only finished work (owner, 12 Dec 2026).
 
-| Branch | Section | Design |
+| Branch | Content | State |
 |---|---|---|
-| `vertaling` | 1 translation (nl, fr, en next to hu) | – |
-| `belgie` | 2 Belgian basis: addresses, VAT number, European VAT categories | – |
-| `boekhouding` | 3 accounting core: MAR chart, fiscal years, journals, entries, reports | `accounting.md`, `accounting-legal.md` |
-| `verkoop` | 4 quotes, invoices, credit notes, PDF, structured reference | `invoicing.md` |
-| `aankoop` | 5 suppliers and purchase invoices | `purchases.md` |
-| `bank` | 6 bank statements (CODA), reconciliation, payment status | `banking.md` |
-| `peppol` | 7 Peppol e-invoicing, send and receive | `peppol.md` |
-| `btw` | 8 VAT return (Intervat), client listing, intra-Community listing | `vat-return.md` |
-| `afsluiting` | 9 year-end close, opening balance, fiches 281.50, NBB annual account | `year-end.md` |
+| `main` | sections 1 to 9: translation, Belgian basis, accounting, sales, purchases, bank, Peppol, VAT return, year-end | finished; the old section branches `vertaling`, `belgie`, `boekhouding`, `verkoop`, `aankoop`, `bank`, `peppol`, `btw` and `afsluiting` are fully contained in it |
+| `landpakket` | phase A: the country packs (`docs/country-pack.md`), with BE and HU as packs and onboarding | finished; to be merged into `main` |
+| `land-nl` | `landpakket` plus the unfinished Dutch pack | in progress |
+| `land-de` | `landpakket` plus the unfinished German pack | in progress |
+| `land-fr` | `landpakket` plus the unfinished French pack | in progress |
 
-`afsluiting` is the current state. Upstream (`kovacsdavid/obvia` main) is fully
-merged into it (last on 4 Dec 2026). Plan for the rest: `european-standard.md`.
-Postponed features: `open-points.md`.
+An unfinished country pack lives on its own branch `land-<cc>` and is merged
+into `main` when it is complete; what each one misses is in
+`countries/README.md`, "Country packs in progress". Upstream
+(`kovacsdavid/obvia` main) is fully merged (last on 4 Dec 2026). Plan for
+the rest: `european-standard.md`. Postponed features: `open-points.md`.
 
 ## Numbers
 
@@ -84,8 +81,8 @@ Postponed features: `open-points.md`.
 
 | Step | Content |
 |---|---|
-| Phase A | Belgian rules gathered in a Belgian country pack; tax engine, address format, payment reference, identifiers as interfaces |
-| Phase D | Dutch country pack as the second country |
+| Phase A | done (12 Dec 2026, branch `landpakket`): Belgian and Hungarian rules in country packs, onboarding, address format, payment reference, identifiers as interfaces; basic data for NL, DE and FR on their own branches |
+| Phase D | Dutch country pack as the second country (branch `land-nl`) |
 | Upstream | propose the country-pack design to the upstream developer once phase A works |
 
 ## Running it locally

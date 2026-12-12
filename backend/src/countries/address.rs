@@ -150,18 +150,19 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
 
-    /// Packs with an address format that are not complete yet; no code
-    /// reads their file yet, so the tests read it here.
-    const UNFINISHED: [&str; 3] = ["fr", "de", "nl"];
-
     fn all() -> Vec<(&'static str, &'static AddressFormat)> {
         let mut all: Vec<(&'static str, &'static AddressFormat)> =
             vec![("BE", &BE), ("HU", &HU), ("international", &INTERNATIONAL)];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries");
-        for country in UNFINISHED {
-            let path = format!("{country}/address.json");
-            let text = std::fs::read_to_string(root.join(&path)).unwrap();
-            all.push((country, Box::leak(Box::new(parse(&path, &text)))));
+        // The packs that are not complete yet (each on its own branch): no
+        // code reads their file yet, so the tests read it here.
+        for folder in crate::countries::unfinished_pack_folders() {
+            let path = format!("{folder}/address.json");
+            let Ok(text) = std::fs::read_to_string(root.join(&path)) else {
+                continue;
+            };
+            let name: &'static str = Box::leak(folder.into_boxed_str());
+            all.push((name, Box::leak(Box::new(parse(&path, &text)))));
         }
         all
     }

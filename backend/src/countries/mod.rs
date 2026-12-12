@@ -61,15 +61,9 @@ pub struct PackInfo {
     pub complete: bool,
 }
 
-/// The `pack.json` of every country folder, in the order of the folder
-/// names.
-const PACK_FILES: [(&str, &str); 5] = [
-    ("be", include_str!("../../../countries/be/pack.json")),
-    ("de", include_str!("../../../countries/de/pack.json")),
-    ("fr", include_str!("../../../countries/fr/pack.json")),
-    ("hu", include_str!("../../../countries/hu/pack.json")),
-    ("nl", include_str!("../../../countries/nl/pack.json")),
-];
+// The `pack.json` of every country folder, in the order of the folder
+// names (`PACK_FILES`, written by `build.rs`).
+include!(concat!(env!("OUT_DIR"), "/pack_files.rs"));
 
 static INFOS: LazyLock<Vec<PackInfo>> = LazyLock::new(|| {
     PACK_FILES
@@ -220,6 +214,18 @@ pub fn packs() -> &'static [&'static dyn CountryPack] {
 }
 
 /// The data of every country folder, also those without a pack yet.
+/// The folders of the packs that are not complete (each on its own branch
+/// `land-<cc>` until it is): no code reads their data yet, the tests do.
+#[cfg(test)]
+pub(crate) fn unfinished_pack_folders() -> Vec<String> {
+    PACK_FILES
+        .iter()
+        .zip(infos())
+        .filter(|(_, info)| !info.complete)
+        .map(|((folder, _), _)| folder.to_string())
+        .collect()
+}
+
 pub fn infos() -> &'static [PackInfo] {
     &INFOS
 }
@@ -295,10 +301,7 @@ mod tests {
             .collect();
         folders.sort();
         let embedded: Vec<String> = PACK_FILES.iter().map(|(f, _)| f.to_string()).collect();
-        assert_eq!(
-            folders, embedded,
-            "PACK_FILES must list every country folder"
-        );
+        assert_eq!(folders, embedded, "every country folder needs a pack.json");
         for (folder, info) in PACK_FILES.iter().zip(infos()) {
             assert_eq!(info.country, folder.0.to_uppercase());
             assert!(
@@ -411,11 +414,12 @@ mod tests {
                 charts += 1;
             }
         }
-        assert!(charts >= 2);
+        assert!(charts >= 1);
     }
 
     #[test]
     fn all_dated_data_is_valid() {
+        let unfinished = unfinished_pack_folders();
         let mut stack = vec![root()];
         let mut found: Vec<String> = Vec::new();
         while let Some(dir) = stack.pop() {
@@ -434,13 +438,21 @@ mod tests {
                 let json: Value = serde_json::from_str(&text)
                     .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
                 let Value::Object(lists) = json else { continue };
+                let relative = path.strip_prefix(root()).unwrap().display().to_string();
+                let folder = relative.split('/').next().unwrap_or_default().to_string();
                 for (name, list) in lists {
                     let dated = list
                         .as_array()
                         .is_some_and(|a| a.iter().any(|e| e.get("valid_from").is_some()));
+                    // An unfinished pack (on its own branch) is not in the
+                    // list below: each of its lists must be dated.
+                    if unfinished.contains(&folder) && list.is_array() {
+                        assert!(dated, "{relative} {name} has no dates");
+                    }
                     if dated {
-                        let relative = path.strip_prefix(root()).unwrap().display().to_string();
-                        found.push(format!("{relative} {name}"));
+                        if !unfinished.contains(&folder) {
+                            found.push(format!("{relative} {name}"));
+                        }
                         if let Err(errors) = DatedList::<Value>::parse(&list.to_string()) {
                             panic!("{} {name}: {errors:?}", path.display());
                         }
@@ -448,8 +460,9 @@ mod tests {
                 }
             }
         }
-        // Every dated list, so that a file the walk misses (or a list that
-        // lost its dates) is noticed. A new dated list is added here.
+        // Every dated list of the finished packs and eu/, so that a file the
+        // walk misses (or a list that lost its dates) is noticed. A new dated
+        // list is added here.
         found.sort();
         let mut expected = [
             "be/fiche_28150.json boxes",
@@ -464,14 +477,6 @@ mod tests {
             "eu/member_states.json member_states",
             "eu/member_states.json other_vat_areas",
             "eu/vat_categories.json vat_categories",
-            "de/identifiers.json identifiers",
-            "de/vat_rates.json vat_rates",
-            "de/versions.json chart_of_accounts",
-            "fr/identifiers.json identifiers",
-            "fr/vat_rates.json vat_rates",
-            "fr/versions.json chart_of_accounts",
-            "nl/identifiers.json identifiers",
-            "nl/vat_rates.json vat_rates",
         ];
         expected.sort();
         assert_eq!(found, expected);
