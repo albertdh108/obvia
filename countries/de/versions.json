@@ -1,0 +1,24 @@
+{
+  "chart_of_accounts": [
+    {
+      "key": "skr03",
+      "file": "skr03.json",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "No chart is prescribed by law; SKR 03 (Prozessgliederungsprinzip) is the standard chart of DATEV eG. Decision 9 of docs/country-pack.md",
+        "url": "https://www.datev.de/web/de/service-und-support/wichtige-informationen-zum-jahreswechsel/jahreswechsel-rechnungswesen/anpassungen-in-den-programmen/kontenrahmenaenderungen-datev-standardkontenrahmen-und-kontenrahmenbeschreibungen/",
+        "note": "A selection of 98 accounts. Each number was checked against the free DATEV PDF \"Standardkontenrahmen (SKR 03), gültig für 2026\" (Art.-Nr. 11174, 2026-01-01). The names are written by Obvia (short German and English names), not copied from DATEV; DATEV's PDF forbids reproduction. Not taken from Odoo. valid_from: the year of the DATEV edition checked."
+      }
+    },
+    {
+      "key": "skr04",
+      "file": "skr04.json",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "No chart is prescribed by law; SKR 04 (Abschlussgliederungsprinzip) is the standard chart of DATEV eG. Decision 9 of docs/country-pack.md",
+        "url": "https://www.datev.de/web/de/service-und-support/wichtige-informationen-zum-jahreswechsel/jahreswechsel-rechnungswesen/anpassungen-in-den-programmen/kontenrahmenaenderungen-datev-standardkontenrahmen-und-kontenrahmenbeschreibungen/",
+        "note": "The same 98 accounts as skr03.json, with the SKR 04 numbers. Each number was checked against the free DATEV PDF \"Standardkontenrahmen (SKR 04), gültig für 2026\" (Art.-Nr. 11175, 2026-01-01). Names written by Obvia; not copied from DATEV or Odoo. valid_from: the year of the DATEV edition checked."
+      }
+    }
+  ]
+}

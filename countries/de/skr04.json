@@ -1,0 +1,492 @@
+[
+ {
+  "code": "0135",
+  "name_de": "EDV-Programme",
+  "name_en": "Software"
+ },
+ {
+  "code": "0150",
+  "name_de": "Geschäftswert",
+  "name_en": "Goodwill"
+ },
+ {
+  "code": "0230",
+  "name_de": "Bauten auf eigenen Grundstücken",
+  "name_en": "Buildings on own land"
+ },
+ {
+  "code": "0240",
+  "name_de": "Geschäftsbauten",
+  "name_en": "Business buildings"
+ },
+ {
+  "code": "0440",
+  "name_de": "Maschinen",
+  "name_en": "Machinery"
+ },
+ {
+  "code": "0520",
+  "name_de": "Pkw",
+  "name_en": "Cars"
+ },
+ {
+  "code": "0540",
+  "name_de": "Lkw",
+  "name_en": "Lorries"
+ },
+ {
+  "code": "0630",
+  "name_de": "Betriebsausstattung",
+  "name_en": "Operating equipment"
+ },
+ {
+  "code": "0635",
+  "name_de": "Geschäftsausstattung",
+  "name_en": "Business equipment"
+ },
+ {
+  "code": "0650",
+  "name_de": "Büroeinrichtung",
+  "name_en": "Office furniture"
+ },
+ {
+  "code": "0670",
+  "name_de": "Geringwertige Wirtschaftsgüter",
+  "name_en": "Low-value assets"
+ },
+ {
+  "code": "0675",
+  "name_de": "Sammelposten Wirtschaftsgüter",
+  "name_en": "Pool of low-value assets"
+ },
+ {
+  "code": "1200",
+  "name_de": "Forderungen aus Lieferungen und Leistungen",
+  "name_en": "Trade receivables"
+ },
+ {
+  "code": "1300",
+  "name_de": "Sonstige Vermögensgegenstände",
+  "name_en": "Other assets"
+ },
+ {
+  "code": "1370",
+  "name_de": "Durchlaufende Posten",
+  "name_en": "Transitory items"
+ },
+ {
+  "code": "1401",
+  "name_de": "Vorsteuer 7 %",
+  "name_en": "Input VAT 7 %"
+ },
+ {
+  "code": "1404",
+  "name_de": "Vorsteuer innergemeinschaftlicher Erwerb 19 %",
+  "name_en": "Input VAT intra-Community acquisition 19 %"
+ },
+ {
+  "code": "1406",
+  "name_de": "Vorsteuer 19 %",
+  "name_en": "Input VAT 19 %"
+ },
+ {
+  "code": "1407",
+  "name_de": "Vorsteuer nach § 13b UStG 19 %",
+  "name_en": "Input VAT reverse charge 19 %"
+ },
+ {
+  "code": "1433",
+  "name_de": "Einfuhrumsatzsteuer",
+  "name_en": "Import VAT"
+ },
+ {
+  "code": "1460",
+  "name_de": "Geldtransit",
+  "name_en": "Cash in transit"
+ },
+ {
+  "code": "1600",
+  "name_de": "Kasse",
+  "name_en": "Cash"
+ },
+ {
+  "code": "1800",
+  "name_de": "Bank",
+  "name_en": "Bank"
+ },
+ {
+  "code": "2000",
+  "name_de": "Festkapital",
+  "name_en": "Fixed capital"
+ },
+ {
+  "code": "2010",
+  "name_de": "Variables Kapital",
+  "name_en": "Variable capital"
+ },
+ {
+  "code": "2100",
+  "name_de": "Privatentnahmen",
+  "name_en": "Private withdrawals"
+ },
+ {
+  "code": "2180",
+  "name_de": "Privateinlagen",
+  "name_en": "Private contributions"
+ },
+ {
+  "code": "2900",
+  "name_de": "Gezeichnetes Kapital",
+  "name_en": "Subscribed capital"
+ },
+ {
+  "code": "2920",
+  "name_de": "Kapitalrücklage",
+  "name_en": "Capital reserve"
+ },
+ {
+  "code": "2970",
+  "name_de": "Gewinnvortrag vor Verwendung",
+  "name_en": "Profit carried forward"
+ },
+ {
+  "code": "2978",
+  "name_de": "Verlustvortrag vor Verwendung",
+  "name_en": "Loss carried forward"
+ },
+ {
+  "code": "3020",
+  "name_de": "Steuerrückstellungen",
+  "name_en": "Tax provisions"
+ },
+ {
+  "code": "3070",
+  "name_de": "Sonstige Rückstellungen",
+  "name_en": "Other provisions"
+ },
+ {
+  "code": "3095",
+  "name_de": "Rückstellungen für Abschluss- und Prüfungskosten",
+  "name_en": "Provisions for closing and audit costs"
+ },
+ {
+  "code": "3150",
+  "name_de": "Verbindlichkeiten gegenüber Kreditinstituten",
+  "name_en": "Liabilities to banks"
+ },
+ {
+  "code": "3300",
+  "name_de": "Verbindlichkeiten aus Lieferungen und Leistungen",
+  "name_en": "Trade payables"
+ },
+ {
+  "code": "3500",
+  "name_de": "Sonstige Verbindlichkeiten",
+  "name_en": "Other liabilities"
+ },
+ {
+  "code": "3720",
+  "name_de": "Verbindlichkeiten aus Lohn und Gehalt",
+  "name_en": "Wages and salaries payable"
+ },
+ {
+  "code": "3730",
+  "name_de": "Verbindlichkeiten aus Lohn- und Kirchensteuer",
+  "name_en": "Wage tax payable"
+ },
+ {
+  "code": "3740",
+  "name_de": "Verbindlichkeiten im Rahmen der sozialen Sicherheit",
+  "name_en": "Social security payable"
+ },
+ {
+  "code": "3801",
+  "name_de": "Umsatzsteuer 7 %",
+  "name_en": "Output VAT 7 %"
+ },
+ {
+  "code": "3804",
+  "name_de": "Umsatzsteuer innergemeinschaftlicher Erwerb 19 %",
+  "name_en": "Output VAT intra-Community acquisition 19 %"
+ },
+ {
+  "code": "3806",
+  "name_de": "Umsatzsteuer 19 %",
+  "name_en": "Output VAT 19 %"
+ },
+ {
+  "code": "3820",
+  "name_de": "Umsatzsteuer-Vorauszahlungen",
+  "name_en": "VAT prepayments"
+ },
+ {
+  "code": "3837",
+  "name_de": "Umsatzsteuer nach § 13b UStG 19 %",
+  "name_en": "Output VAT reverse charge 19 %"
+ },
+ {
+  "code": "3841",
+  "name_de": "Umsatzsteuerschuld Vorjahr",
+  "name_en": "VAT payable, previous year"
+ },
+ {
+  "code": "4100",
+  "name_de": "Steuerfreie Umsätze",
+  "name_en": "Exempt sales"
+ },
+ {
+  "code": "4120",
+  "name_de": "Steuerfreie Umsätze § 4 Nr. 1a UStG (Ausfuhr)",
+  "name_en": "Exempt exports"
+ },
+ {
+  "code": "4125",
+  "name_de": "Steuerfreie innergemeinschaftliche Lieferungen",
+  "name_en": "Exempt intra-Community supplies"
+ },
+ {
+  "code": "4200",
+  "name_de": "Erlöse",
+  "name_en": "Revenue"
+ },
+ {
+  "code": "4300",
+  "name_de": "Erlöse 7 % USt",
+  "name_en": "Revenue 7 % VAT"
+ },
+ {
+  "code": "4337",
+  "name_de": "Erlöse aus Leistungen nach § 13b UStG",
+  "name_en": "Revenue reverse charge (§ 13b)"
+ },
+ {
+  "code": "4338",
+  "name_de": "Erlöse im Drittland steuerbar",
+  "name_en": "Revenue taxable in a third country"
+ },
+ {
+  "code": "4339",
+  "name_de": "Erlöse im anderen EU-Land steuerbar",
+  "name_en": "Revenue taxable in another EU country"
+ },
+ {
+  "code": "4400",
+  "name_de": "Erlöse 19 % USt",
+  "name_en": "Revenue 19 % VAT"
+ },
+ {
+  "code": "4736",
+  "name_de": "Gewährte Skonti 19 % USt",
+  "name_en": "Cash discounts granted, 19 % VAT"
+ },
+ {
+  "code": "5200",
+  "name_de": "Wareneingang",
+  "name_en": "Purchases of goods"
+ },
+ {
+  "code": "5300",
+  "name_de": "Wareneingang 7 % Vorsteuer",
+  "name_en": "Purchases of goods, 7 % input VAT"
+ },
+ {
+  "code": "5400",
+  "name_de": "Wareneingang 19 % Vorsteuer",
+  "name_en": "Purchases of goods, 19 % input VAT"
+ },
+ {
+  "code": "5425",
+  "name_de": "Innergemeinschaftlicher Erwerb 19 %",
+  "name_en": "Intra-Community acquisition 19 %"
+ },
+ {
+  "code": "5736",
+  "name_de": "Erhaltene Skonti 19 % Vorsteuer",
+  "name_en": "Cash discounts received, 19 % input VAT"
+ },
+ {
+  "code": "5800",
+  "name_de": "Bezugsnebenkosten",
+  "name_en": "Incidental purchase costs"
+ },
+ {
+  "code": "5900",
+  "name_de": "Fremdleistungen",
+  "name_en": "Subcontracted services"
+ },
+ {
+  "code": "6000",
+  "name_de": "Löhne und Gehälter",
+  "name_en": "Wages and salaries"
+ },
+ {
+  "code": "6010",
+  "name_de": "Löhne",
+  "name_en": "Wages"
+ },
+ {
+  "code": "6020",
+  "name_de": "Gehälter",
+  "name_en": "Salaries"
+ },
+ {
+  "code": "6110",
+  "name_de": "Gesetzliche soziale Aufwendungen",
+  "name_en": "Statutory social costs"
+ },
+ {
+  "code": "6200",
+  "name_de": "Abschreibungen auf immaterielle Vermögensgegenstände",
+  "name_en": "Amortisation of intangible assets"
+ },
+ {
+  "code": "6220",
+  "name_de": "Abschreibungen auf Sachanlagen",
+  "name_en": "Depreciation of tangible assets"
+ },
+ {
+  "code": "6260",
+  "name_de": "Sofortabschreibung geringwertiger Wirtschaftsgüter",
+  "name_en": "Immediate write-off of low-value assets"
+ },
+ {
+  "code": "6310",
+  "name_de": "Miete",
+  "name_en": "Rent"
+ },
+ {
+  "code": "6325",
+  "name_de": "Gas, Strom, Wasser",
+  "name_en": "Gas, electricity, water"
+ },
+ {
+  "code": "6400",
+  "name_de": "Versicherungen",
+  "name_en": "Insurance"
+ },
+ {
+  "code": "6420",
+  "name_de": "Beiträge",
+  "name_en": "Contributions"
+ },
+ {
+  "code": "6460",
+  "name_de": "Reparaturen und Instandhaltung",
+  "name_en": "Repairs and maintenance"
+ },
+ {
+  "code": "6500",
+  "name_de": "Fahrzeugkosten",
+  "name_en": "Vehicle costs"
+ },
+ {
+  "code": "6530",
+  "name_de": "Laufende Kfz-Betriebskosten",
+  "name_en": "Running vehicle costs"
+ },
+ {
+  "code": "6600",
+  "name_de": "Werbekosten",
+  "name_en": "Advertising"
+ },
+ {
+  "code": "6640",
+  "name_de": "Bewirtungskosten",
+  "name_en": "Entertainment"
+ },
+ {
+  "code": "6650",
+  "name_de": "Reisekosten Arbeitnehmer",
+  "name_en": "Travel costs employees"
+ },
+ {
+  "code": "6670",
+  "name_de": "Reisekosten Unternehmer",
+  "name_en": "Travel costs owner"
+ },
+ {
+  "code": "6800",
+  "name_de": "Porto",
+  "name_en": "Postage"
+ },
+ {
+  "code": "6805",
+  "name_de": "Telefon",
+  "name_en": "Telephone"
+ },
+ {
+  "code": "6810",
+  "name_de": "Internet",
+  "name_en": "Internet"
+ },
+ {
+  "code": "6815",
+  "name_de": "Bürobedarf",
+  "name_en": "Office supplies"
+ },
+ {
+  "code": "6820",
+  "name_de": "Zeitschriften, Bücher",
+  "name_en": "Periodicals, books"
+ },
+ {
+  "code": "6825",
+  "name_de": "Rechts- und Beratungskosten",
+  "name_en": "Legal and advisory fees"
+ },
+ {
+  "code": "6827",
+  "name_de": "Abschluss- und Prüfungskosten",
+  "name_en": "Closing and audit fees"
+ },
+ {
+  "code": "6830",
+  "name_de": "Buchführungskosten",
+  "name_en": "Bookkeeping fees"
+ },
+ {
+  "code": "6845",
+  "name_de": "Werkzeuge und Kleingeräte",
+  "name_en": "Tools and small equipment"
+ },
+ {
+  "code": "6850",
+  "name_de": "Sonstiger Betriebsbedarf",
+  "name_en": "Other operating supplies"
+ },
+ {
+  "code": "6855",
+  "name_de": "Nebenkosten des Geldverkehrs",
+  "name_en": "Bank charges"
+ },
+ {
+  "code": "6930",
+  "name_de": "Forderungsverluste",
+  "name_en": "Bad debts"
+ },
+ {
+  "code": "7100",
+  "name_de": "Sonstige Zinsen und ähnliche Erträge",
+  "name_en": "Other interest and similar income"
+ },
+ {
+  "code": "7300",
+  "name_de": "Zinsen und ähnliche Aufwendungen",
+  "name_en": "Interest and similar expenses"
+ },
+ {
+  "code": "7600",
+  "name_de": "Körperschaftsteuer",
+  "name_en": "Corporate income tax"
+ },
+ {
+  "code": "7610",
+  "name_de": "Gewerbesteuer",
+  "name_en": "Trade tax"
+ },
+ {
+  "code": "9000",
+  "name_de": "Saldenvorträge Sachkonten",
+  "name_en": "Opening balances, general ledger"
+ }
+]

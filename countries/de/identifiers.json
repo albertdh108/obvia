@@ -1,0 +1,50 @@
+{
+  "identifiers": [
+    {
+      "key": "vat",
+      "name": "Umsatzsteuer-Identifikationsnummer (USt-IdNr.)",
+      "format": "^DE[0-9]{9}$",
+      "eas": "9930",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 27a (the Bundeszentralamt für Steuern issues the number); VAT directive 2006/112/EC art. 214 and 215",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__27a.html",
+        "note": "§ 27a gives no format. DE and nine digits, the last a check digit (to verify: BZSt). EAS 9930 is already in countries/eu/identifier_schemes.json. valid_from: an early date."
+      }
+    },
+    {
+      "key": "steuernummer",
+      "name": "Steuernummer",
+      "format": "^[0-9/ ]{10,13}$",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 14 Abs. 4 Nr. 2: the invoice carries the Steuernummer or the USt-IdNr. (to verify)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__14.html",
+        "note": "The layout differs per Land (10 or 11 digits with slashes; 13 digits in the uniform federal format) (to verify: the ELSTER format). The format here only checks digits, slashes and spaces. valid_from: an early date."
+      }
+    },
+    {
+      "key": "leitweg_id",
+      "name": "Leitweg-ID (address of a public buyer for XRechnung)",
+      "format": "^[0-9]{2,12}(-[0-9A-Z]{1,30})?-[0-9]{2}$",
+      "eas": "0204",
+      "valid_from": "2020-11-27",
+      "source": {
+        "law": "E-Rechnungsverordnung (ERechV) of the federation; KoSIT, Leitweg-ID format specification (to verify)",
+        "url": "https://www.xoev.de/",
+        "note": "Coarse part, optional fine part, two check digits (to verify the exact rule at KoSIT). EAS 0204 (to verify against the EAS list). valid_from 2020-11-27: the date federal authorities require e-invoices from all suppliers (to verify)."
+      }
+    },
+    {
+      "key": "handelsregister",
+      "name": "Handelsregisternummer (HRA, HRB with the Registergericht)",
+      "format": "^(HRA|HRB|GnR|PR|VR) ?[0-9]+( ?[A-Z]{1,2})?$",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "HGB § 37a and GmbHG § 35a (mentions on business letters, to verify)",
+        "url": "https://www.handelsregister.de/",
+        "note": "The number only makes sense with the Registergericht (court), which is a separate field (to do). valid_from: an early date."
+      }
+    }
+  ]
+}

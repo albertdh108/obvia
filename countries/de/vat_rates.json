@@ -1,0 +1,209 @@
+{
+  "vat_rates": [
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "19",
+      "default": true,
+      "description": {
+        "nl": "Btw 19%",
+        "fr": "TVA 19%",
+        "en": "VAT 19%",
+        "hu": "ÁFA 19%"
+      },
+      "valid_from": "2007-01-01",
+      "valid_to": "2020-06-30",
+      "source": {
+        "law": "UStG § 12 Abs. 1 (19 %) and Abs. 2 (7 %)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+        "note": "Text of § 12 read on gesetze-im-internet.de (December 2026). valid_from 2007-01-01: the rates 19 % and 7 % since 1 January 2007 (to verify: Haushaltsbegleitgesetz 2006). Interrupted from 1 July to 31 December 2020 by § 28 Abs. 1 and 2."
+      }
+    },
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "19",
+      "default": true,
+      "description": {
+        "nl": "Btw 19%",
+        "fr": "TVA 19%",
+        "en": "VAT 19%",
+        "hu": "ÁFA 19%"
+      },
+      "valid_from": "2021-01-01",
+      "source": {
+        "law": "UStG § 12 Abs. 1 (19 %) and Abs. 2 (7 %)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+        "note": "Text of § 12 read on gesetze-im-internet.de (December 2026). valid_from 2007-01-01: the rates 19 % and 7 % since 1 January 2007 (to verify: Haushaltsbegleitgesetz 2006). Interrupted from 1 July to 31 December 2020 by § 28 Abs. 1 and 2."
+      }
+    },
+    {
+      "key": "reduced",
+      "category": "S",
+      "rate": "7",
+      "default": false,
+      "description": {
+        "nl": "Btw 7%",
+        "fr": "TVA 7%",
+        "en": "VAT 7%",
+        "hu": "ÁFA 7%"
+      },
+      "valid_from": "2007-01-01",
+      "valid_to": "2020-06-30",
+      "source": {
+        "law": "UStG § 12 Abs. 1 (19 %) and Abs. 2 (7 %)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+        "note": "Text of § 12 read on gesetze-im-internet.de (December 2026). valid_from 2007-01-01: the rates 19 % and 7 % since 1 January 2007 (to verify: Haushaltsbegleitgesetz 2006). Interrupted from 1 July to 31 December 2020 by § 28 Abs. 1 and 2."
+      }
+    },
+    {
+      "key": "reduced",
+      "category": "S",
+      "rate": "7",
+      "default": false,
+      "description": {
+        "nl": "Btw 7%",
+        "fr": "TVA 7%",
+        "en": "VAT 7%",
+        "hu": "ÁFA 7%"
+      },
+      "valid_from": "2021-01-01",
+      "source": {
+        "law": "UStG § 12 Abs. 1 (19 %) and Abs. 2 (7 %)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+        "note": "Text of § 12 read on gesetze-im-internet.de (December 2026). valid_from 2007-01-01: the rates 19 % and 7 % since 1 January 2007 (to verify: Haushaltsbegleitgesetz 2006). Interrupted from 1 July to 31 December 2020 by § 28 Abs. 1 and 2."
+      }
+    },
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "16",
+      "default": true,
+      "description": {
+        "nl": "Btw 16%",
+        "fr": "TVA 16%",
+        "en": "VAT 16%",
+        "hu": "ÁFA 16%"
+      },
+      "valid_from": "2020-07-01",
+      "valid_to": "2020-12-31",
+      "source": {
+        "law": "UStG § 28 Abs. 1 (16 % instead of 19 %) and Abs. 2 (5 % instead of 7 %), from 1 July 2020 to 31 December 2020",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__28.html",
+        "note": "Text of § 28 read on gesetze-im-internet.de (December 2026). § 28 Abs. 5 and 6 (7 % for gas and heat, 1 October 2022 to 31 March 2024) are not recorded as a separate rate: the 7 % rate covers them."
+      }
+    },
+    {
+      "key": "reduced",
+      "category": "S",
+      "rate": "5",
+      "default": false,
+      "description": {
+        "nl": "Btw 5%",
+        "fr": "TVA 5%",
+        "en": "VAT 5%",
+        "hu": "ÁFA 5%"
+      },
+      "valid_from": "2020-07-01",
+      "valid_to": "2020-12-31",
+      "source": {
+        "law": "UStG § 28 Abs. 1 (16 % instead of 19 %) and Abs. 2 (5 % instead of 7 %), from 1 July 2020 to 31 December 2020",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__28.html",
+        "note": "Text of § 28 read on gesetze-im-internet.de (December 2026). § 28 Abs. 5 and 6 (7 % for gas and heat, 1 October 2022 to 31 March 2024) are not recorded as a separate rate: the 7 % rate covers them."
+      }
+    },
+    {
+      "key": "Z0",
+      "category": "Z",
+      "rate": "0",
+      "default": false,
+      "description": {
+        "nl": "Btw 0% (zonnepanelen)",
+        "fr": "TVA 0% (photovoltaïque)",
+        "en": "VAT 0% (photovoltaics)",
+        "hu": "ÁFA 0% (napelem)"
+      },
+      "valid_from": "2023-01-01",
+      "source": {
+        "law": "UStG § 12 Abs. 3 (0 % for photovoltaic systems and their installation)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+        "note": "valid_from 2023-01-01: to verify (Jahressteuergesetz 2022); the page of § 12 gives no date, it refers to § 28 for the application."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Intracommunautaire levering",
+        "fr": "Livraison intracommunautaire",
+        "en": "Intra-Community supply",
+        "hu": "Közösségen belüli értékesítés"
+      },
+      "exemption_reason_code": "VATEX-EU-IC",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 4 Nr. 1 Buchst. a and b with § 6 and § 6a (export, intra-Community supply), § 13b (reverse charge) (to verify the numbers); VAT directive 2006/112/EC",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Btw verlegd",
+        "fr": "Autoliquidation",
+        "en": "Reverse charge",
+        "hu": "Fordított adózás"
+      },
+      "exemption_reason_code": "VATEX-EU-AE",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 4 Nr. 1 Buchst. a and b with § 6 and § 6a (export, intra-Community supply), § 13b (reverse charge) (to verify the numbers); VAT directive 2006/112/EC",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "G",
+      "category": "G",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Uitvoer buiten de EU",
+        "fr": "Exportation hors UE",
+        "en": "Export outside the EU",
+        "hu": "Export az EU-n kívülre"
+      },
+      "exemption_reason_code": "VATEX-EU-G",
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 4 Nr. 1 Buchst. a and b with § 6 and § 6a (export, intra-Community supply), § 13b (reverse charge) (to verify the numbers); VAT directive 2006/112/EC",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "E",
+      "category": "E",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Vrijgesteld",
+        "fr": "Exonéré",
+        "en": "Exempt",
+        "hu": "Mentes"
+      },
+      "valid_from": "2007-01-01",
+      "source": {
+        "law": "UStG § 4 (exempt supplies)",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__4.html",
+        "note": "The exemption (number of § 4) is to be chosen per line; the VATEX code depends on it (to do). valid_from: an early date (to verify)."
+      }
+    }
+  ]
+}
