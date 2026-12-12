@@ -7,9 +7,11 @@ of country packs is in `docs/country-pack.md`; this document only adds what
 is Dutch.
 
 Facts marked "to verify" have not been confirmed against an official
-source and are not relied on until step D0 confirms them. No article
-number or rubriek code in this document is invented: each one was read in
-the source named next to it, or carries "to verify".
+source and are not relied on until they are. No article number or rubriek
+code in this document is invented: each one was read in the source named
+next to it, or carries "to verify". Step D0 (12 December 2026) checked the
+facts in its scope; the results are in the section "Verification (D0)" at
+the end and are worked into the sections above it.
 
 ## Where we stand
 
@@ -20,7 +22,7 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 |---|---|---|
 | Legislation for ERP software | `countries/nl/README.md` | written in A8, many "to verify" |
 | VAT rates 21 % / 9 % / 0 % and categories, dated (19 % and 6 % before) | `countries/nl/vat_rates.json` | done, source Wet OB 1968 art. 9 |
-| btw-id, KvK-nummer, OIN with Peppol EAS codes | `countries/nl/identifiers.json` | format only, "to verify" |
+| btw-id, KvK-nummer, OIN with Peppol EAS codes | `countries/nl/identifiers.json` | format only; formats and EAS codes confirmed in D0, notes still say "to verify" (updated in D2) |
 | Address form (street first, "1012 AB") | `countries/nl/address.json` | done, "to verify" |
 | `pack.json` | `complete: false` | country cannot be chosen |
 | Pack code (`backend/src/countries/nl.rs`), `setup.json`, chart | none | phase D |
@@ -88,8 +90,9 @@ What RGS is, as far as it matters here:
 - Releases: RGS 3.9 was published on 11 December 2026 (read in A8 on
   referentiegrootboekschema.nl); 3.8 is the version most software supports
   today (to verify).
-- XAF 4.0 carries the RGS code per ledger account (to verify, see XAF
-  below), so a chart with RGS codes is needed for the audit file too.
+- XAF 4.0 carries the RGS code per ledger account (`RGScode`, optional;
+  confirmed in D0, see XAF below), so a chart with RGS codes is needed for
+  the audit file too.
 
 Our chart:
 
@@ -131,36 +134,45 @@ setting, not a rate.
 
 ### Rubrieken
 
-The return has rubrieken 1 to 5 with letters. Labels as read on the
-Belastingdienst pages named in the last column; the turnover column is
-"Bedrag waarover omzetbelasting wordt berekend", the VAT column
-"Omzetbelasting".
+The return has rubrieken 1 to 5 with letters. Source, unless stated
+otherwise: Belastingdienst, "Toelichting bij de btw-aangifte
+(omzetbelasting) 2026", OB 073 - 1T63FD, October 2026
+([PDF](https://download.belastingdienst.nl/belastingdienst/docs/toelichting_bij_btw_aangifte_ob0731t63fd.pdf),
+read 12 Dec 2026; below "the 2026 explanation"). It names the columns
+"Omzet" and "Btw" (left and right column).
 
-| Rubriek | Label | Columns | Read on |
+| Rubriek | Label (2026 explanation) | Columns | What goes in |
 |---|---|---|---|
-| 1a | Leveringen/diensten belast met hoog tarief | turnover and VAT | Belastingdienst (both pages) |
-| 1b | Leveringen/diensten belast met laag tarief | turnover and VAT | Belastingdienst |
-| 1c | Leveringen/diensten belast met overige tarieven behalve 0% | turnover and VAT (to verify) | Belastingdienst |
-| 1d | Privégebruik | VAT (to verify whether also turnover) | Belastingdienst |
-| 1e | Leveringen/diensten belast met 0% of niet bij u belast | turnover | Belastingdienst |
-| 2a | label to verify ("Verleggingsregeling binnenland"; the buyer reports VAT shifted to him) | turnover and VAT (to verify) | Belastingdienst (rubriek 2 heading only) |
-| 3a | label to verify (export outside the EU) | turnover | Belastingdienst (text only) |
-| 3b | label to verify (supplies to or services in EU countries; ties to the ICP) | turnover | Belastingdienst (text only) |
-| 3c | Installatie/afstandsverkopen binnen de EU | turnover | search result, to verify |
-| 4a | Leveringen/diensten uit landen buiten de EU | turnover and VAT (to verify) | Belastingdienst |
-| 4b | Leveringen/diensten uit landen binnen de EU | turnover and VAT (to verify) | Belastingdienst |
-| 5a | Verschuldigde btw (rubrieken 1 t/m 4) | VAT, computed | Belastingdienst |
-| 5b | Voorbelasting | VAT | Belastingdienst |
-| 5c | Subtotaal (5a minus 5b) | computed | vendor pages only, to verify |
-| 5d | Vermindering volgens de kleineondernemersregeling | to verify; vendor pages say it no longer applies since 2020 | vendor pages only, to verify |
-| 5e | Schatting vorige aangifte(n) | manual | vendor pages only, to verify |
-| 5f | Schatting deze aangifte | manual | vendor pages only, to verify |
-| 5g | Totaal te betalen / terug te vragen | computed | vendor pages only, to verify |
+| 1a | Leveringen/diensten belast met hoog tarief | Omzet and Btw | 21 % supplies; margin scheme: VAT on the margin |
+| 1b | Leveringen/diensten belast met laag tarief | Omzet and Btw | 9 % supplies |
+| 1c | Leveringen/diensten belast met overige tarieven, behalve 0% | not stated | only the sports canteen flat rate (13 % on takings incl. VAT) |
+| 1d | Privégebruik | the VAT ("Vermeld de btw") | last return of the year only (or the period of cessation) |
+| 1e | Leveringen/diensten belast met 0% of niet bij u belast | Omzet | 0 % supplies in NL except export and ICP; supplies where the VAT is shifted to the customer |
+| 2a | Leveringen/diensten waarbij de btw naar u is verlegd | Omzet and Btw (to verify: columns not named for 2a) | domestic purchases with VAT shifted to us; also EU services on immovable property |
+| 3a | Leveringen naar landen buiten de EU (uitvoer) | Omzet | export, also goods placed in customs warehouse |
+| 3b | Leveringen naar of diensten in landen binnen de EU | Omzet | intra-Community goods (by invoice date) and services (by period of supply); specified in the ICP |
+| 3c | Installatie/afstandsverkopen binnen de EU | Omzet | installation in another EU country; distance sales not under OSS |
+| 4a | Leveringen/diensten uit landen buiten de EU | left value, right VAT, not split by rate | import with "vergunning artikel 23"; services from non-EU suppliers with VAT shifted |
+| 4b | Leveringen/diensten uit landen binnen de EU | left value, right VAT, not split by rate | intra-Community acquisitions; EU services with VAT shifted (except immovable property: 2a) |
+| 5a | Verschuldigde btw (rubrieken 1 t/m 4) | computed | from the [Belastingdienst page](https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/ik-moet-btw-aangifte-doen-hoe-vul-ik-die-in) (the 2026 explanation has no section for 5a) |
+| 5b | Voorbelasting | Btw | deductible VAT, including VAT reported in 2a, 4a, 4b |
+| – | Totaal te betalen of terug te vragen | computed by the return program | |
 
-Other rules read on the Belastingdienst pages: amounts may be rounded to
-whole euros in the taxpayer's favour; negative amounts get a minus sign;
-1d only in the last return of the year. Periods (quarter by default, month
-or year on request) and deadlines are to verify.
+Corrected in D0: the 2026 explanation has no rubrieken 5c to 5g. The
+earlier version of this table took 5c "Subtotaal", 5d (KOR reduction), 5e
+and 5f (estimates) and 5g "Totaal" from vendor pages; the official 2026
+explanation only names "Totaal te betalen of terug te vragen", computed by
+the program. Obvia shows 5a, 5b and that total, and no estimate fields.
+Still open: whether the paper form still prints codes 5c-5g (the paper
+form itself was not read).
+
+Other rules in the 2026 explanation: round all amounts to whole euros, in
+the taxpayer's favour if wished; negative amounts with a minus sign;
+supplies under an exemption are not reported ("hoeft u niet aan te
+geven"); OSS turnover is not reported in this return. Periods and deadlines
+are given per company in the yearly "aangiftebrief" and in Mijn
+Belastingdienst Zakelijk; the explanation names no fixed rule, so Obvia
+takes the period as a company setting.
 
 ### Mapping by data
 
@@ -174,13 +186,14 @@ gets its rubriek amounts at posting time, computed from
 | sale S 21 % | 1a | 1a |
 | sale S 9 % | 1b | 1b |
 | sale Z (0 %), and domestic sale under reverse charge (AE, region NL) | 1e | – |
-| sale E (exempt) | none (to verify: exempt supplies are not reported) | – |
+| sale E (exempt) | none (confirmed: exempt supplies are not reported) | – |
 | sale K (intra-Community goods) and AE services to EU businesses | 3b | – |
 | sale G (export) | 3a | – |
 | distance sale / installation in another EU country | 3c | – |
 | purchase with VAT shifted to us, domestic | 2a | 2a, and the deductible part in 5b |
-| purchase from an EU supplier (goods or services, self-assessed) | 4b | 4b, and the deductible part in 5b |
-| purchase from outside the EU with self-assessment (services; import with art. 23 permit, to verify) | 4a | 4a, and the deductible part in 5b |
+| purchase from an EU supplier (goods or services, self-assessed), except services on immovable property | 4b | 4b, and the deductible part in 5b |
+| EU services on immovable property with VAT shifted to us | 2a | 2a, and the deductible part in 5b |
+| purchase from outside the EU with self-assessment (services; import with "vergunning artikel 23", confirmed in the 2026 explanation) | 4a | 4a, and the deductible part in 5b |
 | deductible VAT on domestic purchases | – | 5b |
 | private use | manual 1d | manual 1d |
 
@@ -193,8 +206,9 @@ Differences with the Belgian engine, found in this design:
    in the core first (on `main`), with the Belgian output unchanged.
 2. **Whole euros**: the return view rounds per rubriek in the taxpayer's
    favour; the stored line amounts stay in cents.
-3. **Manual rubrieken**: 1d, 5e, 5f (and 5d if it still exists) are typed
-   in, like Belgian grids 61, 62, 91.
+3. **Manual rubrieken**: 1d (and 1c, which a sports canteen alone uses) is
+   typed in, like Belgian grids 61, 62, 91. No estimate fields: the 2026
+   explanation has no 5c-5g (see above).
 4. **No XML** in phase D: the output is a screen and a PDF in the order of
    the form, for manual entry (see Filing).
 
@@ -202,10 +216,10 @@ Differences with the Belgian engine, found in this design:
 
 | Way | What it needs | Fit for phase D |
 |---|---|---|
-| Manual entry in Mijn Belastingdienst Zakelijk | the company logs in (eHerkenning or DigiD, to verify which for which legal form) and types the figures over; the Belastingdienst page names this as the digital return | yes: Obvia shows the rubrieken in form order with the totals |
+| Manual entry in Mijn Belastingdienst Zakelijk | the company logs in with DigiD, eHerkenning or a European recognised means (2026 explanation) and types the figures over; the 2026 explanation names Mijn Belastingdienst Zakelijk as the way for businesses, with software or an adviser as alternative | yes: Obvia shows the rubrieken in form order with the totals |
 | Digipoort (system to system) | XBRL message by the Nederlandse Taxonomie (Belastingdienst part); PKIoverheid services certificate from a certificate provider (costs money; Logius states two to three months minimum lead time for connecting); connection request with Logius; ODB support subscription (free) and tests on the Aansluit Suite Digipoort and pre-production; for a hosted service sending for its customers, an authorisation per customer (to verify) | no: later phase |
 
-Proposal: manual entry first, Digipoort later, as decision 3. The ICP
+Decided (decision 3): manual entry first, Digipoort later. The ICP
 listing follows the same choice.
 
 ## ICP-opgaaf
@@ -223,8 +237,11 @@ Read in Wet OB 1968 art. 37a:
   quarterly (lid 4). The Belastingdienst page names € 50,000 per quarter.
 - Content: the data of art. 264 and 265 of the VAT directive: per customer
   the btw-id and the total, split by type (goods, triangulation, services).
-- Deadline: the law says the last day of the month after the period; the
-  Belastingdienst page speaks of two months (conflict, to verify).
+- Deadline: the law says the last day of the month after the period
+  (art. 37a lid 1). A search summary of a Belastingdienst page spoke of two
+  months; not confirmed on the page itself (open, outside the D0 scope).
+- Filing: in Mijn Belastingdienst Zakelijk, without invitation (2026
+  explanation).
 
 In Obvia: built from the stored rubriek lines of 3b (the same lines the
 Belgian intra-Community listing reads), per customer, with the customer's
@@ -244,11 +261,20 @@ Read in Wet OB 1968 art. 25, 25a and 25b (text of 1 January 2026):
 | Applies after notification, from the first period starting at least four weeks after receipt | 25a lid 5 |
 | Below an amount set by ministerial regulation, and never registered: no notification needed, and exempt from art. 34, 34c-35b and 37a | 25b |
 | EU-KOR for businesses established elsewhere in the EU (€ 100,000 in the Union) | 25a lid 2 |
+| Leaving: by notice; effective the first day of the next calendar quarter starting at least four weeks after the notice; no return to the KOR in the rest of that year and the next year | 25a lid 7 |
+| Crossing € 20,000 in Nederland ends the exemption | 25a lid 9 |
 
-To verify: the text that the invoice should carry (art. 35a lid 1 onderdeel
-l asks for "enige aanduiding" of an exemption), whether a KOR business files
-returns, and the minimum period before leaving the KOR (two Belastingdienst
-pages disagree).
+Checked in D0 (12 Dec 2026):
+
+| Item | Result | Source |
+|---|---|---|
+| Threshold € 20,000, for the year of registration and the year before | confirmed | art. 25a lid 1; [KOR voorwaarden](https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/kor-voorwaarden) |
+| Registratiedrempel (art. 25b): € 2,200 jaaromzet, and not obliged to register with KvK | confirmed on the Belastingdienst page; the ministerial regulation itself not read | [registratiedrempel](https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/hoe_werkt_de_btw/kleineondernemersregeling/registratiedrempel-voor-kleine-ondernemers) |
+| EU-KOR € 100,000 in the Union | confirmed | art. 25a lid 2 |
+| Minimum stay of three years | corrected: not in the 2026 law text; leaving works by notice (lid 7), with a block on re-entry for the rest of the year and the next year; the Belastingdienst [afmelden page](https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/afmelden-kor) says the same and names no minimum | art. 25a lid 7 |
+| A KOR business files no VAT return (except incidental EU cases) | confirmed | [KOR page](https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/btw/hoe_werkt_de_btw/kleineondernemersregeling/kleineondernemersregeling) |
+| Crossing € 20,000: deregister at once; the supply that crosses it is fully taxed | confirmed | art. 25a lid 9; afmelden page |
+| Text on the invoice | open: the law forbids any VAT mention (25a lid 4); no Belastingdienst page read prescribes a text; whether art. 35a lid 1 onderdeel l ("enige aanduiding" of an exemption) applies to the KOR is for the accountant (D10) | |
 
 In Obvia: a dated company setting "KOR from ... to ...". While on: sales
 get category E with the KOR mention, purchase VAT is booked as cost, the
@@ -277,20 +303,34 @@ invoice) and the invoice deadline.
 
 ## Peppol NL
 
-| Item | Value | State |
-|---|---|---|
-| KvK-nummer | EAS 0106 | in `identifiers.json`, to verify against the EAS code list |
-| OIN (public bodies) | EAS 0190 | in `identifiers.json`, to verify |
-| btw-id | EAS 9944 | in `countries/eu/identifier_schemes.json` |
-| Dutch format | NLCIUS, the Dutch CIUS of EN 16931; SI-UBL 2.0 is its UBL form | managed by the Nederlandse Peppol Autoriteit (NPa), to verify on peppolautoriteit.nl |
-| Is BIS Billing 3.0 enough? | an NLCIUS invoice is also a valid BIS 3.0 invoice; Dutch public buyers accept SI-UBL 2.0 or BIS Billing 3.0 (UWV's requirements say so) | to verify with the NPa for B2G in general |
-| Validation | NPa published new validation artefacts for SI-UBL 2.0 and BIS 3 in May 2026, compulsory from 17 August 2026 | secondary source only, to verify |
+Checked in D0 (12 Dec 2026):
 
-Proposal (decision 11): send Peppol BIS Billing 3.0, as Obvia does for
-Belgium, with the NL identifiers (KvK as legal entity, endpoint KvK or
-OIN); add the NLCIUS customisation only if a receiver requires it. Tests
-run the NPa artefacts on our output (if their licence allows using them in
-tests; to verify). Receiving uses the existing access point.
+| Item | Value | Result and source |
+|---|---|---|
+| KvK-nummer | EAS 0106 | confirmed: "Vereniging van Kamers van Koophandel en Fabrieken in Nederland" in the [EAS code list](https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/) (BIS Billing 3.0, May 2026 release) |
+| OIN | EAS 0190 | confirmed: "Organisatie-identificatienummer (OIN)", same list |
+| btw-id | EAS 9944 | confirmed: "Netherlands VAT number", same list |
+| Dutch format | SI-UBL 2.0 (NLCIUS) | confirmed: the NPa lists Peppol BIS Billing 3.0 and SI-UBL 2.0 as the compulsory document standards ([technische specificaties](https://www.peppolautoriteit.nl/technische-specificaties)) |
+| Identifiers towards Dutch receivers | KvK (0106), btw-id (9944), OIN (0190) | confirmed: "Het OIN is verplicht voor rijksoverheden, provincies en gemeenten. Bij andere organisaties kan gekozen worden voor ID's op basis van KVK- of BTW-nummer." (same page) |
+| Is BIS Billing 3.0 enough? | both standards are compulsory to support on the Dutch Peppol network | partly confirmed: the NPa page says both "verplicht ondersteund moeten worden"; it states no separate receiver rule; the NPa document on the differences between NLCIUS and BIS 3 was not read (open) |
+| Validation artefacts | November 2026 releases of SI-UBL 2 (2026-11-27) and BIS 3 (2026-Q4), compulsory from 22 February 2027; until then the current versions | corrected (was: May 2026 release, 17 August 2026): [NPa news of 30 Nov 2026](https://www.peppolautoriteit.nl/actueel/nieuws/2026/11/30/november-release-van-si-ubl-2-en-peppol-bis-3-gepubliceerd); the new releases check the format of KvK, btw-id, OIN and vestigingsnummer |
+| Licence of the SI-UBL artefacts | MIT | confirmed as shown on [github.com/peppolautoriteit-nl/validation](https://github.com/peppolautoriteit-nl/validation); the LICENSE text itself not read |
+
+Decided (decision 11): send Peppol BIS Billing 3.0, as Obvia does for
+Belgium, with the NL identifiers (KvK as legal entity, endpoint KvK, or
+OIN towards central government, provinces and municipalities); add the
+NLCIUS customisation only if a receiver requires it. Tests run the NPa
+artefacts (MIT) on our output. Receiving uses the existing access point.
+
+### E-invoicing dates
+
+| Rule | Date | Result and source |
+|---|---|---|
+| Contracting authorities receive and process e-invoices (Aanbestedingsbesluit art. 6 lid 1, directive 2014/55/EU) | 18 April 2019 | confirmed: [Stb. 2018, 321](https://zoek.officielebekendmakingen.nl/stb-2018-321.html), art. III. The decree obliges the authority to receive; it does not oblige suppliers to send ("Dit volgt echter niet uit dit besluit") |
+| Suppliers of the central government send e-invoices for new contracts | 1 January 2017 | open: named by secondary sources only; not in Stb. 2018, 321; no official page found |
+| Domestic B2B e-invoicing compulsory; KOR businesses exempt | 1 July 2030 (plan) | confirmed as a cabinet plan, not law: [Rijksoverheid news of 11 Sep 2026](https://www.rijksoverheid.nl/actueel/nieuws/2026/09/11/kabinet-kiest-voor-invoering-e-facturatie-en-rapportage-voor-bedrijven); draft bill for internet consultation in autumn 2026, to the Tweede Kamer before summer 2027 |
+| Domestic digital reporting | 1 July 2031 (plan) | same source |
+| Cross-border B2B e-invoicing and reporting (EU directive "Btw in het digitale tijdperk", ViDA) | July 2030 | same source; the directive itself not read for NL |
 
 ## Payment reference
 
@@ -324,44 +364,65 @@ Two additions:
 
 ## Identifiers
 
-| Number | Format | Check | Use |
-|---|---|---|---|
-| KvK-nummer | 8 digits | no published check digit; KvK only says "eight digits" | invoice (customary), Peppol 0106 |
-| Vestigingsnummer | 12 digits, no longer derived from the KvK-nummer | none | not used in phase D |
-| btw-id (btw-identificatienummer) | NL + 9 digits + B + 2 digits | no public algorithm found; format check plus VIES | invoice, ICP (customer's), Peppol 9944 |
-| OB-nummer (omzetbelastingnummer) | the same number without "NL"; for a sole trader it contains the BSN | – | only towards the Belastingdienst: return and ICP |
-| OIN | 20 digits (to verify) | – | public buyers, Peppol 0190 |
+Checked in D0 (12 Dec 2026):
 
-Since 1 January 2020 a sole trader has a btw-id that is not the OB-nummer;
-the btw-id goes on invoices and to customers, the OB-nummer only to the
-Belastingdienst (Belastingdienst page above). For a BV both are the same
-number (to verify). Because the OB-nummer of a sole trader holds the BSN, it
-is personal data: Obvia does not store it as long as filing is manual
-(decision 7). The old elfproef on nine digits applied to the old numbers
-and is not used, so that no valid new btw-id is refused.
+| Number | Format | Check | Use | Result and source |
+|---|---|---|---|---|
+| KvK-nummer | 8 digits | none published | invoice (customary), Peppol 0106 | confirmed: "een KVK-nummer van acht cijfers"; one per business ([KvK](https://www.kvk.nl/over-het-handelsregister/nummers-in-het-handelsregister/)); no check digit named |
+| Vestigingsnummer | 12 digits | none | not used in phase D | confirmed ([KvK, vestigingsnummer](https://www.kvk.nl/over-het-handelsregister/vestigingsnummer/)) |
+| RSIN | not given on the page | – | not used in phase D | KvK: every registered business gets one, except sole traders ([KvK, RSIN](https://www.kvk.nl/over-het-handelsregister/rsin-nummer/)) |
+| btw-id | NL + 9 digits + B + 2 digits ("subnummer"), e.g. NL123456789B01 | no public algorithm; format check plus VIES | invoice, website, customers; Peppol 9944 | confirmed ([Belastingdienst, btw-id en ob-nummer](https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/btw-identificatienummer-en-omzetbelastingnummer)) |
+| OB-nummer | 9 digits + B + 2 digits, e.g. 111234567B01; for a sole trader the 9 digits are the BSN | – | only towards the Belastingdienst: return, ICP, letters | confirmed (same page; 2026 explanation) |
+| OIN | 20 digits: prefix of 8 positions, main number of 8 or 9, suffix of 4 or 3 zeros; new OINs are derived from the KvK-nummer (else the RSIN) | none named | Peppol 0190 towards central government, provinces, municipalities | confirmed: length and derivation from the KvK-nummer in Logius, [OIN Stelsel 2.2.2](https://gitdocumentatie.logius.nl/publicatie/dk/oin/2.2.2/) (version of 10 June 2025) and [Wat is een OIN](https://www.logius.nl/onze-dienstverlening/toegang/organisatie-identificatienummer/wat-is-het); the prefix table (e.g. 00000003 for the KvK-nummer) was read only in a summary: open |
+
+Since 2020 a sole trader has a btw-id that is not the OB-nummer; the btw-id
+goes on invoices and to customers, the OB-nummer only to the
+Belastingdienst. Still open: whether for a BV the btw-id is always the
+OB-nummer with "NL" in front (the Belastingdienst page describes only the
+sole trader). Because the OB-nummer of a sole trader holds the BSN, Obvia
+does not store it while filing is manual (decision 7). No check-digit test
+on the btw-id, so that no valid number is refused; VIES checks it.
+
+`countries/nl/identifiers.json` still carries "to verify" in its notes;
+its formats match the results above. The notes are updated with the pack
+code in D2 (D0 changes no data files).
 
 ## XAF audit file
 
-| Version | State |
-|---|---|
-| XAF 3.2 | from 2014, adjustments in 2017 (SRA, relaying the Belastingdienst) |
-| XAF 4.0 | consultation version published by the Belastingdienst in November 2024 (SRA); final version and XSD location to verify on odb.belastingdienst.nl |
-| 1 January 2027 | "only XAF 4.0 accepted": stated by one vendor (AFAS) only, to verify |
+Checked in D0 (12 Dec 2026) on odb.belastingdienst.nl:
 
-Proposal (decision 8): build only XAF 4.0, after D0 confirms the final
-XSD. It carries the RGS code per account (to verify), which the chart
-provides. The export: header, company, ledger accounts with RGS codes,
-customers and suppliers, VAT codes, periods, opening balance, journals and
-transactions of one fiscal year. A test validates the export against the
-XSD (the XSD is kept out of the repository until its terms are known).
+| Item | Result | Source |
+|---|---|---|
+| Current version | XAF 4.0.3, the only "Actueel" Auditfile Financieel product (listed 19-08-2025; package of 10-04-2025) | [ODB documentation list](https://odb.belastingdienst.nl/documentatie/?_sfm_status=Actueel&_sfm_doelgroep=Auditfiles&_sfm_berichtstroom=Auditfile%20Financieel&sort_order=date+desc), [XAF v4.0.3](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/) |
+| Schema | `XmlAuditfileFinancieel4.0.xsd` in the ZIP of that page (with explanation, VTS description and a test file); namespace `http://www.odb.belastingdienst.nl/Belastingdienst/BCPP/1.1/structures/XmlauditfileXAF_4.0` | read in the downloaded ZIP (not committed) |
+| RGS | `header/RGSVersion` and `generalLedger/ledgerAccount/RGScode`, both optional; one RGS code may be linked to several accounts (a wrong VTS check was removed) | the XSD; [ODB news XAF4.03 aangepaste VTS, 22 Oct 2026](https://odb.belastingdienst.nl/xaf4-03-aangepaste-vts/) |
+| XAF 3.2 | from 2014; the ODB still calls for 3.2 with RGS on a page last updated 04-01-2024 | [ODB, oproep XAF3.2 met RGS](https://odb.belastingdienst.nl/auditfiles/oproep-tot-implementeren-van-auditfile-financieel-xaf3-2-met-rgs/) |
+| "Only 4.0 accepted from 1 January 2027" | open: on no ODB page read; only the vendor AFAS says so | |
+| Terms of use of the XSD | open: no licence on the pages; the general [copyright page](https://odb.belastingdienst.nl/copyright/) not read | |
+
+Decided (decision 8): build only XAF 4.0 (4.0.3). The chart provides
+`RGScode` per account and the release in `RGSVersion`. The export:
+header, company, ledger accounts with RGS codes, customers and suppliers,
+VAT codes, periods, opening balance, journals and transactions of one
+fiscal year. A test validates the export against the XSD; the XSD stays
+out of the repository until its terms are known (the test then reads it
+from a local path and is skipped without it).
 
 ## Retention
 
-| Rule | Period | Source |
-|---|---|---|
-| Administration | 7 years | AWR art. 52 lid 4 (read) |
-| Data on immovable property | 10 years | to verify: Wet OB art. 34a |
-| OSS administration | 10 years | Wet OB, the articles on the special schemes (to verify the numbers) |
+Checked in D0 (12 Dec 2026) in the official XML of the Wet OB 1968
+(version of 1 January 2026) and the AWR:
+
+| Rule | Period | Source | Result |
+|---|---|---|---|
+| Administration | 7 years | AWR art. 52 lid 4 | confirmed |
+| Data on immovable property | nine years following the year in which the business began to use the property | Wet OB art. 34a | corrected (was: 10 years) |
+| OSS administration, non-Union scheme | ten years after the end of the year of the transaction | Wet OB art. 28rl lid 2 | confirmed, article found |
+| OSS administration, Union scheme | ten years | Wet OB art. 28sj lid 2 | confirmed, article found |
+| Import scheme (IOSS) | ten years | Wet OB art. 28tn lid 2 | confirmed, article found |
+| Post and courier scheme | ten years after the year of the returns | Wet OB art. 28w lid 2 | new |
+| Electronic interfaces (platforms) facilitating supplies | ten years | Wet OB art. 34 lid 7 | new |
+| Invoices: authenticity, integrity and readability until the end of the retention period | – | Wet OB art. 35b lid 2 | new |
 
 As data in `countries/nl/retention.json`; enforcement (blocking deletes)
 comes later for all countries (decision 11 of `country-pack.md`).
@@ -375,7 +436,7 @@ comes later for all countries (decision 11 of `country-pack.md`).
 | ABN AMRO | MT940 or CAMT.053, the customer chooses | advises camt.053 for its richer data (separate payment reference) |
 | Betaalvereniging | guidelines for uniform camt.053 in NL | |
 
-Proposal (decision 9): read camt.053 (versions .001.02 and .001.08) and not
+Decided (decision 9): read camt.053 (versions .001.02 and .001.08) and not
 MT940. camt.053 is ISO 20022 and used across the EU, so the reader belongs
 to the EU level, next to CODA in the BE pack; the matching (structured
 reference, RF) and the posting are the existing bank code of
@@ -399,7 +460,7 @@ PKIoverheid certificate; KvK also names a limit of twelve months after the
 fiscal year. Only legal entities deposit (BV, NV, cooperative, ...), not a
 sole trader or partnership (to verify for the VOF and CV).
 
-Proposal (decision 10): in phase D, Obvia shows the micro and small balance
+Decided (decision 10): in phase D, Obvia shows the micro and small balance
 sheet (and notes skeleton) from the RGS codes, for entry in the KvK portal
 by hand. Producing and sending XBRL through SBR (KvK taxonomy in the
 Nederlandse Taxonomie) is large and comes later, like Digipoort. To verify
@@ -412,7 +473,7 @@ first and `land-nl` is rebased on it.
 
 | Step | Content | Size |
 |---|---|---|
-| D0 | Verify: every "to verify" of this document and `countries/nl/README.md`, with official sources (current OB form and explanation, ICP deadline, KOR invoice text, XAF 4.0 final XSD and date, RGS MKB description, NPa rules and artefacts licence, PostNL address rules, KvK portal); results into the READMEs and this document | small (research) |
+| D0 | Verify the facts in scope (rubrieken, XAF, NLCIUS, KvK and btw-id, retention, e-invoicing dates, KOR) against official sources; results in "Verification (D0)" below and in `countries/nl/README.md`. Done 12 Dec 2026; the open points are listed there | small (research) |
 | D1 | Chart: `countries/nl/chart_nl.json` (own numbers and names, RGS 3.9 codes), `versions.json`, `setup.json` (taxes, journals), `backend/src/countries/nl.rs`; test of the RGS codes against a local, uncommitted copy of the release | medium |
 | D2 | Identifiers and address: KvK and btw-id checks in the pack, huisnummertoevoeging field, onboarding fields for NL; i18n in nl, fr, en, hu | small |
 | D3 | Invoice: `legal_mentions.json` per art. 35a, RF reference for NL invoices, KOR setting with turnover counter | medium |
@@ -444,18 +505,57 @@ XBRL deposit through SBR, OSS, postcode lookup from the BAG, MT940.
 
 ## Decisions for the owner
 
-| Nr | Question | Recommendation |
+| Nr | Question | Decision |
 |---|---|---|
-| 1 | Align the chart to RGS 3.9 and move to each new release through `versions.json`? | yes |
-| 2 | Own account numbers and names, with only the RGS reference codes taken over (not RGS's numbers, names or file)? Ask the Taakgroep RGS anyway whether that is fine? | yes, and yes: send the question, but do not wait for the answer |
-| 3 | VAT return and ICP: figures for manual entry in Mijn Belastingdienst Zakelijk in phase D, Digipoort later? | yes: Digipoort needs a paid PKIoverheid certificate, months of connecting and authorisations per customer |
-| 4 | Signed amounts in the grid engine (credit notes lower the same rubriek), as a core change on `main` first? | yes |
-| 5 | Payment reference for NL invoices: RF? | yes: no Dutch betalingskenmerk |
-| 6 | KOR supported in phase D (setting, counter, no VAT on invoices)? | yes: many small Dutch businesses use it |
-| 7 | OB-nummer not stored while filing is manual (it contains the BSN of a sole trader)? | yes |
-| 8 | XAF: only version 4.0? | yes, once D0 confirms the final version |
-| 9 | Bank import: camt.053 at EU level, no MT940? | yes: Rabobank ends MT formats, the others offer camt.053 |
-| 10 | Year-end: balance sheet for manual entry in the KvK portal now, XBRL through SBR later? | yes |
-| 11 | Peppol: BIS Billing 3.0 with NL identifiers, NLCIUS only when a receiver requires it? | yes, after D0 confirms with the NPa |
-| 12 | Postcode lookup from the BAG: later, not in phase D? | yes |
-| 13 | Who is the Dutch accountant for the review of D10? | the owner looks for one before D9; without the review the pack stays `complete: false` |
+| 1 | Align the chart to RGS 3.9 and move to each new release through `versions.json`? | decided (owner, 12 Dec 2026): yes |
+| 2 | Own account numbers and names, with only the RGS reference codes taken over (not RGS's numbers, names or file)? Ask the Taakgroep RGS anyway whether that is fine? | decided (owner, 12 Dec 2026): yes, and yes: send the question, but do not wait for the answer |
+| 3 | VAT return and ICP: figures for manual entry in Mijn Belastingdienst Zakelijk in phase D, Digipoort later? | decided (owner, 12 Dec 2026): yes: Digipoort needs a paid PKIoverheid certificate, months of connecting and authorisations per customer |
+| 4 | Signed amounts in the grid engine (credit notes lower the same rubriek), as a core change on `main` first? | decided (owner, 12 Dec 2026): yes |
+| 5 | Payment reference for NL invoices: RF? | decided (owner, 12 Dec 2026): yes: no Dutch betalingskenmerk |
+| 6 | KOR supported in phase D (setting, counter, no VAT on invoices)? | decided (owner, 12 Dec 2026): yes: many small Dutch businesses use it |
+| 7 | OB-nummer not stored while filing is manual (it contains the BSN of a sole trader)? | decided (owner, 12 Dec 2026): yes |
+| 8 | XAF: only version 4.0? | decided (owner, 12 Dec 2026): yes; D0 found XAF 4.0.3 as the current version |
+| 9 | Bank import: camt.053 at EU level, no MT940? | decided (owner, 12 Dec 2026): yes: Rabobank ends MT formats, the others offer camt.053 |
+| 10 | Year-end: balance sheet for manual entry in the KvK portal now, XBRL through SBR later? | decided (owner, 12 Dec 2026): yes |
+| 11 | Peppol: BIS Billing 3.0 with NL identifiers, NLCIUS only when a receiver requires it? | decided (owner, 12 Dec 2026): yes; D0 confirmed with the NPa that both BIS 3.0 and SI-UBL 2.0 are compulsory standards |
+| 12 | Postcode lookup from the BAG: later, not in phase D? | decided (owner, 12 Dec 2026): yes |
+| 13 | Who is the Dutch accountant for the review of D10? | decided (owner, 12 Dec 2026): the owner looks for a Dutch accountant before D9; without the review the pack stays `complete: false` |
+
+## Verification (D0)
+
+Done on 12 December 2026, on the scope set for D0. No code and no data
+files changed; the results are worked into the sections above and into
+`countries/nl/README.md`.
+
+| Fact | Result | Where |
+|---|---|---|
+| Rubrieken 1a-4b: labels, columns | confirmed in the 2026 explanation (OB 073 - 1T63FD) | VAT return |
+| Rubrieken 5c-5g | corrected: not in the 2026 explanation; only 5a, 5b and a computed total. No estimate fields in Obvia | VAT return |
+| Exempt supplies not on the return; art. 23 import in 4a; shifted sales in 1e; rounding | confirmed | VAT return |
+| XAF version | confirmed: 4.0.3 is current; XSD in the ODB package; `RGScode` per ledger account and `RGSVersion` in the header | XAF |
+| NLCIUS / SI-UBL 2.0 and BIS 3.0 | confirmed: both compulsory standards (NPa); OIN compulsory towards central government, provinces, municipalities | Peppol NL |
+| Validation artefacts | corrected: November 2026 release, compulsory from 22 February 2027; SI-UBL artefacts under MIT | Peppol NL |
+| EAS 0106, 0190, 9944 | confirmed (Peppol EAS list) | Peppol NL |
+| KvK-nummer, vestigingsnummer | confirmed: 8 and 12 digits, no check digit published | Identifiers |
+| btw-id, OB-nummer | confirmed: formats and use | Identifiers |
+| OIN | confirmed: 20 digits, derived from the KvK-nummer | Identifiers |
+| Retention | confirmed (7 years; OSS ten years, articles found); corrected: immovable property nine years after the year of first use (art. 34a) | Retention |
+| B2G receiving | confirmed: 18 April 2019 (Stb. 2018, 321) | E-invoicing dates |
+| B2B | confirmed as a plan: domestic e-invoicing 1 July 2030, reporting 1 July 2031, KOR exempt; no bill yet | E-invoicing dates |
+| KOR | confirmed: € 20,000, € 2,200 registratiedrempel, EU-KOR € 100,000, no return; corrected: no three-year minimum | KOR |
+
+Still open, with the reason:
+
+| Point | Why open |
+|---|---|
+| Codes 5c-5g on the paper form | only the 2026 explanation was read, not the paper form |
+| Columns of 2a and 1c | the explanation names no columns for them |
+| "Only XAF 4.0 accepted from 1 January 2027" | on no ODB page; one vendor only |
+| Terms of use of the XAF XSD | no licence on the ODB pages; copyright page not read |
+| Whether a Dutch receiver must accept both BIS 3.0 and SI-UBL 2.0 | the NPa page speaks of support "vanuit OpenPeppol en/of de NPa", not of receivers |
+| Suppliers of the central government send e-invoices since 1 January 2017 | secondary sources only |
+| OIN prefix table | read only in a summary of the Logius document |
+| btw-id of a BV equals "NL" + OB-nummer | the Belastingdienst page describes only the sole trader |
+| KOR text on the invoice | no official text found; for the accountant (D10) |
+| ICP deadline (law: end of the following month) against "two months" | the Belastingdienst page itself not read; outside the D0 scope |
+| Outside the D0 scope, unchanged: RGS level structure and MKB description, PostNL address rules, RF acceptance by Dutch banking apps, BAG licence, KvK portal by hand, VOF and CV deposit | not in the list for D0; checked when the step that needs them starts |
