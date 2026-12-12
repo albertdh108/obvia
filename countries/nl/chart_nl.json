@@ -1,0 +1,2262 @@
+[
+ {
+  "code": "0",
+  "name_nl": "Vaste activa, eigen vermogen, voorzieningen en langlopende schulden",
+  "name_en": "Fixed assets, equity, provisions and long-term liabilities",
+  "name_fr": "Actifs immobilisés, capitaux propres, provisions et dettes à long terme",
+  "level": 1
+ },
+ {
+  "code": "00",
+  "name_nl": "Immateriële vaste activa",
+  "name_en": "Intangible fixed assets",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 2
+ },
+ {
+  "code": "0010",
+  "name_nl": "Goodwill, aanschafwaarde",
+  "name_en": "Goodwill, cost",
+  "name_fr": "Goodwill, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BIvaGooVvp"
+ },
+ {
+  "code": "0015",
+  "name_nl": "Goodwill, cumulatieve afschrijving",
+  "name_en": "Goodwill, accumulated amortisation",
+  "name_fr": "Goodwill, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BIvaGooCae"
+ },
+ {
+  "code": "0020",
+  "name_nl": "Concessies, vergunningen en intellectuele eigendom, aanschafwaarde",
+  "name_en": "Concessions, licences and intellectual property, cost",
+  "name_fr": "Concessions, licences et propriété intellectuelle, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BIvaCevVvp"
+ },
+ {
+  "code": "0025",
+  "name_nl": "Concessies, vergunningen en intellectuele eigendom, cumulatieve afschrijving",
+  "name_en": "Concessions, licences and intellectual property, accumulated amortisation",
+  "name_fr": "Concessions, licences et propriété intellectuelle, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BIvaCevCae"
+ },
+ {
+  "code": "0030",
+  "name_nl": "Ontwikkelingskosten, aanschafwaarde",
+  "name_en": "Development costs, cost",
+  "name_fr": "Frais de développement, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BIvaKooVvp"
+ },
+ {
+  "code": "0035",
+  "name_nl": "Ontwikkelingskosten, cumulatieve afschrijving",
+  "name_en": "Development costs, accumulated amortisation",
+  "name_fr": "Frais de développement, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BIvaKooCae"
+ },
+ {
+  "code": "01",
+  "name_nl": "Materiële vaste activa",
+  "name_en": "Tangible fixed assets",
+  "name_fr": "Immobilisations corporelles",
+  "level": 2
+ },
+ {
+  "code": "0100",
+  "name_nl": "Terreinen, aanschafwaarde",
+  "name_en": "Land, cost",
+  "name_fr": "Terrains, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaTerVvp"
+ },
+ {
+  "code": "0110",
+  "name_nl": "Bedrijfsgebouwen, aanschafwaarde",
+  "name_en": "Buildings, cost",
+  "name_fr": "Bâtiments, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaBegVvp"
+ },
+ {
+  "code": "0115",
+  "name_nl": "Bedrijfsgebouwen, cumulatieve afschrijving",
+  "name_en": "Buildings, accumulated depreciation",
+  "name_fr": "Bâtiments, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaBegCae"
+ },
+ {
+  "code": "0120",
+  "name_nl": "Verbouwingen, aanschafwaarde",
+  "name_en": "Renovations, cost",
+  "name_fr": "Transformations, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaVerVvp"
+ },
+ {
+  "code": "0125",
+  "name_nl": "Verbouwingen, cumulatieve afschrijving",
+  "name_en": "Renovations, accumulated depreciation",
+  "name_fr": "Transformations, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaVerCae"
+ },
+ {
+  "code": "0130",
+  "name_nl": "Machines en installaties, aanschafwaarde",
+  "name_en": "Machinery and equipment, cost",
+  "name_fr": "Machines et installations, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaMeiVvp"
+ },
+ {
+  "code": "0135",
+  "name_nl": "Machines en installaties, cumulatieve afschrijving",
+  "name_en": "Machinery and equipment, accumulated depreciation",
+  "name_fr": "Machines et installations, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaMeiCae"
+ },
+ {
+  "code": "0140",
+  "name_nl": "Inventaris, aanschafwaarde",
+  "name_en": "Furniture and fittings, cost",
+  "name_fr": "Mobilier, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaBeiVvp"
+ },
+ {
+  "code": "0145",
+  "name_nl": "Inventaris, cumulatieve afschrijving",
+  "name_en": "Furniture and fittings, accumulated depreciation",
+  "name_fr": "Mobilier, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaBeiCae"
+ },
+ {
+  "code": "0150",
+  "name_nl": "Auto's en andere vervoermiddelen, aanschafwaarde",
+  "name_en": "Cars and other vehicles, cost",
+  "name_fr": "Véhicules, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaTevVvp"
+ },
+ {
+  "code": "0155",
+  "name_nl": "Auto's en andere vervoermiddelen, cumulatieve afschrijving",
+  "name_en": "Cars and other vehicles, accumulated depreciation",
+  "name_fr": "Véhicules, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaTevCae"
+ },
+ {
+  "code": "0160",
+  "name_nl": "Andere vaste bedrijfsmiddelen, aanschafwaarde",
+  "name_en": "Other fixed operating assets, cost",
+  "name_fr": "Autres immobilisations corporelles, valeur d'acquisition",
+  "level": 3,
+  "rgs_code": "BMvaObeVvp"
+ },
+ {
+  "code": "0165",
+  "name_nl": "Andere vaste bedrijfsmiddelen, cumulatieve afschrijving",
+  "name_en": "Other fixed operating assets, accumulated depreciation",
+  "name_fr": "Autres immobilisations corporelles, amortissements cumulés",
+  "level": 3,
+  "rgs_code": "BMvaObeCae"
+ },
+ {
+  "code": "02",
+  "name_nl": "Financiële vaste activa",
+  "name_en": "Financial fixed assets",
+  "name_fr": "Immobilisations financières",
+  "level": 2
+ },
+ {
+  "code": "0200",
+  "name_nl": "Verstrekte leningen, langlopend",
+  "name_en": "Loans granted, long-term",
+  "name_fr": "Prêts accordés à long terme",
+  "level": 3,
+  "rgs_code": "BFvaLenLen"
+ },
+ {
+  "code": "0210",
+  "name_nl": "Waarborgsommen, langlopend",
+  "name_en": "Deposits paid, long-term",
+  "name_fr": "Cautionnements versés à long terme",
+  "level": 3,
+  "rgs_code": "BFvaOvrWaa"
+ },
+ {
+  "code": "05",
+  "name_nl": "Eigen vermogen (vennootschap)",
+  "name_en": "Equity (company)",
+  "name_fr": "Capitaux propres (société)",
+  "level": 2
+ },
+ {
+  "code": "0500",
+  "name_nl": "Geplaatst kapitaal",
+  "name_en": "Issued share capital",
+  "name_fr": "Capital souscrit",
+  "level": 3,
+  "rgs_code": "BEivGokGea"
+ },
+ {
+  "code": "0510",
+  "name_nl": "Agioreserve",
+  "name_en": "Share premium",
+  "name_fr": "Prime d'émission",
+  "level": 3,
+  "rgs_code": "BEivAgiAgi"
+ },
+ {
+  "code": "0530",
+  "name_nl": "Algemene reserve",
+  "name_en": "General reserve",
+  "name_fr": "Réserve générale",
+  "level": 3,
+  "rgs_code": "BEivOvrAlr"
+ },
+ {
+  "code": "0540",
+  "name_nl": "Overige reserves",
+  "name_en": "Other reserves",
+  "name_fr": "Autres réserves",
+  "level": 3,
+  "rgs_code": "BEivOvrOrs"
+ },
+ {
+  "code": "0550",
+  "name_nl": "Onverdeelde winst",
+  "name_en": "Retained earnings",
+  "name_fr": "Bénéfice non distribué",
+  "level": 3,
+  "rgs_code": "BEivOreOvw"
+ },
+ {
+  "code": "0560",
+  "name_nl": "Resultaat van het boekjaar",
+  "name_en": "Result for the year",
+  "name_fr": "Résultat de l'exercice",
+  "level": 3,
+  "rgs_code": "BEivOreRvh"
+ },
+ {
+  "code": "06",
+  "name_nl": "Eigen vermogen (eenmanszaak)",
+  "name_en": "Equity (sole trader)",
+  "name_fr": "Capitaux propres (entreprise individuelle)",
+  "level": 2
+ },
+ {
+  "code": "0600",
+  "name_nl": "Ondernemingsvermogen",
+  "name_en": "Proprietor's capital",
+  "name_fr": "Capital de l'exploitant",
+  "level": 3,
+  "rgs_code": "BEivKapOnd"
+ },
+ {
+  "code": "0610",
+  "name_nl": "Privéstortingen",
+  "name_en": "Private contributions",
+  "name_fr": "Apports privés",
+  "level": 3,
+  "rgs_code": "BEivKapPrs"
+ },
+ {
+  "code": "0620",
+  "name_nl": "Privéopnamen",
+  "name_en": "Private withdrawals",
+  "name_fr": "Prélèvements privés",
+  "level": 3,
+  "rgs_code": "BEivKapPro"
+ },
+ {
+  "code": "0630",
+  "name_nl": "Privébelastingen",
+  "name_en": "Private taxes",
+  "name_fr": "Impôts privés",
+  "level": 3,
+  "rgs_code": "BEivKapPbe"
+ },
+ {
+  "code": "0640",
+  "name_nl": "Privépremies",
+  "name_en": "Private premiums",
+  "name_fr": "Primes privées",
+  "level": 3,
+  "rgs_code": "BEivKapPpr"
+ },
+ {
+  "code": "07",
+  "name_nl": "Voorzieningen",
+  "name_en": "Provisions",
+  "name_fr": "Provisions",
+  "level": 2
+ },
+ {
+  "code": "0700",
+  "name_nl": "Voorziening voor belastingen",
+  "name_en": "Provision for taxes",
+  "name_fr": "Provision pour impôts",
+  "level": 3,
+  "rgs_code": "BVrzVvbVvb"
+ },
+ {
+  "code": "0710",
+  "name_nl": "Garantievoorziening",
+  "name_en": "Warranty provision",
+  "name_fr": "Provision pour garanties",
+  "level": 3,
+  "rgs_code": "BVrzOvzGar"
+ },
+ {
+  "code": "0720",
+  "name_nl": "Voorziening voor groot onderhoud",
+  "name_en": "Provision for major maintenance",
+  "name_fr": "Provision pour gros entretien",
+  "level": 3,
+  "rgs_code": "BVrzOvzVvg"
+ },
+ {
+  "code": "0790",
+  "name_nl": "Overige voorzieningen",
+  "name_en": "Other provisions",
+  "name_fr": "Autres provisions",
+  "level": 3,
+  "rgs_code": "BVrzOvzOvz"
+ },
+ {
+  "code": "08",
+  "name_nl": "Langlopende schulden",
+  "name_en": "Long-term liabilities",
+  "name_fr": "Dettes à long terme",
+  "level": 2
+ },
+ {
+  "code": "0800",
+  "name_nl": "Hypothecaire lening",
+  "name_en": "Mortgage loan",
+  "name_fr": "Emprunt hypothécaire",
+  "level": 3,
+  "rgs_code": "BLasSakHvl"
+ },
+ {
+  "code": "0810",
+  "name_nl": "Financiering bank",
+  "name_en": "Bank financing",
+  "name_fr": "Financement bancaire",
+  "level": 3,
+  "rgs_code": "BLasSakFvl"
+ },
+ {
+  "code": "0820",
+  "name_nl": "Lening bank",
+  "name_en": "Bank loan",
+  "name_fr": "Emprunt bancaire",
+  "level": 3,
+  "rgs_code": "BLasSakLvl"
+ },
+ {
+  "code": "0830",
+  "name_nl": "Overige langlopende schulden",
+  "name_en": "Other long-term liabilities",
+  "name_fr": "Autres dettes à long terme",
+  "level": 3,
+  "rgs_code": "BLasOlsOsl"
+ },
+ {
+  "code": "1",
+  "name_nl": "Liquide middelen, vorderingen en kortlopende schulden",
+  "name_en": "Cash, receivables and current liabilities",
+  "name_fr": "Liquidités, créances et dettes à court terme",
+  "level": 1
+ },
+ {
+  "code": "10",
+  "name_nl": "Liquide middelen",
+  "name_en": "Cash and bank",
+  "name_fr": "Liquidités",
+  "level": 2
+ },
+ {
+  "code": "1000",
+  "name_nl": "Kas",
+  "name_en": "Cash",
+  "name_fr": "Caisse",
+  "level": 3,
+  "rgs_code": "BLimKasKas"
+ },
+ {
+  "code": "1010",
+  "name_nl": "Bank",
+  "name_en": "Bank",
+  "name_fr": "Banque",
+  "level": 3,
+  "rgs_code": "BLimBanRba"
+ },
+ {
+  "code": "1020",
+  "name_nl": "Spaarrekening",
+  "name_en": "Savings account",
+  "name_fr": "Compte d'épargne",
+  "level": 3,
+  "rgs_code": "BLimBanSpa"
+ },
+ {
+  "code": "1030",
+  "name_nl": "Depositorekening",
+  "name_en": "Deposit account",
+  "name_fr": "Compte de dépôt",
+  "level": 3,
+  "rgs_code": "BLimBanDep"
+ },
+ {
+  "code": "1040",
+  "name_nl": "G-rekening",
+  "name_en": "G-account (blocked account for wage tax)",
+  "name_fr": "Compte G (compte bloqué)",
+  "level": 3,
+  "rgs_code": "BLimBanGrb"
+ },
+ {
+  "code": "1050",
+  "name_nl": "Stortingen onderweg",
+  "name_en": "Deposits in transit",
+  "name_fr": "Versements en cours",
+  "level": 3,
+  "rgs_code": "BLimKruSto"
+ },
+ {
+  "code": "1060",
+  "name_nl": "Pinbetalingen",
+  "name_en": "Card payments",
+  "name_fr": "Paiements par carte",
+  "level": 3,
+  "rgs_code": "BLimKruPib"
+ },
+ {
+  "code": "1070",
+  "name_nl": "Creditcard",
+  "name_en": "Credit card",
+  "name_fr": "Carte de crédit",
+  "level": 3,
+  "rgs_code": "BLimKruCra"
+ },
+ {
+  "code": "11",
+  "name_nl": "Schulden aan banken",
+  "name_en": "Bank overdrafts",
+  "name_fr": "Dettes envers les banques",
+  "level": 2
+ },
+ {
+  "code": "1100",
+  "name_nl": "Rekening-courant bank (krediet)",
+  "name_en": "Bank overdraft",
+  "name_fr": "Découvert bancaire",
+  "level": 3,
+  "rgs_code": "BSchSakRba"
+ },
+ {
+  "code": "13",
+  "name_nl": "Vorderingen",
+  "name_en": "Receivables",
+  "name_fr": "Créances",
+  "level": 2
+ },
+ {
+  "code": "1300",
+  "name_nl": "Debiteuren",
+  "name_en": "Trade receivables",
+  "name_fr": "Clients",
+  "level": 3,
+  "rgs_code": "BVorDebHad"
+ },
+ {
+  "code": "1310",
+  "name_nl": "Voorziening dubieuze debiteuren",
+  "name_en": "Allowance for doubtful receivables",
+  "name_fr": "Réduction de valeur sur créances douteuses",
+  "level": 3,
+  "rgs_code": "BVorDebVdd"
+ },
+ {
+  "code": "1320",
+  "name_nl": "Rekening-courant aandeelhouders",
+  "name_en": "Current account shareholders",
+  "name_fr": "Compte courant actionnaires",
+  "level": 3,
+  "rgs_code": "BVorOvrRca"
+ },
+ {
+  "code": "1330",
+  "name_nl": "Rekening-courant bestuurders",
+  "name_en": "Current account directors",
+  "name_fr": "Compte courant administrateurs",
+  "level": 3,
+  "rgs_code": "BVorOvrRcb"
+ },
+ {
+  "code": "1340",
+  "name_nl": "Waarborgsommen",
+  "name_en": "Deposits paid",
+  "name_fr": "Cautionnements versés",
+  "level": 3,
+  "rgs_code": "BVorOvrWbs"
+ },
+ {
+  "code": "1350",
+  "name_nl": "Vooruitbetalingen",
+  "name_en": "Advance payments",
+  "name_fr": "Acomptes versés",
+  "level": 3,
+  "rgs_code": "BVorOvrVrb"
+ },
+ {
+  "code": "1360",
+  "name_nl": "Verstrekte leningen, kortlopend",
+  "name_en": "Loans granted, short-term",
+  "name_fr": "Prêts accordés à court terme",
+  "level": 3,
+  "rgs_code": "BVorOvrLen"
+ },
+ {
+  "code": "1390",
+  "name_nl": "Overige vorderingen",
+  "name_en": "Other receivables",
+  "name_fr": "Autres créances",
+  "level": 3,
+  "rgs_code": "BVorOvrOvk"
+ },
+ {
+  "code": "14",
+  "name_nl": "Overlopende activa",
+  "name_en": "Prepayments and accrued income",
+  "name_fr": "Comptes de régularisation actif",
+  "level": 2
+ },
+ {
+  "code": "1400",
+  "name_nl": "Vooruitbetaalde kosten",
+  "name_en": "Prepaid expenses",
+  "name_fr": "Charges payées d'avance",
+  "level": 3,
+  "rgs_code": "BVorOvaVof"
+ },
+ {
+  "code": "1410",
+  "name_nl": "Nog te factureren omzet",
+  "name_en": "Revenue to be invoiced",
+  "name_fr": "Produits à facturer",
+  "level": 3,
+  "rgs_code": "BVorOvaNtf"
+ },
+ {
+  "code": "1420",
+  "name_nl": "Te ontvangen rente",
+  "name_en": "Interest receivable",
+  "name_fr": "Intérêts à recevoir",
+  "level": 3,
+  "rgs_code": "BVorOvaTor"
+ },
+ {
+  "code": "1490",
+  "name_nl": "Overige overlopende activa",
+  "name_en": "Other accrued income",
+  "name_fr": "Autres comptes de régularisation actif",
+  "level": 3,
+  "rgs_code": "BVorOvaOoa"
+ },
+ {
+  "code": "15",
+  "name_nl": "Belastingen",
+  "name_en": "Taxes",
+  "name_fr": "Impôts",
+  "level": 2
+ },
+ {
+  "code": "1500",
+  "name_nl": "Btw hoog tarief (1a)",
+  "name_en": "VAT standard rate (1a)",
+  "name_fr": "TVA taux normal (1a)",
+  "level": 3,
+  "rgs_code": "BSchBepBla"
+ },
+ {
+  "code": "1505",
+  "name_nl": "Btw laag tarief (1b)",
+  "name_en": "VAT reduced rate (1b)",
+  "name_fr": "TVA taux réduit (1b)",
+  "level": 3,
+  "rgs_code": "BSchBepBlv"
+ },
+ {
+  "code": "1510",
+  "name_nl": "Btw overige tarieven (1c)",
+  "name_en": "VAT other rates (1c)",
+  "name_fr": "TVA autres taux (1c)",
+  "level": 3,
+  "rgs_code": "BSchBepBlo"
+ },
+ {
+  "code": "1515",
+  "name_nl": "Btw privégebruik (1d)",
+  "name_en": "VAT private use (1d)",
+  "name_fr": "TVA usage privé (1d)",
+  "level": 3,
+  "rgs_code": "BSchBepBop"
+ },
+ {
+  "code": "1520",
+  "name_nl": "Btw verlegd naar ons (2a)",
+  "name_en": "VAT reverse charged to us (2a)",
+  "name_fr": "TVA autoliquidée (2a)",
+  "level": 3,
+  "rgs_code": "BSchBepBlw"
+ },
+ {
+  "code": "1525",
+  "name_nl": "Btw leveringen en diensten van buiten de EU (4a)",
+  "name_en": "VAT on supplies from outside the EU (4a)",
+  "name_fr": "TVA sur acquisitions hors UE (4a)",
+  "level": 3,
+  "rgs_code": "BSchBepBlb"
+ },
+ {
+  "code": "1530",
+  "name_nl": "Btw leveringen en diensten uit de EU (4b)",
+  "name_en": "VAT on supplies from the EU (4b)",
+  "name_fr": "TVA sur acquisitions intracommunautaires (4b)",
+  "level": 3,
+  "rgs_code": "BSchBepBlu"
+ },
+ {
+  "code": "1540",
+  "name_nl": "Voorbelasting (5b)",
+  "name_en": "Input VAT (5b)",
+  "name_fr": "TVA déductible (5b)",
+  "level": 3,
+  "rgs_code": "BSchBepBoo"
+ },
+ {
+  "code": "1550",
+  "name_nl": "Btw-afdracht",
+  "name_en": "VAT payments",
+  "name_fr": "Paiements de TVA",
+  "level": 3,
+  "rgs_code": "BSchBepBaf"
+ },
+ {
+  "code": "1560",
+  "name_nl": "Te betalen btw",
+  "name_en": "VAT payable",
+  "name_fr": "TVA à payer",
+  "level": 3,
+  "rgs_code": "BSchBepBtw"
+ },
+ {
+  "code": "1570",
+  "name_nl": "Terug te vorderen btw",
+  "name_en": "VAT receivable",
+  "name_fr": "TVA à récupérer",
+  "level": 3,
+  "rgs_code": "BVorVbkTvo"
+ },
+ {
+  "code": "1580",
+  "name_nl": "Terug te vorderen btw uit andere EU-landen",
+  "name_en": "VAT receivable from other EU countries",
+  "name_fr": "TVA à récupérer d'autres pays de l'UE",
+  "level": 3,
+  "rgs_code": "BVorVbkEob"
+ },
+ {
+  "code": "1590",
+  "name_nl": "Te betalen loonheffing",
+  "name_en": "Wage tax payable",
+  "name_fr": "Précompte professionnel à payer",
+  "level": 3,
+  "rgs_code": "BSchBepLhe"
+ },
+ {
+  "code": "1595",
+  "name_nl": "Te betalen vennootschapsbelasting",
+  "name_en": "Corporate income tax payable",
+  "name_fr": "Impôt des sociétés à payer",
+  "level": 3,
+  "rgs_code": "BSchBepVpb"
+ },
+ {
+  "code": "1599",
+  "name_nl": "Overige te betalen belastingen",
+  "name_en": "Other taxes payable",
+  "name_fr": "Autres impôts à payer",
+  "level": 3,
+  "rgs_code": "BSchBepOvb"
+ },
+ {
+  "code": "16",
+  "name_nl": "Crediteuren",
+  "name_en": "Trade payables",
+  "name_fr": "Fournisseurs",
+  "level": 2
+ },
+ {
+  "code": "1600",
+  "name_nl": "Crediteuren",
+  "name_en": "Trade payables",
+  "name_fr": "Fournisseurs",
+  "level": 3,
+  "rgs_code": "BSchCreHac"
+ },
+ {
+  "code": "1610",
+  "name_nl": "Ontvangen vooruitbetalingen",
+  "name_en": "Advance payments received",
+  "name_fr": "Acomptes reçus",
+  "level": 3,
+  "rgs_code": "BSchVobVob"
+ },
+ {
+  "code": "17",
+  "name_nl": "Personeel",
+  "name_en": "Payroll liabilities",
+  "name_fr": "Dettes salariales",
+  "level": 2
+ },
+ {
+  "code": "1700",
+  "name_nl": "Te betalen nettolonen",
+  "name_en": "Net wages payable",
+  "name_fr": "Salaires nets à payer",
+  "level": 3,
+  "rgs_code": "BSchSalNet"
+ },
+ {
+  "code": "1710",
+  "name_nl": "Te betalen vakantiegeld",
+  "name_en": "Holiday pay payable",
+  "name_fr": "Pécule de vacances à payer",
+  "level": 3,
+  "rgs_code": "BSchSalTvg"
+ },
+ {
+  "code": "1720",
+  "name_nl": "Reservering vakantiedagen",
+  "name_en": "Accrued holiday entitlement",
+  "name_fr": "Provision pour jours de congé",
+  "level": 3,
+  "rgs_code": "BSchSalTbv"
+ },
+ {
+  "code": "1730",
+  "name_nl": "Te betalen pensioenpremies",
+  "name_en": "Pension premiums payable",
+  "name_fr": "Primes de pension à payer",
+  "level": 3,
+  "rgs_code": "BSchOvsStp"
+ },
+ {
+  "code": "18",
+  "name_nl": "Overige schulden en overlopende passiva",
+  "name_en": "Other liabilities and accruals",
+  "name_fr": "Autres dettes et comptes de régularisation passif",
+  "level": 2
+ },
+ {
+  "code": "1800",
+  "name_nl": "Schulden aan aandeelhouders",
+  "name_en": "Payables to shareholders",
+  "name_fr": "Dettes envers les actionnaires",
+  "level": 3,
+  "rgs_code": "BSchOvsSaa"
+ },
+ {
+  "code": "1810",
+  "name_nl": "Rekening-courant bestuurders (schuld)",
+  "name_en": "Current account directors (payable)",
+  "name_fr": "Compte courant administrateurs (dette)",
+  "level": 3,
+  "rgs_code": "BSchOvsRcb"
+ },
+ {
+  "code": "1820",
+  "name_nl": "Te betalen dividend",
+  "name_en": "Dividend payable",
+  "name_fr": "Dividendes à payer",
+  "level": 3,
+  "rgs_code": "BSchOvsTbd"
+ },
+ {
+  "code": "1830",
+  "name_nl": "Nog te ontvangen facturen",
+  "name_en": "Invoices to be received",
+  "name_fr": "Factures à recevoir",
+  "level": 3,
+  "rgs_code": "BSchOpaNto"
+ },
+ {
+  "code": "1840",
+  "name_nl": "Nog te betalen kosten",
+  "name_en": "Accrued expenses",
+  "name_fr": "Charges à payer",
+  "level": 3,
+  "rgs_code": "BSchOpaNtb"
+ },
+ {
+  "code": "1850",
+  "name_nl": "Vooruitgefactureerde omzet",
+  "name_en": "Revenue invoiced in advance",
+  "name_fr": "Produits facturés d'avance",
+  "level": 3,
+  "rgs_code": "BSchOpaVgo"
+ },
+ {
+  "code": "1860",
+  "name_nl": "Te betalen rente",
+  "name_en": "Interest payable",
+  "name_fr": "Intérêts à payer",
+  "level": 3,
+  "rgs_code": "BSchOpaTbr"
+ },
+ {
+  "code": "1890",
+  "name_nl": "Overige schulden",
+  "name_en": "Other liabilities",
+  "name_fr": "Autres dettes",
+  "level": 3,
+  "rgs_code": "BSchOvsOvs"
+ },
+ {
+  "code": "2",
+  "name_nl": "Tussenrekeningen",
+  "name_en": "Clearing accounts",
+  "name_fr": "Comptes d'attente",
+  "level": 1
+ },
+ {
+  "code": "20",
+  "name_nl": "Tussenrekeningen",
+  "name_en": "Clearing accounts",
+  "name_fr": "Comptes d'attente",
+  "level": 2
+ },
+ {
+  "code": "2000",
+  "name_nl": "Vraagposten",
+  "name_en": "Suspense account",
+  "name_fr": "Compte d'attente",
+  "level": 3,
+  "rgs_code": "BVorTusTov"
+ },
+ {
+  "code": "2010",
+  "name_nl": "Tussenrekening betalingen",
+  "name_en": "Payments clearing",
+  "name_fr": "Compte d'attente paiements",
+  "level": 3,
+  "rgs_code": "BVorTusTbt"
+ },
+ {
+  "code": "2020",
+  "name_nl": "Tussenrekening salarissen",
+  "name_en": "Payroll clearing",
+  "name_fr": "Compte d'attente salaires",
+  "level": 3,
+  "rgs_code": "BVorTusTsa"
+ },
+ {
+  "code": "2030",
+  "name_nl": "Tussenrekening inkopen",
+  "name_en": "Purchases clearing",
+  "name_fr": "Compte d'attente achats",
+  "level": 3,
+  "rgs_code": "BVorTusTin"
+ },
+ {
+  "code": "2040",
+  "name_nl": "Tussenrekening verkopen",
+  "name_en": "Sales clearing",
+  "name_fr": "Compte d'attente ventes",
+  "level": 3,
+  "rgs_code": "BVorTusTvk"
+ },
+ {
+  "code": "2050",
+  "name_nl": "Tussenrekening ontvangsten",
+  "name_en": "Receipts clearing",
+  "name_fr": "Compte d'attente encaissements",
+  "level": 3,
+  "rgs_code": "BVorTusTon"
+ },
+ {
+  "code": "3",
+  "name_nl": "Voorraden",
+  "name_en": "Inventories",
+  "name_fr": "Stocks",
+  "level": 1
+ },
+ {
+  "code": "30",
+  "name_nl": "Voorraden",
+  "name_en": "Inventories",
+  "name_fr": "Stocks",
+  "level": 2
+ },
+ {
+  "code": "3000",
+  "name_nl": "Voorraad handelsgoederen",
+  "name_en": "Goods for resale",
+  "name_fr": "Stock de marchandises",
+  "level": 3,
+  "rgs_code": "BVrdHanVoo"
+ },
+ {
+  "code": "3010",
+  "name_nl": "Voorziening incourante handelsgoederen",
+  "name_en": "Allowance for obsolete goods",
+  "name_fr": "Réduction de valeur sur marchandises",
+  "level": 3,
+  "rgs_code": "BVrdHanVic"
+ },
+ {
+  "code": "3020",
+  "name_nl": "Voorraad grond- en hulpstoffen",
+  "name_en": "Raw materials and consumables",
+  "name_fr": "Stock de matières premières et fournitures",
+  "level": 3,
+  "rgs_code": "BVrdGehVoo"
+ },
+ {
+  "code": "3030",
+  "name_nl": "Voorraad gereed product",
+  "name_en": "Finished goods",
+  "name_fr": "Stock de produits finis",
+  "level": 3,
+  "rgs_code": "BVrdGepVoo"
+ },
+ {
+  "code": "3040",
+  "name_nl": "Onderhanden werk",
+  "name_en": "Work in progress",
+  "name_fr": "En-cours de fabrication",
+  "level": 3,
+  "rgs_code": "BVrdOweVoo"
+ },
+ {
+  "code": "4",
+  "name_nl": "Bedrijfskosten",
+  "name_en": "Operating expenses",
+  "name_fr": "Charges d'exploitation",
+  "level": 1
+ },
+ {
+  "code": "40",
+  "name_nl": "Personeelskosten",
+  "name_en": "Personnel expenses",
+  "name_fr": "Frais de personnel",
+  "level": 2
+ },
+ {
+  "code": "4000",
+  "name_nl": "Lonen",
+  "name_en": "Wages",
+  "name_fr": "Salaires",
+  "level": 3,
+  "rgs_code": "WPerLesLon"
+ },
+ {
+  "code": "4005",
+  "name_nl": "Bezoldiging bestuurders",
+  "name_en": "Directors' remuneration",
+  "name_fr": "Rémunération des administrateurs",
+  "level": 3,
+  "rgs_code": "WPerLesSld"
+ },
+ {
+  "code": "4010",
+  "name_nl": "Vakantiebijslag",
+  "name_en": "Holiday allowance",
+  "name_fr": "Pécule de vacances",
+  "level": 3,
+  "rgs_code": "WPerLesVag"
+ },
+ {
+  "code": "4015",
+  "name_nl": "Eindejaarsuitkering",
+  "name_en": "Year-end bonus",
+  "name_fr": "Prime de fin d'année",
+  "level": 3,
+  "rgs_code": "WPerLesEuk"
+ },
+ {
+  "code": "4020",
+  "name_nl": "Premies sociale verzekeringen",
+  "name_en": "Social security premiums",
+  "name_fr": "Cotisations de sécurité sociale",
+  "level": 3,
+  "rgs_code": "WPerSolPsv"
+ },
+ {
+  "code": "4025",
+  "name_nl": "Bijdrage ziektekostenverzekering",
+  "name_en": "Health insurance contribution",
+  "name_fr": "Cotisation assurance maladie",
+  "level": 3,
+  "rgs_code": "WPerSolBiz"
+ },
+ {
+  "code": "4030",
+  "name_nl": "Pensioenpremies",
+  "name_en": "Pension premiums",
+  "name_fr": "Primes de pension",
+  "level": 3,
+  "rgs_code": "WPerPenPen"
+ },
+ {
+  "code": "4040",
+  "name_nl": "Uitzendkrachten",
+  "name_en": "Temporary staff",
+  "name_fr": "Intérimaires",
+  "level": 3,
+  "rgs_code": "WBedOvpUik"
+ },
+ {
+  "code": "4045",
+  "name_nl": "Ingehuurde zelfstandigen",
+  "name_en": "Hired freelancers",
+  "name_fr": "Indépendants sous-traitants",
+  "level": 3,
+  "rgs_code": "WBedOvpZzp"
+ },
+ {
+  "code": "4050",
+  "name_nl": "Reiskostenvergoeding personeel",
+  "name_en": "Staff travel allowance",
+  "name_fr": "Indemnités de déplacement du personnel",
+  "level": 3,
+  "rgs_code": "WBedOvpRkv"
+ },
+ {
+  "code": "4055",
+  "name_nl": "Opleidingskosten",
+  "name_en": "Training costs",
+  "name_fr": "Frais de formation",
+  "level": 3,
+  "rgs_code": "WBedOvpOpk"
+ },
+ {
+  "code": "4060",
+  "name_nl": "Werkkleding",
+  "name_en": "Work clothing",
+  "name_fr": "Vêtements de travail",
+  "level": 3,
+  "rgs_code": "WBedOvpWkv"
+ },
+ {
+  "code": "4065",
+  "name_nl": "Arbodienst",
+  "name_en": "Occupational health service",
+  "name_fr": "Service de médecine du travail",
+  "level": 3,
+  "rgs_code": "WBedOvpAbd"
+ },
+ {
+  "code": "4070",
+  "name_nl": "Werkkosten vrije ruimte",
+  "name_en": "Work-related costs (free allowance)",
+  "name_fr": "Frais professionnels (marge libre)",
+  "level": 3,
+  "rgs_code": "WBedWkrWkf"
+ },
+ {
+  "code": "4080",
+  "name_nl": "Ontvangen ziekengeld",
+  "name_en": "Sickness benefit received",
+  "name_fr": "Indemnités de maladie reçues",
+  "level": 3,
+  "rgs_code": "WBedOvpOzi"
+ },
+ {
+  "code": "4090",
+  "name_nl": "Overige personeelskosten",
+  "name_en": "Other personnel expenses",
+  "name_fr": "Autres frais de personnel",
+  "level": 3,
+  "rgs_code": "WBedOvpOvp"
+ },
+ {
+  "code": "41",
+  "name_nl": "Huisvestingskosten",
+  "name_en": "Premises expenses",
+  "name_fr": "Frais de locaux",
+  "level": 2
+ },
+ {
+  "code": "4100",
+  "name_nl": "Huur",
+  "name_en": "Rent",
+  "name_fr": "Loyer",
+  "level": 3,
+  "rgs_code": "WBedHuiBeh"
+ },
+ {
+  "code": "4110",
+  "name_nl": "Gas, water en elektriciteit",
+  "name_en": "Gas, water and electricity",
+  "name_fr": "Gaz, eau et électricité",
+  "level": 3,
+  "rgs_code": "WBedHuiGwe"
+ },
+ {
+  "code": "4120",
+  "name_nl": "Onderhoud gebouwen",
+  "name_en": "Building maintenance",
+  "name_fr": "Entretien des bâtiments",
+  "level": 3,
+  "rgs_code": "WBedHuiOng"
+ },
+ {
+  "code": "4130",
+  "name_nl": "Schoonmaakkosten",
+  "name_en": "Cleaning",
+  "name_fr": "Nettoyage",
+  "level": 3,
+  "rgs_code": "WBedHuiSch"
+ },
+ {
+  "code": "4140",
+  "name_nl": "Onroerendezaakbelasting",
+  "name_en": "Property tax",
+  "name_fr": "Précompte immobilier",
+  "level": 3,
+  "rgs_code": "WBedHuiOnz"
+ },
+ {
+  "code": "4150",
+  "name_nl": "Verzekering gebouwen",
+  "name_en": "Building insurance",
+  "name_fr": "Assurance des bâtiments",
+  "level": 3,
+  "rgs_code": "WBedHuiAoz"
+ },
+ {
+  "code": "4160",
+  "name_nl": "Beveiliging",
+  "name_en": "Security",
+  "name_fr": "Sécurité",
+  "level": 3,
+  "rgs_code": "WBedHuiBev"
+ },
+ {
+  "code": "4190",
+  "name_nl": "Overige huisvestingskosten",
+  "name_en": "Other premises expenses",
+  "name_fr": "Autres frais de locaux",
+  "level": 3,
+  "rgs_code": "WBedHuiOhv"
+ },
+ {
+  "code": "42",
+  "name_nl": "Exploitatie- en machinekosten",
+  "name_en": "Operating and machinery expenses",
+  "name_fr": "Frais d'exploitation et de machines",
+  "level": 2
+ },
+ {
+  "code": "4200",
+  "name_nl": "Reparatie en onderhoud inventaris",
+  "name_en": "Repairs and maintenance of fittings",
+  "name_fr": "Réparation et entretien du mobilier",
+  "level": 3,
+  "rgs_code": "WBedEemRoi"
+ },
+ {
+  "code": "4210",
+  "name_nl": "Kleine aanschaffingen",
+  "name_en": "Small purchases of equipment",
+  "name_fr": "Petit matériel",
+  "level": 3,
+  "rgs_code": "WBedEemKai"
+ },
+ {
+  "code": "4220",
+  "name_nl": "Gereedschap",
+  "name_en": "Tools",
+  "name_fr": "Outillage",
+  "level": 3,
+  "rgs_code": "WBedEemGsk"
+ },
+ {
+  "code": "4230",
+  "name_nl": "Huur machines",
+  "name_en": "Machine rental",
+  "name_fr": "Location de machines",
+  "level": 3,
+  "rgs_code": "WBedEemHum"
+ },
+ {
+  "code": "4240",
+  "name_nl": "Reparatie en onderhoud machines",
+  "name_en": "Repairs and maintenance of machinery",
+  "name_fr": "Réparation et entretien des machines",
+  "level": 3,
+  "rgs_code": "WBedEemRom"
+ },
+ {
+  "code": "4250",
+  "name_nl": "Werk door derden",
+  "name_en": "Work by third parties",
+  "name_fr": "Travaux par des tiers",
+  "level": 3,
+  "rgs_code": "WBedEemWdd"
+ },
+ {
+  "code": "4260",
+  "name_nl": "Verpakkingsmateriaal",
+  "name_en": "Packaging materials",
+  "name_fr": "Matériel d'emballage",
+  "level": 3,
+  "rgs_code": "WBedEemVpm"
+ },
+ {
+  "code": "4290",
+  "name_nl": "Overige exploitatiekosten",
+  "name_en": "Other operating expenses",
+  "name_fr": "Autres frais d'exploitation",
+  "level": 3,
+  "rgs_code": "WBedEemOee"
+ },
+ {
+  "code": "43",
+  "name_nl": "Verkoopkosten",
+  "name_en": "Selling expenses",
+  "name_fr": "Frais de vente",
+  "level": 2
+ },
+ {
+  "code": "4300",
+  "name_nl": "Reclame en advertenties",
+  "name_en": "Advertising",
+  "name_fr": "Publicité",
+  "level": 3,
+  "rgs_code": "WBedVkkRea"
+ },
+ {
+  "code": "4310",
+  "name_nl": "Website",
+  "name_en": "Website",
+  "name_fr": "Site web",
+  "level": 3,
+  "rgs_code": "WBedVkkWeb"
+ },
+ {
+  "code": "4320",
+  "name_nl": "Representatiekosten",
+  "name_en": "Entertainment",
+  "name_fr": "Frais de représentation",
+  "level": 3,
+  "rgs_code": "WBedVkkRep"
+ },
+ {
+  "code": "4330",
+  "name_nl": "Relatiegeschenken",
+  "name_en": "Business gifts",
+  "name_fr": "Cadeaux d'affaires",
+  "level": 3,
+  "rgs_code": "WBedVkkRel"
+ },
+ {
+  "code": "4340",
+  "name_nl": "Reis- en verblijfkosten",
+  "name_en": "Travel and accommodation",
+  "name_fr": "Frais de voyage et de séjour",
+  "level": 3,
+  "rgs_code": "WBedVkkRev"
+ },
+ {
+  "code": "4350",
+  "name_nl": "Beurzen",
+  "name_en": "Trade fairs",
+  "name_fr": "Salons",
+  "level": 3,
+  "rgs_code": "WBedVkkBeu"
+ },
+ {
+  "code": "4360",
+  "name_nl": "Vrachtkosten verkoop",
+  "name_en": "Freight on sales",
+  "name_fr": "Frais de port sur ventes",
+  "level": 3,
+  "rgs_code": "WBedVkkVrk"
+ },
+ {
+  "code": "4370",
+  "name_nl": "Verkoopprovisie",
+  "name_en": "Sales commission",
+  "name_fr": "Commissions sur ventes",
+  "level": 3,
+  "rgs_code": "WBedVkkVkp"
+ },
+ {
+  "code": "4380",
+  "name_nl": "Afgeboekte debiteuren",
+  "name_en": "Bad debts written off",
+  "name_fr": "Créances irrécouvrables",
+  "level": 3,
+  "rgs_code": "WBedVkkAdd"
+ },
+ {
+  "code": "4385",
+  "name_nl": "Dotatie voorziening dubieuze debiteuren",
+  "name_en": "Addition to allowance for doubtful receivables",
+  "name_fr": "Dotation aux réductions de valeur sur créances",
+  "level": 3,
+  "rgs_code": "WBedVkkDvd"
+ },
+ {
+  "code": "4390",
+  "name_nl": "Overige verkoopkosten",
+  "name_en": "Other selling expenses",
+  "name_fr": "Autres frais de vente",
+  "level": 3,
+  "rgs_code": "WBedVkkOvr"
+ },
+ {
+  "code": "44",
+  "name_nl": "Autokosten",
+  "name_en": "Car expenses",
+  "name_fr": "Frais de véhicules",
+  "level": 2
+ },
+ {
+  "code": "4400",
+  "name_nl": "Brandstof",
+  "name_en": "Fuel",
+  "name_fr": "Carburant",
+  "level": 3,
+  "rgs_code": "WBedAutBra"
+ },
+ {
+  "code": "4410",
+  "name_nl": "Reparatie en onderhoud auto's",
+  "name_en": "Car repairs and maintenance",
+  "name_fr": "Réparation et entretien des véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutRoa"
+ },
+ {
+  "code": "4420",
+  "name_nl": "Verzekering auto's",
+  "name_en": "Car insurance",
+  "name_fr": "Assurance des véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutAsa"
+ },
+ {
+  "code": "4430",
+  "name_nl": "Motorrijtuigenbelasting",
+  "name_en": "Motor vehicle tax",
+  "name_fr": "Taxe de circulation",
+  "level": 3,
+  "rgs_code": "WBedAutMot"
+ },
+ {
+  "code": "4440",
+  "name_nl": "Leasekosten auto's",
+  "name_en": "Car lease",
+  "name_fr": "Leasing de véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutOpa"
+ },
+ {
+  "code": "4450",
+  "name_nl": "Parkeerkosten",
+  "name_en": "Parking",
+  "name_fr": "Stationnement",
+  "level": 3,
+  "rgs_code": "WBedAutPar"
+ },
+ {
+  "code": "4460",
+  "name_nl": "Privégebruik auto's",
+  "name_en": "Private use of cars",
+  "name_fr": "Usage privé des véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutPga"
+ },
+ {
+  "code": "4465",
+  "name_nl": "Btw privégebruik auto's",
+  "name_en": "VAT on private use of cars",
+  "name_fr": "TVA sur usage privé des véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutBop"
+ },
+ {
+  "code": "4490",
+  "name_nl": "Overige autokosten",
+  "name_en": "Other car expenses",
+  "name_fr": "Autres frais de véhicules",
+  "level": 3,
+  "rgs_code": "WBedAutOak"
+ },
+ {
+  "code": "45",
+  "name_nl": "Transportkosten",
+  "name_en": "Transport expenses",
+  "name_fr": "Frais de transport",
+  "level": 2
+ },
+ {
+  "code": "4500",
+  "name_nl": "Transportkosten",
+  "name_en": "Transport",
+  "name_fr": "Transport",
+  "level": 3,
+  "rgs_code": "WBedTraOtr"
+ },
+ {
+  "code": "4510",
+  "name_nl": "Opslagkosten",
+  "name_en": "Storage",
+  "name_fr": "Frais de stockage",
+  "level": 3,
+  "rgs_code": "WBedTraOpk"
+ },
+ {
+  "code": "4520",
+  "name_nl": "Afhandelingskosten invoer",
+  "name_en": "Import handling",
+  "name_fr": "Frais de dédouanement",
+  "level": 3,
+  "rgs_code": "WBedTraAki"
+ },
+ {
+  "code": "46",
+  "name_nl": "Kantoorkosten",
+  "name_en": "Office expenses",
+  "name_fr": "Frais de bureau",
+  "level": 2
+ },
+ {
+  "code": "4600",
+  "name_nl": "Kantoorbenodigdheden",
+  "name_en": "Office supplies",
+  "name_fr": "Fournitures de bureau",
+  "level": 3,
+  "rgs_code": "WBedKanKan"
+ },
+ {
+  "code": "4605",
+  "name_nl": "Porti",
+  "name_en": "Postage",
+  "name_fr": "Frais postaux",
+  "level": 3,
+  "rgs_code": "WBedKanPor"
+ },
+ {
+  "code": "4610",
+  "name_nl": "Telefoon en internet",
+  "name_en": "Telephone and internet",
+  "name_fr": "Téléphone et internet",
+  "level": 3,
+  "rgs_code": "WBedKanTef"
+ },
+ {
+  "code": "4615",
+  "name_nl": "Drukwerk",
+  "name_en": "Printing",
+  "name_fr": "Imprimés",
+  "level": 3,
+  "rgs_code": "WBedKanDru"
+ },
+ {
+  "code": "4620",
+  "name_nl": "Kleine aanschaffingen kantoor",
+  "name_en": "Small office purchases",
+  "name_fr": "Petit matériel de bureau",
+  "level": 3,
+  "rgs_code": "WBedKanKak"
+ },
+ {
+  "code": "4625",
+  "name_nl": "Contributies en abonnementen",
+  "name_en": "Memberships and subscriptions",
+  "name_fr": "Cotisations et abonnements",
+  "level": 3,
+  "rgs_code": "WBedKanCea"
+ },
+ {
+  "code": "4630",
+  "name_nl": "Vakliteratuur",
+  "name_en": "Professional literature",
+  "name_fr": "Documentation professionnelle",
+  "level": 3,
+  "rgs_code": "WBedKanVak"
+ },
+ {
+  "code": "4635",
+  "name_nl": "Automatisering",
+  "name_en": "IT costs",
+  "name_fr": "Frais informatiques",
+  "level": 3,
+  "rgs_code": "WBedKanKoa"
+ },
+ {
+  "code": "4640",
+  "name_nl": "Software-abonnementen",
+  "name_en": "Software subscriptions",
+  "name_fr": "Abonnements logiciels",
+  "level": 3,
+  "rgs_code": "WBedKanSof"
+ },
+ {
+  "code": "4690",
+  "name_nl": "Overige kantoorkosten",
+  "name_en": "Other office expenses",
+  "name_fr": "Autres frais de bureau",
+  "level": 3,
+  "rgs_code": "WBedKanOka"
+ },
+ {
+  "code": "47",
+  "name_nl": "Algemene kosten",
+  "name_en": "General expenses",
+  "name_fr": "Frais généraux",
+  "level": 2
+ },
+ {
+  "code": "4700",
+  "name_nl": "Accountantskosten",
+  "name_en": "Accountancy fees",
+  "name_fr": "Honoraires comptables",
+  "level": 3,
+  "rgs_code": "WBedAeaAea"
+ },
+ {
+  "code": "4710",
+  "name_nl": "Advieskosten",
+  "name_en": "Consultancy fees",
+  "name_fr": "Honoraires de conseil",
+  "level": 3,
+  "rgs_code": "WBedAeaAdv"
+ },
+ {
+  "code": "4715",
+  "name_nl": "Notariskosten",
+  "name_en": "Notary fees",
+  "name_fr": "Frais de notaire",
+  "level": 3,
+  "rgs_code": "WBedAeaNot"
+ },
+ {
+  "code": "4720",
+  "name_nl": "Juridische kosten",
+  "name_en": "Legal fees",
+  "name_fr": "Frais juridiques",
+  "level": 3,
+  "rgs_code": "WBedAeaAej"
+ },
+ {
+  "code": "4730",
+  "name_nl": "Bedrijfsaansprakelijkheidsverzekering",
+  "name_en": "Business liability insurance",
+  "name_fr": "Assurance responsabilité civile",
+  "level": 3,
+  "rgs_code": "WBedAssBea"
+ },
+ {
+  "code": "4735",
+  "name_nl": "Overige verzekeringen",
+  "name_en": "Other insurance",
+  "name_fr": "Autres assurances",
+  "level": 3,
+  "rgs_code": "WBedAssOva"
+ },
+ {
+  "code": "4740",
+  "name_nl": "Bankkosten",
+  "name_en": "Bank charges",
+  "name_fr": "Frais bancaires",
+  "level": 3,
+  "rgs_code": "WBedAdlBan"
+ },
+ {
+  "code": "4745",
+  "name_nl": "Kasverschillen",
+  "name_en": "Cash differences",
+  "name_fr": "Différences de caisse",
+  "level": 3,
+  "rgs_code": "WBedAdlKav"
+ },
+ {
+  "code": "4750",
+  "name_nl": "Betalingsverschillen",
+  "name_en": "Payment differences",
+  "name_fr": "Différences de paiement",
+  "level": 3,
+  "rgs_code": "WBedAdlBet"
+ },
+ {
+  "code": "4755",
+  "name_nl": "Niet-aftrekbare btw",
+  "name_en": "Non-deductible VAT",
+  "name_fr": "TVA non déductible",
+  "level": 3,
+  "rgs_code": "WBedAdlNbo"
+ },
+ {
+  "code": "4760",
+  "name_nl": "Boetes en verhogingen",
+  "name_en": "Fines and surcharges",
+  "name_fr": "Amendes et majorations",
+  "level": 3,
+  "rgs_code": "WBedAdlBev"
+ },
+ {
+  "code": "4765",
+  "name_nl": "Leges en vergunningen",
+  "name_en": "Fees and permits",
+  "name_fr": "Taxes et permis",
+  "level": 3,
+  "rgs_code": "WBedOrgLgv"
+ },
+ {
+  "code": "4770",
+  "name_nl": "Giften en donaties",
+  "name_en": "Gifts and donations",
+  "name_fr": "Dons",
+  "level": 3,
+  "rgs_code": "WBedOrgKgd"
+ },
+ {
+  "code": "4790",
+  "name_nl": "Algemene kosten",
+  "name_en": "General expenses",
+  "name_fr": "Frais généraux",
+  "level": 3,
+  "rgs_code": "WBedAlkOal"
+ },
+ {
+  "code": "48",
+  "name_nl": "Afschrijvingen",
+  "name_en": "Depreciation and amortisation",
+  "name_fr": "Amortissements",
+  "level": 2
+ },
+ {
+  "code": "4800",
+  "name_nl": "Afschrijving goodwill",
+  "name_en": "Amortisation of goodwill",
+  "name_fr": "Amortissement du goodwill",
+  "level": 3,
+  "rgs_code": "WAfsAivGoo"
+ },
+ {
+  "code": "4805",
+  "name_nl": "Afschrijving concessies, vergunningen en intellectuele eigendom",
+  "name_en": "Amortisation of concessions, licences and intellectual property",
+  "name_fr": "Amortissement des concessions, licences et propriété intellectuelle",
+  "level": 3,
+  "rgs_code": "WAfsAivCev"
+ },
+ {
+  "code": "4810",
+  "name_nl": "Afschrijving ontwikkelingskosten",
+  "name_en": "Amortisation of development costs",
+  "name_fr": "Amortissement des frais de développement",
+  "level": 3,
+  "rgs_code": "WAfsAivKoe"
+ },
+ {
+  "code": "4820",
+  "name_nl": "Afschrijving bedrijfsgebouwen",
+  "name_en": "Depreciation of buildings",
+  "name_fr": "Amortissement des bâtiments",
+  "level": 3,
+  "rgs_code": "WAfsAmvBeg"
+ },
+ {
+  "code": "4825",
+  "name_nl": "Afschrijving verbouwingen",
+  "name_en": "Depreciation of renovations",
+  "name_fr": "Amortissement des transformations",
+  "level": 3,
+  "rgs_code": "WAfsAmvVeb"
+ },
+ {
+  "code": "4830",
+  "name_nl": "Afschrijving machines en installaties",
+  "name_en": "Depreciation of machinery and equipment",
+  "name_fr": "Amortissement des machines et installations",
+  "level": 3,
+  "rgs_code": "WAfsAmvMei"
+ },
+ {
+  "code": "4835",
+  "name_nl": "Afschrijving inventaris",
+  "name_en": "Depreciation of furniture and fittings",
+  "name_fr": "Amortissement du mobilier",
+  "level": 3,
+  "rgs_code": "WAfsAmvBei"
+ },
+ {
+  "code": "4840",
+  "name_nl": "Afschrijving auto's en andere vervoermiddelen",
+  "name_en": "Depreciation of vehicles",
+  "name_fr": "Amortissement des véhicules",
+  "level": 3,
+  "rgs_code": "WAfsAmvTev"
+ },
+ {
+  "code": "4845",
+  "name_nl": "Afschrijving andere vaste bedrijfsmiddelen",
+  "name_en": "Depreciation of other fixed operating assets",
+  "name_fr": "Amortissement des autres immobilisations corporelles",
+  "level": 3,
+  "rgs_code": "WAfsAmvObe"
+ },
+ {
+  "code": "4850",
+  "name_nl": "Boekresultaat machines en installaties",
+  "name_en": "Gain or loss on disposal of machinery",
+  "name_fr": "Résultat de cession des machines",
+  "level": 3,
+  "rgs_code": "WAfsRvmMei"
+ },
+ {
+  "code": "4855",
+  "name_nl": "Boekresultaat inventaris",
+  "name_en": "Gain or loss on disposal of fittings",
+  "name_fr": "Résultat de cession du mobilier",
+  "level": 3,
+  "rgs_code": "WAfsRvmBei"
+ },
+ {
+  "code": "4860",
+  "name_nl": "Boekresultaat auto's en andere vervoermiddelen",
+  "name_en": "Gain or loss on disposal of vehicles",
+  "name_fr": "Résultat de cession des véhicules",
+  "level": 3,
+  "rgs_code": "WAfsRvmTev"
+ },
+ {
+  "code": "7",
+  "name_nl": "Kostprijs van de omzet",
+  "name_en": "Cost of sales",
+  "name_fr": "Coût des ventes",
+  "level": 1
+ },
+ {
+  "code": "70",
+  "name_nl": "Kostprijs van de omzet",
+  "name_en": "Cost of sales",
+  "name_fr": "Coût des ventes",
+  "level": 2
+ },
+ {
+  "code": "7000",
+  "name_nl": "Inkoopwaarde handelsgoederen",
+  "name_en": "Cost of goods for resale",
+  "name_fr": "Achats de marchandises",
+  "level": 3,
+  "rgs_code": "WKprInhInh"
+ },
+ {
+  "code": "7010",
+  "name_nl": "Voorraadverschillen",
+  "name_en": "Inventory differences",
+  "name_fr": "Écarts d'inventaire",
+  "level": 3,
+  "rgs_code": "WKprInhVrv"
+ },
+ {
+  "code": "7020",
+  "name_nl": "Uitbesteed werk",
+  "name_en": "Subcontracted work",
+  "name_fr": "Sous-traitance",
+  "level": 3,
+  "rgs_code": "WKprKuwKuw"
+ },
+ {
+  "code": "7030",
+  "name_nl": "Andere externe kosten",
+  "name_en": "Other external costs",
+  "name_fr": "Autres charges externes",
+  "level": 3,
+  "rgs_code": "WKprKuwAek"
+ },
+ {
+  "code": "7040",
+  "name_nl": "Inkoopkortingen en bonussen",
+  "name_en": "Purchase discounts and rebates",
+  "name_fr": "Remises et ristournes sur achats",
+  "level": 3,
+  "rgs_code": "WKprLebLeb"
+ },
+ {
+  "code": "7050",
+  "name_nl": "Betalingskortingen op inkopen",
+  "name_en": "Cash discounts received",
+  "name_fr": "Escomptes obtenus",
+  "level": 3,
+  "rgs_code": "WKprBtkBec"
+ },
+ {
+  "code": "7060",
+  "name_nl": "Voorraadmutatie",
+  "name_en": "Change in inventories",
+  "name_fr": "Variation des stocks",
+  "level": 3,
+  "rgs_code": "WKprVomVom"
+ },
+ {
+  "code": "7070",
+  "name_nl": "Privégebruik goederen",
+  "name_en": "Private use of goods",
+  "name_fr": "Prélèvements de marchandises",
+  "level": 3,
+  "rgs_code": "WKprPrgPrg"
+ },
+ {
+  "code": "7080",
+  "name_nl": "Marge-inkopen",
+  "name_en": "Purchases under the margin scheme",
+  "name_fr": "Achats sous régime de la marge",
+  "level": 3,
+  "rgs_code": "WKprInhMai"
+ },
+ {
+  "code": "8",
+  "name_nl": "Omzet en overige opbrengsten",
+  "name_en": "Revenue and other income",
+  "name_fr": "Chiffre d'affaires et autres produits",
+  "level": 1
+ },
+ {
+  "code": "80",
+  "name_nl": "Omzet handelsgoederen",
+  "name_en": "Revenue from goods for resale",
+  "name_fr": "Ventes de marchandises",
+  "level": 2
+ },
+ {
+  "code": "8000",
+  "name_nl": "Omzet handelsgoederen hoog tarief (1a)",
+  "name_en": "Sales of goods, standard rate (1a)",
+  "name_fr": "Ventes de marchandises, taux normal (1a)",
+  "level": 3,
+  "rgs_code": "WOmzNohOlh"
+ },
+ {
+  "code": "8010",
+  "name_nl": "Omzet handelsgoederen laag tarief (1b)",
+  "name_en": "Sales of goods, reduced rate (1b)",
+  "name_fr": "Ventes de marchandises, taux réduit (1b)",
+  "level": 3,
+  "rgs_code": "WOmzNohOlv"
+ },
+ {
+  "code": "8020",
+  "name_nl": "Omzet handelsgoederen 0% of verlegd (1e)",
+  "name_en": "Sales of goods, 0 % or reverse charge (1e)",
+  "name_fr": "Ventes de marchandises, 0 % ou autoliquidation (1e)",
+  "level": 3,
+  "rgs_code": "WOmzNohOlg"
+ },
+ {
+  "code": "8030",
+  "name_nl": "Omzet handelsgoederen buiten de EU (3a)",
+  "name_en": "Sales of goods outside the EU (3a)",
+  "name_fr": "Ventes de marchandises hors UE (3a)",
+  "level": 3,
+  "rgs_code": "WOmzNohOln"
+ },
+ {
+  "code": "8040",
+  "name_nl": "Omzet handelsgoederen binnen de EU (3b)",
+  "name_en": "Sales of goods within the EU (3b)",
+  "name_fr": "Ventes intracommunautaires de marchandises (3b)",
+  "level": 3,
+  "rgs_code": "WOmzNohOli"
+ },
+ {
+  "code": "8050",
+  "name_nl": "Afstandsverkopen binnen de EU (3c)",
+  "name_en": "Distance sales within the EU (3c)",
+  "name_fr": "Ventes à distance dans l'UE (3c)",
+  "level": 3,
+  "rgs_code": "WOmzNohOla"
+ },
+ {
+  "code": "8060",
+  "name_nl": "Margeverkopen",
+  "name_en": "Sales under the margin scheme",
+  "name_fr": "Ventes sous régime de la marge",
+  "level": 3,
+  "rgs_code": "WOmzNohOmr"
+ },
+ {
+  "code": "8070",
+  "name_nl": "Omzet handelsgoederen vrijgesteld",
+  "name_en": "Exempt sales of goods",
+  "name_fr": "Ventes de marchandises exonérées",
+  "level": 3,
+  "rgs_code": "WOmzNohNod"
+ },
+ {
+  "code": "8080",
+  "name_nl": "Privégebruik handelsgoederen (1d)",
+  "name_en": "Private use of goods for resale (1d)",
+  "name_fr": "Usage privé de marchandises (1d)",
+  "level": 3,
+  "rgs_code": "WOmzNohOpg"
+ },
+ {
+  "code": "81",
+  "name_nl": "Omzet diensten",
+  "name_en": "Revenue from services",
+  "name_fr": "Prestations de services",
+  "level": 2
+ },
+ {
+  "code": "8100",
+  "name_nl": "Omzet diensten hoog tarief (1a)",
+  "name_en": "Services, standard rate (1a)",
+  "name_fr": "Prestations de services, taux normal (1a)",
+  "level": 3,
+  "rgs_code": "WOmzNodOdh"
+ },
+ {
+  "code": "8110",
+  "name_nl": "Omzet diensten laag tarief (1b)",
+  "name_en": "Services, reduced rate (1b)",
+  "name_fr": "Prestations de services, taux réduit (1b)",
+  "level": 3,
+  "rgs_code": "WOmzNodOdl"
+ },
+ {
+  "code": "8120",
+  "name_nl": "Omzet diensten 0% of verlegd (1e)",
+  "name_en": "Services, 0 % or reverse charge (1e)",
+  "name_fr": "Prestations de services, 0 % ou autoliquidation (1e)",
+  "level": 3,
+  "rgs_code": "WOmzNodOdg"
+ },
+ {
+  "code": "8130",
+  "name_nl": "Omzet diensten buiten de EU (3a)",
+  "name_en": "Services outside the EU (3a)",
+  "name_fr": "Prestations de services hors UE (3a)",
+  "level": 3,
+  "rgs_code": "WOmzNodOdb"
+ },
+ {
+  "code": "8140",
+  "name_nl": "Omzet diensten binnen de EU (3b)",
+  "name_en": "Services within the EU (3b)",
+  "name_fr": "Prestations de services intracommunautaires (3b)",
+  "level": 3,
+  "rgs_code": "WOmzNodOdi"
+ },
+ {
+  "code": "8150",
+  "name_nl": "Omzet installatie binnen de EU (3c)",
+  "name_en": "Installation within the EU (3c)",
+  "name_fr": "Installations dans l'UE (3c)",
+  "level": 3,
+  "rgs_code": "WOmzNodOda"
+ },
+ {
+  "code": "8170",
+  "name_nl": "Omzet diensten vrijgesteld",
+  "name_en": "Exempt services",
+  "name_fr": "Prestations de services exonérées",
+  "level": 3,
+  "rgs_code": "WOmzNodNod"
+ },
+ {
+  "code": "82",
+  "name_nl": "Omzet eigen producten",
+  "name_en": "Revenue from own products",
+  "name_fr": "Ventes de produits fabriqués",
+  "level": 2
+ },
+ {
+  "code": "8200",
+  "name_nl": "Omzet eigen producten hoog tarief (1a)",
+  "name_en": "Sales of own products, standard rate (1a)",
+  "name_fr": "Ventes de produits fabriqués, taux normal (1a)",
+  "level": 3,
+  "rgs_code": "WOmzNopOlh"
+ },
+ {
+  "code": "8210",
+  "name_nl": "Omzet eigen producten laag tarief (1b)",
+  "name_en": "Sales of own products, reduced rate (1b)",
+  "name_fr": "Ventes de produits fabriqués, taux réduit (1b)",
+  "level": 3,
+  "rgs_code": "WOmzNopOlv"
+ },
+ {
+  "code": "8220",
+  "name_nl": "Omzet eigen producten 0% of verlegd (1e)",
+  "name_en": "Sales of own products, 0 % or reverse charge (1e)",
+  "name_fr": "Ventes de produits fabriqués, 0 % ou autoliquidation (1e)",
+  "level": 3,
+  "rgs_code": "WOmzNopOlg"
+ },
+ {
+  "code": "8230",
+  "name_nl": "Omzet eigen producten buiten de EU (3a)",
+  "name_en": "Sales of own products outside the EU (3a)",
+  "name_fr": "Ventes de produits fabriqués hors UE (3a)",
+  "level": 3,
+  "rgs_code": "WOmzNopOln"
+ },
+ {
+  "code": "8240",
+  "name_nl": "Omzet eigen producten binnen de EU (3b)",
+  "name_en": "Sales of own products within the EU (3b)",
+  "name_fr": "Ventes intracommunautaires de produits fabriqués (3b)",
+  "level": 3,
+  "rgs_code": "WOmzNopOli"
+ },
+ {
+  "code": "8250",
+  "name_nl": "Afstandsverkopen eigen producten binnen de EU (3c)",
+  "name_en": "Distance sales of own products within the EU (3c)",
+  "name_fr": "Ventes à distance de produits fabriqués dans l'UE (3c)",
+  "level": 3,
+  "rgs_code": "WOmzNopOla"
+ },
+ {
+  "code": "84",
+  "name_nl": "Overige omzet en kortingen",
+  "name_en": "Other revenue and discounts",
+  "name_fr": "Autres ventes et remises",
+  "level": 2
+ },
+ {
+  "code": "8400",
+  "name_nl": "Overige omzet",
+  "name_en": "Other revenue",
+  "name_fr": "Autres ventes",
+  "level": 3,
+  "rgs_code": "WOmzNooOnw"
+ },
+ {
+  "code": "8410",
+  "name_nl": "Omzet nog te factureren",
+  "name_en": "Revenue not yet invoiced",
+  "name_fr": "Ventes à facturer",
+  "level": 3,
+  "rgs_code": "WOmzNooNtf"
+ },
+ {
+  "code": "8420",
+  "name_nl": "Verleende kortingen",
+  "name_en": "Discounts granted",
+  "name_fr": "Remises accordées",
+  "level": 3,
+  "rgs_code": "WOmzKebVek"
+ },
+ {
+  "code": "8430",
+  "name_nl": "Betalingskortingen debiteuren",
+  "name_en": "Cash discounts granted",
+  "name_fr": "Escomptes accordés",
+  "level": 3,
+  "rgs_code": "WKprBtkBed"
+ },
+ {
+  "code": "8440",
+  "name_nl": "Provisies",
+  "name_en": "Commissions",
+  "name_fr": "Commissions",
+  "level": 3,
+  "rgs_code": "WOmzKebPrv"
+ },
+ {
+  "code": "85",
+  "name_nl": "Overige bedrijfsopbrengsten",
+  "name_en": "Other operating income",
+  "name_fr": "Autres produits d'exploitation",
+  "level": 2
+ },
+ {
+  "code": "8500",
+  "name_nl": "Overige opbrengsten",
+  "name_en": "Other income",
+  "name_fr": "Autres produits",
+  "level": 3,
+  "rgs_code": "WOvbOvoOvo"
+ },
+ {
+  "code": "9",
+  "name_nl": "Financiële baten en lasten en belastingen",
+  "name_en": "Financial income and expenses, taxes",
+  "name_fr": "Produits et charges financiers, impôts",
+  "level": 1
+ },
+ {
+  "code": "90",
+  "name_nl": "Financiële baten",
+  "name_en": "Financial income",
+  "name_fr": "Produits financiers",
+  "level": 2
+ },
+ {
+  "code": "9000",
+  "name_nl": "Rente bankrekeningen",
+  "name_en": "Interest on bank accounts",
+  "name_fr": "Intérêts sur comptes bancaires",
+  "level": 3,
+  "rgs_code": "WFbeRlmObr"
+ },
+ {
+  "code": "9010",
+  "name_nl": "Rente depositorekeningen",
+  "name_en": "Interest on deposit accounts",
+  "name_fr": "Intérêts sur comptes de dépôt",
+  "level": 3,
+  "rgs_code": "WFbeRlmOdr"
+ },
+ {
+  "code": "9020",
+  "name_nl": "Rente vorderingen op aandeelhouders",
+  "name_en": "Interest on receivables from shareholders",
+  "name_fr": "Intérêts sur créances envers les actionnaires",
+  "level": 3,
+  "rgs_code": "WFbeRlmRva"
+ },
+ {
+  "code": "9030",
+  "name_nl": "Overige rentebaten",
+  "name_en": "Other interest income",
+  "name_fr": "Autres produits d'intérêts",
+  "level": 3,
+  "rgs_code": "WFbeRlmAre"
+ },
+ {
+  "code": "9040",
+  "name_nl": "Dividendopbrengsten",
+  "name_en": "Dividend income",
+  "name_fr": "Dividendes reçus",
+  "level": 3,
+  "rgs_code": "WFbeRlmDob"
+ },
+ {
+  "code": "91",
+  "name_nl": "Financiële lasten",
+  "name_en": "Financial expenses",
+  "name_fr": "Charges financières",
+  "level": 2
+ },
+ {
+  "code": "9100",
+  "name_nl": "Rente hypothecaire leningen",
+  "name_en": "Interest on mortgage loans",
+  "name_fr": "Intérêts sur emprunts hypothécaires",
+  "level": 3,
+  "rgs_code": "WFbeRlsRhl"
+ },
+ {
+  "code": "9110",
+  "name_nl": "Rente leningen bank",
+  "name_en": "Interest on bank loans",
+  "name_fr": "Intérêts sur emprunts bancaires",
+  "level": 3,
+  "rgs_code": "WFbeRlsRlk"
+ },
+ {
+  "code": "9120",
+  "name_nl": "Rente financieringen",
+  "name_en": "Interest on financing",
+  "name_fr": "Intérêts sur financements",
+  "level": 3,
+  "rgs_code": "WFbeRlsRef"
+ },
+ {
+  "code": "9130",
+  "name_nl": "Rente schulden aan aandeelhouders",
+  "name_en": "Interest on payables to shareholders",
+  "name_fr": "Intérêts sur dettes envers les actionnaires",
+  "level": 3,
+  "rgs_code": "WFbeRlsRsa"
+ },
+ {
+  "code": "9140",
+  "name_nl": "Rente en kosten bank",
+  "name_en": "Bank interest and charges",
+  "name_fr": "Intérêts et frais bancaires",
+  "level": 3,
+  "rgs_code": "WFbeOrlRkb"
+ },
+ {
+  "code": "9150",
+  "name_nl": "Rente belastingen",
+  "name_en": "Interest on taxes",
+  "name_fr": "Intérêts sur impôts",
+  "level": 3,
+  "rgs_code": "WFbeOrlRlb"
+ },
+ {
+  "code": "9190",
+  "name_nl": "Overige rentelasten",
+  "name_en": "Other interest expenses",
+  "name_fr": "Autres charges d'intérêts",
+  "level": 3,
+  "rgs_code": "WFbeOrlOrl"
+ },
+ {
+  "code": "92",
+  "name_nl": "Koersverschillen",
+  "name_en": "Exchange differences",
+  "name_fr": "Différences de change",
+  "level": 2
+ },
+ {
+  "code": "9200",
+  "name_nl": "Koersverschillen",
+  "name_en": "Exchange differences",
+  "name_fr": "Différences de change",
+  "level": 3,
+  "rgs_code": "WFbeWisWis"
+ },
+ {
+  "code": "95",
+  "name_nl": "Belastingen naar de winst",
+  "name_en": "Income taxes",
+  "name_fr": "Impôts sur le résultat",
+  "level": 2
+ },
+ {
+  "code": "9500",
+  "name_nl": "Vennootschapsbelasting boekjaar",
+  "name_en": "Corporate income tax for the year",
+  "name_fr": "Impôt des sociétés de l'exercice",
+  "level": 3,
+  "rgs_code": "WBelBgrBgr"
+ },
+ {
+  "code": "9510",
+  "name_nl": "Vennootschapsbelasting vorige boekjaren",
+  "name_en": "Corporate income tax for prior years",
+  "name_fr": "Impôt des sociétés des exercices antérieurs",
+  "level": 3,
+  "rgs_code": "WBelBgrBuv"
+ }
+]

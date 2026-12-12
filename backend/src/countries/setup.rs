@@ -110,6 +110,12 @@ pub static HU: LazyLock<Setup> = LazyLock::new(|| {
         include_str!("../../../countries/hu/setup.json"),
     )
 });
+pub static NL: LazyLock<Setup> = LazyLock::new(|| {
+    parse_setup(
+        "nl/setup.json",
+        include_str!("../../../countries/nl/setup.json"),
+    )
+});
 pub static BE_RATES: LazyLock<DatedList<VatRate>> = LazyLock::new(|| {
     parse_rates(
         "be/vat_rates.json",
@@ -120,6 +126,13 @@ pub static HU_RATES: LazyLock<DatedList<VatRate>> = LazyLock::new(|| {
     parse_rates(
         "hu/vat_rates.json",
         include_str!("../../../countries/hu/vat_rates.json"),
+    )
+});
+
+pub static NL_RATES: LazyLock<DatedList<VatRate>> = LazyLock::new(|| {
+    parse_rates(
+        "nl/vat_rates.json",
+        include_str!("../../../countries/nl/vat_rates.json"),
     )
 });
 
