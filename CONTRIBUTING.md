@@ -72,3 +72,67 @@ If you have any questions, feel free to open an issue or contact the maintainer 
 ---
 
 Thank you for helping make this project better!
+
+## Additional rules in this fork
+
+This repository is a fork of [kovacsdavid/obvia](https://github.com/kovacsdavid/obvia)
+(see [GOVERNANCE.md](./GOVERNANCE.md)). The rules above apply unchanged: DCO
+sign-off and Conventional Commits on every commit. In addition:
+
+### Tests and golden files
+
+- Run the checks in [AGENTS.md](./AGENTS.md) before a pull request. A change
+  in behaviour comes with a test.
+- A database rule (trigger, constraint) gets a case in the SQL script of its
+  area in `backend/testing/sql/`.
+- The golden files in `backend/testing/golden/` record the exact output
+  (PDF text, UBL, Intervat XML, listings, Belcotax, XBRL). Never rewrite them
+  to make a test pass. Rewrite them (`OBVIA_UPDATE_GOLDEN=1`) only when the
+  output is meant to change, in a commit of its own whose message says why;
+  see `backend/testing/golden/README.md`.
+
+### Country packs
+
+Legal rules live in `countries/` as dated data. How to change a rule or add a
+country is in [countries/README.md](./countries/README.md); the design is in
+`docs/country-pack.md`. A law change is a new entry with `valid_from`, never
+an edit of the old one, plus a test with a document before and after the
+date. You can also send the data (rates, chart of accounts, legal mentions,
+forms) in an issue and the maintainers build the pack.
+
+### A source for every legal rule
+
+Every legal rule (rate, threshold, grid, mention, account, deadline) names
+its source: the act and article, and a link to the official text. In data
+this is the `source` field; in a design document a "Sources" table. A fact
+that is not yet checked is marked "to verify" and is not used in code until
+it is.
+
+### No legal conformity claims without validation
+
+Do not write that Obvia or a part of it is "compliant", "certified",
+"approved" or "conform" (in code, screens, documentation, pull requests or
+release notes) unless the output was validated with the official validator
+or test environment of the authority concerned, and the documentation says
+which one, which version and when. Without that, describe what the code does
+and how it was tested.
+
+### Upstream files and migrations
+
+- Keep changes to files that come from upstream as small as possible, in
+  commits of their own; see [docs/upstream-strategy.md](./docs/upstream-strategy.md).
+- A new migration gets its real creation time as version
+  (`sqlx migrate add -r <name>`), never an earlier or future date. A
+  migration is never edited once it is on `main`.
+
+### Third-party material
+
+Data or code from another source is added only with its licence respected
+and an entry in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md). Odoo
+Community and OCA may be read as a functional reference; no file is copied
+from them, and Odoo Enterprise is not used at all (`docs/adr/0013-odoo-as-functional-reference-only.md`).
+
+### Security
+
+Report vulnerabilities privately as described in [SECURITY.md](./SECURITY.md),
+not in a public issue.
