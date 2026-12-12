@@ -1,0 +1,22 @@
+{
+  "tax_categories": [
+    { "code": "AK", "group": "taxable", "law": "Általános adókulcs" },
+    { "code": "AAM", "group": "exempt", "law": "Alanyi adómentes – XIII. fejezet" },
+    { "code": "TAM", "group": "exempt", "law": "Tárgyi adómentes – 85. §, 86. §" },
+    { "code": "KBAET", "group": "exempt", "law": "Közösségen belüli adómentes termékértékesítés – 89. §" },
+    { "code": "KBAUK", "group": "exempt", "law": "Új közlekedési eszköz Közösségen belüli értékesítése – 89. § (2)" },
+    { "code": "EAM", "group": "exempt", "law": "Termékexport – 98–109. §" },
+    { "code": "NAM", "group": "exempt", "law": "Nemzetközi ügyletekhez kapcsolódó mentesség – 93–95. §, 110–118. §" },
+    { "code": "ATK", "group": "out_of_scope", "law": "Tárgyi hatályon kívül – 2–3. §" },
+    { "code": "EUFAD37", "group": "out_of_scope", "law": "Másik tagállamban teljesített, 37. § (1) szerinti szolgáltatás" },
+    { "code": "EUFADE", "group": "out_of_scope", "law": "Másik tagállamban teljesített, egyéb fordítottan adózó ügylet" },
+    { "code": "EUE", "group": "out_of_scope", "law": "Másik tagállamban teljesített, nem fordítottan adózó ügylet" },
+    { "code": "HO", "group": "out_of_scope", "law": "Harmadik országban teljesített ügylet" },
+    { "code": "REFUNDABLE_VAT", "group": "free_of_charge", "law": "Ingyenes ügylet, az áfát a kedvezményezett megtéríti – 11. §, 14. §" },
+    { "code": "NONREFUNDABLE_VAT", "group": "free_of_charge", "law": "Ingyenes ügylet, az áfát a kedvezményezett nem téríti meg – 11. §, 14. §" }
+  ],
+  "source": {
+    "law": "Áfa tv. (Act CXXVII of 2007), as the upstream Obvia lists the categories",
+    "note": "The section numbers are those of the upstream code comments; to verify against the act."
+  }
+}

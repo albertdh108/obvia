@@ -133,6 +133,8 @@ pub struct CountryView {
     pub selectable: bool,
     /// The pack's address format; `null`: the international one.
     pub address_format: Option<AddressFormat>,
+    /// The pack's national VAT categories; `null`: the European ones.
+    pub tax_categories: Option<Vec<crate::countries::NationalTaxCategory>>,
 }
 
 /// The country data the screens need.
@@ -167,6 +169,7 @@ pub fn countries(date: NaiveDate) -> Countries {
                     } else {
                         None
                     },
+                    tax_categories: pack.tax_categories().map(<[_]>::to_vec),
                 }
             })
             .collect(),
@@ -372,6 +375,7 @@ mod tests {
             .unwrap();
         assert_eq!(be["selectable"], true);
         assert_eq!(be["address_format"]["line_style"], "street_first");
+        assert!(be["tax_categories"].is_null());
         let nl = data["countries"]
             .as_array()
             .unwrap()
@@ -409,6 +413,7 @@ mod tests {
             hu.address_format.unwrap().line_style,
             crate::countries::address::LineStyle::Hungarian
         );
+        assert_eq!(hu.tax_categories.unwrap()[0].code, "AK");
     }
 
     #[test]

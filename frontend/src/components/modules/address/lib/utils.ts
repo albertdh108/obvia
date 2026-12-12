@@ -37,9 +37,6 @@ export function normalizeAddress(address: Address | null): Address | null {
     };
 }
 
-/** Hungary: the tax form still has its own categories (until step A6). */
-export const HUNGARY = "HU";
-
 export const defaultAddress = () => ({
     id: "",
     type: "full_address",

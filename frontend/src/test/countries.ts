@@ -159,6 +159,24 @@ export const INTERNATIONAL_ADDRESS: AddressFormat = {
     ),
 };
 
+/** `countries/hu/tax_categories.json`, as the server sends it. */
+export const HU_TAX_CATEGORIES = [
+    { code: "AK", group: "taxable" },
+    { code: "AAM", group: "exempt" },
+    { code: "TAM", group: "exempt" },
+    { code: "KBAET", group: "exempt" },
+    { code: "KBAUK", group: "exempt" },
+    { code: "EAM", group: "exempt" },
+    { code: "NAM", group: "exempt" },
+    { code: "ATK", group: "out_of_scope" },
+    { code: "EUFAD37", group: "out_of_scope" },
+    { code: "EUFADE", group: "out_of_scope" },
+    { code: "EUE", group: "out_of_scope" },
+    { code: "HO", group: "out_of_scope" },
+    { code: "REFUNDABLE_VAT", group: "free_of_charge" },
+    { code: "NONREFUNDABLE_VAT", group: "free_of_charge" },
+];
+
 export const COUNTRIES: Countries = {
     countries: [
         {
@@ -174,6 +192,7 @@ export const COUNTRIES: Countries = {
             complete: true,
             selectable: true,
             address_format: HU_ADDRESS,
+            tax_categories: HU_TAX_CATEGORIES,
         },
         {
             country: "NL",

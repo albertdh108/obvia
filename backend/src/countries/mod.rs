@@ -30,6 +30,7 @@ pub mod be;
 pub mod dated;
 pub mod eu;
 pub mod handler;
+pub mod hu;
 pub mod middleware;
 pub mod repository;
 pub mod routes;
@@ -39,7 +40,7 @@ use crate::countries::be::LegalMention;
 use crate::countries::dated::Dated;
 use crate::tenant::vat_return::pack::{Pack as VatReturnPack, party_country};
 use chrono::NaiveDate;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use std::sync::LazyLock;
 
@@ -83,6 +84,17 @@ pub(crate) fn info(country: &str) -> &'static PackInfo {
         .unwrap_or_else(|| panic!("countries/{}/pack.json is missing", country.to_lowercase()))
 }
 
+/// A national VAT category: its code and the group the screens show it in.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct NationalTaxCategory {
+    pub code: String,
+    /// `taxable`, `exempt`, `out_of_scope` or `free_of_charge`.
+    pub group: String,
+    /// The rule in the law (Hungarian).
+    pub law: String,
+}
+
 /// The rules of one country. Steps A2 to A7 add the interfaces (tax rules,
 /// payment reference, address format, identifiers, reports).
 pub trait CountryPack: Send + Sync {
@@ -118,6 +130,16 @@ pub trait CountryPack: Send + Sync {
     fn address_format(&self) -> Option<&'static address::AddressFormat> {
         None
     }
+    /// The national VAT categories of the country; `None`: the European
+    /// ones (UNCL5305).
+    fn tax_categories(&self) -> Option<&'static [NationalTaxCategory]> {
+        None
+    }
+    /// The payment reference of final invoice `number` of `year`, if the
+    /// country has one.
+    fn payment_reference(&self, _year: i32, _number: i32) -> Option<String> {
+        None
+    }
 }
 
 /// Every report a pack can have: the routes and menu items of the same name.
@@ -130,21 +152,6 @@ pub const REPORTS: [&str; 4] = [
 
 /// The bank statement format CODA (Febelfin).
 pub const CODA: &str = "coda";
-
-/// Hungary.
-struct Hungary;
-
-impl CountryPack for Hungary {
-    fn country(&self) -> &str {
-        "HU"
-    }
-    fn selectable(&self) -> bool {
-        info("HU").complete
-    }
-    fn address_format(&self) -> Option<&'static address::AddressFormat> {
-        Some(&address::HU)
-    }
-}
 
 /// Companies whose country has no pack, or is not known yet: the behaviour
 /// from before the packs. Never offered in the country list.
@@ -168,9 +175,14 @@ impl CountryPack for Legacy {
     fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
         be::Belgium.chart_template(name, on)
     }
+    // Every final invoice got a Belgian structured reference before the
+    // packs.
+    fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
+        be::Belgium.payment_reference(year, number)
+    }
 }
 
-static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &Hungary];
+static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &hu::Hungary];
 
 /// The pack of countries without a pack of their own.
 pub static LEGACY: &dyn CountryPack = &Legacy;

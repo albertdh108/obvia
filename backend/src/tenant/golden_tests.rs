@@ -31,7 +31,7 @@ use crate::common::TEST_TIME;
 use crate::common::golden::assert_golden_text;
 use crate::common::i18n::{Lang, scope};
 use crate::common::pdf::tests::extract_pdf_text;
-use crate::countries::be::ogm;
+use crate::countries::pack;
 use crate::tenant::address::model::{Address, AddressResolved};
 use crate::tenant::annual_accounts::pack::Model;
 use crate::tenant::annual_accounts::service::xbrl_file;
@@ -378,7 +378,7 @@ fn be_invoice() -> (InvoiceFull, Vec<TaxFacts>) {
     let s6 = tax(6, "S", Some("6"), None, "", "BE");
     let mut full = test_invoice("invoice", "final");
     fixed_ids(&mut full);
-    full.invoice.structured_reference = Some(ogm::make(2027, 1));
+    full.invoice.structured_reference = pack("BE").payment_reference(2027, 1);
     full.invoice.notes = "Levering op de werf.".into();
     full.lines = vec![
         line(1, &s21, "Advies", "2", "50", "100.00"),
@@ -411,7 +411,7 @@ fn be_credit_note() -> (InvoiceFull, Vec<TaxFacts>) {
     fixed_ids(&mut full);
     full.invoice.display_number = Some("2027/00002".into());
     full.invoice.number = Some(2);
-    full.invoice.structured_reference = Some(ogm::make(2027, 2));
+    full.invoice.structured_reference = pack("BE").payment_reference(2027, 2);
     full.invoice.credited_invoice_display_number = Some("2027/00001".into());
     full.invoice.language = "fr".into();
     full.lines = vec![line(1, &k, "Pièces détachées", "1", "100", "100.00")];
@@ -434,14 +434,16 @@ fn be_credit_note() -> (InvoiceFull, Vec<TaxFacts>) {
     (full, vec![k])
 }
 
-/// A Hungarian invoice as upstream prints it: Hungarian categories, 27 %.
+/// A Hungarian invoice as upstream prints it: Hungarian categories, 27 %,
+/// no payment reference.
 fn hu_invoice() -> InvoiceFull {
     let ak = tax(27, "AK", Some("27"), None, "", "HU");
     let aam = tax(28, "AAM", None, None, "Alanyi adómentes", "HU");
     let mut full = test_invoice("invoice", "final");
     fixed_ids(&mut full);
     full.invoice.language = "hu".into();
-    full.invoice.structured_reference = Some(ogm::make(2027, 1));
+    // No Belgian structured reference in Hungary (decision 12).
+    full.invoice.structured_reference = pack("HU").payment_reference(2027, 1);
     full.lines = vec![
         line(1, &ak, "Tanácsadás", "3", "10000", "30000.00"),
         line(2, &aam, "Oktatás", "1", "5000", "5000.00"),

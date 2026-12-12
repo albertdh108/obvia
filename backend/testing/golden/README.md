@@ -19,8 +19,9 @@ During phase A every file here must stay the same.
 | `be/annual_account_m87-f.xbrl` (and m81-f, m07-f, m01-f) | NBB annual account |
 
 The files record what the code does today, including what may change later
-on purpose. One example: a Hungarian invoice also prints a Belgian structured
-reference (OGM), because every final invoice gets one.
+on purpose. One example: until step A6 a Hungarian invoice also printed a
+Belgian structured reference (OGM); since A6 (decision 12) it has none, and
+`hu/invoice.*` was written again on purpose.
 
 ## Run
 

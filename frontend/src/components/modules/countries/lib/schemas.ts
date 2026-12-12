@@ -63,12 +63,20 @@ export const addressFormatSchema = z.looseObject({
 });
 export type AddressFormat = z.infer<typeof addressFormatSchema>;
 
+/** A national VAT category of a pack (Hungary). */
+export const nationalTaxCategorySchema = z.looseObject({
+    code: z.string(),
+    group: z.string(),
+});
+export type NationalTaxCategory = z.infer<typeof nationalTaxCategorySchema>;
+
 export const countryViewSchema = z.looseObject({
     country: z.string(),
     name: z.string(),
     complete: z.boolean(),
     selectable: z.boolean(),
     address_format: addressFormatSchema.nullish(),
+    tax_categories: z.array(nationalTaxCategorySchema).nullish(),
 });
 
 /** `GET /api/countries`: the countries with a pack and shared data. */

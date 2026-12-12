@@ -22,7 +22,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { useAppDispatch } from "@/store/hooks";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { countries as fetchCountries } from "./slice";
-import type { AddressFormat, Countries } from "./schemas";
+import type { AddressFormat, Countries, NationalTaxCategory } from "./schemas";
 
 // Fetched once for the whole app: the data changes only with a new server.
 let cache: Countries | null = null;
@@ -73,6 +73,21 @@ export function addressFormatFor(
     const code = (country ?? "").trim().toUpperCase();
     const found = data.countries.find((c) => c.country === code);
     return found?.address_format ?? data.international_address_format;
+}
+
+/**
+ * The national VAT categories of a country's pack (Hungary); `null`: the
+ * European ones.
+ */
+export function taxCategoriesFor(
+    data: Countries | null,
+    country: string | null | undefined,
+): NationalTaxCategory[] | null {
+    if (data === null) return null;
+    const code = (country ?? "").trim().toUpperCase();
+    return (
+        data.countries.find((c) => c.country === code)?.tax_categories ?? null
+    );
 }
 
 /** Whether a country can be the company's country. */

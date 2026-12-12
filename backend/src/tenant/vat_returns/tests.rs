@@ -363,6 +363,15 @@ async fn vat_return_on_a_database() {
         finalize_sale(&pool, intra).await.unwrap(),
         FinalizeOutcome::Finalized
     );
+    // A Belgian company: the invoice gets the structured reference of its
+    // pack.
+    let reference: Option<String> =
+        sqlx::query_scalar("SELECT structured_reference FROM invoices WHERE id = $1")
+            .bind(intra)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(reference.is_some_and(|r| r.starts_with("+++")));
     let goods = purchase_draft(&pool, 1, 3, "2027-02-20", false, ACC_604, "200.00").await;
     finalize_purchase(&pool, goods).await;
     let services = purchase_draft(&pool, 2, 4, "2027-03-05", true, ACC_612, "100.00").await;

@@ -53,7 +53,8 @@ pub struct Address {
 }
 
 /// Whether the address format of the country writes the street first
-/// ("Kerkstraat 20 bus 3, BE-3400 Landen"); otherwise the Hungarian layout.
+/// ("Kerkstraat 20 bus 3, BE-3400 Landen"); otherwise the Hungarian layout
+/// of the HU pack.
 fn street_first(country_code: &str) -> bool {
     crate::countries::address::format_for(country_code).line_style
         == crate::countries::address::LineStyle::StreetFirst
@@ -114,59 +115,24 @@ impl Display for Address {
             );
         }
 
-        let mut address = format!("{country_code}{postal_code} {settlement},");
-
-        if let Some(mailbox) = mailbox {
-            address += &format!(" {}", tr_format("PF. {0}", mailbox));
-            return write!(f, "{}", address);
-        }
-
-        if let Some(topographic_number) = topographic_number {
-            address += &format!(" {}", tr_format("HRSZ.: {0}", topographic_number));
-            return write!(f, "{}", address);
-        }
-
-        if let Some(name_of_public_space) = name_of_public_space {
-            address += &format!(" {name_of_public_space}");
-        }
-
-        if let Some(type_of_public_space) = type_of_public_space {
-            address += &format!(" {type_of_public_space}");
-        }
-
-        if let Some(house_number) = house_number {
-            address += &format!(" {house_number}.");
-        }
-
-        if let Some(building) = building {
-            if stairway.is_none() && floor.is_none() && door.is_none() {
-                address += &format!(" {}", tr_format("{0} épület", building));
-            } else {
-                address += &format!(" {},", tr_format("{0} épület", building));
-            }
-        }
-
-        if let Some(stairway) = stairway {
-            if floor.is_none() && door.is_none() {
-                address += &format!(" {}", tr_format("{0} lépcsőház", stairway));
-            } else {
-                address += &format!(" {},", tr_format("{0} lépcsőház", stairway));
-            }
-        }
-
-        if let Some(floor) = floor {
-            if door.is_none() {
-                address += &format!(" {}", tr_format("{0}. emelet", floor));
-            } else {
-                address += &format!(" {},", tr_format("{0}. emelet", floor));
-            }
-        }
-
-        if let Some(door) = door {
-            address += &format!(" {}", tr_format("{0}. ajtó", door));
-        }
-
-        write!(f, "{}", address)
+        write!(
+            f,
+            "{}",
+            crate::countries::hu::address::line(
+                &format!("{country_code}{postal_code} {settlement}"),
+                &crate::countries::hu::address::Parts {
+                    mailbox,
+                    topographic_number,
+                    name_of_public_space,
+                    type_of_public_space,
+                    house_number,
+                    building,
+                    stairway,
+                    floor,
+                    door,
+                },
+            )
+        )
     }
 }
 
@@ -228,59 +194,24 @@ impl Display for AddressResolved {
             );
         }
 
-        let mut address = format!("{country} {country_code}{postal_code} {settlement},");
-
-        if let Some(mailbox) = mailbox {
-            address += &format!(" {}", tr_format("PF. {0}", mailbox));
-            return write!(f, "{}", address);
-        }
-
-        if let Some(topographic_number) = topographic_number {
-            address += &format!(" {}", tr_format("HRSZ.: {0}", topographic_number));
-            return write!(f, "{}", address);
-        }
-
-        if let Some(name_of_public_space) = name_of_public_space {
-            address += &format!(" {name_of_public_space}");
-        }
-
-        if let Some(type_of_public_space) = type_of_public_space {
-            address += &format!(" {type_of_public_space}");
-        }
-
-        if let Some(house_number) = house_number {
-            address += &format!(" {house_number}.");
-        }
-
-        if let Some(building) = building {
-            if stairway.is_none() && floor.is_none() && door.is_none() {
-                address += &format!(" {}", tr_format("{0} épület", building));
-            } else {
-                address += &format!(" {},", tr_format("{0} épület", building));
-            }
-        }
-
-        if let Some(stairway) = stairway {
-            if floor.is_none() && door.is_none() {
-                address += &format!(" {}", tr_format("{0} lépcsőház", stairway));
-            } else {
-                address += &format!(" {},", tr_format("{0} lépcsőház", stairway));
-            }
-        }
-
-        if let Some(floor) = floor {
-            if door.is_none() {
-                address += &format!(" {}", tr_format("{0}. emelet", floor));
-            } else {
-                address += &format!(" {},", tr_format("{0}. emelet", floor));
-            }
-        }
-
-        if let Some(door) = door {
-            address += &format!(" {}", tr_format("{0}. ajtó", door));
-        }
-
-        write!(f, "{}", address)
+        write!(
+            f,
+            "{}",
+            crate::countries::hu::address::line(
+                &format!("{country} {country_code}{postal_code} {settlement}"),
+                &crate::countries::hu::address::Parts {
+                    mailbox,
+                    topographic_number,
+                    name_of_public_space,
+                    type_of_public_space,
+                    house_number,
+                    building,
+                    stairway,
+                    floor,
+                    door,
+                },
+            )
+        )
     }
 }
 
@@ -289,8 +220,8 @@ pub fn test_address_resolved_builder() -> AddressResolvedBuilder {
     builder
         .id(Uuid::now_v7())
         .address_type("billing".to_string())
-        .country_code("HU".to_string())
-        .country("Magyarország".to_string())
+        .country_code(crate::countries::hu::sample::COUNTRY.to_string())
+        .country(crate::countries::hu::sample::COUNTRY_NAME.to_string())
         .postal_code("1132".to_string())
         .settlement("Budapest".to_string())
         .mailbox(None)

@@ -20,7 +20,6 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
-use crate::countries::be::ogm;
 use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
 use crate::tenant::invoicing_settings::repository::settings_on;
@@ -530,6 +529,11 @@ impl InvoicesRepository for PgPool {
             return Ok(FinalizeOutcome::DateBeforeLastFinal);
         }
         let display = format!("{year}/{number:05}");
+        // The payment reference of the company's pack: the Belgian
+        // structured reference, none in Hungary (decision 12).
+        let payment_reference = crate::countries::pack_for(&mut tx)
+            .await?
+            .payment_reference(year, number);
         let seller = seller_copy(&mut tx, &settings).await?;
         let filled = |key: &str| {
             seller
@@ -582,7 +586,7 @@ impl InvoicesRepository for PgPool {
         .bind(id)
         .bind(number)
         .bind(year)
-        .bind(ogm::make(year, number))
+        .bind(payment_reference)
         .bind(&seller)
         .bind(&customer_json)
         .bind(&totals.total_net)

@@ -281,10 +281,11 @@ where
         )?)
     }
     async fn print_snapshot(&self, path: &Path) -> TaxesServiceResult<()> {
+        use crate::countries::hu::sample as hu_sample;
         let test_time: DateTime<Utc> = "2026-01-02T11:11:11Z"
             .parse()
             .map_err(|e: chrono::ParseError| TaxesServiceError::ParseError(e.to_string()))?;
-        let tz: Tz = "Europe/Budapest"
+        let tz: Tz = hu_sample::TIME_ZONE
             .parse()
             .map_err(|e: chrono_tz::ParseError| TaxesServiceError::ParseError(e.to_string()))?;
         let tax_id = "4f321721-37c6-4e91-8e42-6281c36937bc"
@@ -297,9 +298,9 @@ where
             id: tax_id,
             rate: Some("10".parse().unwrap()),
             description: "Test tax".to_string(),
-            country_code: "HU".to_string(),
-            country: "Magyarország".to_string(),
-            tax_category: "AK".to_string(),
+            country_code: hu_sample::COUNTRY.to_string(),
+            country: hu_sample::COUNTRY_NAME.to_string(),
+            tax_category: hu_sample::TAX_CATEGORY.to_string(),
             is_rate_applicable: true,
             legal_text: None,
             reporting_code: None,

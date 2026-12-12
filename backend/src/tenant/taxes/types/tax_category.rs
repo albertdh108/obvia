@@ -27,10 +27,13 @@ impl TaxCategory {
     pub const VALIDATION_ERROR: &'static str = "Hibás adó kategória";
     pub const COUNTRY_ERROR: &'static str = "Ez az adókategória nem használható ebben az országban";
 
-    /// Whether the category belongs to the system of `country_code`:
-    /// the Hungarian categories in Hungary, the European ones elsewhere.
+    /// Whether the category belongs to the system of `country_code`: the
+    /// national categories of its pack (Hungary), else the European ones.
     pub fn fits_country(category: &str, country_code: &str) -> bool {
-        crate::countries::eu::is_general_vat_category(category) != (country_code == "HU")
+        match crate::countries::pack(country_code).tax_categories() {
+            Some(national) => national.iter().any(|c| c.code == category),
+            None => crate::countries::eu::is_general_vat_category(category),
+        }
     }
 }
 
@@ -46,28 +49,17 @@ impl ValueObjectData for TaxCategory {
         }
     }
     fn validate(&self) -> Result<(), ValueObjectError> {
-        match self.0.as_str() {
-            // Taxable supplies (Adóköteles ügyletek)
-            "AK" // Általános adókulcs
-            // Exempt supplies (Adómentes ügyletek)
-            |"AAM"            // Alanyi adómentes – XIII. fejezet
-            | "TAM"          // Tárgyi adómentes – 85. §, 86. §
-            | "KBAET"        // Közösségen belüli adómentes termékértékesítés – 89. §
-            | "KBAUK"        // Új közlekedési eszköz Közösségen belüli értékesítése – 89. § (2)
-            | "EAM"          // Termékexport – 98–109. §
-            | "NAM"          // Nemzetközi ügyletekhez kapcsolódó mentesség – 93–95. §, 110–118. §
-            // Outside the scope of Hungarian VAT (Áfa tárgyi hatályán kívül / külföldön teljesített)
-            | "ATK"          // Tárgyi hatályon kívül – 2–3. §
-            | "EUFAD37"      // Másik tagállamban teljesített, 37. § (1) szerinti szolgáltatás
-            | "EUFADE"       // Másik tagállamban teljesített, egyéb fordítottan adózó ügylet
-            | "EUE"          // Másik tagállamban teljesített, nem fordítottan adózó ügylet
-            | "HO"           // Harmadik országban teljesített ügylet
-            // Free supplies treated as paid (Ingyenes, de ellenérték fejében végzettnek minősülő ügylet) – 11. §, 14. §
-            | "REFUNDABLE_VAT"     // Az áfát a kedvezményezett megtéríti
-            | "NONREFUNDABLE_VAT"  // Az áfát a kedvezményezett nem téríti meg
-            => Ok(()),
-            code if crate::countries::eu::is_general_vat_category(code) => Ok(()),
-            _ => Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR)),
+        // The European categories, or those of a pack (Hungary).
+        let code = self.0.as_str();
+        if crate::countries::eu::is_general_vat_category(code)
+            || crate::countries::packs()
+                .iter()
+                .filter_map(|p| p.tax_categories())
+                .any(|national| national.iter().any(|c| c.code == code))
+        {
+            Ok(())
+        } else {
+            Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR))
         }
     }
 

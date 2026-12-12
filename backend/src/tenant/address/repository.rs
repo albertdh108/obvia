@@ -59,18 +59,7 @@ impl AddressRepository for PgPool {
         &self,
         postal_code: &str,
     ) -> RepositoryResult<Vec<SelectOption>> {
-        Ok(sqlx::query_as::<_, SelectOption>(
-            r#"
-                SELECT settlement as value, '' as title
-                FROM address
-                WHERE postal_code = $1
-                ORDER BY updated_at DESC
-                LIMIT 1
-            "#,
-        )
-        .bind(postal_code)
-        .fetch_all(self)
-        .await?)
+        crate::countries::hu::settlement_by_postal_code(self, postal_code).await
     }
     async fn get_resolved_by_id(&self, id: Uuid) -> RepositoryResult<AddressResolved> {
         Ok(sqlx::query_as::<_, AddressResolved>(

@@ -220,6 +220,45 @@ describe("tax editor mode", () => {
         );
     });
 
+    it("offers the Hungarian categories of the HU pack", async () => {
+        localStorage.removeItem("obvia.country");
+        mocks.companyCountry = "HU";
+        try {
+            render(<TaxesEdit />);
+            await waitFor(() =>
+                expect(mocks.dispatch).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        kind: "countries/legal_mentions",
+                        payload: expect.objectContaining({ country: "HU" }),
+                    }),
+                ),
+            );
+            fireEvent.keyDown(
+                screen.getByRole("combobox", { name: "Adó kategória" }),
+                { key: "ArrowDown" },
+            );
+            expect(
+                await screen.findByRole("option", {
+                    name: "Alanyi adómentes (AAM)",
+                }),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByRole("option", { name: "Általános adókulcs" }),
+            ).toBeInTheDocument();
+            expect(screen.getAllByRole("option")).toHaveLength(14);
+            expect(
+                screen.queryByRole("option", { name: /\(K\)$/ }),
+            ).not.toBeInTheDocument();
+            fireEvent.click(
+                screen.getByRole("option", { name: "Alanyi adómentes (AAM)" }),
+            );
+            // No legal mention and no rate choice made for Hungary.
+            expect(screen.getByLabelText("Jogi szöveg")).toHaveValue("");
+        } finally {
+            mocks.companyCountry = "BE";
+        }
+    });
+
     it("shows and clears backend field errors without navigating", async () => {
         const fields = {
             id: null,

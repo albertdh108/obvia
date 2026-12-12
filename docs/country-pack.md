@@ -354,6 +354,20 @@ document date instead would change the answer only for documents before
 2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
 predates 2021, so it changes no output).
 
+A6 is built (12 Dec 2026): the Hungarian code is in the HU pack
+(`backend/src/countries/hu.rs`, `hu/address.rs`, data in `countries/hu/`):
+the address line, the postal-code lookup, the VAT categories
+(`tax_categories.json`; the pack method `tax_categories`, also in
+`GET /api/countries`, from which the tax form builds its list) and the sample
+data of the print snapshot and the address test builder. The payment
+reference comes from the pack (`payment_reference`): BE and `legacy` give
+the structured reference, HU none (decision 12). Only the HU invoice golden
+file changed (the reference and its "Közlemény" line are gone); the BE files
+are unchanged. While the company is unknown, new records still start in
+Hungary and in forint, as upstream. `countries/hu/README.md` lists what is
+missing (NAV Online Számla, a Hungarian chart); the owner discusses that
+with the upstream developer.
+
 A5 is built (12 Dec 2026): each pack has an address format in
 `countries/<cc>/address.json` (fields in order, required parts, label key,
 address types, postal-code lookup; read by `backend/src/countries/address.rs`).

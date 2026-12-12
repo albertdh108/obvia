@@ -276,6 +276,10 @@ impl CountryPack for Belgium {
     fn address_format(&self) -> Option<&'static crate::countries::address::AddressFormat> {
         Some(&crate::countries::address::BE)
     }
+    /// The structured reference (OGM/VCS).
+    fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
+        Some(ogm::make(year, number))
+    }
     fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
         match name {
             "be_mar" => chart_of_accounts("mar", on),
