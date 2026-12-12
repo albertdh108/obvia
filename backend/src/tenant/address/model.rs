@@ -52,9 +52,12 @@ pub struct Address {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
-/// Addresses use the Hungarian layout only in Hungary; elsewhere they are
-/// written as "Kerkstraat 20 bus 3, BE-3400 Landen".
-pub const HUNGARY: &str = "HU";
+/// Whether the address format of the country writes the street first
+/// ("Kerkstraat 20 bus 3, BE-3400 Landen"); otherwise the Hungarian layout.
+fn street_first(country_code: &str) -> bool {
+    crate::countries::address::format_for(country_code).line_style
+        == crate::countries::address::LineStyle::StreetFirst
+}
 
 fn international_address(
     country_code: &str,
@@ -96,7 +99,7 @@ impl Display for Address {
         let floor = &self.floor;
         let door = &self.door;
 
-        if country_code != HUNGARY {
+        if street_first(country_code) {
             return write!(
                 f,
                 "{}",
@@ -210,7 +213,7 @@ impl Display for AddressResolved {
         let floor = &self.floor;
         let door = &self.door;
 
-        if country_code != HUNGARY {
+        if street_first(country_code) {
             return write!(
                 f,
                 "{}",

@@ -1,0 +1,51 @@
+{
+  "address_format": {
+    "line_style": "street_first",
+    "types": [
+      "full_address"
+    ],
+    "postal_code_lookup": false,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder_key": "address.example_city"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder_key": "address.example_full_street"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ]
+      },
+      {
+        "field": "door",
+        "label": "address.box",
+        "required": false,
+        "types": [
+          "full_address"
+        ]
+      }
+    ],
+    "source": {
+      "law": "Generic international layout for a country without a pack: street and house number, then country code, postal code and place",
+      "note": "Used for customers and suppliers in a country Obvia has no pack for; the same layout as before the packs."
+    }
+  }
+}

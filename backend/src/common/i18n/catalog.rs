@@ -1032,6 +1032,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Il n'y a pas d'exercice pour cette date",
     },
     Entry {
+        hu: "Ehhez az országhoz még nincs országcsomag",
+        en: "There is no country pack for this country yet",
+        nl: "Er is nog geen landenpakket voor dit land",
+        fr: "Il n’existe pas encore de pack pour ce pays",
+    },
+    Entry {
         hu: "Elfelejtett jelszó",
         en: "Forgotten password",
         nl: "Wachtwoord vergeten",
@@ -1072,6 +1078,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Obvia has no 281.50 rules for this year",
         nl: "Obvia heeft geen regels voor fiche 281.50 voor dit jaar",
         fr: "Obvia n’a pas de règles pour la fiche 281.50 pour cette année",
+    },
+    Entry {
+        hu: "Ez a címtípus ebben az országban nem használható",
+        en: "This address type cannot be used in this country",
+        nl: "Dit adrestype kan in dit land niet gebruikt worden",
+        fr: "Ce type d’adresse ne peut pas être utilisé dans ce pays",
     },
     Entry {
         hu: "Ez a dátum nem lehet korábbi a dokumentum dátumánál",

@@ -25,6 +25,7 @@
 //! be chosen for a new company; an existing company in such a country gets
 //! the `legacy` pack, which keeps the behaviour from before the packs.
 
+pub mod address;
 pub mod be;
 pub mod dated;
 pub mod eu;
@@ -113,6 +114,10 @@ pub trait CountryPack: Send + Sync {
     fn chart_template(&self, _name: &str, _on: NaiveDate) -> Option<&'static str> {
         None
     }
+    /// The address format of the country; `None`: the international one.
+    fn address_format(&self) -> Option<&'static address::AddressFormat> {
+        None
+    }
 }
 
 /// Every report a pack can have: the routes and menu items of the same name.
@@ -135,6 +140,9 @@ impl CountryPack for Hungary {
     }
     fn selectable(&self) -> bool {
         info("HU").complete
+    }
+    fn address_format(&self) -> Option<&'static address::AddressFormat> {
+        Some(&address::HU)
     }
 }
 

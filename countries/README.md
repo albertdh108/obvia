@@ -24,12 +24,31 @@ country data from the server, never from their own copy.
 |---|---|
 | `pack.json` | `country` (ISO code), `name`, `complete`: only a complete pack can be chosen for a company |
 | `README.md` | the legislation that bears on ERP software, with sources, and what Obvia implements |
+| `address.json` | the address format of the country (below) |
 | other `.json` files | dated data: VAT rates, legal mentions, chart of accounts, return grids, parameters |
 
 A country without a complete pack cannot be chosen for a new company. The
 screen then says: "There is no country pack for <country> yet. Send us the
 data (VAT rates, chart of accounts, legal mentions, ...) and we build the
 pack, or build it yourself", with a link to this file.
+
+## Address format
+
+`<cc>/address.json` says how an address is entered and written in the
+country; `address.json` in this folder is the international format, used for
+an address in a country without a pack (customers and suppliers can be in
+any country). The server serves them with `GET /api/countries`; the address
+form and the one-line address are built from them.
+
+| Field | Meaning |
+|---|---|
+| `line_style` | how the address is written on one line: `street_first` ("Kerkstraat 20 bus 3, BE-3400 Landen") or `hungarian` ("HU1132 Budapest, Váci út 1111. ...") |
+| `types` | address types the country has: `full_address`, and in Hungary also `topographic_number` and `mailbox`; the first is the default |
+| `postal_code_lookup` | the place is filled in from the postal code |
+| `fields` | the fields in the order of the form: `field` (column), `label` (key of the screens' language files), `required`, `types` (the address types that have the field; absent: all), `placeholder` or `placeholder_key` |
+| `source` | where the layout comes from |
+
+Postal code and place are required in every format.
 
 ## Law as dated data
 
@@ -64,7 +83,8 @@ overlap and may not leave a gap; a test (`countries::tests::all_dated_data_is_va
 checks every list under this folder.
 
 Which date counts: the document date for VAT rates, categories and legal
-mentions; the last day of the period for VAT returns and listings; 31
+mentions; the entry date for the grids of an entry and the first day of
+the period for VAT returns and listings; 31
 December of the income year for 281.50; the last day of the fiscal year for
 the annual account; the install date for a chart of accounts.
 

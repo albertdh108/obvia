@@ -34,6 +34,7 @@ are relied on.
 | `annual_accounts/26.0.15/` | NBB models m87-f, m81-f, m07-f, m01-f and `lists.json`, derived from the CBSO taxonomy 26.0.15 (source: National Bank of Belgium; regenerate with `backend/testing/nbb/taxonomy.py`), and `mapping.json` (MAR accounts to rubrics, by hand) | `versions.json`, key `cbso_taxonomy` |
 | `fiche_28150.json` | threshold (250 euro) and boxes 2060-2063 | entries |
 | `legal_mentions.json` | mention per VAT category on invoices, in nl, fr, en, hu; served by `GET /api/countries/legal_mentions?country=BE&date=` | entries |
+| `address.json` | address format: street, house number, box; four-digit postal code and municipality | – |
 | `nis_countries.json` | Statbel NIS country codes for Belcotax-on-web (a code list, not dated) | – |
 
 ## What the pack offers

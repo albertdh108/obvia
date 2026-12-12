@@ -1,0 +1,110 @@
+{
+  "address_format": {
+    "line_style": "hungarian",
+    "types": [
+      "full_address",
+      "topographic_number",
+      "mailbox"
+    ],
+    "postal_code_lookup": true,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true,
+        "placeholder": "1132"
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder_key": "address.example_city"
+      },
+      {
+        "field": "mailbox",
+        "label": "address.po_box",
+        "required": true,
+        "types": [
+          "mailbox"
+        ],
+        "placeholder": "123"
+      },
+      {
+        "field": "topographic_number",
+        "label": "address.land_registry_number",
+        "required": true,
+        "types": [
+          "topographic_number"
+        ],
+        "placeholder": "123/A"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street_name",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder_key": "address.example_street"
+      },
+      {
+        "field": "type_of_public_space",
+        "label": "address.street_type",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder_key": "address.example_street_type"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "1234"
+      },
+      {
+        "field": "building",
+        "label": "address.building",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "A"
+      },
+      {
+        "field": "stairway",
+        "label": "address.stairway",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "1"
+      },
+      {
+        "field": "floor",
+        "label": "address.floor",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "2"
+      },
+      {
+        "field": "door",
+        "label": "address.door",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "3"
+      }
+    ],
+    "source": {
+      "law": "Hungarian address layout of the upstream Obvia: postal code, settlement, then street name and type (út, utca), house number, building, stairwell, floor, door; or a land registry number (helyrajzi szám); or a PO box",
+      "note": "As the upstream code wrote it; the official source (Magyar Posta addressing rules, KSH public space types) is to verify."
+    }
+  }
+}

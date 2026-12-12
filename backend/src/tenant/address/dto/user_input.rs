@@ -17,7 +17,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::tenant::address::model::HUNGARY;
 use derive_builder::Builder;
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +30,9 @@ use crate::{
         PostalCode, Settlement, Stairway, TopographicNumber, TypeOfPublicSpace,
     },
 };
+
+const REQUIRED: &str = "A mező kitöltése kötelező";
+pub const ADDRESS_TYPE_NOT_IN_COUNTRY: &str = "Ez a címtípus ebben az országban nem használható";
 
 #[derive(Clone, Debug, Deserialize, Serialize, Builder, utoipa::ToSchema)]
 pub struct AddressUserInputHelper {
@@ -254,24 +256,38 @@ impl TryFrom<AddressUserInputHelper> for AddressUserInput {
                     "Helyrajzi szám nem adható meg, ha ki van töltve a teljes cím".to_string(),
                 );
             }
+        }
 
-            let error_msg = "A mező kitöltése kötelező".to_string();
-            if let Ok(name_of_public_space) = &name_of_public_space
-                && !name_of_public_space.is_present()
-            {
-                error.name_of_public_space = Some(error_msg.clone());
-            }
-            // Only Hungarian addresses split the street into a name and a type.
-            if let Ok(type_of_public_space) = &type_of_public_space
-                && !type_of_public_space.is_present()
-                && value.country_code.trim() == HUNGARY
-            {
-                error.type_of_public_space = Some(error_msg.clone());
-            }
-            if let Ok(house_number) = &house_number
-                && !house_number.is_present()
-            {
-                error.house_number = Some(error_msg.clone());
+        // The format of the address's country says which types it has and
+        // which parts are required (postal code and place always are).
+        let format = crate::countries::address::format_for(&value.country_code);
+        let kind = value.address_type.trim();
+        if error.address_type.is_none() && !format.types.iter().any(|t| t == kind) {
+            error.address_type = Some(ADDRESS_TYPE_NOT_IN_COUNTRY.to_string());
+        } else {
+            for field in format.required(kind) {
+                let (raw, slot) = match field {
+                    "mailbox" => (&value.mailbox, &mut error.mailbox),
+                    "topographic_number" => {
+                        (&value.topographic_number, &mut error.topographic_number)
+                    }
+                    "name_of_public_space" => {
+                        (&value.name_of_public_space, &mut error.name_of_public_space)
+                    }
+                    "type_of_public_space" => {
+                        (&value.type_of_public_space, &mut error.type_of_public_space)
+                    }
+                    "house_number" => (&value.house_number, &mut error.house_number),
+                    "building" => (&value.building, &mut error.building),
+                    "stairway" => (&value.stairway, &mut error.stairway),
+                    "floor" => (&value.floor, &mut error.floor),
+                    "door" => (&value.door, &mut error.door),
+                    // Postal code and place: required by their own types.
+                    _ => continue,
+                };
+                if raw.trim().is_empty() && slot.is_none() {
+                    *slot = Some(REQUIRED.to_string());
+                }
             }
         }
 
@@ -698,6 +714,48 @@ pub mod tests {
             .unwrap();
 
         assert!(AddressUserInput::try_from(address_user_input_helper).is_ok());
+    }
+
+    fn helper(country: &str, kind: &str) -> AddressUserInputHelper {
+        AddressUserInputHelperBuilder::default()
+            .id(None)
+            .address_type(kind.to_string())
+            .country_code(country.to_string())
+            .postal_code("1000".to_string())
+            .settlement("Place".to_string())
+            .mailbox("".to_string())
+            .topographic_number("".to_string())
+            .name_of_public_space("".to_string())
+            .type_of_public_space("".to_string())
+            .house_number("".to_string())
+            .building("".to_string())
+            .stairway("".to_string())
+            .floor("".to_string())
+            .door("".to_string())
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn test_the_format_of_the_country_decides() {
+        // A Belgian address has no PO box type.
+        let error = AddressUserInput::try_from(helper("BE", "mailbox")).unwrap_err();
+        assert_eq!(
+            error.address_type.as_deref(),
+            Some(ADDRESS_TYPE_NOT_IN_COUNTRY)
+        );
+        // A Hungarian PO box needs its number.
+        let error = AddressUserInput::try_from(helper("HU", "mailbox")).unwrap_err();
+        assert_eq!(error.mailbox.as_deref(), Some(REQUIRED));
+        let mut with_box = helper("HU", "mailbox");
+        with_box.mailbox = "123".into();
+        assert!(AddressUserInput::try_from(with_box).is_ok());
+        // A country without a pack: the international format, street and
+        // house number required.
+        let error = AddressUserInput::try_from(helper("US", "full_address")).unwrap_err();
+        assert_eq!(error.name_of_public_space.as_deref(), Some(REQUIRED));
+        assert_eq!(error.house_number.as_deref(), Some(REQUIRED));
+        assert_eq!(error.type_of_public_space, None);
     }
 
     #[test]

@@ -28,6 +28,9 @@ use serde_json::json;
 use thiserror::Error;
 use tracing::Level;
 
+/// The owner chose a country Obvia has no pack for (decision 1).
+pub const NO_PACK_FOR_COUNTRY: &str = "Ehhez az országhoz még nincs országcsomag";
+
 #[derive(Debug, Error)]
 pub enum OwnerProfileServiceError {
     #[error("Repository error: {0}")]
@@ -38,6 +41,11 @@ pub enum OwnerProfileServiceError {
 
     #[error("Hiba történt az adatok feldolgozása során: {0}")]
     UnprocessableEntry(&'static str),
+
+    /// The company's country (from the VAT number, else the billing
+    /// address) has no pack that can be chosen.
+    #[error("Kérjük ellenőrizze a hibás mezőket!")]
+    CountryWithoutPack,
 
     #[error("Parse error: {0}")]
     ParseError(String),
@@ -74,6 +82,15 @@ impl From<OwnerProfileServiceError> for AppError {
                 StatusCode::UNPROCESSABLE_ENTITY,
                 AppErrorVisibility::UserFacing,
                 json!({"message": value.to_string()}),
+            ),
+            OwnerProfileServiceError::CountryWithoutPack => Self::new(
+                Level::DEBUG,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                AppErrorVisibility::UserFacing,
+                json!({
+                    "message": value.to_string(),
+                    "fields": {"billing_address": {"country_code": NO_PACK_FOR_COUNTRY}},
+                }),
             ),
             OwnerProfileServiceError::Repository(RepositoryError::Database(
                 sqlx::Error::RowNotFound,
@@ -122,6 +139,27 @@ where
             return Err(OwnerProfileServiceError::UnprocessableEntry(
                 "Az azonosító megadása kötelező!",
             ));
+        }
+        // A country without a pack cannot become the company's country
+        // (decision 1); a company already there (legacy) may keep it.
+        let next = crate::countries::derive_country(
+            payload.vat_number.as_str(),
+            payload
+                .billing_address
+                .as_ref()
+                .and_then(|a| a.country_code.as_str().ok()),
+        );
+        if let Some(next) = next
+            && !crate::countries::pack(&next).selectable()
+        {
+            let current = self
+                .module()
+                .countries_repo(self.active_tenant()?)?
+                .company_country()
+                .await?;
+            if current.as_deref() != Some(next.as_str()) {
+                return Err(OwnerProfileServiceError::CountryWithoutPack);
+            }
         }
         Ok(self
             .module()

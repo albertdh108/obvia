@@ -31,6 +31,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route("/legal_mentions", get(handler::get_legal_mentions::<A>))
             .route("/company", get(handler::get_company::<A>))
+            .route("/", get(handler::get_countries::<A>))
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

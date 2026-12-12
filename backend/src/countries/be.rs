@@ -273,6 +273,9 @@ impl CountryPack for Belgium {
     fn chart_templates(&self) -> &'static [&'static str] {
         &["be_mar"]
     }
+    fn address_format(&self) -> Option<&'static crate::countries::address::AddressFormat> {
+        Some(&crate::countries::address::BE)
+    }
     fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
         match name {
             "be_mar" => chart_of_accounts("mar", on),
@@ -308,8 +311,16 @@ mod tests {
                 }
             }
         }
-        on_disk
-            .retain(|p| !["pack.json", "versions.json", "fiche_28150.json"].contains(&p.as_str()));
+        on_disk.retain(|p| {
+            ![
+                "pack.json",
+                "versions.json",
+                "fiche_28150.json",
+                "address.json",
+            ]
+            .contains(&p.as_str())
+        });
+        // address.json is read by `countries::address`.
         on_disk.sort();
         let mut embedded: Vec<String> = FILES.iter().map(|(p, _)| p.to_string()).collect();
         embedded.sort();

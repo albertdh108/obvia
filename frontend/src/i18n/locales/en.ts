@@ -451,6 +451,7 @@ export const en: Translation = {
         postal_code: "Postal code",
         city: "City",
         street_name: "Street name",
+        street_type: "Street type",
         house_number: "House number",
         building: "Building",
         stairway: "Stairwell",

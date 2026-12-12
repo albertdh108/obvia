@@ -22,6 +22,7 @@
 use crate::common::AppStateInterface;
 use crate::common::extractors::ClientContext;
 use crate::common::handler::{HandlerResult, map_handler_err};
+use crate::countries::address::AddressFormat;
 use crate::countries::be::LegalMention;
 use crate::countries::dated::Source;
 use crate::manager::auth::middleware::AuthenticatedUser;
@@ -106,22 +107,115 @@ pub async fn get_legal_mentions<A: AppStateInterface>(
     _client_context: ClientContext,
     Query(query): Query<LegalMentionsQuery>,
 ) -> HandlerResult {
-    let date = if query.date.trim().is_empty() {
-        Ok(crate::countries::eu::today())
-    } else {
-        query
-            .date
-            .trim()
-            .parse::<NaiveDate>()
-            .map_err(|_| AccountingServiceError::Fields(json!({ "date": DATE_INVALID })))
-    };
-    let date = map_handler_err(date, app_state.clone()).await?;
+    let date = map_handler_err(parse_date(&query.date), app_state.clone()).await?;
     respond(
         app_state,
         StatusCode::OK,
         legal_mentions(&query.country, date),
     )
     .await
+}
+
+/// Where a country without a pack is explained (how to add a country).
+pub const HOW_TO_ADD_A_COUNTRY: &str =
+    "https://github.com/albertdh108/obvia/blob/main/countries/README.md";
+
+/// A country folder of `countries/`.
+#[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct CountryView {
+    /// ISO 3166-1 alpha-2.
+    pub country: String,
+    /// English name.
+    pub name: String,
+    /// Complete enough to run a company.
+    pub complete: bool,
+    /// Can be chosen as the company's country (complete, with code).
+    pub selectable: bool,
+    /// The pack's address format; `null`: the international one.
+    pub address_format: Option<AddressFormat>,
+}
+
+/// The country data the screens need.
+#[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct Countries {
+    /// Every country with a folder; any other country has no pack.
+    pub countries: Vec<CountryView>,
+    /// The format of an address in a country without a pack.
+    pub international_address_format: AddressFormat,
+    /// ISO codes of the EU member states on `date` (Greece as GR).
+    pub eu_member_states: Vec<String>,
+    pub date: NaiveDate,
+    /// How to add a country, for the message on a country without a pack.
+    pub how_to_add_a_country: String,
+}
+
+/// The countries and their packs on `date`.
+pub fn countries(date: NaiveDate) -> Countries {
+    Countries {
+        countries: crate::countries::infos()
+            .iter()
+            .map(|info| {
+                let pack = crate::countries::pack(&info.country);
+                let has_pack = pack.country() == info.country;
+                CountryView {
+                    country: info.country.clone(),
+                    name: info.name.clone(),
+                    complete: info.complete,
+                    selectable: has_pack && pack.selectable(),
+                    address_format: if has_pack {
+                        pack.address_format().cloned()
+                    } else {
+                        None
+                    },
+                }
+            })
+            .collect(),
+        international_address_format: crate::countries::address::INTERNATIONAL.clone(),
+        eu_member_states: crate::countries::eu::member_states(date)
+            .map(|(code, _)| code.to_string())
+            .collect(),
+        date,
+        how_to_add_a_country: HOW_TO_ADD_A_COUNTRY.to_string(),
+    }
+}
+
+/// `?date=YYYY-MM-DD` (default: today).
+#[derive(Clone, Debug, Default, Deserialize, utoipa::IntoParams)]
+pub struct DateQuery {
+    #[serde(default)]
+    pub date: String,
+}
+
+fn parse_date(text: &str) -> Result<NaiveDate, AccountingServiceError> {
+    if text.trim().is_empty() {
+        Ok(crate::countries::eu::today())
+    } else {
+        text.trim()
+            .parse::<NaiveDate>()
+            .map_err(|_| AccountingServiceError::Fields(json!({ "date": DATE_INVALID })))
+    }
+}
+
+#[utoipa::path(
+    get, path = "/api/countries", tag = "Accounting",
+    summary = "The countries with a pack, their status and address formats",
+    params(DateQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The countries", body = Countries),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "Invalid date")
+    )
+)]
+#[instrument(name = "obvia::countries::handler::list", skip(app_state))]
+pub async fn get_countries<A: AppStateInterface>(
+    AuthenticatedUser(_claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(query): Query<DateQuery>,
+) -> HandlerResult {
+    let date = map_handler_err(parse_date(&query.date), app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, countries(date)).await
 }
 
 /// What the company's pack offers, for the menu and the screens.
@@ -239,6 +333,82 @@ mod tests {
         let body = extract_json_response(response).await;
         assert_eq!(body["data"]["country"], "HU");
         assert_eq!(body["data"]["reports"], json!([]));
+    }
+
+    #[tokio::test]
+    async fn the_countries_through_the_api() {
+        use crate::common::config::tests::test_app_config_builder;
+        use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+        use crate::common::tests::MockAppState;
+        use axum::Router;
+        use axum::body::Body;
+        use axum::http::Request;
+        use tower::ServiceExt;
+
+        let mut state = MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let app = Router::new().nest("/api", crate::countries::routes::routes(Arc::new(state)));
+        let token = generate_valid_jwt(None, Some(uuid::Uuid::now_v7()));
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .header("Authorization", format!("Bearer {token}"))
+                    .uri("/api/countries?date=2027-01-15")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        let data = &body["data"];
+        let be = data["countries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["country"] == "BE")
+            .unwrap();
+        assert_eq!(be["selectable"], true);
+        assert_eq!(be["address_format"]["line_style"], "street_first");
+        let nl = data["countries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["country"] == "NL")
+            .unwrap();
+        assert_eq!(nl["selectable"], false);
+        assert!(nl["address_format"].is_null());
+        assert_eq!(
+            data["international_address_format"]["types"],
+            json!(["full_address"])
+        );
+        assert!(
+            data["how_to_add_a_country"]
+                .as_str()
+                .unwrap()
+                .ends_with("countries/README.md")
+        );
+    }
+
+    #[test]
+    fn the_eu_list_follows_the_date() {
+        let on = |d: &str| countries(d.parse().unwrap()).eu_member_states;
+        let now = on("2027-01-15");
+        assert_eq!(now.len(), 27);
+        assert!(now.contains(&"GR".to_string()) && !now.contains(&"GB".to_string()));
+        assert!(on("2019-06-01").contains(&"GB".to_string()));
+        let hu = countries("2027-01-15".parse().unwrap())
+            .countries
+            .into_iter()
+            .find(|c| c.country == "HU")
+            .unwrap();
+        assert!(hu.selectable);
+        assert_eq!(
+            hu.address_format.unwrap().line_style,
+            crate::countries::address::LineStyle::Hungarian
+        );
     }
 
     #[test]

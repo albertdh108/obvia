@@ -1,0 +1,54 @@
+{
+  "address_format": {
+    "line_style": "street_first",
+    "types": [
+      "full_address"
+    ],
+    "postal_code_lookup": false,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true,
+        "placeholder": "3400"
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder_key": "address.example_city"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder_key": "address.example_full_street"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "20"
+      },
+      {
+        "field": "door",
+        "label": "address.box",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "3"
+      }
+    ],
+    "source": {
+      "law": "bpost address standard: street, house number, box number; postal code of four digits before the municipality",
+      "note": "One line as Obvia writes it: \"Kerkstraat 20 bus 3, BE-3400 Landen\" (the word for box follows the language). Source (bpost addressing rules): to verify."
+    }
+  }
+}

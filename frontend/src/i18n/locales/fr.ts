@@ -453,6 +453,7 @@ export const fr: Translation = {
         postal_code: "Code postal",
         city: "Localité",
         street_name: "Nom de la rue",
+        street_type: "Type de voie",
         house_number: "Numéro",
         building: "Bâtiment",
         stairway: "Cage d'escalier",

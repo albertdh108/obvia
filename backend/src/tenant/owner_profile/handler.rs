@@ -449,6 +449,61 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn test_update_refuses_a_country_without_pack() {
+        let active_tenant_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+        let user_input_helper = OwnerProfileUserInputHelper {
+            id: Some(Uuid::now_v7().to_string()),
+            name: "Test Owner".to_string(),
+            contact_name: "".to_string(),
+            email: "test.owner@example.com".to_string(),
+            website: "".to_string(),
+            document_prefix: "TO".to_string(),
+            phone_number: "".to_string(),
+            vat_number: "NL123456789B01".to_string(),
+            owner_profile_type: "natural".to_string(),
+            billing_address: None,
+            mailing_address: None,
+        };
+        let mut repo = MockOwnerProfileRepository::new();
+        repo.expect_update().never();
+        let repo = Arc::new(repo);
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_owner_profile_repo()
+            .returning(move |_| Ok(repo.clone()));
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        crate::countries::repository::tests::with_country(&mut app_state, Some("BE"));
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    generate_valid_jwt(Some(user_id), Some(active_tenant_id))
+                ),
+            )
+            .header("Content-Type", "application/json")
+            .method("PUT")
+            .uri("/api/owner_profile/update")
+            .body(Body::from(
+                serde_json::to_string(&user_input_helper).unwrap(),
+            ))
+            .unwrap();
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(owner_profile::routes::routes(Arc::new(app_state))),
+        );
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["fields"]["billing_address"]["country_code"],
+            json!(crate::tenant::owner_profile::service::NO_PACK_FOR_COUNTRY)
+        );
+    }
+
+    #[tokio::test]
     async fn test_update_invalid_user_input() {
         let active_tenant_id = Uuid::now_v7();
         let user_id = Uuid::now_v7();

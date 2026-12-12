@@ -451,6 +451,7 @@ export const nl: Translation = {
         postal_code: "Postcode",
         city: "Gemeente",
         street_name: "Straatnaam",
+        street_type: "Straattype",
         house_number: "Huisnummer",
         building: "Gebouw",
         stairway: "Trappenhal",

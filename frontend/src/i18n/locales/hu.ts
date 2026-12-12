@@ -454,6 +454,7 @@ export const hu = {
         postal_code: "Irányítószám",
         city: "Település",
         street_name: "Közterület neve",
+        street_type: "Közterület jellege",
         house_number: "Házszám",
         building: "Épület",
         stairway: "Lépcsőház",
