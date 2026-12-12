@@ -100,7 +100,7 @@ Our chart:
 |---|---|
 | account number | our own numbers, four digits, grouped as Dutch accountants expect (0 fixed assets ... 8 revenue, 9 results; to verify against common practice in D0) |
 | name | our own Dutch names, plus English, French and Hungarian through the existing translation mechanism |
-| `rgs_code` | the RGS reference code (level 4) the account maps to; one RGS code may have several of our accounts |
+| `reference_code` | the RGS reference code (level 4) the account maps to; one RGS code may have several of our accounts. The generic account field of the core (`accounting_accounts.reference_code`); the NL pack gives the scheme, "RGS 3.9" |
 | type, VAT category default | as in the BE chart |
 
 The subset: the accounts a small Dutch company needs (MKB subset, about
@@ -108,7 +108,7 @@ The subset: the accounts a small Dutch company needs (MKB subset, about
 `countries/nl/chart_nl.json` states in its header and in `versions.json`:
 "Own chart of Obvia. Structure and reference codes aligned to RGS version
 3.9 (referentiegrootboekschema.nl). Not the RGS file." A test checks that
-every `rgs_code` is a well-formed code and, against a local copy of the RGS
+every `reference_code` is a well-formed code and, against a local copy of the RGS
 release that is not committed, that it exists in that release.
 
 Whether using the reference codes themselves (not the file) needs
@@ -123,10 +123,10 @@ permission is not stated anywhere (to verify; decision 2).
 |---|---|
 | Groups | 44: classes 0 (fixed assets, equity, provisions, long-term debt), 1 (cash, receivables, current liabilities, taxes), 2 (clearing), 3 (inventories), 4 (operating expenses), 7 (cost of sales), 8 (revenue), 9 (financial result, income tax); subgroups of two digits |
 | Posting accounts | 244, four digits, each under its group; names in Dutch, English, French |
-| RGS | each posting account has one RGS 3.9 code of level 4 (`rgs_code`), each code once; all from the MKB sheet with the filter "Basis"; balance codes (B) on classes 0-3, profit and loss codes (W) on 4-9 |
+| RGS | each posting account has one RGS 3.9 code of level 4 (`reference_code`), each code once; all from the MKB sheet with the filter "Basis"; balance codes (B) on classes 0-3, profit and loss codes (W) on 4-9 |
 | Revenue | per kind (goods, services, own products) and per rubriek of the VAT return (1a, 1b, 1e, 3a, 3b, 3c), following the RGS codes; exempt and margin sales apart |
 | VAT accounts | one per rubriek with VAT (1a, 1b, 1c, 1d, 2a, 4a, 4b) and 5b, as RGS has them |
-| Loader | the existing chart loader reads it (`name_fr` is required there, so the chart has French names); `rgs_code` is ignored by the loader and kept in the template for XAF |
+| Loader | the existing chart loader reads it (`name_fr` is required there, so the chart has French names); the loader copies `reference_code` to the account (checked as on the account form), where a user can change it and XAF reads it |
 | Tests | `backend/src/countries/nl.rs`: structure, groups, uniqueness of codes, names and RGS codes, RGS code format, B/W per class, the loader, the version date, setup accounts in the chart, the rates; with `RGS_LEVEL4_CODES` set to a local list of the level-4 codes of RGS 3.9 (not committed), every code is checked against the release |
 
 Open after D1:

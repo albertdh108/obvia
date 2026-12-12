@@ -44,7 +44,7 @@ wetten.overheid.nl) in December 2026.
 | `vat_rates.json` | 21 % (default) and 9 % with their earlier versions 19 % and 6 % under the keys `standard` and `reduced`, 0 %, intra-Community supply, reverse charge, export, exempt; dated | Wet OB 1968 art. 9 |
 | `identifiers.json` | btw-id, KvK-nummer, OIN: format, Peppol EAS code | to verify per entry |
 | `address.json` | the address form | to verify |
-| `chart_nl.json` | own chart of accounts: 44 groups (one and two digits) and 244 posting accounts (four digits), names in Dutch, English and French, the RGS 3.9 reference code (level 4) of each posting account in `rgs_code` | aligned to RGS 3.9; codes from the public RGS list; names our own |
+| `chart_nl.json` | own chart of accounts: 44 groups (one and two digits) and 244 posting accounts (four digits), names in Dutch, English and French, the RGS 3.9 reference code (level 4) of each posting account in `reference_code` (scheme "RGS 3.9" from the pack) | aligned to RGS 3.9; codes from the public RGS list; names our own |
 | `versions.json` | which chart file applies from which date (`rgs`, from 11 December 2026, the release of RGS 3.9) | |
 | `setup.json` | what a new company gets once the pack is complete: EUR, Dutch and English, chart `nl_rgs`, default accounts (1300 debiteuren, 8000 omzet, 1500 btw, 1600 crediteuren, 1540 voorbelasting, 2000 vraagposten, 1010 bank) | Obvia's choice |
 

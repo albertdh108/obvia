@@ -23,7 +23,7 @@
 //! tests read it.
 //!
 //! The chart of accounts is Obvia's own, aligned to RGS 3.9: every posting
-//! account carries the RGS reference code it maps to (`rgs_code`), for the
+//! account carries the RGS reference code it maps to (`reference_code`), for the
 //! XAF 4.0 audit file.
 
 use crate::countries::CountryPack;
@@ -31,6 +31,10 @@ use crate::countries::be::VersionFile;
 use crate::countries::dated::{Dated, DatedList};
 use chrono::NaiveDate;
 use std::sync::LazyLock;
+
+/// The scheme of the reference code on accounts: the RGS release the chart
+/// follows (`countries/nl/versions.json`).
+pub const REFERENCE_SCHEME: &str = "RGS 3.9";
 
 /// The name of the chart template (setup.json, `chart_template`).
 pub const CHART_TEMPLATE: &str = "nl_rgs";
@@ -70,6 +74,9 @@ impl CountryPack for Netherlands {
     }
     fn chart_templates(&self) -> &'static [&'static str] {
         &[CHART_TEMPLATE]
+    }
+    fn account_reference_scheme(&self) -> Option<&'static str> {
+        Some(REFERENCE_SCHEME)
     }
     fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
         match name {
@@ -156,11 +163,11 @@ mod tests {
             match code.len() {
                 1 | 2 => {
                     assert_eq!(account["level"], code.len(), "{code}");
-                    assert!(account.get("rgs_code").is_none(), "{code}");
+                    assert!(account.get("reference_code").is_none(), "{code}");
                 }
                 4 => {
                     assert_eq!(account["level"], 3, "{code}");
-                    let rgs_code = text(account, "rgs_code");
+                    let rgs_code = text(account, "reference_code");
                     assert!(is_rgs_level4(rgs_code), "{code} {rgs_code}");
                     assert!(rgs.insert(rgs_code), "{rgs_code} twice");
                     assert!(names.insert(text(account, "name_nl")), "{code}");
@@ -179,7 +186,7 @@ mod tests {
         // Balance sheet codes on classes 0 to 3, profit and loss on 4 to 9.
         for account in chart.iter().filter(|a| text(a, "code").len() == 4) {
             let class = text(account, "code").as_bytes()[0];
-            let side = text(account, "rgs_code").as_bytes()[0];
+            let side = text(account, "reference_code").as_bytes()[0];
             assert_eq!(side == b'B', class <= b'3', "{}", text(account, "code"));
         }
         assert_eq!(rgs.len(), 244);
@@ -201,7 +208,15 @@ mod tests {
                 "{}",
                 account.code
             );
+            // The loader keeps the RGS code of every posting account.
+            assert_eq!(
+                account.reference_code.is_some(),
+                account.allows_posting,
+                "{}",
+                account.code
+            );
         }
+        assert_eq!(Netherlands.account_reference_scheme(), Some("RGS 3.9"));
     }
 
     /// Every RGS code exists in RGS 3.9 at level 4. The list of codes is not
@@ -220,12 +235,12 @@ mod tests {
             .map(|l| l.trim().to_string())
             .filter(|l| !l.is_empty())
             .collect();
-        for account in chart().iter().filter(|a| a.get("rgs_code").is_some()) {
+        for account in chart().iter().filter(|a| a.get("reference_code").is_some()) {
             assert!(
-                known.contains(text(account, "rgs_code")),
+                known.contains(text(account, "reference_code")),
                 "{} {}",
                 text(account, "code"),
-                text(account, "rgs_code")
+                text(account, "reference_code")
             );
         }
     }
