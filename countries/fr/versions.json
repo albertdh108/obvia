@@ -1,0 +1,14 @@
+{
+  "chart_of_accounts": [
+    {
+      "key": "pcg",
+      "file": "pcg.json",
+      "valid_from": "2025-01-01",
+      "source": {
+        "law": "Règlement ANC n° 2014-03 relatif au plan comptable général, art. 1121-1 (plan de comptes)",
+        "url": "https://www.anc.gouv.fr/files/anc/files/1_Normes_fran%C3%A7aises/Plans%20comptables/Plan-de-comptes-PCG-2025.pdf",
+        "note": "Account numbers and names taken from the ANC's list \"Plan de comptes\" edition 2025 (classes 1 to 7, 836 entries; the heading \"61/62 Autres charges externes\" is left out, it is no account). Public law. The PDF prints optional accounts in italics; this file does not record which accounts are optional (to do). valid_from: the edition of the list, not the date of the regulation. Regulations ANC 2026-03 and 2026-04 were being homologated in December 2026 (to verify: changes to the list)."
+      }
+    }
+  ]
+}

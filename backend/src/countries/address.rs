@@ -150,8 +150,20 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
 
-    fn all() -> [(&'static str, &'static AddressFormat); 3] {
-        [("BE", &BE), ("HU", &HU), ("international", &INTERNATIONAL)]
+    /// Packs with an address format that are not complete yet; no code
+    /// reads their file yet, so the tests read it here.
+    const UNFINISHED: [&str; 1] = ["fr"];
+
+    fn all() -> Vec<(&'static str, &'static AddressFormat)> {
+        let mut all: Vec<(&'static str, &'static AddressFormat)> =
+            vec![("BE", &BE), ("HU", &HU), ("international", &INTERNATIONAL)];
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries");
+        for country in UNFINISHED {
+            let path = format!("{country}/address.json");
+            let text = std::fs::read_to_string(root.join(&path)).unwrap();
+            all.push((country, Box::leak(Box::new(parse(&path, &text)))));
+        }
+        all
     }
 
     #[test]

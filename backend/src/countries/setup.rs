@@ -134,6 +134,54 @@ mod tests {
     use crate::countries::{packs, selectable};
     use pretty_assertions::assert_eq;
 
+    /// Packs with data but not complete yet.
+    const UNFINISHED: [&str; 1] = ["FR"];
+
+    fn rates_on_list(list: &DatedList<VatRate>, on: NaiveDate) -> Vec<&Dated<VatRate>> {
+        list.on(on).collect()
+    }
+
+    /// The rates of the packs that are not complete yet (no code reads them
+    /// yet): one default on every date, categories of the country, a text
+    /// in every language of the screens, a decimal rate.
+    #[test]
+    fn rates_of_unfinished_packs_are_consistent() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries");
+        let dates = ["2014-01-15", "2020-08-01", "2023-06-01", "2027-01-15"];
+        for country in UNFINISHED {
+            let path = format!("{}/vat_rates.json", country.to_lowercase());
+            let text = std::fs::read_to_string(root.join(&path)).unwrap();
+            let list = parse_rates(&path, &text);
+            for date in dates {
+                let on: NaiveDate = date.parse().unwrap();
+                let rates = rates_on_list(&list, on);
+                assert!(!rates.is_empty(), "{country} {date}");
+                assert_eq!(
+                    rates.iter().filter(|r| r.value.default).count(),
+                    1,
+                    "{country} {date}"
+                );
+                for rate in rates {
+                    let v = &rate.value;
+                    assert!(
+                        crate::tenant::taxes::types::TaxCategory::fits_country(
+                            &v.category,
+                            country
+                        ),
+                        "{country} {}",
+                        rate.key
+                    );
+                    for language in ["nl", "fr", "en", "hu"] {
+                        assert!(v.description.contains_key(language), "{}", rate.key);
+                    }
+                    if let Some(r) = &v.rate {
+                        r.parse::<bigdecimal::BigDecimal>().unwrap();
+                    }
+                }
+            }
+        }
+    }
+
     /// Every complete pack can set up a company, with consistent data.
     #[test]
     fn every_selectable_pack_has_a_valid_setup() {

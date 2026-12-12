@@ -1,0 +1,43 @@
+{
+  "identifiers": [
+    {
+      "key": "siren",
+      "name": "SIREN (numéro d'identification de l'entreprise)",
+      "format": "^[0-9]{9}$",
+      "check": "luhn",
+      "eas": "0002",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Répertoire Sirene, INSEE; Peppol EAS code list",
+        "url": "https://www.insee.fr/fr/information/1401387",
+        "note": "Nine digits with a Luhn check digit (to verify on an INSEE page). EAS 0002 (to verify against the EAS list, https://docs.peppol.eu/poacc/billing/3.0/codelist/eas/). valid_from: an early date."
+      }
+    },
+    {
+      "key": "siret",
+      "name": "SIRET (SIREN + NIC, numéro de l'établissement)",
+      "format": "^[0-9]{14}$",
+      "check": "luhn",
+      "eas": "0009",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Répertoire Sirene, INSEE; Peppol EAS code list",
+        "url": "https://www.insee.fr/fr/information/1401387",
+        "note": "SIREN (9 digits) followed by the NIC (5 digits), Luhn check over the 14 digits (to verify; La Poste establishments are an exception, to verify). EAS 0009 (to verify against the EAS list). Chorus Pro (B2G invoices) addresses public buyers by SIRET. valid_from: an early date."
+      }
+    },
+    {
+      "key": "vat",
+      "name": "Numéro de TVA intracommunautaire",
+      "format": "^FR[0-9A-HJ-NP-Z]{2}[0-9]{9}$",
+      "check": "fr_vat_key",
+      "eas": "9957",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "VAT directive 2006/112/EC art. 214 and 215 (identification, country prefix); the French article in the CGI is to verify",
+        "url": "https://ec.europa.eu/taxation_customs/vies/",
+        "note": "FR, a key of two characters, then the SIREN. For a numeric key: key = (12 + 3 × (SIREN mod 97)) mod 97 (to verify on an official page; keys with letters exist and have another rule). EAS 9957 is already in countries/eu/identifier_schemes.json. valid_from: an early date."
+      }
+    }
+  ]
+}

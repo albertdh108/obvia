@@ -371,6 +371,49 @@ mod tests {
 
     /// Every list of dated entries under `countries/` follows the rule:
     /// a source, no overlap, no gap.
+    /// Every chart a pack lists in its `versions.json`: numeric codes, each
+    /// once, and a name.
+    #[test]
+    fn charts_of_accounts_are_well_formed() {
+        let mut charts = 0;
+        for entry in std::fs::read_dir(root()).unwrap() {
+            let versions = entry.unwrap().path().join("versions.json");
+            let Ok(text) = std::fs::read_to_string(&versions) else {
+                continue;
+            };
+            let json: Value = serde_json::from_str(&text).unwrap();
+            let Some(list) = json["chart_of_accounts"].as_array() else {
+                continue;
+            };
+            for version in list {
+                let file = versions
+                    .parent()
+                    .unwrap()
+                    .join(version["file"].as_str().unwrap());
+                let accounts: Vec<Value> =
+                    serde_json::from_str(&std::fs::read_to_string(&file).unwrap())
+                        .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+                assert!(!accounts.is_empty(), "{}", file.display());
+                let mut codes = std::collections::BTreeSet::new();
+                for account in &accounts {
+                    let code = account["code"].as_str().unwrap();
+                    assert!(
+                        !code.is_empty() && code.chars().all(|c| c.is_ascii_digit()),
+                        "{} {code}",
+                        file.display()
+                    );
+                    assert!(codes.insert(code), "{} {code} twice", file.display());
+                    let named = account.as_object().unwrap().iter().any(|(k, v)| {
+                        k.starts_with("name_") && v.as_str().is_some_and(|s| !s.trim().is_empty())
+                    });
+                    assert!(named, "{} {code} has no name", file.display());
+                }
+                charts += 1;
+            }
+        }
+        assert!(charts >= 2);
+    }
+
     #[test]
     fn all_dated_data_is_valid() {
         let mut stack = vec![root()];
@@ -421,6 +464,9 @@ mod tests {
             "eu/member_states.json member_states",
             "eu/member_states.json other_vat_areas",
             "eu/vat_categories.json vat_categories",
+            "fr/identifiers.json identifiers",
+            "fr/vat_rates.json vat_rates",
+            "fr/versions.json chart_of_accounts",
         ];
         expected.sort();
         assert_eq!(found, expected);
