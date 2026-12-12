@@ -195,3 +195,92 @@ async fn onboarding_on_a_database() {
     );
     assert_eq!(counts(&pool).await, after);
 }
+
+/// The state of a company without a stored country (review of A7): one
+/// with data is never sent to the onboarding and gets no pack on top of its
+/// data; a derived country is stored to confirm and follows the corrected
+/// profile until the owner confirms it.
+///
+///   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch_onboarding \
+///     cargo test onboarding_state_on_a_database -- --ignored
+#[tokio::test]
+#[ignore]
+async fn onboarding_state_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    let sub = Uuid::parse_str(USER).unwrap();
+    sqlx::query("INSERT INTO users (id, email) VALUES ($1, 'test@example.com')")
+        .bind(sub)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        pool.onboarding_state().await.unwrap(),
+        OnboardingState::Needed
+    );
+
+    // Data, no country: works on as before; the install is refused.
+    sqlx::query(
+        "INSERT INTO taxes (rate, description, country_code, tax_category, created_by_id)
+         VALUES (27, 'ÁFA 27%', 'HU', 'AK', $1)",
+    )
+    .bind(sub)
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        pool.onboarding_state().await.unwrap(),
+        OnboardingState::Legacy
+    );
+    let owner: Uuid = sqlx::query_scalar("SELECT id FROM owner_profile")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let mut input = OnboardingInput::try_from(helper("BE")).unwrap();
+    input.owner_profile.id = owner.to_string().parse().unwrap();
+    let install = plan(&input, "2027-01-15".parse().unwrap()).await.unwrap();
+    let before = counts(&pool).await;
+    assert_eq!(
+        pool.install(&install, sub).await.unwrap(),
+        InstallOutcome::HasData
+    );
+    assert_eq!(counts(&pool).await, before);
+    let name: String = sqlx::query_scalar("SELECT name FROM owner_profile")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(name, "");
+
+    // A Dutch VAT number (no pack that can be chosen): stored as derived,
+    // to confirm; the legacy pack stays.
+    sqlx::query("UPDATE owner_profile SET vat_number = 'NL123456789B01'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        pool.onboarding_state().await.unwrap(),
+        OnboardingState::Confirm
+    );
+    assert_eq!(
+        pool.stored_country().await.unwrap(),
+        Some(("NL".to_string(), true))
+    );
+    assert_eq!(crate::countries::pack("NL").country(), "");
+
+    // Corrected before the confirmation: the derived row follows.
+    pool.update_derived_country("BE").await.unwrap();
+    assert_eq!(pool.company_country().await.unwrap().as_deref(), Some("BE"));
+    pool.confirm_country().await.unwrap();
+    assert_eq!(
+        pool.onboarding_state().await.unwrap(),
+        OnboardingState::Done
+    );
+    // Confirmed: no longer follows.
+    pool.update_derived_country("HU").await.unwrap();
+    assert_eq!(
+        pool.stored_country().await.unwrap(),
+        Some(("BE".to_string(), false))
+    );
+}

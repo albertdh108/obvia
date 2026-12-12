@@ -26,8 +26,11 @@
 //! or failed onboarding leaves nothing behind, and a repeated one changes
 //! nothing.
 //!
-//! An existing company whose country was derived by the migration only
-//! confirms it once; nothing is installed.
+//! An existing company whose country can be derived (by the migration, or
+//! from its owner profile later) only confirms it once; nothing is
+//! installed. A company that already has data never gets the install: it
+//! confirms its country, or works on as before (legacy pack) when none can
+//! be derived. Only the owner of the company installs or confirms.
 
 use crate::common::AppStateInterface;
 use crate::common::extractors::{ClientContext, UserInput};
@@ -60,6 +63,8 @@ pub const ADDRESS_IN_OTHER_COUNTRY: &str = "A cím nem a választott országban 
 pub const LANGUAGE_NOT_IN_COUNTRY: &str = "Ez a nyelv ebben az országban nem választható";
 pub const ALREADY_SET_UP: &str = "A cég országa már be van állítva";
 pub const NOTHING_TO_CONFIRM: &str = "Nincs megerősítendő ország";
+pub const COMPANY_HAS_DATA: &str = "A cégnek már vannak adatai, ezért a csomag nem telepíthető";
+pub const OWNER_ONLY: &str = "Ezt csak a cég tulajdonosa teheti meg";
 
 /// Where the company stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -71,6 +76,9 @@ pub enum OnboardingState {
     Confirm,
     /// The owner chose or confirmed the country.
     Done,
+    /// A company with data whose country cannot be derived: it works on as
+    /// before (legacy pack) and is not sent to the onboarding.
+    Legacy,
 }
 
 /// `GET /api/onboarding`.
@@ -130,6 +138,9 @@ pub enum InstallOutcome {
     AlreadyDone,
     /// The company already has a country (another one, or one to confirm).
     HasCountry,
+    /// The company already has taxes, accounts, journals, entries or
+    /// invoices: nothing is installed on top of them.
+    HasData,
 }
 
 /// The body of `POST /api/onboarding`.
@@ -330,6 +341,62 @@ pub async fn plan(input: &OnboardingInput, on: chrono::NaiveDate) -> Result<Inst
     })
 }
 
+/// Installing or confirming the country is for the owner of the company
+/// (`user_tenants.role`), not for every user of it.
+async fn require_owner<A: AppStateInterface + ?Sized>(
+    app_state: &A,
+    claims: &crate::manager::auth::dto::claims::Claims,
+    tenant_id: Uuid,
+) -> Result<(), AccountingServiceError> {
+    let role = app_state
+        .tenants_repo()
+        .user_role(claims.sub(), tenant_id)
+        .await?;
+    match role.as_deref() {
+        Some("owner") => Ok(()),
+        _ => Err(AccountingServiceError::Forbidden(OWNER_ONLY)),
+    }
+}
+
+/// The onboarding asks no website, document prefix, phone number or mailing
+/// address: those of the saved profile stay. A saved value that no longer
+/// passes the checks is left out, as the screen would send it.
+fn keep_unasked_fields(
+    profile: &mut OwnerProfileUserInput,
+    current: &crate::tenant::owner_profile::model::OwnerProfileFull,
+) {
+    let text = |value: &Option<String>| value.clone().unwrap_or_default();
+    if let Ok(website) = text(&current.website).parse() {
+        profile.website = website;
+    }
+    if let Ok(prefix) = text(&current.document_prefix).parse() {
+        profile.document_prefix = prefix;
+    }
+    if let Ok(phone) = text(&current.phone_number).parse() {
+        profile.phone_number = phone;
+    }
+    if let Some(saved) = &current.mailing_address {
+        let helper = crate::tenant::address::dto::user_input::AddressUserInputHelper {
+            id: Some(saved.id.to_string()),
+            address_type: saved.address_type.clone(),
+            country_code: saved.country_code.clone(),
+            postal_code: saved.postal_code.clone(),
+            settlement: saved.settlement.clone(),
+            mailbox: text(&saved.mailbox),
+            topographic_number: text(&saved.topographic_number),
+            name_of_public_space: text(&saved.name_of_public_space),
+            type_of_public_space: text(&saved.type_of_public_space),
+            house_number: text(&saved.house_number),
+            building: text(&saved.building),
+            stairway: text(&saved.stairway),
+            floor: text(&saved.floor),
+            door: text(&saved.door),
+        };
+        profile.mailing_address =
+            crate::tenant::address::dto::user_input::AddressUserInput::try_from(helper).ok();
+    }
+}
+
 fn tenant(
     claims: &crate::manager::auth::dto::claims::Claims,
 ) -> Result<Uuid, AccountingServiceError> {
@@ -372,7 +439,8 @@ pub async fn get_status<A: AppStateInterface>(
     request_body = OnboardingInputHelper,
     responses(
         (status = 200, description = "Installed, or already set up", body = InstallOutcome),
-        (status = 409, description = "The company already has a country"),
+        (status = 403, description = "Only the owner of the company"),
+        (status = 409, description = "The company already has a country, or already has data"),
         (status = 422, description = "Invalid fields"),
         (status = 401, description = "Authentication required")
     )
@@ -386,10 +454,12 @@ pub async fn install<A: AppStateInterface>(
 ) -> HandlerResult {
     let outcome = async {
         let tenant_id = tenant(&claims)?;
+        require_owner(app_state.as_ref(), &claims, tenant_id).await?;
         // The owner profile row exists from the first migration; its id and
         // that of a billing address already saved go with the update.
         let current = app_state.owner_profile_repo(tenant_id)?.get_full().await?;
         let mut input = input;
+        keep_unasked_fields(&mut input.owner_profile, &current);
         input.owner_profile.id = current
             .id
             .to_string()
@@ -414,6 +484,7 @@ pub async fn install<A: AppStateInterface>(
             .await?;
         match outcome {
             InstallOutcome::HasCountry => Err(AccountingServiceError::Conflict(ALREADY_SET_UP)),
+            InstallOutcome::HasData => Err(AccountingServiceError::Conflict(COMPANY_HAS_DATA)),
             other => Ok(other),
         }
     }
@@ -429,6 +500,7 @@ pub async fn install<A: AppStateInterface>(
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Confirmed", body = OnboardingStatus),
+        (status = 403, description = "Only the owner of the company"),
         (status = 409, description = "No derived country to confirm"),
         (status = 401, description = "Authentication required")
     )
@@ -440,11 +512,13 @@ pub async fn confirm<A: AppStateInterface>(
     _client_context: ClientContext,
 ) -> HandlerResult {
     let status = async {
-        let repo = app_state.countries_repo(tenant(&claims)?)?;
+        let tenant_id = tenant(&claims)?;
+        require_owner(app_state.as_ref(), &claims, tenant_id).await?;
+        let repo = app_state.countries_repo(tenant_id)?;
         match repo.onboarding_state().await? {
             OnboardingState::Confirm => repo.confirm_country().await?,
             OnboardingState::Done => {}
-            OnboardingState::Needed => {
+            OnboardingState::Needed | OnboardingState::Legacy => {
                 return Err(AccountingServiceError::Conflict(NOTHING_TO_CONFIRM));
             }
         }
@@ -652,7 +726,42 @@ mod tests {
         use tower::ServiceExt;
 
         fn app(repo: MockCountriesRepository, with_profile: bool) -> Router {
+            app_as(repo, with_profile, "owner")
+        }
+
+        /// The app for a user with `role` in the company.
+        fn app_as(repo: MockCountriesRepository, with_profile: bool, role: &str) -> Router {
+            let profile = with_profile.then(|| test_owner_profile_full_builder().build().unwrap());
+            build(repo, profile, role)
+        }
+
+        /// The app with a saved owner profile changed by `change`.
+        fn app_with_profile(
+            repo: MockCountriesRepository,
+            change: impl FnOnce(&mut crate::tenant::owner_profile::model::OwnerProfileFull),
+        ) -> Router {
+            let mut profile = test_owner_profile_full_builder().build().unwrap();
+            change(&mut profile);
+            build(repo, Some(profile), "owner")
+        }
+
+        fn build(
+            repo: MockCountriesRepository,
+            profile: Option<crate::tenant::owner_profile::model::OwnerProfileFull>,
+            role: &str,
+        ) -> Router {
             let mut state = MockAppState::new();
+            let mut tenants = crate::manager::tenants::repository::MockTenantsRepository::new();
+            let role = role.to_string();
+            tenants
+                .expect_user_role()
+                .returning(move |_, _| Ok(Some(role.clone())));
+            let tenants: Arc<
+                dyn crate::manager::tenants::repository::TenantsRepository + Send + Sync,
+            > = Arc::new(tenants);
+            state
+                .expect_tenants_repo()
+                .returning(move || tenants.clone());
             state
                 .expect_config()
                 .return_const(test_app_config_builder().build().unwrap());
@@ -660,11 +769,11 @@ mod tests {
             state
                 .expect_countries_repo()
                 .returning(move |_| Ok(repo.clone()));
-            if with_profile {
+            if let Some(saved) = profile {
                 let mut profile = MockOwnerProfileRepository::new();
                 profile
                     .expect_get_full()
-                    .returning(|| Ok(test_owner_profile_full_builder().build().unwrap()));
+                    .returning(move || Ok(saved.clone()));
                 let profile = Arc::new(profile);
                 state
                     .expect_owner_profile_repo()
@@ -789,6 +898,95 @@ mod tests {
                 body["error"]["fields"]["country"],
                 crate::tenant::owner_profile::service::NO_PACK_FOR_COUNTRY
             );
+        }
+        /// Only the owner installs or confirms (`user_tenants.role`).
+        #[tokio::test]
+        async fn only_the_owner_installs_or_confirms() {
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_install().never();
+            repo.expect_confirm_country().never();
+            let (status, body) = call(
+                app_as(repo, true, "member"),
+                "POST",
+                "/api/onboarding",
+                Some(json!(be_input())),
+            )
+            .await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+            assert_eq!(body["error"]["message"], OWNER_ONLY);
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_onboarding_state().never();
+            repo.expect_confirm_country().never();
+            let (status, _) = call(
+                app_as(repo, false, "member"),
+                "POST",
+                "/api/onboarding/confirm",
+                None,
+            )
+            .await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+        }
+
+        /// A company with data gets no pack on top of it.
+        #[tokio::test]
+        async fn install_refuses_a_company_with_data() {
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_install()
+                .returning(|_, _| Ok(InstallOutcome::HasData));
+            let (status, body) = call(
+                app(repo, true),
+                "POST",
+                "/api/onboarding",
+                Some(json!(be_input())),
+            )
+            .await;
+            assert_eq!(status, StatusCode::CONFLICT);
+            assert_eq!(body["error"]["message"], COMPANY_HAS_DATA);
+        }
+
+        /// The onboarding keeps the profile fields it does not ask.
+        #[tokio::test]
+        async fn install_keeps_the_fields_it_does_not_ask() {
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_install()
+                .withf(|install, _| {
+                    let p = &install.owner_profile;
+                    p.website.as_str() == Some("https://example.com")
+                        && p.phone_number.as_str() == Some("+36301234567")
+                })
+                .times(1)
+                .returning(|_, _| Ok(InstallOutcome::AlreadyDone));
+            let (status, body) = call(
+                app_with_profile(repo, |p| {
+                    p.website = Some("https://example.com".into());
+                    p.phone_number = Some("+36301234567".into());
+                }),
+                "POST",
+                "/api/onboarding",
+                Some(json!(be_input())),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+        }
+
+        /// A company without a country but with data is not sent to the
+        /// onboarding, and has nothing to confirm.
+        #[tokio::test]
+        async fn a_legacy_company_has_nothing_to_confirm() {
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_onboarding_state()
+                .returning(|| Ok(OnboardingState::Legacy));
+            repo.expect_company_country().returning(|| Ok(None));
+            repo.expect_confirm_country().never();
+            let (status, body) = call(app(repo, false), "GET", "/api/onboarding", None).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(body["data"]["state"], "legacy");
+            let mut repo = MockCountriesRepository::new();
+            repo.expect_onboarding_state()
+                .returning(|| Ok(OnboardingState::Legacy));
+            repo.expect_confirm_country().never();
+            let (status, _) = call(app(repo, false), "POST", "/api/onboarding/confirm", None).await;
+            assert_eq!(status, StatusCode::CONFLICT);
         }
     }
 }

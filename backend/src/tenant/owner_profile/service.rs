@@ -30,6 +30,10 @@ use tracing::Level;
 
 /// The owner chose a country Obvia has no pack for (decision 1).
 pub const NO_PACK_FOR_COUNTRY: &str = "Ehhez az országhoz még nincs országcsomag";
+/// The owner confirmed the company's country; the VAT number or the billing
+/// address now points to another one.
+pub const OTHER_THAN_COMPANY_COUNTRY: &str =
+    "Az adószám vagy a cím más országra utal, mint a cég megerősített országa";
 
 #[derive(Debug, Error)]
 pub enum OwnerProfileServiceError {
@@ -46,6 +50,11 @@ pub enum OwnerProfileServiceError {
     /// address) has no pack that can be chosen.
     #[error("Kérjük ellenőrizze a hibás mezőket!")]
     CountryWithoutPack,
+
+    /// The confirmed country cannot change through the owner profile; the
+    /// field that points elsewhere (`vat_number` or the billing address).
+    #[error("Kérjük ellenőrizze a hibás mezőket!")]
+    OtherThanCompanyCountry { vat_number: bool },
 
     #[error("Parse error: {0}")]
     ParseError(String),
@@ -92,6 +101,19 @@ impl From<OwnerProfileServiceError> for AppError {
                     "fields": {"billing_address": {"country_code": NO_PACK_FOR_COUNTRY}},
                 }),
             ),
+            OwnerProfileServiceError::OtherThanCompanyCountry { vat_number } => {
+                let fields = if vat_number {
+                    json!({"vat_number": OTHER_THAN_COMPANY_COUNTRY})
+                } else {
+                    json!({"billing_address": {"country_code": OTHER_THAN_COMPANY_COUNTRY}})
+                };
+                Self::new(
+                    Level::DEBUG,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    AppErrorVisibility::UserFacing,
+                    json!({"message": value.to_string(), "fields": fields}),
+                )
+            }
             OwnerProfileServiceError::Repository(RepositoryError::Database(
                 sqlx::Error::RowNotFound,
             )) => Self::new(
@@ -142,29 +164,41 @@ where
         }
         // A country without a pack cannot become the company's country
         // (decision 1); a company already there (legacy) may keep it.
+        let vat_number = payload.vat_number.as_str();
         let next = crate::countries::derive_country(
-            payload.vat_number.as_str(),
+            vat_number,
             payload
                 .billing_address
                 .as_ref()
                 .and_then(|a| a.country_code.as_str().ok()),
         );
-        if let Some(next) = next
-            && !crate::countries::pack(&next).selectable()
+        let countries = self.module().countries_repo(self.active_tenant()?)?;
+        if let Some(next) = &next
+            && !crate::countries::pack(next).selectable()
         {
-            let current = self
-                .module()
-                .countries_repo(self.active_tenant()?)?
-                .company_country()
-                .await?;
+            let current = countries.company_country().await?;
             if current.as_deref() != Some(next.as_str()) {
                 return Err(OwnerProfileServiceError::CountryWithoutPack);
             }
         }
-        Ok(self
+        // A confirmed country stays; a derived one follows the profile, so
+        // that the owner can correct it before confirming.
+        let stored = countries.stored_country().await?;
+        if let (Some((country, false)), Some(next)) = (&stored, &next)
+            && country != next
+        {
+            return Err(OwnerProfileServiceError::OtherThanCompanyCountry {
+                vat_number: crate::countries::derive_country(vat_number, None).is_some(),
+            });
+        }
+        let saved = self
             .module()
             .owner_profile_repo(self.active_tenant()?)?
             .update(payload, self.claims()?.sub())
-            .await?)
+            .await?;
+        if let (Some((_, true)), Some(next)) = (&stored, &next) {
+            countries.update_derived_country(next).await?;
+        }
+        Ok(saved)
     }
 }

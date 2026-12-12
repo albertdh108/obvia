@@ -61,6 +61,9 @@ pub trait TenantsRepository: Send + Sync {
         tenant_id: Uuid,
     ) -> RepositoryResult<Option<UserTenant>>;
     async fn delete(&self, id: Uuid, sub: Uuid) -> RepositoryResult<Tenant>;
+    /// The role of a user in a company (`owner`, `member`), `None` when the
+    /// user has no access to it.
+    async fn user_role(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<Option<String>>;
 }
 
 #[async_trait]
@@ -257,6 +260,17 @@ impl TenantsRepository for PgPool {
         }
 
         user_tenant_result
+    }
+
+    async fn user_role(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT role FROM user_tenants
+             WHERE user_id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(user_id)
+        .bind(tenant_id)
+        .fetch_optional(self)
+        .await?)
     }
 
     async fn delete(&self, id: Uuid, sub: Uuid) -> RepositoryResult<Tenant> {

@@ -33,8 +33,14 @@ use uuid::Uuid;
 pub trait CountriesRepository: Send + Sync {
     /// The company's country: stored, else derived; `None` when unknown.
     async fn company_country(&self) -> RepositoryResult<Option<String>>;
-    /// Whether the country is stored, and chosen or derived.
+    /// Whether the country is stored, and chosen or derived. A company
+    /// without a stored country whose country can be derived gets it stored
+    /// as derived, to confirm.
     async fn onboarding_state(&self) -> RepositoryResult<OnboardingState>;
+    /// The stored country and whether it was derived (not yet confirmed).
+    async fn stored_country(&self) -> RepositoryResult<Option<(String, bool)>>;
+    /// A derived (unconfirmed) country follows the corrected owner profile.
+    async fn update_derived_country(&self, country: &str) -> RepositoryResult<()>;
     /// The owner confirms the derived country.
     async fn confirm_country(&self) -> RepositoryResult<()>;
     /// Install a pack for a new company, in one transaction.
@@ -51,6 +57,25 @@ impl CountriesRepository for PgPool {
     async fn onboarding_state(&self) -> RepositoryResult<OnboardingState> {
         let mut conn = self.acquire().await?;
         state(&mut conn).await
+    }
+
+    async fn stored_country(&self) -> RepositoryResult<Option<(String, bool)>> {
+        Ok(
+            sqlx::query_as("SELECT country_code, derived FROM company_country WHERE id")
+                .fetch_optional(self)
+                .await?,
+        )
+    }
+
+    async fn update_derived_country(&self, country: &str) -> RepositoryResult<()> {
+        sqlx::query(
+            "UPDATE company_country SET country_code = $1, updated_at = now()
+             WHERE id AND derived AND country_code <> $1",
+        )
+        .bind(country)
+        .execute(self)
+        .await?;
+        Ok(())
     }
 
     async fn confirm_country(&self) -> RepositoryResult<()> {
@@ -72,15 +97,54 @@ impl CountriesRepository for PgPool {
     }
 }
 
-async fn state(conn: &mut PgConnection) -> RepositoryResult<OnboardingState> {
+/// The state of the company. Without a stored country:
+///
+/// - a country derived from the owner profile is stored as derived, to
+///   confirm, when the company has data or no pack can be chosen for that
+///   country (a company of a country without a pack keeps the legacy pack);
+/// - an empty company whose country has a pack gets the onboarding, which
+///   installs that pack;
+/// - a company with data and no country works on as before (legacy).
+pub async fn state(conn: &mut PgConnection) -> RepositoryResult<OnboardingState> {
     let derived: Option<bool> = sqlx::query_scalar("SELECT derived FROM company_country WHERE id")
         .fetch_optional(&mut *conn)
         .await?;
-    Ok(match derived {
-        None => OnboardingState::Needed,
-        Some(true) => OnboardingState::Confirm,
-        Some(false) => OnboardingState::Done,
+    match derived {
+        Some(true) => return Ok(OnboardingState::Confirm),
+        Some(false) => return Ok(OnboardingState::Done),
+        None => {}
+    }
+    let country = super::company_country(conn).await?;
+    let data = has_data(conn).await?;
+    Ok(match country {
+        Some(country) if data || !super::pack(&country).selectable() => {
+            sqlx::query(
+                "INSERT INTO company_country (country_code, derived) VALUES ($1, true)
+                 ON CONFLICT (id) DO NOTHING",
+            )
+            .bind(&country)
+            .execute(&mut *conn)
+            .await?;
+            OnboardingState::Confirm
+        }
+        None if data => OnboardingState::Legacy,
+        _ => OnboardingState::Needed,
     })
+}
+
+/// Whether the company has taxes, accounts, journals, entries or invoices:
+/// then no pack is installed on top of them.
+pub async fn has_data(conn: &mut PgConnection) -> RepositoryResult<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM taxes)
+             OR EXISTS (SELECT 1 FROM accounting_accounts)
+             OR EXISTS (SELECT 1 FROM accounting_journals)
+             OR EXISTS (SELECT 1 FROM accounting_entries)
+             OR EXISTS (SELECT 1 FROM invoices)
+             OR EXISTS (SELECT 1 FROM purchase_invoices)",
+    )
+    .fetch_one(&mut *conn)
+    .await?)
 }
 
 /// The invoicing setting column of an account setting of a pack.
@@ -117,6 +181,11 @@ pub async fn install_in(
         }
         Some(_) => return Ok(InstallOutcome::HasCountry),
         None => {}
+    }
+    // Never on top of existing data: the taxes would come twice (no unique
+    // key), the invoicing language and settings would change.
+    if has_data(conn).await? {
+        return Ok(InstallOutcome::HasData);
     }
 
     let accounts = crate::tenant::accounts::repository::insert_missing_accounts(
@@ -227,11 +296,14 @@ pub mod tests {
     /// The company of the mocked tenant is in `country`.
     pub fn with_country(state: &mut MockAppState, country: Option<&str>) {
         let country = country.map(str::to_string);
+        let stored = country.clone().map(|c| (c, false));
         let mut repo = MockCountriesRepository::new();
         repo.expect_company_country()
             .returning(move || Ok(country.clone()));
         repo.expect_onboarding_state()
             .returning(|| Ok(OnboardingState::Done));
+        repo.expect_stored_country()
+            .returning(move || Ok(stored.clone()));
         let repo = Arc::new(repo);
         state
             .expect_countries_repo()

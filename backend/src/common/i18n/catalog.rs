@@ -1068,6 +1068,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Il n’existe pas encore de pack pour ce pays",
     },
     Entry {
+        hu: "A cégnek már vannak adatai, ezért a csomag nem telepíthető",
+        en: "The company already has data, so the pack cannot be installed",
+        nl: "Het bedrijf heeft al gegevens; het pakket kan niet worden geïnstalleerd",
+        fr: "L’entreprise a déjà des données ; le pack ne peut pas être installé",
+    },
+    Entry {
+        hu: "Ezt csak a cég tulajdonosa teheti meg",
+        en: "Only the owner of the company can do this",
+        nl: "Alleen de eigenaar van het bedrijf kan dit doen",
+        fr: "Seul le propriétaire de l’entreprise peut le faire",
+    },
+    Entry {
+        hu: "Az adószám vagy a cím más országra utal, mint a cég megerősített országa",
+        en: "The VAT number or the address points to another country than the company's confirmed country",
+        nl: "Het btw-nummer of het adres wijst naar een ander land dan het bevestigde land van het bedrijf",
+        fr: "Le numéro de TVA ou l’adresse indique un autre pays que le pays confirmé de l’entreprise",
+    },
+    Entry {
         hu: "Elfelejtett jelszó",
         en: "Forgotten password",
         nl: "Wachtwoord vergeten",

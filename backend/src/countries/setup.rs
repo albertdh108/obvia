@@ -182,6 +182,33 @@ mod tests {
         }
     }
 
+    /// The Hungarian general rate on a date: 20, 25 and 27 % (review of
+    /// A5-A8); the 18 % rate only from 1 July 2009; one default on every
+    /// date.
+    #[test]
+    fn hungarian_rates_follow_the_law() {
+        let rates = |date: &str| -> Vec<(String, bool)> {
+            let on: NaiveDate = date.parse().unwrap();
+            rates_on(&HU_RATES, on)
+                .into_iter()
+                .filter_map(|r| r.value.rate.clone().map(|v| (v, r.value.default)))
+                .collect()
+        };
+        let default = |date: &str| {
+            let all = rates(date);
+            assert_eq!(all.iter().filter(|(_, d)| *d).count(), 1, "{date}");
+            all.into_iter().find(|(_, d)| *d).unwrap().0
+        };
+        assert_eq!(default("2009-06-30"), "20");
+        assert_eq!(default("2009-07-01"), "25");
+        assert_eq!(default("2011-12-31"), "25");
+        assert_eq!(default("2012-01-01"), "27");
+        assert_eq!(default("2027-01-15"), "27");
+        assert!(!rates("2009-06-30").iter().any(|(r, _)| r == "18"));
+        assert!(rates("2009-07-01").iter().any(|(r, _)| r == "18"));
+        assert!(rates("2008-01-01").iter().any(|(r, _)| r == "5"));
+    }
+
     /// Every complete pack can set up a company, with consistent data.
     #[test]
     fn every_selectable_pack_has_a_valid_setup() {

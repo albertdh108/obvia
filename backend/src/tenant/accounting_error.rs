@@ -36,6 +36,10 @@ pub enum AccountingServiceError {
     #[error("Hozzáférés megtagadva!")]
     Unauthorized,
 
+    /// The user may not do this (e.g. only the owner of the company).
+    #[error("{0}")]
+    Forbidden(&'static str),
+
     #[error("Hiba történt az adatok feldolgozása során: {0}")]
     UnprocessableEntry(&'static str),
 
@@ -103,6 +107,9 @@ impl From<AccountingServiceError> for AppError {
                 StatusCode::UNAUTHORIZED,
                 json!({"message": value.to_string()}),
             ),
+            AccountingServiceError::Forbidden(_) => {
+                user_facing(StatusCode::FORBIDDEN, json!({"message": value.to_string()}))
+            }
             AccountingServiceError::UnprocessableEntry(_)
             | AccountingServiceError::Rule(_)
             | AccountingServiceError::Messages(_) => user_facing(

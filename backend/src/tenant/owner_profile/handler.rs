@@ -415,6 +415,7 @@ mod tests {
             .expect_config()
             .times(1)
             .return_const(test_config.clone());
+        crate::countries::repository::tests::with_country(&mut app_state, None);
         let payload = serde_json::to_string(&user_input_helper).unwrap();
         let request = Request::builder()
             .header(
@@ -446,6 +447,114 @@ mod tests {
         });
 
         assert_eq!(response_body, expected_body);
+    }
+
+    /// The owner profile saved with a Hungarian VAT number, while the stored
+    /// country is `stored`; `derived_to`: the country the derived row is
+    /// expected to follow.
+    async fn update_with_stored_country(
+        stored: (&'static str, bool),
+        derived_to: Option<&'static str>,
+        saves: bool,
+    ) -> (StatusCode, serde_json::Value) {
+        let active_tenant_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+        let owner_profile_id = Uuid::now_v7();
+        let helper = OwnerProfileUserInputHelper {
+            id: Some(owner_profile_id.to_string()),
+            name: "Test Owner".to_string(),
+            contact_name: "".to_string(),
+            email: "test.owner@example.com".to_string(),
+            website: "".to_string(),
+            document_prefix: "TO".to_string(),
+            phone_number: "".to_string(),
+            vat_number: "HU12345678".to_string(),
+            owner_profile_type: "natural".to_string(),
+            billing_address: None,
+            mailing_address: None,
+        };
+        let saved = test_owner_profile_full_builder()
+            .id(owner_profile_id)
+            .build()
+            .unwrap();
+        let mut repo = MockOwnerProfileRepository::new();
+        repo.expect_update()
+            .times(usize::from(saves))
+            .returning(move |_, _| Ok(saved.clone()));
+        let repo = Arc::new(repo);
+        let mut countries = crate::countries::repository::MockCountriesRepository::new();
+        countries
+            .expect_company_country()
+            .returning(move || Ok(Some(stored.0.to_string())));
+        countries
+            .expect_stored_country()
+            .returning(move || Ok(Some((stored.0.to_string(), stored.1))));
+        match derived_to {
+            Some(country) => {
+                countries
+                    .expect_update_derived_country()
+                    .withf(move |c| c == country)
+                    .times(1)
+                    .returning(|_| Ok(()));
+            }
+            None => {
+                countries.expect_update_derived_country().never();
+            }
+        }
+        let countries = Arc::new(countries);
+        let mut app_state = MockAppState::new();
+        app_state
+            .expect_owner_profile_repo()
+            .returning(move |_| Ok(repo.clone()));
+        app_state
+            .expect_countries_repo()
+            .returning(move |_| Ok(countries.clone()));
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    generate_valid_jwt(Some(user_id), Some(active_tenant_id))
+                ),
+            )
+            .header("Content-Type", "application/json")
+            .method("PUT")
+            .uri("/api/owner_profile/update")
+            .body(Body::from(serde_json::to_string(&helper).unwrap()))
+            .unwrap();
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(owner_profile::routes::routes(Arc::new(app_state))),
+        );
+        let response = app.oneshot(request).await.unwrap();
+        let status = response.status();
+        (status, extract_json_response(response).await)
+    }
+
+    /// Before the owner confirms, the derived country follows the corrected
+    /// profile; the confirm screen then shows the new one.
+    #[tokio::test]
+    async fn test_update_moves_a_derived_country() {
+        let (status, _) = update_with_stored_country(("BE", true), Some("HU"), true).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    /// After the confirmation the country stays; a profile pointing to
+    /// another one is refused.
+    #[tokio::test]
+    async fn test_update_keeps_a_confirmed_country() {
+        let (status, body) = update_with_stored_country(("BE", false), None, false).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            body["error"]["fields"]["vat_number"],
+            json!(crate::tenant::owner_profile::service::OTHER_THAN_COMPANY_COUNTRY)
+        );
+        // The same country is saved as before.
+        let (status, _) = update_with_stored_country(("HU", false), None, true).await;
+        assert_eq!(status, StatusCode::OK);
     }
 
     #[tokio::test]

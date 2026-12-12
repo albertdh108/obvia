@@ -1,7 +1,45 @@
 {
   "vat_rates": [
     {
-      "key": "AK27",
+      "key": "general",
+      "category": "AK",
+      "rate": "20",
+      "default": true,
+      "description": {
+        "nl": "ÁFA 20%",
+        "fr": "TVA 20%",
+        "en": "VAT 20%",
+        "hu": "ÁFA 20%"
+      },
+      "valid_from": "2008-01-01",
+      "valid_to": "2009-06-30",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (1) (general rate) and (2) with annex 3 (reduced rates) (to verify the paragraphs)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "General rate: 20 % until 30 June 2009, 25 % from 1 July 2009 to 31 December 2011, 27 % from 1 January 2012 (review of A5-A8; to verify on njt.hu, the time states of the act, which Obvia's tools could not read). valid_from 2008-01-01: the date the Áfa tv. of 2007 applies from (to verify); older rates not recorded."
+      }
+    },
+    {
+      "key": "general",
+      "category": "AK",
+      "rate": "25",
+      "default": true,
+      "description": {
+        "nl": "ÁFA 25%",
+        "fr": "TVA 25%",
+        "en": "VAT 25%",
+        "hu": "ÁFA 25%"
+      },
+      "valid_from": "2009-07-01",
+      "valid_to": "2011-12-31",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (1) (general rate) and (2) with annex 3 (reduced rates) (to verify the paragraphs)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "General rate: 20 % until 30 June 2009, 25 % from 1 July 2009 to 31 December 2011, 27 % from 1 January 2012 (review of A5-A8; to verify on njt.hu, the time states of the act, which Obvia's tools could not read). valid_from 2008-01-01: the date the Áfa tv. of 2007 applies from (to verify); older rates not recorded."
+      }
+    },
+    {
+      "key": "general",
       "category": "AK",
       "rate": "27",
       "default": true,
@@ -11,10 +49,11 @@
         "en": "VAT 27%",
         "hu": "ÁFA 27%"
       },
-      "valid_from": "2010-01-01",
+      "valid_from": "2012-01-01",
       "source": {
-        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
-        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (1) (general rate) and (2) with annex 3 (reduced rates) (to verify the paragraphs)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "General rate: 20 % until 30 June 2009, 25 % from 1 July 2009 to 31 December 2011, 27 % from 1 January 2012 (review of A5-A8; to verify on njt.hu, the time states of the act, which Obvia's tools could not read). valid_from 2008-01-01: the date the Áfa tv. of 2007 applies from (to verify); older rates not recorded."
       }
     },
     {
@@ -28,10 +67,11 @@
         "en": "VAT 18%",
         "hu": "ÁFA 18%"
       },
-      "valid_from": "2010-01-01",
+      "valid_from": "2009-07-01",
       "source": {
-        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
-        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (1) (general rate) and (2) with annex 3 (reduced rates) (to verify the paragraphs)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "The 18 % rate since 1 July 2009, when it was introduced (to verify)."
       }
     },
     {
@@ -45,10 +85,11 @@
         "en": "VAT 5%",
         "hu": "ÁFA 5%"
       },
-      "valid_from": "2010-01-01",
+      "valid_from": "2008-01-01",
       "source": {
-        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
-        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (1) (general rate) and (2) with annex 3 (reduced rates) (to verify the paragraphs)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "The 5 % rate throughout the Áfa tv. of 2007 (to verify); valid_from: the date the act applies from (to verify)."
       }
     },
     {
@@ -62,10 +103,11 @@
         "en": "Alanyi adómentes",
         "hu": "Alanyi adómentes"
       },
-      "valid_from": "2010-01-01",
+      "valid_from": "2008-01-01",
       "source": {
-        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
-        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+        "law": "Áfa tv. (Act CXXVII of 2007), chapter XIII (alanyi adómentesség) (to verify)",
+        "url": "https://njt.hu/jogszabaly/2007-127-00-00",
+        "note": "valid_from: the date the act applies from (to verify)."
       }
     }
   ]
