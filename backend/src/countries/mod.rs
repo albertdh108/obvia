@@ -32,6 +32,7 @@ pub mod eu;
 pub mod handler;
 pub mod hu;
 pub mod middleware;
+pub mod nl;
 pub mod onboarding;
 #[cfg(test)]
 mod onboarding_tests;
@@ -195,17 +196,21 @@ impl CountryPack for Legacy {
     }
 }
 
-static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &hu::Hungary];
+// A pack that is not complete (`pack.json`) is in this list for its tests
+// and `packs()`, but `pack()` does not hand it out: a company of that
+// country keeps the legacy pack until it is complete.
+static PACKS: [&dyn CountryPack; 3] = [&be::Belgium, &hu::Hungary, &nl::Netherlands];
 
 /// The pack of countries without a pack of their own.
 pub static LEGACY: &dyn CountryPack = &Legacy;
 
-/// The pack of a country (ISO code), the legacy pack when it has none.
+/// The pack of a country (ISO code), the legacy pack when it has none or
+/// its pack is not complete yet.
 pub fn pack(country: &str) -> &'static dyn CountryPack {
     PACKS
         .iter()
         .copied()
-        .find(|p| p.country() == country)
+        .find(|p| p.country() == country && info(country).complete)
         .unwrap_or(LEGACY)
 }
 
@@ -338,6 +343,11 @@ mod tests {
             assert!(!pack(country).selectable());
             assert_eq!(pack(country).country(), "");
         }
+        // A pack with code that is not complete: listed, not chosen, not
+        // handed out.
+        let listed: Vec<&str> = packs().iter().map(|p| p.country()).collect();
+        assert_eq!(listed, vec!["BE", "HU", "NL"]);
+        assert!(!nl::Netherlands.selectable());
     }
 
     /// The pack decides what pack_on decided before: the Belgian VAT return

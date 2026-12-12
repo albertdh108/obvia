@@ -114,6 +114,31 @@ release that is not committed, that it exists in that release.
 Whether using the reference codes themselves (not the file) needs
 permission is not stated anywhere (to verify; decision 2).
 
+### Chart as built (D1)
+
+`countries/nl/chart_nl.json`, version `rgs` from 11 December 2026 in
+`countries/nl/versions.json`:
+
+| | |
+|---|---|
+| Groups | 44: classes 0 (fixed assets, equity, provisions, long-term debt), 1 (cash, receivables, current liabilities, taxes), 2 (clearing), 3 (inventories), 4 (operating expenses), 7 (cost of sales), 8 (revenue), 9 (financial result, income tax); subgroups of two digits |
+| Posting accounts | 244, four digits, each under its group; names in Dutch, English, French |
+| RGS | each posting account has one RGS 3.9 code of level 4 (`rgs_code`), each code once; all from the MKB sheet with the filter "Basis"; balance codes (B) on classes 0-3, profit and loss codes (W) on 4-9 |
+| Revenue | per kind (goods, services, own products) and per rubriek of the VAT return (1a, 1b, 1e, 3a, 3b, 3c), following the RGS codes; exempt and margin sales apart |
+| VAT accounts | one per rubriek with VAT (1a, 1b, 1c, 1d, 2a, 4a, 4b) and 5b, as RGS has them |
+| Loader | the existing chart loader reads it (`name_fr` is required there, so the chart has French names); `rgs_code` is ignored by the loader and kept in the template for XAF |
+| Tests | `backend/src/countries/nl.rs`: structure, groups, uniqueness of codes, names and RGS codes, RGS code format, B/W per class, the loader, the version date, setup accounts in the chart, the rates; with `RGS_LEVEL4_CODES` set to a local list of the level-4 codes of RGS 3.9 (not committed), every code is checked against the release |
+
+Open after D1:
+
+- The RGS code is in the template only. Accounts in the database have no
+  RGS field yet; XAF (D8) needs one (a column on accounts, a core change)
+  or reads the template by account number, which misses accounts the user
+  adds.
+- English as second language of a Dutch company (setup.json) is Obvia's
+  choice, not asked of the owner.
+- The chart is not reviewed by a Dutch accountant (D10).
+
 ## VAT rates
 
 Already in `countries/nl/vat_rates.json` (A8), read in Wet OB 1968 art. 9:
@@ -474,7 +499,7 @@ first and `land-nl` is rebased on it.
 | Step | Content | Size |
 |---|---|---|
 | D0 | Verify the facts in scope (rubrieken, XAF, NLCIUS, KvK and btw-id, retention, e-invoicing dates, KOR) against official sources; results in "Verification (D0)" below and in `countries/nl/README.md`. Done 12 Dec 2026; the open points are listed there | small (research) |
-| D1 | Chart: `countries/nl/chart_nl.json` (own numbers and names, RGS 3.9 codes), `versions.json`, `setup.json` (taxes, journals), `backend/src/countries/nl.rs`; test of the RGS codes against a local, uncommitted copy of the release | medium |
+| D1 | Chart: `countries/nl/chart_nl.json` (own numbers and names, RGS 3.9 codes), `versions.json`, `setup.json` (taxes, journals), `backend/src/countries/nl.rs`; test of the RGS codes against a local, uncommitted copy of the release. Done 12 Dec 2026: 244 posting accounts, see "Chart as built (D1)" | medium |
 | D2 | Identifiers and address: KvK and btw-id checks in the pack, huisnummertoevoeging field, onboarding fields for NL; i18n in nl, fr, en, hu | small |
 | D3 | Invoice: `legal_mentions.json` per art. 35a, RF reference for NL invoices, KOR setting with turnover counter | medium |
 | D4a | Core (on `main`): signed amounts in the grid engine, Belgian golden files unchanged | small |
