@@ -432,6 +432,7 @@ export default function OwnerProfile() {
                         onChange={setBillingAddress}
                         errors={errors?.billing_address}
                         setErrors={setBillingAddressErrors}
+                        company
                     />
                 </div>
 

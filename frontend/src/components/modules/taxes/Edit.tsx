@@ -68,7 +68,9 @@ import { HUNGARY } from "@/components/modules/address/lib/utils";
 import { OptionCombobox } from "@/components/modules/accounting_shared/OptionCombobox";
 import { useSelectOptions } from "@/components/modules/accounting_shared/use_select_options";
 import { select_list as selectAccounts } from "@/components/modules/accounts/lib/slice";
-import { get_full as getOwnerProfile } from "@/components/modules/settings/owner_profile/lib/slice.ts";
+import { legalMentions } from "@/components/modules/countries/lib/slice";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import { today } from "@/components/modules/accounting_shared/format";
 
 /** Option value for "use the VAT account from the invoicing settings". */
 const DEFAULT_OPTION = "default";
@@ -85,7 +87,6 @@ type TaxFormState = z.infer<typeof taxFormSchema>;
 // European VAT categories (EN 16931), used outside Hungary.
 const EUROPEAN_CATEGORIES = ["S", "Z", "E", "AE", "K", "G", "O"];
 const RATED_CATEGORIES = ["S", "Z"];
-const BELGIAN_LEGAL_TEXT_CATEGORIES = ["E", "AE", "K", "G", "O"] as const;
 // The categories whose VAT return grid depends on the kind of supply:
 // goods or services (K, AE), or the exemption (E: art. 44 or another).
 const SUPPLY_KIND_CATEGORIES = ["K", "AE", "E"];
@@ -111,21 +112,19 @@ function shownSupplyKind(category: string, supplyKind: string): string {
     return category === "E" && supplyKind === "" ? EXEMPT_44 : supplyKind;
 }
 
-function isBelgianLegalTextCategory(
-    category: string,
-): category is (typeof BELGIAN_LEGAL_TEXT_CATEGORIES)[number] {
-    return (BELGIAN_LEGAL_TEXT_CATEGORIES as readonly string[]).includes(
-        category,
-    );
-}
-
 export default function Edit({
     showCard = true,
     createOnly = false,
     onSuccess = undefined,
     onCancel = undefined,
 }: EditProps) {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    // The legal mention per category of the form's country, valid today
+    // (GET /api/countries/legal_mentions), by language.
+    const [loadedMentions, setMentions] = React.useState<{
+        country: string;
+        byCategory: Record<string, Record<string, string>>;
+    } | null>(null);
     const [form, setForm] = React.useState<TaxFormState>({
         rate: "",
         description: "",
@@ -141,17 +140,18 @@ export default function Edit({
     });
 
     // Outside Hungary the European categories decide whether a rate applies;
-    // for Belgium the usual legal mention is filled in when the field is empty.
+    // the country's legal mention is filled in when the field is empty.
+    const language = (i18n.resolvedLanguage ?? i18n.language ?? "").slice(0, 2);
     const chooseCategory = (category: string) => {
         setForm((previous) => {
             if (previous.country_code === HUNGARY) {
                 return { ...previous, tax_category: category };
             }
-            const legalText =
-                previous.country_code === "BE" &&
-                isBelgianLegalTextCategory(category)
-                    ? t(`taxes.be_legal_text.${category}`)
-                    : "";
+            const mentions =
+                loadedMentions?.country === previous.country_code
+                    ? loadedMentions.byCategory
+                    : {};
+            const legalText = mentions[category]?.[language] ?? "";
             return {
                 ...previous,
                 tax_category: category,
@@ -293,20 +293,42 @@ export default function Edit({
     }, [dispatch]);
 
     // A new tax rate starts in the company's own country.
+    const companyCountry = useCompanyPack()?.country ?? null;
     useEffect(() => {
-        if (typeof id === "string") return;
-        dispatch(getOwnerProfile({ silent: true }))
+        if (typeof id === "string" || companyCountry === null) return;
+        if (!countryChosen.current) {
+            changeCountry(companyCountry);
+            countryChosen.current = false;
+        }
+    }, [id, companyCountry]);
+
+    useEffect(() => {
+        const country = form.country_code;
+        if (!country) return;
+        let active = true;
+        dispatch(legalMentions({ country, date: today(), silent: true }))
             .unwrap()
-            .then((result) => {
-                if (result.kind !== "success") return;
-                const country = result.data.data?.billing_address?.country_code;
-                if (country && !countryChosen.current) {
-                    changeCountry(country);
-                    countryChosen.current = false;
-                }
-            })
+            .then((result) =>
+                handleApiResult(result, {
+                    onSuccess: ({ data }) => {
+                        if (!active) return;
+                        setMentions({
+                            country,
+                            byCategory: Object.fromEntries(
+                                data.legal_mentions.map((m) => [
+                                    m.category,
+                                    m.text,
+                                ]),
+                            ),
+                        });
+                    },
+                }),
+            )
             .catch(() => undefined);
-    }, [dispatch, id]);
+        return () => {
+            active = false;
+        };
+    }, [dispatch, form.country_code]);
 
     useEffect(() => {
         loadLists()

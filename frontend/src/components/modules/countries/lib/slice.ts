@@ -24,3 +24,12 @@ export const companyPack = createApiThunk(
     "countries/companyPack",
     (_args: object, token, signal) => api.companyPack(token, signal),
 );
+export const countries = createApiThunk(
+    "countries/countries",
+    (_args: object, token, signal) => api.countries(token, signal),
+);
+export const legalMentions = createApiThunk(
+    "countries/legalMentions",
+    (args: { country: string; date: string }, token, signal) =>
+        api.legalMentions(args.country, args.date, token, signal),
+);

@@ -20,6 +20,8 @@ import React, { useCallback, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Plus, Trash } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import { useCountries } from "@/components/modules/countries/lib/use_countries";
 import { Button, Checkbox, FieldErrorV2, Input } from "@/components/ui";
 import {
     AlertDialog,
@@ -177,6 +179,8 @@ function useTaxesAndSettings() {
 /** Entering or changing a draft purchase invoice or purchase credit note. */
 export default function Edit() {
     const { t } = useTranslation();
+    const companyPack = useCompanyPack();
+    const countries = useCountries();
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const id = useParams()["id"] ?? null;
@@ -369,7 +373,11 @@ export default function Edit() {
         setHeader((previous) => ({
             ...previous,
             due_date: dueDateFor(previous.invoice_date, fetched.supplier),
-            reverse_charge: reverseChargeByDefault(fetched.country),
+            reverse_charge: reverseChargeByDefault(
+                fetched.country,
+                companyPack?.country,
+                countries?.eu_member_states ?? [],
+            ),
         }));
         // Lines still on the previous supplier's account follow the new one.
         setLines((previous) =>

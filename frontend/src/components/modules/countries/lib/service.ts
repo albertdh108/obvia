@@ -18,7 +18,11 @@
  */
 
 import { apiRequest } from "@/lib/api/request";
-import { isCompanyPackResponse } from "./schemas";
+import {
+    isCompanyPackResponse,
+    isCountriesResponse,
+    isLegalMentionsResponse,
+} from "./schemas";
 
 /** The pack of the active company: its reports and formats. */
 export function companyPack(token: string | null, signal?: AbortSignal) {
@@ -28,4 +32,28 @@ export function companyPack(token: string | null, signal?: AbortSignal) {
         signal,
         guard: isCompanyPackResponse,
     });
+}
+
+/** The countries with a pack, their address formats and the EU list. */
+export function countries(token: string | null, signal?: AbortSignal) {
+    return apiRequest("/api/countries", {
+        method: "GET",
+        token,
+        signal,
+        guard: isCountriesResponse,
+    });
+}
+
+/** The legal mentions of a country on a date (YYYY-MM-DD). */
+export function legalMentions(
+    country: string,
+    date: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    const q = encodeURIComponent;
+    return apiRequest(
+        `/api/countries/legal_mentions?country=${q(country)}&date=${q(date)}`,
+        { method: "GET", token, signal, guard: isLegalMentionsResponse },
+    );
 }

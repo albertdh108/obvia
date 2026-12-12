@@ -21,6 +21,7 @@ import React, { useCallback, useEffect } from "react";
 import { Link, useNavigate } from "react-router";
 import { Eye, Funnel, MoreHorizontal, Trash, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { Button, Label } from "@/components/ui";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -79,6 +80,10 @@ const STATUSES = ["draft", "posted"] as const;
 /** The bank statements read from CODA files. */
 export default function List() {
     const { t } = useTranslation();
+    // CODA only for a company whose pack reads it; shown while unknown (the
+    // server refuses what the pack lacks).
+    const companyPack = useCompanyPack();
+    const coda = companyPack?.bank_formats.includes("coda") ?? true;
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const input = React.useRef<HTMLInputElement>(null);
@@ -221,23 +226,27 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <input
-                        ref={input}
-                        type="file"
-                        className="hidden"
-                        data-testid="coda-input"
-                        onChange={(e) => {
-                            void upload(e.target.files);
-                        }}
-                    />
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => input.current?.click()}
-                    >
-                        {t("bank.import_coda")} <Upload color="green" />
-                    </Button>
+                    {coda ? (
+                        <>
+                            <input
+                                ref={input}
+                                type="file"
+                                className="hidden"
+                                data-testid="coda-input"
+                                onChange={(e) => {
+                                    void upload(e.target.files);
+                                }}
+                            />
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => input.current?.click()}
+                            >
+                                {t("bank.import_coda")} <Upload color="green" />
+                            </Button>
+                        </>
+                    ) : null}
                 </ButtonGroup>
                 <Table>
                     <TableHeader>

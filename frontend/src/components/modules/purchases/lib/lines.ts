@@ -90,39 +90,16 @@ export function toPurchaseInputLines(
         }));
 }
 
-/** The EU member states besides Belgium (ISO 3166-1 alpha-2). */
-const OTHER_EU_COUNTRIES = new Set([
-    "AT",
-    "BG",
-    "CY",
-    "CZ",
-    "DE",
-    "DK",
-    "EE",
-    "ES",
-    "FI",
-    "FR",
-    "GR",
-    "HR",
-    "HU",
-    "IE",
-    "IT",
-    "LT",
-    "LU",
-    "LV",
-    "MT",
-    "NL",
-    "PL",
-    "PT",
-    "RO",
-    "SE",
-    "SI",
-    "SK",
-]);
-
-/** Reverse charge is the default for a supplier in another EU country. */
+/**
+ * Reverse charge is the default for a supplier in another EU member state
+ * than the company's (`home`; Belgium while unknown, as the server). The
+ * member states come from the server (`GET /api/countries`).
+ */
 export function reverseChargeByDefault(
     countryCode: string | null | undefined,
+    home: string | null | undefined,
+    memberStates: readonly string[],
 ): boolean {
-    return OTHER_EU_COUNTRIES.has((countryCode ?? "").trim().toUpperCase());
+    const country = (countryCode ?? "").trim().toUpperCase();
+    return country !== (home ?? "BE") && memberStates.includes(country);
 }

@@ -42,3 +42,62 @@ export type CompanyPack = z.infer<typeof companyPackSchema>;
 export const isCompanyPackResponse = schemaGuard(
     successResponseSchema(companyPackSchema),
 );
+
+/** One field of an address form (`countries/<cc>/address.json`). */
+export const addressFieldSchema = z.looseObject({
+    field: z.string(),
+    label: z.string(),
+    required: z.boolean(),
+    types: z.array(z.string()).nullish(),
+    placeholder: z.string().nullish(),
+    placeholder_key: z.string().nullish(),
+});
+export type AddressField = z.infer<typeof addressFieldSchema>;
+
+/** How addresses of a country are entered and written. */
+export const addressFormatSchema = z.looseObject({
+    line_style: z.enum(["street_first", "hungarian"]),
+    types: z.array(z.string()),
+    postal_code_lookup: z.boolean(),
+    fields: z.array(addressFieldSchema),
+});
+export type AddressFormat = z.infer<typeof addressFormatSchema>;
+
+export const countryViewSchema = z.looseObject({
+    country: z.string(),
+    name: z.string(),
+    complete: z.boolean(),
+    selectable: z.boolean(),
+    address_format: addressFormatSchema.nullish(),
+});
+
+/** `GET /api/countries`: the countries with a pack and shared data. */
+export const countriesSchema = z.looseObject({
+    countries: z.array(countryViewSchema),
+    international_address_format: addressFormatSchema,
+    eu_member_states: z.array(z.string()),
+    date: z.string(),
+    how_to_add_a_country: z.string(),
+});
+export type Countries = z.infer<typeof countriesSchema>;
+
+export const isCountriesResponse = schemaGuard(
+    successResponseSchema(countriesSchema),
+);
+
+/** A legal mention per VAT category (`GET /api/countries/legal_mentions`). */
+export const legalMentionsSchema = z.looseObject({
+    country: z.string(),
+    date: z.string(),
+    legal_mentions: z.array(
+        z.looseObject({
+            category: z.string(),
+            text: z.record(z.string(), z.string()),
+        }),
+    ),
+});
+export type LegalMentions = z.infer<typeof legalMentionsSchema>;
+
+export const isLegalMentionsResponse = schemaGuard(
+    successResponseSchema(legalMentionsSchema),
+);

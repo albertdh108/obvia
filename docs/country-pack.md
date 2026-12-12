@@ -354,6 +354,27 @@ document date instead would change the answer only for documents before
 2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
 predates 2021, so it changes no output).
 
+A5 is built (12 Dec 2026): each pack has an address format in
+`countries/<cc>/address.json` (fields in order, required parts, label key,
+address types, postal-code lookup; read by `backend/src/countries/address.rs`).
+BE: street, house number, box, one type, no lookup. HU: the three Hungarian
+types, the street type and the lookup. A country without a pack uses the
+international format in `countries/address.json`. The server checks the
+required parts and the types from the format; the address lines are
+unchanged (golden files untouched). `GET /api/countries?date=` lists every
+country with its pack status and format, the international format, the EU
+member states on that date and the link to `countries/README.md`. The owner
+profile refuses a country without a selectable pack ("Ehhez az országhoz még
+nincs országcsomag", translated), unless the company is already there; the
+screen shows the message with the link. Customers and suppliers can be in
+any country. The address form and view are built from the format; new
+records start in the company's country. The EU list in the purchase screen
+is gone (server data). The tax form takes the legal mentions from
+`GET /api/countries/legal_mentions` on today's date; the copy in the
+language files and the test keeping both equal are removed. The CODA import
+and the MAR button are hidden when the pack lacks them, and shown while the
+pack is unknown.
+
 A4 is built (12 Dec 2026): the Belgian rules have one copy each in
 `backend/src/countries/be/`: the enterprise number (`kbo.rs`, used by the
 VAT number, Peppol, fiche 281.50 and the annual account), the national

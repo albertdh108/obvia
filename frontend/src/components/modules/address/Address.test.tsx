@@ -159,6 +159,56 @@ describe("Address", () => {
         expect(screen.queryByLabelText("Típus")).not.toBeInTheDocument();
     });
 
+    it("shows the Hungarian types and the street type for Hungary", async () => {
+        render(<Address value={address} onChange={vi.fn()} />);
+        await screen.findByRole("button", { name: "Select US" });
+        expect(screen.getByLabelText("Típus")).toBeInTheDocument();
+        expect(screen.getByLabelText("Közterület neve")).toBeInTheDocument();
+        expect(screen.getByLabelText("Közterület jellege")).toBeInTheDocument();
+        expect(screen.getByLabelText("Lépcsőház")).toBeInTheDocument();
+        expect(screen.queryByLabelText("Bus")).not.toBeInTheDocument();
+    });
+
+    it("refuses a country without a pack for the company's own address", async () => {
+        const onChange = vi.fn();
+        render(
+            <Address
+                value={{ ...address, country_code: "BE" }}
+                onChange={onChange}
+                company
+            />,
+        );
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Select US" }),
+        );
+        expect(onChange).not.toHaveBeenCalled();
+        const message = screen.getByTestId("no-country-pack");
+        expect(message).toHaveTextContent("United States országhoz még nincs");
+        expect(
+            screen.getByRole("link", { name: "Ország hozzáadása" }),
+        ).toHaveAttribute(
+            "href",
+            expect.stringMatching(/countries\/README\.md$/),
+        );
+    });
+
+    it("lets customers and suppliers live in a country without a pack", async () => {
+        const onChange = vi.fn();
+        render(
+            <Address
+                value={{ ...address, country_code: "BE" }}
+                onChange={onChange}
+            />,
+        );
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Select US" }),
+        );
+        expect(onChange).toHaveBeenLastCalledWith(
+            expect.objectContaining({ country_code: "US" }),
+        );
+        expect(screen.queryByTestId("no-country-pack")).not.toBeInTheDocument();
+    });
+
     it("shows a retry for an API failure without a parent error setter", async () => {
         mocks.dispatch.mockReturnValueOnce({
             unwrap: () =>

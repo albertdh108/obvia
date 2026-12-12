@@ -17,6 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { companyCountry } from "@/components/modules/countries/lib/use_company_pack";
+
 // Defaults for new records: the country and currency the user chose last,
 // so a company outside Hungary does not have to change them every time.
 
@@ -41,9 +43,12 @@ function remember(key: string, value: string, pattern: RegExp): void {
     }
 }
 
-/** The country for a new record: the one last chosen, otherwise Hungary. */
+/**
+ * The country for a new record: the company's country (decision 5); while it
+ * is not known, the one last chosen, otherwise Hungary (as upstream).
+ */
 export function preferredCountry(): string {
-    return read(COUNTRY_KEY, "HU");
+    return companyCountry() ?? read(COUNTRY_KEY, "HU");
 }
 
 export function rememberCountry(countryCode: string): void {

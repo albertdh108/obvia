@@ -29,6 +29,7 @@ import {
     Upload,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { Button, Input, Label } from "@/components/ui";
 import { Badge } from "@/components/ui/badge";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -77,6 +78,10 @@ import type { Account } from "./lib/schemas";
 
 export default function List() {
     const { t } = useTranslation();
+    // The MAR template only for a company whose pack has it; shown while
+    // unknown (the server refuses what the pack lacks).
+    const companyPack = useCompanyPack();
+    const marTemplate = companyPack?.chart_templates.includes("be_mar") ?? true;
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<Account[]>([]);
     const [filterField, setFilterField] = React.useState<"code" | "name">(
@@ -217,9 +222,11 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <Button variant="outline" onClick={handleLoadTemplate}>
-                        {t("accounts.load_template")} <Upload />
-                    </Button>
+                    {marTemplate ? (
+                        <Button variant="outline" onClick={handleLoadTemplate}>
+                            {t("accounts.load_template")} <Upload />
+                        </Button>
+                    ) : null}
                     <Button
                         style={{ color: "green" }}
                         variant="outline"

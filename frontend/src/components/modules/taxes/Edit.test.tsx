@@ -37,8 +37,8 @@ const mocks = vi.hoisted(() => {
             update: action("service/update"),
             select_list: action("service/list"),
         },
-        owner: { get_full: action("owner/get_full") },
-        ownerCountry: "BE" as string | null,
+        countries: { legalMentions: action("countries/legal_mentions") },
+        companyCountry: "BE" as string | null,
         tasks: {
             create: action("task/create"),
             get: action("task/get"),
@@ -69,10 +69,13 @@ vi.mock("@/components/modules/tasks/lib/slice.ts", () => mocks.tasks);
 vi.mock("@/components/modules/worksheets/Edit.tsx", () => ({
     default: () => null,
 }));
-vi.mock(
-    "@/components/modules/settings/owner_profile/lib/slice.ts",
-    () => mocks.owner,
-);
+vi.mock("@/components/modules/countries/lib/slice", () => mocks.countries);
+vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
+    useCompanyPack: () =>
+        mocks.companyCountry ? { country: mocks.companyCountry } : null,
+    companyCountry: () => mocks.companyCountry,
+    companyChanged: () => undefined,
+}));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));
 
 const tax = {
@@ -120,15 +123,28 @@ beforeEach(() => {
                           due_date: null,
                       }
                     : [];
-        if (action.kind === "owner/get_full") {
+        if (action.kind === "countries/legal_mentions") {
+            const { country } = (
+                action as unknown as { payload: { country: string } }
+            ).payload;
             return {
                 unwrap: async () => ({
                     kind: "success",
                     data: {
                         data: {
-                            billing_address: mocks.ownerCountry
-                                ? { country_code: mocks.ownerCountry }
-                                : null,
+                            country,
+                            legal_mentions:
+                                country === "BE"
+                                    ? [
+                                          {
+                                              category: "K",
+                                              text: {
+                                                  hu: "Mentes K",
+                                                  nl: "Vrijgesteld K",
+                                              },
+                                          },
+                                      ]
+                                    : [],
                         },
                     },
                 }),
@@ -160,7 +176,10 @@ describe("tax editor mode", () => {
         render(<TaxesEdit />);
         await waitFor(() =>
             expect(mocks.dispatch).toHaveBeenCalledWith(
-                expect.objectContaining({ kind: "owner/get_full" }),
+                expect.objectContaining({
+                    kind: "countries/legal_mentions",
+                    payload: expect.objectContaining({ country: "BE" }),
+                }),
             ),
         );
         // Let the answer arrive, then save.
@@ -174,6 +193,29 @@ describe("tax editor mode", () => {
                         input: expect.objectContaining({ country_code: "BE" }),
                     },
                 }),
+            ),
+        );
+    });
+
+    it("fills the legal mention of category K from the server", async () => {
+        localStorage.removeItem("obvia.country");
+        render(<TaxesEdit />);
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "countries/legal_mentions" }),
+            ),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        fireEvent.keyDown(
+            screen.getByRole("combobox", { name: "Adó kategória" }),
+            {
+                key: "ArrowDown",
+            },
+        );
+        fireEvent.click(await screen.findByRole("option", { name: /\(K\)$/ }));
+        await waitFor(() =>
+            expect(screen.getByLabelText("Jogi szöveg")).toHaveValue(
+                "Mentes K",
             ),
         );
     });

@@ -445,6 +445,11 @@ export const fr: Translation = {
         comment: "Commentaire",
         activity: "Activité",
     },
+    countries: {
+        no_pack:
+            "Il n’existe pas encore de pack pour {{country}}. Envoyez-nous les données (taux de TVA, plan comptable, mentions légales, ...) et nous construisons le pack, ou construisez-le vous-même.",
+        how_to_add: "Ajouter un pays",
+    },
     address: {
         address: "Adresse",
         full_address: "Adresse complète",
@@ -677,13 +682,6 @@ export const fr: Translation = {
             AE: "Autoliquidation",
             K: "Livraison intracommunautaire",
             G: "Exportation hors UE",
-            O: "Non soumis à la TVA",
-        },
-        be_legal_text: {
-            E: "Exonéré de TVA – art. 44 C.TVA",
-            AE: "Autoliquidation – TVA due par le cocontractant",
-            K: "Livraison intracommunautaire exonérée – art. 39bis C.TVA",
-            G: "Exonération – exportation, art. 39 C.TVA",
             O: "Non soumis à la TVA",
         },
         group_exempt_or_reverse: "Opérations exonérées ou en autoliquidation",

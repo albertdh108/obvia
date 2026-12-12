@@ -443,6 +443,11 @@ export const en: Translation = {
         comment: "Comment",
         activity: "Activity",
     },
+    countries: {
+        no_pack:
+            "There is no country pack for {{country}} yet. Send us the data (VAT rates, chart of accounts, legal mentions, ...) and we build the pack, or build it yourself.",
+        how_to_add: "How to add a country",
+    },
     address: {
         address: "Address",
         full_address: "Full address",
@@ -674,13 +679,6 @@ export const en: Translation = {
             AE: "Reverse charge",
             K: "Intra-Community supply",
             G: "Export outside the EU",
-            O: "Not subject to VAT",
-        },
-        be_legal_text: {
-            E: "Exempt from VAT – art. 44 Belgian VAT Code",
-            AE: "Reverse charge – VAT payable by the customer",
-            K: "Exempt intra-Community supply – art. 39bis Belgian VAT Code",
-            G: "Exempt export – art. 39 Belgian VAT Code",
             O: "Not subject to VAT",
         },
         group_exempt_or_reverse: "Exempt or reverse-charge transactions",

@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     navigate: vi.fn(),
     toast: vi.fn(),
     imported: [] as string[],
+    bankFormats: null as string[] | null,
 }));
 
 vi.mock("react-router", () => ({
@@ -53,6 +54,12 @@ vi.mock("./lib/slice", () => {
         importCoda: action("import"),
     };
 });
+vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
+    useCompanyPack: () =>
+        mocks.bankFormats === null
+            ? null
+            : { country: "HU", bank_formats: mocks.bankFormats },
+}));
 vi.mock("@/components/modules/journals/lib/slice", () => ({
     select_list: () => ({ kind: "journals" }),
 }));
@@ -95,6 +102,7 @@ describe("bank statement list", () => {
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.toast.mockReset();
+        mocks.bankFormats = null;
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
             unwrap: async () => respond(action),
         }));
@@ -122,6 +130,13 @@ describe("bank statement list", () => {
             ),
         );
         expect(calls("import")[0]?.payload).toEqual({ file });
+    });
+
+    it("hides the CODA import when the pack has no CODA", async () => {
+        mocks.bankFormats = [];
+        render(<List />);
+        await screen.findByTestId("statement-row");
+        expect(screen.queryByTestId("coda-input")).not.toBeInTheDocument();
     });
 
     it("stays on the list when a file holds several statements", async () => {

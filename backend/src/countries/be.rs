@@ -363,22 +363,4 @@ mod tests {
             .collect();
         assert_eq!(categories, vec!["AE", "E", "G", "K", "O"]);
     }
-
-    /// The screens still have the mentions in their language files (until
-    /// they read them from the server, step A5): both must say the same.
-    #[test]
-    fn the_screens_have_the_same_mentions() {
-        let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/src/i18n/locales");
-        for lang in ["nl", "fr", "en", "hu"] {
-            let source = std::fs::read_to_string(locales.join(format!("{lang}.ts"))).unwrap();
-            let start = source.find("be_legal_text: {").expect("be_legal_text");
-            let block = &source[start..start + source[start..].find('}').unwrap()];
-            for mention in legal_mentions(today()) {
-                let category = &mention.value.category;
-                let text = &mention.value.text[lang];
-                let line = format!("{category}: \"{text}\",");
-                assert!(block.contains(&line), "{lang} {category}: {text}");
-            }
-        }
-    }
 }

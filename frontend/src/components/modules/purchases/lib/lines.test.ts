@@ -57,10 +57,17 @@ describe("purchase lines", () => {
     });
 
     it("proposes reverse charge for a supplier in another EU country", () => {
-        expect(reverseChargeByDefault("NL")).toBe(true);
-        expect(reverseChargeByDefault("de")).toBe(true);
-        expect(reverseChargeByDefault("BE")).toBe(false);
-        expect(reverseChargeByDefault("US")).toBe(false);
-        expect(reverseChargeByDefault(null)).toBe(false);
+        const members = ["BE", "DE", "HU", "NL"];
+        expect(reverseChargeByDefault("NL", "BE", members)).toBe(true);
+        expect(reverseChargeByDefault("de", "BE", members)).toBe(true);
+        expect(reverseChargeByDefault("BE", "BE", members)).toBe(false);
+        expect(reverseChargeByDefault("US", "BE", members)).toBe(false);
+        expect(reverseChargeByDefault(null, "BE", members)).toBe(false);
+        // From the company's country; Belgium while it is unknown.
+        expect(reverseChargeByDefault("BE", "HU", members)).toBe(true);
+        expect(reverseChargeByDefault("HU", "HU", members)).toBe(false);
+        expect(reverseChargeByDefault("BE", null, members)).toBe(false);
+        // Without the list from the server: no default.
+        expect(reverseChargeByDefault("NL", "BE", [])).toBe(false);
     });
 });

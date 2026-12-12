@@ -17,19 +17,40 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/hooks/use_auth";
 import { useAppDispatch } from "@/store/hooks";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { companyPack } from "./slice";
 import type { CompanyPack } from "./schemas";
 
-/** Hooks to tell when the company's data (and so maybe its country) changed. */
-const listeners = new Set<() => void>();
+// One copy for the whole app: the menu, the forms and the defaults read the
+// same pack, fetched once per company.
+let cache: { tenant: string; pack: CompanyPack } | null = null;
+let loading: string | null = null;
+const subscribers = new Set<() => void>();
 
-/** Call after the owner profile is saved: every user of the pack reads it again. */
+function subscribe(listener: () => void) {
+    subscribers.add(listener);
+    return () => {
+        subscribers.delete(listener);
+    };
+}
+
+function publish() {
+    subscribers.forEach((listener) => listener());
+}
+
+/** Call after the owner profile is saved: the pack is read again. */
 export function companyChanged() {
-    listeners.forEach((listener) => listener());
+    cache = null;
+    loading = null;
+    publish();
+}
+
+/** The company's country once its pack is known, else `null`. */
+export function companyCountry(): string | null {
+    return cache?.pack.country ?? null;
 }
 
 /**
@@ -41,38 +62,28 @@ export function useCompanyPack(): CompanyPack | null {
     const { isLoggedIn, hasActiveDatabase, claims } = useAuth();
     const tenant = claims?.active_tenant ?? null;
     const ready = isLoggedIn && hasActiveDatabase && tenant !== null;
-    const [found, setFound] = useState<{
-        tenant: string;
-        pack: CompanyPack;
-    } | null>(null);
-
-    const [version, setVersion] = useState(0);
-
-    useEffect(() => {
-        const listener = () => setVersion((v) => v + 1);
-        listeners.add(listener);
-        return () => {
-            listeners.delete(listener);
-        };
-    }, []);
+    const snapshot = useSyncExternalStore(subscribe, () => cache);
 
     useEffect(() => {
         if (!ready || tenant === null) return;
-        let active = true;
+        if (snapshot?.tenant === tenant || loading === tenant) return;
+        loading = tenant;
         dispatch(companyPack({ silent: true }))
             .unwrap()
             .then((result) =>
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
-                        if (active) setFound({ tenant, pack: data });
+                        if (loading !== tenant) return;
+                        cache = { tenant, pack: data };
+                        publish();
                     },
                 }),
             )
-            .catch(() => undefined);
-        return () => {
-            active = false;
-        };
-    }, [dispatch, ready, tenant, version]);
+            .catch(() => undefined)
+            .finally(() => {
+                if (loading === tenant) loading = null;
+            });
+    }, [dispatch, ready, tenant, snapshot]);
 
-    return ready && found?.tenant === tenant ? found.pack : null;
+    return ready && snapshot?.tenant === tenant ? snapshot.pack : null;
 }

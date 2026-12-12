@@ -46,6 +46,8 @@ vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
         bank_formats: [],
         chart_templates: [],
     }),
+    companyCountry: () => "BE",
+    companyChanged: () => undefined,
 }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));
 

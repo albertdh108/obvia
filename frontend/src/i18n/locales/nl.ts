@@ -443,6 +443,11 @@ export const nl: Translation = {
         comment: "Opmerking",
         activity: "Activiteit",
     },
+    countries: {
+        no_pack:
+            "Er is nog geen landenpakket voor {{country}}. Stuur ons de gegevens (btw-tarieven, rekeningstelsel, wettelijke vermeldingen, ...) en wij bouwen het pakket, of bouw het zelf.",
+        how_to_add: "Een land toevoegen",
+    },
     address: {
         address: "Adres",
         full_address: "Volledig adres",
@@ -675,13 +680,6 @@ export const nl: Translation = {
             AE: "Btw verlegd",
             K: "Intracommunautaire levering",
             G: "Uitvoer buiten de EU",
-            O: "Niet onderworpen aan btw",
-        },
-        be_legal_text: {
-            E: "Vrijgesteld van btw – art. 44 W.btw",
-            AE: "Btw verlegd – medecontractant",
-            K: "Vrijgestelde intracommunautaire levering – art. 39bis W.btw",
-            G: "Vrijgesteld – uitvoer, art. 39 W.btw",
             O: "Niet onderworpen aan btw",
         },
         group_exempt_or_reverse: "Vrijgestelde of verlegde handelingen",

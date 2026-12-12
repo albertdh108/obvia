@@ -37,7 +37,7 @@ export function normalizeAddress(address: Address | null): Address | null {
     };
 }
 
-/** Addresses use the Hungarian layout only in Hungary. */
+/** Hungary: the tax form still has its own categories (until step A6). */
 export const HUNGARY = "HU";
 
 export const defaultAddress = () => ({

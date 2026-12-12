@@ -446,6 +446,11 @@ export const hu = {
         comment: "Megjegyzés",
         activity: "Tevékenység",
     },
+    countries: {
+        no_pack:
+            "{{country}} országhoz még nincs országcsomag. Küldje el nekünk az adatokat (áfakulcsok, számlatükör, kötelező szövegek, ...), és mi elkészítjük a csomagot, vagy készítse el maga.",
+        how_to_add: "Ország hozzáadása",
+    },
     address: {
         address: "Cím",
         full_address: "Teljes cím",
@@ -679,13 +684,6 @@ export const hu = {
             K: "Közösségen belüli adómentes értékesítés",
             G: "Adómentes export",
             O: "Áfa hatályán kívül",
-        },
-        be_legal_text: {
-            E: "Áfamentes – belga áfatörvény 44. cikk",
-            AE: "Fordított adózás – a vevő fizeti az áfát",
-            K: "Adómentes Közösségen belüli értékesítés – belga áfatörvény 39bis cikk",
-            G: "Adómentes export – belga áfatörvény 39. cikk",
-            O: "Nem tartozik az áfa hatálya alá",
         },
         group_exempt_or_reverse: "Adómentes vagy fordított adózású ügyletek",
         rate_percent: "Adókulcs (%)",

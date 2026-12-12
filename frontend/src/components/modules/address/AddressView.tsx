@@ -19,21 +19,26 @@
 
 import { type Address } from "@/components/modules/address/lib/interface";
 import { useTranslation } from "react-i18next";
-import { HUNGARY } from "@/components/modules/address/lib/utils";
+import {
+    addressFormatFor,
+    useCountries,
+} from "@/components/modules/countries/lib/use_countries";
 
 interface AddressViewProps {
     value: Address | null | undefined;
 }
 
+/** One line in the style of the address's country (`line_style`). */
 export default function AddressView({ value }: AddressViewProps) {
     const { t } = useTranslation();
+    const format = addressFormatFor(useCountries(), value?.country_code);
+    // Until the formats are loaded the street comes first, the most common
+    // style.
+    const streetFirst =
+        (format?.line_style ?? "street_first") === "street_first";
     const displayAddress = (): string => {
         let address = "";
-        if (
-            value !== null &&
-            typeof value !== "undefined" &&
-            value.country_code !== HUNGARY
-        ) {
+        if (value !== null && typeof value !== "undefined" && streetFirst) {
             // e.g. "Kerkstraat 20 bus 3, BE-3400 Landen"
             const line = [value.name_of_public_space, value.house_number]
                 .filter((part) => part)
