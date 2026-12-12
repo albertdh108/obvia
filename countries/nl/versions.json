@@ -7,7 +7,7 @@
       "source": {
         "law": "Own chart of Obvia, aligned to RGS 3.9 (Referentie GrootboekSchema, definitive version of 11 December 2026)",
         "url": "https://www.referentiegrootboekschema.nl/definitieve-versie-rgs-39",
-        "note": "Aligned to RGS 3.9; codes from the public RGS list (sheet MKB-RGS3.9-def, level 4, filter Basis); account numbers and names our own (Dutch, English, French). Not the RGS file and not its numbers (Referentienummer) or descriptions. Each posting account carries its RGS code in rgs_code, for the XAF 4.0 export (ledgerAccount/RGScode). valid_from: the release date of RGS 3.9; a new RGS release gets a new version of this file."
+        "note": "Aligned to RGS 3.9; codes from the public RGS list (sheet MKB-RGS3.9-def, level 4, filter Basis); account numbers and names our own (Dutch, English, French). Not the RGS file and not its numbers (Referentienummer) or descriptions. Each posting account carries its RGS code in reference_code (scheme \"RGS 3.9\" from the NL pack), for the XAF 4.0 export (ledgerAccount/RGScode). valid_from: the release date of RGS 3.9; a new RGS release gets a new version of this file."
       }
     }
   ]

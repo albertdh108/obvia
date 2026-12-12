@@ -19,7 +19,7 @@
   "name_en": "Goodwill, cost",
   "name_fr": "Goodwill, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BIvaGooVvp"
+  "reference_code": "BIvaGooVvp"
  },
  {
   "code": "0015",
@@ -27,7 +27,7 @@
   "name_en": "Goodwill, accumulated amortisation",
   "name_fr": "Goodwill, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BIvaGooCae"
+  "reference_code": "BIvaGooCae"
  },
  {
   "code": "0020",
@@ -35,7 +35,7 @@
   "name_en": "Concessions, licences and intellectual property, cost",
   "name_fr": "Concessions, licences et propriété intellectuelle, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BIvaCevVvp"
+  "reference_code": "BIvaCevVvp"
  },
  {
   "code": "0025",
@@ -43,7 +43,7 @@
   "name_en": "Concessions, licences and intellectual property, accumulated amortisation",
   "name_fr": "Concessions, licences et propriété intellectuelle, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BIvaCevCae"
+  "reference_code": "BIvaCevCae"
  },
  {
   "code": "0030",
@@ -51,7 +51,7 @@
   "name_en": "Development costs, cost",
   "name_fr": "Frais de développement, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BIvaKooVvp"
+  "reference_code": "BIvaKooVvp"
  },
  {
   "code": "0035",
@@ -59,7 +59,7 @@
   "name_en": "Development costs, accumulated amortisation",
   "name_fr": "Frais de développement, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BIvaKooCae"
+  "reference_code": "BIvaKooCae"
  },
  {
   "code": "01",
@@ -74,7 +74,7 @@
   "name_en": "Land, cost",
   "name_fr": "Terrains, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaTerVvp"
+  "reference_code": "BMvaTerVvp"
  },
  {
   "code": "0110",
@@ -82,7 +82,7 @@
   "name_en": "Buildings, cost",
   "name_fr": "Bâtiments, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaBegVvp"
+  "reference_code": "BMvaBegVvp"
  },
  {
   "code": "0115",
@@ -90,7 +90,7 @@
   "name_en": "Buildings, accumulated depreciation",
   "name_fr": "Bâtiments, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaBegCae"
+  "reference_code": "BMvaBegCae"
  },
  {
   "code": "0120",
@@ -98,7 +98,7 @@
   "name_en": "Renovations, cost",
   "name_fr": "Transformations, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaVerVvp"
+  "reference_code": "BMvaVerVvp"
  },
  {
   "code": "0125",
@@ -106,7 +106,7 @@
   "name_en": "Renovations, accumulated depreciation",
   "name_fr": "Transformations, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaVerCae"
+  "reference_code": "BMvaVerCae"
  },
  {
   "code": "0130",
@@ -114,7 +114,7 @@
   "name_en": "Machinery and equipment, cost",
   "name_fr": "Machines et installations, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaMeiVvp"
+  "reference_code": "BMvaMeiVvp"
  },
  {
   "code": "0135",
@@ -122,7 +122,7 @@
   "name_en": "Machinery and equipment, accumulated depreciation",
   "name_fr": "Machines et installations, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaMeiCae"
+  "reference_code": "BMvaMeiCae"
  },
  {
   "code": "0140",
@@ -130,7 +130,7 @@
   "name_en": "Furniture and fittings, cost",
   "name_fr": "Mobilier, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaBeiVvp"
+  "reference_code": "BMvaBeiVvp"
  },
  {
   "code": "0145",
@@ -138,7 +138,7 @@
   "name_en": "Furniture and fittings, accumulated depreciation",
   "name_fr": "Mobilier, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaBeiCae"
+  "reference_code": "BMvaBeiCae"
  },
  {
   "code": "0150",
@@ -146,7 +146,7 @@
   "name_en": "Cars and other vehicles, cost",
   "name_fr": "Véhicules, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaTevVvp"
+  "reference_code": "BMvaTevVvp"
  },
  {
   "code": "0155",
@@ -154,7 +154,7 @@
   "name_en": "Cars and other vehicles, accumulated depreciation",
   "name_fr": "Véhicules, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaTevCae"
+  "reference_code": "BMvaTevCae"
  },
  {
   "code": "0160",
@@ -162,7 +162,7 @@
   "name_en": "Other fixed operating assets, cost",
   "name_fr": "Autres immobilisations corporelles, valeur d'acquisition",
   "level": 3,
-  "rgs_code": "BMvaObeVvp"
+  "reference_code": "BMvaObeVvp"
  },
  {
   "code": "0165",
@@ -170,7 +170,7 @@
   "name_en": "Other fixed operating assets, accumulated depreciation",
   "name_fr": "Autres immobilisations corporelles, amortissements cumulés",
   "level": 3,
-  "rgs_code": "BMvaObeCae"
+  "reference_code": "BMvaObeCae"
  },
  {
   "code": "02",
@@ -185,7 +185,7 @@
   "name_en": "Loans granted, long-term",
   "name_fr": "Prêts accordés à long terme",
   "level": 3,
-  "rgs_code": "BFvaLenLen"
+  "reference_code": "BFvaLenLen"
  },
  {
   "code": "0210",
@@ -193,7 +193,7 @@
   "name_en": "Deposits paid, long-term",
   "name_fr": "Cautionnements versés à long terme",
   "level": 3,
-  "rgs_code": "BFvaOvrWaa"
+  "reference_code": "BFvaOvrWaa"
  },
  {
   "code": "05",
@@ -208,7 +208,7 @@
   "name_en": "Issued share capital",
   "name_fr": "Capital souscrit",
   "level": 3,
-  "rgs_code": "BEivGokGea"
+  "reference_code": "BEivGokGea"
  },
  {
   "code": "0510",
@@ -216,7 +216,7 @@
   "name_en": "Share premium",
   "name_fr": "Prime d'émission",
   "level": 3,
-  "rgs_code": "BEivAgiAgi"
+  "reference_code": "BEivAgiAgi"
  },
  {
   "code": "0530",
@@ -224,7 +224,7 @@
   "name_en": "General reserve",
   "name_fr": "Réserve générale",
   "level": 3,
-  "rgs_code": "BEivOvrAlr"
+  "reference_code": "BEivOvrAlr"
  },
  {
   "code": "0540",
@@ -232,7 +232,7 @@
   "name_en": "Other reserves",
   "name_fr": "Autres réserves",
   "level": 3,
-  "rgs_code": "BEivOvrOrs"
+  "reference_code": "BEivOvrOrs"
  },
  {
   "code": "0550",
@@ -240,7 +240,7 @@
   "name_en": "Retained earnings",
   "name_fr": "Bénéfice non distribué",
   "level": 3,
-  "rgs_code": "BEivOreOvw"
+  "reference_code": "BEivOreOvw"
  },
  {
   "code": "0560",
@@ -248,7 +248,7 @@
   "name_en": "Result for the year",
   "name_fr": "Résultat de l'exercice",
   "level": 3,
-  "rgs_code": "BEivOreRvh"
+  "reference_code": "BEivOreRvh"
  },
  {
   "code": "06",
@@ -263,7 +263,7 @@
   "name_en": "Proprietor's capital",
   "name_fr": "Capital de l'exploitant",
   "level": 3,
-  "rgs_code": "BEivKapOnd"
+  "reference_code": "BEivKapOnd"
  },
  {
   "code": "0610",
@@ -271,7 +271,7 @@
   "name_en": "Private contributions",
   "name_fr": "Apports privés",
   "level": 3,
-  "rgs_code": "BEivKapPrs"
+  "reference_code": "BEivKapPrs"
  },
  {
   "code": "0620",
@@ -279,7 +279,7 @@
   "name_en": "Private withdrawals",
   "name_fr": "Prélèvements privés",
   "level": 3,
-  "rgs_code": "BEivKapPro"
+  "reference_code": "BEivKapPro"
  },
  {
   "code": "0630",
@@ -287,7 +287,7 @@
   "name_en": "Private taxes",
   "name_fr": "Impôts privés",
   "level": 3,
-  "rgs_code": "BEivKapPbe"
+  "reference_code": "BEivKapPbe"
  },
  {
   "code": "0640",
@@ -295,7 +295,7 @@
   "name_en": "Private premiums",
   "name_fr": "Primes privées",
   "level": 3,
-  "rgs_code": "BEivKapPpr"
+  "reference_code": "BEivKapPpr"
  },
  {
   "code": "07",
@@ -310,7 +310,7 @@
   "name_en": "Provision for taxes",
   "name_fr": "Provision pour impôts",
   "level": 3,
-  "rgs_code": "BVrzVvbVvb"
+  "reference_code": "BVrzVvbVvb"
  },
  {
   "code": "0710",
@@ -318,7 +318,7 @@
   "name_en": "Warranty provision",
   "name_fr": "Provision pour garanties",
   "level": 3,
-  "rgs_code": "BVrzOvzGar"
+  "reference_code": "BVrzOvzGar"
  },
  {
   "code": "0720",
@@ -326,7 +326,7 @@
   "name_en": "Provision for major maintenance",
   "name_fr": "Provision pour gros entretien",
   "level": 3,
-  "rgs_code": "BVrzOvzVvg"
+  "reference_code": "BVrzOvzVvg"
  },
  {
   "code": "0790",
@@ -334,7 +334,7 @@
   "name_en": "Other provisions",
   "name_fr": "Autres provisions",
   "level": 3,
-  "rgs_code": "BVrzOvzOvz"
+  "reference_code": "BVrzOvzOvz"
  },
  {
   "code": "08",
@@ -349,7 +349,7 @@
   "name_en": "Mortgage loan",
   "name_fr": "Emprunt hypothécaire",
   "level": 3,
-  "rgs_code": "BLasSakHvl"
+  "reference_code": "BLasSakHvl"
  },
  {
   "code": "0810",
@@ -357,7 +357,7 @@
   "name_en": "Bank financing",
   "name_fr": "Financement bancaire",
   "level": 3,
-  "rgs_code": "BLasSakFvl"
+  "reference_code": "BLasSakFvl"
  },
  {
   "code": "0820",
@@ -365,7 +365,7 @@
   "name_en": "Bank loan",
   "name_fr": "Emprunt bancaire",
   "level": 3,
-  "rgs_code": "BLasSakLvl"
+  "reference_code": "BLasSakLvl"
  },
  {
   "code": "0830",
@@ -373,7 +373,7 @@
   "name_en": "Other long-term liabilities",
   "name_fr": "Autres dettes à long terme",
   "level": 3,
-  "rgs_code": "BLasOlsOsl"
+  "reference_code": "BLasOlsOsl"
  },
  {
   "code": "1",
@@ -395,7 +395,7 @@
   "name_en": "Cash",
   "name_fr": "Caisse",
   "level": 3,
-  "rgs_code": "BLimKasKas"
+  "reference_code": "BLimKasKas"
  },
  {
   "code": "1010",
@@ -403,7 +403,7 @@
   "name_en": "Bank",
   "name_fr": "Banque",
   "level": 3,
-  "rgs_code": "BLimBanRba"
+  "reference_code": "BLimBanRba"
  },
  {
   "code": "1020",
@@ -411,7 +411,7 @@
   "name_en": "Savings account",
   "name_fr": "Compte d'épargne",
   "level": 3,
-  "rgs_code": "BLimBanSpa"
+  "reference_code": "BLimBanSpa"
  },
  {
   "code": "1030",
@@ -419,7 +419,7 @@
   "name_en": "Deposit account",
   "name_fr": "Compte de dépôt",
   "level": 3,
-  "rgs_code": "BLimBanDep"
+  "reference_code": "BLimBanDep"
  },
  {
   "code": "1040",
@@ -427,7 +427,7 @@
   "name_en": "G-account (blocked account for wage tax)",
   "name_fr": "Compte G (compte bloqué)",
   "level": 3,
-  "rgs_code": "BLimBanGrb"
+  "reference_code": "BLimBanGrb"
  },
  {
   "code": "1050",
@@ -435,7 +435,7 @@
   "name_en": "Deposits in transit",
   "name_fr": "Versements en cours",
   "level": 3,
-  "rgs_code": "BLimKruSto"
+  "reference_code": "BLimKruSto"
  },
  {
   "code": "1060",
@@ -443,7 +443,7 @@
   "name_en": "Card payments",
   "name_fr": "Paiements par carte",
   "level": 3,
-  "rgs_code": "BLimKruPib"
+  "reference_code": "BLimKruPib"
  },
  {
   "code": "1070",
@@ -451,7 +451,7 @@
   "name_en": "Credit card",
   "name_fr": "Carte de crédit",
   "level": 3,
-  "rgs_code": "BLimKruCra"
+  "reference_code": "BLimKruCra"
  },
  {
   "code": "11",
@@ -466,7 +466,7 @@
   "name_en": "Bank overdraft",
   "name_fr": "Découvert bancaire",
   "level": 3,
-  "rgs_code": "BSchSakRba"
+  "reference_code": "BSchSakRba"
  },
  {
   "code": "13",
@@ -481,7 +481,7 @@
   "name_en": "Trade receivables",
   "name_fr": "Clients",
   "level": 3,
-  "rgs_code": "BVorDebHad"
+  "reference_code": "BVorDebHad"
  },
  {
   "code": "1310",
@@ -489,7 +489,7 @@
   "name_en": "Allowance for doubtful receivables",
   "name_fr": "Réduction de valeur sur créances douteuses",
   "level": 3,
-  "rgs_code": "BVorDebVdd"
+  "reference_code": "BVorDebVdd"
  },
  {
   "code": "1320",
@@ -497,7 +497,7 @@
   "name_en": "Current account shareholders",
   "name_fr": "Compte courant actionnaires",
   "level": 3,
-  "rgs_code": "BVorOvrRca"
+  "reference_code": "BVorOvrRca"
  },
  {
   "code": "1330",
@@ -505,7 +505,7 @@
   "name_en": "Current account directors",
   "name_fr": "Compte courant administrateurs",
   "level": 3,
-  "rgs_code": "BVorOvrRcb"
+  "reference_code": "BVorOvrRcb"
  },
  {
   "code": "1340",
@@ -513,7 +513,7 @@
   "name_en": "Deposits paid",
   "name_fr": "Cautionnements versés",
   "level": 3,
-  "rgs_code": "BVorOvrWbs"
+  "reference_code": "BVorOvrWbs"
  },
  {
   "code": "1350",
@@ -521,7 +521,7 @@
   "name_en": "Advance payments",
   "name_fr": "Acomptes versés",
   "level": 3,
-  "rgs_code": "BVorOvrVrb"
+  "reference_code": "BVorOvrVrb"
  },
  {
   "code": "1360",
@@ -529,7 +529,7 @@
   "name_en": "Loans granted, short-term",
   "name_fr": "Prêts accordés à court terme",
   "level": 3,
-  "rgs_code": "BVorOvrLen"
+  "reference_code": "BVorOvrLen"
  },
  {
   "code": "1390",
@@ -537,7 +537,7 @@
   "name_en": "Other receivables",
   "name_fr": "Autres créances",
   "level": 3,
-  "rgs_code": "BVorOvrOvk"
+  "reference_code": "BVorOvrOvk"
  },
  {
   "code": "14",
@@ -552,7 +552,7 @@
   "name_en": "Prepaid expenses",
   "name_fr": "Charges payées d'avance",
   "level": 3,
-  "rgs_code": "BVorOvaVof"
+  "reference_code": "BVorOvaVof"
  },
  {
   "code": "1410",
@@ -560,7 +560,7 @@
   "name_en": "Revenue to be invoiced",
   "name_fr": "Produits à facturer",
   "level": 3,
-  "rgs_code": "BVorOvaNtf"
+  "reference_code": "BVorOvaNtf"
  },
  {
   "code": "1420",
@@ -568,7 +568,7 @@
   "name_en": "Interest receivable",
   "name_fr": "Intérêts à recevoir",
   "level": 3,
-  "rgs_code": "BVorOvaTor"
+  "reference_code": "BVorOvaTor"
  },
  {
   "code": "1490",
@@ -576,7 +576,7 @@
   "name_en": "Other accrued income",
   "name_fr": "Autres comptes de régularisation actif",
   "level": 3,
-  "rgs_code": "BVorOvaOoa"
+  "reference_code": "BVorOvaOoa"
  },
  {
   "code": "15",
@@ -591,7 +591,7 @@
   "name_en": "VAT standard rate (1a)",
   "name_fr": "TVA taux normal (1a)",
   "level": 3,
-  "rgs_code": "BSchBepBla"
+  "reference_code": "BSchBepBla"
  },
  {
   "code": "1505",
@@ -599,7 +599,7 @@
   "name_en": "VAT reduced rate (1b)",
   "name_fr": "TVA taux réduit (1b)",
   "level": 3,
-  "rgs_code": "BSchBepBlv"
+  "reference_code": "BSchBepBlv"
  },
  {
   "code": "1510",
@@ -607,7 +607,7 @@
   "name_en": "VAT other rates (1c)",
   "name_fr": "TVA autres taux (1c)",
   "level": 3,
-  "rgs_code": "BSchBepBlo"
+  "reference_code": "BSchBepBlo"
  },
  {
   "code": "1515",
@@ -615,7 +615,7 @@
   "name_en": "VAT private use (1d)",
   "name_fr": "TVA usage privé (1d)",
   "level": 3,
-  "rgs_code": "BSchBepBop"
+  "reference_code": "BSchBepBop"
  },
  {
   "code": "1520",
@@ -623,7 +623,7 @@
   "name_en": "VAT reverse charged to us (2a)",
   "name_fr": "TVA autoliquidée (2a)",
   "level": 3,
-  "rgs_code": "BSchBepBlw"
+  "reference_code": "BSchBepBlw"
  },
  {
   "code": "1525",
@@ -631,7 +631,7 @@
   "name_en": "VAT on supplies from outside the EU (4a)",
   "name_fr": "TVA sur acquisitions hors UE (4a)",
   "level": 3,
-  "rgs_code": "BSchBepBlb"
+  "reference_code": "BSchBepBlb"
  },
  {
   "code": "1530",
@@ -639,7 +639,7 @@
   "name_en": "VAT on supplies from the EU (4b)",
   "name_fr": "TVA sur acquisitions intracommunautaires (4b)",
   "level": 3,
-  "rgs_code": "BSchBepBlu"
+  "reference_code": "BSchBepBlu"
  },
  {
   "code": "1540",
@@ -647,7 +647,7 @@
   "name_en": "Input VAT (5b)",
   "name_fr": "TVA déductible (5b)",
   "level": 3,
-  "rgs_code": "BSchBepBoo"
+  "reference_code": "BSchBepBoo"
  },
  {
   "code": "1550",
@@ -655,7 +655,7 @@
   "name_en": "VAT payments",
   "name_fr": "Paiements de TVA",
   "level": 3,
-  "rgs_code": "BSchBepBaf"
+  "reference_code": "BSchBepBaf"
  },
  {
   "code": "1560",
@@ -663,7 +663,7 @@
   "name_en": "VAT payable",
   "name_fr": "TVA à payer",
   "level": 3,
-  "rgs_code": "BSchBepBtw"
+  "reference_code": "BSchBepBtw"
  },
  {
   "code": "1570",
@@ -671,7 +671,7 @@
   "name_en": "VAT receivable",
   "name_fr": "TVA à récupérer",
   "level": 3,
-  "rgs_code": "BVorVbkTvo"
+  "reference_code": "BVorVbkTvo"
  },
  {
   "code": "1580",
@@ -679,7 +679,7 @@
   "name_en": "VAT receivable from other EU countries",
   "name_fr": "TVA à récupérer d'autres pays de l'UE",
   "level": 3,
-  "rgs_code": "BVorVbkEob"
+  "reference_code": "BVorVbkEob"
  },
  {
   "code": "1590",
@@ -687,7 +687,7 @@
   "name_en": "Wage tax payable",
   "name_fr": "Précompte professionnel à payer",
   "level": 3,
-  "rgs_code": "BSchBepLhe"
+  "reference_code": "BSchBepLhe"
  },
  {
   "code": "1595",
@@ -695,7 +695,7 @@
   "name_en": "Corporate income tax payable",
   "name_fr": "Impôt des sociétés à payer",
   "level": 3,
-  "rgs_code": "BSchBepVpb"
+  "reference_code": "BSchBepVpb"
  },
  {
   "code": "1599",
@@ -703,7 +703,7 @@
   "name_en": "Other taxes payable",
   "name_fr": "Autres impôts à payer",
   "level": 3,
-  "rgs_code": "BSchBepOvb"
+  "reference_code": "BSchBepOvb"
  },
  {
   "code": "16",
@@ -718,7 +718,7 @@
   "name_en": "Trade payables",
   "name_fr": "Fournisseurs",
   "level": 3,
-  "rgs_code": "BSchCreHac"
+  "reference_code": "BSchCreHac"
  },
  {
   "code": "1610",
@@ -726,7 +726,7 @@
   "name_en": "Advance payments received",
   "name_fr": "Acomptes reçus",
   "level": 3,
-  "rgs_code": "BSchVobVob"
+  "reference_code": "BSchVobVob"
  },
  {
   "code": "17",
@@ -741,7 +741,7 @@
   "name_en": "Net wages payable",
   "name_fr": "Salaires nets à payer",
   "level": 3,
-  "rgs_code": "BSchSalNet"
+  "reference_code": "BSchSalNet"
  },
  {
   "code": "1710",
@@ -749,7 +749,7 @@
   "name_en": "Holiday pay payable",
   "name_fr": "Pécule de vacances à payer",
   "level": 3,
-  "rgs_code": "BSchSalTvg"
+  "reference_code": "BSchSalTvg"
  },
  {
   "code": "1720",
@@ -757,7 +757,7 @@
   "name_en": "Accrued holiday entitlement",
   "name_fr": "Provision pour jours de congé",
   "level": 3,
-  "rgs_code": "BSchSalTbv"
+  "reference_code": "BSchSalTbv"
  },
  {
   "code": "1730",
@@ -765,7 +765,7 @@
   "name_en": "Pension premiums payable",
   "name_fr": "Primes de pension à payer",
   "level": 3,
-  "rgs_code": "BSchOvsStp"
+  "reference_code": "BSchOvsStp"
  },
  {
   "code": "18",
@@ -780,7 +780,7 @@
   "name_en": "Payables to shareholders",
   "name_fr": "Dettes envers les actionnaires",
   "level": 3,
-  "rgs_code": "BSchOvsSaa"
+  "reference_code": "BSchOvsSaa"
  },
  {
   "code": "1810",
@@ -788,7 +788,7 @@
   "name_en": "Current account directors (payable)",
   "name_fr": "Compte courant administrateurs (dette)",
   "level": 3,
-  "rgs_code": "BSchOvsRcb"
+  "reference_code": "BSchOvsRcb"
  },
  {
   "code": "1820",
@@ -796,7 +796,7 @@
   "name_en": "Dividend payable",
   "name_fr": "Dividendes à payer",
   "level": 3,
-  "rgs_code": "BSchOvsTbd"
+  "reference_code": "BSchOvsTbd"
  },
  {
   "code": "1830",
@@ -804,7 +804,7 @@
   "name_en": "Invoices to be received",
   "name_fr": "Factures à recevoir",
   "level": 3,
-  "rgs_code": "BSchOpaNto"
+  "reference_code": "BSchOpaNto"
  },
  {
   "code": "1840",
@@ -812,7 +812,7 @@
   "name_en": "Accrued expenses",
   "name_fr": "Charges à payer",
   "level": 3,
-  "rgs_code": "BSchOpaNtb"
+  "reference_code": "BSchOpaNtb"
  },
  {
   "code": "1850",
@@ -820,7 +820,7 @@
   "name_en": "Revenue invoiced in advance",
   "name_fr": "Produits facturés d'avance",
   "level": 3,
-  "rgs_code": "BSchOpaVgo"
+  "reference_code": "BSchOpaVgo"
  },
  {
   "code": "1860",
@@ -828,7 +828,7 @@
   "name_en": "Interest payable",
   "name_fr": "Intérêts à payer",
   "level": 3,
-  "rgs_code": "BSchOpaTbr"
+  "reference_code": "BSchOpaTbr"
  },
  {
   "code": "1890",
@@ -836,7 +836,7 @@
   "name_en": "Other liabilities",
   "name_fr": "Autres dettes",
   "level": 3,
-  "rgs_code": "BSchOvsOvs"
+  "reference_code": "BSchOvsOvs"
  },
  {
   "code": "2",
@@ -858,7 +858,7 @@
   "name_en": "Suspense account",
   "name_fr": "Compte d'attente",
   "level": 3,
-  "rgs_code": "BVorTusTov"
+  "reference_code": "BVorTusTov"
  },
  {
   "code": "2010",
@@ -866,7 +866,7 @@
   "name_en": "Payments clearing",
   "name_fr": "Compte d'attente paiements",
   "level": 3,
-  "rgs_code": "BVorTusTbt"
+  "reference_code": "BVorTusTbt"
  },
  {
   "code": "2020",
@@ -874,7 +874,7 @@
   "name_en": "Payroll clearing",
   "name_fr": "Compte d'attente salaires",
   "level": 3,
-  "rgs_code": "BVorTusTsa"
+  "reference_code": "BVorTusTsa"
  },
  {
   "code": "2030",
@@ -882,7 +882,7 @@
   "name_en": "Purchases clearing",
   "name_fr": "Compte d'attente achats",
   "level": 3,
-  "rgs_code": "BVorTusTin"
+  "reference_code": "BVorTusTin"
  },
  {
   "code": "2040",
@@ -890,7 +890,7 @@
   "name_en": "Sales clearing",
   "name_fr": "Compte d'attente ventes",
   "level": 3,
-  "rgs_code": "BVorTusTvk"
+  "reference_code": "BVorTusTvk"
  },
  {
   "code": "2050",
@@ -898,7 +898,7 @@
   "name_en": "Receipts clearing",
   "name_fr": "Compte d'attente encaissements",
   "level": 3,
-  "rgs_code": "BVorTusTon"
+  "reference_code": "BVorTusTon"
  },
  {
   "code": "3",
@@ -920,7 +920,7 @@
   "name_en": "Goods for resale",
   "name_fr": "Stock de marchandises",
   "level": 3,
-  "rgs_code": "BVrdHanVoo"
+  "reference_code": "BVrdHanVoo"
  },
  {
   "code": "3010",
@@ -928,7 +928,7 @@
   "name_en": "Allowance for obsolete goods",
   "name_fr": "Réduction de valeur sur marchandises",
   "level": 3,
-  "rgs_code": "BVrdHanVic"
+  "reference_code": "BVrdHanVic"
  },
  {
   "code": "3020",
@@ -936,7 +936,7 @@
   "name_en": "Raw materials and consumables",
   "name_fr": "Stock de matières premières et fournitures",
   "level": 3,
-  "rgs_code": "BVrdGehVoo"
+  "reference_code": "BVrdGehVoo"
  },
  {
   "code": "3030",
@@ -944,7 +944,7 @@
   "name_en": "Finished goods",
   "name_fr": "Stock de produits finis",
   "level": 3,
-  "rgs_code": "BVrdGepVoo"
+  "reference_code": "BVrdGepVoo"
  },
  {
   "code": "3040",
@@ -952,7 +952,7 @@
   "name_en": "Work in progress",
   "name_fr": "En-cours de fabrication",
   "level": 3,
-  "rgs_code": "BVrdOweVoo"
+  "reference_code": "BVrdOweVoo"
  },
  {
   "code": "4",
@@ -974,7 +974,7 @@
   "name_en": "Wages",
   "name_fr": "Salaires",
   "level": 3,
-  "rgs_code": "WPerLesLon"
+  "reference_code": "WPerLesLon"
  },
  {
   "code": "4005",
@@ -982,7 +982,7 @@
   "name_en": "Directors' remuneration",
   "name_fr": "Rémunération des administrateurs",
   "level": 3,
-  "rgs_code": "WPerLesSld"
+  "reference_code": "WPerLesSld"
  },
  {
   "code": "4010",
@@ -990,7 +990,7 @@
   "name_en": "Holiday allowance",
   "name_fr": "Pécule de vacances",
   "level": 3,
-  "rgs_code": "WPerLesVag"
+  "reference_code": "WPerLesVag"
  },
  {
   "code": "4015",
@@ -998,7 +998,7 @@
   "name_en": "Year-end bonus",
   "name_fr": "Prime de fin d'année",
   "level": 3,
-  "rgs_code": "WPerLesEuk"
+  "reference_code": "WPerLesEuk"
  },
  {
   "code": "4020",
@@ -1006,7 +1006,7 @@
   "name_en": "Social security premiums",
   "name_fr": "Cotisations de sécurité sociale",
   "level": 3,
-  "rgs_code": "WPerSolPsv"
+  "reference_code": "WPerSolPsv"
  },
  {
   "code": "4025",
@@ -1014,7 +1014,7 @@
   "name_en": "Health insurance contribution",
   "name_fr": "Cotisation assurance maladie",
   "level": 3,
-  "rgs_code": "WPerSolBiz"
+  "reference_code": "WPerSolBiz"
  },
  {
   "code": "4030",
@@ -1022,7 +1022,7 @@
   "name_en": "Pension premiums",
   "name_fr": "Primes de pension",
   "level": 3,
-  "rgs_code": "WPerPenPen"
+  "reference_code": "WPerPenPen"
  },
  {
   "code": "4040",
@@ -1030,7 +1030,7 @@
   "name_en": "Temporary staff",
   "name_fr": "Intérimaires",
   "level": 3,
-  "rgs_code": "WBedOvpUik"
+  "reference_code": "WBedOvpUik"
  },
  {
   "code": "4045",
@@ -1038,7 +1038,7 @@
   "name_en": "Hired freelancers",
   "name_fr": "Indépendants sous-traitants",
   "level": 3,
-  "rgs_code": "WBedOvpZzp"
+  "reference_code": "WBedOvpZzp"
  },
  {
   "code": "4050",
@@ -1046,7 +1046,7 @@
   "name_en": "Staff travel allowance",
   "name_fr": "Indemnités de déplacement du personnel",
   "level": 3,
-  "rgs_code": "WBedOvpRkv"
+  "reference_code": "WBedOvpRkv"
  },
  {
   "code": "4055",
@@ -1054,7 +1054,7 @@
   "name_en": "Training costs",
   "name_fr": "Frais de formation",
   "level": 3,
-  "rgs_code": "WBedOvpOpk"
+  "reference_code": "WBedOvpOpk"
  },
  {
   "code": "4060",
@@ -1062,7 +1062,7 @@
   "name_en": "Work clothing",
   "name_fr": "Vêtements de travail",
   "level": 3,
-  "rgs_code": "WBedOvpWkv"
+  "reference_code": "WBedOvpWkv"
  },
  {
   "code": "4065",
@@ -1070,7 +1070,7 @@
   "name_en": "Occupational health service",
   "name_fr": "Service de médecine du travail",
   "level": 3,
-  "rgs_code": "WBedOvpAbd"
+  "reference_code": "WBedOvpAbd"
  },
  {
   "code": "4070",
@@ -1078,7 +1078,7 @@
   "name_en": "Work-related costs (free allowance)",
   "name_fr": "Frais professionnels (marge libre)",
   "level": 3,
-  "rgs_code": "WBedWkrWkf"
+  "reference_code": "WBedWkrWkf"
  },
  {
   "code": "4080",
@@ -1086,7 +1086,7 @@
   "name_en": "Sickness benefit received",
   "name_fr": "Indemnités de maladie reçues",
   "level": 3,
-  "rgs_code": "WBedOvpOzi"
+  "reference_code": "WBedOvpOzi"
  },
  {
   "code": "4090",
@@ -1094,7 +1094,7 @@
   "name_en": "Other personnel expenses",
   "name_fr": "Autres frais de personnel",
   "level": 3,
-  "rgs_code": "WBedOvpOvp"
+  "reference_code": "WBedOvpOvp"
  },
  {
   "code": "41",
@@ -1109,7 +1109,7 @@
   "name_en": "Rent",
   "name_fr": "Loyer",
   "level": 3,
-  "rgs_code": "WBedHuiBeh"
+  "reference_code": "WBedHuiBeh"
  },
  {
   "code": "4110",
@@ -1117,7 +1117,7 @@
   "name_en": "Gas, water and electricity",
   "name_fr": "Gaz, eau et électricité",
   "level": 3,
-  "rgs_code": "WBedHuiGwe"
+  "reference_code": "WBedHuiGwe"
  },
  {
   "code": "4120",
@@ -1125,7 +1125,7 @@
   "name_en": "Building maintenance",
   "name_fr": "Entretien des bâtiments",
   "level": 3,
-  "rgs_code": "WBedHuiOng"
+  "reference_code": "WBedHuiOng"
  },
  {
   "code": "4130",
@@ -1133,7 +1133,7 @@
   "name_en": "Cleaning",
   "name_fr": "Nettoyage",
   "level": 3,
-  "rgs_code": "WBedHuiSch"
+  "reference_code": "WBedHuiSch"
  },
  {
   "code": "4140",
@@ -1141,7 +1141,7 @@
   "name_en": "Property tax",
   "name_fr": "Précompte immobilier",
   "level": 3,
-  "rgs_code": "WBedHuiOnz"
+  "reference_code": "WBedHuiOnz"
  },
  {
   "code": "4150",
@@ -1149,7 +1149,7 @@
   "name_en": "Building insurance",
   "name_fr": "Assurance des bâtiments",
   "level": 3,
-  "rgs_code": "WBedHuiAoz"
+  "reference_code": "WBedHuiAoz"
  },
  {
   "code": "4160",
@@ -1157,7 +1157,7 @@
   "name_en": "Security",
   "name_fr": "Sécurité",
   "level": 3,
-  "rgs_code": "WBedHuiBev"
+  "reference_code": "WBedHuiBev"
  },
  {
   "code": "4190",
@@ -1165,7 +1165,7 @@
   "name_en": "Other premises expenses",
   "name_fr": "Autres frais de locaux",
   "level": 3,
-  "rgs_code": "WBedHuiOhv"
+  "reference_code": "WBedHuiOhv"
  },
  {
   "code": "42",
@@ -1180,7 +1180,7 @@
   "name_en": "Repairs and maintenance of fittings",
   "name_fr": "Réparation et entretien du mobilier",
   "level": 3,
-  "rgs_code": "WBedEemRoi"
+  "reference_code": "WBedEemRoi"
  },
  {
   "code": "4210",
@@ -1188,7 +1188,7 @@
   "name_en": "Small purchases of equipment",
   "name_fr": "Petit matériel",
   "level": 3,
-  "rgs_code": "WBedEemKai"
+  "reference_code": "WBedEemKai"
  },
  {
   "code": "4220",
@@ -1196,7 +1196,7 @@
   "name_en": "Tools",
   "name_fr": "Outillage",
   "level": 3,
-  "rgs_code": "WBedEemGsk"
+  "reference_code": "WBedEemGsk"
  },
  {
   "code": "4230",
@@ -1204,7 +1204,7 @@
   "name_en": "Machine rental",
   "name_fr": "Location de machines",
   "level": 3,
-  "rgs_code": "WBedEemHum"
+  "reference_code": "WBedEemHum"
  },
  {
   "code": "4240",
@@ -1212,7 +1212,7 @@
   "name_en": "Repairs and maintenance of machinery",
   "name_fr": "Réparation et entretien des machines",
   "level": 3,
-  "rgs_code": "WBedEemRom"
+  "reference_code": "WBedEemRom"
  },
  {
   "code": "4250",
@@ -1220,7 +1220,7 @@
   "name_en": "Work by third parties",
   "name_fr": "Travaux par des tiers",
   "level": 3,
-  "rgs_code": "WBedEemWdd"
+  "reference_code": "WBedEemWdd"
  },
  {
   "code": "4260",
@@ -1228,7 +1228,7 @@
   "name_en": "Packaging materials",
   "name_fr": "Matériel d'emballage",
   "level": 3,
-  "rgs_code": "WBedEemVpm"
+  "reference_code": "WBedEemVpm"
  },
  {
   "code": "4290",
@@ -1236,7 +1236,7 @@
   "name_en": "Other operating expenses",
   "name_fr": "Autres frais d'exploitation",
   "level": 3,
-  "rgs_code": "WBedEemOee"
+  "reference_code": "WBedEemOee"
  },
  {
   "code": "43",
@@ -1251,7 +1251,7 @@
   "name_en": "Advertising",
   "name_fr": "Publicité",
   "level": 3,
-  "rgs_code": "WBedVkkRea"
+  "reference_code": "WBedVkkRea"
  },
  {
   "code": "4310",
@@ -1259,7 +1259,7 @@
   "name_en": "Website",
   "name_fr": "Site web",
   "level": 3,
-  "rgs_code": "WBedVkkWeb"
+  "reference_code": "WBedVkkWeb"
  },
  {
   "code": "4320",
@@ -1267,7 +1267,7 @@
   "name_en": "Entertainment",
   "name_fr": "Frais de représentation",
   "level": 3,
-  "rgs_code": "WBedVkkRep"
+  "reference_code": "WBedVkkRep"
  },
  {
   "code": "4330",
@@ -1275,7 +1275,7 @@
   "name_en": "Business gifts",
   "name_fr": "Cadeaux d'affaires",
   "level": 3,
-  "rgs_code": "WBedVkkRel"
+  "reference_code": "WBedVkkRel"
  },
  {
   "code": "4340",
@@ -1283,7 +1283,7 @@
   "name_en": "Travel and accommodation",
   "name_fr": "Frais de voyage et de séjour",
   "level": 3,
-  "rgs_code": "WBedVkkRev"
+  "reference_code": "WBedVkkRev"
  },
  {
   "code": "4350",
@@ -1291,7 +1291,7 @@
   "name_en": "Trade fairs",
   "name_fr": "Salons",
   "level": 3,
-  "rgs_code": "WBedVkkBeu"
+  "reference_code": "WBedVkkBeu"
  },
  {
   "code": "4360",
@@ -1299,7 +1299,7 @@
   "name_en": "Freight on sales",
   "name_fr": "Frais de port sur ventes",
   "level": 3,
-  "rgs_code": "WBedVkkVrk"
+  "reference_code": "WBedVkkVrk"
  },
  {
   "code": "4370",
@@ -1307,7 +1307,7 @@
   "name_en": "Sales commission",
   "name_fr": "Commissions sur ventes",
   "level": 3,
-  "rgs_code": "WBedVkkVkp"
+  "reference_code": "WBedVkkVkp"
  },
  {
   "code": "4380",
@@ -1315,7 +1315,7 @@
   "name_en": "Bad debts written off",
   "name_fr": "Créances irrécouvrables",
   "level": 3,
-  "rgs_code": "WBedVkkAdd"
+  "reference_code": "WBedVkkAdd"
  },
  {
   "code": "4385",
@@ -1323,7 +1323,7 @@
   "name_en": "Addition to allowance for doubtful receivables",
   "name_fr": "Dotation aux réductions de valeur sur créances",
   "level": 3,
-  "rgs_code": "WBedVkkDvd"
+  "reference_code": "WBedVkkDvd"
  },
  {
   "code": "4390",
@@ -1331,7 +1331,7 @@
   "name_en": "Other selling expenses",
   "name_fr": "Autres frais de vente",
   "level": 3,
-  "rgs_code": "WBedVkkOvr"
+  "reference_code": "WBedVkkOvr"
  },
  {
   "code": "44",
@@ -1346,7 +1346,7 @@
   "name_en": "Fuel",
   "name_fr": "Carburant",
   "level": 3,
-  "rgs_code": "WBedAutBra"
+  "reference_code": "WBedAutBra"
  },
  {
   "code": "4410",
@@ -1354,7 +1354,7 @@
   "name_en": "Car repairs and maintenance",
   "name_fr": "Réparation et entretien des véhicules",
   "level": 3,
-  "rgs_code": "WBedAutRoa"
+  "reference_code": "WBedAutRoa"
  },
  {
   "code": "4420",
@@ -1362,7 +1362,7 @@
   "name_en": "Car insurance",
   "name_fr": "Assurance des véhicules",
   "level": 3,
-  "rgs_code": "WBedAutAsa"
+  "reference_code": "WBedAutAsa"
  },
  {
   "code": "4430",
@@ -1370,7 +1370,7 @@
   "name_en": "Motor vehicle tax",
   "name_fr": "Taxe de circulation",
   "level": 3,
-  "rgs_code": "WBedAutMot"
+  "reference_code": "WBedAutMot"
  },
  {
   "code": "4440",
@@ -1378,7 +1378,7 @@
   "name_en": "Car lease",
   "name_fr": "Leasing de véhicules",
   "level": 3,
-  "rgs_code": "WBedAutOpa"
+  "reference_code": "WBedAutOpa"
  },
  {
   "code": "4450",
@@ -1386,7 +1386,7 @@
   "name_en": "Parking",
   "name_fr": "Stationnement",
   "level": 3,
-  "rgs_code": "WBedAutPar"
+  "reference_code": "WBedAutPar"
  },
  {
   "code": "4460",
@@ -1394,7 +1394,7 @@
   "name_en": "Private use of cars",
   "name_fr": "Usage privé des véhicules",
   "level": 3,
-  "rgs_code": "WBedAutPga"
+  "reference_code": "WBedAutPga"
  },
  {
   "code": "4465",
@@ -1402,7 +1402,7 @@
   "name_en": "VAT on private use of cars",
   "name_fr": "TVA sur usage privé des véhicules",
   "level": 3,
-  "rgs_code": "WBedAutBop"
+  "reference_code": "WBedAutBop"
  },
  {
   "code": "4490",
@@ -1410,7 +1410,7 @@
   "name_en": "Other car expenses",
   "name_fr": "Autres frais de véhicules",
   "level": 3,
-  "rgs_code": "WBedAutOak"
+  "reference_code": "WBedAutOak"
  },
  {
   "code": "45",
@@ -1425,7 +1425,7 @@
   "name_en": "Transport",
   "name_fr": "Transport",
   "level": 3,
-  "rgs_code": "WBedTraOtr"
+  "reference_code": "WBedTraOtr"
  },
  {
   "code": "4510",
@@ -1433,7 +1433,7 @@
   "name_en": "Storage",
   "name_fr": "Frais de stockage",
   "level": 3,
-  "rgs_code": "WBedTraOpk"
+  "reference_code": "WBedTraOpk"
  },
  {
   "code": "4520",
@@ -1441,7 +1441,7 @@
   "name_en": "Import handling",
   "name_fr": "Frais de dédouanement",
   "level": 3,
-  "rgs_code": "WBedTraAki"
+  "reference_code": "WBedTraAki"
  },
  {
   "code": "46",
@@ -1456,7 +1456,7 @@
   "name_en": "Office supplies",
   "name_fr": "Fournitures de bureau",
   "level": 3,
-  "rgs_code": "WBedKanKan"
+  "reference_code": "WBedKanKan"
  },
  {
   "code": "4605",
@@ -1464,7 +1464,7 @@
   "name_en": "Postage",
   "name_fr": "Frais postaux",
   "level": 3,
-  "rgs_code": "WBedKanPor"
+  "reference_code": "WBedKanPor"
  },
  {
   "code": "4610",
@@ -1472,7 +1472,7 @@
   "name_en": "Telephone and internet",
   "name_fr": "Téléphone et internet",
   "level": 3,
-  "rgs_code": "WBedKanTef"
+  "reference_code": "WBedKanTef"
  },
  {
   "code": "4615",
@@ -1480,7 +1480,7 @@
   "name_en": "Printing",
   "name_fr": "Imprimés",
   "level": 3,
-  "rgs_code": "WBedKanDru"
+  "reference_code": "WBedKanDru"
  },
  {
   "code": "4620",
@@ -1488,7 +1488,7 @@
   "name_en": "Small office purchases",
   "name_fr": "Petit matériel de bureau",
   "level": 3,
-  "rgs_code": "WBedKanKak"
+  "reference_code": "WBedKanKak"
  },
  {
   "code": "4625",
@@ -1496,7 +1496,7 @@
   "name_en": "Memberships and subscriptions",
   "name_fr": "Cotisations et abonnements",
   "level": 3,
-  "rgs_code": "WBedKanCea"
+  "reference_code": "WBedKanCea"
  },
  {
   "code": "4630",
@@ -1504,7 +1504,7 @@
   "name_en": "Professional literature",
   "name_fr": "Documentation professionnelle",
   "level": 3,
-  "rgs_code": "WBedKanVak"
+  "reference_code": "WBedKanVak"
  },
  {
   "code": "4635",
@@ -1512,7 +1512,7 @@
   "name_en": "IT costs",
   "name_fr": "Frais informatiques",
   "level": 3,
-  "rgs_code": "WBedKanKoa"
+  "reference_code": "WBedKanKoa"
  },
  {
   "code": "4640",
@@ -1520,7 +1520,7 @@
   "name_en": "Software subscriptions",
   "name_fr": "Abonnements logiciels",
   "level": 3,
-  "rgs_code": "WBedKanSof"
+  "reference_code": "WBedKanSof"
  },
  {
   "code": "4690",
@@ -1528,7 +1528,7 @@
   "name_en": "Other office expenses",
   "name_fr": "Autres frais de bureau",
   "level": 3,
-  "rgs_code": "WBedKanOka"
+  "reference_code": "WBedKanOka"
  },
  {
   "code": "47",
@@ -1543,7 +1543,7 @@
   "name_en": "Accountancy fees",
   "name_fr": "Honoraires comptables",
   "level": 3,
-  "rgs_code": "WBedAeaAea"
+  "reference_code": "WBedAeaAea"
  },
  {
   "code": "4710",
@@ -1551,7 +1551,7 @@
   "name_en": "Consultancy fees",
   "name_fr": "Honoraires de conseil",
   "level": 3,
-  "rgs_code": "WBedAeaAdv"
+  "reference_code": "WBedAeaAdv"
  },
  {
   "code": "4715",
@@ -1559,7 +1559,7 @@
   "name_en": "Notary fees",
   "name_fr": "Frais de notaire",
   "level": 3,
-  "rgs_code": "WBedAeaNot"
+  "reference_code": "WBedAeaNot"
  },
  {
   "code": "4720",
@@ -1567,7 +1567,7 @@
   "name_en": "Legal fees",
   "name_fr": "Frais juridiques",
   "level": 3,
-  "rgs_code": "WBedAeaAej"
+  "reference_code": "WBedAeaAej"
  },
  {
   "code": "4730",
@@ -1575,7 +1575,7 @@
   "name_en": "Business liability insurance",
   "name_fr": "Assurance responsabilité civile",
   "level": 3,
-  "rgs_code": "WBedAssBea"
+  "reference_code": "WBedAssBea"
  },
  {
   "code": "4735",
@@ -1583,7 +1583,7 @@
   "name_en": "Other insurance",
   "name_fr": "Autres assurances",
   "level": 3,
-  "rgs_code": "WBedAssOva"
+  "reference_code": "WBedAssOva"
  },
  {
   "code": "4740",
@@ -1591,7 +1591,7 @@
   "name_en": "Bank charges",
   "name_fr": "Frais bancaires",
   "level": 3,
-  "rgs_code": "WBedAdlBan"
+  "reference_code": "WBedAdlBan"
  },
  {
   "code": "4745",
@@ -1599,7 +1599,7 @@
   "name_en": "Cash differences",
   "name_fr": "Différences de caisse",
   "level": 3,
-  "rgs_code": "WBedAdlKav"
+  "reference_code": "WBedAdlKav"
  },
  {
   "code": "4750",
@@ -1607,7 +1607,7 @@
   "name_en": "Payment differences",
   "name_fr": "Différences de paiement",
   "level": 3,
-  "rgs_code": "WBedAdlBet"
+  "reference_code": "WBedAdlBet"
  },
  {
   "code": "4755",
@@ -1615,7 +1615,7 @@
   "name_en": "Non-deductible VAT",
   "name_fr": "TVA non déductible",
   "level": 3,
-  "rgs_code": "WBedAdlNbo"
+  "reference_code": "WBedAdlNbo"
  },
  {
   "code": "4760",
@@ -1623,7 +1623,7 @@
   "name_en": "Fines and surcharges",
   "name_fr": "Amendes et majorations",
   "level": 3,
-  "rgs_code": "WBedAdlBev"
+  "reference_code": "WBedAdlBev"
  },
  {
   "code": "4765",
@@ -1631,7 +1631,7 @@
   "name_en": "Fees and permits",
   "name_fr": "Taxes et permis",
   "level": 3,
-  "rgs_code": "WBedOrgLgv"
+  "reference_code": "WBedOrgLgv"
  },
  {
   "code": "4770",
@@ -1639,7 +1639,7 @@
   "name_en": "Gifts and donations",
   "name_fr": "Dons",
   "level": 3,
-  "rgs_code": "WBedOrgKgd"
+  "reference_code": "WBedOrgKgd"
  },
  {
   "code": "4790",
@@ -1647,7 +1647,7 @@
   "name_en": "General expenses",
   "name_fr": "Frais généraux",
   "level": 3,
-  "rgs_code": "WBedAlkOal"
+  "reference_code": "WBedAlkOal"
  },
  {
   "code": "48",
@@ -1662,7 +1662,7 @@
   "name_en": "Amortisation of goodwill",
   "name_fr": "Amortissement du goodwill",
   "level": 3,
-  "rgs_code": "WAfsAivGoo"
+  "reference_code": "WAfsAivGoo"
  },
  {
   "code": "4805",
@@ -1670,7 +1670,7 @@
   "name_en": "Amortisation of concessions, licences and intellectual property",
   "name_fr": "Amortissement des concessions, licences et propriété intellectuelle",
   "level": 3,
-  "rgs_code": "WAfsAivCev"
+  "reference_code": "WAfsAivCev"
  },
  {
   "code": "4810",
@@ -1678,7 +1678,7 @@
   "name_en": "Amortisation of development costs",
   "name_fr": "Amortissement des frais de développement",
   "level": 3,
-  "rgs_code": "WAfsAivKoe"
+  "reference_code": "WAfsAivKoe"
  },
  {
   "code": "4820",
@@ -1686,7 +1686,7 @@
   "name_en": "Depreciation of buildings",
   "name_fr": "Amortissement des bâtiments",
   "level": 3,
-  "rgs_code": "WAfsAmvBeg"
+  "reference_code": "WAfsAmvBeg"
  },
  {
   "code": "4825",
@@ -1694,7 +1694,7 @@
   "name_en": "Depreciation of renovations",
   "name_fr": "Amortissement des transformations",
   "level": 3,
-  "rgs_code": "WAfsAmvVeb"
+  "reference_code": "WAfsAmvVeb"
  },
  {
   "code": "4830",
@@ -1702,7 +1702,7 @@
   "name_en": "Depreciation of machinery and equipment",
   "name_fr": "Amortissement des machines et installations",
   "level": 3,
-  "rgs_code": "WAfsAmvMei"
+  "reference_code": "WAfsAmvMei"
  },
  {
   "code": "4835",
@@ -1710,7 +1710,7 @@
   "name_en": "Depreciation of furniture and fittings",
   "name_fr": "Amortissement du mobilier",
   "level": 3,
-  "rgs_code": "WAfsAmvBei"
+  "reference_code": "WAfsAmvBei"
  },
  {
   "code": "4840",
@@ -1718,7 +1718,7 @@
   "name_en": "Depreciation of vehicles",
   "name_fr": "Amortissement des véhicules",
   "level": 3,
-  "rgs_code": "WAfsAmvTev"
+  "reference_code": "WAfsAmvTev"
  },
  {
   "code": "4845",
@@ -1726,7 +1726,7 @@
   "name_en": "Depreciation of other fixed operating assets",
   "name_fr": "Amortissement des autres immobilisations corporelles",
   "level": 3,
-  "rgs_code": "WAfsAmvObe"
+  "reference_code": "WAfsAmvObe"
  },
  {
   "code": "4850",
@@ -1734,7 +1734,7 @@
   "name_en": "Gain or loss on disposal of machinery",
   "name_fr": "Résultat de cession des machines",
   "level": 3,
-  "rgs_code": "WAfsRvmMei"
+  "reference_code": "WAfsRvmMei"
  },
  {
   "code": "4855",
@@ -1742,7 +1742,7 @@
   "name_en": "Gain or loss on disposal of fittings",
   "name_fr": "Résultat de cession du mobilier",
   "level": 3,
-  "rgs_code": "WAfsRvmBei"
+  "reference_code": "WAfsRvmBei"
  },
  {
   "code": "4860",
@@ -1750,7 +1750,7 @@
   "name_en": "Gain or loss on disposal of vehicles",
   "name_fr": "Résultat de cession des véhicules",
   "level": 3,
-  "rgs_code": "WAfsRvmTev"
+  "reference_code": "WAfsRvmTev"
  },
  {
   "code": "7",
@@ -1772,7 +1772,7 @@
   "name_en": "Cost of goods for resale",
   "name_fr": "Achats de marchandises",
   "level": 3,
-  "rgs_code": "WKprInhInh"
+  "reference_code": "WKprInhInh"
  },
  {
   "code": "7010",
@@ -1780,7 +1780,7 @@
   "name_en": "Inventory differences",
   "name_fr": "Écarts d'inventaire",
   "level": 3,
-  "rgs_code": "WKprInhVrv"
+  "reference_code": "WKprInhVrv"
  },
  {
   "code": "7020",
@@ -1788,7 +1788,7 @@
   "name_en": "Subcontracted work",
   "name_fr": "Sous-traitance",
   "level": 3,
-  "rgs_code": "WKprKuwKuw"
+  "reference_code": "WKprKuwKuw"
  },
  {
   "code": "7030",
@@ -1796,7 +1796,7 @@
   "name_en": "Other external costs",
   "name_fr": "Autres charges externes",
   "level": 3,
-  "rgs_code": "WKprKuwAek"
+  "reference_code": "WKprKuwAek"
  },
  {
   "code": "7040",
@@ -1804,7 +1804,7 @@
   "name_en": "Purchase discounts and rebates",
   "name_fr": "Remises et ristournes sur achats",
   "level": 3,
-  "rgs_code": "WKprLebLeb"
+  "reference_code": "WKprLebLeb"
  },
  {
   "code": "7050",
@@ -1812,7 +1812,7 @@
   "name_en": "Cash discounts received",
   "name_fr": "Escomptes obtenus",
   "level": 3,
-  "rgs_code": "WKprBtkBec"
+  "reference_code": "WKprBtkBec"
  },
  {
   "code": "7060",
@@ -1820,7 +1820,7 @@
   "name_en": "Change in inventories",
   "name_fr": "Variation des stocks",
   "level": 3,
-  "rgs_code": "WKprVomVom"
+  "reference_code": "WKprVomVom"
  },
  {
   "code": "7070",
@@ -1828,7 +1828,7 @@
   "name_en": "Private use of goods",
   "name_fr": "Prélèvements de marchandises",
   "level": 3,
-  "rgs_code": "WKprPrgPrg"
+  "reference_code": "WKprPrgPrg"
  },
  {
   "code": "7080",
@@ -1836,7 +1836,7 @@
   "name_en": "Purchases under the margin scheme",
   "name_fr": "Achats sous régime de la marge",
   "level": 3,
-  "rgs_code": "WKprInhMai"
+  "reference_code": "WKprInhMai"
  },
  {
   "code": "8",
@@ -1858,7 +1858,7 @@
   "name_en": "Sales of goods, standard rate (1a)",
   "name_fr": "Ventes de marchandises, taux normal (1a)",
   "level": 3,
-  "rgs_code": "WOmzNohOlh"
+  "reference_code": "WOmzNohOlh"
  },
  {
   "code": "8010",
@@ -1866,7 +1866,7 @@
   "name_en": "Sales of goods, reduced rate (1b)",
   "name_fr": "Ventes de marchandises, taux réduit (1b)",
   "level": 3,
-  "rgs_code": "WOmzNohOlv"
+  "reference_code": "WOmzNohOlv"
  },
  {
   "code": "8020",
@@ -1874,7 +1874,7 @@
   "name_en": "Sales of goods, 0 % or reverse charge (1e)",
   "name_fr": "Ventes de marchandises, 0 % ou autoliquidation (1e)",
   "level": 3,
-  "rgs_code": "WOmzNohOlg"
+  "reference_code": "WOmzNohOlg"
  },
  {
   "code": "8030",
@@ -1882,7 +1882,7 @@
   "name_en": "Sales of goods outside the EU (3a)",
   "name_fr": "Ventes de marchandises hors UE (3a)",
   "level": 3,
-  "rgs_code": "WOmzNohOln"
+  "reference_code": "WOmzNohOln"
  },
  {
   "code": "8040",
@@ -1890,7 +1890,7 @@
   "name_en": "Sales of goods within the EU (3b)",
   "name_fr": "Ventes intracommunautaires de marchandises (3b)",
   "level": 3,
-  "rgs_code": "WOmzNohOli"
+  "reference_code": "WOmzNohOli"
  },
  {
   "code": "8050",
@@ -1898,7 +1898,7 @@
   "name_en": "Distance sales within the EU (3c)",
   "name_fr": "Ventes à distance dans l'UE (3c)",
   "level": 3,
-  "rgs_code": "WOmzNohOla"
+  "reference_code": "WOmzNohOla"
  },
  {
   "code": "8060",
@@ -1906,7 +1906,7 @@
   "name_en": "Sales under the margin scheme",
   "name_fr": "Ventes sous régime de la marge",
   "level": 3,
-  "rgs_code": "WOmzNohOmr"
+  "reference_code": "WOmzNohOmr"
  },
  {
   "code": "8070",
@@ -1914,7 +1914,7 @@
   "name_en": "Exempt sales of goods",
   "name_fr": "Ventes de marchandises exonérées",
   "level": 3,
-  "rgs_code": "WOmzNohNod"
+  "reference_code": "WOmzNohNod"
  },
  {
   "code": "8080",
@@ -1922,7 +1922,7 @@
   "name_en": "Private use of goods for resale (1d)",
   "name_fr": "Usage privé de marchandises (1d)",
   "level": 3,
-  "rgs_code": "WOmzNohOpg"
+  "reference_code": "WOmzNohOpg"
  },
  {
   "code": "81",
@@ -1937,7 +1937,7 @@
   "name_en": "Services, standard rate (1a)",
   "name_fr": "Prestations de services, taux normal (1a)",
   "level": 3,
-  "rgs_code": "WOmzNodOdh"
+  "reference_code": "WOmzNodOdh"
  },
  {
   "code": "8110",
@@ -1945,7 +1945,7 @@
   "name_en": "Services, reduced rate (1b)",
   "name_fr": "Prestations de services, taux réduit (1b)",
   "level": 3,
-  "rgs_code": "WOmzNodOdl"
+  "reference_code": "WOmzNodOdl"
  },
  {
   "code": "8120",
@@ -1953,7 +1953,7 @@
   "name_en": "Services, 0 % or reverse charge (1e)",
   "name_fr": "Prestations de services, 0 % ou autoliquidation (1e)",
   "level": 3,
-  "rgs_code": "WOmzNodOdg"
+  "reference_code": "WOmzNodOdg"
  },
  {
   "code": "8130",
@@ -1961,7 +1961,7 @@
   "name_en": "Services outside the EU (3a)",
   "name_fr": "Prestations de services hors UE (3a)",
   "level": 3,
-  "rgs_code": "WOmzNodOdb"
+  "reference_code": "WOmzNodOdb"
  },
  {
   "code": "8140",
@@ -1969,7 +1969,7 @@
   "name_en": "Services within the EU (3b)",
   "name_fr": "Prestations de services intracommunautaires (3b)",
   "level": 3,
-  "rgs_code": "WOmzNodOdi"
+  "reference_code": "WOmzNodOdi"
  },
  {
   "code": "8150",
@@ -1977,7 +1977,7 @@
   "name_en": "Installation within the EU (3c)",
   "name_fr": "Installations dans l'UE (3c)",
   "level": 3,
-  "rgs_code": "WOmzNodOda"
+  "reference_code": "WOmzNodOda"
  },
  {
   "code": "8170",
@@ -1985,7 +1985,7 @@
   "name_en": "Exempt services",
   "name_fr": "Prestations de services exonérées",
   "level": 3,
-  "rgs_code": "WOmzNodNod"
+  "reference_code": "WOmzNodNod"
  },
  {
   "code": "82",
@@ -2000,7 +2000,7 @@
   "name_en": "Sales of own products, standard rate (1a)",
   "name_fr": "Ventes de produits fabriqués, taux normal (1a)",
   "level": 3,
-  "rgs_code": "WOmzNopOlh"
+  "reference_code": "WOmzNopOlh"
  },
  {
   "code": "8210",
@@ -2008,7 +2008,7 @@
   "name_en": "Sales of own products, reduced rate (1b)",
   "name_fr": "Ventes de produits fabriqués, taux réduit (1b)",
   "level": 3,
-  "rgs_code": "WOmzNopOlv"
+  "reference_code": "WOmzNopOlv"
  },
  {
   "code": "8220",
@@ -2016,7 +2016,7 @@
   "name_en": "Sales of own products, 0 % or reverse charge (1e)",
   "name_fr": "Ventes de produits fabriqués, 0 % ou autoliquidation (1e)",
   "level": 3,
-  "rgs_code": "WOmzNopOlg"
+  "reference_code": "WOmzNopOlg"
  },
  {
   "code": "8230",
@@ -2024,7 +2024,7 @@
   "name_en": "Sales of own products outside the EU (3a)",
   "name_fr": "Ventes de produits fabriqués hors UE (3a)",
   "level": 3,
-  "rgs_code": "WOmzNopOln"
+  "reference_code": "WOmzNopOln"
  },
  {
   "code": "8240",
@@ -2032,7 +2032,7 @@
   "name_en": "Sales of own products within the EU (3b)",
   "name_fr": "Ventes intracommunautaires de produits fabriqués (3b)",
   "level": 3,
-  "rgs_code": "WOmzNopOli"
+  "reference_code": "WOmzNopOli"
  },
  {
   "code": "8250",
@@ -2040,7 +2040,7 @@
   "name_en": "Distance sales of own products within the EU (3c)",
   "name_fr": "Ventes à distance de produits fabriqués dans l'UE (3c)",
   "level": 3,
-  "rgs_code": "WOmzNopOla"
+  "reference_code": "WOmzNopOla"
  },
  {
   "code": "84",
@@ -2055,7 +2055,7 @@
   "name_en": "Other revenue",
   "name_fr": "Autres ventes",
   "level": 3,
-  "rgs_code": "WOmzNooOnw"
+  "reference_code": "WOmzNooOnw"
  },
  {
   "code": "8410",
@@ -2063,7 +2063,7 @@
   "name_en": "Revenue not yet invoiced",
   "name_fr": "Ventes à facturer",
   "level": 3,
-  "rgs_code": "WOmzNooNtf"
+  "reference_code": "WOmzNooNtf"
  },
  {
   "code": "8420",
@@ -2071,7 +2071,7 @@
   "name_en": "Discounts granted",
   "name_fr": "Remises accordées",
   "level": 3,
-  "rgs_code": "WOmzKebVek"
+  "reference_code": "WOmzKebVek"
  },
  {
   "code": "8430",
@@ -2079,7 +2079,7 @@
   "name_en": "Cash discounts granted",
   "name_fr": "Escomptes accordés",
   "level": 3,
-  "rgs_code": "WKprBtkBed"
+  "reference_code": "WKprBtkBed"
  },
  {
   "code": "8440",
@@ -2087,7 +2087,7 @@
   "name_en": "Commissions",
   "name_fr": "Commissions",
   "level": 3,
-  "rgs_code": "WOmzKebPrv"
+  "reference_code": "WOmzKebPrv"
  },
  {
   "code": "85",
@@ -2102,7 +2102,7 @@
   "name_en": "Other income",
   "name_fr": "Autres produits",
   "level": 3,
-  "rgs_code": "WOvbOvoOvo"
+  "reference_code": "WOvbOvoOvo"
  },
  {
   "code": "9",
@@ -2124,7 +2124,7 @@
   "name_en": "Interest on bank accounts",
   "name_fr": "Intérêts sur comptes bancaires",
   "level": 3,
-  "rgs_code": "WFbeRlmObr"
+  "reference_code": "WFbeRlmObr"
  },
  {
   "code": "9010",
@@ -2132,7 +2132,7 @@
   "name_en": "Interest on deposit accounts",
   "name_fr": "Intérêts sur comptes de dépôt",
   "level": 3,
-  "rgs_code": "WFbeRlmOdr"
+  "reference_code": "WFbeRlmOdr"
  },
  {
   "code": "9020",
@@ -2140,7 +2140,7 @@
   "name_en": "Interest on receivables from shareholders",
   "name_fr": "Intérêts sur créances envers les actionnaires",
   "level": 3,
-  "rgs_code": "WFbeRlmRva"
+  "reference_code": "WFbeRlmRva"
  },
  {
   "code": "9030",
@@ -2148,7 +2148,7 @@
   "name_en": "Other interest income",
   "name_fr": "Autres produits d'intérêts",
   "level": 3,
-  "rgs_code": "WFbeRlmAre"
+  "reference_code": "WFbeRlmAre"
  },
  {
   "code": "9040",
@@ -2156,7 +2156,7 @@
   "name_en": "Dividend income",
   "name_fr": "Dividendes reçus",
   "level": 3,
-  "rgs_code": "WFbeRlmDob"
+  "reference_code": "WFbeRlmDob"
  },
  {
   "code": "91",
@@ -2171,7 +2171,7 @@
   "name_en": "Interest on mortgage loans",
   "name_fr": "Intérêts sur emprunts hypothécaires",
   "level": 3,
-  "rgs_code": "WFbeRlsRhl"
+  "reference_code": "WFbeRlsRhl"
  },
  {
   "code": "9110",
@@ -2179,7 +2179,7 @@
   "name_en": "Interest on bank loans",
   "name_fr": "Intérêts sur emprunts bancaires",
   "level": 3,
-  "rgs_code": "WFbeRlsRlk"
+  "reference_code": "WFbeRlsRlk"
  },
  {
   "code": "9120",
@@ -2187,7 +2187,7 @@
   "name_en": "Interest on financing",
   "name_fr": "Intérêts sur financements",
   "level": 3,
-  "rgs_code": "WFbeRlsRef"
+  "reference_code": "WFbeRlsRef"
  },
  {
   "code": "9130",
@@ -2195,7 +2195,7 @@
   "name_en": "Interest on payables to shareholders",
   "name_fr": "Intérêts sur dettes envers les actionnaires",
   "level": 3,
-  "rgs_code": "WFbeRlsRsa"
+  "reference_code": "WFbeRlsRsa"
  },
  {
   "code": "9140",
@@ -2203,7 +2203,7 @@
   "name_en": "Bank interest and charges",
   "name_fr": "Intérêts et frais bancaires",
   "level": 3,
-  "rgs_code": "WFbeOrlRkb"
+  "reference_code": "WFbeOrlRkb"
  },
  {
   "code": "9150",
@@ -2211,7 +2211,7 @@
   "name_en": "Interest on taxes",
   "name_fr": "Intérêts sur impôts",
   "level": 3,
-  "rgs_code": "WFbeOrlRlb"
+  "reference_code": "WFbeOrlRlb"
  },
  {
   "code": "9190",
@@ -2219,7 +2219,7 @@
   "name_en": "Other interest expenses",
   "name_fr": "Autres charges d'intérêts",
   "level": 3,
-  "rgs_code": "WFbeOrlOrl"
+  "reference_code": "WFbeOrlOrl"
  },
  {
   "code": "92",
@@ -2234,7 +2234,7 @@
   "name_en": "Exchange differences",
   "name_fr": "Différences de change",
   "level": 3,
-  "rgs_code": "WFbeWisWis"
+  "reference_code": "WFbeWisWis"
  },
  {
   "code": "95",
@@ -2249,7 +2249,7 @@
   "name_en": "Corporate income tax for the year",
   "name_fr": "Impôt des sociétés de l'exercice",
   "level": 3,
-  "rgs_code": "WBelBgrBgr"
+  "reference_code": "WBelBgrBgr"
  },
  {
   "code": "9510",
@@ -2257,6 +2257,6 @@
   "name_en": "Corporate income tax for prior years",
   "name_fr": "Impôt des sociétés des exercices antérieurs",
   "level": 3,
-  "rgs_code": "WBelBgrBuv"
+  "reference_code": "WBelBgrBuv"
  }
 ]
