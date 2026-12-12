@@ -39,8 +39,8 @@ pub fn be_test_pack() -> &'static Pack {
 /// Where the other party is established, as seen from the company.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum Region {
-    /// The company's own country.
-    #[serde(rename = "BE")]
+    /// The company's own country ("BE" in the Belgian pack, "HOME" in any).
+    #[serde(rename = "BE", alias = "HOME")]
     Home,
     /// Another EU member state.
     #[serde(rename = "EU")]
@@ -91,6 +91,20 @@ pub struct SaleRule {
     pub credit_vat: Option<String>,
 }
 
+/// How a credit note shows on the return.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreditNotes {
+    /// In grids of their own (`credit_base`, `credit_vat`, `credit_grid`,
+    /// `credit_deductible_vat`), as positive amounts: Belgium (grids 49,
+    /// 64, 85, 63).
+    #[default]
+    OwnGrids,
+    /// In the grids of an invoice, as negative amounts: a credit note
+    /// lowers the rubriek of the invoice it corrects (the Netherlands).
+    Negative,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct CostGrid {
     pub account_prefix: String,
@@ -105,16 +119,25 @@ pub struct ReverseChargeRule {
     pub supply: Option<Supply>,
     pub base: String,
     pub vat: String,
-    pub credit_base: String,
-    pub credit_vat: String,
+    /// Only with [`CreditNotes::OwnGrids`].
+    #[serde(default)]
+    pub credit_base: Option<String>,
+    #[serde(default)]
+    pub credit_vat: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct PurchaseRules {
+    /// The grid of a cost by its account (first matching prefix); none: the
+    /// cost is not on the return.
     pub cost_grids: Vec<CostGrid>,
-    pub credit_grid: String,
+    /// Only with [`CreditNotes::OwnGrids`].
+    #[serde(default)]
+    pub credit_grid: Option<String>,
     pub deductible_vat: String,
-    pub credit_deductible_vat: String,
+    /// Only with [`CreditNotes::OwnGrids`].
+    #[serde(default)]
+    pub credit_deductible_vat: Option<String>,
     pub goods_account_prefixes: Vec<String>,
     pub reverse_charge: Vec<ReverseChargeRule>,
 }
@@ -140,6 +163,8 @@ pub struct Form {
 #[derive(Clone, Debug, Deserialize)]
 pub struct Pack {
     pub country: String,
+    #[serde(default)]
+    pub credit_notes: CreditNotes,
     pub sales: Vec<SaleRule>,
     pub purchases: PurchaseRules,
     pub form: Form,
@@ -153,6 +178,38 @@ pub type Grids = BTreeMap<String, BigDecimal>;
 pub struct Unmapped {
     pub category: String,
     pub rate: Option<BigDecimal>,
+}
+
+/// Where an amount of a document goes: the grid of an invoice or the grid
+/// of a credit note, and the sign.
+#[derive(Clone, Copy)]
+struct Direction {
+    /// The credit-note grids of the rules.
+    own_grids: bool,
+    /// The amount enters negative.
+    negative: bool,
+}
+
+impl Direction {
+    fn of(credit_notes: CreditNotes, credit_note: bool) -> Direction {
+        Direction {
+            own_grids: credit_note && credit_notes == CreditNotes::OwnGrids,
+            negative: credit_note && credit_notes == CreditNotes::Negative,
+        }
+    }
+
+    /// The grid of an invoice or, in own grids, of a credit note.
+    fn pick<'a>(self, invoice: Option<&'a str>, credit: Option<&'a str>) -> Option<&'a str> {
+        if self.own_grids { credit } else { invoice }
+    }
+
+    fn signed(self, amount: &BigDecimal) -> BigDecimal {
+        if self.negative {
+            -amount
+        } else {
+            amount.clone()
+        }
+    }
 }
 
 fn add(grids: &mut Grids, grid: &str, amount: &BigDecimal) {
@@ -246,19 +303,15 @@ impl Pack {
         vat: &[(Uuid, BigDecimal)],
     ) -> Result<Grids, Unmapped> {
         let mut grids = Grids::new();
+        let direction = Direction::of(self.credit_notes, credit_note);
         let unmapped = |line: &SaleLineFacts| Unmapped {
             category: line.category.clone(),
             rate: line.rate.clone(),
         };
         for line in lines {
             let rule = self.sale_rule(line, region).ok_or_else(|| unmapped(line))?;
-            let base = if credit_note {
-                &rule.credit_base
-            } else {
-                &rule.base
-            };
-            if let Some(grid) = base {
-                add(&mut grids, grid, &line.net);
+            if let Some(grid) = direction.pick(rule.base.as_deref(), rule.credit_base.as_deref()) {
+                add(&mut grids, grid, &direction.signed(&line.net));
             }
         }
         for (tax_id, amount) in vat {
@@ -269,26 +322,22 @@ impl Pack {
                 continue;
             };
             let rule = self.sale_rule(line, region).ok_or_else(|| unmapped(line))?;
-            let grid = if credit_note {
-                &rule.credit_vat
-            } else {
-                &rule.vat
-            };
-            match grid {
-                Some(grid) => add(&mut grids, grid, amount),
+            match direction.pick(rule.vat.as_deref(), rule.credit_vat.as_deref()) {
+                Some(grid) => add(&mut grids, grid, &direction.signed(amount)),
                 None => return Err(unmapped(line)),
             }
         }
         Ok(grids)
     }
 
-    fn cost_grid(&self, account_code: &str) -> &str {
+    /// The cost grid of an expense account. The Belgian rules end with the
+    /// prefix "" (grid 82), so every account has one there.
+    fn cost_grid(&self, account_code: &str) -> Option<&str> {
         self.purchases
             .cost_grids
             .iter()
             .find(|c| account_code.starts_with(&c.account_prefix))
             .map(|c| c.grid.as_str())
-            .unwrap_or("82")
     }
 
     /// Goods or services for a reverse-charge purchase line: the supply
@@ -324,15 +373,16 @@ impl Pack {
     pub fn purchase_grids(&self, facts: &PurchaseFacts) -> Grids {
         let mut grids = Grids::new();
         let p = &self.purchases;
+        let direction = Direction::of(self.credit_notes, facts.credit_note);
         for (account_code, amount) in &facts.costs {
-            if facts.credit_note {
+            if direction.own_grids {
                 // A credit note received goes to 85 only (84 under reverse
                 // charge, below); grids 81-83 are not lowered.
-                if !facts.reverse_charge {
-                    add(&mut grids, &p.credit_grid, amount);
+                if let (false, Some(grid)) = (facts.reverse_charge, p.credit_grid.as_deref()) {
+                    add(&mut grids, grid, amount);
                 }
-            } else {
-                add(&mut grids, self.cost_grid(account_code), amount);
+            } else if let Some(grid) = self.cost_grid(account_code) {
+                add(&mut grids, grid, &direction.signed(amount));
             }
         }
         let mut vat_rule: Option<&ReverseChargeRule> = None;
@@ -343,24 +393,25 @@ impl Pack {
                     continue;
                 };
                 vat_rule.get_or_insert(rule);
-                if facts.credit_note {
-                    add(&mut grids, &rule.credit_base, &line.net);
-                } else {
-                    add(&mut grids, &rule.base, &line.net);
+                if let Some(grid) = direction.pick(Some(&rule.base), rule.credit_base.as_deref()) {
+                    add(&mut grids, grid, &direction.signed(&line.net));
                 }
             }
         }
-        match (facts.credit_note, vat_rule) {
-            (false, Some(rule)) => add(&mut grids, &rule.vat, &facts.total_vat),
-            (true, Some(rule)) => add(&mut grids, &rule.credit_vat, &facts.total_vat),
-            _ => {}
+        if let Some(rule) = vat_rule
+            && let Some(grid) = direction.pick(Some(&rule.vat), rule.credit_vat.as_deref())
+        {
+            add(&mut grids, grid, &direction.signed(&facts.total_vat));
         }
-        let deductible = if facts.credit_note {
-            &p.credit_deductible_vat
-        } else {
-            &p.deductible_vat
-        };
-        add(&mut grids, deductible, &facts.total_deductible_vat);
+        let deductible =
+            direction.pick(Some(&p.deductible_vat), p.credit_deductible_vat.as_deref());
+        if let Some(grid) = deductible {
+            add(
+                &mut grids,
+                grid,
+                &direction.signed(&facts.total_deductible_vat),
+            );
+        }
         grids
     }
 }
@@ -766,6 +817,81 @@ mod tests {
         // Nothing at all: grid 71 is 0.00 (a "nihil" return).
         let t = be_test_pack().totals(&Grids::new(), &Grids::new());
         assert_eq!(t.grids.get("71"), Some(&d("0.00")));
+    }
+
+    /// A pack where a credit note lowers the grids of the invoice, as in the
+    /// Dutch return (turnover and VAT of a rubriek apart, e.g. 1a and 1aB);
+    /// a cost grid for one prefix only, so other costs are not reported.
+    fn negative_pack() -> Pack {
+        let mut pack: serde_json::Value = be_test_pack_json();
+        pack["credit_notes"] = "negative".into();
+        pack["sales"] = serde_json::json!([
+            { "category": "S", "rate": "21", "base": "1a", "vat": "1aB" },
+            { "category": "AE", "region": "HOME", "base": "2a" }
+        ]);
+        pack["purchases"] = serde_json::json!({
+            "cost_grids": [{ "account_prefix": "70", "grid": "X1" }],
+            "deductible_vat": "5b",
+            "goods_account_prefixes": ["70"],
+            "reverse_charge": [{ "region": "EU", "base": "4b", "vat": "4bB" }]
+        });
+        serde_json::from_value(pack).expect("a negative pack")
+    }
+
+    fn be_test_pack_json() -> serde_json::Value {
+        let file =
+            crate::countries::be::vat_return_grids(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap());
+        serde_json::from_str(file).expect("BE pack JSON")
+    }
+
+    #[test]
+    fn test_be_credit_notes_use_own_grids() {
+        assert_eq!(be_test_pack().credit_notes, CreditNotes::OwnGrids);
+    }
+
+    #[test]
+    fn test_negative_credit_notes_lower_the_invoice_grids() {
+        let pack = negative_pack();
+        let lines = vec![
+            sale("S", Some("21"), None, "100.00"),
+            sale("AE", None, None, "40.00"),
+        ];
+        let vat = vec![(lines[0].tax_id, d("21.00"))];
+        assert_eq!(
+            pack.sale_grids(false, Region::Home, &lines, &vat).unwrap(),
+            grids(&[("1a", "100.00"), ("1aB", "21.00"), ("2a", "40.00")])
+        );
+        assert_eq!(
+            pack.sale_grids(true, Region::Home, &lines, &vat).unwrap(),
+            grids(&[("1a", "-100.00"), ("1aB", "-21.00"), ("2a", "-40.00")])
+        );
+        let facts = |credit_note| PurchaseFacts {
+            credit_note,
+            reverse_charge: true,
+            region: Region::Eu,
+            costs: vec![("7000".into(), d("100.00")), ("4000".into(), d("5.00"))],
+            lines: vec![pline("S", "7000", "100.00")],
+            total_vat: d("21.00"),
+            total_deductible_vat: d("21.00"),
+        };
+        assert_eq!(
+            pack.purchase_grids(&facts(false)),
+            grids(&[
+                ("4b", "100.00"),
+                ("4bB", "21.00"),
+                ("5b", "21.00"),
+                ("X1", "100.00")
+            ])
+        );
+        assert_eq!(
+            pack.purchase_grids(&facts(true)),
+            grids(&[
+                ("4b", "-100.00"),
+                ("4bB", "-21.00"),
+                ("5b", "-21.00"),
+                ("X1", "-100.00")
+            ])
+        );
     }
 
     #[test]

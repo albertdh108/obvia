@@ -39,11 +39,25 @@ so a closed return can always be reproduced.
 ```sql
 CREATE TABLE accounting_line_vat_grids (
     line_id  uuid NOT NULL REFERENCES accounting_entry_lines (id) ON DELETE CASCADE,
-    grid     varchar(4) NOT NULL,        -- '03', '54', '81', ...
-    amount   numeric(15,2) NOT NULL,     -- positive as reported in the grid
+    grid     varchar(4) NOT NULL,        -- '03', '54', '81', ... ('1a' in NL)
+    amount   numeric(15,2) NOT NULL,     -- signed: negative lowers the grid
     PRIMARY KEY (line_id, grid)
 );
 ```
+
+### Credit notes and signs
+
+A pack says in `credit_notes` how a credit note shows on the return:
+
+| Value | Credit note | Pack |
+|---|---|---|
+| `own_grids` (default) | in grids of its own (`credit_base`, `credit_vat`, `credit_grid`, `credit_deductible_vat`), positive | Belgium: 49, 64, 85, 63, 48, 84 |
+| `negative` | in the grids of an invoice, negative; the `credit_*` fields are not used | the Netherlands: a credit note lowers the same rubriek |
+
+A cost account without a matching `cost_grids` prefix is not reported (the
+Belgian rules end with the prefix `""`, grid 82). The grid code is one or two
+digits and up to two letters (migration `20261217090000_vat_grid_codes`).
+The Belgian pack keeps `own_grids`; its output does not change.
 
 Immutable with the posted entry (same trigger rule as the lines). A
 migration fills the table for entries posted before this section, from their
