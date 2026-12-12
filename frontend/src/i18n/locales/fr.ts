@@ -681,6 +681,19 @@ export const fr: Translation = {
             "Il n’existe pas encore de pack pour {{country}}. Envoyez-nous les données (taux de TVA, plan comptable, mentions légales, ...) et nous construisons le pack, ou construisez-le vous-même.",
         how_to_add: "Ajouter un pays",
     },
+    small_business: {
+        title: "Régime des petites entreprises (KOR)",
+        intro: "Tant que le régime est activé, vos factures sont sans TVA et portent la mention du régime. Une facture qui dépasse le plafond annuel est refusée : désactivez alors le régime et facturez avec TVA.",
+        enabled: "Appliquer le régime",
+        start_date: "Date de début",
+        turnover: "Chiffre d'affaires intérieur {{year}}",
+        limit: "Plafond",
+        remaining: "Reste jusqu'au plafond",
+        limit_reached:
+            "Le chiffre d'affaires a atteint le plafond du régime. Désactivez le régime et facturez avec TVA.",
+        mention_to_verify:
+            "La mention sur la facture doit encore être vérifiée par le comptable.",
+    },
     onboarding: {
         title: "Configurer votre entreprise",
         intro: "Choisissez le pays de votre entreprise. Le pack de ce pays installe le plan comptable, les taux de TVA, les journaux et les mentions légales.",
@@ -1190,6 +1203,7 @@ export const fr: Translation = {
         sent: "L'e-mail a été envoyé.",
         journal_entry: "Écriture",
         structured_reference: "Communication structurée",
+        payment_reference: "Référence de paiement",
         save_and_finalize: "Enregistrer et rendre définitive",
         incl_vat: "TVAC : {{value}}",
         inactive_tax:

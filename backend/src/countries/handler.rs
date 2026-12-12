@@ -21,17 +21,19 @@
 
 use crate::common::AppStateInterface;
 use crate::common::extractors::ClientContext;
+use crate::common::extractors::ValidJson;
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::countries::address::AddressFormat;
 use crate::countries::be::LegalMention;
 use crate::countries::dated::Source;
+use crate::countries::small_business;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::sales::handler::respond;
 use crate::tenant::vat_returns::dto::DATE_INVALID;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
@@ -245,6 +247,9 @@ pub struct CompanyPack {
     pub currency: Option<String>,
     /// The languages a company of the country can choose.
     pub languages: Vec<String>,
+    /// The yearly limit of the pack's small business exemption (the Dutch
+    /// KOR) today; `null`: the pack has none.
+    pub small_business_limit: Option<String>,
 }
 
 /// The pack of a company in `country`.
@@ -263,6 +268,9 @@ pub fn company_pack_view(country: Option<String>) -> CompanyPack {
             .setup()
             .map(|s| s.languages.clone())
             .unwrap_or_default(),
+        small_business_limit: pack
+            .small_business_exemption(crate::countries::eu::today())
+            .map(|s| s.value.limit().with_scale(2).to_plain_string()),
     }
 }
 
@@ -295,6 +303,108 @@ pub async fn get_company<A: AppStateInterface>(
     .await;
     let country = map_handler_err(country, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, company_pack_view(country)).await
+}
+
+/// `?year=YYYY` (default: this year).
+#[derive(Clone, Debug, Default, Deserialize, utoipa::IntoParams)]
+pub struct YearQuery {
+    pub year: Option<i32>,
+}
+
+/// The small business exemption of the company: its setting, the limit of
+/// the pack and the year's domestic turnover.
+async fn small_business_status<A: AppStateInterface>(
+    app_state: &A,
+    claims: &crate::manager::auth::dto::claims::Claims,
+    year: Option<i32>,
+) -> Result<small_business::Status, AccountingServiceError> {
+    let tenant_id = claims
+        .active_tenant()
+        .ok_or(AccountingServiceError::Unauthorized)?;
+    let repo = app_state.countries_repo(tenant_id)?;
+    let country = repo.company_country().await?;
+    let pack = crate::countries::pack_of(country.as_deref());
+    let today = crate::countries::eu::today();
+    let year = year.unwrap_or(today.year());
+    // A past year: its rules at its end.
+    let on = if year < today.year() {
+        NaiveDate::from_ymd_opt(year, 12, 31).unwrap_or(today)
+    } else {
+        today
+    };
+    let scheme = pack.small_business_exemption(on);
+    let (setting, turnover) = repo
+        .small_business(year, pack.country().to_string())
+        .await?;
+    Ok(small_business::status(scheme, setting, year, turnover))
+}
+
+#[utoipa::path(
+    get, path = "/api/countries/small_business", tag = "Accounting",
+    summary = "The small business exemption (KOR): setting, limit and the year's turnover",
+    params(YearQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The exemption of the company", body = small_business::Status),
+        (status = 401, description = "Authentication required")
+    )
+)]
+#[instrument(name = "obvia::countries::handler::small_business", skip_all)]
+pub async fn get_small_business<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(query): Query<YearQuery>,
+) -> HandlerResult {
+    let status = small_business_status(app_state.as_ref(), &claims, query.year).await;
+    let status = map_handler_err(status, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, status).await
+}
+
+#[utoipa::path(
+    put, path = "/api/countries/small_business", tag = "Accounting",
+    summary = "Turn the small business exemption (KOR) on or off",
+    request_body = small_business::Setting,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Saved; the exemption of the company", body = small_business::Status),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "No start date, or no exemption in the company's pack")
+    )
+)]
+#[instrument(name = "obvia::countries::handler::save_small_business", skip_all)]
+pub async fn put_small_business<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    ValidJson(setting): ValidJson<small_business::Setting>,
+) -> HandlerResult {
+    let status = async {
+        let tenant_id = claims
+            .active_tenant()
+            .ok_or(AccountingServiceError::Unauthorized)?;
+        let repo = app_state.countries_repo(tenant_id)?;
+        if setting.enabled {
+            let Some(start) = setting.start_date else {
+                return Err(AccountingServiceError::Fields(
+                    json!({ "start_date": small_business::START_DATE_REQUIRED }),
+                ));
+            };
+            let country = repo.company_country().await?;
+            let pack = crate::countries::pack_of(country.as_deref());
+            let on = start.max(crate::countries::eu::today());
+            if pack.small_business_exemption(on).is_none() {
+                return Err(AccountingServiceError::Rule(
+                    small_business::NO_EXEMPTION_IN_PACK,
+                ));
+            }
+        }
+        repo.save_small_business(setting).await?;
+        small_business_status(app_state.as_ref(), &claims, None).await
+    }
+    .await;
+    let status = map_handler_err(status, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, status).await
 }
 
 #[cfg(test)]
@@ -355,6 +465,87 @@ mod tests {
         let body = extract_json_response(response).await;
         assert_eq!(body["data"]["country"], "HU");
         assert_eq!(body["data"]["reports"], json!([]));
+        assert!(body["data"]["small_business_limit"].is_null());
+    }
+
+    #[tokio::test]
+    async fn the_small_business_exemption_through_the_api() {
+        use crate::common::config::tests::test_app_config_builder;
+        use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+        use crate::common::tests::MockAppState;
+        use crate::countries::repository::MockCountriesRepository;
+        use axum::Router;
+        use axum::body::Body;
+        use axum::http::Request;
+        use bigdecimal::BigDecimal;
+        use tower::ServiceExt;
+
+        let mut state = MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let mut repo = MockCountriesRepository::new();
+        repo.expect_company_country()
+            .returning(|| Ok(Some("BE".to_string())));
+        repo.expect_small_business()
+            .returning(|_, _| Ok((small_business::Setting::default(), BigDecimal::from(1234))));
+        // Only turning it off reaches the database: Belgium has no KOR.
+        repo.expect_save_small_business()
+            .withf(|s| !s.enabled)
+            .times(1)
+            .returning(|_| Ok(()));
+        let repo = Arc::new(repo);
+        state
+            .expect_countries_repo()
+            .returning(move |_| Ok(repo.clone()));
+        let app = Router::new().nest("/api", crate::countries::routes::routes(Arc::new(state)));
+        let token = generate_valid_jwt(None, Some(uuid::Uuid::now_v7()));
+        let call = |method: &str, body: Option<serde_json::Value>| {
+            let mut request = Request::builder()
+                .method(method)
+                .header("Authorization", format!("Bearer {token}"))
+                .uri("/api/countries/small_business?year=2027");
+            let body = match body {
+                Some(body) => {
+                    request = request.header("Content-Type", "application/json");
+                    Body::from(body.to_string())
+                }
+                None => Body::empty(),
+            };
+            app.clone().oneshot(request.body(body).unwrap())
+        };
+
+        let response = call("GET", None).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        assert_eq!(body["data"]["available"], false);
+        assert_eq!(body["data"]["enabled"], false);
+        assert_eq!(body["data"]["year"], 2027);
+        assert_eq!(body["data"]["turnover"], "1234.00");
+        assert!(body["data"]["limit"].is_null());
+
+        let response = call("PUT", Some(json!({ "enabled": true, "start_date": null })))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = extract_json_response(response).await;
+        assert_eq!(
+            body["error"]["fields"]["start_date"],
+            small_business::START_DATE_REQUIRED
+        );
+
+        let response = call(
+            "PUT",
+            Some(json!({ "enabled": true, "start_date": "2027-01-01" })),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let response = call("PUT", Some(json!({ "enabled": false, "start_date": null })))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     #[tokio::test]

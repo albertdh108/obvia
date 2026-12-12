@@ -1,0 +1,20 @@
+{
+  "small_business_exemption": [
+    {
+      "key": "kor",
+      "limit": "20000",
+      "valid_from": "2020-01-01",
+      "mention": {
+        "nl": "Vrijgesteld van omzetbelasting op grond van de kleineondernemersregeling (KOR)",
+        "fr": "Exonéré de la taxe sur le chiffre d'affaires en vertu du régime des petites entreprises néerlandais (KOR)",
+        "en": "Exempt from turnover tax under the Dutch small business scheme (KOR)",
+        "hu": "Mentes a forgalmi adó alól a holland kisvállalkozói rendszer (KOR) alapján"
+      },
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 art. 25a lid 1 (jaaromzet in Nederland at most EUR 20,000), lid 4 (no VAT on the invoice), lid 9 (crossing the limit ends the exemption)",
+        "url": "https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/kor-voorwaarden",
+        "note": "Limit confirmed in D0 (12 Dec 2026). The mention is TO VERIFY, FOR THE ACCOUNTANT (D10): no official text was found in D0; the law forbids any VAT on the invoice (25a lid 4), and whether art. 35a lid 1 onderdeel l (\"enige aanduiding\" of an exemption) asks a mention under the KOR is open. valid_from: the start of the KOR in this form (1 January 2020), to verify."
+      }
+    }
+  ]
+}

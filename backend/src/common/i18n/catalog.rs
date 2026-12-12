@@ -4462,5 +4462,33 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "If you did not expect this invitation, ignore this e-mail.",
         nl: "Verwachtte u deze uitnodiging niet, negeer dan deze e-mail.",
         fr: "Si vous n’attendiez pas cette invitation, ignorez cet e-mail.",
+        hu: "Kisvállalkozói mentesség (KOR): a számla minden sora áfamentes (E kategória) kell legyen",
+        en: "Small business scheme (KOR): every line of the invoice must be VAT exempt (category E)",
+        nl: "Kleineondernemersregeling (KOR): elke regel van de factuur moet vrijgesteld zijn van btw (categorie E)",
+        fr: "Régime des petites entreprises (KOR) : chaque ligne de la facture doit être exonérée de TVA (catégorie E)",
+    },
+    Entry {
+        hu: "Ez a számla átlépi a kisvállalkozói mentesség (KOR) éves határát: kapcsolja ki a mentességet, és állítsa ki a számlát áfával",
+        en: "This invoice crosses the annual limit of the small business scheme (KOR): turn the scheme off and issue the invoice with VAT",
+        nl: "Deze factuur overschrijdt de jaargrens van de kleineondernemersregeling (KOR): zet de regeling uit en maak de factuur op met btw",
+        fr: "Cette facture dépasse le plafond annuel du régime des petites entreprises (KOR) : désactivez le régime et émettez la facture avec TVA",
+    },
+    Entry {
+        hu: "Adja meg a mentesség kezdőnapját",
+        en: "Enter the start date of the scheme",
+        nl: "Vul de begindatum van de regeling in",
+        fr: "Indiquez la date de début du régime",
+    },
+    Entry {
+        hu: "A cég országában nincs kisvállalkozói mentesség",
+        en: "The company's country has no small business scheme",
+        nl: "Het land van het bedrijf heeft geen kleineondernemersregeling",
+        fr: "Le pays de l'entreprise n'a pas de régime des petites entreprises",
+    },
+    Entry {
+        hu: "Fizetési hivatkozás",
+        en: "Payment reference",
+        nl: "Betalingskenmerk",
+        fr: "Référence de paiement",
     },
 ];

@@ -23,7 +23,7 @@ use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
@@ -66,6 +66,16 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     "/company",
                     get(handler::get_company::<A>)
                         .route_layer(requires(&module, Permission::Member)),
+                )
+                .route(
+                    "/small_business",
+                    get(handler::get_small_business::<A>)
+                        .route_layer(requires(&module, Permission::Member))
+                        .merge(put(handler::put_small_business::<A>).route_layer(permission(
+                            &module,
+                            Module::VatReturns,
+                            Action::Administer,
+                        ))),
                 )
                 .route(
                     "/",

@@ -34,9 +34,12 @@ import {
 } from "@/components/ui/accordion";
 import { useTranslation } from "react-i18next";
 import { Can } from "@/components/modules/access/Can";
+import SmallBusinessPanel from "@/components/modules/countries/SmallBusinessPanel";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 
 export default function Settings() {
     const { t } = useTranslation();
+    const pack = useCompanyPack();
     return (
         <>
             <Card className={"max-w-lg mx-auto"}>
@@ -73,6 +76,16 @@ export default function Settings() {
                                 </AccordionContent>
                             </AccordionItem>
                         </Can>
+                        {pack?.small_business_limit && (
+                            <AccordionItem value="item-4">
+                                <AccordionTrigger>
+                                    {t("small_business.title")}
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <SmallBusinessPanel />
+                                </AccordionContent>
+                            </AccordionItem>
+                        )}
                     </Accordion>
                 </CardContent>
             </Card>

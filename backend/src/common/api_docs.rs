@@ -123,6 +123,8 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::opening_balances::handler::open_items,
         crate::countries::handler::get_legal_mentions,
         crate::countries::handler::get_company,
+        crate::countries::handler::get_small_business,
+        crate::countries::handler::put_small_business,
         crate::countries::handler::get_countries,
         crate::countries::onboarding::get_status,
         crate::countries::onboarding::install,
@@ -443,7 +445,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 247);
+        assert_eq!(paths.len(), 248);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -460,7 +462,7 @@ mod tests {
             ("/api/invoicing_settings/", 2),
             ("/api/vat_returns/", 9),
             ("/api/vat_listings/", 4),
-            ("/api/countries", 3),
+            ("/api/countries", 4),
             ("/api/onboarding", 2),
             ("/api/quotes/", 10),
             ("/api/invoices/", 9),

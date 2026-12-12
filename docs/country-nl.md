@@ -346,6 +346,18 @@ data (`countries/nl/legal_mentions.json`, as BE has), per VAT category, with
 the article as source. To verify in D0: the rest of art. 35a (simplified
 invoice) and the invoice deadline.
 
+### As built (D3, 12 Dec 2026)
+
+| Part | What |
+|---|---|
+| Mentions | `countries/nl/legal_mentions.json`, per VAT category, in nl, fr, en, hu, source art. 35a lid 1: E "Vrijgesteld van btw" (onderdeel l; wording ours), AE "Btw verlegd" (onderdeel m, the law's words), K "Intracommunautaire levering, 0% btw" (onderdeel l). No mention for export (G): art. 35a asks none. They reach the invoice like the Belgian ones: onboarding copies them to `taxes.legal_text` |
+| RF reference | `payment_reference` of the NL pack: `eu::rf_reference` of year and number (`RF` + check digits + `YYYYNNNNNN`, number modulo a million), stored compact (also the Peppol PaymentID), printed in groups of four under "Betalingskenmerk" on the PDF and the invoice screen. BE references print as before; golden files unchanged |
+| KOR setting | table `small_business_exemption` (one row: on/off, start date; on needs a date); `GET /api/countries/small_business?year=` gives the setting, the limit, the year's turnover, what is left and `limit_reached`; `PUT` saves it (on: start date required, and the pack must have the scheme). Panel "Kleineondernemersregeling (KOR)" in the settings when `CompanyPack.small_business_limit` is set |
+| At finalize | when the pack has the scheme and the setting applies on the invoice date: every line must be category E and the VAT nil, else refused; an invoice (not a credit note) that brings the year's turnover over € 20,000 is refused (art. 25a lid 9: that supply is taxed; turn the KOR off). Otherwise the mention goes into the invoice's seller copy and the PDF shows it instead of the VAT table and the VAT total |
+| Turnover | final invoices minus credit notes of the calendar year, net, whose customer address is in the company's country or has no country |
+| KOR data | `countries/nl/small_business.json`: limit 20000 from 1 January 2020; the mention is marked "TO VERIFY, FOR THE ACCOUNTANT (D10)" (no official text found in D0), and so is the start date |
+| Not yet | the KOR has no end date (turning it off ends it), purchase VAT is not booked as cost, the VAT return and ICP menus are not hidden, and the jaaromzet counts no other turnover than the invoices. While the pack is not complete, an NL company gets the legacy pack, so none of this is visible yet |
+
 ## Peppol NL
 
 Checked in D0 (12 Dec 2026):
@@ -523,6 +535,20 @@ in D0: what the KvK portal still accepts by hand.
 
 Each step is one commit series on `land-nl`; core changes go to `main`
 first and `land-nl` is rebased on it.
+
+Core changes kept on `land-nl`, to `main` with the pack at D10 (owner's
+coordinator, 12 Dec 2026): D2 `owner_profile.registration_number`
+(migration 20261218090000), `CountryPack::check_vat_number` and
+`check_registration_number`, identifier `registration_number` in the
+setup, `AddressFormat.house_number_addition` (one-line address, UBL street).
+D3: `CountryPack::small_business_exemption` and the module
+`countries/small_business.rs` (setting, check, turnover), table
+`small_business_exemption` (migration 20261218100000), the check at invoice
+finalize (`FinalizeOutcome::VatUnderExemption`, `ExemptionLimitCrossed`), the
+seller key `small_business_exemption` read by `invoice_view.typ` (no VAT
+table, the mention), the RF label and groups of four on the PDF and the
+invoice screen, `GET`/`PUT /api/countries/small_business`,
+`CompanyPack.small_business_limit`, the settings panel.
 
 | Step | Content | Size |
 |---|---|---|

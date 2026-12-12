@@ -676,6 +676,19 @@ export const en: Translation = {
             "There is no country pack for {{country}} yet. Send us the data (VAT rates, chart of accounts, legal mentions, ...) and we build the pack, or build it yourself.",
         how_to_add: "How to add a country",
     },
+    small_business: {
+        title: "Small business scheme (KOR)",
+        intro: "While the scheme is on, your invoices carry no VAT and do carry the scheme's mention. An invoice that crosses the yearly limit is refused: then turn the scheme off and invoice with VAT.",
+        enabled: "Apply the scheme",
+        start_date: "Start date",
+        turnover: "Domestic turnover {{year}}",
+        limit: "Limit",
+        remaining: "Left until the limit",
+        limit_reached:
+            "The turnover has reached the limit of the scheme. Turn the scheme off and invoice with VAT.",
+        mention_to_verify:
+            "The mention on the invoice is still to be checked by the accountant.",
+    },
     onboarding: {
         title: "Set up your company",
         intro: "Choose your company's country. The country pack of that country installs the chart of accounts, the VAT rates, the journals and the legal mentions.",
@@ -1182,6 +1195,7 @@ export const en: Translation = {
         sent: "The e-mail has been sent.",
         journal_entry: "Journal entry",
         structured_reference: "Structured reference",
+        payment_reference: "Payment reference",
         save_and_finalize: "Save and make final",
         incl_vat: "incl. VAT: {{value}}",
         inactive_tax: "This VAT rate is no longer active. Choose another one.",

@@ -238,6 +238,12 @@ where
             FinalizeOutcome::CreditExceedsInvoice => rule(CREDIT_EXCEEDS_INVOICE),
             FinalizeOutcome::DateBeforeLastFinal => rule(DATE_BEFORE_LAST_FINAL),
             FinalizeOutcome::SellerIncomplete => rule(SELLER_INCOMPLETE),
+            FinalizeOutcome::VatUnderExemption => {
+                rule(crate::countries::small_business::VAT_UNDER_EXEMPTION)
+            }
+            FinalizeOutcome::ExemptionLimitCrossed => {
+                rule(crate::countries::small_business::LIMIT_CROSSED)
+            }
         }
     }
 

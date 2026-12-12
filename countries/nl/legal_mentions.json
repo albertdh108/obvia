@@ -1,0 +1,52 @@
+{
+  "legal_mentions": [
+    {
+      "key": "E",
+      "category": "E",
+      "text": {
+        "nl": "Vrijgesteld van btw",
+        "fr": "Exonéré de TVA",
+        "en": "Exempt from VAT",
+        "hu": "Áfamentes"
+      },
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 art. 35a lid 1 onderdeel l (\"in geval van een vrijstelling ... enige aanduiding daarvan\")",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "The law asks \"enige aanduiding\" of the exemption and prescribes no words: the wording is Obvia's. Read in the official XML of the law, version 1 January 2026. valid_from: an early date so that older invoices get their mention."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "text": {
+        "nl": "Btw verlegd",
+        "fr": "Autoliquidation (btw verlegd)",
+        "en": "Reverse charge (btw verlegd)",
+        "hu": "Fordított adózás (btw verlegd)"
+      },
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 art. 35a lid 1 onderdeel m (\"wanneer de afnemer tot voldoening van de belasting is gehouden, de vermelding «btw verlegd»\")",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "The Dutch words are those of the law; the other languages keep them in brackets, as the law prescribes the words. Read in the official XML of the law, version 1 January 2026. valid_from: an early date."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "text": {
+        "nl": "Intracommunautaire levering, 0% btw",
+        "fr": "Livraison intracommunautaire, TVA 0 %",
+        "en": "Intra-Community supply, 0% VAT",
+        "hu": "Közösségen belüli értékesítés, 0% áfa"
+      },
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 art. 35a lid 1 onderdeel l (\"leveringen met toepassing van de bij deze wet behorende tabel II, onderdeel a, post 6, enige aanduiding daarvan\") and onderdeel d (the buyer's btw-id, printed by the invoice)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "The law asks \"enige aanduiding\" and prescribes no words: the wording is Obvia's. Read in the official XML of the law, version 1 January 2026. valid_from: an early date."
+      }
+    }
+  ]
+}

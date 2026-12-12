@@ -78,6 +78,33 @@ pub const BTW_ID_INVALID: &str =
     "Hibás holland adószám: NL, 9 számjegy, B és 2 számjegy (pl. NL123456789B01)";
 pub const KVK_INVALID: &str = "Hibás KvK-szám: nyolc számjegy";
 
+/// The legal mentions per VAT category (Wet OB art. 35a), by date.
+static LEGAL_MENTIONS: LazyLock<DatedList<crate::countries::be::LegalMention>> =
+    LazyLock::new(|| {
+        let json: serde_json::Value =
+            serde_json::from_str(include_str!("../../../countries/nl/legal_mentions.json"))
+                .expect("countries/nl/legal_mentions.json");
+        DatedList::parse(&json["legal_mentions"].to_string())
+            .unwrap_or_else(|e| panic!("countries/nl/legal_mentions.json: {e:?}"))
+    });
+
+/// The KOR (`countries/nl/small_business.json`), by date.
+static SMALL_BUSINESS: LazyLock<
+    DatedList<crate::countries::small_business::SmallBusinessExemption>,
+> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/nl/small_business.json"))
+            .expect("countries/nl/small_business.json");
+    DatedList::parse(&json["small_business_exemption"].to_string())
+        .unwrap_or_else(|e| panic!("countries/nl/small_business.json: {e:?}"))
+});
+
+/// The payment reference of invoice `number` of `year`: the RF creditor
+/// reference (ISO 11649) of the year and the number, e.g. RF..2027000042.
+pub fn rf_payment_reference(year: i32, number: i32) -> Option<String> {
+    crate::countries::eu::rf_reference(&format!("{year}{:06}", number % 1_000_000))
+}
+
 /// The scheme of the reference code on accounts: the RGS release the chart
 /// follows (`countries/nl/versions.json`).
 pub const REFERENCE_SCHEME: &str = "RGS 3.9";
@@ -120,6 +147,21 @@ impl CountryPack for Netherlands {
     }
     fn chart_templates(&self) -> &'static [&'static str] {
         &[CHART_TEMPLATE]
+    }
+    fn legal_mentions(
+        &self,
+        on: NaiveDate,
+    ) -> Vec<&'static Dated<crate::countries::be::LegalMention>> {
+        LEGAL_MENTIONS.on(on).collect()
+    }
+    fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
+        rf_payment_reference(year, number)
+    }
+    fn small_business_exemption(
+        &self,
+        on: NaiveDate,
+    ) -> Option<&'static Dated<crate::countries::small_business::SmallBusinessExemption>> {
+        SMALL_BUSINESS.at("kor", on)
     }
     fn check_vat_number(&self, number: &str) -> Result<(), &'static str> {
         if number.starts_with("NL") && !identifier_ok("vat", number) {
@@ -428,6 +470,64 @@ mod tests {
         assert_eq!(
             NL.identifiers,
             ["vat_number", "registration_number", "iban"]
+        );
+    }
+
+    #[test]
+    fn the_invoice_mentions_follow_art_35a() {
+        let mentions = Netherlands.legal_mentions(on());
+        let categories: BTreeSet<&str> =
+            mentions.iter().map(|m| m.value.category.as_str()).collect();
+        // No mention for export (G): art. 35a asks none.
+        assert_eq!(categories, BTreeSet::from(["AE", "E", "K"]));
+        for mention in &mentions {
+            assert!(mention.source.law.contains("35a"), "{}", mention.key);
+            for lang in ["nl", "fr", "en", "hu"] {
+                assert!(
+                    !mention.value.text[lang].is_empty(),
+                    "{} {lang}",
+                    mention.key
+                );
+            }
+        }
+        let ae = mentions.iter().find(|m| m.value.category == "AE").unwrap();
+        assert_eq!(ae.value.text["nl"], "Btw verlegd");
+    }
+
+    #[test]
+    fn the_payment_reference_is_an_rf_reference() {
+        let reference = Netherlands.payment_reference(2027, 42).unwrap();
+        assert!(reference.starts_with("RF"), "{reference}");
+        assert!(reference.ends_with("2027000042"), "{reference}");
+        assert!(crate::countries::eu::rf_valid(&reference));
+        // The number wraps at a million, the reference stays valid.
+        let big = Netherlands.payment_reference(2027, 1_234_567).unwrap();
+        assert!(big.ends_with("2027234567") && crate::countries::eu::rf_valid(&big));
+    }
+
+    #[test]
+    fn the_kor_has_its_limit_and_a_mention_to_verify() {
+        let kor = Netherlands.small_business_exemption(on()).unwrap();
+        assert_eq!(kor.value.limit().to_plain_string(), "20000");
+        assert!(
+            kor.source
+                .note
+                .as_deref()
+                .unwrap_or("")
+                .contains("TO VERIFY")
+        );
+        for lang in ["nl", "fr", "en", "hu"] {
+            assert!(!kor.value.mention_in(lang).is_empty());
+        }
+        assert!(
+            kor.value
+                .mention_in("nl")
+                .contains("kleineondernemersregeling")
+        );
+        assert!(
+            Netherlands
+                .small_business_exemption("2019-12-31".parse().unwrap())
+                .is_none()
         );
     }
 }

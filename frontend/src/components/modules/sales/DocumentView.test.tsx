@@ -220,6 +220,16 @@ describe("document view", () => {
         );
     });
 
+    it("shows an RF payment reference in groups of four", async () => {
+        mocks.document = invoice({ structured_reference: "RF182027000007" });
+        render(<DocumentView kind="invoice" />);
+        expect(
+            await screen.findByText("RF18 2027 0000 07"),
+        ).toBeInTheDocument();
+        expect(screen.getByText("Fizetési hivatkozás")).toBeInTheDocument();
+        expect(screen.queryByText("Strukturált közlemény")).toBeNull();
+    });
+
     it("makes a credit note from a final invoice", async () => {
         mocks.document = invoice({});
         render(<DocumentView kind="invoice" />);

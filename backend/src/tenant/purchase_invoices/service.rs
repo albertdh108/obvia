@@ -376,9 +376,11 @@ where
             }
             FinalizeOutcome::NoLines => rule(NO_LINES),
             FinalizeOutcome::ZeroTotal => rule(ZERO_TOTAL),
-            FinalizeOutcome::SettingsIncomplete | FinalizeOutcome::SellerIncomplete => {
-                rule(PURCHASE_SETTINGS_INCOMPLETE)
-            }
+            // The small-business exemption is checked for sales invoices only.
+            FinalizeOutcome::SettingsIncomplete
+            | FinalizeOutcome::SellerIncomplete
+            | FinalizeOutcome::VatUnderExemption
+            | FinalizeOutcome::ExemptionLimitCrossed => rule(PURCHASE_SETTINGS_INCOMPLETE),
             FinalizeOutcome::JournalInactive => rule(JOURNAL_INACTIVE),
             FinalizeOutcome::NoFiscalYear => rule(NO_FISCAL_YEAR),
             FinalizeOutcome::NoFiscalYearForLateBooking => {

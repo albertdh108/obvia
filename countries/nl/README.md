@@ -20,7 +20,7 @@ wetten.overheid.nl) in December 2026.
 | VAT rate 21 % since 1 October 2012 (19 % before) | [Wet OB 1968 art. 9 lid 1](https://wetten.overheid.nl/BWBR0002629) | data only (`vat_rates.json`) |
 | Reduced rate 9 % since 1 January 2019 (6 % before), goods and services of tabel I | Wet OB 1968 art. 9 lid 2 onderdeel a | data only |
 | Zero rate for the goods and services of tabel II | Wet OB 1968 art. 9 lid 2 onderdeel b | data only |
-| Mentions on an invoice (date, sequential number, btw-id of seller and in some cases buyer, ...) | Wet OB 1968 art. 35a | no |
+| Mentions on an invoice (date, sequential number, btw-id of seller and in some cases buyer, ...) | Wet OB 1968 art. 35a | the mentions per VAT category (`legal_mentions.json`, D3); the rest by the core invoice |
 | Administration of supplies, acquisitions, import and export | Wet OB 1968 art. 34 | partly (journals) |
 | Retention of the administration: 7 years, unless a tax law says otherwise | [AWR art. 52 lid 4](https://wetten.overheid.nl/BWBR0002320) | no |
 | Retention of the OSS, IOSS and post-and-courier administration: ten years | Wet OB 1968 art. 28rl lid 2, 28sj lid 2, 28tn lid 2, 28w lid 2 (confirmed in D0) | no |
@@ -33,7 +33,7 @@ wetten.overheid.nl) in December 2026.
 | E-invoicing B2B, ViDA | cabinet plan, not law: domestic e-invoicing 1 July 2030, reporting 1 July 2031, KOR exempt ([Rijksoverheid, 11 Sep 2026](https://www.rijksoverheid.nl/actueel/nieuws/2026/09/11/kabinet-kiest-voor-invoering-e-facturatie-en-rapportage-voor-bedrijven), D0) | no |
 | Identifiers: btw-id, KvK-nummer, OIN | VAT directive art. 214-215; Belastingdienst, KvK, Logius: formats and EAS codes confirmed in D0 (see `docs/country-nl.md`); the notes in `identifiers.json` are updated in D2 | data only (`identifiers.json`) |
 | Address: street, house number with addition, postcode "1234 AB", place | to verify: PostNL | data only (`address.json`) |
-| KOR: exemption up to € 20,000 jaaromzet in Nederland; registratiedrempel € 2,200; EU-KOR € 100,000; leaving by notice, no three-year minimum | Wet OB 1968 art. 25, 25a, 25b; Belastingdienst KOR pages (D0) | no |
+| KOR: exemption up to € 20,000 jaaromzet in Nederland; registratiedrempel € 2,200; EU-KOR € 100,000; leaving by notice, no three-year minimum | Wet OB 1968 art. 25, 25a, 25b; Belastingdienst KOR pages (D0) | setting with start date, no VAT and the mention on invoices, turnover counter, invoice over the limit refused (`small_business.json`, D3); mention to verify |
 | Chart of accounts: RGS | RGS file not shipped; own chart aligned to RGS (owner decision, see below) | no |
 
 ## Files
@@ -46,6 +46,8 @@ wetten.overheid.nl) in December 2026.
 | `address.json` | the address form | to verify |
 | `chart_nl.json` | own chart of accounts: 44 groups (one and two digits) and 244 posting accounts (four digits), names in Dutch, English and French, the RGS 3.9 reference code (level 4) of each posting account in `reference_code` (scheme "RGS 3.9" from the pack) | aligned to RGS 3.9; codes from the public RGS list; names our own |
 | `versions.json` | which chart file applies from which date (`rgs`, from 11 December 2026, the release of RGS 3.9) | |
+| `legal_mentions.json` | invoice mention per VAT category (E, AE, K) in nl, fr, en, hu, dated | Wet OB 1968 art. 35a lid 1 onderdelen l and m; E and K wording ours |
+| `small_business.json` | KOR: yearly limit (20000) and the invoice mention in nl, fr, en, hu, dated | Wet OB 1968 art. 25a; the mention is to verify, for the accountant (D10) |
 | `setup.json` | what a new company gets once the pack is complete: EUR, Dutch and English, chart `nl_rgs`, default accounts (1300 debiteuren, 8000 omzet, 1500 btw, 1600 crediteuren, 1540 voorbelasting, 2000 vraagposten, 1010 bank) | Obvia's choice |
 
 ## RGS (Referentie GrootboekSchema): not shipped

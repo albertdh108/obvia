@@ -39,6 +39,7 @@ mod onboarding_tests;
 pub mod repository;
 pub mod routes;
 pub mod setup;
+pub mod small_business;
 
 use crate::common::error::RepositoryResult;
 use crate::countries::be::LegalMention;
@@ -131,6 +132,14 @@ pub trait CountryPack: Send + Sync {
     /// `owner_profile::dto::user_input::registration_number`).
     fn check_registration_number(&self, _number: &str) -> Result<(), &'static str> {
         Ok(())
+    }
+    /// The small business exemption of the country valid on `on` (the
+    /// Dutch KOR): limit and invoice mention; `None`: the pack has none.
+    fn small_business_exemption(
+        &self,
+        _on: NaiveDate,
+    ) -> Option<&'static Dated<small_business::SmallBusinessExemption>> {
+        None
     }
     /// The scheme of the reference code on accounts (e.g. "RGS 3.9"): the
     /// chart templates fill it, a user can set it on own accounts, exports

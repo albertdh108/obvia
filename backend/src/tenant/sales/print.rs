@@ -258,10 +258,26 @@ pub fn print_document(source: PrintSource, lang: Lang) -> PrintDocument {
         total_net: money(source.total_net),
         total_vat: money(source.total_vat),
         total: money(source.total),
-        structured_reference: source.structured_reference.unwrap_or_default().to_string(),
+        structured_reference: reference_for_print(source.structured_reference.unwrap_or_default()),
         credited_number: source.credited_number.unwrap_or_default().to_string(),
         notes: source.notes.to_string(),
     }
+}
+
+/// The payment reference as printed: an RF creditor reference (ISO 11649)
+/// in groups of four, as the standard writes it on paper; any other (the
+/// Belgian structured reference) as stored.
+pub fn reference_for_print(reference: &str) -> String {
+    if !reference.starts_with("RF") {
+        return reference.to_string();
+    }
+    reference
+        .chars()
+        .collect::<Vec<_>>()
+        .chunks(4)
+        .map(|chunk| chunk.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// The PDF of a document; run inside `i18n::scope` of its language.
@@ -476,5 +492,37 @@ mod tests {
         assert_eq!(file_name("quote", None), "quote-draft.pdf");
         assert_eq!(document_lang("fr"), Lang::Fr);
         assert_eq!(document_lang(""), Lang::Nl);
+    }
+
+    #[test]
+    fn an_rf_reference_prints_in_groups_of_four() {
+        assert_eq!(reference_for_print("RF712027000042"), "RF71 2027 0000 42");
+        assert_eq!(
+            reference_for_print("+++202/7000/00122+++"),
+            "+++202/7000/00122+++"
+        );
+        assert_eq!(reference_for_print(""), "");
+    }
+
+    /// Under the small business exemption the invoice prints its mention
+    /// and no VAT; an RF reference gets its own label.
+    #[tokio::test]
+    async fn an_invoice_under_the_exemption_prints_no_vat() {
+        let mut document = snapshot_document("invoice");
+        document.seller["small_business_exemption"] =
+            Value::String("Vrijgesteld van omzetbelasting (KOR)".into());
+        document.structured_reference = reference_for_print("RF712027000042");
+        let pdf = crate::common::i18n::scope(Lang::Nl, async { render(document) })
+            .await
+            .unwrap();
+        let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+        assert!(
+            text.contains("Vrijgesteld van omzetbelasting (KOR)"),
+            "{text}"
+        );
+        assert!(!text.contains("Totaal btw"), "{text}");
+        assert!(text.contains("Betalingskenmerk"), "{text}");
+        assert!(text.contains("RF71 2027 0000 42"), "{text}");
+        assert!(!text.contains("Gestructureerde mededeling"), "{text}");
     }
 }

@@ -22,7 +22,9 @@
 
 use crate::common::error::RepositoryResult;
 use crate::countries::onboarding::{Install, InstallOutcome, OnboardingState};
+use crate::countries::small_business::{self as sb, Setting};
 use async_trait::async_trait;
+use bigdecimal::BigDecimal;
 #[cfg(test)]
 use mockall::automock;
 use sqlx::{PgConnection, PgPool};
@@ -45,10 +47,35 @@ pub trait CountriesRepository: Send + Sync {
     async fn confirm_country(&self) -> RepositoryResult<()>;
     /// Install a pack for a new company, in one transaction.
     async fn install(&self, install: &Install, sub: Uuid) -> RepositoryResult<InstallOutcome>;
+    /// The small business exemption setting and the domestic turnover of
+    /// `year` (customers in `country` or without country).
+    async fn small_business(
+        &self,
+        year: i32,
+        country: String,
+    ) -> RepositoryResult<(Setting, BigDecimal)>;
+    /// Save the small business exemption setting.
+    async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()>;
 }
 
 #[async_trait]
 impl CountriesRepository for PgPool {
+    async fn small_business(
+        &self,
+        year: i32,
+        country: String,
+    ) -> RepositoryResult<(Setting, BigDecimal)> {
+        let mut conn = self.acquire().await?;
+        let setting = sb::setting_on(&mut conn).await?;
+        let turnover = sb::turnover_on(&mut conn, year, &country, None).await?;
+        Ok((setting, turnover))
+    }
+
+    async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()> {
+        let mut conn = self.acquire().await?;
+        sb::save_setting(&mut conn, &setting).await
+    }
+
     async fn company_country(&self) -> RepositoryResult<Option<String>> {
         let mut conn = self.acquire().await?;
         super::company_country(&mut conn).await
