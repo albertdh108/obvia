@@ -37,6 +37,7 @@ export const companyPackSchema = z.looseObject({
     reports: z.array(z.string()),
     bank_formats: z.array(z.string()),
     chart_templates: z.array(z.string()),
+    account_reference_scheme: z.string().nullish(),
     currency: z.string().nullish(),
     languages: z.array(z.string()).nullish(),
 });

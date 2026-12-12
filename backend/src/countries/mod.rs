@@ -120,6 +120,12 @@ pub trait CountryPack: Send + Sync {
     fn chart_templates(&self) -> &'static [&'static str] {
         &[]
     }
+    /// The scheme of the reference code on accounts (e.g. "RGS 3.9"): the
+    /// chart templates fill it, a user can set it on own accounts, exports
+    /// read it. `None`: the pack has no such scheme.
+    fn account_reference_scheme(&self) -> Option<&'static str> {
+        None
+    }
     /// The JSON text of template `name`, in the version valid on `on`.
     fn chart_template(&self, _name: &str, _on: NaiveDate) -> Option<&'static str> {
         None

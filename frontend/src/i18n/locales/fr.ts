@@ -780,6 +780,8 @@ export const fr: Translation = {
         filter_field: "Rechercher dans",
         fiche_28150_box: "Case fiche 281.50",
         fiche_28150_none: "Aucune",
+        reference_code: "Code de référence",
+        reference_code_scheme: "Code de référence ({{scheme}})",
     },
     fiscal_years: {
         entity: "Exercice",

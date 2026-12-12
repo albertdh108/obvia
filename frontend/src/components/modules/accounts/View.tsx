@@ -37,6 +37,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatDateLocal } from "@/lib/utils.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { get } from "./lib/slice";
 import type { Account } from "./lib/schemas";
 import { isFiche28150Box } from "./lib/schemas";
@@ -48,6 +49,7 @@ export default function View() {
     const { claims } = useAuth();
     const id = useParams()["id"];
     const [data, setData] = React.useState<Account | null>(null);
+    const scheme = useCompanyPack()?.account_reference_scheme;
 
     useEffect(() => {
         if (typeof id !== "string") return;
@@ -75,6 +77,12 @@ export default function View() {
             isFiche28150Box(data.fiche_28150_box)
                 ? t(`fiches_28150.box_${data.fiche_28150_box}`)
                 : t("accounts.fiche_28150_none"),
+        ],
+        [
+            scheme
+                ? t("accounts.reference_code_scheme", { scheme })
+                : t("accounts.reference_code"),
+            data.reference_code ?? "",
         ],
         [
             t("common.status"),

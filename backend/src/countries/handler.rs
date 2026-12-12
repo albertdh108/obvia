@@ -239,6 +239,8 @@ pub struct CompanyPack {
     pub reports: Vec<String>,
     pub bank_formats: Vec<String>,
     pub chart_templates: Vec<String>,
+    /// The scheme of the reference code on accounts; `null`: none.
+    pub account_reference_scheme: Option<String>,
     /// The default currency of new records; `null`: none (legacy pack).
     pub currency: Option<String>,
     /// The languages a company of the country can choose.
@@ -255,6 +257,7 @@ pub fn company_pack_view(country: Option<String>) -> CompanyPack {
         reports: owned(pack.reports()),
         bank_formats: owned(pack.bank_formats()),
         chart_templates: owned(pack.chart_templates()),
+        account_reference_scheme: pack.account_reference_scheme().map(str::to_string),
         currency: pack.setup().map(|s| s.currency.clone()),
         languages: pack
             .setup()
@@ -454,6 +457,7 @@ mod tests {
         assert_eq!(be.reports.len(), 4);
         assert_eq!(be.bank_formats, ["coda"]);
         assert_eq!(be.chart_templates, ["be_mar"]);
+        assert_eq!(be.account_reference_scheme, None);
         assert_eq!(be.currency.as_deref(), Some("EUR"));
         assert_eq!(be.languages, ["nl", "fr"]);
         let hu = company_pack_view(Some("HU".into()));

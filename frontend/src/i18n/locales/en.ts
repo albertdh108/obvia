@@ -776,6 +776,8 @@ export const en: Translation = {
         filter_field: "Search in",
         fiche_28150_box: "281.50 box",
         fiche_28150_none: "None",
+        reference_code: "Reference code",
+        reference_code_scheme: "Reference code ({{scheme}})",
     },
     fiscal_years: {
         entity: "Fiscal year",

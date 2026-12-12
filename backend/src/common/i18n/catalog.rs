@@ -3684,6 +3684,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Un numéro de document n’est possible que sur un compte clients ou fournisseurs (40, 41, 44, 45)",
     },
     Entry {
+        hu: "Érvénytelen referenciakód (legfeljebb 40 karakter, betűk, számjegyek, pont, kötőjel)",
+        en: "Invalid reference code (at most 40 characters: letters, digits, dot, hyphen)",
+        nl: "Ongeldige referentiecode (hoogstens 40 tekens: letters, cijfers, punt, koppelteken)",
+        fr: "Code de référence invalide (40 caractères au plus : lettres, chiffres, point, tiret)",
+    },
+    Entry {
         hu: "Érvénytelen 281.50 rovat (2060, 2061, 2062 vagy 2063)",
         en: "Invalid 281.50 box (2060, 2061, 2062 or 2063)",
         nl: "Ongeldig vak 281.50 (2060, 2061, 2062 of 2063)",

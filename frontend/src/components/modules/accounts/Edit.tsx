@@ -32,6 +32,7 @@ import {
 import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useAppDispatch } from "@/store/hooks.ts";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { YesNoSelect } from "@/components/modules/accounting_shared/YesNoSelect";
 import {
     Select,
@@ -52,6 +53,7 @@ interface AccountForm {
     allows_posting: boolean;
     is_active: boolean;
     fiche_28150_box: string;
+    reference_code: string;
 }
 
 export default function Edit() {
@@ -65,7 +67,9 @@ export default function Edit() {
         allows_posting: true,
         is_active: true,
         fiche_28150_box: "",
+        reference_code: "",
     });
+    const scheme = useCompanyPack()?.account_reference_scheme;
     const [errors, setErrors] = React.useState<AccountError | null>(null);
     const isInvalid = (field: keyof AccountError) => !!errors?.[field];
     const setField = <K extends keyof AccountForm>(
@@ -91,6 +95,7 @@ export default function Edit() {
                             allows_posting: data.allows_posting,
                             is_active: data.is_active,
                             fiche_28150_box: data.fiche_28150_box ?? "",
+                            reference_code: data.reference_code ?? "",
                         }),
                 }),
             )
@@ -216,6 +221,24 @@ export default function Edit() {
                                 </SelectContent>
                             </Select>
                             <FieldErrorV2 error={errors?.fiche_28150_box} />
+                        </Field>
+                        <Field data-invalid={isInvalid("reference_code")}>
+                            <FieldLabel htmlFor="reference_code">
+                                {scheme
+                                    ? t("accounts.reference_code_scheme", {
+                                          scheme,
+                                      })
+                                    : t("accounts.reference_code")}
+                            </FieldLabel>
+                            <Input
+                                id="reference_code"
+                                value={form.reference_code}
+                                onChange={(e) =>
+                                    setField("reference_code", e.target.value)
+                                }
+                                aria-invalid={isInvalid("reference_code")}
+                            />
+                            <FieldErrorV2 error={errors?.reference_code} />
                         </Field>
                     </FieldGroup>
                 </FieldSet>

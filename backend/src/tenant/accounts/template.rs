@@ -33,6 +33,10 @@ pub struct TemplateAccount {
     pub name_en: Option<String>,
     #[serde(default)]
     pub level: Option<u32>,
+    /// The code in the pack's reference scheme
+    /// (`CountryPack::account_reference_scheme`).
+    #[serde(default)]
+    pub reference_code: Option<String>,
 }
 
 /// An account to add from a template.
@@ -41,6 +45,7 @@ pub struct NewAccount {
     pub code: String,
     pub name: String,
     pub allows_posting: bool,
+    pub reference_code: Option<String>,
 }
 
 /// Whether some pack has a template of this name; the company's pack gives
@@ -78,6 +83,7 @@ pub fn accounts_for(template: &[TemplateAccount], lang: Lang) -> Vec<NewAccount>
                 code: account.code.clone(),
                 name,
                 allows_posting,
+                reference_code: account.reference_code.clone(),
             }
         })
         .collect()
@@ -95,6 +101,7 @@ mod tests {
             name_fr: format!("fr {code}"),
             name_en: None,
             level: None,
+            reference_code: None,
         }
     }
 
@@ -135,6 +142,17 @@ mod tests {
         assert_eq!(accounts_for(&template, Lang::Nl)[0].name, "nl 70");
         assert_eq!(accounts_for(&template, Lang::En)[0].name, "nl 70");
         assert_eq!(accounts_for(&template, Lang::Hu)[0].name, "nl 70");
+    }
+
+    #[test]
+    fn test_reference_code_is_carried() {
+        let mut coded = account("8000");
+        coded.reference_code = Some("WOmzNopOlv".into());
+        let parsed: Vec<TemplateAccount> =
+            serde_json::from_str(r#"[{"code":"70","name_nl":"a","name_fr":"b"}]"#).unwrap();
+        let accounts = accounts_for(&[coded, parsed[0].clone()], Lang::Nl);
+        assert_eq!(accounts[0].reference_code.as_deref(), Some("WOmzNopOlv"));
+        assert_eq!(accounts[1].reference_code, None);
     }
 
     #[test]

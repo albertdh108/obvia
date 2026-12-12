@@ -778,6 +778,8 @@ export const nl: Translation = {
         filter_field: "Zoeken in",
         fiche_28150_box: "Vak fiche 281.50",
         fiche_28150_none: "Geen",
+        reference_code: "Referentiecode",
+        reference_code_scheme: "Referentiecode ({{scheme}})",
     },
     fiscal_years: {
         entity: "Boekjaar",

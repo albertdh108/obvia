@@ -34,6 +34,12 @@ pub struct Account {
     #[builder(default)]
     #[sqlx(default)]
     pub fiche_28150_box: Option<String>,
+    /// The code of the account in a reference scheme of the country pack
+    /// (`CountryPack::account_reference_scheme`, e.g. RGS in the
+    /// Netherlands); filled by the chart template, changeable by the user.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub reference_code: Option<String>,
     pub created_by_id: Uuid,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -50,6 +56,12 @@ pub struct AccountResolved {
     #[builder(default)]
     #[sqlx(default)]
     pub fiche_28150_box: Option<String>,
+    /// The code of the account in a reference scheme of the country pack
+    /// (`CountryPack::account_reference_scheme`, e.g. RGS in the
+    /// Netherlands); filled by the chart template, changeable by the user.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub reference_code: Option<String>,
     pub created_by_id: Uuid,
     pub created_by: String,
     pub created_at: DateTime<Utc>,

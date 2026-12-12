@@ -43,6 +43,9 @@ pub struct AccountUserInputHelper {
     /// Box of fiche 281.50: "2060" to "2063", or empty.
     #[serde(default)]
     pub fiche_28150_box: String,
+    /// The code in the pack's reference scheme (e.g. RGS), or empty.
+    #[serde(default)]
+    pub reference_code: String,
 }
 
 #[derive(Debug, Serialize, Default, PartialEq)]
@@ -51,6 +54,7 @@ pub struct AccountUserInputError {
     pub code: Option<String>,
     pub name: Option<String>,
     pub fiche_28150_box: Option<String>,
+    pub reference_code: Option<String>,
 }
 
 impl AccountUserInputError {
@@ -59,6 +63,7 @@ impl AccountUserInputError {
             && self.code.is_none()
             && self.name.is_none()
             && self.fiche_28150_box.is_none()
+            && self.reference_code.is_none()
     }
 }
 
@@ -99,11 +104,33 @@ pub struct AccountUserInput {
     pub allows_posting: bool,
     pub is_active: bool,
     pub fiche_28150_box: Option<String>,
+    pub reference_code: Option<String>,
 }
 
 /// The boxes of fiche 281.50 a cost account can feed come from the Belgian
 /// pack (`countries/be/fiche_28150.json`); the database checks the same four.
 pub const FICHE_28150_BOX_INVALID: &str = "Érvénytelen 281.50 rovat (2060, 2061, 2062 vagy 2063)";
+
+/// The longest reference code; the database column has the same length.
+pub const REFERENCE_CODE_MAX: usize = 40;
+pub const REFERENCE_CODE_INVALID: &str =
+    "Érvénytelen referenciakód (legfeljebb 40 karakter, betűk, számjegyek, pont, kötőjel)";
+
+/// A reference code: empty for none; otherwise letters, digits, `.` and `-`,
+/// at most [`REFERENCE_CODE_MAX`] characters (RGS codes such as
+/// `WOmzNopOlv` fit, and the codes of other schemes).
+fn reference_code(text: &str) -> Result<Option<String>, ()> {
+    let code = text.trim();
+    if code.is_empty() {
+        return Ok(None);
+    }
+    let allowed = |c: char| c.is_alphanumeric() || matches!(c, '.' | '-');
+    if code.chars().count() <= REFERENCE_CODE_MAX && code.chars().all(allowed) {
+        Ok(Some(code.to_string()))
+    } else {
+        Err(())
+    }
+}
 
 impl TryFrom<AccountUserInputHelper> for AccountUserInput {
     type Error = AccountUserInputError;
@@ -134,6 +161,9 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
                 None
             }
         };
+        let reference_code = reference_code(&value.reference_code)
+            .inspect_err(|()| error.reference_code = Some(REFERENCE_CODE_INVALID.to_string()))
+            .unwrap_or_default();
         if error.is_empty() {
             Ok(AccountUserInput {
                 id: id?,
@@ -142,6 +172,7 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
                 allows_posting: value.allows_posting,
                 is_active: value.is_active,
                 fiche_28150_box,
+                reference_code,
             })
         } else {
             Err(error)
@@ -168,6 +199,7 @@ mod tests {
             allows_posting: true,
             is_active: true,
             fiche_28150_box: String::new(),
+            reference_code: String::new(),
         }
     }
 
@@ -198,5 +230,25 @@ mod tests {
         );
         let none = AccountUserInput::try_from(helper("604", "Goederen")).unwrap();
         assert_eq!(none.fiche_28150_box, None);
+    }
+
+    #[test]
+    fn test_reference_code() {
+        let mut account = helper("8000", "Omzet");
+        account.reference_code = " WOmzNopOlv ".to_string();
+        let input = AccountUserInput::try_from(account.clone()).unwrap();
+        assert_eq!(input.reference_code.as_deref(), Some("WOmzNopOlv"));
+        for invalid in ["W Omz", "a;b", &"x".repeat(REFERENCE_CODE_MAX + 1)] {
+            account.reference_code = invalid.to_string();
+            let error = AccountUserInput::try_from(account.clone()).unwrap_err();
+            assert_eq!(
+                error.reference_code,
+                Some(REFERENCE_CODE_INVALID.to_string())
+            );
+        }
+        account.reference_code = "x".repeat(REFERENCE_CODE_MAX);
+        assert!(AccountUserInput::try_from(account).is_ok());
+        let none = AccountUserInput::try_from(helper("604", "Goederen")).unwrap();
+        assert_eq!(none.reference_code, None);
     }
 }

@@ -780,6 +780,8 @@ export const hu = {
         filter_field: "Keresés ebben",
         fiche_28150_box: "281.50 rovat",
         fiche_28150_none: "Nincs",
+        reference_code: "Referenciakód",
+        reference_code_scheme: "Referenciakód ({{scheme}})",
     },
     fiscal_years: {
         entity: "Üzleti év",
