@@ -470,6 +470,8 @@ mod tests {
             "fr/identifiers.json identifiers",
             "fr/vat_rates.json vat_rates",
             "fr/versions.json chart_of_accounts",
+            "nl/identifiers.json identifiers",
+            "nl/vat_rates.json vat_rates",
         ];
         expected.sort();
         assert_eq!(found, expected);

@@ -1,0 +1,171 @@
+{
+  "vat_rates": [
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "19",
+      "default": true,
+      "description": {
+        "nl": "Btw 19%",
+        "fr": "TVA 19%",
+        "en": "VAT 19%",
+        "hu": "ÁFA 19%"
+      },
+      "valid_from": "2002-01-01",
+      "valid_to": "2012-09-30",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 (BWBR0002629), art. 9 lid 1 (algemeen tarief)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Read in the official XML of the law (repository.officiele-overheidspublicaties.nl), versions 2002-01-01, 2012-07-18, 2012-10-01 and 2026-01-01: 19 percent until 30 September 2012, 21 percent since 1 October 2012. valid_from 2002-01-01: the oldest version in that repository, not the date of the rate."
+      }
+    },
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "21",
+      "default": true,
+      "description": {
+        "nl": "Btw 21%",
+        "fr": "TVA 21%",
+        "en": "VAT 21%",
+        "hu": "ÁFA 21%"
+      },
+      "valid_from": "2012-10-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 (BWBR0002629), art. 9 lid 1 (algemeen tarief)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Read in the official XML of the law (repository.officiele-overheidspublicaties.nl), versions 2002-01-01, 2012-07-18, 2012-10-01 and 2026-01-01: 19 percent until 30 September 2012, 21 percent since 1 October 2012. valid_from 2002-01-01: the oldest version in that repository, not the date of the rate."
+      }
+    },
+    {
+      "key": "reduced",
+      "category": "S",
+      "rate": "6",
+      "default": false,
+      "description": {
+        "nl": "Btw 6%",
+        "fr": "TVA 6%",
+        "en": "VAT 6%",
+        "hu": "ÁFA 6%"
+      },
+      "valid_from": "2002-01-01",
+      "valid_to": "2018-12-31",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 (BWBR0002629), art. 9 lid 2 onderdeel a and tabel I (verlaagd tarief)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Read in the official XML of the law, versions 2002-01-01, 2018-10-01, 2019-01-01 and 2026-01-01: 6 percent until 31 December 2018, 9 percent since 1 January 2019. valid_from 2002-01-01: the oldest version in that repository."
+      }
+    },
+    {
+      "key": "reduced",
+      "category": "S",
+      "rate": "9",
+      "default": false,
+      "description": {
+        "nl": "Btw 9%",
+        "fr": "TVA 9%",
+        "en": "VAT 9%",
+        "hu": "ÁFA 9%"
+      },
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 (BWBR0002629), art. 9 lid 2 onderdeel a and tabel I (verlaagd tarief)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Read in the official XML of the law, versions 2002-01-01, 2018-10-01, 2019-01-01 and 2026-01-01: 6 percent until 31 December 2018, 9 percent since 1 January 2019. valid_from 2002-01-01: the oldest version in that repository."
+      }
+    },
+    {
+      "key": "Z0",
+      "category": "Z",
+      "rate": "0",
+      "default": false,
+      "description": {
+        "nl": "Btw 0%",
+        "fr": "TVA 0%",
+        "en": "VAT 0%",
+        "hu": "ÁFA 0%"
+      },
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968 (BWBR0002629), art. 9 lid 2 onderdeel b and tabel II (nultarief)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "\"nihil\" for the supplies of tabel II, under conditions set by algemene maatregel van bestuur. Intra-Community supply and export are in tabel II as well; Obvia gives them their own category (K, G) for the invoice and the return. valid_from: the oldest version in the repository."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Intracommunautaire levering",
+        "fr": "Livraison intracommunautaire",
+        "en": "Intra-Community supply",
+        "hu": "Közösségen belüli értékesítés"
+      },
+      "exemption_reason_code": "VATEX-EU-IC",
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968, tabel II (intra-Community supply, export) and art. 12 lid 2 and 3 (verleggingsregeling) (to verify the onderdelen); VAT directive 2006/112/EC",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Btw verlegd",
+        "fr": "Autoliquidation",
+        "en": "Reverse charge",
+        "hu": "Fordított adózás"
+      },
+      "exemption_reason_code": "VATEX-EU-AE",
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968, tabel II (intra-Community supply, export) and art. 12 lid 2 and 3 (verleggingsregeling) (to verify the onderdelen); VAT directive 2006/112/EC",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date."
+      }
+    },
+    {
+      "key": "G",
+      "category": "G",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Uitvoer buiten de EU",
+        "fr": "Exportation hors UE",
+        "en": "Export outside the EU",
+        "hu": "Export az EU-n kívülre"
+      },
+      "exemption_reason_code": "VATEX-EU-G",
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968, tabel II (intra-Community supply, export) and art. 12 lid 2 and 3 (verleggingsregeling) (to verify the onderdelen); VAT directive 2006/112/EC",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date."
+      }
+    },
+    {
+      "key": "E",
+      "category": "E",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Vrijgesteld",
+        "fr": "Exonéré",
+        "en": "Exempt",
+        "hu": "Mentes"
+      },
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Wet op de omzetbelasting 1968, art. 11 (vrijstellingen) (to verify)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "The exemption is to be chosen per line; the VATEX code depends on it (to do). valid_from: an early date."
+      }
+    }
+  ]
+}

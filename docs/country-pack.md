@@ -213,7 +213,7 @@ README is written; no article number is written without a source.
 |---|---|---|---|
 | BE | MAR (KB 21 Oct 2018, annex 1) | law, public | yes (already) |
 | FR | PCG (ANC regulation 2014-03) | law, public | yes |
-| NL | RGS (Referentie GrootboekSchema, published by SBR Nexus / Stichting RGS) | to verify: published freely, terms of use to read | only after reading the terms |
+| NL | RGS (Referentie GrootboekSchema, SBR governance, Taakgroep RGS) | read in step A8: no licence or terms of use published, on the site or in the RGS 3.9 file | no, until the Taakgroep RGS allows redistribution (`countries/nl/README.md`) |
 | DE | SKR03 / SKR04 | Germany prescribes no chart of accounts by law; SKR03 and SKR04 are the standard charts of DATEV, with the account numbers German accountants expect. Odoo Community (`l10n_de`, LGPL-3) ships both | yes (decision 9): written by us from public sources in step A8, source noted; Odoo's files are not copied |
 | HU | none in Obvia today | – | not in phase A |
 
@@ -353,6 +353,16 @@ lists). Callers without a document date look up today's list; passing the
 document date instead would change the answer only for documents before
 2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
 predates 2021, so it changes no output).
+
+A8 is built (12 Dec 2026): `countries/nl`, `de` and `fr` have a README
+with the legislation and its sources ("to verify" where the source could
+not be read, Legifrance among them), dated VAT rates, identifiers and an
+address format. FR ships the PCG from the ANC list 2025 (836 accounts);
+DE ships SKR 03 and SKR 04 as the same 98 accounts, numbers checked
+against DATEV's PDFs 2026, names written by us; NL ships no chart (RGS has
+no published licence). The packs stay not complete; each README lists
+what is missing. Tests: every chart in a `versions.json` is well formed;
+the rates and address formats of the unfinished packs are consistent.
 
 A7 is built (12 Dec 2026): onboarding. A company without a stored country
 is sent to `/elso-inditas` (the database list and the user settings stay

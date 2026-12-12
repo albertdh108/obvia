@@ -1,0 +1,40 @@
+{
+  "identifiers": [
+    {
+      "key": "vat",
+      "name": "Btw-identificatienummer",
+      "format": "^NL[0-9]{9}B[0-9]{2}$",
+      "eas": "9944",
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "VAT directive 2006/112/EC art. 214 and 215; Wet op de omzetbelasting 1968 art. 35a lid 1 onderdeel c (the number on the invoice)",
+        "url": "https://wetten.overheid.nl/BWBR0002629",
+        "note": "NL, nine digits, B and two digits (to verify on belastingdienst.nl). Since 2020 sole traders have a btw-id that differs from their omzetbelastingnummer; only the btw-id goes on the invoice (to verify). EAS 9944 is already in countries/eu/identifier_schemes.json. valid_from: an early date."
+      }
+    },
+    {
+      "key": "kvk",
+      "name": "KvK-nummer (Handelsregister)",
+      "format": "^[0-9]{8}$",
+      "eas": "0106",
+      "valid_from": "2002-01-01",
+      "source": {
+        "law": "Handelsregisterwet 2007 (to verify the article on the number); Peppol EAS code list",
+        "url": "https://www.kvk.nl/over-het-handelsregister/",
+        "note": "Eight digits (to verify on kvk.nl). A vestigingsnummer of twelve digits identifies an establishment (to verify). EAS 0106 (to verify against the EAS list). valid_from: an early date."
+      }
+    },
+    {
+      "key": "oin",
+      "name": "Organisatie-identificatienummer (OIN), for public buyers",
+      "format": "^[0-9]{20}$",
+      "eas": "0190",
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "Logius, OIN-stelsel; Peppol EAS code list (to verify)",
+        "url": "https://www.logius.nl/",
+        "note": "Twenty digits (to verify). EAS 0190 (to verify against the EAS list). valid_from: an early date (to verify since when the OIN exists)."
+      }
+    }
+  ]
+}
