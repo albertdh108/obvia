@@ -18,7 +18,8 @@
  */
 
 import React, { Suspense, lazy } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { useOnboarding } from "@/components/modules/countries/lib/use_onboarding";
 import { Layout } from "@/components/layout/Layout";
 import type { RootState } from "./store";
 import { useAppSelector } from "./store/hooks";
@@ -40,6 +41,9 @@ const Dashboard = lazy(
     () => import("@/components/modules/dashboard/Dashboard"),
 );
 const Settings = lazy(() => import("@/components/modules/settings/Settings"));
+const Onboarding = lazy(
+    () => import("@/components/modules/countries/Onboarding"),
+);
 
 const CustomerEdit = lazy(() => import("@/components/modules/customers/Edit"));
 const CustomerList = lazy(() => import("@/components/modules/customers/List"));
@@ -206,6 +210,8 @@ function crudRoutes(
     ];
 }
 
+const ONBOARDING_PATH = "/elso-inditas";
+
 const ROUTE_CONFIGS: RouteConfig[] = [
     {
         path: "/",
@@ -232,6 +238,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
 
     { path: "/felhasznalo/beallitasok", element: Settings, isPrivate: true },
     { path: "/vezerlopult", element: Dashboard, isPrivate: true },
+    { path: ONBOARDING_PATH, element: Onboarding, isPrivate: true },
 
     ...crudRoutes("adatbazis", TenantsEdit, TenantsList, TenantsView),
     ...crudRoutes("vevo", CustomerEdit, CustomerList, CustomerView),
@@ -368,9 +375,31 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     },
 ];
 
+/**
+ * A company that has not chosen (or confirmed) its country goes to the
+ * onboarding first; the database list and the user's own settings stay
+ * reachable.
+ */
+function OnboardingGate({ children }: { children: React.JSX.Element }) {
+    const status = useOnboarding();
+    const { pathname } = useLocation();
+    const free =
+        pathname === ONBOARDING_PATH ||
+        pathname.startsWith("/adatbazis") ||
+        pathname.startsWith("/felhasznalo");
+    if (status !== null && status.state !== "done" && !free) {
+        return <Navigate to={ONBOARDING_PATH} replace />;
+    }
+    return children;
+}
+
 function PrivateRoute({ children }: { children: React.JSX.Element }) {
     const user = useAppSelector((state: RootState) => state.auth.login.user);
-    return user ? children : <Navigate to="/bejelentkezes" replace />;
+    return user ? (
+        <OnboardingGate>{children}</OnboardingGate>
+    ) : (
+        <Navigate to="/bejelentkezes" replace />
+    );
 }
 
 function RouteLoader() {

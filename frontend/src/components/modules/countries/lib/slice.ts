@@ -33,3 +33,16 @@ export const legalMentions = createApiThunk(
     (args: { country: string; date: string }, token, signal) =>
         api.legalMentions(args.country, args.date, token, signal),
 );
+export const onboardingStatus = createApiThunk(
+    "countries/onboardingStatus",
+    (_args: object, token, signal) => api.onboardingStatus(token, signal),
+);
+export const onboardingInstall = createApiThunk(
+    "countries/onboardingInstall",
+    (args: { input: api.OnboardingInput }, token, signal) =>
+        api.onboardingInstall(args.input, token, signal),
+);
+export const onboardingConfirm = createApiThunk(
+    "countries/onboardingConfirm",
+    (_args: object, token, signal) => api.onboardingConfirm(token, signal),
+);

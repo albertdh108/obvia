@@ -17,7 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { companyCountry } from "@/components/modules/countries/lib/use_company_pack";
+import {
+    companyCountry,
+    companyCurrency,
+} from "@/components/modules/countries/lib/use_company_pack";
 
 // Defaults for new records: the country and currency the user chose last,
 // so a company outside Hungary does not have to change them every time.
@@ -55,9 +58,12 @@ export function rememberCountry(countryCode: string): void {
     remember(COUNTRY_KEY, countryCode, /^[A-Z]{2}$/);
 }
 
-/** The currency for a new record: the one last chosen, otherwise forint. */
+/**
+ * The currency for a new record: the company pack's currency; while it is
+ * not known, the one last chosen, otherwise forint (as upstream).
+ */
 export function preferredCurrency(): string {
-    return read(CURRENCY_KEY, "HUF");
+    return companyCurrency() ?? read(CURRENCY_KEY, "HUF");
 }
 
 export function rememberCurrency(currencyCode: string): void {

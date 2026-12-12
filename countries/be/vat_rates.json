@@ -1,0 +1,143 @@
+{
+  "vat_rates": [
+    {
+      "key": "S21",
+      "category": "S",
+      "rate": "21",
+      "default": true,
+      "description": {
+        "nl": "Btw 21%",
+        "fr": "TVA 21%",
+        "en": "VAT 21%",
+        "hu": "ÁFA 21%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "S12",
+      "category": "S",
+      "rate": "12",
+      "default": false,
+      "description": {
+        "nl": "Btw 12%",
+        "fr": "TVA 12%",
+        "en": "VAT 12%",
+        "hu": "ÁFA 12%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "S6",
+      "category": "S",
+      "rate": "6",
+      "default": false,
+      "description": {
+        "nl": "Btw 6%",
+        "fr": "TVA 6%",
+        "en": "VAT 6%",
+        "hu": "ÁFA 6%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "Z0",
+      "category": "Z",
+      "rate": "0",
+      "default": false,
+      "description": {
+        "nl": "Btw 0%",
+        "fr": "TVA 0%",
+        "en": "VAT 0%",
+        "hu": "ÁFA 0%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Intracommunautaire levering",
+        "fr": "Livraison intracommunautaire",
+        "en": "Intra-Community supply",
+        "hu": "Közösségen belüli értékesítés"
+      },
+      "exemption_reason_code": "VATEX-EU-IC",
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Btw verlegd",
+        "fr": "Autoliquidation",
+        "en": "Reverse charge",
+        "hu": "Fordított adózás"
+      },
+      "exemption_reason_code": "VATEX-EU-AE",
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "G",
+      "category": "G",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Uitvoer buiten de EU",
+        "fr": "Exportation hors UE",
+        "en": "Export outside the EU",
+        "hu": "Export az EU-n kívülre"
+      },
+      "exemption_reason_code": "VATEX-EU-G",
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    },
+    {
+      "key": "E",
+      "category": "E",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Vrijgesteld (art. 44)",
+        "fr": "Exonéré (art. 44)",
+        "en": "Exempt (art. 44)",
+        "hu": "Mentes (44. cikk)"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 37 and KB nr. 20 (rates 21, 12, 6 and 0 %); exempt and reverse charge categories: WBTW art. 39-44 and 51 §2 (to verify the article per rate)",
+        "note": "valid_from: an early date, as the other Belgian data, not the date of the law (to verify)."
+      }
+    }
+  ]
+}

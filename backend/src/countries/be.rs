@@ -276,6 +276,12 @@ impl CountryPack for Belgium {
     fn address_format(&self) -> Option<&'static crate::countries::address::AddressFormat> {
         Some(&crate::countries::address::BE)
     }
+    fn setup(&self) -> Option<&'static crate::countries::setup::Setup> {
+        Some(&crate::countries::setup::BE)
+    }
+    fn vat_rates(&self, on: NaiveDate) -> Vec<&'static Dated<crate::countries::setup::VatRate>> {
+        crate::countries::setup::rates_on(&crate::countries::setup::BE_RATES, on)
+    }
     /// The structured reference (OGM/VCS).
     fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
         Some(ogm::make(year, number))
@@ -321,10 +327,13 @@ mod tests {
                 "versions.json",
                 "fiche_28150.json",
                 "address.json",
+                "setup.json",
+                "vat_rates.json",
             ]
             .contains(&p.as_str())
         });
-        // address.json is read by `countries::address`.
+        // address.json is read by `countries::address`, setup.json and
+        // vat_rates.json by `countries::setup`.
         on_disk.sort();
         let mut embedded: Vec<String> = FILES.iter().map(|(p, _)| p.to_string()).collect();
         embedded.sort();

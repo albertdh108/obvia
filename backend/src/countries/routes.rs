@@ -22,11 +22,19 @@ use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::get;
+use axum::routing::{get, post};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    Router::new().nest(
+    let onboarding = Router::new()
+        .route(
+            "/",
+            get(super::onboarding::get_status::<A>).post(super::onboarding::install::<A>),
+        )
+        .route("/confirm", post(super::onboarding::confirm::<A>))
+        .layer(from_fn_with_state(module.clone(), require_auth))
+        .with_state(module.clone());
+    Router::new().nest("/onboarding", onboarding).nest(
         "/countries",
         Router::new()
             .route("/legal_mentions", get(handler::get_legal_mentions::<A>))

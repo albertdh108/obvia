@@ -1,0 +1,14 @@
+{
+  "setup": {
+    "currency": "HUF",
+    "languages": ["hu"],
+    "chart_template": null,
+    "identifiers": ["vat_number"],
+    "accounts": {},
+    "bank_account": null,
+    "source": {
+      "law": "Upstream Obvia defaults: forint, Hungarian; no Hungarian chart of accounts yet",
+      "note": "Without a chart there are no default accounts and no bank journal."
+    }
+  }
+}

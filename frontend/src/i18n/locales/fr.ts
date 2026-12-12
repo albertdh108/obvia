@@ -450,6 +450,41 @@ export const fr: Translation = {
             "Il n’existe pas encore de pack pour {{country}}. Envoyez-nous les données (taux de TVA, plan comptable, mentions légales, ...) et nous construisons le pack, ou construisez-le vous-même.",
         how_to_add: "Ajouter un pays",
     },
+    onboarding: {
+        title: "Configurer votre entreprise",
+        intro: "Choisissez le pays de votre entreprise. Le pack de ce pays installe le plan comptable, les taux de TVA, les journaux et les mentions légales.",
+        step_country: "1. Pays",
+        step_install: "2. Ce que le pack installe",
+        step_company: "3. Données de l’entreprise",
+        country: "Pays de l’entreprise",
+        other_country: "Autre pays",
+        not_complete: "pas encore de pack complet",
+        installs_chart: "Plan comptable : {{name}}",
+        installs_no_chart: "Pas de plan comptable : ce pack n’en a pas encore",
+        installs_rates:
+            "Taux et catégories de TVA, avec leurs mentions légales",
+        installs_journals:
+            "Journaux : ventes, achats, opérations diverses, ouverture, et banque avec votre IBAN",
+        installs_currency: "Devise : {{currency}}",
+        chart_be_mar: "plan comptable minimum normalisé (PCMN)",
+        language: "Langue des factures et des journaux",
+        vat_number: "Numéro de TVA (numéro d’entreprise)",
+        iban: "IBAN (compte bancaire propre)",
+        contact_name: "Personne de contact",
+        next: "Suivant",
+        install: "Configurer l’entreprise",
+        installing: "Configuration en cours...",
+        done: "L’entreprise est configurée.",
+        nothing_saved:
+            "Rien n’est enregistré avant que vous cliquiez sur Configurer l’entreprise. Vous pouvez toujours annuler.",
+        confirm_title: "Confirmer le pays de l’entreprise",
+        confirm_text:
+            "Obvia a déduit le pays de votre entreprise du numéro de TVA ou de l’adresse : {{country}}. Est-ce correct ?",
+        confirm_button: "Oui, confirmer",
+        confirm_wrong:
+            "Ce n’est pas correct ? Modifiez d’abord le numéro de TVA ou l’adresse dans Mes données.",
+        own_data: "Vers Mes données",
+    },
     address: {
         address: "Adresse",
         full_address: "Adresse complète",

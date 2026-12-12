@@ -103,6 +103,15 @@ impl CountryPack for Hungary {
     fn tax_categories(&self) -> Option<&'static [NationalTaxCategory]> {
         Some(&TAX_CATEGORIES)
     }
+    fn setup(&self) -> Option<&'static crate::countries::setup::Setup> {
+        Some(&crate::countries::setup::HU)
+    }
+    fn vat_rates(
+        &self,
+        on: chrono::NaiveDate,
+    ) -> Vec<&'static crate::countries::dated::Dated<crate::countries::setup::VatRate>> {
+        crate::countries::setup::rates_on(&crate::countries::setup::HU_RATES, on)
+    }
 }
 
 #[cfg(test)]

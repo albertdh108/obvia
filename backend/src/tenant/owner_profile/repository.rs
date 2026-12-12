@@ -94,71 +94,84 @@ impl OwnerProfileRepository for PgPool {
         owner_profile_user_input: &OwnerProfileUserInput,
         sub: Uuid,
     ) -> RepositoryResult<OwnerProfileFull> {
-        let contact_name = match &owner_profile_user_input.contact_name {
-            Some(v) => Some(v.as_str()?),
-            None => None,
-        };
-        let id = owner_profile_user_input
-            .id
-            .as_uuid()
-            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
-
         let mut tx = self.begin().await?;
+        update_owner_profile(&mut tx, owner_profile_user_input, sub).await?;
+        tx.commit().await?;
 
-        let owner_profile_resolved = get_resolved_owner_profile(&mut *tx, true).await?;
+        Ok(self.get_full().await?)
+    }
+}
 
-        let billing_address = match (
-            owner_profile_resolved.billing_address,
-            &owner_profile_user_input.billing_address,
-        ) {
-            (None, None) => None,
-            (None, Some(address_user_input)) => {
-                insert_address(&mut *tx, address_user_input, sub).await.ok()
-            }
-            (Some(current_address_id), None) => {
-                delete_address_by_id(&mut *tx, current_address_id).await?;
-                None
-            }
-            (Some(current_address_id), Some(address_user_input)) => {
-                if let Some(user_address_id) = address_user_input.id.as_uuid()
-                    && user_address_id == current_address_id
-                {
-                    update_address(&mut *tx, address_user_input).await.ok()
-                } else {
-                    return Err(RepositoryError::InvalidState(
-                        "unexpected billing_address id missmatch",
-                    ));
-                }
-            }
-        };
+/// Write the owner profile and its addresses in the caller's transaction
+/// (also onboarding).
+pub async fn update_owner_profile(
+    conn: &mut sqlx::PgConnection,
+    owner_profile_user_input: &OwnerProfileUserInput,
+    sub: Uuid,
+) -> RepositoryResult<()> {
+    let contact_name = match &owner_profile_user_input.contact_name {
+        Some(v) => Some(v.as_str()?),
+        None => None,
+    };
+    let id = owner_profile_user_input
+        .id
+        .as_uuid()
+        .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
 
-        let mailing_address = match (
-            owner_profile_resolved.mailing_address,
-            &owner_profile_user_input.mailing_address,
-        ) {
-            (None, None) => None,
-            (None, Some(address_user_input)) => {
-                insert_address(&mut *tx, address_user_input, sub).await.ok()
-            }
-            (Some(current_address_id), None) => {
-                delete_address_by_id(&mut *tx, current_address_id).await?;
-                None
-            }
-            (Some(current_address_id), Some(address_user_input)) => {
-                if let Some(user_address_id) = address_user_input.id.as_uuid()
-                    && user_address_id == current_address_id
-                {
-                    update_address(&mut *tx, address_user_input).await.ok()
-                } else {
-                    return Err(RepositoryError::InvalidState(
-                        "unexpected mailing_address id missmatch",
-                    ));
-                }
-            }
-        };
+    let owner_profile_resolved = get_resolved_owner_profile(&mut *conn, true).await?;
 
-        let _ = sqlx::query_as::<_, OwnerProfile>(
-            r#"
+    let billing_address = match (
+        owner_profile_resolved.billing_address,
+        &owner_profile_user_input.billing_address,
+    ) {
+        (None, None) => None,
+        (None, Some(address_user_input)) => insert_address(&mut *conn, address_user_input, sub)
+            .await
+            .ok(),
+        (Some(current_address_id), None) => {
+            delete_address_by_id(&mut *conn, current_address_id).await?;
+            None
+        }
+        (Some(current_address_id), Some(address_user_input)) => {
+            if let Some(user_address_id) = address_user_input.id.as_uuid()
+                && user_address_id == current_address_id
+            {
+                update_address(&mut *conn, address_user_input).await.ok()
+            } else {
+                return Err(RepositoryError::InvalidState(
+                    "unexpected billing_address id missmatch",
+                ));
+            }
+        }
+    };
+
+    let mailing_address = match (
+        owner_profile_resolved.mailing_address,
+        &owner_profile_user_input.mailing_address,
+    ) {
+        (None, None) => None,
+        (None, Some(address_user_input)) => insert_address(&mut *conn, address_user_input, sub)
+            .await
+            .ok(),
+        (Some(current_address_id), None) => {
+            delete_address_by_id(&mut *conn, current_address_id).await?;
+            None
+        }
+        (Some(current_address_id), Some(address_user_input)) => {
+            if let Some(user_address_id) = address_user_input.id.as_uuid()
+                && user_address_id == current_address_id
+            {
+                update_address(&mut *conn, address_user_input).await.ok()
+            } else {
+                return Err(RepositoryError::InvalidState(
+                    "unexpected mailing_address id missmatch",
+                ));
+            }
+        }
+    };
+
+    let _ = sqlx::query_as::<_, OwnerProfile>(
+        r#"
             UPDATE owner_profile
             SET name = $1,
                 contact_name = $2,
@@ -173,25 +186,22 @@ impl OwnerProfileRepository for PgPool {
             WHERE id = $10
             RETURNING *
             "#,
-        )
-        .bind(owner_profile_user_input.name.as_str()?)
-        .bind(contact_name)
-        .bind(owner_profile_user_input.email.as_str()?)
-        .bind(owner_profile_user_input.website.as_str())
-        .bind(owner_profile_user_input.document_prefix.as_str())
-        .bind(owner_profile_user_input.phone_number.as_str())
-        .bind(owner_profile_user_input.owner_profile_type.as_str()?)
-        .bind(billing_address.map(|v| v.id))
-        .bind(mailing_address.map(|v| v.id))
-        .bind(id)
-        .bind(owner_profile_user_input.vat_number.as_str())
-        .fetch_one(&mut *tx)
-        .await?;
+    )
+    .bind(owner_profile_user_input.name.as_str()?)
+    .bind(contact_name)
+    .bind(owner_profile_user_input.email.as_str()?)
+    .bind(owner_profile_user_input.website.as_str())
+    .bind(owner_profile_user_input.document_prefix.as_str())
+    .bind(owner_profile_user_input.phone_number.as_str())
+    .bind(owner_profile_user_input.owner_profile_type.as_str()?)
+    .bind(billing_address.map(|v| v.id))
+    .bind(mailing_address.map(|v| v.id))
+    .bind(id)
+    .bind(owner_profile_user_input.vat_number.as_str())
+    .fetch_one(&mut *conn)
+    .await?;
 
-        tx.commit().await?;
-
-        Ok(self.get_full().await?)
-    }
+    Ok(())
 }
 
 pub async fn get_resolved_owner_profile<'e, E>(

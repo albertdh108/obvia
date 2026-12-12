@@ -19,6 +19,7 @@
 
 import { z } from "zod";
 import { schemaGuard, successResponseSchema } from "@/lib/api/schemas";
+import { ownerProfileErrorsSchema } from "@/components/modules/settings/owner_profile/lib/schemas";
 
 /** The reports a country pack can have (`GET /api/countries/company`). */
 export const PACK_REPORTS = [
@@ -36,6 +37,8 @@ export const companyPackSchema = z.looseObject({
     reports: z.array(z.string()),
     bank_formats: z.array(z.string()),
     chart_templates: z.array(z.string()),
+    currency: z.string().nullish(),
+    languages: z.array(z.string()).nullish(),
 });
 export type CompanyPack = z.infer<typeof companyPackSchema>;
 
@@ -70,6 +73,15 @@ export const nationalTaxCategorySchema = z.looseObject({
 });
 export type NationalTaxCategory = z.infer<typeof nationalTaxCategorySchema>;
 
+/** What onboarding installs and asks (`countries/<cc>/setup.json`). */
+export const setupSchema = z.looseObject({
+    currency: z.string(),
+    languages: z.array(z.string()),
+    chart_template: z.string().nullish(),
+    identifiers: z.array(z.string()),
+});
+export type Setup = z.infer<typeof setupSchema>;
+
 export const countryViewSchema = z.looseObject({
     country: z.string(),
     name: z.string(),
@@ -77,6 +89,7 @@ export const countryViewSchema = z.looseObject({
     selectable: z.boolean(),
     address_format: addressFormatSchema.nullish(),
     tax_categories: z.array(nationalTaxCategorySchema).nullish(),
+    setup: setupSchema.nullish(),
 });
 
 /** `GET /api/countries`: the countries with a pack and shared data. */
@@ -109,3 +122,31 @@ export type LegalMentions = z.infer<typeof legalMentionsSchema>;
 export const isLegalMentionsResponse = schemaGuard(
     successResponseSchema(legalMentionsSchema),
 );
+
+/** `GET /api/onboarding`: whether the company still chooses its country. */
+export const onboardingStatusSchema = z.looseObject({
+    state: z.enum(["needed", "confirm", "done"]),
+    country: z.string().nullish(),
+});
+export type OnboardingStatus = z.infer<typeof onboardingStatusSchema>;
+export const isOnboardingStatusResponse = schemaGuard(
+    successResponseSchema(onboardingStatusSchema),
+);
+
+/** `POST /api/onboarding`: what was installed. */
+export const installOutcomeSchema = z.looseObject({
+    outcome: z.enum(["installed", "already_done", "has_country"]),
+});
+export const isInstallOutcomeResponse = schemaGuard(
+    successResponseSchema(installOutcomeSchema),
+);
+
+/** The field errors of onboarding: its own and those of the company. */
+export const onboardingErrorsSchema = z.looseObject({
+    country: z.string().nullish(),
+    language: z.string().nullish(),
+    iban: z.string().nullish(),
+    owner_profile: ownerProfileErrorsSchema.nullish(),
+});
+export type OnboardingErrors = z.infer<typeof onboardingErrorsSchema>;
+export const isOnboardingErrors = schemaGuard(onboardingErrorsSchema);

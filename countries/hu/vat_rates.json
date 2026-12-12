@@ -1,0 +1,72 @@
+{
+  "vat_rates": [
+    {
+      "key": "AK27",
+      "category": "AK",
+      "rate": "27",
+      "default": true,
+      "description": {
+        "nl": "ÁFA 27%",
+        "fr": "TVA 27%",
+        "en": "VAT 27%",
+        "hu": "ÁFA 27%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
+        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "AK18",
+      "category": "AK",
+      "rate": "18",
+      "default": false,
+      "description": {
+        "nl": "ÁFA 18%",
+        "fr": "TVA 18%",
+        "en": "VAT 18%",
+        "hu": "ÁFA 18%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
+        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "AK5",
+      "category": "AK",
+      "rate": "5",
+      "default": false,
+      "description": {
+        "nl": "ÁFA 5%",
+        "fr": "TVA 5%",
+        "en": "VAT 5%",
+        "hu": "ÁFA 5%"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
+        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "AAM",
+      "category": "AAM",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Alanyi adómentes",
+        "fr": "Alanyi adómentes",
+        "en": "Alanyi adómentes",
+        "hu": "Alanyi adómentes"
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "Áfa tv. (Act CXXVII of 2007) § 82 (27 %) and annex 3 (5 %, 18 %); AAM: XIII. fejezet (to verify)",
+        "note": "As the upstream Obvia uses them; valid_from: an early date (to verify)."
+      }
+    }
+  ]
+}

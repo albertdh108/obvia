@@ -1,0 +1,21 @@
+{
+  "setup": {
+    "currency": "EUR",
+    "languages": ["nl", "fr"],
+    "chart_template": "be_mar",
+    "identifiers": ["vat_number", "iban"],
+    "accounts": {
+      "receivable": "400",
+      "revenue": "700",
+      "vat": "4510",
+      "payable": "440",
+      "deductible_vat": "4110",
+      "suspense": "499"
+    },
+    "bank_account": "5500",
+    "source": {
+      "law": "MAR (KB 21 October 2018, annex 1): 400 trade debtors, 440 suppliers, 4110 recoverable VAT, 4510 VAT payable, 499 suspense, 5500 bank current account, 700 sales",
+      "note": "Defaults chosen by Obvia; the owner can change every account in the settings."
+    }
+  }
+}

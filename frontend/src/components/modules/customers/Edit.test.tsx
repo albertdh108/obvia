@@ -47,6 +47,7 @@ vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
         chart_templates: [],
     }),
     companyCountry: () => "BE",
+    companyCurrency: () => "EUR",
     companyChanged: () => undefined,
 }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));

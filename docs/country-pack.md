@@ -354,6 +354,26 @@ document date instead would change the answer only for documents before
 2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
 predates 2021, so it changes no output).
 
+A7 is built (12 Dec 2026): onboarding. A company without a stored country
+is sent to `/elso-inditas` (the database list and the user settings stay
+reachable). Step 1: the country, among the complete packs; another one shows
+the message with the link. Step 2: what the pack installs, and the language
+where the pack has several (BE: nl, fr). Step 3: the identifiers of the
+country (`setup.json`: BE VAT number and IBAN, HU adószám), the company and
+its address in the country's format. Nothing is sent before the last step:
+`POST /api/onboarding` checks everything (complete pack, number and address
+of that country, language of the pack, IBAN) and then writes in one
+transaction: the chart (MAR for BE, the code of the template loader), the
+standard journals (the code of "create defaults") and a bank journal with the
+IBAN, the VAT rates of `vat_rates.json` with the pack's legal mentions, the
+default accounts and journals of the invoicing settings, the language, the
+owner profile and `company_country` (not derived). Every step only adds what
+is missing; a second request changes nothing, another country is refused
+(409). A company whose country the migration derived (`derived`) only
+confirms it once (`POST /api/onboarding/confirm`); nothing is installed. The
+default currency of new records is the pack's (`GET /api/countries/company`),
+forint while unknown. Tested on a new tenant in the dev environment.
+
 A6 is built (12 Dec 2026): the Hungarian code is in the HU pack
 (`backend/src/countries/hu.rs`, `hu/address.rs`, data in `countries/hu/`):
 the address line, the postal-code lookup, the VAT categories

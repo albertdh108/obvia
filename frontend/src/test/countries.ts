@@ -185,6 +185,12 @@ export const COUNTRIES: Countries = {
             complete: true,
             selectable: true,
             address_format: BE_ADDRESS,
+            setup: {
+                currency: "EUR",
+                languages: ["nl", "fr"],
+                chart_template: "be_mar",
+                identifiers: ["vat_number", "iban"],
+            },
         },
         {
             country: "HU",
@@ -193,6 +199,12 @@ export const COUNTRIES: Countries = {
             selectable: true,
             address_format: HU_ADDRESS,
             tax_categories: HU_TAX_CATEGORIES,
+            setup: {
+                currency: "HUF",
+                languages: ["hu"],
+                chart_template: null,
+                identifiers: ["vat_number"],
+            },
         },
         {
             country: "NL",

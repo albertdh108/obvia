@@ -25,6 +25,8 @@ country data from the server, never from their own copy.
 | `pack.json` | `country` (ISO code), `name`, `complete`: only a complete pack can be chosen for a company |
 | `README.md` | the legislation that bears on ERP software, with sources, and what Obvia implements |
 | `address.json` | the address format of the country (below) |
+| `setup.json` | only for a complete pack: what onboarding installs and asks (currency, languages, chart template, identifiers, default accounts, bank journal account) |
+| `vat_rates.json` | only for a complete pack: the VAT rates a new company gets, dated |
 | `tax_categories.json` | only for a country with VAT categories of its own (Hungary): code and group in the tax form; without it the European categories apply |
 | other `.json` files | dated data: VAT rates, legal mentions, chart of accounts, return grids, parameters |
 

@@ -18,7 +18,13 @@
  */
 
 import { apiRequest } from "@/lib/api/request";
+import type { ApiResult } from "@/lib/api/types";
+import type { Address } from "@/components/modules/address/lib/interface";
 import {
+    isInstallOutcomeResponse,
+    isOnboardingErrors,
+    isOnboardingStatusResponse,
+    type OnboardingErrors,
     isCompanyPackResponse,
     isCountriesResponse,
     isLegalMentionsResponse,
@@ -56,4 +62,71 @@ export function legalMentions(
         `/api/countries/legal_mentions?country=${q(country)}&date=${q(date)}`,
         { method: "GET", token, signal, guard: isLegalMentionsResponse },
     );
+}
+
+/** Whether the active company still has to choose or confirm its country. */
+export function onboardingStatus(token: string | null, signal?: AbortSignal) {
+    return apiRequest("/api/onboarding", {
+        method: "GET",
+        token,
+        signal,
+        guard: isOnboardingStatusResponse,
+    });
+}
+
+/** The company data asked during onboarding. */
+export interface OnboardingInput {
+    country: string;
+    language: string;
+    iban: string;
+    name: string;
+    contactName: string;
+    email: string;
+    vatNumber: string;
+    ownerProfileType: string;
+    billingAddress: Address;
+}
+
+/** Set up the company: one request, one transaction on the server. */
+export function onboardingInstall(
+    input: OnboardingInput,
+    token: string | null,
+    signal?: AbortSignal,
+): Promise<ApiResult<{ data: { outcome: string } }, OnboardingErrors>> {
+    return apiRequest("/api/onboarding", {
+        method: "POST",
+        token,
+        signal,
+        guard: isInstallOutcomeResponse,
+        formErrorGuard: isOnboardingErrors,
+        body: {
+            country: input.country,
+            language: input.language,
+            iban: input.iban,
+            owner_profile: {
+                id: null,
+                name: input.name,
+                contact_name: input.contactName,
+                email: input.email,
+                website: "",
+                document_prefix: "",
+                phone_number: "",
+                vat_number: input.vatNumber,
+                owner_profile_type: input.ownerProfileType,
+                billing_address: input.billingAddress,
+                mailing_address: null,
+            },
+        },
+    });
+}
+
+/** Confirm the country the migration derived. */
+export function onboardingConfirm(token: string | null, signal?: AbortSignal) {
+    return apiRequest("/api/onboarding/confirm", {
+        method: "POST",
+        token,
+        signal,
+        guard: isOnboardingStatusResponse,
+        body: {},
+    });
 }

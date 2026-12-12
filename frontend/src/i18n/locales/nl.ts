@@ -448,6 +448,41 @@ export const nl: Translation = {
             "Er is nog geen landenpakket voor {{country}}. Stuur ons de gegevens (btw-tarieven, rekeningstelsel, wettelijke vermeldingen, ...) en wij bouwen het pakket, of bouw het zelf.",
         how_to_add: "Een land toevoegen",
     },
+    onboarding: {
+        title: "Je bedrijf instellen",
+        intro: "Kies het land van je bedrijf. Het landenpakket van dat land installeert het rekeningstelsel, de btw-tarieven, de dagboeken en de wettelijke vermeldingen.",
+        step_country: "1. Land",
+        step_install: "2. Wat het pakket installeert",
+        step_company: "3. Gegevens van het bedrijf",
+        country: "Land van het bedrijf",
+        other_country: "Ander land",
+        not_complete: "nog geen volledig pakket",
+        installs_chart: "Rekeningstelsel: {{name}}",
+        installs_no_chart: "Geen rekeningstelsel: dit pakket heeft er nog geen",
+        installs_rates:
+            "Btw-tarieven en -categorieën, met hun wettelijke vermeldingen",
+        installs_journals:
+            "Dagboeken: verkopen, aankopen, diversen, opening, en bank met je IBAN",
+        installs_currency: "Munt: {{currency}}",
+        chart_be_mar: "minimumindeling (MAR)",
+        language: "Taal van facturen en dagboeken",
+        vat_number: "Btw-nummer (ondernemingsnummer)",
+        iban: "IBAN (eigen bankrekening)",
+        contact_name: "Contactpersoon",
+        next: "Volgende",
+        install: "Bedrijf instellen",
+        installing: "Bezig met instellen...",
+        done: "Het bedrijf is ingesteld.",
+        nothing_saved:
+            "Er wordt niets opgeslagen tot je op Bedrijf instellen klikt. Annuleren kan altijd.",
+        confirm_title: "Land van het bedrijf bevestigen",
+        confirm_text:
+            "Obvia leidde het land van je bedrijf af uit het btw-nummer of het adres: {{country}}. Klopt dat?",
+        confirm_button: "Ja, bevestigen",
+        confirm_wrong:
+            "Klopt het niet? Pas dan eerst het btw-nummer of het adres aan in Mijn gegevens.",
+        own_data: "Naar Mijn gegevens",
+    },
     address: {
         address: "Adres",
         full_address: "Volledig adres",

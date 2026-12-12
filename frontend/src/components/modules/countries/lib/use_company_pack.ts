@@ -53,6 +53,11 @@ export function companyCountry(): string | null {
     return cache?.pack.country ?? null;
 }
 
+/** The default currency of the company's pack once known, else `null`. */
+export function companyCurrency(): string | null {
+    return cache?.pack.currency ?? null;
+}
+
 /**
  * The pack of the active company, `null` while unknown (no company, still
  * loading or the request failed). Read again when the company changes.

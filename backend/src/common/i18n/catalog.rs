@@ -1032,6 +1032,36 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Il n'y a pas d'exercice pour cette date",
     },
     Entry {
+        hu: "Az adószám nem a választott ország adószáma",
+        en: "The VAT number is not one of the chosen country",
+        nl: "Het btw-nummer is niet van het gekozen land",
+        fr: "Le numéro de TVA n’est pas celui du pays choisi",
+    },
+    Entry {
+        hu: "A cím nem a választott országban van",
+        en: "The address is not in the chosen country",
+        nl: "Het adres ligt niet in het gekozen land",
+        fr: "L’adresse n’est pas dans le pays choisi",
+    },
+    Entry {
+        hu: "Ez a nyelv ebben az országban nem választható",
+        en: "This language cannot be chosen in this country",
+        nl: "Deze taal kan in dit land niet gekozen worden",
+        fr: "Cette langue ne peut pas être choisie dans ce pays",
+    },
+    Entry {
+        hu: "A cég országa már be van állítva",
+        en: "The company's country is already set",
+        nl: "Het land van het bedrijf is al ingesteld",
+        fr: "Le pays de l’entreprise est déjà défini",
+    },
+    Entry {
+        hu: "Nincs megerősítendő ország",
+        en: "There is no country to confirm",
+        nl: "Er is geen land om te bevestigen",
+        fr: "Il n’y a pas de pays à confirmer",
+    },
+    Entry {
         hu: "Ehhez az országhoz még nincs országcsomag",
         en: "There is no country pack for this country yet",
         nl: "Er is nog geen landenpakket voor dit land",

@@ -25,6 +25,8 @@ are relied on.
 |---|---|---|
 | `pack.json` | country, name, complete | – |
 | `address.json` | address format: three types (full address, land registry number, PO box), public space name and type, building, stairway, floor, door; postal-code lookup | – |
+| `setup.json` | onboarding: forint, Hungarian, adószám asked; no chart, so no default accounts and no bank journal | – |
+| `vat_rates.json` | rates installed at onboarding: AK 27, 18, 5 % and AAM (to verify) | entries |
 | `tax_categories.json` | the Hungarian VAT categories with their group in the tax form and the section of the act | – |
 
 ## What the pack offers

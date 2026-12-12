@@ -74,6 +74,7 @@ vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
     useCompanyPack: () =>
         mocks.companyCountry ? { country: mocks.companyCountry } : null,
     companyCountry: () => mocks.companyCountry,
+    companyCurrency: () => null,
     companyChanged: () => undefined,
 }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));

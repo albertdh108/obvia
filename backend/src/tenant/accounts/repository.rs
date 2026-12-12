@@ -215,26 +215,39 @@ impl AccountsRepository for PgPool {
     }
 
     async fn insert_missing(&self, accounts: Vec<NewAccount>, sub: Uuid) -> RepositoryResult<u64> {
-        let codes: Vec<String> = accounts.iter().map(|a| a.code.clone()).collect();
-        let names: Vec<String> = accounts.iter().map(|a| a.name.clone()).collect();
-        let posting: Vec<bool> = accounts.iter().map(|a| a.allows_posting).collect();
         let mut tx = self.begin().await?;
-        let result = sqlx::query(
-            "INSERT INTO accounting_accounts (code, name, allows_posting, created_by_id)
+        let added = insert_missing_accounts(&mut tx, accounts, sub).await?;
+        tx.commit().await?;
+        Ok(added)
+    }
+}
+
+/// Add the accounts whose code is missing, and fill the settings that the
+/// Belgian chart provides; in the caller's transaction (also onboarding).
+pub async fn insert_missing_accounts(
+    conn: &mut sqlx::PgConnection,
+    accounts: Vec<NewAccount>,
+    sub: Uuid,
+) -> RepositoryResult<u64> {
+    let codes: Vec<String> = accounts.iter().map(|a| a.code.clone()).collect();
+    let names: Vec<String> = accounts.iter().map(|a| a.name.clone()).collect();
+    let posting: Vec<bool> = accounts.iter().map(|a| a.allows_posting).collect();
+    let result = sqlx::query(
+        "INSERT INTO accounting_accounts (code, name, allows_posting, created_by_id)
              SELECT code, name, allows_posting, $4
              FROM UNNEST($1::TEXT[], $2::TEXT[], $3::BOOLEAN[]) AS t(code, name, allows_posting)
              ON CONFLICT (code) DO NOTHING",
-        )
-        .bind(codes)
-        .bind(names)
-        .bind(posting)
-        .bind(sub)
-        .execute(&mut *tx)
-        .await?;
-        // The VAT current accounts of the Belgian chart become the default
-        // settlement accounts of the VAT return, and the equity and payable
-        // accounts the defaults of the year-end closing (still changeable).
-        sqlx::query(
+    )
+    .bind(codes)
+    .bind(names)
+    .bind(posting)
+    .bind(sub)
+    .execute(&mut *conn)
+    .await?;
+    // The VAT current accounts of the Belgian chart become the default
+    // settlement accounts of the VAT return, and the equity and payable
+    // accounts the defaults of the year-end closing (still changeable).
+    sqlx::query(
             "UPDATE invoicing_settings SET
                  vat_settlement_recoverable_account_id = coalesce(vat_settlement_recoverable_account_id,
                      (SELECT id FROM accounting_accounts
@@ -264,9 +277,7 @@ impl AccountsRepository for PgPool {
                      (SELECT id FROM accounting_accounts
                       WHERE code = '473' AND allows_posting AND is_active))",
         )
-        .execute(&mut *tx)
+        .execute(&mut *conn)
         .await?;
-        tx.commit().await?;
-        Ok(result.rows_affected())
-    }
+    Ok(result.rows_affected())
 }

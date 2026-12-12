@@ -32,8 +32,12 @@ pub mod eu;
 pub mod handler;
 pub mod hu;
 pub mod middleware;
+pub mod onboarding;
+#[cfg(test)]
+mod onboarding_tests;
 pub mod repository;
 pub mod routes;
+pub mod setup;
 
 use crate::common::error::RepositoryResult;
 use crate::countries::be::LegalMention;
@@ -139,6 +143,15 @@ pub trait CountryPack: Send + Sync {
     /// country has one.
     fn payment_reference(&self, _year: i32, _number: i32) -> Option<String> {
         None
+    }
+    /// What a new company of the country gets (onboarding); only a pack
+    /// that can be chosen has it.
+    fn setup(&self) -> Option<&'static setup::Setup> {
+        None
+    }
+    /// The VAT rates installed for a new company, valid on `on`.
+    fn vat_rates(&self, _on: NaiveDate) -> Vec<&'static Dated<setup::VatRate>> {
+        Vec::new()
     }
 }
 
@@ -402,6 +415,8 @@ mod tests {
             "be/versions.json annual_accounts",
             "be/versions.json chart_of_accounts",
             "be/versions.json vat_return",
+            "be/vat_rates.json vat_rates",
+            "hu/vat_rates.json vat_rates",
             "eu/identifier_schemes.json identifier_schemes",
             "eu/member_states.json member_states",
             "eu/member_states.json other_vat_areas",

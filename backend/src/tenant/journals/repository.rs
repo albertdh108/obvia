@@ -219,38 +219,49 @@ impl JournalsRepository for PgPool {
     }
 
     async fn insert_defaults(&self, journals: Vec<NewJournal>, sub: Uuid) -> RepositoryResult<u64> {
-        let codes: Vec<String> = journals.iter().map(|j| j.code.clone()).collect();
-        let names: Vec<String> = journals.iter().map(|j| j.name.clone()).collect();
-        let types: Vec<String> = journals.iter().map(|j| j.journal_type.clone()).collect();
         let mut tx = self.begin().await?;
-        let result = sqlx::query(
-            "INSERT INTO accounting_journals (code, name, journal_type, created_by_id)
+        let added = insert_default_journals(&mut tx, journals, sub).await?;
+        tx.commit().await?;
+        Ok(added)
+    }
+}
+
+/// Add the journals whose type is missing and make them the year-end
+/// defaults; in the caller's transaction (also onboarding).
+pub async fn insert_default_journals(
+    conn: &mut sqlx::PgConnection,
+    journals: Vec<NewJournal>,
+    sub: Uuid,
+) -> RepositoryResult<u64> {
+    let codes: Vec<String> = journals.iter().map(|j| j.code.clone()).collect();
+    let names: Vec<String> = journals.iter().map(|j| j.name.clone()).collect();
+    let types: Vec<String> = journals.iter().map(|j| j.journal_type.clone()).collect();
+    let result = sqlx::query(
+        "INSERT INTO accounting_journals (code, name, journal_type, created_by_id)
              SELECT t.code, t.name, t.journal_type, $4
              FROM UNNEST($1::TEXT[], $2::TEXT[], $3::TEXT[]) AS t(code, name, journal_type)
              WHERE NOT EXISTS (
                  SELECT 1 FROM accounting_journals j WHERE j.journal_type = t.journal_type)
              ON CONFLICT (code) DO NOTHING",
-        )
-        .bind(codes)
-        .bind(names)
-        .bind(types)
-        .bind(sub)
-        .execute(&mut *tx)
-        .await?;
-        // The year-end closing uses the miscellaneous and opening journals
-        // by default (still changeable).
-        sqlx::query(
-            "UPDATE invoicing_settings SET
+    )
+    .bind(codes)
+    .bind(names)
+    .bind(types)
+    .bind(sub)
+    .execute(&mut *conn)
+    .await?;
+    // The year-end closing uses the miscellaneous and opening journals
+    // by default (still changeable).
+    sqlx::query(
+        "UPDATE invoicing_settings SET
                  closing_journal_id = coalesce(closing_journal_id,
                      (SELECT id FROM accounting_journals WHERE journal_type = 'miscellaneous'
                       AND is_active ORDER BY created_at, code LIMIT 1)),
                  opening_journal_id = coalesce(opening_journal_id,
                      (SELECT id FROM accounting_journals WHERE journal_type = 'opening'
                       AND is_active ORDER BY created_at, code LIMIT 1))",
-        )
-        .execute(&mut *tx)
-        .await?;
-        tx.commit().await?;
-        Ok(result.rows_affected())
-    }
+    )
+    .execute(&mut *conn)
+    .await?;
+    Ok(result.rows_affected())
 }

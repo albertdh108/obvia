@@ -135,6 +135,8 @@ pub struct CountryView {
     pub address_format: Option<AddressFormat>,
     /// The pack's national VAT categories; `null`: the European ones.
     pub tax_categories: Option<Vec<crate::countries::NationalTaxCategory>>,
+    /// What onboarding installs and asks; `null` when it cannot be chosen.
+    pub setup: Option<crate::countries::setup::Setup>,
 }
 
 /// The country data the screens need.
@@ -170,6 +172,11 @@ pub fn countries(date: NaiveDate) -> Countries {
                         None
                     },
                     tax_categories: pack.tax_categories().map(<[_]>::to_vec),
+                    setup: if has_pack {
+                        pack.setup().cloned()
+                    } else {
+                        None
+                    },
                 }
             })
             .collect(),
@@ -232,6 +239,10 @@ pub struct CompanyPack {
     pub reports: Vec<String>,
     pub bank_formats: Vec<String>,
     pub chart_templates: Vec<String>,
+    /// The default currency of new records; `null`: none (legacy pack).
+    pub currency: Option<String>,
+    /// The languages a company of the country can choose.
+    pub languages: Vec<String>,
 }
 
 /// The pack of a company in `country`.
@@ -244,6 +255,11 @@ pub fn company_pack_view(country: Option<String>) -> CompanyPack {
         reports: owned(pack.reports()),
         bank_formats: owned(pack.bank_formats()),
         chart_templates: owned(pack.chart_templates()),
+        currency: pack.setup().map(|s| s.currency.clone()),
+        languages: pack
+            .setup()
+            .map(|s| s.languages.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -376,6 +392,8 @@ mod tests {
         assert_eq!(be["selectable"], true);
         assert_eq!(be["address_format"]["line_style"], "street_first");
         assert!(be["tax_categories"].is_null());
+        assert_eq!(be["setup"]["identifiers"], json!(["vat_number", "iban"]));
+        assert_eq!(be["setup"]["chart_template"], "be_mar");
         let nl = data["countries"]
             .as_array()
             .unwrap()
@@ -384,6 +402,7 @@ mod tests {
             .unwrap();
         assert_eq!(nl["selectable"], false);
         assert!(nl["address_format"].is_null());
+        assert!(nl["setup"].is_null());
         assert_eq!(
             data["international_address_format"]["types"],
             json!(["full_address"])
@@ -423,9 +442,12 @@ mod tests {
         assert_eq!(be.reports.len(), 4);
         assert_eq!(be.bank_formats, ["coda"]);
         assert_eq!(be.chart_templates, ["be_mar"]);
+        assert_eq!(be.currency.as_deref(), Some("EUR"));
+        assert_eq!(be.languages, ["nl", "fr"]);
         let hu = company_pack_view(Some("HU".into()));
         assert!(hu.reports.is_empty() && hu.bank_formats.is_empty());
         assert!(hu.chart_templates.is_empty());
+        assert_eq!(hu.currency.as_deref(), Some("HUF"));
         // Unknown country or a country without a pack: no reports, but CODA
         // and the Belgian chart as before the packs.
         for legacy in [None, Some("NL".to_string())] {
