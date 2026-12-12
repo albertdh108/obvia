@@ -40,6 +40,8 @@ export const companyPackSchema = z.looseObject({
     account_reference_scheme: z.string().nullish(),
     currency: z.string().nullish(),
     languages: z.array(z.string()).nullish(),
+    /** The yearly limit of the small business exemption (NL: KOR); `null`: none. */
+    small_business_limit: z.string().nullish(),
 });
 export type CompanyPack = z.infer<typeof companyPackSchema>;
 
@@ -153,3 +155,24 @@ export const onboardingErrorsSchema = z.looseObject({
 });
 export type OnboardingErrors = z.infer<typeof onboardingErrorsSchema>;
 export const isOnboardingErrors = schemaGuard(onboardingErrorsSchema);
+
+/** The small business exemption of the company (NL: KOR). */
+export const smallBusinessSchema = z.looseObject({
+    available: z.boolean(),
+    enabled: z.boolean(),
+    start_date: z.string().nullish(),
+    year: z.number(),
+    limit: z.string().nullish(),
+    turnover: z.string(),
+    remaining: z.string().nullish(),
+    limit_reached: z.boolean(),
+});
+export type SmallBusiness = z.infer<typeof smallBusinessSchema>;
+export const isSmallBusinessResponse = schemaGuard(
+    successResponseSchema(smallBusinessSchema),
+);
+export const smallBusinessErrorsSchema = z.looseObject({
+    start_date: z.string().nullish(),
+});
+export type SmallBusinessErrors = z.infer<typeof smallBusinessErrorsSchema>;
+export const isSmallBusinessErrors = schemaGuard(smallBusinessErrorsSchema);

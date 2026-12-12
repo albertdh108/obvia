@@ -299,13 +299,26 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                     <PeppolErrors errors={invoice.peppol_errors} />
                 </div>,
             ]);
-        if (invoice.structured_reference)
+        if (invoice.structured_reference) {
+            // An RF creditor reference (ISO 11649) in groups of four, as on
+            // the PDF; the Belgian structured reference as stored.
+            const rf = invoice.structured_reference.startsWith("RF");
             info.push([
-                t("sales.structured_reference"),
+                t(
+                    rf
+                        ? "sales.payment_reference"
+                        : "sales.structured_reference",
+                ),
                 <span className="font-mono">
-                    {invoice.structured_reference}
+                    {rf
+                        ? (
+                              invoice.structured_reference.match(/.{1,4}/g) ??
+                              []
+                          ).join(" ")
+                        : invoice.structured_reference}
                 </span>,
             ]);
+        }
         if (invoice.journal_entry_id)
             info.push([
                 t("sales.journal_entry"),

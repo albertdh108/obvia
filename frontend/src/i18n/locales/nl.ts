@@ -449,6 +449,19 @@ export const nl: Translation = {
             "Er is nog geen landenpakket voor {{country}}. Stuur ons de gegevens (btw-tarieven, rekeningstelsel, wettelijke vermeldingen, ...) en wij bouwen het pakket, of bouw het zelf.",
         how_to_add: "Een land toevoegen",
     },
+    small_business: {
+        title: "Kleineondernemersregeling (KOR)",
+        intro: "Zolang de regeling aan staat, krijgen je facturen geen btw en wel de vermelding van de regeling. Een factuur die de jaargrens overschrijdt, wordt geweigerd: zet de regeling dan uit en factureer met btw.",
+        enabled: "Regeling toepassen",
+        start_date: "Begindatum",
+        turnover: "Binnenlandse omzet {{year}}",
+        limit: "Grens",
+        remaining: "Nog tot de grens",
+        limit_reached:
+            "De omzet heeft de grens van de regeling bereikt. Zet de regeling uit en factureer met btw.",
+        mention_to_verify:
+            "De vermelding op de factuur is nog na te kijken door de boekhouder.",
+    },
     onboarding: {
         title: "Je bedrijf instellen",
         intro: "Kies het land van je bedrijf. Het landenpakket van dat land installeert het rekeningstelsel, de btw-tarieven, de dagboeken en de wettelijke vermeldingen.",
@@ -923,6 +936,7 @@ export const nl: Translation = {
         sent: "De mail is verstuurd.",
         journal_entry: "Boeking",
         structured_reference: "Gestructureerde mededeling",
+        payment_reference: "Betalingskenmerk",
         save_and_finalize: "Opslaan en definitief maken",
         incl_vat: "incl. btw: {{value}}",
         inactive_tax: "Dit btw-tarief is niet meer actief. Kies een ander.",

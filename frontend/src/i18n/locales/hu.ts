@@ -452,6 +452,19 @@ export const hu = {
             "{{country}} országhoz még nincs országcsomag. Küldje el nekünk az adatokat (áfakulcsok, számlatükör, kötelező szövegek, ...), és mi elkészítjük a csomagot, vagy készítse el maga.",
         how_to_add: "Ország hozzáadása",
     },
+    small_business: {
+        title: "Kisvállalkozói mentesség (KOR)",
+        intro: "Amíg a mentesség be van kapcsolva, a számlák áfa nélkül, a mentesség szövegével készülnek. Az éves határt átlépő számlát a rendszer elutasítja: ilyenkor kapcsolja ki a mentességet, és számlázzon áfával.",
+        enabled: "Mentesség alkalmazása",
+        start_date: "Kezdőnap",
+        turnover: "Belföldi árbevétel {{year}}",
+        limit: "Határ",
+        remaining: "Hátralévő a határig",
+        limit_reached:
+            "Az árbevétel elérte a mentesség határát. Kapcsolja ki a mentességet, és számlázzon áfával.",
+        mention_to_verify:
+            "A számlán szereplő szöveget a könyvelőnek még ellenőriznie kell.",
+    },
     onboarding: {
         title: "A cég beállítása",
         intro: "Válassza ki a cég országát. Az ország csomagja telepíti a számlatükröt, az áfakulcsokat, a naplókat és a kötelező szövegeket.",
@@ -925,6 +938,7 @@ export const hu = {
         sent: "Az e-mail elküldve.",
         journal_entry: "Könyvelési tétel",
         structured_reference: "Strukturált közlemény",
+        payment_reference: "Fizetési hivatkozás",
         save_and_finalize: "Mentés és véglegesítés",
         incl_vat: "bruttó: {{value}}",
         inactive_tax: "Ez az áfakulcs már nem aktív. Válasszon másikat.",

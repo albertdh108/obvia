@@ -30,6 +30,7 @@
 #set text(size: 9.5pt)
 
 #let seller = doc.seller
+#let exempt = field(seller, "small_business_exemption")
 #let customer = doc.customer
 
 #grid(
@@ -99,18 +100,24 @@
   columns: (1fr, auto),
   column-gutter: 1cm,
   [
-    #table(
-      columns: (1fr, auto, auto),
-      stroke: none,
-      inset: 4pt,
-      align: (left, right, right),
-      table.header([*#tr("ÁFA")*], [*#tr("Alap")*], [*#tr("ÁFA")*]),
-      ..doc.vat_breakdown.map(v => (
-        if v.label != "" { v.label } else { v.rate }, v.base, v.vat,
-      )).flatten(),
-    )
-    #for v in doc.vat_breakdown [
-      #if v.legal_text != "" [#text(size: 8pt)[#v.legal_text] \ ]
+    // Under a small business exemption (the Dutch KOR) the invoice shows
+    // no VAT at all, only the exemption's mention.
+    #if exempt != "" [
+      #text(size: 9pt)[#exempt]
+    ] else [
+      #table(
+        columns: (1fr, auto, auto),
+        stroke: none,
+        inset: 4pt,
+        align: (left, right, right),
+        table.header([*#tr("ÁFA")*], [*#tr("Alap")*], [*#tr("ÁFA")*]),
+        ..doc.vat_breakdown.map(v => (
+          if v.label != "" { v.label } else { v.rate }, v.base, v.vat,
+        )).flatten(),
+      )
+      #for v in doc.vat_breakdown [
+        #if v.legal_text != "" [#text(size: 8pt)[#v.legal_text] \ ]
+      ]
     ]
   ],
   [
@@ -120,7 +127,7 @@
       inset: 4pt,
       align: (left, right),
       [#tr("Nettó összesen")], [#doc.total_net],
-      [#tr("ÁFA összesen")], [#doc.total_vat],
+      ..if exempt == "" { ([#tr("ÁFA összesen")], [#doc.total_vat]) } else { () },
       table.hline(),
       [*#if doc.kind == "invoice" [#tr("Fizetendő")] else [#tr("Összesen")]*], [*#doc.total*],
     )
@@ -137,7 +144,9 @@
       ([#tr("Bankszámla")], [#field(seller, "iban") #if field(seller, "bic") != "" [(BIC #field(seller, "bic"))]])
     } else { () },
     ..if doc.structured_reference != "" {
-      ([#tr("Közlemény")], [*#doc.structured_reference*])
+      // An RF creditor reference (ISO 11649) or the Belgian structured one.
+      let label = if doc.structured_reference.starts-with("RF") { tr("Fizetési hivatkozás") } else { tr("Közlemény") }
+      ([#label], [*#doc.structured_reference*])
     } else { () },
   )
 ]

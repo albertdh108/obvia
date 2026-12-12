@@ -28,6 +28,8 @@ import {
     isCompanyPackResponse,
     isCountriesResponse,
     isLegalMentionsResponse,
+    isSmallBusinessErrors,
+    isSmallBusinessResponse,
 } from "./schemas";
 
 /** The pack of the active company: its reports and formats. */
@@ -131,5 +133,31 @@ export function onboardingConfirm(token: string | null, signal?: AbortSignal) {
         signal,
         guard: isOnboardingStatusResponse,
         body: {},
+    });
+}
+
+/** The small business exemption (NL: KOR) and the turnover of this year. */
+export function smallBusiness(token: string | null, signal?: AbortSignal) {
+    return apiRequest("/api/countries/small_business", {
+        method: "GET",
+        token,
+        signal,
+        guard: isSmallBusinessResponse,
+    });
+}
+
+/** Turn the small business exemption on (from a date) or off. */
+export function saveSmallBusiness(
+    setting: { enabled: boolean; start_date: string | null },
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest("/api/countries/small_business", {
+        method: "PUT",
+        token,
+        signal,
+        guard: isSmallBusinessResponse,
+        formErrorGuard: isSmallBusinessErrors,
+        body: setting,
     });
 }

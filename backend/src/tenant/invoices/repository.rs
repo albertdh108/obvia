@@ -83,6 +83,10 @@ pub enum FinalizeOutcome {
     DateBeforeLastFinal,
     /// The company's name, address or VAT number is missing.
     SellerIncomplete,
+    /// Under the small business exemption a line has VAT or is not exempt.
+    VatUnderExemption,
+    /// The invoice brings the year's turnover over the exemption's limit.
+    ExemptionLimitCrossed,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -426,6 +430,26 @@ impl InvoicesRepository for PgPool {
                 return Ok(FinalizeOutcome::UnusableTax);
             }
         }
+        // The small business exemption of the pack (the Dutch KOR): no VAT,
+        // the mention, and not over the year's limit.
+        let pack = crate::countries::pack_for(&mut tx).await?;
+        let mut exemption_mention = None;
+        {
+            use crate::countries::small_business as sb;
+            let totals = sb::DocumentTotals {
+                date: head.invoice_date,
+                language: &head.language,
+                credit_note,
+                total_vat: &totals.total_vat,
+                net: &totals.total_net,
+            };
+            match sb::check_document(&mut tx, pack, id, totals).await? {
+                sb::Check::NotApplicable => {}
+                sb::Check::Exempt(mention) => exemption_mention = Some(mention),
+                sb::Check::VatOnDocument => return Ok(FinalizeOutcome::VatUnderExemption),
+                sb::Check::LimitCrossed => return Ok(FinalizeOutcome::ExemptionLimitCrossed),
+            }
+        }
         ensure_open(&mut tx, head.invoice_date).await?;
         let settings = settings_on(&mut tx).await?;
         let (Some(journal_id), Some(receivable), Some(default_revenue), Some(default_vat)) = (
@@ -531,10 +555,13 @@ impl InvoicesRepository for PgPool {
         let display = format!("{year}/{number:05}");
         // The payment reference of the company's pack: the Belgian
         // structured reference, none in Hungary (decision 12).
-        let payment_reference = crate::countries::pack_for(&mut tx)
-            .await?
-            .payment_reference(year, number);
-        let seller = seller_copy(&mut tx, &settings).await?;
+        let payment_reference = pack.payment_reference(year, number);
+        let mut seller = seller_copy(&mut tx, &settings).await?;
+        // Under the exemption the invoice carries its mention and no VAT
+        // (the template leaves the VAT out); absent otherwise.
+        if let Some(mention) = exemption_mention {
+            seller["small_business_exemption"] = serde_json::Value::String(mention);
+        }
         let filled = |key: &str| {
             seller
                 .get(key)

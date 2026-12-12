@@ -46,3 +46,15 @@ export const onboardingConfirm = createApiThunk(
     "countries/onboardingConfirm",
     (_args: object, token, signal) => api.onboardingConfirm(token, signal),
 );
+export const smallBusiness = createApiThunk(
+    "countries/smallBusiness",
+    (_args: object, token, signal) => api.smallBusiness(token, signal),
+);
+export const saveSmallBusiness = createApiThunk(
+    "countries/saveSmallBusiness",
+    (
+        args: { setting: { enabled: boolean; start_date: string | null } },
+        token,
+        signal,
+    ) => api.saveSmallBusiness(args.setting, token, signal),
+);
