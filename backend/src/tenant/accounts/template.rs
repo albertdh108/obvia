@@ -22,6 +22,7 @@
 //! the Belgian minimum chart of accounts MAR/PCMN, in `countries/be/`).
 
 use crate::common::i18n::Lang;
+use crate::tenant::accounts::dto::user_input::reference_code;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -83,7 +84,12 @@ pub fn accounts_for(template: &[TemplateAccount], lang: Lang) -> Vec<NewAccount>
                 code: account.code.clone(),
                 name,
                 allows_posting,
-                reference_code: account.reference_code.clone(),
+                // The same check as on the account form; a code that fails
+                // it is left out (the test below keeps the packs clean).
+                reference_code: account
+                    .reference_code
+                    .as_deref()
+                    .and_then(|code| reference_code(code).ok().flatten()),
             }
         })
         .collect()
@@ -153,6 +159,37 @@ mod tests {
         let accounts = accounts_for(&[coded, parsed[0].clone()], Lang::Nl);
         assert_eq!(accounts[0].reference_code.as_deref(), Some("WOmzNopOlv"));
         assert_eq!(accounts[1].reference_code, None);
+    }
+
+    #[test]
+    fn test_template_reference_codes_are_checked() {
+        let mut empty = account("70");
+        empty.reference_code = Some(" ".into());
+        let mut bad = account("71");
+        bad.reference_code = Some("a b".into());
+        let accounts = accounts_for(&[empty, bad], Lang::Nl);
+        assert_eq!(accounts[0].reference_code, None);
+        assert_eq!(accounts[1].reference_code, None);
+    }
+
+    #[test]
+    fn test_shipped_templates_have_valid_reference_codes() {
+        let on = crate::countries::eu::today();
+        for pack in crate::countries::packs() {
+            for name in pack.chart_templates() {
+                let text = pack.chart_template(name, on).expect("the template");
+                let template: Vec<TemplateAccount> = serde_json::from_str(text).unwrap();
+                for account in &template {
+                    if let Some(code) = &account.reference_code {
+                        assert!(
+                            matches!(reference_code(code), Ok(Some(_))),
+                            "{name} {}: reference code {code:?}",
+                            account.code
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

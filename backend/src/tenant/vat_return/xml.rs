@@ -63,6 +63,10 @@ pub enum XmlError {
     Period,
     /// A customer on the intra-Community listing has no VAT number.
     ClientVat,
+    /// The company's pack files no Intervat XML.
+    NoFiling,
+    /// A grid code is not a grid number of the form.
+    GridCode,
 }
 
 impl XmlError {
@@ -78,6 +82,8 @@ impl XmlError {
             XmlError::Empty => "A listán nincs ügyfél; nincs mit beadni",
             XmlError::Period => "Az időszak egy teljes hónap vagy negyedév kell legyen",
             XmlError::ClientVat => "Egy ügyfélnek a listán nincs adószáma",
+            XmlError::NoFiling => "A cég országcsomagja nem készít Intervat XML-fájlt",
+            XmlError::GridCode => "Egy rovatkód nem rovatszám; az XML nem készíthető el",
         }
     }
 }
@@ -207,7 +213,7 @@ pub fn vat_return(
         if value < &BigDecimal::zero() {
             return Err(XmlError::NegativeGrid);
         }
-        let number: u32 = grid.parse().unwrap_or_default();
+        let number: u32 = grid.parse().map_err(|_| XmlError::GridCode)?;
         let _ = write!(
             out,
             "<Amount GridNumber=\"{number}\">{}</Amount>",
@@ -401,6 +407,22 @@ pub mod tests {
         // Grid 91 is not in the current XSD (NewTVA-in_v0_9, 2023-12-31).
         assert!(!xml.contains("GridNumber=\"91\""));
         assert!(xml.contains("<ClientListingNihil>NO</ClientListingNihil>"));
+    }
+
+    #[test]
+    fn test_a_grid_code_that_is_no_number_is_refused() {
+        let grids: BTreeMap<String, BigDecimal> = [("1a".to_string(), d("1.00"))].into();
+        let allowed = vec!["1a".to_string()];
+        assert_eq!(
+            vat_return(
+                &test_declarant(),
+                Period::Month(1, 2027),
+                &grids,
+                &allowed,
+                false
+            ),
+            Err(XmlError::GridCode)
+        );
     }
 
     #[test]

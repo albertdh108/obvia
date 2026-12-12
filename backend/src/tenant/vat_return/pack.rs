@@ -158,6 +158,26 @@ pub struct Form {
     pub client_listing_threshold: String,
     pub intra_listing: BTreeMap<String, String>,
     pub intra_listing_credit: Vec<String>,
+    /// Stored codes carry a listing letter that the form grid drops
+    /// (`46L` counts in 46): Belgium.
+    #[serde(default)]
+    pub listing_suffix: bool,
+    /// The form grid of a stored code, where it differs from the code
+    /// (e.g. the VAT column of a Dutch rubriek, `1aB`, in its own line).
+    #[serde(default)]
+    pub form_grids: BTreeMap<String, String>,
+}
+
+/// The file the return and the listings are filed with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Filing {
+    /// No file: the figures are typed over on the tax authority's site.
+    #[default]
+    None,
+    /// The Belgian Intervat XML (return, client and intra-Community
+    /// listings).
+    Intervat,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -165,6 +185,8 @@ pub struct Pack {
     pub country: String,
     #[serde(default)]
     pub credit_notes: CreditNotes,
+    #[serde(default)]
+    pub filing: Filing,
     pub sales: Vec<SaleRule>,
     pub purchases: PurchaseRules,
     pub form: Form,
@@ -222,9 +244,11 @@ fn add(grids: &mut Grids, grid: &str, amount: &BigDecimal) {
     *sum += amount;
 }
 
-/// The form grid of a stored grid code: `46L` counts in grid 46.
-pub fn form_grid(code: &str) -> &str {
-    code.get(..2).unwrap_or(code)
+/// A Belgian stored code with its listing letter: two digits and one
+/// capital (`46L`, `48S`).
+fn has_listing_suffix(code: &str) -> bool {
+    let b = code.as_bytes();
+    b.len() == 3 && b[0].is_ascii_digit() && b[1].is_ascii_digit() && b[2].is_ascii_uppercase()
 }
 
 /// The country of a party: the two letters in front of its VAT number,
@@ -283,7 +307,80 @@ fn rate_matches(rule: &Option<String>, rate: &Option<BigDecimal>) -> bool {
     }
 }
 
+/// A rule of a pack file that does not fit its credit-note mode.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InvalidPack(pub String);
+
+impl std::fmt::Display for InvalidPack {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
 impl Pack {
+    /// Parses and checks a pack file ([`Pack::validate`]).
+    pub fn parse(text: &str) -> Result<Pack, InvalidPack> {
+        let pack: Pack = serde_json::from_str(text).map_err(|e| InvalidPack(e.to_string()))?;
+        pack.validate()?;
+        Ok(pack)
+    }
+
+    /// The credit-note grids fit the mode: with own grids the purchase
+    /// and reverse-charge credit grids are required, with negative amounts
+    /// every `credit_*` field is refused (it would never be used).
+    pub fn validate(&self) -> Result<(), InvalidPack> {
+        let p = &self.purchases;
+        let mut credit_fields = vec![
+            ("purchases.credit_grid", p.credit_grid.is_some()),
+            (
+                "purchases.credit_deductible_vat",
+                p.credit_deductible_vat.is_some(),
+            ),
+        ];
+        for r in &p.reverse_charge {
+            credit_fields.push(("reverse_charge.credit_base", r.credit_base.is_some()));
+            credit_fields.push(("reverse_charge.credit_vat", r.credit_vat.is_some()));
+        }
+        match self.credit_notes {
+            CreditNotes::OwnGrids => {
+                if let Some((field, _)) = credit_fields.iter().find(|(_, set)| !set) {
+                    return Err(InvalidPack(format!(
+                        "{}: {field} is required with own credit-note grids",
+                        self.country
+                    )));
+                }
+            }
+            CreditNotes::Negative => {
+                let sale_credit = self
+                    .sales
+                    .iter()
+                    .any(|r| r.credit_base.is_some() || r.credit_vat.is_some());
+                credit_fields.push(("sales.credit_base/credit_vat", sale_credit));
+                if let Some((field, _)) = credit_fields.iter().find(|(_, set)| *set) {
+                    return Err(InvalidPack(format!(
+                        "{}: {field} is not used with negative credit notes",
+                        self.country
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The form grid of a stored grid code: the pack's map, else the code
+    /// without its listing letter (Belgium: `46L` counts in 46), else the
+    /// code itself.
+    pub fn form_grid<'a>(&'a self, code: &'a str) -> &'a str {
+        if let Some(grid) = self.form.form_grids.get(code) {
+            return grid;
+        }
+        if self.form.listing_suffix && has_listing_suffix(code) {
+            &code[..2]
+        } else {
+            code
+        }
+    }
+
     fn sale_rule(&self, line: &SaleLineFacts, region: Region) -> Option<&SaleRule> {
         self.sales.iter().find(|r| {
             r.category == line.category
@@ -458,7 +555,7 @@ impl Pack {
         let mut grids: BTreeMap<String, BigDecimal> = BTreeMap::new();
         for (code, amount) in computed {
             let sum = grids
-                .entry(form_grid(code).to_string())
+                .entry(self.form_grid(code).to_string())
                 .or_insert_with(BigDecimal::zero);
             *sum += amount;
         }
@@ -835,7 +932,80 @@ mod tests {
             "goods_account_prefixes": ["70"],
             "reverse_charge": [{ "region": "EU", "base": "4b", "vat": "4bB" }]
         });
-        serde_json::from_value(pack).expect("a negative pack")
+        let form = &mut pack["form"];
+        form["listing_suffix"] = false.into();
+        form["due"] = serde_json::json!(["1aB", "4bB"]);
+        form["deductible"] = serde_json::json!(["5b"]);
+        form["balance_due"] = "9a".into();
+        form["balance_recoverable"] = "9b".into();
+        form["form_grids"] = serde_json::json!({ "X1": "4x" });
+        Pack::parse(&pack.to_string()).expect("a negative pack")
+    }
+
+    #[test]
+    fn test_negative_pack_totals_keep_the_columns_apart() {
+        let pack = negative_pack();
+        let computed = grids(&[
+            ("1a", "100.00"),
+            ("1aB", "21.00"),
+            ("4b", "-50.00"),
+            ("4bB", "-10.50"),
+            ("5b", "-10.50"),
+            ("X1", "-50.00"),
+        ]);
+        let totals = pack.totals(&computed, &BTreeMap::new());
+        assert_eq!(
+            totals.grids,
+            grids(&[
+                ("1a", "100.00"),
+                ("1aB", "21.00"),
+                ("4b", "-50.00"),
+                ("4bB", "-10.50"),
+                ("4x", "-50.00"),
+                ("5b", "-10.50"),
+                ("9a", "21.00"),
+            ])
+        );
+        assert_eq!(totals.due, d("10.50"));
+        assert_eq!(totals.deductible, d("-10.50"));
+    }
+
+    #[test]
+    fn test_form_grid_per_pack() {
+        let be = be_test_pack();
+        for (code, grid) in [("46L", "46"), ("48S", "48"), ("03", "03"), ("54", "54")] {
+            assert_eq!(be.form_grid(code), grid);
+        }
+        let nl = negative_pack();
+        for (code, grid) in [("1a", "1a"), ("1aB", "1aB"), ("X1", "4x"), ("46L", "46L")] {
+            assert_eq!(nl.form_grid(code), grid);
+        }
+    }
+
+    #[test]
+    fn test_validate_credit_fields_follow_the_mode() {
+        assert_eq!(be_test_pack().validate(), Ok(()));
+        let mut be = be_test_pack_json();
+        be["purchases"]
+            .as_object_mut()
+            .unwrap()
+            .remove("credit_deductible_vat");
+        let error = Pack::parse(&be.to_string()).unwrap_err();
+        assert!(error.0.contains("credit_deductible_vat"), "{error}");
+        let mut be = be_test_pack_json();
+        be["purchases"]["reverse_charge"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("credit_vat");
+        assert!(Pack::parse(&be.to_string()).is_err());
+
+        let mut nl = be_test_pack_json();
+        nl["credit_notes"] = "negative".into();
+        let error = Pack::parse(&nl.to_string()).unwrap_err();
+        assert!(error.0.contains("not used with negative"), "{error}");
+        let mut pack = negative_pack();
+        pack.sales[0].credit_vat = Some("1aB".into());
+        assert!(pack.validate().is_err());
     }
 
     fn be_test_pack_json() -> serde_json::Value {

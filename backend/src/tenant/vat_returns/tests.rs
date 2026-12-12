@@ -509,6 +509,14 @@ async fn vat_return_on_a_database() {
         .await
         .unwrap();
     assert_eq!(lines[0].document_kind.as_deref(), Some("purchase_invoice"));
+    // Grid 46 gathers the stored code with its listing letter (46L).
+    let lines = VatReturnsRepository::lines(&pool, id, "46".into())
+        .await
+        .unwrap();
+    assert_eq!(
+        lines.iter().map(|l| l.amount.as_str()).collect::<Vec<_>>(),
+        ["500.00"]
+    );
 
     let intra_rows = VatListingsRepository::intra(
         &pool,

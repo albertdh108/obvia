@@ -42,7 +42,11 @@ import {
     SelectValue,
 } from "@/components/ui/select.tsx";
 import { get, save } from "./lib/slice";
-import { FICHE_28150_BOXES, type AccountError } from "./lib/schemas";
+import {
+    FICHE_28150_BOXES,
+    REFERENCE_CODE_MAX,
+    type AccountError,
+} from "./lib/schemas";
 
 /** The select cannot hold "": this stands for "no box". */
 const NO_BOX = "none";
@@ -70,6 +74,10 @@ export default function Edit() {
         reference_code: "",
     });
     const scheme = useCompanyPack()?.account_reference_scheme;
+    // The code is shown when the pack has a scheme, or the account has one
+    // already (it stays editable after a change of country).
+    const [hadCode, setHadCode] = React.useState(false);
+    const showReference = !!scheme || hadCode;
     const [errors, setErrors] = React.useState<AccountError | null>(null);
     const isInvalid = (field: keyof AccountError) => !!errors?.[field];
     const setField = <K extends keyof AccountForm>(
@@ -88,7 +96,8 @@ export default function Edit() {
             .unwrap()
             .then((result) =>
                 handleApiResult(result, {
-                    onSuccess: ({ data }) =>
+                    onSuccess: ({ data }) => {
+                        setHadCode(!!data.reference_code);
                         setForm({
                             code: data.code,
                             name: data.name,
@@ -96,7 +105,8 @@ export default function Edit() {
                             is_active: data.is_active,
                             fiche_28150_box: data.fiche_28150_box ?? "",
                             reference_code: data.reference_code ?? "",
-                        }),
+                        });
+                    },
                 }),
             )
             .catch(() => undefined);
@@ -104,9 +114,12 @@ export default function Edit() {
 
     const handleSubmit = async (e: React.SubmitEvent) => {
         e.preventDefault();
-        const result = await dispatch(
-            save({ input: { ...form, id } }),
-        ).unwrap();
+        // A hidden reference code is left out, so the server keeps it.
+        const { reference_code, ...rest } = form;
+        const input = showReference
+            ? { ...rest, reference_code, id }
+            : { ...rest, id };
+        const result = await dispatch(save({ input })).unwrap();
         handleApiResult(result, {
             onSuccess: () => {
                 toast.add({ type: "success", title: t("common.saved") });
@@ -222,24 +235,30 @@ export default function Edit() {
                             </Select>
                             <FieldErrorV2 error={errors?.fiche_28150_box} />
                         </Field>
-                        <Field data-invalid={isInvalid("reference_code")}>
-                            <FieldLabel htmlFor="reference_code">
-                                {scheme
-                                    ? t("accounts.reference_code_scheme", {
-                                          scheme,
-                                      })
-                                    : t("accounts.reference_code")}
-                            </FieldLabel>
-                            <Input
-                                id="reference_code"
-                                value={form.reference_code}
-                                onChange={(e) =>
-                                    setField("reference_code", e.target.value)
-                                }
-                                aria-invalid={isInvalid("reference_code")}
-                            />
-                            <FieldErrorV2 error={errors?.reference_code} />
-                        </Field>
+                        {showReference && (
+                            <Field data-invalid={isInvalid("reference_code")}>
+                                <FieldLabel htmlFor="reference_code">
+                                    {scheme
+                                        ? t("accounts.reference_code_scheme", {
+                                              scheme,
+                                          })
+                                        : t("accounts.reference_code")}
+                                </FieldLabel>
+                                <Input
+                                    id="reference_code"
+                                    maxLength={REFERENCE_CODE_MAX}
+                                    value={form.reference_code}
+                                    onChange={(e) =>
+                                        setField(
+                                            "reference_code",
+                                            e.target.value,
+                                        )
+                                    }
+                                    aria-invalid={isInvalid("reference_code")}
+                                />
+                                <FieldErrorV2 error={errors?.reference_code} />
+                            </Field>
+                        )}
                     </FieldGroup>
                 </FieldSet>
                 <Field orientation="horizontal">

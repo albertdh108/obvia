@@ -1,5 +1,6 @@
 {
   "country": "BE",
+  "filing": "intervat",
   "comment": "Copyright (C) 2026 Albert D'Haen. Belgian periodic VAT return (form 625). Sources per rule in docs/vat-return.md, As built. First matching rule wins.",
   "sales": [
     { "category": "S", "rate": "6", "base": "01", "vat": "54", "credit_base": "49", "credit_vat": "64" },
@@ -35,6 +36,7 @@
     ]
   },
   "form": {
+    "listing_suffix": true,
     "computed": ["00", "01", "02", "03", "44", "45", "46", "47", "48", "49", "54", "55", "56", "57", "59", "63", "64", "81", "82", "83", "84", "85", "86", "87", "88"],
     "manual": ["61", "62", "91"],
     "due": ["54", "55", "56", "57", "61", "63"],

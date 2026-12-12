@@ -25,7 +25,7 @@ use crate::tenant::journal_entries::dto::user_input::{
 };
 use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{insert_lines, number_and_post};
-use crate::tenant::vat_return::pack::{Pack, ReturnTotals};
+use crate::tenant::vat_return::pack::{Filing, Pack, ReturnTotals};
 use crate::tenant::vat_return::period::{
     declarant_on, file_period, grid_sums, period_end, period_start_of,
 };
@@ -221,14 +221,19 @@ async fn totals_on(
     Ok(pack.totals(&computed, &manual))
 }
 
-async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
-    // A return stays viewable: the Belgian grids of its period when the
-    // company's pack has none (as before the packs).
-    let pack = crate::countries::pack_for(conn)
+/// The grids a return is shown with: the company's pack, or the Belgian
+/// grids of its period when the pack has none (as before the packs), so a
+/// return stays viewable.
+async fn view_pack(conn: &mut PgConnection, row: &VatReturnRow) -> RepositoryResult<&'static Pack> {
+    crate::countries::pack_for(conn)
         .await?
         .vat_return(row.period_start)
         .or_else(|| crate::countries::be::vat_return_pack(row.period_start))
-        .ok_or(RepositoryError::VatRule(NO_GRIDS))?;
+        .ok_or(RepositoryError::VatRule(NO_GRIDS))
+}
+
+async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
+    let pack = view_pack(conn, &row).await?;
     let totals = totals_on(conn, pack, &row).await?;
     // The balance of the return without the manual grids 61 and 62, which
     // the settlement entry does not book: positive is to pay.
@@ -311,6 +316,9 @@ async fn xml_on(
     row: &VatReturnRow,
     totals: &ReturnTotals,
 ) -> RepositoryResult<Result<String, XmlError>> {
+    if pack.filing != Filing::Intervat {
+        return Ok(Err(XmlError::NoFiling));
+    }
     let declarant = declarant_on(conn).await?;
     let Some(period) = file_period(row.period_start, row.period_end) else {
         return Ok(Err(XmlError::Period));
@@ -652,6 +660,22 @@ impl VatReturnsRepository for PgPool {
     async fn lines(&self, id: Uuid, grid: String) -> RepositoryResult<Vec<GridLine>> {
         let mut conn = self.acquire().await?;
         let row = row_on(&mut conn, id).await?;
+        // The stored codes of the period that count in this form grid.
+        let pack = view_pack(&mut conn, &row).await?;
+        let stored: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT g.grid FROM accounting_line_vat_grids g
+             JOIN accounting_entry_lines l ON l.id = g.line_id
+             JOIN accounting_entries e ON e.id = l.entry_id
+             WHERE e.status = 'posted' AND e.entry_date BETWEEN $1 AND $2",
+        )
+        .bind(row.period_start)
+        .bind(row.period_end)
+        .fetch_all(&mut *conn)
+        .await?;
+        let codes: Vec<String> = stored
+            .into_iter()
+            .filter(|code| pack.form_grid(code) == grid)
+            .collect();
         let mut lines = sqlx::query_as::<_, GridLine>(
             "SELECT e.id as entry_id,
                  j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
@@ -675,13 +699,13 @@ impl VatReturnsRepository for PgPool {
              LEFT JOIN purchase_invoices p ON p.journal_entry_id = e.id
              LEFT JOIN customers c ON c.id = l.customer_id
              WHERE e.status = 'posted' AND e.entry_date BETWEEN $1 AND $2
-               AND left(g.grid, 2) = $3
+               AND g.grid = ANY($3)
              GROUP BY e.id, j.code, fy.name, i.id, p.id, c.name
              ORDER BY e.entry_date, e.number, e.id",
         )
         .bind(row.period_start)
         .bind(row.period_end)
-        .bind(&grid)
+        .bind(&codes)
         .fetch_all(&mut *conn)
         .await?;
         for line in &mut lines {

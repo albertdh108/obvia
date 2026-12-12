@@ -17,8 +17,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
--- Back to the Belgian codes only. NOT VALID: rows of another pack stay, new
--- rows must be Belgian.
+-- Back to the Belgian codes only. Limit: the check is NOT VALID, so rows
+-- of another pack (e.g. 1a) stay in the table, unchecked, and any later
+-- VALIDATE CONSTRAINT fails until they are removed; new rows must be
+-- Belgian. Rolling back is therefore only clean on a company that never
+-- posted with another pack. The rows are not deleted here: they belong to
+-- posted entries.
 ALTER TABLE accounting_line_vat_grids
     DROP CONSTRAINT accounting_line_vat_grids_grid_check,
     ADD CONSTRAINT accounting_line_vat_grids_grid_check

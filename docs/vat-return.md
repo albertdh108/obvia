@@ -59,6 +59,18 @@ Belgian rules end with the prefix `""`, grid 82). The grid code is one or two
 digits and up to two letters (migration `20261217090000_vat_grid_codes`).
 The Belgian pack keeps `own_grids`; its output does not change.
 
+The pack is checked when it is read (`Pack::validate`): with `own_grids`
+the purchase and reverse-charge `credit_*` grids are required, with
+`negative` every `credit_*` field is refused.
+
+The form grid of a stored code comes from the pack (`Pack::form_grid`):
+`form.form_grids` maps a code where it differs; with `form.listing_suffix`
+(Belgium) a code of two digits and one capital drops the letter (`46L` in
+46); otherwise the code is the form grid. The totals, the drill-down and
+the listings use it. `filing: "intervat"` (Belgium) allows the Intervat XML
+of the return and the listings; other packs get no file, and a grid code
+that is not a number is refused in the XML.
+
 Immutable with the posted entry (same trigger rule as the lines). A
 migration fills the table for entries posted before this section, from their
 documents.

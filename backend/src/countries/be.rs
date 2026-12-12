@@ -156,8 +156,8 @@ pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
     Some(*parsed.entry(version.file.as_str()).or_insert_with(|| {
         // Leaked once per version file: a handful in the life of the server.
         Box::leak(Box::new(
-            serde_json::from_str(file(&version.file))
-                .expect("countries/be: the VAT return grids are valid"),
+            VatReturnPack::parse(file(&version.file))
+                .unwrap_or_else(|e| panic!("countries/be: the VAT return grids: {e}")),
         ))
     }))
 }

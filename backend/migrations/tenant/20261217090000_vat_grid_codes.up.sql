@@ -20,7 +20,12 @@
 -- Grid codes of other country packs (docs/vat-return.md, "Credit notes and
 -- signs"): a number of one or two digits and up to two letters, e.g. the
 -- Dutch rubriek 1a. The Belgian codes (03, 46L, 48S) still fit.
+-- Added NOT VALID, then validated: the existing rows are checked in a
+-- separate step. (sqlx runs the migration in one transaction, so the lock
+-- of the first ALTER is held until the end; the table is small.)
 ALTER TABLE accounting_line_vat_grids
     DROP CONSTRAINT accounting_line_vat_grids_grid_check,
     ADD CONSTRAINT accounting_line_vat_grids_grid_check
-        CHECK (grid ~ '^[0-9]{1,2}[A-Za-z]{0,2}$');
+        CHECK (grid ~ '^[0-9]{1,2}[A-Za-z]{0,2}$') NOT VALID;
+ALTER TABLE accounting_line_vat_grids
+    VALIDATE CONSTRAINT accounting_line_vat_grids_grid_check;

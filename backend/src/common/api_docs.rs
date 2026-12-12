@@ -658,6 +658,29 @@ mod tests {
         assert!(schemas["AddressUserInputHelper"]["properties"]["type"].is_object());
         assert!(schemas["AddressResolved"]["properties"]["type"].is_object());
         assert!(schemas["CustomerUserInputError"]["properties"]["billing_address"].is_object());
+        // The account reference code and the scheme of the pack.
+        for (schema, property) in [
+            ("Account", "reference_code"),
+            ("AccountResolved", "reference_code"),
+            ("AccountUserInputHelper", "reference_code"),
+            ("AccountUserInputHelper", "fiche_28150_box"),
+            ("CompanyPack", "account_reference_scheme"),
+        ] {
+            assert!(
+                schemas[schema]["properties"][property].is_object(),
+                "missing {schema}.{property}"
+            );
+        }
+        for (schema, property) in [
+            ("AccountUserInputHelper", "reference_code"),
+            ("CompanyPack", "account_reference_scheme"),
+        ] {
+            let required = schemas[schema]["required"].as_array();
+            assert!(
+                required.is_none_or(|r| !r.iter().any(|p| p == property)),
+                "{schema}.{property} is optional"
+            );
+        }
         assert_eq!(schemas["PdfDocument"]["type"], "string");
         assert_eq!(schemas["PdfDocument"]["format"], "binary");
     }

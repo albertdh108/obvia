@@ -157,43 +157,11 @@ impl AccountsRepository for PgPool {
     }
 
     async fn insert(&self, input: AccountUserInput, sub: Uuid) -> RepositoryResult<Account> {
-        Ok(sqlx::query_as::<_, Account>(
-            "INSERT INTO accounting_accounts
-                 (code, name, allows_posting, is_active, fiche_28150_box, reference_code,
-                  created_by_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
-        )
-        .bind(input.code.as_str()?)
-        .bind(input.name.as_str()?)
-        .bind(input.allows_posting)
-        .bind(input.is_active)
-        .bind(&input.fiche_28150_box)
-        .bind(&input.reference_code)
-        .bind(sub)
-        .fetch_one(self)
-        .await?)
+        insert_account(&mut *self.acquire().await?, input, sub).await
     }
 
     async fn update(&self, input: AccountUserInput) -> RepositoryResult<Account> {
-        let id = input
-            .id
-            .as_uuid()
-            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
-        Ok(sqlx::query_as::<_, Account>(
-            "UPDATE accounting_accounts
-             SET code = $1, name = $2, allows_posting = $3, is_active = $4,
-                 fiche_28150_box = $5, reference_code = $6
-             WHERE id = $7 RETURNING *",
-        )
-        .bind(input.code.as_str()?)
-        .bind(input.name.as_str()?)
-        .bind(input.allows_posting)
-        .bind(input.is_active)
-        .bind(&input.fiche_28150_box)
-        .bind(&input.reference_code)
-        .bind(id)
-        .fetch_one(self)
-        .await?)
+        update_account(&mut *self.acquire().await?, input).await
     }
 
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
@@ -224,6 +192,59 @@ impl AccountsRepository for PgPool {
         tx.commit().await?;
         Ok(added)
     }
+}
+
+/// A new account; in the caller's connection or transaction.
+pub async fn insert_account(
+    conn: &mut sqlx::PgConnection,
+    input: AccountUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Account> {
+    Ok(sqlx::query_as::<_, Account>(
+        "INSERT INTO accounting_accounts
+             (code, name, allows_posting, is_active, fiche_28150_box, reference_code,
+              created_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *",
+    )
+    .bind(input.code.as_str()?)
+    .bind(input.name.as_str()?)
+    .bind(input.allows_posting)
+    .bind(input.is_active)
+    .bind(input.fiche_28150_box.flatten())
+    .bind(input.reference_code.flatten())
+    .bind(sub)
+    .fetch_one(conn)
+    .await?)
+}
+
+/// Changes an account. The fiche box and the reference code change only
+/// when given (`Some`); `Some(None)` clears them.
+pub async fn update_account(
+    conn: &mut sqlx::PgConnection,
+    input: AccountUserInput,
+) -> RepositoryResult<Account> {
+    let id = input
+        .id
+        .as_uuid()
+        .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
+    Ok(sqlx::query_as::<_, Account>(
+        "UPDATE accounting_accounts
+         SET code = $1, name = $2, allows_posting = $3, is_active = $4,
+             fiche_28150_box = CASE WHEN $5 THEN $6 ELSE fiche_28150_box END,
+             reference_code = CASE WHEN $7 THEN $8 ELSE reference_code END
+         WHERE id = $9 RETURNING *",
+    )
+    .bind(input.code.as_str()?)
+    .bind(input.name.as_str()?)
+    .bind(input.allows_posting)
+    .bind(input.is_active)
+    .bind(input.fiche_28150_box.is_some())
+    .bind(input.fiche_28150_box.flatten())
+    .bind(input.reference_code.is_some())
+    .bind(input.reference_code.flatten())
+    .bind(id)
+    .fetch_one(conn)
+    .await?)
 }
 
 /// Add the accounts whose code is missing, and fill the settings that the
@@ -298,8 +319,31 @@ mod tests {
     use crate::tenant::accounts::dto::user_input::AccountUserInputHelper;
     use pretty_assertions::assert_eq;
 
-    /// The reference code through insert, update and the chart loader.
-    /// Runs with `OBVIA_TEST_DATABASE_URL` on a migrated tenant database.
+    fn input(id: Option<Uuid>, reference: Option<&str>) -> AccountUserInput {
+        AccountUserInput::try_from(AccountUserInputHelper {
+            id: id.map(|id| id.to_string()),
+            code: "8000".into(),
+            name: "Omzet".into(),
+            allows_posting: true,
+            is_active: true,
+            fiche_28150_box: None,
+            reference_code: reference.map(str::to_string),
+        })
+        .unwrap()
+    }
+
+    fn new_account(code: &str, reference: &str) -> NewAccount {
+        NewAccount {
+            code: code.into(),
+            name: format!("Omzet {code}"),
+            allows_posting: true,
+            reference_code: Some(reference.into()),
+        }
+    }
+
+    /// The reference code through insert, update and the chart loader, in
+    /// a transaction that is rolled back. Runs with
+    /// `OBVIA_TEST_DATABASE_URL` on a migrated tenant database.
     #[tokio::test]
     #[ignore]
     async fn reference_code_on_a_database() {
@@ -307,58 +351,44 @@ mod tests {
             return;
         };
         let pool = PgPool::connect(&url).await.unwrap();
+        let mut tx = pool.begin().await.unwrap();
         let sub = Uuid::now_v7();
         sqlx::query("INSERT INTO users (id, email) VALUES ($1, 'ref@example.com')")
             .bind(sub)
-            .execute(&pool)
+            .execute(&mut *tx)
             .await
             .unwrap();
-        let input = |id: Option<Uuid>, reference: &str| {
-            AccountUserInput::try_from(AccountUserInputHelper {
-                id: id.map(|id| id.to_string()),
-                code: "8000".into(),
-                name: "Omzet".into(),
-                allows_posting: true,
-                is_active: true,
-                fiche_28150_box: String::new(),
-                reference_code: reference.into(),
-            })
-            .unwrap()
-        };
-        let account = pool.insert(input(None, "WOmzNopOlv"), sub).await.unwrap();
+        let account = insert_account(&mut tx, input(None, Some("WOmzNopOlv")), sub)
+            .await
+            .unwrap();
         assert_eq!(account.reference_code.as_deref(), Some("WOmzNopOlv"));
-        let resolved = pool.get_resolved_by_id(account.id).await.unwrap();
-        assert_eq!(resolved.reference_code.as_deref(), Some("WOmzNopOlv"));
-        let account = pool.update(input(Some(account.id), "")).await.unwrap();
-        assert_eq!(account.reference_code, None);
+        // Absent: kept; "": cleared.
+        let kept = update_account(&mut tx, input(Some(account.id), None))
+            .await
+            .unwrap();
+        assert_eq!(kept.reference_code.as_deref(), Some("WOmzNopOlv"));
+        let cleared = update_account(&mut tx, input(Some(account.id), Some("")))
+            .await
+            .unwrap();
+        assert_eq!(cleared.reference_code, None);
 
         // The loader fills new accounts; an existing account keeps its own.
-        let added = pool
-            .insert_missing(
-                vec![
-                    NewAccount {
-                        code: "8000".into(),
-                        name: "Omzet".into(),
-                        allows_posting: true,
-                        reference_code: Some("WOmzNopOlv".into()),
-                    },
-                    NewAccount {
-                        code: "8001".into(),
-                        name: "Omzet 2".into(),
-                        allows_posting: true,
-                        reference_code: Some("WOmzNopOlh".into()),
-                    },
-                ],
-                sub,
-            )
-            .await
-            .unwrap();
+        let added = insert_missing_accounts(
+            &mut tx,
+            vec![
+                new_account("8000", "WOmzNopOlv"),
+                new_account("8001", "WOmzNopOlh"),
+            ],
+            sub,
+        )
+        .await
+        .unwrap();
         assert_eq!(added, 1);
         let codes: Vec<(String, Option<String>)> = sqlx::query_as(
             "SELECT code, reference_code FROM accounting_accounts
              WHERE code IN ('8000', '8001') ORDER BY code",
         )
-        .fetch_all(&pool)
+        .fetch_all(&mut *tx)
         .await
         .unwrap();
         assert_eq!(
@@ -370,11 +400,22 @@ mod tests {
         );
         // The database refuses an empty or padded code.
         for bad in ["", " x"] {
-            let refused = sqlx::query("UPDATE accounting_accounts SET reference_code = $1")
-                .bind(bad)
-                .execute(&pool)
-                .await;
+            sqlx::query("SAVEPOINT bad_code")
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            let refused =
+                sqlx::query("UPDATE accounting_accounts SET reference_code = $1 WHERE id = $2")
+                    .bind(bad)
+                    .bind(account.id)
+                    .execute(&mut *tx)
+                    .await;
             assert!(refused.is_err(), "{bad:?} is refused");
+            sqlx::query("ROLLBACK TO SAVEPOINT bad_code")
+                .execute(&mut *tx)
+                .await
+                .unwrap();
         }
+        tx.rollback().await.unwrap();
     }
 }

@@ -3684,6 +3684,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Un numéro de document n’est possible que sur un compte clients ou fournisseurs (40, 41, 44, 45)",
     },
     Entry {
+        hu: "A cég országcsomagja nem készít Intervat XML-fájlt",
+        en: "The company's country pack makes no Intervat XML file",
+        nl: "Het landpakket van het bedrijf maakt geen Intervat-XML-bestand",
+        fr: "Le module pays de l’entreprise ne produit pas de fichier XML Intervat",
+    },
+    Entry {
+        hu: "Egy rovatkód nem rovatszám; az XML nem készíthető el",
+        en: "A grid code is not a grid number; the XML cannot be made",
+        nl: "Een roostercode is geen roosternummer; de XML kan niet worden gemaakt",
+        fr: "Un code de grille n’est pas un numéro de grille ; le XML ne peut pas être produit",
+    },
+    Entry {
         hu: "Érvénytelen referenciakód (legfeljebb 40 karakter, betűk, számjegyek, pont, kötőjel)",
         en: "Invalid reference code (at most 40 characters: letters, digits, dot, hyphen)",
         nl: "Ongeldige referentiecode (hoogstens 40 tekens: letters, cijfers, punt, koppelteken)",

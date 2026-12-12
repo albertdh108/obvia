@@ -19,7 +19,7 @@
 
 use crate::common::error::RepositoryResult;
 use crate::tenant::vat_listings::model::{ClientListingRow, IntraListingRow};
-use crate::tenant::vat_return::pack::{Pack, form_grid};
+use crate::tenant::vat_return::pack::{Filing, Pack};
 use crate::tenant::vat_return::period::{declarant_on, file_period};
 use crate::tenant::vat_return::record::pack_on;
 use crate::tenant::vat_return::xml::{
@@ -109,7 +109,7 @@ pub async fn clients_on(
         return Ok(Vec::new());
     };
     let form = &pack.form;
-    let in_list = |list: &[String], grid: &str| list.iter().any(|g| g == form_grid(grid));
+    let in_list = |list: &[String], grid: &str| list.iter().any(|g| g == pack.form_grid(grid));
     struct Client {
         customer_id: Uuid,
         name: String,
@@ -254,6 +254,10 @@ impl VatListingsRepository for PgPool {
         let Some(pack) = pack_on(&mut conn, year_start(year)).await? else {
             return Ok(XmlOutcome::NoPack);
         };
+        // The listings are Belgian files (Intervat).
+        if pack.filing != Filing::Intervat {
+            return Ok(XmlOutcome::NoPack);
+        }
         let rows = clients_on(&mut conn, pack, year).await?;
         let clients: Vec<ListedClient> = rows
             .iter()
@@ -290,6 +294,10 @@ impl VatListingsRepository for PgPool {
         let Some(pack) = pack_on(&mut conn, start).await? else {
             return Ok(XmlOutcome::NoPack);
         };
+        // The listings are Belgian files (Intervat).
+        if pack.filing != Filing::Intervat {
+            return Ok(XmlOutcome::NoPack);
+        }
         let Some(period) = file_period(start, end) else {
             return Ok(XmlOutcome::Xml(XmlError::Period));
         };

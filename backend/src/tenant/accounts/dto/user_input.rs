@@ -40,12 +40,14 @@ pub struct AccountUserInputHelper {
     pub allows_posting: bool,
     #[serde(default = "yes")]
     pub is_active: bool,
-    /// Box of fiche 281.50: "2060" to "2063", or empty.
+    /// Box of fiche 281.50: "2060" to "2063"; "" clears it; absent or
+    /// `null` keeps it.
     #[serde(default)]
-    pub fiche_28150_box: String,
-    /// The code in the pack's reference scheme (e.g. RGS), or empty.
+    pub fiche_28150_box: Option<String>,
+    /// The code in the pack's reference scheme (e.g. RGS); "" clears it;
+    /// absent or `null` keeps it.
     #[serde(default)]
-    pub reference_code: String,
+    pub reference_code: Option<String>,
 }
 
 #[derive(Debug, Serialize, Default, PartialEq)]
@@ -103,8 +105,10 @@ pub struct AccountUserInput {
     pub name: ValueObjectRequired<AccountName>,
     pub allows_posting: bool,
     pub is_active: bool,
-    pub fiche_28150_box: Option<String>,
-    pub reference_code: Option<String>,
+    /// `None`: keep (on a new account: none); `Some(None)`: clear.
+    pub fiche_28150_box: Option<Option<String>>,
+    /// `None`: keep (on a new account: none); `Some(None)`: clear.
+    pub reference_code: Option<Option<String>>,
 }
 
 /// The boxes of fiche 281.50 a cost account can feed come from the Belgian
@@ -116,19 +120,21 @@ pub const REFERENCE_CODE_MAX: usize = 40;
 pub const REFERENCE_CODE_INVALID: &str =
     "Érvénytelen referenciakód (legfeljebb 40 karakter, betűk, számjegyek, pont, kötőjel)";
 
-/// A reference code: empty for none; otherwise letters, digits, `.` and `-`,
-/// at most [`REFERENCE_CODE_MAX`] characters (RGS codes such as
-/// `WOmzNopOlv` fit, and the codes of other schemes).
-fn reference_code(text: &str) -> Result<Option<String>, ()> {
+/// A reference code: empty for none; otherwise ASCII letters, digits, `.`
+/// and `-`, at most [`REFERENCE_CODE_MAX`] characters (RGS codes such as
+/// `WOmzNopOlv` fit, and the codes of other schemes). Also for the codes
+/// of the chart templates.
+/// The error is [`REFERENCE_CODE_INVALID`].
+pub fn reference_code(text: &str) -> Result<Option<String>, &'static str> {
     let code = text.trim();
     if code.is_empty() {
         return Ok(None);
     }
-    let allowed = |c: char| c.is_alphanumeric() || matches!(c, '.' | '-');
+    let allowed = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-');
     if code.chars().count() <= REFERENCE_CODE_MAX && code.chars().all(allowed) {
         Ok(Some(code.to_string()))
     } else {
-        Err(())
+        Err(REFERENCE_CODE_INVALID)
     }
 }
 
@@ -149,7 +155,7 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
             .name
             .parse::<ValueObjectRequired<AccountName>>()
             .inspect_err(|e| error.name = Some(e.to_string()));
-        let fiche_28150_box = match value.fiche_28150_box.trim() {
+        let fiche_28150_box = value.fiche_28150_box.map(|text| match text.trim() {
             "" => None,
             code if crate::countries::be::fiche_28150_boxes(crate::countries::be::today())
                 .contains(&code) =>
@@ -160,10 +166,12 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
                 error.fiche_28150_box = Some(FICHE_28150_BOX_INVALID.to_string());
                 None
             }
-        };
-        let reference_code = reference_code(&value.reference_code)
-            .inspect_err(|()| error.reference_code = Some(REFERENCE_CODE_INVALID.to_string()))
-            .unwrap_or_default();
+        });
+        let reference_code = value.reference_code.map(|text| {
+            reference_code(&text)
+                .inspect_err(|e| error.reference_code = Some(e.to_string()))
+                .unwrap_or_default()
+        });
         if error.is_empty() {
             Ok(AccountUserInput {
                 id: id?,
@@ -198,8 +206,8 @@ mod tests {
             name: name.to_string(),
             allows_posting: true,
             is_active: true,
-            fiche_28150_box: String::new(),
-            reference_code: String::new(),
+            fiche_28150_box: None,
+            reference_code: None,
         }
     }
 
@@ -219,10 +227,13 @@ mod tests {
     #[test]
     fn test_fiche_28150_box() {
         let mut fees = helper("6130", "Erelonen");
-        fees.fiche_28150_box = " 2061 ".to_string();
+        fees.fiche_28150_box = Some(" 2061 ".to_string());
         let input = AccountUserInput::try_from(fees.clone()).unwrap();
-        assert_eq!(input.fiche_28150_box.as_deref(), Some("2061"));
-        fees.fiche_28150_box = "2064".to_string();
+        assert_eq!(input.fiche_28150_box, Some(Some("2061".to_string())));
+        fees.fiche_28150_box = Some(String::new());
+        let input = AccountUserInput::try_from(fees.clone()).unwrap();
+        assert_eq!(input.fiche_28150_box, Some(None));
+        fees.fiche_28150_box = Some("2064".to_string());
         let error = AccountUserInput::try_from(fees).unwrap_err();
         assert_eq!(
             error.fiche_28150_box,
@@ -235,18 +246,26 @@ mod tests {
     #[test]
     fn test_reference_code() {
         let mut account = helper("8000", "Omzet");
-        account.reference_code = " WOmzNopOlv ".to_string();
+        account.reference_code = Some(" WOmzNopOlv ".to_string());
         let input = AccountUserInput::try_from(account.clone()).unwrap();
-        assert_eq!(input.reference_code.as_deref(), Some("WOmzNopOlv"));
-        for invalid in ["W Omz", "a;b", &"x".repeat(REFERENCE_CODE_MAX + 1)] {
-            account.reference_code = invalid.to_string();
+        assert_eq!(input.reference_code, Some(Some("WOmzNopOlv".to_string())));
+        account.reference_code = Some(String::new());
+        let input = AccountUserInput::try_from(account.clone()).unwrap();
+        assert_eq!(input.reference_code, Some(None));
+        for invalid in [
+            "W Omz",
+            "a;b",
+            "\u{c4}1",
+            &"x".repeat(REFERENCE_CODE_MAX + 1),
+        ] {
+            account.reference_code = Some(invalid.to_string());
             let error = AccountUserInput::try_from(account.clone()).unwrap_err();
             assert_eq!(
                 error.reference_code,
                 Some(REFERENCE_CODE_INVALID.to_string())
             );
         }
-        account.reference_code = "x".repeat(REFERENCE_CODE_MAX);
+        account.reference_code = Some("x".repeat(REFERENCE_CODE_MAX));
         assert!(AccountUserInput::try_from(account).is_ok());
         let none = AccountUserInput::try_from(helper("604", "Goederen")).unwrap();
         assert_eq!(none.reference_code, None);

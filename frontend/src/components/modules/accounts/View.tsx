@@ -79,15 +79,19 @@ export default function View() {
                 : t("accounts.fiche_28150_none"),
         ],
         [
-            scheme
-                ? t("accounts.reference_code_scheme", { scheme })
-                : t("accounts.reference_code"),
-            data.reference_code ?? "",
-        ],
-        [
             t("common.status"),
             data.is_active ? t("common.active") : t("common.inactive"),
         ],
+        ...(scheme || data.reference_code
+            ? ([
+                  [
+                      scheme
+                          ? t("accounts.reference_code_scheme", { scheme })
+                          : t("accounts.reference_code"),
+                      data.reference_code ?? "",
+                  ],
+              ] as [string, React.ReactNode][])
+            : []),
         [t("common.created_by"), data.created_by ?? ""],
         [t("common.created_at"), formatDateLocal(data.created_at, claims?.tz)],
         [t("common.updated_at"), formatDateLocal(data.updated_at, claims?.tz)],

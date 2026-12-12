@@ -40,6 +40,9 @@ export const accountUserInputSchema = z.looseObject({
     reference_code: z.string().optional(),
 });
 
+/** The longest reference code; the backend and the database allow 40. */
+export const REFERENCE_CODE_MAX = 40;
+
 /** The boxes of fiche 281.50 an expense account can feed. */
 export const FICHE_28150_BOXES = ["2060", "2061", "2062", "2063"] as const;
 export type Fiche28150Box = (typeof FICHE_28150_BOXES)[number];
