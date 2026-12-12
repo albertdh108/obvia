@@ -1,0 +1,45 @@
+{
+  "address_format": {
+    "line_style": "street_first",
+    "types": [
+      "full_address"
+    ],
+    "postal_code_lookup": false,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true,
+        "placeholder": "1012 AB"
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder": "Amsterdam"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "Kerkstraat"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "20A"
+      }
+    ],
+    "source": {
+      "law": "PostNL addressing rules (to verify); postcode of four digits and two letters before the place",
+      "note": "\"Kerkstraat 20A, 1012 AB Amsterdam\": street, house number with its addition, then postcode and place, as street_first writes it. A separate field for the addition (huisnummertoevoeging) and a lookup of street and place from postcode and number are not there yet. Not used yet: the pack is not complete."
+    }
+  }
+}
