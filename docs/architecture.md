@@ -59,7 +59,7 @@ counts 18 and 38 entries in `tenant/`, files included):
 | Sales | `sales` (shared calculation, lines, print), `quotes`, `invoices`, `invoicing_settings` |
 | Purchases and bank | `purchase_invoices`, `bank_statements` (CODA reader, matching, posting) |
 | E-invoicing | `peppol` (UBL write/read, identifiers, checks, jobs) with provider clients in `common/peppol` (Recommand, local stand-in) |
-| Belgian declarations | `vat_return` (grid engine, period lock, Intervat XML, `packs/be.json`), `vat_returns` (API), `vat_listings`, `fiches_28150`, `annual_accounts` (NBB models, XBRL) |
+| Belgian declarations | `vat_return` (grid engine, period lock, Intervat XML, grids in `countries/be/vat_return_grids.json`), `vat_returns` (API), `vat_listings`, `fiches_28150`, `annual_accounts` (NBB models, XBRL) |
 | Year end | `year_end`, `opening_balances` |
 | Tests | `golden_tests.rs` (A0) |
 
