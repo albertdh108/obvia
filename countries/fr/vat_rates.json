@@ -1,0 +1,151 @@
+{
+  "vat_rates": [
+    {
+      "key": "S20",
+      "category": "S",
+      "rate": "20",
+      "default": true,
+      "description": {
+        "nl": "Btw 20%",
+        "fr": "TVA 20%",
+        "en": "VAT 20%",
+        "hu": "ÁFA 20%"
+      },
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Code général des impôts (CGI): art. 278 (normal rate 20 %), art. 279 (10 %), art. 278-0 bis (5.5 %), art. 281 quater and following (2.1 %) (to verify the article per rate)",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Rates of metropolitan France; Corsica and the overseas departments have other rates (not recorded). 20 % and 10 % since 1 January 2014 (before: 19.6 % and 7 %; to verify, older rates not recorded). For 5.5 % and 2.1 % valid_from is an early date, not the date of the law. Legifrance could not be read by Obvia's tools; every article number here is to verify."
+      }
+    },
+    {
+      "key": "S10",
+      "category": "S",
+      "rate": "10",
+      "default": false,
+      "description": {
+        "nl": "Btw 10%",
+        "fr": "TVA 10%",
+        "en": "VAT 10%",
+        "hu": "ÁFA 10%"
+      },
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Code général des impôts (CGI): art. 278 (normal rate 20 %), art. 279 (10 %), art. 278-0 bis (5.5 %), art. 281 quater and following (2.1 %) (to verify the article per rate)",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Rates of metropolitan France; Corsica and the overseas departments have other rates (not recorded). 20 % and 10 % since 1 January 2014 (before: 19.6 % and 7 %; to verify, older rates not recorded). For 5.5 % and 2.1 % valid_from is an early date, not the date of the law. Legifrance could not be read by Obvia's tools; every article number here is to verify."
+      }
+    },
+    {
+      "key": "S5_5",
+      "category": "S",
+      "rate": "5.5",
+      "default": false,
+      "description": {
+        "nl": "Btw 5,5%",
+        "fr": "TVA 5,5%",
+        "en": "VAT 5.5%",
+        "hu": "ÁFA 5,5%"
+      },
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Code général des impôts (CGI): art. 278 (normal rate 20 %), art. 279 (10 %), art. 278-0 bis (5.5 %), art. 281 quater and following (2.1 %) (to verify the article per rate)",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Rates of metropolitan France; Corsica and the overseas departments have other rates (not recorded). 20 % and 10 % since 1 January 2014 (before: 19.6 % and 7 %; to verify, older rates not recorded). For 5.5 % and 2.1 % valid_from is an early date, not the date of the law. Legifrance could not be read by Obvia's tools; every article number here is to verify."
+      }
+    },
+    {
+      "key": "S2_1",
+      "category": "S",
+      "rate": "2.1",
+      "default": false,
+      "description": {
+        "nl": "Btw 2,1%",
+        "fr": "TVA 2,1%",
+        "en": "VAT 2.1%",
+        "hu": "ÁFA 2,1%"
+      },
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "Code général des impôts (CGI): art. 278 (normal rate 20 %), art. 279 (10 %), art. 278-0 bis (5.5 %), art. 281 quater and following (2.1 %) (to verify the article per rate)",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Rates of metropolitan France; Corsica and the overseas departments have other rates (not recorded). 20 % and 10 % since 1 January 2014 (before: 19.6 % and 7 %; to verify, older rates not recorded). For 5.5 % and 2.1 % valid_from is an early date, not the date of the law. Legifrance could not be read by Obvia's tools; every article number here is to verify."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Intracommunautaire levering",
+        "fr": "Livraison intracommunautaire",
+        "en": "Intra-Community supply",
+        "hu": "Közösségen belüli értékesítés"
+      },
+      "exemption_reason_code": "VATEX-EU-IC",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "CGI art. 262 ter (intra-Community supply), art. 262 (export), art. 283 (reverse charge) (to verify); VAT directive 2006/112/EC",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Btw verlegd",
+        "fr": "Autoliquidation",
+        "en": "Reverse charge",
+        "hu": "Fordított adózás"
+      },
+      "exemption_reason_code": "VATEX-EU-AE",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "CGI art. 262 ter (intra-Community supply), art. 262 (export), art. 283 (reverse charge) (to verify); VAT directive 2006/112/EC",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "G",
+      "category": "G",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Uitvoer buiten de EU",
+        "fr": "Exportation hors UE",
+        "en": "Export outside the EU",
+        "hu": "Export az EU-n kívülre"
+      },
+      "exemption_reason_code": "VATEX-EU-G",
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "CGI art. 262 ter (intra-Community supply), art. 262 (export), art. 283 (reverse charge) (to verify); VAT directive 2006/112/EC",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "Categories and VATEX codes as in the other packs (countries/eu/vat_categories.json). valid_from: an early date (to verify)."
+      }
+    },
+    {
+      "key": "E",
+      "category": "E",
+      "rate": null,
+      "default": false,
+      "description": {
+        "nl": "Vrijgesteld",
+        "fr": "Exonéré",
+        "en": "Exempt",
+        "hu": "Mentes"
+      },
+      "valid_from": "2014-01-01",
+      "source": {
+        "law": "CGI art. 261 and following (exempt operations) (to verify)",
+        "url": "https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069577/",
+        "note": "The exemption article is to be chosen per line; the VATEX code depends on it (to do). valid_from: an early date (to verify)."
+      }
+    }
+  ]
+}

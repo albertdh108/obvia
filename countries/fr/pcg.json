@@ -1,0 +1,4182 @@
+[
+ {
+  "code": "1",
+  "name_fr": "Comptes de capitaux",
+  "level": 1
+ },
+ {
+  "code": "10",
+  "name_fr": "Capital et réserves",
+  "level": 2
+ },
+ {
+  "code": "101",
+  "name_fr": "Capital",
+  "level": 3
+ },
+ {
+  "code": "1011",
+  "name_fr": "Capital souscrit - non appelé",
+  "level": 4
+ },
+ {
+  "code": "1012",
+  "name_fr": "Capital souscrit - appelé, non versé",
+  "level": 4
+ },
+ {
+  "code": "1013",
+  "name_fr": "Capital souscrit - appelé, versé",
+  "level": 4
+ },
+ {
+  "code": "10131",
+  "name_fr": "Capital non amorti",
+  "level": 5
+ },
+ {
+  "code": "10132",
+  "name_fr": "Capital amorti",
+  "level": 5
+ },
+ {
+  "code": "1018",
+  "name_fr": "Capital souscrit soumis à des réglementations particulières",
+  "level": 4
+ },
+ {
+  "code": "102",
+  "name_fr": "Fonds fiduciaires",
+  "level": 3
+ },
+ {
+  "code": "104",
+  "name_fr": "Primes liées au capital",
+  "level": 3
+ },
+ {
+  "code": "1041",
+  "name_fr": "Primes d'émission",
+  "level": 4
+ },
+ {
+  "code": "1042",
+  "name_fr": "Primes de fusion",
+  "level": 4
+ },
+ {
+  "code": "1043",
+  "name_fr": "Primes d'apport",
+  "level": 4
+ },
+ {
+  "code": "1044",
+  "name_fr": "Primes de conversion d'obligations en actions",
+  "level": 4
+ },
+ {
+  "code": "1045",
+  "name_fr": "Bons de souscription d'actions",
+  "level": 4
+ },
+ {
+  "code": "105",
+  "name_fr": "Écarts de réévaluation",
+  "level": 3
+ },
+ {
+  "code": "106",
+  "name_fr": "Réserves",
+  "level": 3
+ },
+ {
+  "code": "1061",
+  "name_fr": "Réserve légale",
+  "level": 4
+ },
+ {
+  "code": "1062",
+  "name_fr": "Réserves indisponibles",
+  "level": 4
+ },
+ {
+  "code": "1063",
+  "name_fr": "Réserves statutaires ou contractuelles",
+  "level": 4
+ },
+ {
+  "code": "1064",
+  "name_fr": "Réserves réglementées",
+  "level": 4
+ },
+ {
+  "code": "1068",
+  "name_fr": "Autres réserves",
+  "level": 4
+ },
+ {
+  "code": "107",
+  "name_fr": "Écart d'équivalence",
+  "level": 3
+ },
+ {
+  "code": "108",
+  "name_fr": "Compte de l'exploitant",
+  "level": 3
+ },
+ {
+  "code": "109",
+  "name_fr": "Actionnaires : capital souscrit - non appelé",
+  "level": 3
+ },
+ {
+  "code": "11",
+  "name_fr": "Report à nouveau",
+  "level": 2
+ },
+ {
+  "code": "110",
+  "name_fr": "Report à nouveau - solde créditeur",
+  "level": 3
+ },
+ {
+  "code": "119",
+  "name_fr": "Report à nouveau - solde débiteur",
+  "level": 3
+ },
+ {
+  "code": "12",
+  "name_fr": "Résultat de l'exercice",
+  "level": 2
+ },
+ {
+  "code": "120",
+  "name_fr": "Résultat de l'exercice - bénéfice",
+  "level": 3
+ },
+ {
+  "code": "1209",
+  "name_fr": "Acomptes sur dividendes",
+  "level": 4
+ },
+ {
+  "code": "129",
+  "name_fr": "Résultat de l'exercice – perte",
+  "level": 3
+ },
+ {
+  "code": "13",
+  "name_fr": "Subventions d'investissement",
+  "level": 2
+ },
+ {
+  "code": "131",
+  "name_fr": "Subventions d'investissement octroyées",
+  "level": 3
+ },
+ {
+  "code": "139",
+  "name_fr": "Subventions d'investissement inscrites au compte de résultat",
+  "level": 3
+ },
+ {
+  "code": "14",
+  "name_fr": "Provisions réglementées",
+  "level": 2
+ },
+ {
+  "code": "143",
+  "name_fr": "Provisions réglementées pour hausse de prix",
+  "level": 3
+ },
+ {
+  "code": "145",
+  "name_fr": "Amortissements dérogatoires",
+  "level": 3
+ },
+ {
+  "code": "148",
+  "name_fr": "Autres provisions réglementées",
+  "level": 3
+ },
+ {
+  "code": "15",
+  "name_fr": "Provisions",
+  "level": 2
+ },
+ {
+  "code": "151",
+  "name_fr": "Provisions pour risques",
+  "level": 3
+ },
+ {
+  "code": "1511",
+  "name_fr": "Provisions pour litiges",
+  "level": 4
+ },
+ {
+  "code": "1512",
+  "name_fr": "Provisions pour garanties données aux clients",
+  "level": 4
+ },
+ {
+  "code": "1514",
+  "name_fr": "Provisions pour amendes et pénalités",
+  "level": 4
+ },
+ {
+  "code": "1515",
+  "name_fr": "Provisions pour pertes de change",
+  "level": 4
+ },
+ {
+  "code": "1516",
+  "name_fr": "Provisions pour pertes sur contrats",
+  "level": 4
+ },
+ {
+  "code": "1518",
+  "name_fr": "Autres provisions pour risques",
+  "level": 4
+ },
+ {
+  "code": "152",
+  "name_fr": "Provisions pour charges",
+  "level": 3
+ },
+ {
+  "code": "1521",
+  "name_fr": "Provisions pour pensions et obligations similaires",
+  "level": 4
+ },
+ {
+  "code": "1522",
+  "name_fr": "Provisions pour restructurations",
+  "level": 4
+ },
+ {
+  "code": "1523",
+  "name_fr": "Provisions pour impôts",
+  "level": 4
+ },
+ {
+  "code": "1524",
+  "name_fr": "Provisions pour renouvellement des immobilisations - entreprises concessionnaires",
+  "level": 4
+ },
+ {
+  "code": "1525",
+  "name_fr": "Provisions pour gros entretien ou grandes révisions",
+  "level": 4
+ },
+ {
+  "code": "1526",
+  "name_fr": "Provisions pour remise en état",
+  "level": 4
+ },
+ {
+  "code": "1527",
+  "name_fr": "Autres provisions pour charges",
+  "level": 4
+ },
+ {
+  "code": "16",
+  "name_fr": "Emprunts et dettes assimilées",
+  "level": 2
+ },
+ {
+  "code": "161",
+  "name_fr": "Emprunts obligataires convertibles",
+  "level": 3
+ },
+ {
+  "code": "1618",
+  "name_fr": "Intérêts courus sur emprunts obligataires convertibles",
+  "level": 4
+ },
+ {
+  "code": "162",
+  "name_fr": "Obligations représentatives de passifs nets remis en fiducie",
+  "level": 3
+ },
+ {
+  "code": "163",
+  "name_fr": "Autres emprunts obligataires",
+  "level": 3
+ },
+ {
+  "code": "1638",
+  "name_fr": "Intérêts courus sur autres emprunts obligataires",
+  "level": 4
+ },
+ {
+  "code": "164",
+  "name_fr": "Emprunts auprès des établissements de crédit",
+  "level": 3
+ },
+ {
+  "code": "1648",
+  "name_fr": "Intérêts courus sur emprunts auprès des établissements de crédit",
+  "level": 4
+ },
+ {
+  "code": "165",
+  "name_fr": "Dépôts et cautionnements reçus",
+  "level": 3
+ },
+ {
+  "code": "1651",
+  "name_fr": "Dépôts",
+  "level": 4
+ },
+ {
+  "code": "1655",
+  "name_fr": "Cautionnements",
+  "level": 4
+ },
+ {
+  "code": "1658",
+  "name_fr": "Intérêts courus sur dépôts et cautionnements reçus",
+  "level": 4
+ },
+ {
+  "code": "166",
+  "name_fr": "Participation des salariés aux résultats",
+  "level": 3
+ },
+ {
+  "code": "1661",
+  "name_fr": "Comptes bloqués",
+  "level": 4
+ },
+ {
+  "code": "1662",
+  "name_fr": "Fonds de participation",
+  "level": 4
+ },
+ {
+  "code": "1668",
+  "name_fr": "Intérêts courus sur participation des salariés aux résultats",
+  "level": 4
+ },
+ {
+  "code": "167",
+  "name_fr": "Emprunts et dettes assortis de conditions particulières",
+  "level": 3
+ },
+ {
+  "code": "1671",
+  "name_fr": "Émissions de titres participatifs",
+  "level": 4
+ },
+ {
+  "code": "16718",
+  "name_fr": "Intérêts courus sur titres participatifs",
+  "level": 5
+ },
+ {
+  "code": "1674",
+  "name_fr": "Avances conditionnées de l'État",
+  "level": 4
+ },
+ {
+  "code": "16748",
+  "name_fr": "Intérêts courus sur avances conditionnées",
+  "level": 5
+ },
+ {
+  "code": "1675",
+  "name_fr": "Emprunts participatifs",
+  "level": 4
+ },
+ {
+  "code": "16758",
+  "name_fr": "Intérêts courus sur emprunts participatifs",
+  "level": 5
+ },
+ {
+  "code": "168",
+  "name_fr": "Autres emprunts et dettes assimilées",
+  "level": 3
+ },
+ {
+  "code": "1681",
+  "name_fr": "Autres emprunts",
+  "level": 4
+ },
+ {
+  "code": "1685",
+  "name_fr": "Rentes viagères capitalisées",
+  "level": 4
+ },
+ {
+  "code": "1687",
+  "name_fr": "Autres dettes",
+  "level": 4
+ },
+ {
+  "code": "1688",
+  "name_fr": "Intérêts courus sur autres emprunts et dettes assimilées",
+  "level": 4
+ },
+ {
+  "code": "169",
+  "name_fr": "Primes de remboursement des emprunts",
+  "level": 3
+ },
+ {
+  "code": "17",
+  "name_fr": "Dettes rattachées à des participations",
+  "level": 2
+ },
+ {
+  "code": "171",
+  "name_fr": "Dettes rattachées à des participations - groupe",
+  "level": 3
+ },
+ {
+  "code": "174",
+  "name_fr": "Dettes rattachées à des participations - hors groupe",
+  "level": 3
+ },
+ {
+  "code": "178",
+  "name_fr": "Dettes rattachées à des sociétés en participation",
+  "level": 3
+ },
+ {
+  "code": "18",
+  "name_fr": "Comptes de liaison des établissements et sociétés en participation",
+  "level": 2
+ },
+ {
+  "code": "181",
+  "name_fr": "Comptes de liaison des établissements",
+  "level": 3
+ },
+ {
+  "code": "186",
+  "name_fr": "Biens et prestations de services échangés entre établissements - charges",
+  "level": 3
+ },
+ {
+  "code": "187",
+  "name_fr": "Biens et prestations de services échangés entre établissements - produits",
+  "level": 3
+ },
+ {
+  "code": "188",
+  "name_fr": "Comptes de liaison des sociétés en participation",
+  "level": 3
+ },
+ {
+  "code": "2",
+  "name_fr": "Comptes d'immobilisations",
+  "level": 1
+ },
+ {
+  "code": "20",
+  "name_fr": "Immobilisations incorporelles et frais d’établissement",
+  "level": 2
+ },
+ {
+  "code": "201",
+  "name_fr": "Frais d'établissement",
+  "level": 3
+ },
+ {
+  "code": "2011",
+  "name_fr": "Frais de constitution",
+  "level": 4
+ },
+ {
+  "code": "2012",
+  "name_fr": "Frais de premier établissement",
+  "level": 4
+ },
+ {
+  "code": "20121",
+  "name_fr": "Frais de prospection",
+  "level": 5
+ },
+ {
+  "code": "20122",
+  "name_fr": "Frais de publicité",
+  "level": 5
+ },
+ {
+  "code": "2013",
+  "name_fr": "Frais d'augmentation de capital et d'opérations diverses - fusions, scissions, transformations",
+  "level": 4
+ },
+ {
+  "code": "203",
+  "name_fr": "Frais de développement",
+  "level": 3
+ },
+ {
+  "code": "205",
+  "name_fr": "Concessions et droits similaires, brevets, licences, marques, procédés, solutions informatiques, droits et valeurs similaires",
+  "level": 3
+ },
+ {
+  "code": "206",
+  "name_fr": "Droit au bail",
+  "level": 3
+ },
+ {
+  "code": "207",
+  "name_fr": "Fonds commercial",
+  "level": 3
+ },
+ {
+  "code": "208",
+  "name_fr": "Autres immobilisations incorporelles",
+  "level": 3
+ },
+ {
+  "code": "2081",
+  "name_fr": "Mali de fusion sur actifs incorporels",
+  "level": 4
+ },
+ {
+  "code": "21",
+  "name_fr": "Immobilisations corporelles",
+  "level": 2
+ },
+ {
+  "code": "211",
+  "name_fr": "Terrains",
+  "level": 3
+ },
+ {
+  "code": "2111",
+  "name_fr": "Terrains nus",
+  "level": 4
+ },
+ {
+  "code": "2112",
+  "name_fr": "Terrains aménagés",
+  "level": 4
+ },
+ {
+  "code": "2113",
+  "name_fr": "Sous-sols et sur-sols",
+  "level": 4
+ },
+ {
+  "code": "2114",
+  "name_fr": "Terrains de carrières (Tréfonds)",
+  "level": 4
+ },
+ {
+  "code": "2115",
+  "name_fr": "Terrains bâtis",
+  "level": 4
+ },
+ {
+  "code": "212",
+  "name_fr": "Agencements et aménagements de terrains (même ventilation que celle du compte 211)",
+  "level": 3
+ },
+ {
+  "code": "213",
+  "name_fr": "Constructions",
+  "level": 3
+ },
+ {
+  "code": "2131",
+  "name_fr": "Bâtiments",
+  "level": 4
+ },
+ {
+  "code": "2135",
+  "name_fr": "Installations générales - agencements - aménagements des constructions",
+  "level": 4
+ },
+ {
+  "code": "2138",
+  "name_fr": "Ouvrages d'infrastructure",
+  "level": 4
+ },
+ {
+  "code": "214",
+  "name_fr": "Constructions sur sol d'autrui (même ventilation que celle du compte 213)",
+  "level": 3
+ },
+ {
+  "code": "215",
+  "name_fr": "Installations techniques, matériels et outillages industriels",
+  "level": 3
+ },
+ {
+  "code": "2151",
+  "name_fr": "Installations complexes spécialisées",
+  "level": 4
+ },
+ {
+  "code": "21511",
+  "name_fr": "Installations complexes spécialisées sur sol propre",
+  "level": 5
+ },
+ {
+  "code": "21514",
+  "name_fr": "Installations complexes spécialisées sur sol d'autrui",
+  "level": 5
+ },
+ {
+  "code": "2153",
+  "name_fr": "Installations à caractère spécifique",
+  "level": 4
+ },
+ {
+  "code": "21531",
+  "name_fr": "Installations à caractère spécifique sur sol propre",
+  "level": 5
+ },
+ {
+  "code": "21534",
+  "name_fr": "Installations à caractère spécifique sur sol d'autrui",
+  "level": 5
+ },
+ {
+  "code": "2154",
+  "name_fr": "Matériels industriels",
+  "level": 4
+ },
+ {
+  "code": "2155",
+  "name_fr": "Outillages industriels",
+  "level": 4
+ },
+ {
+  "code": "2157",
+  "name_fr": "Agencements et aménagements des matériels et outillages industriels",
+  "level": 4
+ },
+ {
+  "code": "218",
+  "name_fr": "Autres immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "2181",
+  "name_fr": "Installations générales, agencements, aménagements divers",
+  "level": 4
+ },
+ {
+  "code": "2182",
+  "name_fr": "Matériel de transport",
+  "level": 4
+ },
+ {
+  "code": "2183",
+  "name_fr": "Matériel de bureau et matériel informatique",
+  "level": 4
+ },
+ {
+  "code": "2184",
+  "name_fr": "Mobilier",
+  "level": 4
+ },
+ {
+  "code": "2185",
+  "name_fr": "Cheptel",
+  "level": 4
+ },
+ {
+  "code": "2186",
+  "name_fr": "Emballages récupérables",
+  "level": 4
+ },
+ {
+  "code": "2187",
+  "name_fr": "Mali de fusion sur actifs corporels",
+  "level": 4
+ },
+ {
+  "code": "22",
+  "name_fr": "Immobilisations mises en concession",
+  "level": 2
+ },
+ {
+  "code": "229",
+  "name_fr": "Droits du concédant",
+  "level": 3
+ },
+ {
+  "code": "23",
+  "name_fr": "Immobilisations en cours, avances et acomptes",
+  "level": 2
+ },
+ {
+  "code": "231",
+  "name_fr": "Immobilisations corporelles en cours",
+  "level": 3
+ },
+ {
+  "code": "232",
+  "name_fr": "Immobilisations incorporelles en cours",
+  "level": 3
+ },
+ {
+  "code": "237",
+  "name_fr": "Avances et acomptes versés sur commandes d'immobilisations incorporelles",
+  "level": 3
+ },
+ {
+  "code": "238",
+  "name_fr": "Avances et acomptes versés sur commandes d'immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "26",
+  "name_fr": "Participations et créances rattachées à des participations",
+  "level": 2
+ },
+ {
+  "code": "261",
+  "name_fr": "Titres de participation",
+  "level": 3
+ },
+ {
+  "code": "2611",
+  "name_fr": "Actions",
+  "level": 4
+ },
+ {
+  "code": "2618",
+  "name_fr": "Autres titres",
+  "level": 4
+ },
+ {
+  "code": "262",
+  "name_fr": "Titres évalués par équivalence",
+  "level": 3
+ },
+ {
+  "code": "266",
+  "name_fr": "Autres formes de participation",
+  "level": 3
+ },
+ {
+  "code": "2661",
+  "name_fr": "Droits représentatifs d'actifs nets remis en fiducie",
+  "level": 4
+ },
+ {
+  "code": "267",
+  "name_fr": "Créances rattachées à des participations",
+  "level": 3
+ },
+ {
+  "code": "2671",
+  "name_fr": "Créances rattachées à des participations - groupe",
+  "level": 4
+ },
+ {
+  "code": "2674",
+  "name_fr": "Créances rattachées à des participations - hors groupe",
+  "level": 4
+ },
+ {
+  "code": "2675",
+  "name_fr": "Versements représentatifs d'apports non capitalisés - appel de fonds",
+  "level": 4
+ },
+ {
+  "code": "2676",
+  "name_fr": "Avances consolidables",
+  "level": 4
+ },
+ {
+  "code": "2677",
+  "name_fr": "Autres créances rattachées à des participations",
+  "level": 4
+ },
+ {
+  "code": "2678",
+  "name_fr": "Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "268",
+  "name_fr": "Créances rattachées à des sociétés en participation",
+  "level": 3
+ },
+ {
+  "code": "2681",
+  "name_fr": "Principal",
+  "level": 4
+ },
+ {
+  "code": "2688",
+  "name_fr": "Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "269",
+  "name_fr": "Versements restant à effectuer sur titres de participation non libérés",
+  "level": 3
+ },
+ {
+  "code": "27",
+  "name_fr": "Autres immobilisations financières",
+  "level": 2
+ },
+ {
+  "code": "271",
+  "name_fr": "Titres immobilisés autres que les titres immobilisés de l'activité de portefeuille (droit de propriété)",
+  "level": 3
+ },
+ {
+  "code": "2711",
+  "name_fr": "Actions",
+  "level": 4
+ },
+ {
+  "code": "2718",
+  "name_fr": "Autres titres",
+  "level": 4
+ },
+ {
+  "code": "272",
+  "name_fr": "Titres immobilisés (droit de créance)",
+  "level": 3
+ },
+ {
+  "code": "2721",
+  "name_fr": "Obligations",
+  "level": 4
+ },
+ {
+  "code": "2722",
+  "name_fr": "Bons",
+  "level": 4
+ },
+ {
+  "code": "273",
+  "name_fr": "Titres immobilisés de l'activité de portefeuille",
+  "level": 3
+ },
+ {
+  "code": "274",
+  "name_fr": "Prêts",
+  "level": 3
+ },
+ {
+  "code": "2741",
+  "name_fr": "Prêts participatifs",
+  "level": 4
+ },
+ {
+  "code": "2742",
+  "name_fr": "Prêts aux associés",
+  "level": 4
+ },
+ {
+  "code": "2743",
+  "name_fr": "Prêts au personnel",
+  "level": 4
+ },
+ {
+  "code": "2748",
+  "name_fr": "Autres prêts",
+  "level": 4
+ },
+ {
+  "code": "275",
+  "name_fr": "Dépôts et cautionnements versés",
+  "level": 3
+ },
+ {
+  "code": "2751",
+  "name_fr": "Dépôts",
+  "level": 4
+ },
+ {
+  "code": "2755",
+  "name_fr": "Cautionnements",
+  "level": 4
+ },
+ {
+  "code": "276",
+  "name_fr": "Autres créances immobilisées",
+  "level": 3
+ },
+ {
+  "code": "2761",
+  "name_fr": "Créances diverses",
+  "level": 4
+ },
+ {
+  "code": "2768",
+  "name_fr": "Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "27682",
+  "name_fr": "Intérêts courus sur titres immobilisés (droit de créance)",
+  "level": 5
+ },
+ {
+  "code": "27684",
+  "name_fr": "Intérêts courus sur prêts",
+  "level": 5
+ },
+ {
+  "code": "27685",
+  "name_fr": "Intérêts courus sur dépôts et cautionnements",
+  "level": 5
+ },
+ {
+  "code": "27688",
+  "name_fr": "Intérêts courus sur créances diverses",
+  "level": 5
+ },
+ {
+  "code": "277",
+  "name_fr": "Actions propres ou parts propres",
+  "level": 3
+ },
+ {
+  "code": "2771",
+  "name_fr": "Actions propres ou parts propres",
+  "level": 4
+ },
+ {
+  "code": "2772",
+  "name_fr": "Actions propres ou parts propres en voie d’annulation",
+  "level": 4
+ },
+ {
+  "code": "278",
+  "name_fr": "Mali de fusion sur actifs financiers",
+  "level": 3
+ },
+ {
+  "code": "279",
+  "name_fr": "Versements restant à effectuer sur titres immobilisés non libérés",
+  "level": 3
+ },
+ {
+  "code": "28",
+  "name_fr": "Amortissements des immobilisations",
+  "level": 2
+ },
+ {
+  "code": "280",
+  "name_fr": "Amortissements des immobilisations incorporelles et des frais d’établissement (même ventilation que celle du compte 20)",
+  "level": 3
+ },
+ {
+  "code": "2801",
+  "name_fr": "Frais d'établissement (même ventilation que celle du compte 201)",
+  "level": 4
+ },
+ {
+  "code": "2803",
+  "name_fr": "Frais de développement",
+  "level": 4
+ },
+ {
+  "code": "2805",
+  "name_fr": "Concessions et droits similaires, brevets, licences, solutions informatiques, droits et valeurs similaires",
+  "level": 4
+ },
+ {
+  "code": "2806",
+  "name_fr": "Droit au bail",
+  "level": 4
+ },
+ {
+  "code": "2807",
+  "name_fr": "Fonds commercial",
+  "level": 4
+ },
+ {
+  "code": "2808",
+  "name_fr": "Autres immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "281",
+  "name_fr": "Amortissements des immobilisations corporelles (même ventilation que celle du compte 21)",
+  "level": 3
+ },
+ {
+  "code": "2812",
+  "name_fr": "Agencements, aménagements de terrains (même ventilation que celle du compte 212)",
+  "level": 4
+ },
+ {
+  "code": "2813",
+  "name_fr": "Constructions (même ventilation que celle du compte 213)",
+  "level": 4
+ },
+ {
+  "code": "2814",
+  "name_fr": "Constructions sur sol d'autrui (même ventilation que celle du compte 214)",
+  "level": 4
+ },
+ {
+  "code": "2815",
+  "name_fr": "Installations, matériel et outillage industriels (même ventilation que celle du compte 215)",
+  "level": 4
+ },
+ {
+  "code": "2818",
+  "name_fr": "Autres immobilisations corporelles (même ventilation que celle du compte 218)",
+  "level": 4
+ },
+ {
+  "code": "28187",
+  "name_fr": "Amortissement du mali de fusion sur actifs corporels",
+  "level": 5
+ },
+ {
+  "code": "282",
+  "name_fr": "Amortissements des immobilisations mises en concession",
+  "level": 3
+ },
+ {
+  "code": "29",
+  "name_fr": "Dépréciations des immobilisations",
+  "level": 2
+ },
+ {
+  "code": "290",
+  "name_fr": "Dépréciations des immobilisations incorporelles",
+  "level": 3
+ },
+ {
+  "code": "2901",
+  "name_fr": "Frais d’établissement",
+  "level": 4
+ },
+ {
+  "code": "2903",
+  "name_fr": "Frais de développement",
+  "level": 4
+ },
+ {
+  "code": "2905",
+  "name_fr": "Marques, procédés, droits et valeurs similaires",
+  "level": 4
+ },
+ {
+  "code": "2906",
+  "name_fr": "Droit au bail",
+  "level": 4
+ },
+ {
+  "code": "2907",
+  "name_fr": "Fonds commercial",
+  "level": 4
+ },
+ {
+  "code": "2908",
+  "name_fr": "Autres immobilisations incorporelles",
+  "level": 4
+ },
+ {
+  "code": "29081",
+  "name_fr": "Dépréciation du mali de fusion sur actifs incorporels",
+  "level": 5
+ },
+ {
+  "code": "291",
+  "name_fr": "Dépréciations des immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "2911",
+  "name_fr": "Terrains",
+  "level": 4
+ },
+ {
+  "code": "2912",
+  "name_fr": "Agencements et aménagements de terrains",
+  "level": 4
+ },
+ {
+  "code": "2913",
+  "name_fr": "Constructions",
+  "level": 4
+ },
+ {
+  "code": "2914",
+  "name_fr": "Constructions sur sol d'autrui",
+  "level": 4
+ },
+ {
+  "code": "2915",
+  "name_fr": "Installations techniques, matériels et outillages industriels",
+  "level": 4
+ },
+ {
+  "code": "2918",
+  "name_fr": "Autres immobilisations corporelles",
+  "level": 4
+ },
+ {
+  "code": "29187",
+  "name_fr": "Dépréciation du mali de fusion sur actifs corporels",
+  "level": 5
+ },
+ {
+  "code": "292",
+  "name_fr": "Dépréciations des immobilisations mises en concession",
+  "level": 3
+ },
+ {
+  "code": "293",
+  "name_fr": "Dépréciations des immobilisations en cours",
+  "level": 3
+ },
+ {
+  "code": "2931",
+  "name_fr": "Immobilisations corporelles en cours",
+  "level": 4
+ },
+ {
+  "code": "2932",
+  "name_fr": "Immobilisations incorporelles en cours",
+  "level": 4
+ },
+ {
+  "code": "296",
+  "name_fr": "Dépréciations des participations et créances rattachées à des participations",
+  "level": 3
+ },
+ {
+  "code": "2961",
+  "name_fr": "Titres de participation",
+  "level": 4
+ },
+ {
+  "code": "2962",
+  "name_fr": "Titres évalués par équivalence",
+  "level": 4
+ },
+ {
+  "code": "2966",
+  "name_fr": "Autres formes de participation",
+  "level": 4
+ },
+ {
+  "code": "2967",
+  "name_fr": "Créances rattachées à des participations (même ventilation que celle du compte 267)",
+  "level": 4
+ },
+ {
+  "code": "2968",
+  "name_fr": "Créances rattachées à des sociétés en participation (même ventilation que celle du compte 268)",
+  "level": 4
+ },
+ {
+  "code": "297",
+  "name_fr": "Dépréciations des autres immobilisations financières",
+  "level": 3
+ },
+ {
+  "code": "2971",
+  "name_fr": "Titres immobilisés autres que les titres immobilisés de l'activité de portefeuille (droit de propriété)",
+  "level": 4
+ },
+ {
+  "code": "2972",
+  "name_fr": "Titres immobilisés (droit de créance)",
+  "level": 4
+ },
+ {
+  "code": "2973",
+  "name_fr": "Titres immobilisés de l'activité de portefeuille",
+  "level": 4
+ },
+ {
+  "code": "2974",
+  "name_fr": "Prêts",
+  "level": 4
+ },
+ {
+  "code": "2975",
+  "name_fr": "Dépôts et cautionnements versés",
+  "level": 4
+ },
+ {
+  "code": "2976",
+  "name_fr": "Autres créances immobilisées",
+  "level": 4
+ },
+ {
+  "code": "3",
+  "name_fr": "Comptes de stocks et en-cours",
+  "level": 1
+ },
+ {
+  "code": "31",
+  "name_fr": "Matières premières et fournitures",
+  "level": 2
+ },
+ {
+  "code": "32",
+  "name_fr": "Autres approvisionnements",
+  "level": 2
+ },
+ {
+  "code": "321",
+  "name_fr": "Matières consommables",
+  "level": 3
+ },
+ {
+  "code": "322",
+  "name_fr": "Fournitures consommables",
+  "level": 3
+ },
+ {
+  "code": "3221",
+  "name_fr": "Combustibles",
+  "level": 4
+ },
+ {
+  "code": "3222",
+  "name_fr": "Produits d'entretien",
+  "level": 4
+ },
+ {
+  "code": "3223",
+  "name_fr": "Fournitures d'atelier et d'usine",
+  "level": 4
+ },
+ {
+  "code": "3224",
+  "name_fr": "Fournitures de magasin",
+  "level": 4
+ },
+ {
+  "code": "3225",
+  "name_fr": "Fournitures de bureau",
+  "level": 4
+ },
+ {
+  "code": "326",
+  "name_fr": "Emballages",
+  "level": 3
+ },
+ {
+  "code": "3261",
+  "name_fr": "Emballages perdus",
+  "level": 4
+ },
+ {
+  "code": "3265",
+  "name_fr": "Emballages récupérables non identifiables",
+  "level": 4
+ },
+ {
+  "code": "3267",
+  "name_fr": "Emballages à usage mixte",
+  "level": 4
+ },
+ {
+  "code": "33",
+  "name_fr": "En-cours de production de biens",
+  "level": 2
+ },
+ {
+  "code": "331",
+  "name_fr": "Produits en cours",
+  "level": 3
+ },
+ {
+  "code": "335",
+  "name_fr": "Travaux en cours",
+  "level": 3
+ },
+ {
+  "code": "34",
+  "name_fr": "En-cours de production de services",
+  "level": 2
+ },
+ {
+  "code": "341",
+  "name_fr": "Études en cours",
+  "level": 3
+ },
+ {
+  "code": "345",
+  "name_fr": "Prestations de services en cours",
+  "level": 3
+ },
+ {
+  "code": "35",
+  "name_fr": "Stocks de produits",
+  "level": 2
+ },
+ {
+  "code": "351",
+  "name_fr": "Produits intermédiaires",
+  "level": 3
+ },
+ {
+  "code": "355",
+  "name_fr": "Produits finis",
+  "level": 3
+ },
+ {
+  "code": "358",
+  "name_fr": "Produits résiduels ou matières de récupération",
+  "level": 3
+ },
+ {
+  "code": "3581",
+  "name_fr": "Déchets",
+  "level": 4
+ },
+ {
+  "code": "3585",
+  "name_fr": "Rebuts",
+  "level": 4
+ },
+ {
+  "code": "3586",
+  "name_fr": "Matières de récupération",
+  "level": 4
+ },
+ {
+  "code": "36",
+  "name_fr": "(Compte à ouvrir, le cas échéant, sous l'intitulé « Stocks provenant d'immobilisations »)",
+  "level": 2
+ },
+ {
+  "code": "37",
+  "name_fr": "Stocks de marchandises",
+  "level": 2
+ },
+ {
+  "code": "38",
+  "name_fr": "(Le compte 38 peut être utilisé pour comptabiliser les stocks en voie d'acheminement, mis en dépôt ou donnés en consignation)",
+  "level": 2
+ },
+ {
+  "code": "39",
+  "name_fr": "Dépréciations des stocks et en-cours",
+  "level": 2
+ },
+ {
+  "code": "391",
+  "name_fr": "Dépréciations des matières premières et fournitures",
+  "level": 3
+ },
+ {
+  "code": "392",
+  "name_fr": "Dépréciations des autres approvisionnements",
+  "level": 3
+ },
+ {
+  "code": "393",
+  "name_fr": "Dépréciations des en-cours de production de biens",
+  "level": 3
+ },
+ {
+  "code": "394",
+  "name_fr": "Dépréciations des en-cours de production de services",
+  "level": 3
+ },
+ {
+  "code": "395",
+  "name_fr": "Dépréciations des stocks de produits",
+  "level": 3
+ },
+ {
+  "code": "397",
+  "name_fr": "Dépréciations des stocks de marchandises",
+  "level": 3
+ },
+ {
+  "code": "4",
+  "name_fr": "Comptes de tiers",
+  "level": 1
+ },
+ {
+  "code": "40",
+  "name_fr": "Fournisseurs et comptes rattachés",
+  "level": 2
+ },
+ {
+  "code": "401",
+  "name_fr": "Fournisseurs",
+  "level": 3
+ },
+ {
+  "code": "4011",
+  "name_fr": "Fournisseurs - Achats de biens et prestations de services",
+  "level": 4
+ },
+ {
+  "code": "4017",
+  "name_fr": "Fournisseurs - Retenues de garantie",
+  "level": 4
+ },
+ {
+  "code": "403",
+  "name_fr": "Fournisseurs - Effets à payer",
+  "level": 3
+ },
+ {
+  "code": "404",
+  "name_fr": "Fournisseurs d'immobilisations",
+  "level": 3
+ },
+ {
+  "code": "4041",
+  "name_fr": "Fournisseurs - Achats d'immobilisations",
+  "level": 4
+ },
+ {
+  "code": "4047",
+  "name_fr": "Fournisseurs d'immobilisations - Retenues de garantie",
+  "level": 4
+ },
+ {
+  "code": "405",
+  "name_fr": "Fournisseurs d'immobilisations - Effets à payer",
+  "level": 3
+ },
+ {
+  "code": "408",
+  "name_fr": "Fournisseurs - Factures non parvenues",
+  "level": 3
+ },
+ {
+  "code": "4081",
+  "name_fr": "Fournisseurs",
+  "level": 4
+ },
+ {
+  "code": "4084",
+  "name_fr": "Fournisseurs d'immobilisations",
+  "level": 4
+ },
+ {
+  "code": "4088",
+  "name_fr": "Fournisseurs - Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "409",
+  "name_fr": "Fournisseurs débiteurs",
+  "level": 3
+ },
+ {
+  "code": "4091",
+  "name_fr": "Fournisseurs - Avances et acomptes versés sur commandes",
+  "level": 4
+ },
+ {
+  "code": "4096",
+  "name_fr": "Fournisseurs - Créances pour emballages et matériel à rendre",
+  "level": 4
+ },
+ {
+  "code": "4097",
+  "name_fr": "Fournisseurs - Autres avoirs",
+  "level": 4
+ },
+ {
+  "code": "40971",
+  "name_fr": "Fournisseurs d'exploitation",
+  "level": 5
+ },
+ {
+  "code": "40974",
+  "name_fr": "Fournisseurs d'immobilisations",
+  "level": 5
+ },
+ {
+  "code": "4098",
+  "name_fr": "Rabais, remises, ristournes à obtenir et autres avoirs non encore reçus",
+  "level": 4
+ },
+ {
+  "code": "41",
+  "name_fr": "Clients et comptes rattachés",
+  "level": 2
+ },
+ {
+  "code": "411",
+  "name_fr": "Clients",
+  "level": 3
+ },
+ {
+  "code": "4111",
+  "name_fr": "Clients - Ventes de biens ou de prestations de services",
+  "level": 4
+ },
+ {
+  "code": "4117",
+  "name_fr": "Clients - Retenues de garantie",
+  "level": 4
+ },
+ {
+  "code": "413",
+  "name_fr": "Clients - Effets à recevoir",
+  "level": 3
+ },
+ {
+  "code": "416",
+  "name_fr": "Clients douteux ou litigieux",
+  "level": 3
+ },
+ {
+  "code": "418",
+  "name_fr": "Clients - Produits non encore facturés",
+  "level": 3
+ },
+ {
+  "code": "4181",
+  "name_fr": "Clients - Factures à établir",
+  "level": 4
+ },
+ {
+  "code": "4188",
+  "name_fr": "Clients - Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "419",
+  "name_fr": "Clients créditeurs",
+  "level": 3
+ },
+ {
+  "code": "4191",
+  "name_fr": "Clients - Avances et acomptes reçus sur commandes",
+  "level": 4
+ },
+ {
+  "code": "4196",
+  "name_fr": "Clients - Dettes sur emballages et matériels consignés",
+  "level": 4
+ },
+ {
+  "code": "4197",
+  "name_fr": "Clients - Autres avoirs",
+  "level": 4
+ },
+ {
+  "code": "4198",
+  "name_fr": "Rabais, remises, ristournes à accorder et autres avoirs à établir",
+  "level": 4
+ },
+ {
+  "code": "42",
+  "name_fr": "Personnel et comptes rattachés",
+  "level": 2
+ },
+ {
+  "code": "421",
+  "name_fr": "Personnel - Rémunérations dues",
+  "level": 3
+ },
+ {
+  "code": "422",
+  "name_fr": "Comité social et économique",
+  "level": 3
+ },
+ {
+  "code": "424",
+  "name_fr": "Participation des salariés aux résultats",
+  "level": 3
+ },
+ {
+  "code": "4246",
+  "name_fr": "Réserve spéciale",
+  "level": 4
+ },
+ {
+  "code": "4248",
+  "name_fr": "Comptes courants",
+  "level": 4
+ },
+ {
+  "code": "425",
+  "name_fr": "Personnel - Avances et acomptes et autres comptes débiteurs",
+  "level": 3
+ },
+ {
+  "code": "426",
+  "name_fr": "Personnel - Dépôts",
+  "level": 3
+ },
+ {
+  "code": "427",
+  "name_fr": "Personnel - Oppositions",
+  "level": 3
+ },
+ {
+  "code": "428",
+  "name_fr": "Personnel - Charges à payer",
+  "level": 3
+ },
+ {
+  "code": "4282",
+  "name_fr": "Dettes provisionnées pour congés à payer",
+  "level": 4
+ },
+ {
+  "code": "4284",
+  "name_fr": "Dettes provisionnées pour participation des salariés aux résultats",
+  "level": 4
+ },
+ {
+  "code": "4286",
+  "name_fr": "Autres charges à payer",
+  "level": 4
+ },
+ {
+  "code": "43",
+  "name_fr": "Sécurité sociale et autres organismes sociaux",
+  "level": 2
+ },
+ {
+  "code": "431",
+  "name_fr": "Sécurité sociale",
+  "level": 3
+ },
+ {
+  "code": "437",
+  "name_fr": "Autres organismes sociaux",
+  "level": 3
+ },
+ {
+  "code": "438",
+  "name_fr": "Organismes sociaux - Charges à payer",
+  "level": 3
+ },
+ {
+  "code": "4382",
+  "name_fr": "Charges sociales sur congés à payer",
+  "level": 4
+ },
+ {
+  "code": "4386",
+  "name_fr": "Autres charges à payer",
+  "level": 4
+ },
+ {
+  "code": "439",
+  "name_fr": "Organismes sociaux - Produits à recevoir",
+  "level": 3
+ },
+ {
+  "code": "44",
+  "name_fr": "État et autres collectivités publiques",
+  "level": 2
+ },
+ {
+  "code": "441",
+  "name_fr": "État - Subventions et aides à recevoir",
+  "level": 3
+ },
+ {
+  "code": "442",
+  "name_fr": "Contributions, impôts et taxes recouvrés pour le compte de l'État",
+  "level": 3
+ },
+ {
+  "code": "4421",
+  "name_fr": "Prélèvements à la source (Impôt sur le revenu)",
+  "level": 4
+ },
+ {
+  "code": "4422",
+  "name_fr": "Prélèvements forfaitaires non libératoires",
+  "level": 4
+ },
+ {
+  "code": "4423",
+  "name_fr": "Retenues et prélèvements sur les distributions",
+  "level": 4
+ },
+ {
+  "code": "444",
+  "name_fr": "État - Impôts sur les bénéfices",
+  "level": 3
+ },
+ {
+  "code": "445",
+  "name_fr": "État - Taxes sur le chiffre d'affaires",
+  "level": 3
+ },
+ {
+  "code": "4452",
+  "name_fr": "TVA due intracommunautaire",
+  "level": 4
+ },
+ {
+  "code": "4455",
+  "name_fr": "Taxes sur le chiffre d'affaires à décaisser",
+  "level": 4
+ },
+ {
+  "code": "44551",
+  "name_fr": "TVA à décaisser",
+  "level": 5
+ },
+ {
+  "code": "44558",
+  "name_fr": "Taxes assimilées à la TVA",
+  "level": 5
+ },
+ {
+  "code": "4456",
+  "name_fr": "Taxes sur le chiffre d'affaires déductibles",
+  "level": 4
+ },
+ {
+  "code": "44562",
+  "name_fr": "TVA sur immobilisations",
+  "level": 5
+ },
+ {
+  "code": "44563",
+  "name_fr": "TVA transférée par d'autres entités",
+  "level": 5
+ },
+ {
+  "code": "44566",
+  "name_fr": "TVA sur autres biens et services",
+  "level": 5
+ },
+ {
+  "code": "44567",
+  "name_fr": "Crédit de TVA à reporter",
+  "level": 5
+ },
+ {
+  "code": "44568",
+  "name_fr": "Taxes assimilées à la TVA",
+  "level": 5
+ },
+ {
+  "code": "4457",
+  "name_fr": "Taxes sur le chiffre d'affaires collectées",
+  "level": 4
+ },
+ {
+  "code": "44571",
+  "name_fr": "TVA collectée",
+  "level": 5
+ },
+ {
+  "code": "44578",
+  "name_fr": "Taxes assimilées à la TVA",
+  "level": 5
+ },
+ {
+  "code": "4458",
+  "name_fr": "Taxes sur le chiffre d'affaires à régulariser ou en attente",
+  "level": 4
+ },
+ {
+  "code": "44581",
+  "name_fr": "Acomptes - Régime simplifié d'imposition",
+  "level": 5
+ },
+ {
+  "code": "44583",
+  "name_fr": "Remboursement de taxes sur le chiffre d'affaires demandé",
+  "level": 5
+ },
+ {
+  "code": "44584",
+  "name_fr": "TVA récupérée d’avance",
+  "level": 5
+ },
+ {
+  "code": "44586",
+  "name_fr": "Taxes sur le chiffre d’affaires sur factures non parvenues",
+  "level": 5
+ },
+ {
+  "code": "44587",
+  "name_fr": "Taxes sur le chiffre d’affaires sur factures à établir",
+  "level": 5
+ },
+ {
+  "code": "446",
+  "name_fr": "Obligations cautionnées",
+  "level": 3
+ },
+ {
+  "code": "447",
+  "name_fr": "Autres impôts, taxes et versements assimilés",
+  "level": 3
+ },
+ {
+  "code": "448",
+  "name_fr": "État - Charges à payer et produits à recevoir",
+  "level": 3
+ },
+ {
+  "code": "4481",
+  "name_fr": "État - Charges à Payer",
+  "level": 4
+ },
+ {
+  "code": "44811",
+  "name_fr": "Charges fiscales sur congés à payer",
+  "level": 5
+ },
+ {
+  "code": "44812",
+  "name_fr": "Charges à payer",
+  "level": 5
+ },
+ {
+  "code": "4482",
+  "name_fr": "État - Produits à recevoir",
+  "level": 4
+ },
+ {
+  "code": "449",
+  "name_fr": "Quotas d’émission à acquérir",
+  "level": 3
+ },
+ {
+  "code": "45",
+  "name_fr": "Groupe et associés",
+  "level": 2
+ },
+ {
+  "code": "451",
+  "name_fr": "Groupe",
+  "level": 3
+ },
+ {
+  "code": "455",
+  "name_fr": "Associés - Comptes courants",
+  "level": 3
+ },
+ {
+  "code": "4551",
+  "name_fr": "Principal",
+  "level": 4
+ },
+ {
+  "code": "4558",
+  "name_fr": "Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "456",
+  "name_fr": "Associés - Opérations sur le capital",
+  "level": 3
+ },
+ {
+  "code": "4561",
+  "name_fr": "Associés - Comptes d'apport en société",
+  "level": 4
+ },
+ {
+  "code": "45611",
+  "name_fr": "Apports en nature",
+  "level": 5
+ },
+ {
+  "code": "45615",
+  "name_fr": "Apports en numéraire",
+  "level": 5
+ },
+ {
+  "code": "4562",
+  "name_fr": "Apporteurs - Capital appelé, non versé",
+  "level": 4
+ },
+ {
+  "code": "45621",
+  "name_fr": "Actionnaires - Capital souscrit et appelé, non versé",
+  "level": 5
+ },
+ {
+  "code": "45625",
+  "name_fr": "Associés - Capital appelé, non versé",
+  "level": 5
+ },
+ {
+  "code": "4563",
+  "name_fr": "Associés - Versements reçus sur augmentation de capital",
+  "level": 4
+ },
+ {
+  "code": "4564",
+  "name_fr": "Associés - Versements anticipés",
+  "level": 4
+ },
+ {
+  "code": "4566",
+  "name_fr": "Actionnaires défaillants",
+  "level": 4
+ },
+ {
+  "code": "4567",
+  "name_fr": "Associés - Capital à rembourser",
+  "level": 4
+ },
+ {
+  "code": "457",
+  "name_fr": "Associés - Dividendes à payer",
+  "level": 3
+ },
+ {
+  "code": "458",
+  "name_fr": "Associés - Opérations faites en commun et en GIE",
+  "level": 3
+ },
+ {
+  "code": "4581",
+  "name_fr": "Opérations courantes",
+  "level": 4
+ },
+ {
+  "code": "4588",
+  "name_fr": "Intérêts courus",
+  "level": 4
+ },
+ {
+  "code": "46",
+  "name_fr": "Débiteurs divers et créditeurs divers",
+  "level": 2
+ },
+ {
+  "code": "462",
+  "name_fr": "Créances sur cessions d'immobilisations",
+  "level": 3
+ },
+ {
+  "code": "464",
+  "name_fr": "Dettes sur acquisitions de valeurs mobilières de placement",
+  "level": 3
+ },
+ {
+  "code": "465",
+  "name_fr": "Créances sur cessions de valeurs mobilières de placement",
+  "level": 3
+ },
+ {
+  "code": "467",
+  "name_fr": "Divers comptes débiteurs et produits à recevoir",
+  "level": 3
+ },
+ {
+  "code": "468",
+  "name_fr": "Divers comptes créditeurs et charges à payer",
+  "level": 3
+ },
+ {
+  "code": "47",
+  "name_fr": "Comptes transitoires ou d'attente",
+  "level": 2
+ },
+ {
+  "code": "471",
+  "name_fr": "à 473 Comptes d'attente",
+  "level": 3
+ },
+ {
+  "code": "474",
+  "name_fr": "Différences d’évaluation – Actif",
+  "level": 3
+ },
+ {
+  "code": "4741",
+  "name_fr": "Différences d'évaluation sur instruments financiers à terme - Actif",
+  "level": 4
+ },
+ {
+  "code": "4742",
+  "name_fr": "Différences d'évaluation sur jetons détenus - Actif",
+  "level": 4
+ },
+ {
+  "code": "4746",
+  "name_fr": "Différences d’évaluation de jetons sur des passifs - Actif",
+  "level": 4
+ },
+ {
+  "code": "475",
+  "name_fr": "Différences d’évaluation – Passif",
+  "level": 3
+ },
+ {
+  "code": "4751",
+  "name_fr": "Différences d'évaluation sur instruments financiers à terme - Passif",
+  "level": 4
+ },
+ {
+  "code": "4752",
+  "name_fr": "Différences d'évaluation sur jetons détenus - Passif",
+  "level": 4
+ },
+ {
+  "code": "4756",
+  "name_fr": "Différences d’évaluation de jetons sur des passifs - Passif",
+  "level": 4
+ },
+ {
+  "code": "476",
+  "name_fr": "Différence de conversion - Actif",
+  "level": 3
+ },
+ {
+  "code": "4761",
+  "name_fr": "Diminution des créances",
+  "level": 4
+ },
+ {
+  "code": "4762",
+  "name_fr": "Augmentation des dettes",
+  "level": 4
+ },
+ {
+  "code": "4768",
+  "name_fr": "Différences compensées par couverture de change",
+  "level": 4
+ },
+ {
+  "code": "477",
+  "name_fr": "Différences de conversion - Passif",
+  "level": 3
+ },
+ {
+  "code": "4771",
+  "name_fr": "Augmentation des créances",
+  "level": 4
+ },
+ {
+  "code": "4772",
+  "name_fr": "Diminution des dettes",
+  "level": 4
+ },
+ {
+  "code": "4778",
+  "name_fr": "Différences compensées par couverture de change",
+  "level": 4
+ },
+ {
+  "code": "478",
+  "name_fr": "Autres comptes transitoires",
+  "level": 3
+ },
+ {
+  "code": "4781",
+  "name_fr": "Mali de fusion sur actif circulant",
+  "level": 4
+ },
+ {
+  "code": "48",
+  "name_fr": "Comptes de régularisation",
+  "level": 2
+ },
+ {
+  "code": "481",
+  "name_fr": "Frais d’émission des emprunts",
+  "level": 3
+ },
+ {
+  "code": "486",
+  "name_fr": "Charges constatées d'avance",
+  "level": 3
+ },
+ {
+  "code": "487",
+  "name_fr": "Produits constatés d'avance",
+  "level": 3
+ },
+ {
+  "code": "4871",
+  "name_fr": "Produits constatés d’avance sur jetons émis",
+  "level": 4
+ },
+ {
+  "code": "488",
+  "name_fr": "Comptes de répartition périodique des charges et des produits",
+  "level": 3
+ },
+ {
+  "code": "4886",
+  "name_fr": "Charges",
+  "level": 4
+ },
+ {
+  "code": "4887",
+  "name_fr": "Produits",
+  "level": 4
+ },
+ {
+  "code": "49",
+  "name_fr": "Dépréciations des comptes de tiers",
+  "level": 2
+ },
+ {
+  "code": "491",
+  "name_fr": "Dépréciations des comptes de clients",
+  "level": 3
+ },
+ {
+  "code": "495",
+  "name_fr": "Dépréciations des comptes du groupe et des associés",
+  "level": 3
+ },
+ {
+  "code": "4951",
+  "name_fr": "Comptes du groupe",
+  "level": 4
+ },
+ {
+  "code": "4955",
+  "name_fr": "Comptes courants des associés",
+  "level": 4
+ },
+ {
+  "code": "4958",
+  "name_fr": "Opérations faites en commun et en GIE",
+  "level": 4
+ },
+ {
+  "code": "496",
+  "name_fr": "Dépréciations des comptes de débiteurs divers",
+  "level": 3
+ },
+ {
+  "code": "4962",
+  "name_fr": "Créances sur cessions d'immobilisations",
+  "level": 4
+ },
+ {
+  "code": "4965",
+  "name_fr": "Créances sur cessions de valeurs mobilières de placement",
+  "level": 4
+ },
+ {
+  "code": "4967",
+  "name_fr": "Autres comptes débiteurs",
+  "level": 4
+ },
+ {
+  "code": "5",
+  "name_fr": "Comptes financiers",
+  "level": 1
+ },
+ {
+  "code": "50",
+  "name_fr": "Valeurs mobilières de placement",
+  "level": 2
+ },
+ {
+  "code": "502",
+  "name_fr": "Actions propres",
+  "level": 3
+ },
+ {
+  "code": "5021",
+  "name_fr": "Actions destinées à être attribuées aux employés et affectées à des plans déterminés",
+  "level": 4
+ },
+ {
+  "code": "5022",
+  "name_fr": "Actions disponibles pour être attribuées aux employés ou pour la régularisation des cours de bourse",
+  "level": 4
+ },
+ {
+  "code": "503",
+  "name_fr": "Actions",
+  "level": 3
+ },
+ {
+  "code": "5031",
+  "name_fr": "Titres cotés",
+  "level": 4
+ },
+ {
+  "code": "5035",
+  "name_fr": "Titres non cotés",
+  "level": 4
+ },
+ {
+  "code": "504",
+  "name_fr": "Autres titres conférant un droit de propriété",
+  "level": 3
+ },
+ {
+  "code": "505",
+  "name_fr": "Obligations et bons émis par la société et rachetés par elle",
+  "level": 3
+ },
+ {
+  "code": "506",
+  "name_fr": "Obligations",
+  "level": 3
+ },
+ {
+  "code": "5061",
+  "name_fr": "Titres cotés",
+  "level": 4
+ },
+ {
+  "code": "5065",
+  "name_fr": "Titres non cotés",
+  "level": 4
+ },
+ {
+  "code": "507",
+  "name_fr": "Bons du Trésor et bons de caisse à court terme",
+  "level": 3
+ },
+ {
+  "code": "508",
+  "name_fr": "Autres valeurs mobilières de placement et autres créances assimilées",
+  "level": 3
+ },
+ {
+  "code": "5081",
+  "name_fr": "Autres valeurs mobilières",
+  "level": 4
+ },
+ {
+  "code": "5082",
+  "name_fr": "Bons de souscription",
+  "level": 4
+ },
+ {
+  "code": "5088",
+  "name_fr": "Intérêts courus sur obligations, bons et valeurs assimilés",
+  "level": 4
+ },
+ {
+  "code": "509",
+  "name_fr": "Versements restant à effectuer sur valeurs mobilières de placement non libérées",
+  "level": 3
+ },
+ {
+  "code": "51",
+  "name_fr": "Banques, établissements financiers et assimilés",
+  "level": 2
+ },
+ {
+  "code": "511",
+  "name_fr": "Valeurs à l'encaissement",
+  "level": 3
+ },
+ {
+  "code": "5111",
+  "name_fr": "Coupons échus à l'encaissement",
+  "level": 4
+ },
+ {
+  "code": "5112",
+  "name_fr": "Chèques à encaisser",
+  "level": 4
+ },
+ {
+  "code": "5113",
+  "name_fr": "Effets à l'encaissement",
+  "level": 4
+ },
+ {
+  "code": "5114",
+  "name_fr": "Effets à l'escompte",
+  "level": 4
+ },
+ {
+  "code": "512",
+  "name_fr": "Banques",
+  "level": 3
+ },
+ {
+  "code": "5121",
+  "name_fr": "Comptes en euros",
+  "level": 4
+ },
+ {
+  "code": "5124",
+  "name_fr": "Comptes en devises",
+  "level": 4
+ },
+ {
+  "code": "517",
+  "name_fr": "Autres organismes financiers",
+  "level": 3
+ },
+ {
+  "code": "518",
+  "name_fr": "Intérêts courus",
+  "level": 3
+ },
+ {
+  "code": "5181",
+  "name_fr": "Intérêts courus à payer",
+  "level": 4
+ },
+ {
+  "code": "5188",
+  "name_fr": "Intérêts courus à recevoir",
+  "level": 4
+ },
+ {
+  "code": "519",
+  "name_fr": "Concours bancaires courants",
+  "level": 3
+ },
+ {
+  "code": "5191",
+  "name_fr": "Crédit de mobilisation de créances commerciales",
+  "level": 4
+ },
+ {
+  "code": "5193",
+  "name_fr": "Mobilisation de créances nées à l'étranger",
+  "level": 4
+ },
+ {
+  "code": "5198",
+  "name_fr": "Intérêts courus sur concours bancaires courants",
+  "level": 4
+ },
+ {
+  "code": "52",
+  "name_fr": "Instruments financiers à terme et jetons détenus",
+  "level": 2
+ },
+ {
+  "code": "521",
+  "name_fr": "Instruments financiers à terme",
+  "level": 3
+ },
+ {
+  "code": "522",
+  "name_fr": "Jetons détenus",
+  "level": 3
+ },
+ {
+  "code": "523",
+  "name_fr": "Jetons auto-détenus",
+  "level": 3
+ },
+ {
+  "code": "524",
+  "name_fr": "Jetons empruntés",
+  "level": 3
+ },
+ {
+  "code": "53",
+  "name_fr": "Caisse",
+  "level": 2
+ },
+ {
+  "code": "58",
+  "name_fr": "Virements internes",
+  "level": 2
+ },
+ {
+  "code": "59",
+  "name_fr": "Dépréciations des comptes financiers",
+  "level": 2
+ },
+ {
+  "code": "590",
+  "name_fr": "Dépréciations des valeurs mobilières de placement",
+  "level": 3
+ },
+ {
+  "code": "5903",
+  "name_fr": "Actions",
+  "level": 4
+ },
+ {
+  "code": "5904",
+  "name_fr": "Autres titres conférant un droit de propriété",
+  "level": 4
+ },
+ {
+  "code": "5906",
+  "name_fr": "Obligations",
+  "level": 4
+ },
+ {
+  "code": "5908",
+  "name_fr": "Autres valeurs mobilières de placement et créances assimilées",
+  "level": 4
+ },
+ {
+  "code": "6",
+  "name_fr": "Comptes de charges",
+  "level": 1
+ },
+ {
+  "code": "60",
+  "name_fr": "Achats (sauf 603)",
+  "level": 2
+ },
+ {
+  "code": "601",
+  "name_fr": "Achats stockés - Matières premières et fournitures",
+  "level": 3
+ },
+ {
+  "code": "602",
+  "name_fr": "Achats stockés - Autres approvisionnements",
+  "level": 3
+ },
+ {
+  "code": "6021",
+  "name_fr": "Matières consommables",
+  "level": 4
+ },
+ {
+  "code": "6022",
+  "name_fr": "Fournitures consommables",
+  "level": 4
+ },
+ {
+  "code": "60221",
+  "name_fr": "Combustibles",
+  "level": 5
+ },
+ {
+  "code": "60222",
+  "name_fr": "Produits d'entretien",
+  "level": 5
+ },
+ {
+  "code": "60223",
+  "name_fr": "Fournitures d'atelier et d'usine",
+  "level": 5
+ },
+ {
+  "code": "60224",
+  "name_fr": "Fournitures de magasin",
+  "level": 5
+ },
+ {
+  "code": "60225",
+  "name_fr": "Fourniture de bureau",
+  "level": 5
+ },
+ {
+  "code": "6026",
+  "name_fr": "Emballages",
+  "level": 4
+ },
+ {
+  "code": "60261",
+  "name_fr": "Emballages perdus",
+  "level": 5
+ },
+ {
+  "code": "60262",
+  "name_fr": "Malis sur emballage",
+  "level": 5
+ },
+ {
+  "code": "60265",
+  "name_fr": "Emballages récupérables non identifiables",
+  "level": 5
+ },
+ {
+  "code": "60267",
+  "name_fr": "Emballages à usage mixte",
+  "level": 5
+ },
+ {
+  "code": "604",
+  "name_fr": "Achats d'études et prestations de services",
+  "level": 3
+ },
+ {
+  "code": "605",
+  "name_fr": "Achats de matériel, équipements et travaux",
+  "level": 3
+ },
+ {
+  "code": "606",
+  "name_fr": "Achats non stockés de matière et fournitures",
+  "level": 3
+ },
+ {
+  "code": "6061",
+  "name_fr": "Fournitures non stockables (eau, énergie, etc.)",
+  "level": 4
+ },
+ {
+  "code": "6063",
+  "name_fr": "Fournitures d'entretien et de petit équipement",
+  "level": 4
+ },
+ {
+  "code": "6064",
+  "name_fr": "Fournitures administratives",
+  "level": 4
+ },
+ {
+  "code": "6068",
+  "name_fr": "Autres matières et fournitures",
+  "level": 4
+ },
+ {
+  "code": "607",
+  "name_fr": "Achats de marchandises",
+  "level": 3
+ },
+ {
+  "code": "608",
+  "name_fr": "(Compte réservé, le cas échéant, au regroupement des frais accessoires incorporés aux achats)",
+  "level": 3
+ },
+ {
+  "code": "609",
+  "name_fr": "Rabais, remises et ristournes obtenus sur achats (même ventilation que celle du compte 60)",
+  "level": 3
+ },
+ {
+  "code": "6098",
+  "name_fr": "Rabais, remises et ristournes non affectés",
+  "level": 4
+ },
+ {
+  "code": "603",
+  "name_fr": "Variation des stocks d'approvisionnements et de marchandises",
+  "level": 3
+ },
+ {
+  "code": "6031",
+  "name_fr": "Variation des stocks de matières premières et fournitures",
+  "level": 4
+ },
+ {
+  "code": "6032",
+  "name_fr": "Variation des stocks des autres approvisionnements",
+  "level": 4
+ },
+ {
+  "code": "6037",
+  "name_fr": "Variation des stocks de marchandises",
+  "level": 4
+ },
+ {
+  "code": "61",
+  "name_fr": "Services extérieurs",
+  "level": 2
+ },
+ {
+  "code": "611",
+  "name_fr": "Sous-traitance générale",
+  "level": 3
+ },
+ {
+  "code": "612",
+  "name_fr": "Redevances de crédit-bail",
+  "level": 3
+ },
+ {
+  "code": "6122",
+  "name_fr": "Crédit-bail mobilier",
+  "level": 4
+ },
+ {
+  "code": "6125",
+  "name_fr": "Crédit-bail immobilier",
+  "level": 4
+ },
+ {
+  "code": "613",
+  "name_fr": "Locations",
+  "level": 3
+ },
+ {
+  "code": "6132",
+  "name_fr": "Locations immobilières",
+  "level": 4
+ },
+ {
+  "code": "6135",
+  "name_fr": "Locations mobilières",
+  "level": 4
+ },
+ {
+  "code": "614",
+  "name_fr": "Charges locatives et de copropriété",
+  "level": 3
+ },
+ {
+  "code": "615",
+  "name_fr": "Entretien et réparation",
+  "level": 3
+ },
+ {
+  "code": "6152",
+  "name_fr": "Entretien et réparation sur biens immobiliers",
+  "level": 4
+ },
+ {
+  "code": "6155",
+  "name_fr": "Entretien et réparation sur biens mobiliers",
+  "level": 4
+ },
+ {
+  "code": "6156",
+  "name_fr": "Maintenance",
+  "level": 4
+ },
+ {
+  "code": "616",
+  "name_fr": "Primes d'assurances",
+  "level": 3
+ },
+ {
+  "code": "6161",
+  "name_fr": "Multirisques",
+  "level": 4
+ },
+ {
+  "code": "6162",
+  "name_fr": "Assurance obligatoire dommage construction",
+  "level": 4
+ },
+ {
+  "code": "6163",
+  "name_fr": "Assurance - transport",
+  "level": 4
+ },
+ {
+  "code": "61636",
+  "name_fr": "sur achats",
+  "level": 5
+ },
+ {
+  "code": "61637",
+  "name_fr": "sur ventes",
+  "level": 5
+ },
+ {
+  "code": "61638",
+  "name_fr": "sur autres biens",
+  "level": 5
+ },
+ {
+  "code": "6164",
+  "name_fr": "Risques d'exploitation",
+  "level": 4
+ },
+ {
+  "code": "6165",
+  "name_fr": "Insolvabilité clients",
+  "level": 4
+ },
+ {
+  "code": "617",
+  "name_fr": "Études et recherches",
+  "level": 3
+ },
+ {
+  "code": "618",
+  "name_fr": "Divers",
+  "level": 3
+ },
+ {
+  "code": "6181",
+  "name_fr": "Documentation générale",
+  "level": 4
+ },
+ {
+  "code": "6183",
+  "name_fr": "Documentation technique",
+  "level": 4
+ },
+ {
+  "code": "6185",
+  "name_fr": "Frais de colloques, séminaires, conférences",
+  "level": 4
+ },
+ {
+  "code": "619",
+  "name_fr": "Rabais, remises et ristournes obtenus sur services extérieurs",
+  "level": 3
+ },
+ {
+  "code": "62",
+  "name_fr": "Autres services extérieurs",
+  "level": 2
+ },
+ {
+  "code": "621",
+  "name_fr": "Personnel extérieur à l'entité",
+  "level": 3
+ },
+ {
+  "code": "6211",
+  "name_fr": "Personnel intérimaire",
+  "level": 4
+ },
+ {
+  "code": "6214",
+  "name_fr": "Personnel détaché ou prêté à l'entité",
+  "level": 4
+ },
+ {
+  "code": "622",
+  "name_fr": "Rémunérations d'intermédiaires et honoraires",
+  "level": 3
+ },
+ {
+  "code": "6221",
+  "name_fr": "Commissions et courtages sur achats",
+  "level": 4
+ },
+ {
+  "code": "6222",
+  "name_fr": "Commissions et courtages sur ventes",
+  "level": 4
+ },
+ {
+  "code": "6224",
+  "name_fr": "Rémunérations des transitaires",
+  "level": 4
+ },
+ {
+  "code": "6225",
+  "name_fr": "Rémunérations d'affacturage",
+  "level": 4
+ },
+ {
+  "code": "6226",
+  "name_fr": "Honoraires",
+  "level": 4
+ },
+ {
+  "code": "6227",
+  "name_fr": "Frais d'actes et de contentieux",
+  "level": 4
+ },
+ {
+  "code": "6228",
+  "name_fr": "Divers",
+  "level": 4
+ },
+ {
+  "code": "623",
+  "name_fr": "Publicité, publications, relations publiques",
+  "level": 3
+ },
+ {
+  "code": "6231",
+  "name_fr": "Annonces et insertions",
+  "level": 4
+ },
+ {
+  "code": "6232",
+  "name_fr": "Échantillons",
+  "level": 4
+ },
+ {
+  "code": "6233",
+  "name_fr": "Foires et expositions",
+  "level": 4
+ },
+ {
+  "code": "6234",
+  "name_fr": "Cadeaux à la clientèle",
+  "level": 4
+ },
+ {
+  "code": "6235",
+  "name_fr": "Primes",
+  "level": 4
+ },
+ {
+  "code": "6236",
+  "name_fr": "Catalogues et imprimés",
+  "level": 4
+ },
+ {
+  "code": "6237",
+  "name_fr": "Publications",
+  "level": 4
+ },
+ {
+  "code": "6238",
+  "name_fr": "Divers (pourboires, dons courants)",
+  "level": 4
+ },
+ {
+  "code": "624",
+  "name_fr": "Transports de biens et transports collectifs du personnel",
+  "level": 3
+ },
+ {
+  "code": "6241",
+  "name_fr": "Transports sur achats",
+  "level": 4
+ },
+ {
+  "code": "6242",
+  "name_fr": "Transports sur ventes",
+  "level": 4
+ },
+ {
+  "code": "6243",
+  "name_fr": "Transports entre établissements ou chantiers",
+  "level": 4
+ },
+ {
+  "code": "6244",
+  "name_fr": "Transports administratifs",
+  "level": 4
+ },
+ {
+  "code": "6247",
+  "name_fr": "Transports collectifs du personnel",
+  "level": 4
+ },
+ {
+  "code": "6248",
+  "name_fr": "Divers",
+  "level": 4
+ },
+ {
+  "code": "625",
+  "name_fr": "Déplacements, missions et réceptions",
+  "level": 3
+ },
+ {
+  "code": "6251",
+  "name_fr": "Voyages et déplacements",
+  "level": 4
+ },
+ {
+  "code": "6255",
+  "name_fr": "Frais de déménagement",
+  "level": 4
+ },
+ {
+  "code": "6256",
+  "name_fr": "Missions",
+  "level": 4
+ },
+ {
+  "code": "6257",
+  "name_fr": "Réceptions",
+  "level": 4
+ },
+ {
+  "code": "626",
+  "name_fr": "Frais postaux et de télécommunications",
+  "level": 3
+ },
+ {
+  "code": "627",
+  "name_fr": "Services bancaires et assimilés",
+  "level": 3
+ },
+ {
+  "code": "6271",
+  "name_fr": "Frais sur titres (achat, vente, garde)",
+  "level": 4
+ },
+ {
+  "code": "6272",
+  "name_fr": "Commissions et frais sur émission d'emprunts",
+  "level": 4
+ },
+ {
+  "code": "6275",
+  "name_fr": "Frais sur effets",
+  "level": 4
+ },
+ {
+  "code": "6276",
+  "name_fr": "Location de coffres",
+  "level": 4
+ },
+ {
+  "code": "6278",
+  "name_fr": "Autres frais et commissions sur prestations de services",
+  "level": 4
+ },
+ {
+  "code": "628",
+  "name_fr": "Divers",
+  "level": 3
+ },
+ {
+  "code": "6281",
+  "name_fr": "Concours divers (cotisations)",
+  "level": 4
+ },
+ {
+  "code": "6284",
+  "name_fr": "Frais de recrutement de personnel",
+  "level": 4
+ },
+ {
+  "code": "629",
+  "name_fr": "Rabais, remises et ristournes obtenus sur autres services extérieurs",
+  "level": 3
+ },
+ {
+  "code": "63",
+  "name_fr": "Impôts, taxes et versements assimilés",
+  "level": 2
+ },
+ {
+  "code": "631",
+  "name_fr": "Impôts, taxes et versements assimilés sur rémunérations (administrations des impôts)",
+  "level": 3
+ },
+ {
+  "code": "6311",
+  "name_fr": "Taxe sur les salaires",
+  "level": 4
+ },
+ {
+  "code": "6314",
+  "name_fr": "Cotisation pour défaut d'investissement obligatoire dans la construction",
+  "level": 4
+ },
+ {
+  "code": "6318",
+  "name_fr": "Autres",
+  "level": 4
+ },
+ {
+  "code": "633",
+  "name_fr": "Impôts, taxes et versements assimilés sur rémunérations (autres organismes)",
+  "level": 3
+ },
+ {
+  "code": "6331",
+  "name_fr": "Versement de transport",
+  "level": 4
+ },
+ {
+  "code": "6332",
+  "name_fr": "Allocations logement",
+  "level": 4
+ },
+ {
+  "code": "6333",
+  "name_fr": "Contribution unique des employeurs à la formation professionnelle",
+  "level": 4
+ },
+ {
+  "code": "6334",
+  "name_fr": "Participation des employeurs à l'effort de construction",
+  "level": 4
+ },
+ {
+  "code": "6335",
+  "name_fr": "Versements libératoires ouvrant droit à l'exonération de la taxe d'apprentissage",
+  "level": 4
+ },
+ {
+  "code": "6338",
+  "name_fr": "Autres",
+  "level": 4
+ },
+ {
+  "code": "635",
+  "name_fr": "Autres impôts, taxes et versements assimilés (administrations des impôts)",
+  "level": 3
+ },
+ {
+  "code": "6351",
+  "name_fr": "Impôts directs (sauf impôts sur les bénéfices)",
+  "level": 4
+ },
+ {
+  "code": "63511",
+  "name_fr": "Contribution économique territoriale",
+  "level": 5
+ },
+ {
+  "code": "63512",
+  "name_fr": "Taxes foncières",
+  "level": 5
+ },
+ {
+  "code": "63513",
+  "name_fr": "Autres impôts locaux",
+  "level": 5
+ },
+ {
+  "code": "63514",
+  "name_fr": "Taxe sur les véhicules des sociétés",
+  "level": 5
+ },
+ {
+  "code": "6352",
+  "name_fr": "Taxe sur le chiffre d'affaires non récupérables",
+  "level": 4
+ },
+ {
+  "code": "6353",
+  "name_fr": "Impôts indirects",
+  "level": 4
+ },
+ {
+  "code": "6354",
+  "name_fr": "Droits d'enregistrement et de timbre",
+  "level": 4
+ },
+ {
+  "code": "63541",
+  "name_fr": "Droits de mutation",
+  "level": 5
+ },
+ {
+  "code": "6358",
+  "name_fr": "Autres droits",
+  "level": 4
+ },
+ {
+  "code": "637",
+  "name_fr": "Autres impôts, taxes et versements assimilés (autres organismes)",
+  "level": 3
+ },
+ {
+  "code": "6371",
+  "name_fr": "Contribution sociale de solidarité à la charge des sociétés",
+  "level": 4
+ },
+ {
+  "code": "6372",
+  "name_fr": "Taxes perçues par les organismes publics internationaux",
+  "level": 4
+ },
+ {
+  "code": "6374",
+  "name_fr": "Impôts et taxes exigibles à l'étranger",
+  "level": 4
+ },
+ {
+  "code": "6378",
+  "name_fr": "Taxes diverses",
+  "level": 4
+ },
+ {
+  "code": "638",
+  "name_fr": "Rappel d’impôts (autres qu’impôts sur les bénéfices)",
+  "level": 3
+ },
+ {
+  "code": "64",
+  "name_fr": "Charges de personnel",
+  "level": 2
+ },
+ {
+  "code": "641",
+  "name_fr": "Rémunérations du personnel",
+  "level": 3
+ },
+ {
+  "code": "6411",
+  "name_fr": "Salaires, appointements",
+  "level": 4
+ },
+ {
+  "code": "6412",
+  "name_fr": "Congés payés",
+  "level": 4
+ },
+ {
+  "code": "6413",
+  "name_fr": "Primes et gratifications",
+  "level": 4
+ },
+ {
+  "code": "6414",
+  "name_fr": "Indemnités et avantages divers",
+  "level": 4
+ },
+ {
+  "code": "6415",
+  "name_fr": "Supplément familial",
+  "level": 4
+ },
+ {
+  "code": "644",
+  "name_fr": "Rémunération du travail de l'exploitant",
+  "level": 3
+ },
+ {
+  "code": "645",
+  "name_fr": "Cotisations de sécurité sociale et de prévoyance",
+  "level": 3
+ },
+ {
+  "code": "6451",
+  "name_fr": "Cotisations à l'Urssaf",
+  "level": 4
+ },
+ {
+  "code": "6452",
+  "name_fr": "Cotisations aux mutuelles",
+  "level": 4
+ },
+ {
+  "code": "6453",
+  "name_fr": "Cotisations aux caisses de retraites",
+  "level": 4
+ },
+ {
+  "code": "6454",
+  "name_fr": "Cotisations à Pôle emploi",
+  "level": 4
+ },
+ {
+  "code": "6458",
+  "name_fr": "Cotisations aux autres organismes sociaux",
+  "level": 4
+ },
+ {
+  "code": "646",
+  "name_fr": "Cotisations sociales personnelles de l'exploitant",
+  "level": 3
+ },
+ {
+  "code": "647",
+  "name_fr": "Autres cotisations sociales",
+  "level": 3
+ },
+ {
+  "code": "6471",
+  "name_fr": "Prestations directes",
+  "level": 4
+ },
+ {
+  "code": "6472",
+  "name_fr": "Versements au comité social et économique",
+  "level": 4
+ },
+ {
+  "code": "6474",
+  "name_fr": "Versements aux autres œuvres sociales",
+  "level": 4
+ },
+ {
+  "code": "6475",
+  "name_fr": "Médecine du travail, pharmacie",
+  "level": 4
+ },
+ {
+  "code": "648",
+  "name_fr": "Autres charges de personnel",
+  "level": 3
+ },
+ {
+  "code": "649",
+  "name_fr": "Remboursements de charges de personnel",
+  "level": 3
+ },
+ {
+  "code": "65",
+  "name_fr": "Autres charges de gestion courante",
+  "level": 2
+ },
+ {
+  "code": "651",
+  "name_fr": "Redevances pour concessions, brevets, licences, marques, procédés, solutions informatiques, droits et valeurs similaires",
+  "level": 3
+ },
+ {
+  "code": "6511",
+  "name_fr": "Redevances pour concessions, brevets, licences, marques, procédés, solutions informatiques",
+  "level": 4
+ },
+ {
+  "code": "6516",
+  "name_fr": "Droits d'auteur et de reproduction",
+  "level": 4
+ },
+ {
+  "code": "6518",
+  "name_fr": "Autres droits et valeurs similaires",
+  "level": 4
+ },
+ {
+  "code": "653",
+  "name_fr": "Rémunérations de l’activité des administrateurs et des gérants",
+  "level": 3
+ },
+ {
+  "code": "654",
+  "name_fr": "Pertes sur créances irrécouvrables",
+  "level": 3
+ },
+ {
+  "code": "6541",
+  "name_fr": "Créances de l'exercice",
+  "level": 4
+ },
+ {
+  "code": "6544",
+  "name_fr": "Créances des exercices antérieurs",
+  "level": 4
+ },
+ {
+  "code": "655",
+  "name_fr": "Quote-part de résultat sur opérations faites en commun",
+  "level": 3
+ },
+ {
+  "code": "6551",
+  "name_fr": "Quote-part de bénéfice transférée - comptabilité du gérant",
+  "level": 4
+ },
+ {
+  "code": "6555",
+  "name_fr": "Quote-part de perte supportée - comptabilité des associés non gérants",
+  "level": 4
+ },
+ {
+  "code": "656",
+  "name_fr": "Pertes de change sur créances et dettes commerciales",
+  "level": 3
+ },
+ {
+  "code": "657",
+  "name_fr": "Valeurs comptables des immobilisations incorporelles et corporelles cédées",
+  "level": 3
+ },
+ {
+  "code": "658",
+  "name_fr": "Pénalités et autres charges",
+  "level": 3
+ },
+ {
+  "code": "6581",
+  "name_fr": "Pénalités sur marchés (et dédits payés sur achats et ventes)",
+  "level": 4
+ },
+ {
+  "code": "6582",
+  "name_fr": "Pénalités, amendes fiscales et pénales",
+  "level": 4
+ },
+ {
+  "code": "6583",
+  "name_fr": "Malis provenant de clauses d’indexation",
+  "level": 4
+ },
+ {
+  "code": "6584",
+  "name_fr": "Lots",
+  "level": 4
+ },
+ {
+  "code": "6588",
+  "name_fr": "Opérations de constitution ou liquidation des fiducies",
+  "level": 4
+ },
+ {
+  "code": "66",
+  "name_fr": "Charges financières",
+  "level": 2
+ },
+ {
+  "code": "661",
+  "name_fr": "Charges d'intérêts",
+  "level": 3
+ },
+ {
+  "code": "6611",
+  "name_fr": "Intérêts des emprunts et dettes",
+  "level": 4
+ },
+ {
+  "code": "66116",
+  "name_fr": "Intérêts des emprunts et dettes assimilées",
+  "level": 5
+ },
+ {
+  "code": "66117",
+  "name_fr": "Intérêts des dettes rattachées à des participations",
+  "level": 5
+ },
+ {
+  "code": "6612",
+  "name_fr": "Charges de la fiducie, résultat de la période",
+  "level": 4
+ },
+ {
+  "code": "6615",
+  "name_fr": "Intérêts des comptes courants et des dépôts créditeurs",
+  "level": 4
+ },
+ {
+  "code": "6616",
+  "name_fr": "Intérêts bancaires et sur opérations de financement (escompte…)",
+  "level": 4
+ },
+ {
+  "code": "6617",
+  "name_fr": "Intérêts des obligations cautionnées",
+  "level": 4
+ },
+ {
+  "code": "6618",
+  "name_fr": "Intérêts des autres dettes",
+  "level": 4
+ },
+ {
+  "code": "66181",
+  "name_fr": "Intérêts des dettes commerciales",
+  "level": 5
+ },
+ {
+  "code": "66188",
+  "name_fr": "Intérêts des dettes diverses",
+  "level": 5
+ },
+ {
+  "code": "664",
+  "name_fr": "Pertes sur créances liées à des participations",
+  "level": 3
+ },
+ {
+  "code": "665",
+  "name_fr": "Escomptes accordés",
+  "level": 3
+ },
+ {
+  "code": "666",
+  "name_fr": "Pertes de change financières",
+  "level": 3
+ },
+ {
+  "code": "667",
+  "name_fr": "Charges sur cession d’éléments financiers",
+  "level": 3
+ },
+ {
+  "code": "6671",
+  "name_fr": "Valeurs comptables des immobilisations financières cédées",
+  "level": 4
+ },
+ {
+  "code": "6672",
+  "name_fr": "Charges nettes sur cessions de titres immobilisés de l’activité de portefeuille",
+  "level": 4
+ },
+ {
+  "code": "6673",
+  "name_fr": "Charges nettes sur cessions de valeurs mobilières de placement",
+  "level": 4
+ },
+ {
+  "code": "6674",
+  "name_fr": "Charges nettes sur cessions de jetons",
+  "level": 4
+ },
+ {
+  "code": "668",
+  "name_fr": "Autres charges financières",
+  "level": 3
+ },
+ {
+  "code": "6683",
+  "name_fr": "Mali provenant du rachat par l’entité d’actions et obligations émises par elle-même",
+  "level": 4
+ },
+ {
+  "code": "67",
+  "name_fr": "Charges exceptionnelles",
+  "level": 2
+ },
+ {
+  "code": "672",
+  "name_fr": "(Compte à la disposition des entités pour enregistrer, en cours d'exercice, les charges sur exercices antérieurs)",
+  "level": 3
+ },
+ {
+  "code": "678",
+  "name_fr": "Autres charges exceptionnelles",
+  "level": 3
+ },
+ {
+  "code": "68",
+  "name_fr": "Dotations aux amortissements, aux dépréciations et aux provisions",
+  "level": 2
+ },
+ {
+  "code": "681",
+  "name_fr": "Dotations aux amortissements, aux dépréciations et aux provisions (à inscrire dans les charges d'exploitation)",
+  "level": 3
+ },
+ {
+  "code": "6811",
+  "name_fr": "Dotations aux amortissements sur immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "68111",
+  "name_fr": "Immobilisations incorporelles et frais d’établissement",
+  "level": 5
+ },
+ {
+  "code": "68112",
+  "name_fr": "Immobilisations corporelles",
+  "level": 5
+ },
+ {
+  "code": "6815",
+  "name_fr": "Dotations aux provisions d'exploitation",
+  "level": 4
+ },
+ {
+  "code": "6816",
+  "name_fr": "Dotations pour dépréciations des immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "68161",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 5
+ },
+ {
+  "code": "68162",
+  "name_fr": "Immobilisations corporelles",
+  "level": 5
+ },
+ {
+  "code": "6817",
+  "name_fr": "Dotations pour dépréciations des actifs circulants",
+  "level": 4
+ },
+ {
+  "code": "68173",
+  "name_fr": "Stocks et en-cours",
+  "level": 5
+ },
+ {
+  "code": "68174",
+  "name_fr": "Créances",
+  "level": 5
+ },
+ {
+  "code": "686",
+  "name_fr": "Dotations aux amortissements, aux dépréciations et aux provisions (à inscrire dans les charges financières)",
+  "level": 3
+ },
+ {
+  "code": "6861",
+  "name_fr": "Dotations aux amortissements des primes de remboursement des emprunts",
+  "level": 4
+ },
+ {
+  "code": "6862",
+  "name_fr": "Dotations aux amortissements des frais d'émission des emprunts",
+  "level": 4
+ },
+ {
+  "code": "6865",
+  "name_fr": "Dotations aux provisions financières",
+  "level": 4
+ },
+ {
+  "code": "6866",
+  "name_fr": "Dotations pour dépréciation des éléments financiers",
+  "level": 4
+ },
+ {
+  "code": "68662",
+  "name_fr": "Immobilisations financières",
+  "level": 5
+ },
+ {
+  "code": "68665",
+  "name_fr": "Valeurs mobilières de placement",
+  "level": 5
+ },
+ {
+  "code": "687",
+  "name_fr": "Dotations aux amortissements, aux dépréciations et aux provisions (à inscrire dans les charges exceptionnelles)",
+  "level": 3
+ },
+ {
+  "code": "6871",
+  "name_fr": "Dotations aux amortissements exceptionnels des immobilisations",
+  "level": 4
+ },
+ {
+  "code": "6872",
+  "name_fr": "Dotations aux provisions réglementées (immobilisations)",
+  "level": 4
+ },
+ {
+  "code": "68725",
+  "name_fr": "Amortissements dérogatoires",
+  "level": 5
+ },
+ {
+  "code": "6873",
+  "name_fr": "Dotations aux provisions réglementées (stocks)",
+  "level": 4
+ },
+ {
+  "code": "6874",
+  "name_fr": "Dotations aux autres provisions réglementées",
+  "level": 4
+ },
+ {
+  "code": "6875",
+  "name_fr": "Dotations aux provisions exceptionnelles",
+  "level": 4
+ },
+ {
+  "code": "6876",
+  "name_fr": "Dotations pour dépréciations exceptionnelles",
+  "level": 4
+ },
+ {
+  "code": "69",
+  "name_fr": "Participation des salariés - Impôts sur les bénéfices et assimilés",
+  "level": 2
+ },
+ {
+  "code": "691",
+  "name_fr": "Participation des salariés aux résultats",
+  "level": 3
+ },
+ {
+  "code": "695",
+  "name_fr": "Impôts sur les bénéfices",
+  "level": 3
+ },
+ {
+  "code": "6951",
+  "name_fr": "Impôts dus en France",
+  "level": 4
+ },
+ {
+  "code": "6952",
+  "name_fr": "Contribution additionnelle à l'impôt sur les bénéfices",
+  "level": 4
+ },
+ {
+  "code": "6954",
+  "name_fr": "Impôts dus à l'étranger",
+  "level": 4
+ },
+ {
+  "code": "696",
+  "name_fr": "Suppléments d'impôt sur les sociétés liés aux distributions",
+  "level": 3
+ },
+ {
+  "code": "698",
+  "name_fr": "Intégration fiscale",
+  "level": 3
+ },
+ {
+  "code": "6981",
+  "name_fr": "Intégration fiscale - Charges",
+  "level": 4
+ },
+ {
+  "code": "6989",
+  "name_fr": "Intégration fiscale - Produits",
+  "level": 4
+ },
+ {
+  "code": "699",
+  "name_fr": "Produits - Reports en arrière des déficits",
+  "level": 3
+ },
+ {
+  "code": "7",
+  "name_fr": "Comptes de produits",
+  "level": 1
+ },
+ {
+  "code": "70",
+  "name_fr": "Ventes de produits fabriqués, prestations de services, marchandises",
+  "level": 2
+ },
+ {
+  "code": "701",
+  "name_fr": "Ventes de produits finis",
+  "level": 3
+ },
+ {
+  "code": "702",
+  "name_fr": "Ventes de produits intermédiaires",
+  "level": 3
+ },
+ {
+  "code": "703",
+  "name_fr": "Ventes de produits résiduels",
+  "level": 3
+ },
+ {
+  "code": "704",
+  "name_fr": "Travaux",
+  "level": 3
+ },
+ {
+  "code": "705",
+  "name_fr": "Études",
+  "level": 3
+ },
+ {
+  "code": "706",
+  "name_fr": "Prestations de services",
+  "level": 3
+ },
+ {
+  "code": "707",
+  "name_fr": "Ventes de marchandises",
+  "level": 3
+ },
+ {
+  "code": "708",
+  "name_fr": "Produits des activités annexes",
+  "level": 3
+ },
+ {
+  "code": "7081",
+  "name_fr": "Produits des services exploités dans l'intérêt du personnel",
+  "level": 4
+ },
+ {
+  "code": "7082",
+  "name_fr": "Commissions et courtages",
+  "level": 4
+ },
+ {
+  "code": "7083",
+  "name_fr": "Locations diverses",
+  "level": 4
+ },
+ {
+  "code": "7084",
+  "name_fr": "Mise à disposition de personnel facturée",
+  "level": 4
+ },
+ {
+  "code": "7085",
+  "name_fr": "Ports et frais accessoires facturés",
+  "level": 4
+ },
+ {
+  "code": "7086",
+  "name_fr": "Bonis sur reprises d'emballages consignés",
+  "level": 4
+ },
+ {
+  "code": "7087",
+  "name_fr": "Bonifications obtenues des clients et primes sur ventes",
+  "level": 4
+ },
+ {
+  "code": "7088",
+  "name_fr": "Autres produits d'activités annexes (cessions d'approvisionnements)",
+  "level": 4
+ },
+ {
+  "code": "709",
+  "name_fr": "Rabais, remises et ristournes accordés",
+  "level": 3
+ },
+ {
+  "code": "7091",
+  "name_fr": "Rabais, remises et ristournes accordés sur ventes de produits finis",
+  "level": 4
+ },
+ {
+  "code": "7092",
+  "name_fr": "Rabais, remises et ristournes accordés sur ventes de produits intermédiaires",
+  "level": 4
+ },
+ {
+  "code": "7094",
+  "name_fr": "Rabais, remises et ristournes accordés sur travaux",
+  "level": 4
+ },
+ {
+  "code": "7095",
+  "name_fr": "Rabais, remises et ristournes accordés sur études",
+  "level": 4
+ },
+ {
+  "code": "7096",
+  "name_fr": "Rabais, remises et ristournes accordés sur prestations de services",
+  "level": 4
+ },
+ {
+  "code": "7097",
+  "name_fr": "Rabais, remises et ristournes accordés sur ventes de marchandises",
+  "level": 4
+ },
+ {
+  "code": "7098",
+  "name_fr": "Rabais, remises et ristournes accordés sur produits des activités annexes",
+  "level": 4
+ },
+ {
+  "code": "71",
+  "name_fr": "Production stockée (ou déstockage)",
+  "level": 2
+ },
+ {
+  "code": "713",
+  "name_fr": "Variation des stocks des en-cours de production et de produits",
+  "level": 3
+ },
+ {
+  "code": "7133",
+  "name_fr": "Variation des en-cours de production de biens",
+  "level": 4
+ },
+ {
+  "code": "71331",
+  "name_fr": "Produits en cours",
+  "level": 5
+ },
+ {
+  "code": "71335",
+  "name_fr": "Travaux en cours",
+  "level": 5
+ },
+ {
+  "code": "7134",
+  "name_fr": "Variation des en-cours de production de services",
+  "level": 4
+ },
+ {
+  "code": "71341",
+  "name_fr": "Études en cours",
+  "level": 5
+ },
+ {
+  "code": "71345",
+  "name_fr": "Prestations de services en cours",
+  "level": 5
+ },
+ {
+  "code": "7135",
+  "name_fr": "Variation des stocks de produits",
+  "level": 4
+ },
+ {
+  "code": "71351",
+  "name_fr": "Produits intermédiaires",
+  "level": 5
+ },
+ {
+  "code": "71355",
+  "name_fr": "Produits finis",
+  "level": 5
+ },
+ {
+  "code": "71358",
+  "name_fr": "Produits résiduels",
+  "level": 5
+ },
+ {
+  "code": "72",
+  "name_fr": "Production immobilisée",
+  "level": 2
+ },
+ {
+  "code": "721",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 3
+ },
+ {
+  "code": "722",
+  "name_fr": "Immobilisations corporelles",
+  "level": 3
+ },
+ {
+  "code": "74",
+  "name_fr": "Subventions",
+  "level": 2
+ },
+ {
+  "code": "741",
+  "name_fr": "Subventions d’exploitation",
+  "level": 3
+ },
+ {
+  "code": "742",
+  "name_fr": "Subventions d’équilibre",
+  "level": 3
+ },
+ {
+  "code": "747",
+  "name_fr": "Quote-part des subventions d’investissement virée au résultat de l’exercice",
+  "level": 3
+ },
+ {
+  "code": "75",
+  "name_fr": "Autres produits de gestion courante",
+  "level": 2
+ },
+ {
+  "code": "751",
+  "name_fr": "Redevances pour concessions, brevets, licences, marques, procédés, solutions informatiques, droits et valeurs similaires",
+  "level": 3
+ },
+ {
+  "code": "7511",
+  "name_fr": "Redevances pour concessions, brevets, licences, marques, procédés, solutions informatiques",
+  "level": 4
+ },
+ {
+  "code": "7516",
+  "name_fr": "Droits d'auteur et de reproduction",
+  "level": 4
+ },
+ {
+  "code": "7518",
+  "name_fr": "Autres droits et valeurs similaires",
+  "level": 4
+ },
+ {
+  "code": "752",
+  "name_fr": "Revenus des immeubles non affectés à des activités professionnelles",
+  "level": 3
+ },
+ {
+  "code": "753",
+  "name_fr": "Rémunérations de l’activité des administrateurs et des gérants",
+  "level": 3
+ },
+ {
+  "code": "754",
+  "name_fr": "Ristournes perçues des coopératives provenant des excédents",
+  "level": 3
+ },
+ {
+  "code": "755",
+  "name_fr": "Quote-part de résultat sur opérations faites en commun",
+  "level": 3
+ },
+ {
+  "code": "7551",
+  "name_fr": "Quote-part de perte transférée - comptabilité du gérant",
+  "level": 4
+ },
+ {
+  "code": "7555",
+  "name_fr": "Quote-part de bénéfice attribuée - comptabilité des associés non-gérants",
+  "level": 4
+ },
+ {
+  "code": "756",
+  "name_fr": "Gains de change sur créances et dettes commerciales",
+  "level": 3
+ },
+ {
+  "code": "757",
+  "name_fr": "Produits des cessions d’immobilisations incorporelles et corporelles",
+  "level": 3
+ },
+ {
+  "code": "758",
+  "name_fr": "Indemnités et autres produits",
+  "level": 3
+ },
+ {
+  "code": "7581",
+  "name_fr": "Dédits et pénalités perçus sur achats et ventes",
+  "level": 4
+ },
+ {
+  "code": "7582",
+  "name_fr": "Libéralités reçues",
+  "level": 4
+ },
+ {
+  "code": "7583",
+  "name_fr": "Rentrées sur créances amorties",
+  "level": 4
+ },
+ {
+  "code": "7584",
+  "name_fr": "Dégrèvements d’impôts autres qu’impôts sur les bénéfices",
+  "level": 4
+ },
+ {
+  "code": "7585",
+  "name_fr": "Bonis provenant de clauses d’indexation",
+  "level": 4
+ },
+ {
+  "code": "7586",
+  "name_fr": "Lots",
+  "level": 4
+ },
+ {
+  "code": "7587",
+  "name_fr": "Indemnités d’assurance",
+  "level": 4
+ },
+ {
+  "code": "7588",
+  "name_fr": "Opérations de constitution ou liquidation des fiducies",
+  "level": 4
+ },
+ {
+  "code": "76",
+  "name_fr": "Produits financiers",
+  "level": 2
+ },
+ {
+  "code": "761",
+  "name_fr": "Produits de participations",
+  "level": 3
+ },
+ {
+  "code": "7611",
+  "name_fr": "Revenus des titres de participation",
+  "level": 4
+ },
+ {
+  "code": "7612",
+  "name_fr": "Produits de la fiducie, résultat de la période",
+  "level": 4
+ },
+ {
+  "code": "7616",
+  "name_fr": "Revenus sur autres formes de participation",
+  "level": 4
+ },
+ {
+  "code": "7617",
+  "name_fr": "Revenus des créances rattachées à des participations",
+  "level": 4
+ },
+ {
+  "code": "762",
+  "name_fr": "Produits des autres immobilisations financières",
+  "level": 3
+ },
+ {
+  "code": "7621",
+  "name_fr": "Revenus des titres immobilisés",
+  "level": 4
+ },
+ {
+  "code": "7626",
+  "name_fr": "Revenus des prêts",
+  "level": 4
+ },
+ {
+  "code": "7627",
+  "name_fr": "Revenus des créances immobilisées",
+  "level": 4
+ },
+ {
+  "code": "763",
+  "name_fr": "Revenus des autres créances",
+  "level": 3
+ },
+ {
+  "code": "7631",
+  "name_fr": "Revenus des créances commerciales",
+  "level": 4
+ },
+ {
+  "code": "7638",
+  "name_fr": "Revenus des créances diverses",
+  "level": 4
+ },
+ {
+  "code": "764",
+  "name_fr": "Revenus des valeurs mobilières de placement",
+  "level": 3
+ },
+ {
+  "code": "765",
+  "name_fr": "Escomptes obtenus",
+  "level": 3
+ },
+ {
+  "code": "766",
+  "name_fr": "Gains de change financiers",
+  "level": 3
+ },
+ {
+  "code": "767",
+  "name_fr": "Produits sur cession d’éléments financiers",
+  "level": 3
+ },
+ {
+  "code": "7671",
+  "name_fr": "Produits des cessions d’immobilisations financières",
+  "level": 4
+ },
+ {
+  "code": "7672",
+  "name_fr": "Produits nets sur cessions de titres immobilisés de l’activité de portefeuille",
+  "level": 4
+ },
+ {
+  "code": "7673",
+  "name_fr": "Produits nets sur cessions de valeurs mobilières de placement",
+  "level": 4
+ },
+ {
+  "code": "7674",
+  "name_fr": "Produits nets sur cessions de jetons",
+  "level": 4
+ },
+ {
+  "code": "768",
+  "name_fr": "Autres produits financiers",
+  "level": 3
+ },
+ {
+  "code": "7683",
+  "name_fr": "Bonis provenant du rachat par l’entreprise d’actions et d’obligations émises par elle-même",
+  "level": 4
+ },
+ {
+  "code": "77",
+  "name_fr": "Produits exceptionnels",
+  "level": 2
+ },
+ {
+  "code": "772",
+  "name_fr": "(Compte à la disposition des entités pour enregistrer, en cours d'exercice, les produits sur exercices antérieurs)",
+  "level": 3
+ },
+ {
+  "code": "778",
+  "name_fr": "Autres produits exceptionnels",
+  "level": 3
+ },
+ {
+  "code": "78",
+  "name_fr": "Reprises sur amortissements, dépréciations et provisions",
+  "level": 2
+ },
+ {
+  "code": "781",
+  "name_fr": "Reprises sur amortissements, dépréciations et provisions (à inscrire dans les produits d'exploitation)",
+  "level": 3
+ },
+ {
+  "code": "7811",
+  "name_fr": "Reprises sur amortissements des immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "78111",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 5
+ },
+ {
+  "code": "78112",
+  "name_fr": "Immobilisations corporelles",
+  "level": 5
+ },
+ {
+  "code": "7815",
+  "name_fr": "Reprises sur provisions d'exploitation",
+  "level": 4
+ },
+ {
+  "code": "7816",
+  "name_fr": "Reprises sur dépréciations des immobilisations incorporelles et corporelles",
+  "level": 4
+ },
+ {
+  "code": "78161",
+  "name_fr": "Immobilisations incorporelles",
+  "level": 5
+ },
+ {
+  "code": "78162",
+  "name_fr": "Immobilisations corporelles",
+  "level": 5
+ },
+ {
+  "code": "7817",
+  "name_fr": "Reprises sur dépréciations des actifs circulants",
+  "level": 4
+ },
+ {
+  "code": "78173",
+  "name_fr": "Stocks et en-cours",
+  "level": 5
+ },
+ {
+  "code": "78174",
+  "name_fr": "Créances",
+  "level": 5
+ },
+ {
+  "code": "786",
+  "name_fr": "Reprises sur dépréciations et provisions (à inscrire dans les produits financiers)",
+  "level": 3
+ },
+ {
+  "code": "7865",
+  "name_fr": "Reprises sur provisions financières",
+  "level": 4
+ },
+ {
+  "code": "7866",
+  "name_fr": "Reprises sur dépréciations des éléments financiers",
+  "level": 4
+ },
+ {
+  "code": "78662",
+  "name_fr": "Immobilisations financières",
+  "level": 5
+ },
+ {
+  "code": "78665",
+  "name_fr": "Valeurs mobilières de placement",
+  "level": 5
+ },
+ {
+  "code": "787",
+  "name_fr": "Reprises sur dépréciations et provisions (à inscrire dans les produits exceptionnels)",
+  "level": 3
+ },
+ {
+  "code": "7872",
+  "name_fr": "Reprises sur provisions réglementées (immobilisations)",
+  "level": 4
+ },
+ {
+  "code": "78725",
+  "name_fr": "Amortissements dérogatoires",
+  "level": 5
+ },
+ {
+  "code": "7873",
+  "name_fr": "Reprises sur provisions réglementées (stocks)",
+  "level": 4
+ },
+ {
+  "code": "7874",
+  "name_fr": "Reprises sur autres provisions réglementées",
+  "level": 4
+ },
+ {
+  "code": "7875",
+  "name_fr": "Reprises sur provisions exceptionnelles",
+  "level": 4
+ },
+ {
+  "code": "7876",
+  "name_fr": "Reprises sur dépréciations exceptionnelles",
+  "level": 4
+ }
+]

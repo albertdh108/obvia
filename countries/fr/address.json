@@ -1,0 +1,45 @@
+{
+  "address_format": {
+    "line_style": "street_first",
+    "types": [
+      "full_address"
+    ],
+    "postal_code_lookup": false,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true,
+        "placeholder": "75001"
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder": "Paris"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "10"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "rue de Rivoli"
+      }
+    ],
+    "source": {
+      "law": "Norme AFNOR NF Z10-011 (postal address, to verify); code postal of five digits before the commune",
+      "note": "In France the number comes before the street: \"10 rue de Rivoli, 75001 Paris\". The line styles of Obvia (street_first, hungarian) write the street first; a number-first style is missing before this pack is complete. The house number may carry bis, ter (to verify). Not used yet: the pack is not complete."
+    }
+  }
+}
