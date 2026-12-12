@@ -22,15 +22,18 @@ wetten.overheid.nl) in December 2026.
 | Mentions on an invoice (date, sequential number, btw-id of seller and in some cases buyer, ...) | Wet OB 1968 art. 35a | no |
 | Administration of supplies, acquisitions, import and export | Wet OB 1968 art. 34 | partly (journals) |
 | Retention of the administration: 7 years, unless a tax law says otherwise | [AWR art. 52 lid 4](https://wetten.overheid.nl/BWBR0002320) | no |
-| Retention of the OSS administration: 10 years | Wet OB 1968, the articles of the special schemes (read in the 2026 text; to verify the article numbers) | no |
-| Retention of data on immovable property: 10 years | to verify: Wet OB 1968 art. 34a | no |
-| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | Wet OB 1968 and AWR; Belastingdienst (to verify: the articles and the Digipoort format) | no |
-| Audit file for the tax authority (XAF) | to verify: XML Auditfile Financieel, version and publisher | no |
-| E-invoicing to the central government via Peppol | to verify: date and rule (Logius, PIANOo) | no |
-| E-invoicing B2B, ViDA | to verify: Dutch plans and dates | no |
-| Identifiers: btw-id, KvK-nummer, OIN | VAT directive art. 214-215; KvK; Logius (formats to verify) | data only (`identifiers.json`) |
+| Retention of the OSS, IOSS and post-and-courier administration: ten years | Wet OB 1968 art. 28rl lid 2, 28sj lid 2, 28tn lid 2, 28w lid 2 (confirmed in D0) | no |
+| Retention for electronic interfaces (platforms): ten years | Wet OB 1968 art. 34 lid 7 (D0) | no |
+| Retention of data on immovable property: nine years following the year in which use began | Wet OB 1968 art. 34a (corrected in D0, was 10 years) | no |
+| Invoice due by the 15th of the month after the supply | Wet OB 1968 art. 34g (D0) | no |
+| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | ICP: Wet OB 1968 art. 37a; rubrieken: Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073 - 1T63FD); see `docs/country-nl.md` (D0). Digipoort format not in scope (manual entry first) | no |
+| Audit file for the tax authority (XAF) | XML Auditfile Financieel 4.0.3, Belastingdienst ([ODB](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/), confirmed in D0) | no |
+| E-invoicing to public bodies | contracting authorities receive e-invoices since 18 April 2019 (Aanbestedingsbesluit art. 6 lid 1, [Stb. 2018, 321](https://zoek.officielebekendmakingen.nl/stb-2018-321.html), D0); standards SI-UBL 2.0 and BIS Billing 3.0, OIN towards central government, provinces, municipalities ([NPa](https://www.peppolautoriteit.nl/technische-specificaties)); suppliers' duty since 2017: open | no |
+| E-invoicing B2B, ViDA | cabinet plan, not law: domestic e-invoicing 1 July 2030, reporting 1 July 2031, KOR exempt ([Rijksoverheid, 11 Sep 2026](https://www.rijksoverheid.nl/actueel/nieuws/2026/09/11/kabinet-kiest-voor-invoering-e-facturatie-en-rapportage-voor-bedrijven), D0) | no |
+| Identifiers: btw-id, KvK-nummer, OIN | VAT directive art. 214-215; Belastingdienst, KvK, Logius: formats and EAS codes confirmed in D0 (see `docs/country-nl.md`); the notes in `identifiers.json` are updated in D2 | data only (`identifiers.json`) |
 | Address: street, house number with addition, postcode "1234 AB", place | to verify: PostNL | data only (`address.json`) |
-| Chart of accounts: RGS | not shipped, see below | no |
+| KOR: exemption up to € 20,000 jaaromzet in Nederland; registratiedrempel € 2,200; EU-KOR € 100,000; leaving by notice, no three-year minimum | Wet OB 1968 art. 25, 25a, 25b; Belastingdienst KOR pages (D0) | no |
+| Chart of accounts: RGS | RGS file not shipped; own chart aligned to RGS (owner decision, see below) | no |
 
 ## Files
 
@@ -57,7 +60,9 @@ December 2026:
 
 What blocks it: a published file without a licence may be downloaded and
 used, but not redistributed in an AGPL project without permission. Obvia
-therefore ships no Dutch chart.
+therefore ships no RGS file. Owner decision (December 2026): Obvia writes
+its own Dutch chart that follows the RGS structure and reference codes
+(`docs/country-nl.md`, decisions 1 and 2).
 
 To unblock: ask the Taakgroep RGS, through the form
 [Stel een vraag](https://www.referentiegrootboekschema.nl/stel-een-vraag),
@@ -69,11 +74,11 @@ the licence and a `versions.json`, as the other charts.
 
 | What | Why |
 |---|---|
-| Verify every "to verify" above | no rule is relied on without the source |
-| A chart of accounts: RGS after permission, or a decision on another chart | onboarding installs a chart |
+| Verify the remaining "to verify" (D0 checked its scope on 12 Dec 2026; open points in `docs/country-nl.md`, "Verification (D0)") | no rule is relied on without the source |
+| Own chart aligned to RGS 3.9 (step D1 of `docs/country-nl.md`) | onboarding installs a chart |
 | Dutch pack code (`backend/src/countries/nl.rs`) with `setup.json`: languages, identifiers, accounts | onboarding installs the pack |
 | Address: huisnummertoevoeging as its own field; street and place from postcode and number (to decide: which source, licence) | Dutch addresses |
-| VAT return and ICP listing via Digipoort | the declarations a Dutch company must file |
+| VAT return and ICP listing: figures for manual entry first, Digipoort later (decision 3 of `docs/country-nl.md`) | the declarations a Dutch company must file |
 | XAF audit file | on request of the tax authority |
 | Peppol e-invoicing with the NL identifiers (KvK, OIN) | B2G, and B2B when it comes |
 | Legal mentions on the invoice (art. 35a) | compulsory mentions |
