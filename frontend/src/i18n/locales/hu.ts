@@ -500,6 +500,8 @@ export const hu = {
         floor: "Emelet",
         door: "Ajtó",
         countries_failed: "Nem sikerült betölteni az országok listáját.",
+        formats_failed:
+            "Az országok címformátumai nem tölthetők be; az általános formátum látható.",
         reload_list: "Lista betöltése újra!",
         example_city: "Budapest",
         example_street: "Váci",

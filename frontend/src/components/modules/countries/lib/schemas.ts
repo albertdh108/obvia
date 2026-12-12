@@ -125,7 +125,7 @@ export const isLegalMentionsResponse = schemaGuard(
 
 /** `GET /api/onboarding`: whether the company still chooses its country. */
 export const onboardingStatusSchema = z.looseObject({
-    state: z.enum(["needed", "confirm", "done"]),
+    state: z.enum(["needed", "confirm", "done", "legacy"]),
     country: z.string().nullish(),
 });
 export type OnboardingStatus = z.infer<typeof onboardingStatusSchema>;
@@ -135,7 +135,7 @@ export const isOnboardingStatusResponse = schemaGuard(
 
 /** `POST /api/onboarding`: what was installed. */
 export const installOutcomeSchema = z.looseObject({
-    outcome: z.enum(["installed", "already_done", "has_country"]),
+    outcome: z.enum(["installed", "already_done", "has_country", "has_data"]),
 });
 export const isInstallOutcomeResponse = schemaGuard(
     successResponseSchema(installOutcomeSchema),

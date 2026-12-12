@@ -222,6 +222,12 @@ export default function Edit() {
         emptyPurchaseLine(),
     ]);
     const [supplier, setSupplier] = React.useState<Supplier | null>(null);
+    // Reverse charge follows the chosen supplier until the user sets it:
+    // the country of the supplier, the server decides on save (by the
+    // invoice date); the box shows the same rule once the EU list is there.
+    const [reverseChargeAuto, setReverseChargeAuto] = React.useState<{
+        country: string | null;
+    } | null>(null);
     const [isCreditNote, setIsCreditNote] = React.useState(false);
     const [errors, setErrors] = React.useState<PurchaseInvoiceError | null>(
         null,
@@ -269,6 +275,8 @@ export default function Edit() {
                 return false;
             }
             setIsCreditNote(invoice.kind === "credit_note");
+            // The saved value stands, as the server decided or the user set.
+            setReverseChargeAuto(null);
             setHeader({
                 supplier_id: invoice.supplier_id,
                 supplier_number: invoice.supplier_number,
@@ -370,14 +378,10 @@ export default function Edit() {
         if (!fetched) return;
         const previousAccount = supplier?.expense_account_id ?? "";
         setSupplier(fetched.supplier);
+        setReverseChargeAuto({ country: fetched.country });
         setHeader((previous) => ({
             ...previous,
             due_date: dueDateFor(previous.invoice_date, fetched.supplier),
-            reverse_charge: reverseChargeByDefault(
-                fetched.country,
-                companyPack?.country,
-                countries?.eu_member_states ?? [],
-            ),
         }));
         // Lines still on the previous supplier's account follow the new one.
         setLines((previous) =>
@@ -393,6 +397,19 @@ export default function Edit() {
             ),
         );
     };
+
+    // The box follows the rule once the EU list and the company are known.
+    const shownReverseCharge =
+        reverseChargeAuto !== null && countries !== null && companyPack !== null
+            ? reverseChargeByDefault(
+                  reverseChargeAuto.country,
+                  companyPack.country,
+                  countries.eu_member_states,
+              )
+            : null;
+    const reverseCharge = shownReverseCharge ?? header.reverse_charge;
+    const reverseChargePending =
+        reverseChargeAuto !== null && shownReverseCharge === null;
 
     const changeDate = (value: string) => {
         clearErrors("invoice_date");
@@ -445,7 +462,7 @@ export default function Edit() {
             id: tax.id,
             rate: tax.is_rate_applicable ? (tax.rate ?? null) : null,
         })),
-        header.reverse_charge,
+        reverseCharge,
     );
     const netByKey = new Map(
         filled.map((line, index) => [line.key, preview.lines[index]?.net]),
@@ -467,7 +484,12 @@ export default function Edit() {
                     supplier_number: header.supplier_number,
                     invoice_date: header.invoice_date,
                     due_date: dueDate,
-                    reverse_charge: header.reverse_charge,
+                    // Left to the server (by the invoice date) while the
+                    // user has not set it.
+                    reverse_charge:
+                        reverseChargeAuto !== null
+                            ? null
+                            : header.reverse_charge,
                     notes: header.notes,
                     lines: toPurchaseInputLines(effectiveLines),
                 },
@@ -703,13 +725,15 @@ export default function Edit() {
                                 <div className="flex items-center gap-2">
                                     <Checkbox
                                         id="reverse_charge"
-                                        checked={header.reverse_charge}
-                                        onCheckedChange={(checked) =>
+                                        checked={reverseCharge}
+                                        disabled={reverseChargePending}
+                                        onCheckedChange={(checked) => {
+                                            setReverseChargeAuto(null);
                                             setField(
                                                 "reverse_charge",
                                                 checked === true,
-                                            )
-                                        }
+                                            );
+                                        }}
                                     />
                                     <FieldLabel htmlFor="reverse_charge">
                                         {t("purchases.reverse_charge")}
@@ -939,7 +963,7 @@ export default function Edit() {
                                         preview.total,
                                         "total",
                                     )}
-                                    {header.reverse_charge
+                                    {reverseCharge
                                         ? totalRow(
                                               t("purchases.total_payable"),
                                               preview.payable,
@@ -949,7 +973,7 @@ export default function Edit() {
                                 </TableBody>
                             </Table>
                         </div>
-                        {header.reverse_charge ? (
+                        {reverseCharge ? (
                             <p className="text-sm text-muted-foreground">
                                 {t("purchases.reverse_charge_note")}
                             </p>

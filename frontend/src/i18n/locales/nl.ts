@@ -498,6 +498,8 @@ export const nl: Translation = {
         floor: "Verdieping",
         door: "Deur",
         countries_failed: "De landenlijst kon niet worden geladen.",
+        formats_failed:
+            "De adresindelingen van de landen konden niet worden geladen; de algemene indeling wordt getoond.",
         reload_list: "Lijst opnieuw laden",
         example_city: "Brussel",
         example_street: "Kerk",

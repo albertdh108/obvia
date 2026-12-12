@@ -500,6 +500,8 @@ export const fr: Translation = {
         floor: "Étage",
         door: "Porte",
         countries_failed: "Impossible de charger la liste des pays.",
+        formats_failed:
+            "Les formats d’adresse des pays n’ont pas pu être chargés ; le format général est affiché.",
         reload_list: "Recharger la liste",
         example_city: "Bruxelles",
         example_street: "de la Gare",

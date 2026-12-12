@@ -387,7 +387,10 @@ function OnboardingGate({ children }: { children: React.JSX.Element }) {
         pathname === ONBOARDING_PATH ||
         pathname.startsWith("/adatbazis") ||
         pathname.startsWith("/felhasznalo");
-    if (status !== null && status.state !== "done" && !free) {
+    // "legacy": a company with data whose country is unknown works on as
+    // before; only a new company or a country to confirm is sent here.
+    const asked = status?.state === "needed" || status?.state === "confirm";
+    if (asked && !free) {
         return <Navigate to={ONBOARDING_PATH} replace />;
     }
     return children;

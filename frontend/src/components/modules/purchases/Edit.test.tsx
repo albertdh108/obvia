@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
     toast: vi.fn(),
     finalize: null as null | (() => unknown),
     draft: null as unknown,
+    countriesLoaded: true,
 }));
 
 vi.mock("react-router", () => ({
@@ -41,6 +42,28 @@ vi.mock("react-router", () => ({
     useParams: () => ({ id: mocks.id }),
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
+// A Belgian company; the EU list may still be loading.
+vi.mock(
+    "@/components/modules/countries/lib/use_company_pack",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@/components/modules/countries/lib/use_company_pack")
+        >()),
+        useCompanyPack: () => ({ country: "BE" }),
+    }),
+);
+vi.mock(
+    "@/components/modules/countries/lib/use_countries",
+    async (importOriginal) => {
+        const { COUNTRIES } = await import("@/test/countries");
+        return {
+            ...(await importOriginal<
+                typeof import("@/components/modules/countries/lib/use_countries")
+            >()),
+            useCountries: () => (mocks.countriesLoaded ? COUNTRIES : null),
+        };
+    },
+);
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
 vi.mock("./lib/slice", () => {
     const action = (kind: string) => (payload: unknown) => ({ kind, payload });
@@ -204,7 +227,8 @@ describe("purchase invoice form", () => {
             supplier_number: "NL-77",
             invoice_date: "2027-03-01",
             due_date: "2027-03-15",
-            reverse_charge: true,
+            // Not set by the user: the server decides by the invoice date.
+            reverse_charge: null,
             notes: "",
             lines: [
                 {
@@ -222,6 +246,31 @@ describe("purchase invoice form", () => {
                 "/bejovo-szamla/reszletek/p-1",
             ),
         );
+    });
+
+    it("never shows reverse charge off while the EU list is loading", async () => {
+        mocks.countriesLoaded = false;
+        try {
+            render(<Edit />);
+            await screen.findByText("Leverancier NL");
+            fireEvent.change(screen.getByTestId("supplier_id"), {
+                target: { value: "sup-nl" },
+            });
+            await waitFor(() =>
+                expect(
+                    screen.getByLabelText("Fordított adózás"),
+                ).toBeDisabled(),
+            );
+            fireEvent.change(screen.getByLabelText("Beszállító számlaszáma"), {
+                target: { value: "NL-78" },
+            });
+            await fillLine("100");
+            fireEvent.click(screen.getByRole("button", { name: "Mentés" }));
+            await waitFor(() => expect(saves()).toHaveLength(1));
+            expect(saves()[0].payload.input.reverse_charge).toBeNull();
+        } finally {
+            mocks.countriesLoaded = true;
+        }
     });
 
     it("counts only the deductible part of the VAT", async () => {

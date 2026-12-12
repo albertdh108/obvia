@@ -55,6 +55,7 @@ import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
 import { companyChanged } from "@/components/modules/countries/lib/use_company_pack";
+import { onboardingChanged } from "@/components/modules/countries/lib/use_onboarding";
 
 export default function OwnerProfile() {
     const { t } = useTranslation();
@@ -143,8 +144,10 @@ export default function OwnerProfile() {
         handleApiResult(result, {
             onSuccess: ({ data }) => {
                 setData(data);
-                // The VAT number or address may give the company its country.
+                // The VAT number or address may give the company its country,
+                // or correct the country still to confirm.
                 companyChanged();
+                onboardingChanged();
                 toast.add({
                     type: "success",
                     title: t("common.saved"),

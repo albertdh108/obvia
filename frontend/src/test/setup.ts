@@ -30,6 +30,7 @@ vi.mock(
             typeof import("@/components/modules/countries/lib/use_countries")
         >()),
         useCountries: () => COUNTRIES,
+        useCountriesState: () => ({ data: COUNTRIES, failed: false }),
     }),
 );
 vi.mock(

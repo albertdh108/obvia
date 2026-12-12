@@ -497,6 +497,8 @@ export const en: Translation = {
         floor: "Floor",
         door: "Door",
         countries_failed: "The list of countries could not be loaded.",
+        formats_failed:
+            "The address formats of the countries could not be loaded; the general format is shown.",
         reload_list: "Reload the list",
         example_city: "London",
         example_street: "Baker",

@@ -25,6 +25,7 @@ import {
     logoutAndRevokeRefreshToken,
 } from "@/components/modules/auth/lib/slice.ts";
 import { AuthContext } from "@/context/auth/AuthContext";
+import { noteActiveTenant } from "@/components/modules/countries/lib/use_company_pack";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const dispach = useAppDispatch();
@@ -37,6 +38,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const claims = useAppSelector(
         (state: RootState) => state.auth.login.claims,
     );
+    // Before the screens below read the defaults of a new record: the pack
+    // of the previous company no longer counts after a switch.
+    noteActiveTenant(claims?.active_tenant ?? null);
     const login = (email: string, password: string, otp: string | null) => {
         return dispach(loginUserRequest({ email, password, otp }));
     };

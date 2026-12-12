@@ -57,9 +57,10 @@ import { useTranslation } from "react-i18next";
 import { countryName } from "@/i18n/names";
 import type { Translation } from "@/i18n/locales/hu";
 import {
-    addressFormatFor,
+    addressFormatForForm,
+    reloadCountries,
     selectableForCompany,
-    useCountries,
+    useCountriesState,
 } from "@/components/modules/countries/lib/use_countries";
 import type { AddressField } from "@/components/modules/countries/lib/schemas";
 
@@ -149,12 +150,14 @@ export default function Address({
     const legend = label ?? t("address.address");
     const id_prefix = useId();
     const dispatch = useAppDispatch();
-    const countries = useCountries();
+    const { data: countries, failed: formatsFailed } = useCountriesState();
     const [countryList, setCountryList] = React.useState<SelectOptionList>([]);
     const [listError, setListError] = React.useState<string | null>(null);
     const [refused, setRefused] = React.useState<string | null>(null);
     const listController = React.useRef<AbortController | null>(null);
-    const format = addressFormatFor(countries, value?.country_code);
+    // Until the formats of the packs are loaded (or when that failed): the
+    // built-in international format.
+    const format = addressFormatForForm(countries, value?.country_code);
     const setField = <K extends keyof Address>(field: K, newValue: string) => {
         if (value !== null && typeof value !== "undefined") {
             onChange({
@@ -164,7 +167,9 @@ export default function Address({
         }
     };
     // The new country's format decides the type and the fields: a type it
-    // lacks becomes its first type, fields it lacks are cleared.
+    // lacks becomes its first type, fields it lacks are cleared. While the
+    // formats are unknown that is the built-in international format: the
+    // type becomes full_address and the Hungarian-only fields are cleared.
     const changeCountry = (countryCode: string) => {
         if (value === null || typeof value === "undefined") {
             return;
@@ -174,11 +179,7 @@ export default function Address({
             return;
         }
         setRefused(null);
-        const next = addressFormatFor(countries, countryCode);
-        if (next === null) {
-            onChange({ ...value, country_code: countryCode });
-            return;
-        }
+        const next = addressFormatForForm(countries, countryCode);
         const type = next.types.includes(value.type)
             ? value.type
             : (next.types[0] ?? "full_address");
@@ -261,7 +262,7 @@ export default function Address({
     );
 
     const loadSettlement = () => {
-        if (!format?.postal_code_lookup) return;
+        if (!format.postal_code_lookup) return;
         if (value?.settlement.trim().length !== 0) return;
         if (value?.postal_code.trim().length < 4) return;
 
@@ -284,12 +285,17 @@ export default function Address({
     };
 
     const countryError = errors?.country_code ?? listError;
-    const fields =
-        value && format
-            ? format.fields.filter(
-                  (f) => isFieldName(f.field) && applies(f, value.type),
-              )
-            : [];
+    const fields = value
+        ? format.fields.filter(
+              (f) => isFieldName(f.field) && applies(f, value.type),
+          )
+        : [];
+    // The type can be chosen when the format has several, and corrected when
+    // a saved address has a type its format lacks.
+    const typeShown =
+        value !== null &&
+        typeof value !== "undefined" &&
+        (format.types.length > 1 || !format.types.includes(value.type));
 
     return (
         <>
@@ -297,7 +303,7 @@ export default function Address({
                 <FieldSet>
                     <FieldLegend>{legend}</FieldLegend>
                     <FieldGroup>
-                        {format && format.types.length > 1 ? (
+                        {typeShown ? (
                             <Field
                                 data-invalid={typeof errors?.type === "string"}
                             >
@@ -401,6 +407,24 @@ export default function Address({
                                 </FieldDescription>
                             ) : null}
                             <FieldErrorV2 error={countryError} />
+                            {typeShown ? null : (
+                                <FieldErrorV2 error={errors?.type} />
+                            )}
+                            {formatsFailed ? (
+                                <FieldDescription data-testid="formats-failed">
+                                    {t("address.formats_failed")}{" "}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-fit"
+                                        onClick={reloadCountries}
+                                    >
+                                        <RefreshCw />
+                                        {t("address.reload_list")}
+                                    </Button>
+                                </FieldDescription>
+                            ) : null}
                             {typeof countryError === "string" ? (
                                 <Button
                                     type="button"

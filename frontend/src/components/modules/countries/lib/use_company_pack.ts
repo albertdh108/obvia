@@ -48,14 +48,32 @@ export function companyChanged() {
     publish();
 }
 
+// The active company, noted by the auth provider on every render: the
+// defaults of a new record are read outside React.
+let activeTenant: string | null = null;
+
+/** The auth provider notes the active company (or none). */
+export function noteActiveTenant(tenant: string | null) {
+    activeTenant = tenant;
+}
+
+/**
+ * The pack in the cache when it belongs to the active company: after a
+ * switch to another company, a new record must not take the previous one's
+ * country or currency.
+ */
+function activePack(): CompanyPack | null {
+    return cache !== null && cache.tenant === activeTenant ? cache.pack : null;
+}
+
 /** The company's country once its pack is known, else `null`. */
 export function companyCountry(): string | null {
-    return cache?.pack.country ?? null;
+    return activePack()?.country ?? null;
 }
 
 /** The default currency of the company's pack once known, else `null`. */
 export function companyCurrency(): string | null {
-    return cache?.pack.currency ?? null;
+    return activePack()?.currency ?? null;
 }
 
 /**

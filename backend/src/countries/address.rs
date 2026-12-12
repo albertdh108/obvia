@@ -229,6 +229,65 @@ mod tests {
         );
     }
 
+    /// The address form of the screens has a copy of the international
+    /// format, used until the formats are loaded: the same fields, labels,
+    /// types and examples.
+    #[test]
+    fn the_screens_have_the_international_format() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../frontend/src/components/modules/countries/lib/use_countries.ts");
+        let text = std::fs::read_to_string(path).unwrap();
+        let start = text
+            .find("BUILT_IN_INTERNATIONAL_FORMAT: AddressFormat = {")
+            .unwrap();
+        let block = &text[start..start + text[start..].find("\n};").unwrap()];
+        let quoted = |key: &str| -> Vec<String> {
+            block
+                .split(&format!("{key}: "))
+                .skip(1)
+                .map(|rest| rest.split('"').nth(1).unwrap_or_default().to_string())
+                .collect()
+        };
+        let fields: Vec<&str> = INTERNATIONAL
+            .fields
+            .iter()
+            .map(|f| f.field.as_str())
+            .collect();
+        assert_eq!(quoted("field"), fields);
+        let labels: Vec<&str> = INTERNATIONAL
+            .fields
+            .iter()
+            .map(|f| f.label.as_str())
+            .collect();
+        assert_eq!(quoted("label"), labels);
+        let examples: Vec<&str> = INTERNATIONAL
+            .fields
+            .iter()
+            .filter_map(|f| f.placeholder_key.as_deref())
+            .collect();
+        assert_eq!(quoted("placeholder_key"), examples);
+        assert!(INTERNATIONAL.fields.iter().all(|f| f.placeholder.is_none()));
+        let with_types = INTERNATIONAL
+            .fields
+            .iter()
+            .filter(|f| !f.types.is_empty())
+            .count();
+        // The format's own types, then those of the fields.
+        assert_eq!(
+            block.matches("types: [\"full_address\"]").count(),
+            1 + with_types
+        );
+        assert_eq!(INTERNATIONAL.types, ["full_address"]);
+        assert!(!INTERNATIONAL.postal_code_lookup);
+        let required: Vec<bool> = INTERNATIONAL.fields.iter().map(|f| f.required).collect();
+        let shown: Vec<bool> = block
+            .split("required: ")
+            .skip(1)
+            .map(|rest| rest.starts_with("true"))
+            .collect();
+        assert_eq!(shown, required);
+    }
+
     /// Every label of a format is in the four language files of the screens.
     #[test]
     fn labels_are_in_the_language_files() {

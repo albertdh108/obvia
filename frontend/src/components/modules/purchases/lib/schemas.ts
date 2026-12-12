@@ -43,7 +43,8 @@ export const purchaseInvoiceUserInputSchema = z.looseObject({
     supplier_number: z.string(),
     invoice_date: z.string(),
     due_date: z.string(),
-    reverse_charge: z.boolean(),
+    // null: the server decides (supplier and invoice date).
+    reverse_charge: z.boolean().nullable(),
     notes: z.string(),
     lines: z.array(purchaseLineInputSchema),
 });

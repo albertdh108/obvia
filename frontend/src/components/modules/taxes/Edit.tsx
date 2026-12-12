@@ -183,15 +183,17 @@ export default function Edit({
     // Outside Hungary the European categories decide whether a rate applies;
     // the country's legal mention is filled in when the field is empty.
     const language = (i18n.resolvedLanguage ?? i18n.language ?? "").slice(0, 2);
+    // A category chosen before the mentions of its country arrived: its
+    // mention is filled in when they arrive.
+    const mentionAwaited = React.useRef<string | null>(null);
     const chooseCategory = (category: string) => {
         setForm((previous) => {
             if (taxCategoriesFor(countries, previous.country_code) !== null) {
                 return { ...previous, tax_category: category };
             }
-            const mentions =
-                loadedMentions?.country === previous.country_code
-                    ? loadedMentions.byCategory
-                    : {};
+            const loaded = loadedMentions?.country === previous.country_code;
+            mentionAwaited.current = loaded ? null : previous.country_code;
+            const mentions = loaded ? loadedMentions.byCategory : {};
             const legalText = mentions[category]?.[language] ?? "";
             return {
                 ...previous,
@@ -354,15 +356,30 @@ export default function Edit({
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
                         if (!active) return;
-                        setMentions({
-                            country,
-                            byCategory: Object.fromEntries(
-                                data.legal_mentions.map((m) => [
-                                    m.category,
-                                    m.text,
-                                ]),
-                            ),
-                        });
+                        const byCategory: Record<
+                            string,
+                            Record<string, string>
+                        > = Object.fromEntries(
+                            data.legal_mentions.map((m) => [
+                                m.category,
+                                m.text,
+                            ]),
+                        );
+                        setMentions({ country, byCategory });
+                        if (mentionAwaited.current !== country) return;
+                        mentionAwaited.current = null;
+                        setForm((previous) =>
+                            previous.country_code !== country ||
+                            previous.legal_text !== ""
+                                ? previous
+                                : {
+                                      ...previous,
+                                      legal_text:
+                                          byCategory[previous.tax_category]?.[
+                                              language
+                                          ] ?? "",
+                                  },
+                        );
                     },
                 }),
             )
@@ -370,7 +387,7 @@ export default function Edit({
         return () => {
             active = false;
         };
-    }, [dispatch, form.country_code]);
+    }, [dispatch, form.country_code, language]);
 
     useEffect(() => {
         loadLists()
@@ -446,6 +463,14 @@ export default function Edit({
     );
 
     const nationalCategories = taxCategoriesFor(countries, form.country_code);
+    // A saved category the list of its country lacks is still shown.
+    const listedCategories =
+        nationalCategories?.map((c) => c.code) ?? EUROPEAN_CATEGORIES;
+    const unlistedCategory =
+        form.tax_category !== "" &&
+        !listedCategories.includes(form.tax_category)
+            ? form.tax_category
+            : null;
 
     return (
         <>
@@ -592,8 +617,11 @@ export default function Edit({
                                 <FieldLabel htmlFor="tax_category">
                                     {t("taxes.category")}
                                 </FieldLabel>
+                                {/* The categories depend on the country's
+                                    pack: chosen once the packs are loaded. */}
                                 <Select
                                     value={form.tax_category}
+                                    disabled={countries === null}
                                     onValueChange={(val) => {
                                         resetError("tax_category");
                                         chooseCategory(val);
@@ -614,6 +642,13 @@ export default function Edit({
                                     </SelectTrigger>
                                     {nationalCategories !== null ? (
                                         <SelectContent>
+                                            {unlistedCategory !== null ? (
+                                                <SelectItem
+                                                    value={unlistedCategory}
+                                                >
+                                                    {unlistedCategory}
+                                                </SelectItem>
+                                            ) : null}
                                             {NATIONAL_GROUPS.map(
                                                 (group, index) => {
                                                     const items =
@@ -665,6 +700,13 @@ export default function Edit({
                                         </SelectContent>
                                     ) : (
                                         <SelectContent>
+                                            {unlistedCategory !== null ? (
+                                                <SelectItem
+                                                    value={unlistedCategory}
+                                                >
+                                                    {unlistedCategory}
+                                                </SelectItem>
+                                            ) : null}
                                             <SelectGroup>
                                                 <SelectLabel>
                                                     {t("taxes.group_taxable")}
