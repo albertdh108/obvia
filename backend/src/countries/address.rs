@@ -152,7 +152,7 @@ mod tests {
 
     /// Packs with an address format that are not complete yet; no code
     /// reads their file yet, so the tests read it here.
-    const UNFINISHED: [&str; 1] = ["fr"];
+    const UNFINISHED: [&str; 2] = ["fr", "de"];
 
     fn all() -> Vec<(&'static str, &'static AddressFormat)> {
         let mut all: Vec<(&'static str, &'static AddressFormat)> =

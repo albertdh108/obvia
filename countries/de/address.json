@@ -1,0 +1,45 @@
+{
+  "address_format": {
+    "line_style": "street_first",
+    "types": [
+      "full_address"
+    ],
+    "postal_code_lookup": false,
+    "fields": [
+      {
+        "field": "postal_code",
+        "label": "address.postal_code",
+        "required": true,
+        "placeholder": "10115"
+      },
+      {
+        "field": "settlement",
+        "label": "address.city",
+        "required": true,
+        "placeholder": "Berlin"
+      },
+      {
+        "field": "name_of_public_space",
+        "label": "address.street",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "Hauptstraße"
+      },
+      {
+        "field": "house_number",
+        "label": "address.house_number",
+        "required": true,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "5"
+      }
+    ],
+    "source": {
+      "law": "Deutsche Post addressing rules; DIN 5008 (to verify); Postleitzahl of five digits before the place",
+      "note": "\"Hauptstraße 5, 10115 Berlin\": street, house number, then postal code and place, as street_first writes it. Not used yet: the pack is not complete."
+    }
+  }
+}

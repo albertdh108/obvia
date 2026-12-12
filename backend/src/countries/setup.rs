@@ -135,7 +135,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     /// Packs with data but not complete yet.
-    const UNFINISHED: [&str; 1] = ["FR"];
+    const UNFINISHED: [&str; 2] = ["FR", "DE"];
 
     fn rates_on_list(list: &DatedList<VatRate>, on: NaiveDate) -> Vec<&Dated<VatRate>> {
         list.on(on).collect()
