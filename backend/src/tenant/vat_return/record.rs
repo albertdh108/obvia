@@ -26,8 +26,7 @@ use crate::tenant::purchase_invoices::repository::{lines_on, totals_of};
 use crate::tenant::sales::model::document_totals;
 use crate::tenant::sales::repository::{LineTable, get_lines};
 use crate::tenant::vat_return::pack::{
-    BE_PACK, Grids, Pack, PurchaseFacts, PurchaseLineFacts, SaleLineFacts, Supply, party_country,
-    region,
+    Grids, Pack, PurchaseFacts, PurchaseLineFacts, SaleLineFacts, Supply, party_country, region,
 };
 use bigdecimal::BigDecimal;
 use chrono::NaiveDate;
@@ -40,24 +39,9 @@ use uuid::Uuid;
 pub const UNMAPPED_TAX: &str =
     "A tétel adókulcsa nem szerepel az áfabevallásban; válasszon másik adókulcsot";
 
-/// The country of the company: of its VAT number, else of its address.
-pub async fn home_country(conn: &mut PgConnection) -> RepositoryResult<Option<String>> {
-    let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT o.vat_number, a.country_code FROM owner_profile o
-         LEFT JOIN address a ON a.id = o.billing_address
-         ORDER BY o.id LIMIT 1",
-    )
-    .fetch_optional(&mut *conn)
-    .await?;
-    Ok(row.and_then(|(vat, country)| party_country(vat.as_deref(), country.as_deref())))
-}
-
-/// The country pack of the company, if there is one for its country.
+/// The VAT return grids of the company's country pack, if it has them.
 pub async fn pack_on(conn: &mut PgConnection) -> RepositoryResult<Option<&'static Pack>> {
-    Ok(match home_country(conn).await?.as_deref() {
-        Some(country) if country == BE_PACK.country => Some(&*BE_PACK),
-        _ => None,
-    })
+    Ok(crate::countries::pack_for(conn).await?.vat_return())
 }
 
 async fn address_country(

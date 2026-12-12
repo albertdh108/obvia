@@ -19,5 +19,6 @@
 
 #![forbid(unsafe_code)]
 pub mod common;
+pub mod countries;
 pub mod manager;
 pub mod tenant;

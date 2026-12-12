@@ -1,0 +1,11 @@
+# Build context of the backend image is the repository root
+# (compose.yml, backend/Dockerfile). Only the server and the country data
+# go in; the frontend image has its own context (./frontend).
+*
+!backend
+!countries
+backend/target
+backend/local_logs
+backend/local_scripts
+backend/testing
+backend/config/default.toml

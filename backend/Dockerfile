@@ -56,8 +56,11 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPL
     rustup target add aarch64-unknown-linux-gnu && \
     rm -rf /var/lib/apt/lists/*; \
     fi
-WORKDIR /opt
-COPY . .
+# Build context: the repository root (the server embeds countries/ at
+# compile time); .dockerignore at the root keeps only backend/ and countries/.
+WORKDIR /opt/backend
+COPY countries /opt/countries
+COPY backend /opt/backend
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
     cargo build --release --target aarch64-unknown-linux-gnu --config target.aarch64-unknown-linux-gnu.linker=\"aarch64-linux-gnu-gcc\"; \
     cp target/aarch64-unknown-linux-gnu/release/obvia_server /opt; \
@@ -79,7 +82,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /opt/obvia_server /opt/obvia_server
-COPY --from=builder /opt/templates /opt/templates
+COPY --from=builder /opt/backend/templates /opt/templates
 COPY --from=typst /usr/local/bin/typst /usr/local/bin/typst
 
 RUN groupadd -r obvia && useradd -r -g obvia -d /nonexistent -s /usr/sbin/nologin obvia
@@ -88,7 +91,7 @@ RUN mkdir -p /var/log/obvia \
     && chown obvia:obvia /var/log/obvia \
     && chmod 2770 /var/log/obvia
 
-COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY backend/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
 RUN typst --version

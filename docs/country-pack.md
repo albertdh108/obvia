@@ -256,8 +256,9 @@ migration stores the derived country. A company whose stored country has no
 pack keeps the behaviour of the last row unchanged, through a `legacy`
 pack that reproduces today's code exactly. `legacy` is never offered in the
 country list. It is removed once no such company exists. A company without a
-derived country (no VAT number, no address) is stored as HU, which is what
-the screens default to today.
+derived country (no VAT number, no address) gets no stored country: the
+server derives it at run time as before (legacy pack while nothing is
+known), until the owner chooses it in onboarding (step A7).
 
 ### Interfaces
 
@@ -319,16 +320,26 @@ what they expect; the golden files of A0 stay identical.
 | A3 | `be/` data: MAR, VAT grids, NBB models and mapping, NIS codes, 281.50 threshold, VAT rates, legal mentions moved to `countries/be/` with `valid_from`/`source`; legal mentions served by the server instead of the locale files | medium |
 | A4 | `be/` code: VAT number, KBO (one copy), NRN, OGM (one copy), CODA, reverse charge default from the company's country (`purchase_invoices/calc.rs:229`), reports and menu per pack, routes refused outside BE; `be/README.md` with legislation | medium |
 | A5 | Address format interface for BE, HU and legacy; `GET /countries`; address form and view from the format; default country of new records = company's country | large (split server / screens) |
-| A6 | `hu/`: Hungarian tax categories, address layout and settlement lookup moved into the HU pack, same behaviour; `hu/README.md` | medium |
+| A6 | `hu/`: Hungarian tax categories, address layout and settlement lookup moved into the HU pack, same behaviour, except that Hungarian invoices no longer get a Belgian structured reference (decision 12; HU golden files regenerated on purpose); `hu/README.md` | medium |
 | A7 | Onboarding: choose country, install pack, identifiers per country | medium |
 | A8 | `nl/`, `de/`, `fr/`: READMEs with legislation and sources, VAT rates, FR PCG chart, DE SKR03 and SKR04 (own data from public sources), NL RGS only if its terms allow; no declarations or e-invoicing | medium (mostly research) |
 
 Order: A0 first (no refactor without the safety net), then A1-A8 in order.
 
+A1 is built (12 Dec 2026): `countries/` with `pack.json` and README per
+folder; `backend/src/countries/` with the dated-data loader (`dated.rs`), the
+registry (BE and HU as shells, `legacy` for the rest) and the company
+country; table `company_country`, filled once by migration
+20261216090000 from the owner profile; `vat_return::record::pack_on` now
+asks the company's pack. The Docker build context is the repository root;
+`.dockerignore` there lets in only `backend/` (without `target`, local
+scripts, tests and `config/default.toml`) and `countries/`.
+
 A0 is built (11 Dec 2026): `backend/src/tenant/golden_tests.rs`, files and
 how to rewrite them on purpose in `backend/testing/golden/README.md`. It
 recorded one surprise: every final invoice gets a Belgian structured
-reference, so a Hungarian invoice prints an OGM too (decision 12).
+reference, so a Hungarian invoice prints an OGM too. Decision 12: this ends
+in step A6, with the HU golden file regenerated on purpose.
 A5 and A6 touch the same address code and run one after the other.
 
 ## How we check
@@ -356,4 +367,4 @@ A5 and A6 touch the same address code and run one after the other.
 | 9 | Germany: SKR03/SKR04 or a chart of our own? | decided (owner, 11 Dec 2026): the German pack ships SKR03 and SKR04 with their usual account numbers (what German accountants expect; Odoo Community `l10n_de`, LGPL-3, ships them too). No own HGB-based chart. In step A8 we write the data ourselves from public sources, with the source noted, and do not copy Odoo's files |
 | 10 | Netherlands: ship RGS only after reading its terms of use; until then no NL chart? | decided (owner, 11 Dec 2026): yes |
 | 11 | Retention periods only recorded as data in phase A (no blocking of deletes yet)? | decided (owner, 11 Dec 2026): yes; enforcement later |
-| 12 | Every final invoice gets an OGM today, also in a Hungarian company. In the HU pack: keep it (identical output) or drop it (no payment reference, as in the table above; the HU golden files change on purpose)? | proposal: keep it in phase A; drop it in step A6 only with the owner's go and a regenerated golden file |
+| 12 | Every final invoice gets an OGM today, also in a Hungarian company. Keep it in the HU pack? | decided (owner, 11 Dec 2026): no. Each country follows its own rules: in step A6 Hungarian invoices get no Belgian structured reference (the payment reference comes from the pack), and the HU golden file is regenerated on purpose |

@@ -5,11 +5,13 @@ on:
     branches: [ "main" ]
     paths:
       - 'backend/**'
+      - 'countries/**'
       - '.github/workflows/rust.yml'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'backend/**'
+      - 'countries/**'
       - '.github/workflows/rust.yml'
 
 permissions:

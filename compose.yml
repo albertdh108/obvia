@@ -21,7 +21,8 @@ services:
   backend:
     image: obvia-backend:dev
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     volumes:
       - ./backend/config/docker-default.toml:/opt/config/default.toml
       - obvia_dev_logs:/var/log/obvia

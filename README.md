@@ -351,10 +351,9 @@ Run these commands from the `frontend/` directory:
 
 ### Building Docker Images
 
-**Backend:**
+**Backend** (from the repository root: the server embeds `countries/`):
 ```bash
-cd backend
-docker build -t obvia-backend .
+docker build -f backend/Dockerfile -t obvia-backend .
 ```
 
 **Frontend:**

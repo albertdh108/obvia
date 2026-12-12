@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - 'backend/Dockerfile'
+      - '.dockerignore'
+      - 'countries/**'
       - 'frontend/Dockerfile'
       - '.github/workflows/docker-build-tests.yml'
       - '.github/workflows/docker-hub-publish.yml'
@@ -15,6 +17,8 @@ on:
       - main
     paths:
       - 'backend/Dockerfile'
+      - '.dockerignore'
+      - 'countries/**'
       - 'frontend/Dockerfile'
       - '.github/workflows/docker-build-tests.yml'
       - '.github/workflows/docker-hub-publish.yml'
@@ -39,7 +43,7 @@ jobs:
       - name: Build backend image
         uses: docker/build-push-action@v7
         with:
-          context: ./backend
+          context: .
           file: ./backend/Dockerfile
           push: false
           platforms: linux/amd64,linux/arm64

@@ -1,0 +1,318 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Country packs (`docs/country-pack.md`). The data lives in the
+//! `countries/` folder at the root of the repository and is embedded at
+//! compile time; the code of each pack is here.
+//!
+//! The company's country chooses the pack. A country without a pack cannot
+//! be chosen for a new company; an existing company in such a country gets
+//! the `legacy` pack, which keeps the behaviour from before the packs.
+
+pub mod dated;
+
+use crate::common::error::RepositoryResult;
+use crate::tenant::vat_return::pack::{BE_PACK, Pack as VatReturnPack, party_country};
+use serde::Deserialize;
+use sqlx::PgConnection;
+use std::sync::LazyLock;
+
+/// `countries/<cc>/pack.json`: what the pack is and whether it can be
+/// chosen for a company.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PackInfo {
+    /// ISO 3166-1 alpha-2.
+    pub country: String,
+    /// English name of the country.
+    pub name: String,
+    /// Complete enough to run a company: only then it can be chosen.
+    pub complete: bool,
+}
+
+/// The `pack.json` of every country folder, in the order of the folder
+/// names.
+const PACK_FILES: [(&str, &str); 5] = [
+    ("be", include_str!("../../../countries/be/pack.json")),
+    ("de", include_str!("../../../countries/de/pack.json")),
+    ("fr", include_str!("../../../countries/fr/pack.json")),
+    ("hu", include_str!("../../../countries/hu/pack.json")),
+    ("nl", include_str!("../../../countries/nl/pack.json")),
+];
+
+static INFOS: LazyLock<Vec<PackInfo>> = LazyLock::new(|| {
+    PACK_FILES
+        .iter()
+        .map(|(folder, json)| {
+            serde_json::from_str(json)
+                .unwrap_or_else(|e| panic!("countries/{folder}/pack.json: {e}"))
+        })
+        .collect()
+});
+
+fn info(country: &str) -> &'static PackInfo {
+    INFOS
+        .iter()
+        .find(|i| i.country == country)
+        .unwrap_or_else(|| panic!("countries/{}/pack.json is missing", country.to_lowercase()))
+}
+
+/// The rules of one country. Steps A2 to A7 add the interfaces (tax rules,
+/// payment reference, address format, identifiers, reports).
+pub trait CountryPack: Send + Sync {
+    /// ISO code of the country, or "" for the legacy pack.
+    fn country(&self) -> &str;
+    /// Whether a company can choose this pack.
+    fn selectable(&self) -> bool;
+    /// The VAT return grids of the country, if Obvia has them.
+    fn vat_return(&self) -> Option<&'static VatReturnPack> {
+        None
+    }
+}
+
+/// Belgium.
+struct Belgium;
+
+impl CountryPack for Belgium {
+    fn country(&self) -> &str {
+        "BE"
+    }
+    fn selectable(&self) -> bool {
+        info("BE").complete
+    }
+    fn vat_return(&self) -> Option<&'static VatReturnPack> {
+        Some(&BE_PACK)
+    }
+}
+
+/// Hungary.
+struct Hungary;
+
+impl CountryPack for Hungary {
+    fn country(&self) -> &str {
+        "HU"
+    }
+    fn selectable(&self) -> bool {
+        info("HU").complete
+    }
+}
+
+/// Companies whose country has no pack, or is not known yet: the behaviour
+/// from before the packs. Never offered in the country list.
+struct Legacy;
+
+impl CountryPack for Legacy {
+    fn country(&self) -> &str {
+        ""
+    }
+    fn selectable(&self) -> bool {
+        false
+    }
+}
+
+static PACKS: [&dyn CountryPack; 2] = [&Belgium, &Hungary];
+
+/// The pack of countries without a pack of their own.
+pub static LEGACY: &dyn CountryPack = &Legacy;
+
+/// The pack of a country (ISO code), the legacy pack when it has none.
+pub fn pack(country: &str) -> &'static dyn CountryPack {
+    PACKS
+        .iter()
+        .copied()
+        .find(|p| p.country() == country)
+        .unwrap_or(LEGACY)
+}
+
+/// The packs a new company can choose.
+pub fn selectable() -> Vec<&'static dyn CountryPack> {
+    PACKS.iter().copied().filter(|p| p.selectable()).collect()
+}
+
+/// The data of every country folder, also those without a pack yet.
+pub fn infos() -> &'static [PackInfo] {
+    &INFOS
+}
+
+/// The country of a company derived from its VAT number, else from its
+/// address, as an ISO code (EL in a VAT number is Greece, GR).
+pub fn derive_country(vat_number: Option<&str>, address_country: Option<&str>) -> Option<String> {
+    party_country(vat_number, address_country).map(|c| if c == "EL" { "GR".into() } else { c })
+}
+
+/// The company's country: the one stored (`company_country`), else derived
+/// from the owner profile as before the packs.
+pub async fn company_country(conn: &mut PgConnection) -> RepositoryResult<Option<String>> {
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT country_code FROM company_country WHERE id")
+            .fetch_optional(&mut *conn)
+            .await?;
+    if stored.is_some() {
+        return Ok(stored);
+    }
+    let row: Option<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT o.vat_number, a.country_code FROM owner_profile o
+         LEFT JOIN address a ON a.id = o.billing_address
+         ORDER BY o.id LIMIT 1",
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    Ok(row.and_then(|(vat, country)| derive_country(vat.as_deref(), country.as_deref())))
+}
+
+/// The pack of the company.
+pub async fn pack_for(conn: &mut PgConnection) -> RepositoryResult<&'static dyn CountryPack> {
+    Ok(match company_country(conn).await? {
+        Some(country) => pack(&country),
+        None => LEGACY,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::countries::dated::DatedList;
+    use pretty_assertions::assert_eq;
+    use serde_json::Value;
+    use std::path::{Path, PathBuf};
+
+    fn root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries")
+    }
+
+    #[test]
+    fn every_country_folder_has_a_pack_file_and_a_readme() {
+        let mut folders: Vec<String> = std::fs::read_dir(root())
+            .unwrap()
+            .map(|e| e.unwrap())
+            .filter(|e| e.path().is_dir())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| name != "eu")
+            .collect();
+        folders.sort();
+        let embedded: Vec<String> = PACK_FILES.iter().map(|(f, _)| f.to_string()).collect();
+        assert_eq!(
+            folders, embedded,
+            "PACK_FILES must list every country folder"
+        );
+        for (folder, info) in PACK_FILES.iter().zip(infos()) {
+            assert_eq!(info.country, folder.0.to_uppercase());
+            assert!(
+                root().join(folder.0).join("README.md").is_file(),
+                "{}",
+                folder.0
+            );
+        }
+        assert!(root().join("README.md").is_file());
+        assert!(root().join("eu/README.md").is_file());
+    }
+
+    #[test]
+    fn only_complete_packs_with_code_can_be_chosen() {
+        let chosen: Vec<&str> = selectable().iter().map(|p| p.country()).collect();
+        assert_eq!(chosen, vec!["BE", "HU"]);
+        for i in infos() {
+            if i.complete {
+                assert_eq!(
+                    pack(&i.country).country(),
+                    i.country,
+                    "{} has no code",
+                    i.country
+                );
+            }
+        }
+        for country in ["NL", "DE", "FR", "GR", "XX", ""] {
+            assert!(!pack(country).selectable());
+            assert_eq!(pack(country).country(), "");
+        }
+    }
+
+    /// The pack decides what pack_on decided before: the Belgian VAT return
+    /// for Belgium only.
+    #[test]
+    fn the_vat_return_comes_with_the_belgian_pack_only() {
+        assert!(pack("BE").vat_return().is_some());
+        for country in ["HU", "NL", "GR", "XX"] {
+            assert!(pack(country).vat_return().is_none(), "{country}");
+        }
+        assert!(LEGACY.vat_return().is_none());
+    }
+
+    #[test]
+    fn the_country_is_derived_as_before() {
+        assert_eq!(
+            derive_country(Some("BE 0123.456.749"), Some("NL")).as_deref(),
+            Some("BE")
+        );
+        assert_eq!(
+            derive_country(Some("be0123456749"), None).as_deref(),
+            Some("BE")
+        );
+        assert_eq!(
+            derive_country(Some("0123456749"), Some(" hu ")).as_deref(),
+            Some("HU")
+        );
+        assert_eq!(
+            derive_country(Some("EL123456789"), None).as_deref(),
+            Some("GR")
+        );
+        assert_eq!(derive_country(None, Some("gr")).as_deref(), Some("GR"));
+        assert_eq!(derive_country(None, Some("BEL")), None);
+        assert_eq!(derive_country(None, None), None);
+    }
+
+    /// Every list of dated entries under `countries/` follows the rule:
+    /// a source, no overlap, no gap.
+    #[test]
+    fn all_dated_data_is_valid() {
+        let mut stack = vec![root()];
+        let mut files = 0;
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|e| e != "json")
+                    || path.file_name().is_some_and(|n| n == "pack.json")
+                {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                let json: Value = serde_json::from_str(&text)
+                    .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                let Value::Object(lists) = json else { continue };
+                for (name, list) in lists {
+                    let dated = list
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|e| e.get("valid_from").is_some()));
+                    if dated {
+                        files += 1;
+                        if let Err(errors) = DatedList::<Value>::parse(&list.to_string()) {
+                            panic!("{} {name}: {errors:?}", path.display());
+                        }
+                    }
+                }
+            }
+        }
+        // Step A1 has no dated lists yet; A2 and later add them.
+        let _ = files;
+    }
+}
