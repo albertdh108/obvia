@@ -3,7 +3,7 @@
     "currency": "EUR",
     "languages": ["nl", "en"],
     "chart_template": "nl_rgs",
-    "identifiers": ["vat_number", "iban"],
+    "identifiers": ["vat_number", "registration_number", "iban"],
     "accounts": {
       "receivable": "1300",
       "revenue": "8000",

@@ -386,6 +386,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
         let user_input = OwnerProfileUserInput::try_from(user_input_helper.clone()).unwrap();
 
@@ -472,6 +473,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
         let saved = test_owner_profile_full_builder()
             .id(owner_profile_id)
@@ -573,6 +575,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
         let mut repo = MockOwnerProfileRepository::new();
         repo.expect_update().never();
@@ -629,6 +632,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
 
         let mut app_state = MockAppState::new();
@@ -684,6 +688,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
 
         let mut app_state = MockAppState::new();
@@ -737,6 +742,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
 
         let mut app_state = MockAppState::new();
@@ -790,6 +796,7 @@ mod tests {
             owner_profile_type: "natural".to_string(),
             billing_address: None,
             mailing_address: None,
+            registration_number: None,
         };
 
         let app_state = MockAppState::new();

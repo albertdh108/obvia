@@ -42,6 +42,11 @@ pub struct OwnerProfileUserInputHelper {
     pub phone_number: String,
     #[serde(default)]
     pub vat_number: String,
+    /// The number in the company register (NL: KvK-nummer); the pack of
+    /// the company's country checks its format. "" clears it; absent or
+    /// `null` keeps it.
+    #[serde(default)]
+    pub registration_number: Option<String>,
     pub owner_profile_type: String,
     pub billing_address: Option<AddressUserInputHelper>,
     pub mailing_address: Option<AddressUserInputHelper>,
@@ -57,6 +62,7 @@ pub struct OwnerProfileUserInputError {
     pub document_prefix: Option<String>,
     pub phone_number: Option<String>,
     pub vat_number: Option<String>,
+    pub registration_number: Option<String>,
     pub owner_profile_type: Option<String>,
     pub billing_address: AddressUserInputError,
     pub mailing_address: AddressUserInputError,
@@ -72,6 +78,7 @@ impl OwnerProfileUserInputError {
             && self.document_prefix.is_none()
             && self.phone_number.is_none()
             && self.vat_number.is_none()
+            && self.registration_number.is_none()
             && self.owner_profile_type.is_none()
             && self.billing_address.is_empty()
             && self.mailing_address.is_empty()
@@ -113,6 +120,32 @@ impl From<AddressUserInputError> for OwnerProfileUserInputError {
     }
 }
 
+pub const REGISTRATION_NUMBER_INVALID: &str =
+    "Hibás cégjegyzékszám (legfeljebb 30 karakter: betűk, számjegyek, kötőjel)";
+
+/// A company register number without spaces and dots, in capitals; empty:
+/// none. Letters, digits and `-`, at most 30 characters: the format of a
+/// country is checked by its pack (`CountryPack::check_registration_number`).
+pub fn registration_number(text: &str) -> Result<Option<String>, &'static str> {
+    let number: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '.')
+        .collect::<String>()
+        .to_uppercase();
+    if number.is_empty() {
+        return Ok(None);
+    }
+    if number.len() <= 30
+        && number
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-')
+    {
+        Ok(Some(number))
+    } else {
+        Err(REGISTRATION_NUMBER_INVALID)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct OwnerProfileUserInput {
     pub id: ValueObjectOptional<UuidVO>,
@@ -123,6 +156,8 @@ pub struct OwnerProfileUserInput {
     pub document_prefix: ValueObjectOptional<OwnerProfileDocumentPrefix>,
     pub phone_number: ValueObjectOptional<OwnerProfilePhoneNumber>,
     pub vat_number: ValueObjectOptional<VatNumber>,
+    /// Without spaces and dots. `None`: keep; `Some(None)`: clear.
+    pub registration_number: Option<Option<String>>,
     pub owner_profile_type: ValueObjectRequired<OwnerProfileType>,
     pub billing_address: Option<AddressUserInput>,
     pub mailing_address: Option<AddressUserInput>,
@@ -183,6 +218,17 @@ impl TryFrom<OwnerProfileUserInputHelper> for OwnerProfileUserInput {
                 error.vat_number = Some(e.to_string());
             });
 
+        let registration_number =
+            value
+                .registration_number
+                .map(|text| match registration_number(&text) {
+                    Ok(number) => number,
+                    Err(e) => {
+                        error.registration_number = Some(e.to_string());
+                        None
+                    }
+                });
+
         let owner_profile_type = value
             .owner_profile_type
             .parse::<ValueObjectRequired<OwnerProfileType>>()
@@ -233,6 +279,7 @@ impl TryFrom<OwnerProfileUserInputHelper> for OwnerProfileUserInput {
                 document_prefix: document_prefix?,
                 phone_number: phone_number?,
                 vat_number: vat_number?,
+                registration_number,
                 owner_profile_type: owner_profile_type?,
                 billing_address,
                 mailing_address,
@@ -272,6 +319,7 @@ mod tests {
                 owner_profile_type: String::from("natural"),
                 billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
                 mailing_address: None,
+                registration_number: None,
             });
         let expected_owner_profile_user_input = OwnerProfileUserInput {
             id: "".parse().unwrap(),
@@ -285,6 +333,7 @@ mod tests {
             owner_profile_type: "natural".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
             mailing_address: None,
+            registration_number: None,
         };
 
         assert!(owner_profile_user_input.is_ok());
@@ -309,6 +358,7 @@ mod tests {
                 owner_profile_type: String::from("legal"),
                 billing_address: Some(test_address_user_input_helper_builder().build().unwrap()),
                 mailing_address: None,
+                registration_number: None,
             });
         let expected_owner_profile_user_input = OwnerProfileUserInput {
             id: "".parse().unwrap(),
@@ -322,6 +372,7 @@ mod tests {
             owner_profile_type: "legal".parse().unwrap(),
             billing_address: Some(test_address_user_input_builder().build().unwrap()),
             mailing_address: None,
+            registration_number: None,
         };
         assert!(owner_profile_user_input.is_ok());
         assert_eq!(
@@ -349,6 +400,7 @@ mod tests {
                         .unwrap(),
                 ),
                 mailing_address: None,
+                registration_number: None,
             });
 
         let expected_owner_profile_user_input_error = OwnerProfileUserInputError {
@@ -393,6 +445,7 @@ mod tests {
                 floor: None,
                 door: None,
             },
+            registration_number: None,
         };
         assert!(owner_profile_user_input.is_err());
         assert_eq!(
@@ -421,6 +474,7 @@ mod tests {
                         .unwrap(),
                 ),
                 mailing_address: None,
+                registration_number: None,
             });
 
         let expected_owner_profile_user_input_error = OwnerProfileUserInputError {
@@ -465,6 +519,7 @@ mod tests {
                 floor: None,
                 door: None,
             },
+            registration_number: None,
         };
 
         assert!(owner_profile_user_input.is_err());
@@ -472,5 +527,22 @@ mod tests {
             expected_owner_profile_user_input_error,
             owner_profile_user_input.unwrap_err()
         );
+    }
+
+    #[test]
+    fn registration_number_is_normalised() {
+        assert_eq!(registration_number(""), Ok(None));
+        assert_eq!(
+            registration_number(" 1234.5678 "),
+            Ok(Some("12345678".into()))
+        );
+        assert_eq!(registration_number("ab-1"), Ok(Some("AB-1".into())));
+        for wrong in ["12;34", "Ä1", &"1".repeat(31)] {
+            assert_eq!(
+                registration_number(wrong),
+                Err(REGISTRATION_NUMBER_INVALID),
+                "{wrong}"
+            );
+        }
     }
 }

@@ -241,10 +241,15 @@ pub async fn customer_facts(
 /// the printed text so a Peppol invoice can be written later (UBL needs the
 /// parts).
 pub fn address_parts(address: &Address) -> Value {
+    let house_number = crate::tenant::address::model::with_addition(
+        &address.country_code,
+        &address.house_number,
+        &address.building,
+    );
     let street = [
         address.name_of_public_space.as_deref(),
         address.type_of_public_space.as_deref(),
-        address.house_number.as_deref(),
+        house_number.as_deref(),
     ]
     .into_iter()
     .flatten()

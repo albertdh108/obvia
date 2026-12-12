@@ -77,10 +77,36 @@ pub struct AddressFormat {
     pub postal_code_lookup: bool,
     /// The fields in the order of the form.
     pub fields: Vec<AddressField>,
+    /// The column that holds the house number addition (the Dutch
+    /// huisnummertoevoeging, e.g. "A" of "20 A"), written right after the
+    /// house number; `None`: the country has no such field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub house_number_addition: Option<String>,
     pub source: Source,
 }
 
 impl AddressFormat {
+    /// The house number with its addition, when the format has one
+    /// ("20" and "A" give "20 A").
+    pub fn house_number_with_addition(
+        &self,
+        house_number: Option<&str>,
+        columns: impl Fn(&str) -> Option<String>,
+    ) -> Option<String> {
+        let addition = self
+            .house_number_addition
+            .as_deref()
+            .and_then(&columns)
+            .filter(|a| !a.trim().is_empty());
+        let parts: Vec<String> = [house_number.map(str::to_string), addition]
+            .into_iter()
+            .flatten()
+            .map(|p| p.trim().to_string())
+            .filter(|p| !p.is_empty())
+            .collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
+    }
+
     /// The required fields of an address of `address_type`.
     pub fn required(&self, address_type: &str) -> impl Iterator<Item = &str> {
         self.fields
@@ -112,6 +138,12 @@ pub static HU: LazyLock<AddressFormat> = LazyLock::new(|| {
     parse(
         "hu/address.json",
         include_str!("../../../countries/hu/address.json"),
+    )
+});
+pub static NL: LazyLock<AddressFormat> = LazyLock::new(|| {
+    parse(
+        "nl/address.json",
+        include_str!("../../../countries/nl/address.json"),
     )
 });
 /// For countries without a pack.
@@ -181,6 +213,16 @@ mod tests {
                     assert!(format.types.contains(t), "{name} {t}");
                 }
             }
+            // The addition is in `building`, a field of the form, and only
+            // in a street-first format (the Hungarian line has its own).
+            if let Some(column) = &format.house_number_addition {
+                assert_eq!(column, "building", "{name}");
+                assert_eq!(format.line_style, LineStyle::StreetFirst, "{name}");
+                assert!(
+                    format.fields.iter().any(|f| &f.field == column),
+                    "{name} {column}"
+                );
+            }
             // The database requires these two in every country.
             for always in ["postal_code", "settlement"] {
                 for t in &format.types {
@@ -188,6 +230,27 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_house_number_addition() {
+        let column = |c: &str| (c == "building").then(|| "A".to_string());
+        assert_eq!(
+            NL.house_number_with_addition(Some("20"), column),
+            Some("20 A".into())
+        );
+        assert_eq!(
+            NL.house_number_with_addition(Some("20"), |_| None),
+            Some("20".into())
+        );
+        assert_eq!(
+            NL.house_number_with_addition(Some(" 20 "), |_| Some("  ".into())),
+            Some("20".into())
+        );
+        assert_eq!(NL.house_number_with_addition(None, |_| None), None);
+        // Belgium and the international format have none.
+        assert_eq!(BE.house_number_addition, None);
+        assert_eq!(INTERNATIONAL.house_number_addition, None);
     }
 
     #[test]

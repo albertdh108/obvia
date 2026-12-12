@@ -3714,6 +3714,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Un code de grille n’est pas un numéro de grille ; le XML ne peut pas être produit",
     },
     Entry {
+        hu: "Hibás cégjegyzékszám (legfeljebb 30 karakter: betűk, számjegyek, kötőjel)",
+        en: "Invalid company register number (at most 30 characters: letters, digits, hyphen)",
+        nl: "Ongeldig inschrijvingsnummer (hoogstens 30 tekens: letters, cijfers, koppelteken)",
+        fr: "Numéro d’inscription invalide (30 caractères au plus : lettres, chiffres, tiret)",
+    },
+    Entry {
+        hu: "Hibás holland adószám: NL, 9 számjegy, B és 2 számjegy (pl. NL123456789B01)",
+        en: "Invalid Dutch VAT number: NL, 9 digits, B and 2 digits (e.g. NL123456789B01)",
+        nl: "Ongeldig btw-id: NL, 9 cijfers, B en 2 cijfers (bv. NL123456789B01)",
+        fr: "Numéro de TVA néerlandais invalide : NL, 9 chiffres, B et 2 chiffres (p. ex. NL123456789B01)",
+    },
+    Entry {
+        hu: "Hibás KvK-szám: nyolc számjegy",
+        en: "Invalid KvK number: eight digits",
+        nl: "Ongeldig KvK-nummer: acht cijfers",
+        fr: "Numéro KvK invalide : huit chiffres",
+    },
+    Entry {
         hu: "Érvénytelen referenciakód (legfeljebb 40 karakter, betűk, számjegyek, pont, kötőjel)",
         en: "Invalid reference code (at most 40 characters: letters, digits, dot, hyphen)",
         nl: "Ongeldige referentiecode (hoogstens 40 tekens: letters, cijfers, punt, koppelteken)",

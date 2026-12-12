@@ -69,6 +69,7 @@ fn helper(country: &str) -> OnboardingInputHelper {
                 door: String::new(),
             }),
             mailing_address: None,
+            registration_number: None,
         },
         iban: "BE68539007547034".into(),
     }
@@ -102,7 +103,11 @@ async fn onboarding_on_a_database() {
         .await
         .unwrap();
     let on = "2027-01-15".parse().unwrap();
-    let mut input = OnboardingInput::try_from(helper("BE")).unwrap();
+    // Belgium asks no register number; one given is stored normalised
+    // (the pack has no check of its own).
+    let mut with_number = helper("BE");
+    with_number.owner_profile.registration_number = Some("0123.456.749".into());
+    let mut input = OnboardingInput::try_from(with_number).unwrap();
     input.owner_profile.id = owner.to_string().parse().unwrap();
     let install = plan(&input, on).await.unwrap();
     assert_eq!(
@@ -157,15 +162,20 @@ async fn onboarding_on_a_database() {
     assert_eq!(vat.as_deref(), Some("4510"));
     assert_eq!(sales.as_deref(), Some("VER"));
     assert_eq!(bank.as_deref(), Some("5500"));
-    let (vat_number, country): (String, String) = sqlx::query_as(
-        "SELECT o.vat_number, a.country_code FROM owner_profile o JOIN address a ON a.id = o.billing_address",
+    let (vat_number, country, registration): (String, String, Option<String>) = sqlx::query_as(
+        "SELECT o.vat_number, a.country_code, o.registration_number
+             FROM owner_profile o JOIN address a ON a.id = o.billing_address",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
     assert_eq!(
-        (vat_number.as_str(), country.as_str()),
-        ("BE0123456749", "BE")
+        (
+            vat_number.as_str(),
+            country.as_str(),
+            registration.as_deref()
+        ),
+        ("BE0123456749", "BE", Some("0123456749"))
     );
     let defaults: Vec<String> =
         sqlx::query_scalar("SELECT description FROM taxes WHERE is_default")

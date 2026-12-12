@@ -22,7 +22,7 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 |---|---|---|
 | Legislation for ERP software | `countries/nl/README.md` | written in A8, many "to verify" |
 | VAT rates 21 % / 9 % / 0 % and categories, dated (19 % and 6 % before) | `countries/nl/vat_rates.json` | done, source Wet OB 1968 art. 9 |
-| btw-id, KvK-nummer, OIN with Peppol EAS codes | `countries/nl/identifiers.json` | format only; formats and EAS codes confirmed in D0, notes still say "to verify" (updated in D2) |
+| btw-id, KvK-nummer, OIN with Peppol EAS codes | `countries/nl/identifiers.json` | format only; formats and EAS codes confirmed in D0, notes updated in D2 |
 | Address form (street first, "1012 AB") | `countries/nl/address.json` | done, "to verify" |
 | `pack.json` | `complete: false` | country cannot be chosen |
 | Pack code (`backend/src/countries/nl.rs`), `setup.json`, chart | none | phase D |
@@ -428,9 +428,17 @@ sole trader). Because the OB-nummer of a sole trader holds the BSN, Obvia
 does not store it while filing is manual (decision 7). No check-digit test
 on the btw-id, so that no valid number is refused; VIES checks it.
 
-`countries/nl/identifiers.json` still carries "to verify" in its notes;
-its formats match the results above. The notes are updated with the pack
-code in D2 (D0 changes no data files).
+`countries/nl/identifiers.json` carries these results in its notes (D2).
+
+### As built (D2, 12 Dec 2026)
+
+| Part | What |
+|---|---|
+| btw-id | `CountryPack::check_vat_number`: the NL pack checks the format of `identifiers.json` (key `vat`) in onboarding, after the common check (two letters and 2-13 characters) and the country check. No VIES call: Obvia has no online VIES path yet (planned in the EU layer, `docs/architecture.md`); the check is format only |
+| KvK-nummer | stored as the company's `owner_profile.registration_number` (generic column, varchar 30, capitals, digits and `-`, spaces and dots removed); `CountryPack::check_registration_number` checks eight digits (key `kvk`) in onboarding. On the owner profile screen the field shows when the company's pack asks it (setup `identifiers`) or a number is stored; absent in a request keeps it, "" clears it |
+| Onboarding | `setup.json` asks `vat_number`, `registration_number` and `iban`; the screen shows the register number field when the setup lists it |
+| Huisnummertoevoeging | `address.json` field `building` with label `address.house_number_addition`, and `house_number_addition: "building"`: the one-line address and the UBL street write it after the number ("Kerkstraat 20 A"). Core change: the street-first formats had no such field. Whether PostNL writes 20 A, 20-A or 20A: to verify |
+| Not yet | the owner profile screen does not apply the pack check of the register number (only onboarding does); the btw-id check is not applied to customers' VAT numbers (the common format check is) |
 
 ## XAF audit file
 
