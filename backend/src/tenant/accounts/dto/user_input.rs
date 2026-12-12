@@ -101,8 +101,8 @@ pub struct AccountUserInput {
     pub fiche_28150_box: Option<String>,
 }
 
-/// The boxes of fiche 281.50 a cost account can feed.
-pub const FICHE_28150_BOXES: [&str; 4] = ["2060", "2061", "2062", "2063"];
+/// The boxes of fiche 281.50 a cost account can feed come from the Belgian
+/// pack (`countries/be/fiche_28150.json`); the database checks the same four.
 pub const FICHE_28150_BOX_INVALID: &str = "Érvénytelen 281.50 rovat (2060, 2061, 2062 vagy 2063)";
 
 impl TryFrom<AccountUserInputHelper> for AccountUserInput {
@@ -124,7 +124,11 @@ impl TryFrom<AccountUserInputHelper> for AccountUserInput {
             .inspect_err(|e| error.name = Some(e.to_string()));
         let fiche_28150_box = match value.fiche_28150_box.trim() {
             "" => None,
-            code if FICHE_28150_BOXES.contains(&code) => Some(code.to_string()),
+            code if crate::countries::be::fiche_28150_boxes(crate::countries::be::today())
+                .contains(&code) =>
+            {
+                Some(code.to_string())
+            }
             _ => {
                 error.fiche_28150_box = Some(FICHE_28150_BOX_INVALID.to_string());
                 None

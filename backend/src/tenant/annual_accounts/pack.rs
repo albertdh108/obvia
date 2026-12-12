@@ -18,15 +18,23 @@
  */
 
 //! The country-pack data of the annual accounts: per model the table cells
-//! of the taxonomy (generated, `packs/be/<model>.json`) and the mapping from
-//! accounts to rubric codes (written by hand, `packs/be/mapping.json`).
+//! of the taxonomy (generated, `countries/be/annual_accounts/<version>/<model>.json`) and the mapping from
+//! accounts to rubric codes (written by hand, `mapping.json` in the same folder).
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 /// The version of the CBSO taxonomy the pack data comes from.
-pub const TAXONOMY: &str = "26.0.15";
+/// The NBB taxonomy version of the model files.
+pub fn taxonomy() -> &'static str {
+    &crate::countries::be::taxonomy(crate::countries::be::today()).version
+}
+
+/// A file of the NBB taxonomy version valid today (`countries/be/annual_accounts/`).
+pub fn be_file(name: &str) -> &'static str {
+    crate::countries::be::annual_accounts_file(name, crate::countries::be::today())
+}
 
 /// The annual-account models Obvia can make.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -160,10 +168,10 @@ fn parse(source: &str) -> ModelPack {
     serde_json::from_str(source).expect("annual-account pack is valid")
 }
 
-static M87: LazyLock<ModelPack> = LazyLock::new(|| parse(include_str!("packs/be/m87-f.json")));
-static M81: LazyLock<ModelPack> = LazyLock::new(|| parse(include_str!("packs/be/m81-f.json")));
-static M07: LazyLock<ModelPack> = LazyLock::new(|| parse(include_str!("packs/be/m07-f.json")));
-static M01: LazyLock<ModelPack> = LazyLock::new(|| parse(include_str!("packs/be/m01-f.json")));
+static M87: LazyLock<ModelPack> = LazyLock::new(|| parse(be_file("m87-f.json")));
+static M81: LazyLock<ModelPack> = LazyLock::new(|| parse(be_file("m81-f.json")));
+static M07: LazyLock<ModelPack> = LazyLock::new(|| parse(be_file("m07-f.json")));
+static M01: LazyLock<ModelPack> = LazyLock::new(|| parse(be_file("m01-f.json")));
 
 /// How a rubric is computed from the books: see the note in mapping.json.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -213,6 +221,5 @@ impl Mapping {
     }
 }
 
-pub static MAPPING: LazyLock<Mapping> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("packs/be/mapping.json")).expect("mapping.json is valid")
-});
+pub static MAPPING: LazyLock<Mapping> =
+    LazyLock::new(|| serde_json::from_str(be_file("mapping.json")).expect("mapping.json is valid"));

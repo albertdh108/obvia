@@ -32,11 +32,9 @@ use std::str::FromStr;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
-/// The boxes, in the order of the fiche.
-pub const BOXES: [&str; 4] = ["2060", "2061", "2062", "2063"];
-/// A fiche only above this amount per beneficiary and year (then for the
-/// whole amount).
-pub const THRESHOLD: &str = "250.00";
+// The boxes (2060-2063) and the threshold (a fiche only above it per
+// beneficiary and year, then for the whole amount) are data:
+// countries/be/fiche_28150.json.
 /// The first income year Belcotax-on-web accepts as JSON Lines.
 pub const FIRST_JSONL_YEAR: i32 = 2026;
 /// Version of the fiche schema in the pre-production schemas.
@@ -61,7 +59,8 @@ pub const NEGATIVE_YEAR: &str =
 
 /// ISO country code to the NIS code of the FPS (address field `l`).
 static NIS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
-    let data: Value = serde_json::from_str(include_str!("nis_countries.json")).unwrap_or_default();
+    let data: Value =
+        serde_json::from_str(crate::countries::be::nis_countries()).unwrap_or_default();
     data.get("countries")
         .and_then(Value::as_object)
         .map(|countries| {
@@ -454,7 +453,11 @@ pub fn amounts(
             group.excluded = true;
         }
         for (code, net) in box_nets.get(&doc.id).into_iter().flatten() {
-            if let Some(code) = BOXES.iter().find(|b| **b == code.as_str()) {
+            if let Some(code) =
+                crate::countries::be::fiche_28150_boxes(crate::countries::be::today())
+                    .into_iter()
+                    .find(|b| *b == code.as_str())
+            {
                 *group.nets.entry(code).or_insert_with(BigDecimal::zero) += net * &sign;
                 group.net_total += net * &sign;
             }
@@ -518,7 +521,11 @@ pub fn amounts(
 
 /// Whether the amounts make a fiche: more than 250 euro in the year.
 pub fn above_threshold(total: &BigDecimal) -> bool {
-    total > &BigDecimal::from_str(THRESHOLD).unwrap_or_default()
+    total
+        > &BigDecimal::from_str(crate::countries::be::fiche_28150_threshold(
+            crate::countries::be::today(),
+        ))
+        .unwrap_or_default()
 }
 
 /// A JSON number with two decimals.

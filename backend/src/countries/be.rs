@@ -1,0 +1,334 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The Belgian pack: its data in `countries/be/`, embedded here.
+//!
+//! Large documents that come in versions (the chart of accounts, the VAT
+//! return grids, the NBB taxonomy) are files; `versions.json` says which
+//! file applies from which date. Small parameters (281.50 threshold and
+//! boxes, legal mentions) are dated lists.
+
+use crate::countries::CountryPack;
+use crate::countries::dated::{Dated, DatedList};
+use crate::tenant::vat_return::pack::{BE_PACK, Pack as VatReturnPack};
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+/// Every embedded file of `countries/be/` by its path in that folder.
+const FILES: [(&str, &str); 10] = [
+    (
+        "chart_mar.json",
+        include_str!("../../../countries/be/chart_mar.json"),
+    ),
+    (
+        "vat_return_grids.json",
+        include_str!("../../../countries/be/vat_return_grids.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/m87-f.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/m87-f.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/m81-f.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/m81-f.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/m07-f.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/m07-f.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/m01-f.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/m01-f.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/lists.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/lists.json"),
+    ),
+    (
+        "annual_accounts/26.0.15/mapping.json",
+        include_str!("../../../countries/be/annual_accounts/26.0.15/mapping.json"),
+    ),
+    (
+        "nis_countries.json",
+        include_str!("../../../countries/be/nis_countries.json"),
+    ),
+    (
+        "legal_mentions.json",
+        include_str!("../../../countries/be/legal_mentions.json"),
+    ),
+];
+
+fn file(path: &str) -> &'static str {
+    FILES
+        .iter()
+        .find(|(p, _)| *p == path)
+        .map(|(_, text)| *text)
+        .unwrap_or_else(|| panic!("countries/be/{path} is not embedded"))
+}
+
+fn list<T: serde::de::DeserializeOwned>(file: &str, value: &serde_json::Value) -> DatedList<T> {
+    DatedList::parse(&value.to_string()).unwrap_or_else(|e| panic!("countries/be/{file}: {e:?}"))
+}
+
+/// The date where a caller has no document date yet (see `eu::today`).
+pub fn today() -> NaiveDate {
+    crate::countries::eu::today()
+}
+
+// ------------------------------------------------------------------- versions
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct VersionFile {
+    pub file: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct TaxonomyVersion {
+    pub version: String,
+    pub folder: String,
+}
+
+struct Versions {
+    chart_of_accounts: DatedList<VersionFile>,
+    vat_return: DatedList<VersionFile>,
+    annual_accounts: DatedList<TaxonomyVersion>,
+}
+
+static VERSIONS: LazyLock<Versions> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/be/versions.json"))
+            .expect("countries/be/versions.json");
+    Versions {
+        chart_of_accounts: list("versions.json", &json["chart_of_accounts"]),
+        vat_return: list("versions.json", &json["vat_return"]),
+        annual_accounts: list("versions.json", &json["annual_accounts"]),
+    }
+});
+
+/// The chart of accounts `key` ("mar") valid on `on`: its JSON text.
+pub fn chart_of_accounts(key: &str, on: NaiveDate) -> Option<&'static str> {
+    VERSIONS
+        .chart_of_accounts
+        .value_at(key, on)
+        .map(|v| file(&v.file))
+}
+
+/// The VAT return grids (form 625) valid on `on`: their JSON text.
+pub fn vat_return_grids(on: NaiveDate) -> &'static str {
+    let version = VERSIONS
+        .vat_return
+        .value_at("form_625", on)
+        .unwrap_or_else(|| panic!("no VAT return grids for {on}"));
+    file(&version.file)
+}
+
+/// The NBB taxonomy version valid on `on`.
+pub fn taxonomy(on: NaiveDate) -> &'static TaxonomyVersion {
+    VERSIONS
+        .annual_accounts
+        .value_at("cbso_taxonomy", on)
+        .unwrap_or_else(|| panic!("no NBB taxonomy for {on}"))
+}
+
+/// A file of the NBB taxonomy version valid on `on` ("m87-f.json",
+/// "lists.json", "mapping.json").
+pub fn annual_accounts_file(name: &str, on: NaiveDate) -> &'static str {
+    file(&format!("{}/{name}", taxonomy(on).folder))
+}
+
+/// The Statbel NIS country codes used by Belcotax-on-web.
+pub fn nis_countries() -> &'static str {
+    file("nis_countries.json")
+}
+
+// ------------------------------------------------------------------- 281.50
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Threshold {
+    pub amount: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct FicheBox {
+    pub name: String,
+}
+
+struct Fiche28150 {
+    threshold: DatedList<Threshold>,
+    boxes: DatedList<FicheBox>,
+}
+
+static FICHE_28150: LazyLock<Fiche28150> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/be/fiche_28150.json"))
+            .expect("countries/be/fiche_28150.json");
+    Fiche28150 {
+        threshold: list("fiche_28150.json", &json["threshold"]),
+        boxes: list("fiche_28150.json", &json["boxes"]),
+    }
+});
+
+/// The amount above which a fiche 281.50 is made, on `on`.
+pub fn fiche_28150_threshold(on: NaiveDate) -> &'static str {
+    &FICHE_28150
+        .threshold
+        .value_at("threshold", on)
+        .unwrap_or_else(|| panic!("no 281.50 threshold for {on}"))
+        .amount
+}
+
+/// The boxes of fiche 281.50 an expense account can feed, on `on`.
+pub fn fiche_28150_boxes(on: NaiveDate) -> Vec<&'static str> {
+    FICHE_28150.boxes.on(on).map(|e| e.key.as_str()).collect()
+}
+
+// ----------------------------------------------------------- legal mentions
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LegalMention {
+    /// VAT category (EN 16931).
+    pub category: String,
+    /// The mention per language (nl, fr, en, hu).
+    pub text: BTreeMap<String, String>,
+}
+
+static LEGAL_MENTIONS: LazyLock<DatedList<LegalMention>> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(file("legal_mentions.json")).expect("legal_mentions.json");
+    list("legal_mentions.json", &json["legal_mentions"])
+});
+
+/// The legal mentions per VAT category valid on `on`.
+pub fn legal_mentions(on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
+    LEGAL_MENTIONS.on(on).collect()
+}
+
+// ---------------------------------------------------------------------- pack
+
+/// Belgium.
+pub struct Belgium;
+
+impl CountryPack for Belgium {
+    fn country(&self) -> &str {
+        "BE"
+    }
+    fn selectable(&self) -> bool {
+        crate::countries::info("BE").complete
+    }
+    fn vat_return(&self) -> Option<&'static VatReturnPack> {
+        Some(&BE_PACK)
+    }
+    fn legal_mentions(&self, on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
+        legal_mentions(on)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+    use std::path::Path;
+
+    fn root() -> std::path::PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../countries/be")
+    }
+
+    /// Every JSON file of the folder is embedded or read through
+    /// `versions.json`, and every version points at an embedded file.
+    #[test]
+    fn every_file_is_embedded_and_every_version_has_its_file() {
+        let mut on_disk = Vec::new();
+        let mut stack = vec![root()];
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "json") {
+                    let relative = path.strip_prefix(root()).unwrap();
+                    on_disk.push(relative.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        on_disk
+            .retain(|p| !["pack.json", "versions.json", "fiche_28150.json"].contains(&p.as_str()));
+        on_disk.sort();
+        let mut embedded: Vec<String> = FILES.iter().map(|(p, _)| p.to_string()).collect();
+        embedded.sort();
+        assert_eq!(on_disk, embedded);
+        for (path, text) in FILES {
+            assert_eq!(
+                std::fs::read_to_string(root().join(path)).unwrap(),
+                text,
+                "{path}"
+            );
+        }
+        for v in VERSIONS.chart_of_accounts.entries() {
+            file(&v.value.file);
+        }
+        for v in VERSIONS.vat_return.entries() {
+            file(&v.value.file);
+        }
+        for v in VERSIONS.annual_accounts.entries() {
+            for name in ["m87-f", "m81-f", "m07-f", "m01-f", "lists", "mapping"] {
+                file(&format!("{}/{name}.json", v.value.folder));
+            }
+        }
+    }
+
+    #[test]
+    fn the_values_of_before() {
+        let on = today();
+        assert_eq!(fiche_28150_threshold(on), "250.00");
+        assert_eq!(fiche_28150_boxes(on), vec!["2060", "2061", "2062", "2063"]);
+        assert_eq!(taxonomy(on).version, "26.0.15");
+        assert!(chart_of_accounts("mar", on).is_some());
+        assert!(chart_of_accounts("other", on).is_none());
+        let categories: Vec<&str> = legal_mentions(on)
+            .iter()
+            .map(|m| m.value.category.as_str())
+            .collect();
+        assert_eq!(categories, vec!["AE", "E", "G", "K", "O"]);
+    }
+
+    /// The screens still have the mentions in their language files (until
+    /// they read them from the server, step A5): both must say the same.
+    #[test]
+    fn the_screens_have_the_same_mentions() {
+        let locales = Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/src/i18n/locales");
+        for lang in ["nl", "fr", "en", "hu"] {
+            let source = std::fs::read_to_string(locales.join(format!("{lang}.ts"))).unwrap();
+            let start = source.find("be_legal_text: {").expect("be_legal_text");
+            let block = &source[start..start + source[start..].find('}').unwrap()];
+            for mention in legal_mentions(today()) {
+                let category = &mention.value.category;
+                let text = &mention.value.text[lang];
+                let line = format!("{category}: \"{text}\",");
+                assert!(block.contains(&line), "{lang} {category}: {text}");
+            }
+        }
+    }
+}

@@ -25,11 +25,17 @@
 //! be chosen for a new company; an existing company in such a country gets
 //! the `legacy` pack, which keeps the behaviour from before the packs.
 
+pub mod be;
 pub mod dated;
 pub mod eu;
+pub mod handler;
+pub mod routes;
 
 use crate::common::error::RepositoryResult;
-use crate::tenant::vat_return::pack::{BE_PACK, Pack as VatReturnPack, party_country};
+use crate::countries::be::LegalMention;
+use crate::countries::dated::Dated;
+use crate::tenant::vat_return::pack::{Pack as VatReturnPack, party_country};
+use chrono::NaiveDate;
 use serde::Deserialize;
 use sqlx::PgConnection;
 use std::sync::LazyLock;
@@ -67,7 +73,7 @@ static INFOS: LazyLock<Vec<PackInfo>> = LazyLock::new(|| {
         .collect()
 });
 
-fn info(country: &str) -> &'static PackInfo {
+pub(crate) fn info(country: &str) -> &'static PackInfo {
     INFOS
         .iter()
         .find(|i| i.country == country)
@@ -85,20 +91,9 @@ pub trait CountryPack: Send + Sync {
     fn vat_return(&self) -> Option<&'static VatReturnPack> {
         None
     }
-}
-
-/// Belgium.
-struct Belgium;
-
-impl CountryPack for Belgium {
-    fn country(&self) -> &str {
-        "BE"
-    }
-    fn selectable(&self) -> bool {
-        info("BE").complete
-    }
-    fn vat_return(&self) -> Option<&'static VatReturnPack> {
-        Some(&BE_PACK)
+    /// The legal mention per VAT category on invoices, valid on `on`.
+    fn legal_mentions(&self, _on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
+        Vec::new()
     }
 }
 
@@ -127,7 +122,7 @@ impl CountryPack for Legacy {
     }
 }
 
-static PACKS: [&dyn CountryPack; 2] = [&Belgium, &Hungary];
+static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &Hungary];
 
 /// The pack of countries without a pack of their own.
 pub static LEGACY: &dyn CountryPack = &Legacy;

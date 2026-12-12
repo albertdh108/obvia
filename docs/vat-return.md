@@ -50,7 +50,7 @@ migration fills the table for entries posted before this section, from their
 documents.
 
 The mapping is a data file of the Belgian pack
-(`backend/src/tenant/vat_return/packs/be.json`): rules keyed on document
+(`countries/be/vat_return_grids.json`): rules keyed on document
 kind (sale/purchase, invoice/credit note), tax category, rate, reverse
 charge, supplier/customer country (BE / EU / non-EU), supply kind
 (goods/services) and expense account class. Rules below; every rule is
@@ -201,7 +201,7 @@ validation (`OBVIA_INTERVAT_XSD_DIR`, JDK validator `XsdValidate.java` or
 xmllint). With them present the three files validate; a return closed on a
 scratch database validated too.
 
-### Rules per grid (pack `backend/src/tenant/vat_return/packs/be.json`)
+### Rules per grid (pack `countries/be/vat_return_grids.json`)
 
 | Rule | Grids | Source (form 625 unless stated) |
 |---|---|---|

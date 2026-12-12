@@ -1,0 +1,51 @@
+{
+  "threshold": [
+    {
+      "key": "threshold",
+      "amount": "250.00",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WIB 92 art. 57 and KB/WIB 92 art. 30bis (fiche 281.50); FPS Finance, Belcotax-on-web brochure",
+        "note": "A fiche is made when the amounts of the year are more than 250 euro. valid_from: income year 2026, the first year Obvia makes the file; earlier history not recorded (to verify)."
+      }
+    }
+  ],
+  "boxes": [
+    {
+      "key": "2060",
+      "name": "Commissions, brokerage fees, trade discounts",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+      }
+    },
+    {
+      "key": "2061",
+      "name": "Fees or vacation fees",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+      }
+    },
+    {
+      "key": "2062",
+      "name": "Benefits in kind",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+      }
+    },
+    {
+      "key": "2063",
+      "name": "Expenses on behalf of the beneficiary",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "Fiche 281.50, Belcotax-on-web schemas (income year 2026, pre-production)",
+        "note": "Boxes Obvia fills from expense accounts; 2064 is the total."
+      }
+    }
+  ]
+}

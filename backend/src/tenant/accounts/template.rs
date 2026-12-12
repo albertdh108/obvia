@@ -23,7 +23,11 @@
 use crate::common::i18n::Lang;
 use serde::Deserialize;
 
-pub const BE_MAR: &str = include_str!("templates/be_mar.json");
+/// The Belgian minimum chart of accounts valid today (`countries/be/`).
+pub fn be_mar() -> &'static str {
+    crate::countries::be::chart_of_accounts("mar", crate::countries::be::today())
+        .expect("countries/be: chart of accounts mar")
+}
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct TemplateAccount {
@@ -47,7 +51,7 @@ pub struct NewAccount {
 /// The template's JSON text, if `name` is a known template.
 pub fn template_source(name: &str) -> Option<&'static str> {
     match name {
-        "be_mar" => Some(BE_MAR),
+        "be_mar" => Some(be_mar()),
         _ => None,
     }
 }
@@ -101,7 +105,7 @@ mod tests {
 
     #[test]
     fn test_be_mar_template_parses() {
-        let parsed: Vec<TemplateAccount> = serde_json::from_str(BE_MAR).unwrap();
+        let parsed: Vec<TemplateAccount> = serde_json::from_str(be_mar()).unwrap();
         assert!(parsed.iter().all(|a| !a.code.is_empty()));
     }
 

@@ -1,0 +1,39 @@
+{
+  "chart_of_accounts": [
+    {
+      "key": "mar",
+      "file": "chart_mar.json",
+      "valid_from": "2019-01-01",
+      "source": {
+        "law": "KB 21 October 2018, annex 1 (minimum chart of accounts, MAR/PCMN)",
+        "url": "https://www.ejustice.just.fgov.be/eli/besluit/2018/10/21/2018031928/justel",
+        "note": "valid_from and URL: to verify (entry into force of the KB)."
+      }
+    }
+  ],
+  "vat_return": [
+    {
+      "key": "form_625",
+      "file": "vat_return_grids.json",
+      "valid_from": "2024-01-01",
+      "source": {
+        "law": "Periodic VAT return, form 625 (KB nr. 1 art. 18); Intervat XSD NewTVA-in_v0_9 (2023-12-31)",
+        "url": "https://finances.belgium.be/fr/E-services/Intervat",
+        "note": "Rules per grid with their sources: docs/vat-return.md, As built. valid_from: date of the XSD version used (to verify)."
+      }
+    }
+  ],
+  "annual_accounts": [
+    {
+      "key": "cbso_taxonomy",
+      "version": "26.0.15",
+      "folder": "annual_accounts/26.0.15",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WVV art. 3:1-3:12, KB 29 April 2019 (models of the annual account); CBSO taxonomy 26.0.15",
+        "url": "https://www.nbb.be/en/central-balance-sheet-office",
+        "note": "The model files are derived from the CBSO taxonomy 26.0.15, source: National Bank of Belgium. mapping.json (accounts to rubrics) is written by hand. valid_from: the fiscal years Obvia files with this version (to verify against the NBB's dates of use)."
+      }
+    }
+  ]
+}

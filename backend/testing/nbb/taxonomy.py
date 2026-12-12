@@ -22,7 +22,7 @@ Usage:
     python3 -I taxonomy.py <taxonomy.zip> <model> <out.json> [--no-arelle]
     python3 -I taxonomy.py <taxonomy.zip> --lists <out.json>
     e.g. python3 -I taxonomy.py ~/nbb-taxonomie/nbb-cbso-26.0.15.zip m87-f \
-        backend/src/tenant/annual_accounts/packs/be/m87-f.json
+        countries/be/annual_accounts/26.0.15/m87-f.json
 
 The rubric codes (20/58, 9904, ...) are not in the facts of a filing but in
 the tables of the taxonomy (labels with role .../rub). A cell of a table is

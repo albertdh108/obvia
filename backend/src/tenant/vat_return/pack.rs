@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! The rules of a country pack (`packs/be.json`) and the engine that turns
+//! The rules of a country pack (`countries/be/vat_return_grids.json`) and the engine that turns
 //! the facts of a posted sales or purchase document into grid amounts.
 //! Pure functions: the database side is in `record.rs`.
 
@@ -29,11 +29,13 @@ use std::str::FromStr;
 use std::sync::LazyLock;
 use uuid::Uuid;
 
-pub const BE_PACK_SOURCE: &str = include_str!("packs/be.json");
-
 /// The Belgian pack, parsed once.
-pub static BE_PACK: LazyLock<Pack> =
-    LazyLock::new(|| serde_json::from_str(BE_PACK_SOURCE).expect("packs/be.json is valid"));
+pub static BE_PACK: LazyLock<Pack> = LazyLock::new(|| {
+    serde_json::from_str(crate::countries::be::vat_return_grids(
+        crate::countries::be::today(),
+    ))
+    .expect("countries/be/vat_return_grids.json is valid")
+});
 
 /// Where the other party is established, as seen from the company.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

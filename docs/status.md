@@ -52,7 +52,7 @@ Postponed features: `open-points.md`.
   the official EN 16931 and Peppol rules; sending at finalize; status follow-up;
   received invoices become draft purchase invoices; inbox for documents that
   cannot be imported.
-- VAT return: grids per posted entry (Belgian rules in `packs/be.json`), drill-down
+- VAT return: grids per posted entry (Belgian rules in `countries/be/vat_return_grids.json`), drill-down
   per grid, manual grids 61/62/91, Intervat XML valid against the official XSD,
   closing with settlement entry to 4512/4112 and a lock on the period; late
   purchase invoices are booked in the first open period; client listing and

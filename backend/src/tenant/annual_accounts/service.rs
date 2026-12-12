@@ -36,7 +36,7 @@ use crate::tenant::annual_accounts::model::{
     AnnualAccountView, CellView, Check, ColumnView, CompanySettings, Download, RowView, TableView,
     YearData,
 };
-use crate::tenant::annual_accounts::pack::{Cell, Labels, Model, Period, TAXONOMY, Table};
+use crate::tenant::annual_accounts::pack::{Cell, Labels, Model, Period, Table, taxonomy};
 use crate::tenant::annual_accounts::xbrl::{
     CompanyData, Filing, LISTS, ListItem, Officer, read_previous, write,
 };
@@ -618,7 +618,7 @@ pub fn view_as(data: &YearData, model: Model) -> AnnualAccountView {
         tables: tables(&a, lang),
         checks: a.checks.clone(),
         unmapped: unmapped(model, &data.books),
-        taxonomy: TAXONOMY.into(),
+        taxonomy: taxonomy().into(),
         updated_at: data.stored.as_ref().map(|s| s.updated_at),
     }
 }

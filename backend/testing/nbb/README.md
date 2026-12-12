@@ -6,7 +6,7 @@ Belgium as an XBRL file. The taxonomy itself is not in this repository; the
 data derived from it is (owner, 11 Dec 2026), with the note "Derived from
 the CBSO taxonomy 26.0.15, source: National Bank of Belgium" in each file:
 
-| File (in `src/tenant/annual_accounts/packs/be/`) | Made by | Content |
+| File (in `countries/be/annual_accounts/26.0.15/`) | Made by | Content |
 |---|---|---|
 | `m87-f.json`, `m81-f.json`, `m07-f.json`, `m01-f.json` | `taxonomy.py`, model mode | per model every table cell: rubric code, XBRL metric, dimensions, period, labels nl/fr/de/en |
 | `lists.json` | `taxonomy.py --lists` | legal forms, courts, functions of directors, countries, Belgian postcodes |
@@ -50,10 +50,10 @@ the level.
 ```sh
 for m in m87-f m81-f m07-f m01-f; do
   python3 -I backend/testing/nbb/taxonomy.py ~/nbb-taxonomie/nbb-cbso-26.0.15.zip \
-    $m backend/src/tenant/annual_accounts/packs/be/$m.json
+    $m countries/be/annual_accounts/26.0.15/$m.json
 done
 python3 -I backend/testing/nbb/taxonomy.py ~/nbb-taxonomie/nbb-cbso-26.0.15.zip \
-  --lists backend/src/tenant/annual_accounts/packs/be/lists.json
+  --lists countries/be/annual_accounts/26.0.15/lists.json
 ```
 
 Commit the regenerated files in a commit of their own.

@@ -1,7 +1,7 @@
 # Belgium
 
-Complete pack. The Belgian data still lives in the modules; it moves here
-in step A3 (`docs/country-pack.md`).
+Complete pack (`docs/country-pack.md`). Data here, code in
+`backend/src/countries/be.rs`.
 
 Facts marked "to verify" are to be checked against the source before they
 are relied on.
@@ -21,3 +21,20 @@ are relied on.
 | Fiches 281.50 via Belcotax-on-web | WIB 92 art. 57 and 30bis (to verify); threshold 250 euro per year | yes (section 9) |
 | Annual account to the National Bank (XBRL) | WVV art. 3:1-3:12, KB 29 April 2019 | yes (section 9), taxonomy 26.0 |
 | Bank statements (CODA) | Febelfin CODA 2.x | yes (section 6) |
+
+## Files
+
+| File | Content | Dated by |
+|---|---|---|
+| `versions.json` | which file applies from which date: chart of accounts, VAT return grids, NBB taxonomy | its own entries |
+| `chart_mar.json` | minimum chart of accounts (479 accounts, nl and fr) | `versions.json`, key `mar` |
+| `vat_return_grids.json` | grids of the periodic VAT return (form 625), sources per rule in `docs/vat-return.md` | `versions.json`, key `form_625` |
+| `annual_accounts/26.0.15/` | NBB models m87-f, m81-f, m07-f, m01-f and `lists.json`, derived from the CBSO taxonomy 26.0.15 (source: National Bank of Belgium; regenerate with `backend/testing/nbb/taxonomy.py`), and `mapping.json` (MAR accounts to rubrics, by hand) | `versions.json`, key `cbso_taxonomy` |
+| `fiche_28150.json` | threshold (250 euro) and boxes 2060-2063 | entries |
+| `legal_mentions.json` | mention per VAT category on invoices, in nl, fr, en, hu; served by `GET /api/countries/legal_mentions?country=BE&date=` | entries |
+| `nis_countries.json` | Statbel NIS country codes for Belcotax-on-web (a code list, not dated) | – |
+
+The screens still have the legal mentions in their language files
+(`taxes.be_legal_text`) until step A5; a test checks that both say the same.
+The database checks the 281.50 boxes with its own list (migration
+20261213090000); a change of boxes needs a migration too.

@@ -1,0 +1,79 @@
+{
+  "legal_mentions": [
+    {
+      "key": "E",
+      "category": "E",
+      "text": {
+        "nl": "Vrijgesteld van btw – art. 44 W.btw",
+        "fr": "Exonéré de TVA – art. 44 C.TVA",
+        "en": "Exempt from VAT – art. 44 Belgian VAT Code",
+        "hu": "Áfamentes – belga áfatörvény 44. cikk"
+      },
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WBTW art. 44; mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
+        "note": "Wording used by Obvia; valid_from is the date from which Obvia relies on it, not the date of the law."
+      }
+    },
+    {
+      "key": "AE",
+      "category": "AE",
+      "text": {
+        "nl": "Btw verlegd – medecontractant",
+        "fr": "Autoliquidation – TVA due par le cocontractant",
+        "en": "Reverse charge – VAT payable by the customer",
+        "hu": "Fordított adózás – a vevő fizeti az áfát"
+      },
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WBTW art. 51 §2 (reverse charge) and KB nr. 1 art. 5 §1; mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
+        "note": "Wording used by Obvia; valid_from is the date from which Obvia relies on it, not the date of the law."
+      }
+    },
+    {
+      "key": "K",
+      "category": "K",
+      "text": {
+        "nl": "Vrijgestelde intracommunautaire levering – art. 39bis W.btw",
+        "fr": "Livraison intracommunautaire exonérée – art. 39bis C.TVA",
+        "en": "Exempt intra-Community supply – art. 39bis Belgian VAT Code",
+        "hu": "Adómentes Közösségen belüli értékesítés – belga áfatörvény 39bis cikk"
+      },
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WBTW art. 39bis; mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
+        "note": "Wording used by Obvia; valid_from is the date from which Obvia relies on it, not the date of the law."
+      }
+    },
+    {
+      "key": "G",
+      "category": "G",
+      "text": {
+        "nl": "Vrijgesteld – uitvoer, art. 39 W.btw",
+        "fr": "Exonération – exportation, art. 39 C.TVA",
+        "en": "Exempt export – art. 39 Belgian VAT Code",
+        "hu": "Adómentes export – belga áfatörvény 39. cikk"
+      },
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "WBTW art. 39; mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
+        "note": "Wording used by Obvia; valid_from is the date from which Obvia relies on it, not the date of the law."
+      }
+    },
+    {
+      "key": "O",
+      "category": "O",
+      "text": {
+        "nl": "Niet onderworpen aan btw",
+        "fr": "Non soumis à la TVA",
+        "en": "Not subject to VAT",
+        "hu": "Nem tartozik az áfa hatálya alá"
+      },
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "outside the scope of VAT (WBTW art. 2 and 18); mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
+        "note": "Wording used by Obvia; valid_from is the date from which Obvia relies on it, not the date of the law."
+      }
+    }
+  ]
+}

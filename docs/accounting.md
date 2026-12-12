@@ -173,7 +173,7 @@ Account: `{ id, code, name, allows_posting, is_active, created_by_id,
 created_by, created_at, updated_at }`.
 
 Template `be_mar`: the Belgian minimum chart of accounts, stored as JSON in
-`backend/src/tenant/accounts/templates/be_mar.json`:
+`countries/be/chart_mar.json`:
 `[{ "code", "name_nl", "name_fr", "level" }]`. A template account allows
 posting when no other template account's code starts with its code (a leaf).
 

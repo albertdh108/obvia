@@ -52,7 +52,8 @@ pub struct ListItem {
 }
 
 pub static LISTS: LazyLock<Lists> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("packs/be/lists.json")).expect("lists.json is valid")
+    serde_json::from_str(crate::tenant::annual_accounts::pack::be_file("lists.json"))
+        .expect("lists.json is valid")
 });
 
 impl Lists {

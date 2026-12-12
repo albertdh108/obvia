@@ -84,6 +84,7 @@ pub async fn init_default_app(
         "/api",
         Router::new()
             .merge(crate::manager::auth::routes::routes(app_state.clone()))
+            .merge(crate::countries::routes::routes(app_state.clone()))
             .merge(crate::manager::users::routes::routes(app_state.clone()))
             .merge(crate::manager::tenants::routes::routes(app_state.clone()))
             .merge(crate::tenant::accounts::routes::routes(app_state.clone()))

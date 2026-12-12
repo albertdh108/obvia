@@ -342,7 +342,19 @@ the IBAN check and the RF reference. The three EU lists of the server are
 gone; each caller gets the same answer as before (tested against the old
 lists). Callers without a document date look up today's list; passing the
 document date instead would change the answer only for documents before
-2021 (GB, XI) or before July 2013 (HR), and is left for a later step.
+2021 (GB, XI) or before July 2013 (HR), is done in step A4 (coordinator, 12 Dec 2026: nothing in real data
+predates 2021, so it changes no output).
+
+A3 is built (12 Dec 2026): the Belgian data moved to `countries/be/` (files
+listed in its README): the MAR chart, the VAT return grids and the NBB
+taxonomy files are versioned files behind the dated index `versions.json`;
+the 281.50 threshold and boxes and the legal mentions are dated lists.
+`backend/src/countries/be.rs` embeds and reads them; the modules ask it
+(still with today's date until A4). The legal mentions are served by
+`GET /api/countries/legal_mentions?country=BE&date=`. The screens still take
+them from their language files; switching the tax form to the endpoint
+needs loading state in the form and is done with the other screen changes
+in A5. A test keeps the two copies equal until then.
 
 A0 is built (11 Dec 2026): `backend/src/tenant/golden_tests.rs`, files and
 how to rewrite them on purpose in `backend/testing/golden/README.md`. It

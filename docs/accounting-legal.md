@@ -29,7 +29,7 @@ does not state literally but that follows from it.
 
 ## Chart of accounts template
 
-`backend/src/tenant/accounts/templates/be_mar.json` holds the minimum chart of
+`countries/be/chart_mar.json` holds the minimum chart of
 annex 1 of KB 2018 as amended in 2019: 479 accounts of classes 0 to 7 with
 their official Dutch and French names. The official text was read from the
 Belgian Official Gazette of 29-10-2018 (Dutch p. 82149-82178, French
