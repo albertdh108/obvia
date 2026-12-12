@@ -34,12 +34,22 @@
         "types": [
           "full_address"
         ],
-        "placeholder": "20A"
+        "placeholder": "20"
+      },
+      {
+        "field": "building",
+        "label": "address.house_number_addition",
+        "required": false,
+        "types": [
+          "full_address"
+        ],
+        "placeholder": "A"
       }
     ],
+    "house_number_addition": "building",
     "source": {
       "law": "PostNL addressing rules (to verify); postcode of four digits and two letters before the place",
-      "note": "\"Kerkstraat 20A, 1012 AB Amsterdam\": street, house number with its addition, then postcode and place, as street_first writes it. A separate field for the addition (huisnummertoevoeging) and a lookup of street and place from postcode and number are not there yet. Not used yet: the pack is not complete."
+      "note": "\"Kerkstraat 20 A, NL-1012 AB Amsterdam\": street, house number, its addition (huisnummertoevoeging, own field as BAG and KvK keep it apart, stored in the column building), then postcode and place, as street_first writes it. Whether PostNL writes the addition with a space, a hyphen or joined (20 A, 20-A, 20A): to verify. A lookup of street and place from postcode and number (BAG) is not there (decision 12). Not used yet: the pack is not complete."
     }
   }
 }

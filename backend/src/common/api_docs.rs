@@ -665,6 +665,9 @@ mod tests {
             ("AccountUserInputHelper", "reference_code"),
             ("AccountUserInputHelper", "fiche_28150_box"),
             ("CompanyPack", "account_reference_scheme"),
+            ("OwnerProfileUserInputHelper", "registration_number"),
+            ("OwnerProfileFull", "registration_number"),
+            ("AddressFormat", "house_number_addition"),
         ] {
             assert!(
                 schemas[schema]["properties"][property].is_object(),

@@ -286,6 +286,8 @@ pub trait CountryPack: Send + Sync {
 | `IdentifierKind` | register number, check, Peppol scheme | KBO (0208), VAT (9925) | adószám |
 | VAT number check | format and check digits | BE + mod 97 | as today |
 | `ChartTemplate` | chart to install | MAR | none |
+| `check_vat_number`, `check_registration_number` | the national format of the VAT number and of the company register number (`owner_profile.registration_number`), checked in onboarding; the setup's `identifiers` may ask `registration_number` | none (VAT number: the Belgian check digits in the common type) | none |
+| `AddressFormat.house_number_addition` | the column (`building`) that holds a house number addition, written after the number in a street-first line and the UBL street | none | none |
 | `account_reference_scheme` | the scheme of the optional reference code on accounts (`accounting_accounts.reference_code`): the chart template fills it per account (`reference_code` in the template JSON), a user can set it on own accounts, an export reads it (XAF in NL) | none | none |
 | `ReportKind` | reports and their routes | VAT return, listings, 281.50, annual account | none |
 | `BankStatementFormat` | read a statement file | CODA | none |

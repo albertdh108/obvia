@@ -36,6 +36,10 @@ pub struct OwnerProfile {
     pub phone_number: Option<String>,
     #[builder(default)]
     pub vat_number: Option<String>,
+    /// The number in the company register of the country (NL: KvK-nummer).
+    #[builder(default)]
+    #[sqlx(default)]
+    pub registration_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -54,6 +58,10 @@ pub struct OwnerProfileResolved {
     pub phone_number: Option<String>,
     #[builder(default)]
     pub vat_number: Option<String>,
+    /// The number in the company register of the country (NL: KvK-nummer).
+    #[builder(default)]
+    #[sqlx(default)]
+    pub registration_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -72,6 +80,9 @@ pub struct OwnerProfileFull {
     pub phone_number: Option<String>,
     #[builder(default)]
     pub vat_number: Option<String>,
+    /// The number in the company register of the country (NL: KvK-nummer).
+    #[builder(default)]
+    pub registration_number: Option<String>,
     pub owner_profile_type: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -102,6 +113,7 @@ impl
             document_prefix: owner_profile_resolved.document_prefix,
             phone_number: owner_profile_resolved.phone_number,
             vat_number: owner_profile_resolved.vat_number,
+            registration_number: owner_profile_resolved.registration_number,
             owner_profile_type: owner_profile_resolved.owner_profile_type,
             created_at: owner_profile_resolved.created_at,
             updated_at: owner_profile_resolved.updated_at,

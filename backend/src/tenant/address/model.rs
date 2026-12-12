@@ -60,6 +60,23 @@ fn street_first(country_code: &str) -> bool {
         == crate::countries::address::LineStyle::StreetFirst
 }
 
+/// The house number with the addition of the country's format (held in
+/// `building`, the only column a street-first format may name for it).
+pub fn with_addition(
+    country_code: &str,
+    house_number: &Option<String>,
+    building: &Option<String>,
+) -> Option<String> {
+    let format = crate::countries::address::format_for(country_code);
+    if format.house_number_addition.is_none() {
+        return house_number.clone();
+    }
+    format.house_number_with_addition(house_number.as_deref(), |column| match column {
+        "building" => building.clone(),
+        _ => None,
+    })
+}
+
 fn international_address(
     country_code: &str,
     postal_code: &str,
@@ -101,6 +118,7 @@ impl Display for Address {
         let door = &self.door;
 
         if street_first(country_code) {
+            let house_number = with_addition(country_code, house_number, building);
             return write!(
                 f,
                 "{}",
@@ -109,7 +127,7 @@ impl Display for Address {
                     postal_code,
                     settlement,
                     name_of_public_space,
-                    house_number,
+                    &house_number,
                     door,
                 )
             );
@@ -180,6 +198,7 @@ impl Display for AddressResolved {
         let door = &self.door;
 
         if street_first(country_code) {
+            let house_number = with_addition(country_code, house_number, building);
             return write!(
                 f,
                 "{}",
@@ -188,7 +207,7 @@ impl Display for AddressResolved {
                     postal_code,
                     settlement,
                     name_of_public_space,
-                    house_number,
+                    &house_number,
                     door,
                 )
             );

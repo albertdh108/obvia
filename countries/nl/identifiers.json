@@ -8,8 +8,8 @@
       "valid_from": "2002-01-01",
       "source": {
         "law": "VAT directive 2006/112/EC art. 214 and 215; Wet op de omzetbelasting 1968 art. 35a lid 1 onderdeel c (the number on the invoice)",
-        "url": "https://wetten.overheid.nl/BWBR0002629",
-        "note": "NL, nine digits, B and two digits (to verify on belastingdienst.nl). Since 2020 sole traders have a btw-id that differs from their omzetbelastingnummer; only the btw-id goes on the invoice (to verify). EAS 9944 is already in countries/eu/identifier_schemes.json. valid_from: an early date."
+        "url": "https://www.belastingdienst.nl/wps/wcm/connect/nl/btw/content/btw-identificatienummer-en-omzetbelastingnummer",
+        "note": "Confirmed in D0 (12 Dec 2026, Belastingdienst page above): NL, nine digits, B and two digits (subnummer), e.g. NL123456789B01. No public check-digit algorithm: Obvia checks the format only, so that no valid number is refused; whether the number exists is for VIES. Since 2020 a sole trader has a btw-id that differs from the omzetbelastingnummer; only the btw-id goes on invoices and to customers, the OB-nummer (which holds the BSN of a sole trader) only to the Belastingdienst and is not stored. Open: whether the btw-id of a BV is always NL plus its OB-nummer. EAS 9944 confirmed in the Peppol EAS code list (BIS Billing 3.0, May 2026 release). valid_from: an early date."
       }
     },
     {
@@ -19,9 +19,9 @@
       "eas": "0106",
       "valid_from": "2002-01-01",
       "source": {
-        "law": "Handelsregisterwet 2007 (to verify the article on the number); Peppol EAS code list",
-        "url": "https://www.kvk.nl/over-het-handelsregister/",
-        "note": "Eight digits (to verify on kvk.nl). A vestigingsnummer of twelve digits identifies an establishment (to verify). EAS 0106 (to verify against the EAS list). valid_from: an early date."
+        "law": "Handelsregisterwet 2007; Peppol EAS code list",
+        "url": "https://www.kvk.nl/over-het-handelsregister/nummers-in-het-handelsregister/",
+        "note": "Confirmed in D0 (12 Dec 2026, KvK page above): \"een KVK-nummer van acht cijfers\", one per business; no check digit published, so Obvia checks the format only. A vestigingsnummer of twelve digits identifies an establishment (https://www.kvk.nl/over-het-handelsregister/vestigingsnummer/); not used in phase D. EAS 0106 confirmed (\"Vereniging van Kamers van Koophandel en Fabrieken in Nederland\", Peppol EAS code list, May 2026 release). Stored as the company's registration_number. valid_from: an early date."
       }
     },
     {
@@ -31,9 +31,9 @@
       "eas": "0190",
       "valid_from": "2010-01-01",
       "source": {
-        "law": "Logius, OIN-stelsel; Peppol EAS code list (to verify)",
-        "url": "https://www.logius.nl/",
-        "note": "Twenty digits (to verify). EAS 0190 (to verify against the EAS list). valid_from: an early date (to verify since when the OIN exists)."
+        "law": "Logius, OIN Stelsel 2.2.2 (10 June 2025); Peppol EAS code list",
+        "url": "https://gitdocumentatie.logius.nl/publicatie/dk/oin/2.2.2/",
+        "note": "Confirmed in D0 (12 Dec 2026): twenty digits (prefix of eight positions, main number of eight or nine, suffix of four or three zeros); new OINs are derived from the KvK-nummer, else the RSIN. Compulsory towards central government, provinces and municipalities (NPa). The prefix table (e.g. 00000003 for the KvK-nummer) was read only in a summary: open. EAS 0190 confirmed (\"Organisatie-identificatienummer (OIN)\", Peppol EAS code list). Used from D6 (Peppol). valid_from: an early date; since when the OIN exists is open."
       }
     }
   ]

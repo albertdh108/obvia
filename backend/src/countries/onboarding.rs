@@ -228,6 +228,29 @@ impl TryFrom<OnboardingInputHelper> for OnboardingInput {
             }
         } else if derive_country(Some(&vat_number), None).is_some_and(|c| c != country) {
             profile_error.vat_number = Some(VAT_NUMBER_OF_OTHER_COUNTRY.to_string());
+        } else {
+            let normalized: String = vat_number
+                .chars()
+                .filter(|c| !c.is_whitespace() && *c != '.')
+                .collect::<String>()
+                .to_uppercase();
+            if let Err(e) = chosen.check_vat_number(&normalized) {
+                profile_error.vat_number = Some(e.to_string());
+            }
+        }
+        match crate::tenant::owner_profile::dto::user_input::registration_number(
+            helper.registration_number.as_deref().unwrap_or_default(),
+        ) {
+            Ok(None) if wants("registration_number") => {
+                profile_error.registration_number = Some(REQUIRED.to_string());
+            }
+            Ok(Some(number)) => {
+                if let Err(e) = chosen.check_registration_number(&number) {
+                    profile_error.registration_number = Some(e.to_string());
+                }
+            }
+            // The owner profile reports a malformed number itself.
+            _ => {}
         }
         match address_country.as_deref() {
             None => profile_error.billing_address.country_code = Some(REQUIRED.to_string()),
@@ -247,6 +270,7 @@ impl TryFrom<OnboardingInputHelper> for OnboardingInput {
             Err(mut e) => {
                 // The checks of the pack come first.
                 e.vat_number = profile_error.vat_number.or(e.vat_number);
+                e.registration_number = profile_error.registration_number.or(e.registration_number);
                 e.billing_address.country_code = profile_error
                     .billing_address
                     .country_code
@@ -574,6 +598,7 @@ mod tests {
                 owner_profile_type: "legal".into(),
                 billing_address: Some(be_address()),
                 mailing_address: None,
+                registration_number: None,
             },
             iban: "BE68 5390 0754 7034".into(),
         }

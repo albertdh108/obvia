@@ -39,8 +39,17 @@ export default function AddressView({ value }: AddressViewProps) {
     const displayAddress = (): string => {
         let address = "";
         if (value !== null && typeof value !== "undefined" && streetFirst) {
-            // e.g. "Kerkstraat 20 bus 3, BE-3400 Landen"
-            const line = [value.name_of_public_space, value.house_number]
+            // e.g. "Kerkstraat 20 bus 3, BE-3400 Landen"; with the
+            // addition of the format, "Kerkstraat 20 A, NL-1012 AB Amsterdam".
+            const addition =
+                format?.house_number_addition === "building"
+                    ? value.building?.trim()
+                    : null;
+            const line = [
+                value.name_of_public_space,
+                value.house_number?.trim(),
+                addition,
+            ]
                 .filter((part) => part)
                 .join(" ");
             const box = value.door

@@ -83,6 +83,8 @@ export interface OnboardingInput {
     contactName: string;
     email: string;
     vatNumber: string;
+    /** The company register number (NL: KvK-nummer), when the pack asks it. */
+    registrationNumber?: string;
     ownerProfileType: string;
     billingAddress: Address;
 }
@@ -112,6 +114,7 @@ export function onboardingInstall(
                 document_prefix: "",
                 phone_number: "",
                 vat_number: input.vatNumber,
+                registration_number: input.registrationNumber ?? "",
                 owner_profile_type: input.ownerProfileType,
                 billing_address: input.billingAddress,
                 mailing_address: null,

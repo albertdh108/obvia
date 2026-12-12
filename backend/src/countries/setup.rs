@@ -28,8 +28,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-/// The identifiers onboarding asks for.
-pub const IDENTIFIERS: [&str; 2] = ["vat_number", "iban"];
+/// The identifiers onboarding asks for. `registration_number`: the number
+/// in the company register (NL: KvK-nummer), checked by the pack.
+pub const IDENTIFIERS: [&str; 3] = ["vat_number", "registration_number", "iban"];
 
 /// The invoicing settings a pack can fill with an account of its chart.
 pub const ACCOUNT_SETTINGS: [&str; 6] = [

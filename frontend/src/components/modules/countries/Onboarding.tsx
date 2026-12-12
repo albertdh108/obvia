@@ -135,6 +135,7 @@ function ChooseCountry() {
     const [contactName, setContactName] = React.useState("");
     const [email, setEmail] = React.useState("");
     const [vatNumber, setVatNumber] = React.useState("");
+    const [registrationNumber, setRegistrationNumber] = React.useState("");
     const [iban, setIban] = React.useState("");
     const [address, setAddress] =
         React.useState<AddressValue>(defaultAddress());
@@ -202,6 +203,7 @@ function ChooseCountry() {
                         contactName,
                         email,
                         vatNumber,
+                        registrationNumber,
                         ownerProfileType,
                         billingAddress: address,
                     },
@@ -463,6 +465,35 @@ function ChooseCountry() {
                                     />
                                     <FieldErrorV2
                                         error={profileErrors?.vat_number}
+                                    />
+                                </Field>
+                            ) : null}
+                            {setup.identifiers.includes(
+                                "registration_number",
+                            ) ? (
+                                <Field
+                                    data-invalid={
+                                        typeof profileErrors?.registration_number ===
+                                        "string"
+                                    }
+                                >
+                                    <FieldLabel htmlFor="onboarding_registration">
+                                        {t("common.registration_number")}
+                                    </FieldLabel>
+                                    <Input
+                                        id="onboarding_registration"
+                                        maxLength={30}
+                                        value={registrationNumber}
+                                        onChange={(e) =>
+                                            setRegistrationNumber(
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <FieldErrorV2
+                                        error={
+                                            profileErrors?.registration_number
+                                        }
                                     />
                                 </Field>
                             ) : null}

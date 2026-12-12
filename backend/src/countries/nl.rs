@@ -32,6 +32,52 @@ use crate::countries::dated::{Dated, DatedList};
 use chrono::NaiveDate;
 use std::sync::LazyLock;
 
+/// A Dutch identifier (`countries/nl/identifiers.json`).
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Identifier {
+    pub key: String,
+    pub name: String,
+    /// Regular expression of the whole number.
+    pub format: String,
+    /// Peppol EAS code.
+    pub eas: String,
+    pub valid_from: NaiveDate,
+    pub source: crate::countries::dated::Source,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IdentifierFile {
+    identifiers: Vec<Identifier>,
+}
+
+/// The identifiers with their compiled format.
+static IDENTIFIERS: LazyLock<Vec<(Identifier, regex::Regex)>> = LazyLock::new(|| {
+    let file: IdentifierFile =
+        serde_json::from_str(include_str!("../../../countries/nl/identifiers.json"))
+            .expect("countries/nl/identifiers.json");
+    file.identifiers
+        .into_iter()
+        .map(|i| {
+            let format = regex::Regex::new(&i.format).expect("an identifier format");
+            (i, format)
+        })
+        .collect()
+});
+
+/// Whether `number` has the format of identifier `key` (vat, kvk, oin).
+pub fn identifier_ok(key: &str, number: &str) -> bool {
+    IDENTIFIERS
+        .iter()
+        .find(|(i, _)| i.key == key)
+        .is_some_and(|(_, format)| format.is_match(number))
+}
+
+pub const BTW_ID_INVALID: &str =
+    "Hibás holland adószám: NL, 9 számjegy, B és 2 számjegy (pl. NL123456789B01)";
+pub const KVK_INVALID: &str = "Hibás KvK-szám: nyolc számjegy";
+
 /// The scheme of the reference code on accounts: the RGS release the chart
 /// follows (`countries/nl/versions.json`).
 pub const REFERENCE_SCHEME: &str = "RGS 3.9";
@@ -74,6 +120,22 @@ impl CountryPack for Netherlands {
     }
     fn chart_templates(&self) -> &'static [&'static str] {
         &[CHART_TEMPLATE]
+    }
+    fn check_vat_number(&self, number: &str) -> Result<(), &'static str> {
+        if number.starts_with("NL") && !identifier_ok("vat", number) {
+            return Err(BTW_ID_INVALID);
+        }
+        Ok(())
+    }
+    fn check_registration_number(&self, number: &str) -> Result<(), &'static str> {
+        if identifier_ok("kvk", number) {
+            Ok(())
+        } else {
+            Err(KVK_INVALID)
+        }
+    }
+    fn address_format(&self) -> Option<&'static crate::countries::address::AddressFormat> {
+        Some(&crate::countries::address::NL)
     }
     fn account_reference_scheme(&self) -> Option<&'static str> {
         Some(REFERENCE_SCHEME)
@@ -309,5 +371,63 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_identifiers_follow_d0() {
+        let keys: Vec<&str> = super::IDENTIFIERS
+            .iter()
+            .map(|(i, _)| i.key.as_str())
+            .collect();
+        assert_eq!(keys, ["vat", "kvk", "oin"]);
+        for (identifier, _) in super::IDENTIFIERS.iter() {
+            assert!(!identifier.source.law.is_empty());
+            let note = identifier.source.note.as_deref().unwrap_or_default();
+            assert!(note.contains("D0"), "{}", identifier.key);
+        }
+        let eas: Vec<&str> = super::IDENTIFIERS
+            .iter()
+            .map(|(i, _)| i.eas.as_str())
+            .collect();
+        assert_eq!(eas, ["9944", "0106", "0190"]);
+    }
+
+    #[test]
+    fn btw_id_and_kvk_checks() {
+        for ok in ["NL123456789B01", "NL000000000B99"] {
+            assert_eq!(Netherlands.check_vat_number(ok), Ok(()), "{ok}");
+        }
+        for wrong in [
+            "NL123456789",
+            "NL12345678B01",
+            "NL123456789B1",
+            "NL123456789X01",
+        ] {
+            assert_eq!(
+                Netherlands.check_vat_number(wrong),
+                Err(BTW_ID_INVALID),
+                "{wrong}"
+            );
+        }
+        assert_eq!(Netherlands.check_registration_number("12345678"), Ok(()));
+        for wrong in ["1234567", "123456789", "1234567A", "123456789012"] {
+            assert_eq!(
+                Netherlands.check_registration_number(wrong),
+                Err(KVK_INVALID),
+                "{wrong}"
+            );
+        }
+        // The owner profile removes spaces and dots before the pack checks.
+        let typed =
+            crate::tenant::owner_profile::dto::user_input::registration_number(" 1234 5678 ");
+        assert_eq!(typed, Ok(Some("12345678".to_string())));
+    }
+
+    #[test]
+    fn the_setup_asks_the_kvk_number() {
+        assert_eq!(
+            NL.identifiers,
+            ["vat_number", "registration_number", "iban"]
+        );
     }
 }

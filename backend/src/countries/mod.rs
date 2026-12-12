@@ -121,6 +121,17 @@ pub trait CountryPack: Send + Sync {
     fn chart_templates(&self) -> &'static [&'static str] {
         &[]
     }
+    /// Checks a VAT number of the country beyond the common format (the
+    /// number is normalised: capitals, no spaces or dots). Format only:
+    /// whether the number exists is for VIES.
+    fn check_vat_number(&self, _number: &str) -> Result<(), &'static str> {
+        Ok(())
+    }
+    /// Checks the company register number (normalised, see
+    /// `owner_profile::dto::user_input::registration_number`).
+    fn check_registration_number(&self, _number: &str) -> Result<(), &'static str> {
+        Ok(())
+    }
     /// The scheme of the reference code on accounts (e.g. "RGS 3.9"): the
     /// chart templates fill it, a user can set it on own accounts, exports
     /// read it. `None`: the pack has no such scheme.

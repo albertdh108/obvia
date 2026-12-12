@@ -182,7 +182,8 @@ pub async fn update_owner_profile(
                 owner_profile_type = $7,
                 billing_address = $8,
                 mailing_address = $9,
-                vat_number = $11
+                vat_number = $11,
+                registration_number = CASE WHEN $12 THEN $13 ELSE registration_number END
             WHERE id = $10
             RETURNING *
             "#,
@@ -198,6 +199,13 @@ pub async fn update_owner_profile(
     .bind(mailing_address.map(|v| v.id))
     .bind(id)
     .bind(owner_profile_user_input.vat_number.as_str())
+    .bind(owner_profile_user_input.registration_number.is_some())
+    .bind(
+        owner_profile_user_input
+            .registration_number
+            .clone()
+            .flatten(),
+    )
     .fetch_one(&mut *conn)
     .await?;
 
@@ -228,6 +236,7 @@ where
             owner_profile.document_prefix as document_prefix,
             owner_profile.phone_number as phone_number,
             owner_profile.vat_number as vat_number,
+            owner_profile.registration_number as registration_number,
             owner_profile.owner_profile_type as owner_profile_type,
             owner_profile.created_at as created_at,
             owner_profile.updated_at as updated_at,

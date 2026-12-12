@@ -54,7 +54,11 @@ import {
 import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
-import { companyChanged } from "@/components/modules/countries/lib/use_company_pack";
+import {
+    companyChanged,
+    useCompanyPack,
+} from "@/components/modules/countries/lib/use_company_pack";
+import { useCountries } from "@/components/modules/countries/lib/use_countries";
 import { onboardingChanged } from "@/components/modules/countries/lib/use_onboarding";
 
 export default function OwnerProfile() {
@@ -70,6 +74,17 @@ export default function OwnerProfile() {
     const [documentPrefix, setDocumentPrefix] = React.useState("");
     const [phoneNumber, setPhoneNumber] = React.useState("");
     const [vatNumber, setVatNumber] = React.useState("");
+    const [registrationNumber, setRegistrationNumber] = React.useState("");
+    const [hadRegistration, setHadRegistration] = React.useState(false);
+    // The register number (NL: KvK-nummer) is shown when the pack of the
+    // company's country asks it, or when the company has one.
+    const companyPack = useCompanyPack();
+    const countries = useCountries();
+    const asksRegistration =
+        countries?.countries
+            .find((c) => c.country === companyPack?.country)
+            ?.setup?.identifiers.includes("registration_number") ?? false;
+    const showRegistration = asksRegistration || hadRegistration;
     const [billingAddress, setBillingAddress] = React.useState<
         AddressInterface | null | undefined
     >(defaultAddress());
@@ -96,6 +111,8 @@ export default function OwnerProfile() {
         setDocumentPrefix(data.document_prefix ?? "");
         setPhoneNumber(data.phone_number ?? "");
         setVatNumber(data.vat_number ?? "");
+        setRegistrationNumber(data.registration_number ?? "");
+        setHadRegistration(!!data.registration_number);
         setBillingAddress(
             data.billing_address === null
                 ? defaultAddress()
@@ -134,6 +151,9 @@ export default function OwnerProfile() {
                     documentPrefix,
                     phoneNumber,
                     vatNumber,
+                    registrationNumber: showRegistration
+                        ? registrationNumber
+                        : undefined,
                     ownerProfileType,
                     billingAddress,
                     mailingAddress,
@@ -426,6 +446,35 @@ export default function OwnerProfile() {
                             />
                             <FieldErrorV2 error={errors?.vat_number} />
                         </Field>
+                        {showRegistration ? (
+                            <Field
+                                data-invalid={
+                                    typeof errors?.registration_number ===
+                                    "string"
+                                }
+                            >
+                                <FieldLabel htmlFor="registration_number">
+                                    {t("common.registration_number")}
+                                </FieldLabel>
+                                <Input
+                                    id="registration_number"
+                                    type="text"
+                                    maxLength={30}
+                                    value={registrationNumber}
+                                    onChange={(e) => {
+                                        clearError("registration_number");
+                                        setRegistrationNumber(e.target.value);
+                                    }}
+                                    aria-invalid={
+                                        typeof errors?.registration_number ===
+                                        "string"
+                                    }
+                                />
+                                <FieldErrorV2
+                                    error={errors?.registration_number}
+                                />
+                            </Field>
+                        ) : null}
                     </FieldGroup>
                 </FieldSet>
                 <div className="mt-8">

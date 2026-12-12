@@ -51,6 +51,9 @@ export function update(
             document_prefix: input.documentPrefix,
             phone_number: input.phoneNumber,
             vat_number: input.vatNumber ?? "",
+            ...(input.registrationNumber === undefined
+                ? {}
+                : { registration_number: input.registrationNumber }),
             owner_profile_type: input.ownerProfileType ?? null,
             billing_address: input.billingAddress ?? null,
             mailing_address: input.mailingAddress ?? null,

@@ -64,6 +64,8 @@ export const addressFormatSchema = z.looseObject({
     types: z.array(z.string()),
     postal_code_lookup: z.boolean(),
     fields: z.array(addressFieldSchema),
+    /** The column of the house number addition (NL: building). */
+    house_number_addition: z.string().nullish(),
 });
 export type AddressFormat = z.infer<typeof addressFormatSchema>;
 
