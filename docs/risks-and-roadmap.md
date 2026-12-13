@@ -200,3 +200,4 @@ Priority 2: within phase A or soon after. Priority 3: later.
 | 17 | 3 | Retention: enforce the periods recorded in the packs (no delete of a company or document within the period) | decision 11 of `country-pack.md` |
 | 18 | 3 | Encrypt the tenant database passwords in the main database | offered upstream |
 | 19 | 3 | Split the long upstream handler files (2,000+ lines, mostly tests) | upstream's call |
+| 20 | 3 | Taxes are unique per rate, country and category (`taxes` key from upstream's base migration), so a company has one K 0 % tax: an ABC supply (supply kind triangular) cannot be a tax next to the goods one, for Belgium and the Netherlands (found in NL D5, `docs/country-nl.md`). A core change, after phase D | the supply kind (or a second K tax) can be chosen per invoice line; BE golden files unchanged |
