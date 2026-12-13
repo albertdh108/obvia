@@ -87,6 +87,7 @@ Other `form` fields for packs other than Belgium:
 | `layout` | the form in its order: parts with a title and lines (code, label per language, the form grids of the turnover and VAT columns, or `computed`: `due`, `deductible`, `balance`); the screen and the PDF (`GET /api/vat_returns/pdf?id=`) follow it. Empty for Belgium, whose screen is its own |
 | `whole_euros` | the form takes whole euros: the view adds `whole_euros` (every form grid rounded, VAT due down, deductible VAT up, a turnover to the nearest euro; due, deductible and balance from the rounded amounts). The stored amounts and the settlement stay in cents |
 | `not_booked` | manual grids the settlement entry does not book, left out of the return balance compared with the books (Belgium: 61, 62) |
+| `intra_quarter_limit` | the quarterly amount of goods (codes L and T of `intra_listing`) above which the intra-Community listing is monthly (the Netherlands, 50000.00: Wet OB 1968 art. 37a lid 3); empty: the period is not checked. The Dutch ICP listing reads `intra_listing` like the Belgian one (see `docs/country-nl.md`, ICP-opgaaf) |
 
 Manual grids of such a pack come in `grids` (`{"1d_btw": "10.25"}`) next to
 the Belgian `grid_61`, `grid_62`, `grid_91`; only the pack's `form.manual`
@@ -389,6 +390,8 @@ scratch database validated too.
 | GET `/api/vat_listings/clients_xml?year=` | | XML file |
 | GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount, problem` |
 | GET `/api/vat_listings/intra_xml?period_start=&period_end=` | whole month or quarter | XML file |
+| GET `/api/icp/view?period_start=&period_end=` | month, quarter or its first two months (report `icp`, the Netherlands) | `period_start, period_end, period (month, two_months, quarter), deadline, rows [customer_id, name, country, vat_number, goods, services, triangular (whole euros, "" for none), problem (no_vat_number, not_eu or null)], total, return_3b, difference`; 422 for a period the rules refuse, or under the KOR |
+| GET `/api/icp/pdf?period_start=&period_end=` | as `view` | PDF of the listing to type over |
 | `/api/invoicing_settings` | `vat_period` (month, quarter; empty keeps), `vat_settlement_payable_account_id`, `vat_settlement_recoverable_account_id` (null or "" empty) | also `vat_settlement_*_account` names and read-only `vat_locked_until` |
 | `/api/taxes` | `supply_kind`: goods, services (K, AE), triangular (K), exempt_other (E) | `supply_kind` |
 | `/api/purchase_invoices/get` | | also `booking_date` (date of the entry) |

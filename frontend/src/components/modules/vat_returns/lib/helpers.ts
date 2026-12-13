@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { currentLocale } from "@/i18n";
 import { centsToApi, parseAmount } from "@/lib/amount";
 import { formatDate } from "@/components/modules/accounting_shared/format";
 import { PURCHASE_ROUTE } from "@/components/modules/purchases/lib/route";
@@ -82,4 +83,15 @@ export function documentLink(line: GridLine): string | null {
 export function pickText(texts: Record<string, string>, language: string) {
     const primary = language.split("-")[0] ?? "";
     return texts[primary] ?? texts["nl"] ?? Object.values(texts)[0] ?? "";
+}
+
+/** A whole-euro amount as the language writes it ("1.050" in Dutch); empty
+ * stays empty. */
+export function wholeEuros(value: string | null | undefined): string {
+    if (value == null || value === "") return "";
+    const number = Number(value);
+    if (!Number.isFinite(number)) return value;
+    return new Intl.NumberFormat(currentLocale(), {
+        maximumFractionDigits: 0,
+    }).format(number);
 }

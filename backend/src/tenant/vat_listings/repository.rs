@@ -20,6 +20,7 @@
 use crate::common::error::RepositoryResult;
 use crate::common::i18n::tr_format;
 use crate::countries::{be::kbo, eu};
+use crate::tenant::vat_listings::icp::{IcpOutcome, NO_ICP, NO_LISTING, icp_on};
 use crate::tenant::vat_listings::model::{ClientListingRow, IntraListingRow};
 use crate::tenant::vat_return::pack::{Filing, Pack};
 use crate::tenant::vat_return::period::{declarant_on, file_period};
@@ -49,6 +50,8 @@ pub trait VatListingsRepository: Send + Sync {
         end: NaiveDate,
     ) -> RepositoryResult<Option<Vec<IntraListingRow>>>;
     async fn intra_xml(&self, start: NaiveDate, end: NaiveDate) -> RepositoryResult<XmlOutcome>;
+    /// The Dutch ICP listing of a period; refused under the KOR.
+    async fn icp(&self, start: NaiveDate, end: NaiveDate) -> RepositoryResult<IcpOutcome>;
 }
 
 /// Sum per document party and stored grid of the sales documents posted in
@@ -540,6 +543,19 @@ impl VatListingsRepository for PgPool {
             }),
             Err(e) => XmlOutcome::Xml(e),
         })
+    }
+
+    async fn icp(&self, start: NaiveDate, end: NaiveDate) -> RepositoryResult<IcpOutcome> {
+        let mut conn = self.acquire().await?;
+        let Some(pack) = pack_on(&mut conn, start).await? else {
+            return Ok(IcpOutcome::Refused(NO_LISTING));
+        };
+        // Art. 37a lid 1: not for a business under the KOR (art. 25a lid 1).
+        let company = crate::countries::pack_for(&mut conn).await?;
+        if crate::countries::small_business::applies(&mut conn, company, start).await? {
+            return Ok(IcpOutcome::Refused(NO_ICP));
+        }
+        icp_on(&mut conn, pack, start, end).await
     }
 }
 

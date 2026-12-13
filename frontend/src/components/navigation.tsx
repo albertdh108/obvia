@@ -341,6 +341,15 @@ export function navigation(
                         isActive: pathname.includes("/afa-lista/kozossegi"),
                     },
                     {
+                        title: t("nav.icp"),
+                        url: "/afa-lista/icp",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "icp",
+                        icon: <Globe />,
+                        isActive: pathname.includes("/afa-lista/icp"),
+                    },
+                    {
                         title: t("nav.fiches_28150"),
                         url: "/fiche-28150",
                         private: true,

@@ -23,3 +23,5 @@ export const VAT_RETURN_ROUTE = "/afa-bevallas";
 export const CLIENT_LISTING_ROUTE = "/afa-lista/ugyfel";
 /** The intra-Community listing. */
 export const INTRA_LISTING_ROUTE = "/afa-lista/kozossegi";
+/** The Dutch ICP listing (opgaaf ICP). */
+export const ICP_ROUTE = "/afa-lista/icp";

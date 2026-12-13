@@ -145,6 +145,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/afa-bevallas/reszletek": "breadcrumb.vat_return.view",
         "/afa-lista/ugyfel": "breadcrumb.client_listing",
         "/afa-lista/kozossegi": "breadcrumb.intra_listing",
+        "/afa-lista/icp": "breadcrumb.icp",
         "/fiche-28150": "breadcrumb.fiches_28150",
         "/eves-beszamolo": "breadcrumb.annual_accounts",
         "/fokonyvi-kivonat": "nav.trial_balance",

@@ -28,7 +28,32 @@ use axum::routing::get;
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    Router::new().nest(
+    Router::new()
+        .nest(
+            "/icp",
+            Router::new()
+                .route(
+                    "/view",
+                    get(handler::icp::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report(super::icp::REPORT)),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::View)),
+                )
+                .route(
+                    "/pdf",
+                    get(handler::icp_pdf::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report(super::icp::REPORT)),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::View)),
+                )
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module.clone()),
+        )
+        .nest(
         "/vat_listings",
         Router::new()
             .route(

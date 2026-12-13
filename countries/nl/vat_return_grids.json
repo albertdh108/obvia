@@ -2,7 +2,7 @@
   "country": "NL",
   "credit_notes": "negative",
   "filing": "none",
-  "comment": "Aangifte omzetbelasting (OB) per the Belastingdienst, Toelichting bij de btw-aangifte (omzetbelasting) 2026, OB 073 - 1T63FD, October 2026 (\"the 2026 explanation\"); see docs/country-nl.md, VAT return. Stored codes: the rubriek for the turnover column (Omzet), the rubriek with B for the VAT column (Btw); form_grids maps every stored code to its form grid. Credit notes lower the rubriek of the invoice (negative). No file: the figures are typed in Mijn Belastingdienst Zakelijk, in whole euros (2026 explanation p. 10, \"Bedragen afronden\").",
+  "comment": "Aangifte omzetbelasting (OB) per the Belastingdienst, Toelichting bij de btw-aangifte (omzetbelasting) 2026, OB 073 - 1T63FD, October 2026 (\"the 2026 explanation\"); see docs/country-nl.md, VAT return. Stored codes: the rubriek for the turnover column (Omzet), the rubriek with B for the VAT column (Btw); form_grids maps every stored code to its form grid. Credit notes lower the rubriek of the invoice (negative). No file: the figures are typed in Mijn Belastingdienst Zakelijk, in whole euros (2026 explanation p. 10, \"Bedragen afronden\"). Rubriek 3b is stored per kind for the opgaaf ICP: 3bL goods, 3bT simplified ABC supplies (Obvia's company as intermediary B), 3bS services (Toelichting bij de opgaaf ICP 2024, rubriek 3; Mapping ICP Opgaaf 2026: SuppliesAmount, ABCSuppliesAmount, ServicesAmount). intra_quarter_limit: the quarterly amount of Wet OB 1968 art. 37a lid 3, set at 50,000 euro by the Uitvoeringsbeschikking omzetbelasting 1968 art. 33b.",
   "sales": [
     {
       "category": "S",
@@ -40,7 +40,13 @@
     {
       "category": "AE",
       "region": "EU",
-      "base": "3b"
+      "supply": "goods",
+      "base": "3bL"
+    },
+    {
+      "category": "AE",
+      "region": "EU",
+      "base": "3bS"
     },
     {
       "category": "AE",
@@ -50,7 +56,13 @@
     {
       "category": "K",
       "region": "EU",
-      "base": "3b"
+      "supply": "triangular",
+      "base": "3bT"
+    },
+    {
+      "category": "K",
+      "region": "EU",
+      "base": "3bL"
     },
     {
       "category": "G",
@@ -92,7 +104,9 @@
       "2a",
       "2aB",
       "3a",
-      "3b",
+      "3bL",
+      "3bT",
+      "3bS",
       "4a",
       "4aB",
       "4b",
@@ -129,13 +143,21 @@
       "2a": "2a_omzet",
       "2aB": "2a_btw",
       "3a": "3a_omzet",
-      "3b": "3b_omzet",
+      "3bL": "3b_omzet",
+      "3bT": "3b_omzet",
+      "3bS": "3b_omzet",
       "4a": "4a_omzet",
       "4aB": "4a_btw",
       "4b": "4b_omzet",
       "4bB": "4b_btw",
       "5bB": "5b_btw"
     },
+    "intra_listing": {
+      "3bL": "L",
+      "3bT": "T",
+      "3bS": "S"
+    },
+    "intra_quarter_limit": "50000.00",
     "layout": [
       {
         "title": {

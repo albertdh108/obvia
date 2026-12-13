@@ -1131,3 +1131,221 @@ async fn nl_vat_return(url: String) {
         CreateOutcome::SmallBusiness
     );
 }
+
+/// The Dutch opgaaf ICP: per VAT number goods, services and simplified ABC
+/// supplies in whole euros, a credit note netted, a customer without a VAT
+/// number kept off the form, the check against rubriek 3b of the same
+/// quarter, the period rules of art. 37a lid 3 (50,000 euro), the PDF, and
+/// no listing under the KOR. Runs the unfinished NL pack; needs a scratch
+/// database with all tenant migrations and nothing else; it commits.
+#[tokio::test]
+#[ignore]
+async fn opgaaf_icp_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::countries::WITH_UNFINISHED
+        .scope(true, nl_icp(url))
+        .await;
+}
+
+async fn nl_icp(url: String) {
+    use crate::countries::small_business::{Setting, save_setting};
+    use crate::tenant::vat_listings::icp::{
+        IcpOutcome, IcpPeriod, NO_ICP, PERIOD_SHAPE, QUARTER_NOT_ALLOWED, TWO_MONTHS, print_icp,
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        r#"
+INSERT INTO address (id, country_code, postal_code, settlement, name_of_public_space, house_number, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000ad007', 'DE', '10115', 'Berlin', 'Hauptstrasse', '1', '00000000-0000-0000-0000-000000000001');
+INSERT INTO customers (id, name, status, customer_type, vat_number, is_customer, is_supplier, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000c0005', 'Kunde DE', 'active', 'company', 'DE123456789', true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0006', 'Client FR', 'active', 'company', 'FR12345678901', true, false, '00000000-0000-0000-0000-000000000001');
+INSERT INTO customers (id, name, status, customer_type, billing_address, is_customer, is_supplier, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000c0007', 'Kunde ohne Nummer', 'active', 'company', '00000000-0000-0000-0000-0000000ad007', true, false, '00000000-0000-0000-0000-000000000001');
+"#,
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    const TAX_AE: &str = "00000000-0000-0000-0000-0000000000ae";
+    let d = |s: &str| s.parse::<chrono::NaiveDate>().unwrap();
+    let icp = |start: &'static str, end: &'static str| {
+        let pool = pool.clone();
+        async move {
+            VatListingsRepository::icp(&pool, d(start), d(end))
+                .await
+                .unwrap()
+        }
+    };
+
+    // Q1 2027: goods to BE (credited in part), services to DE, an ABC
+    // supply to BE, goods to FR, and goods to a German customer without a
+    // VAT number.
+    let goods_be = sales_draft(&pool, 1, 2, "2027-01-10", TAX_K, "400.00").await;
+    let services = sales_draft(&pool, 2, 5, "2027-02-05", TAX_AE, "300.50").await;
+    let abc = sales_draft(&pool, 3, 2, "2027-02-06", TAX_K, "120.40").await;
+    let goods_fr = sales_draft(&pool, 4, 6, "2027-03-01", TAX_K, "99.50").await;
+    let no_number = sales_draft(&pool, 5, 7, "2027-03-02", TAX_K, "10.00").await;
+    // A company has one K tax per rate (the taxes key is rate, country and
+    // category), so the ABC supply is made with the K tax set to
+    // triangular for the time of that invoice (open point, D10).
+    let kind = |k: &'static str| {
+        sqlx::query("UPDATE taxes SET supply_kind = $1 WHERE id = $2::uuid")
+            .bind(k)
+            .bind(TAX_K)
+            .execute(&pool)
+    };
+    for id in [goods_be, services, abc, goods_fr, no_number] {
+        kind(if id == abc { "triangular" } else { "goods" })
+            .await
+            .unwrap();
+        assert_eq!(
+            finalize_sale(&pool, id).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+    }
+    kind("goods").await.unwrap();
+    let credit = credit_draft(&pool, false, 1, goods_be, "2027-03-05", "50.00").await;
+    assert_eq!(
+        finalize_sale(&pool, credit).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+
+    let IcpOutcome::View(view) = icp("2027-01-01", "2027-03-31").await else {
+        panic!("Q1 refused");
+    };
+    assert_eq!(view.period, IcpPeriod::Quarter);
+    assert_eq!(view.deadline, d("2027-04-30"));
+    // Country, number, goods, services, ABC, problem; one text per row.
+    let rows: Vec<String> = view
+        .rows
+        .iter()
+        .map(|r| {
+            format!(
+                "{}|{}|{}|{}|{}|{}",
+                r.country,
+                r.vat_number,
+                r.goods,
+                r.services,
+                r.triangular,
+                r.problem.as_deref().unwrap_or_default()
+            )
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            "||10|||no_vat_number",
+            "BE|0987654321|350||120|",
+            "DE|123456789||301||",
+            "FR|12345678901|100|||",
+        ]
+    );
+    // 350 + 120 + 301 + 100 on the form; 3b is 350 + 300.50 + 120.40 +
+    // 99.50 + 10 = 880.40, so 880: one euro of rounding up, ten euro of the
+    // customer without a VAT number.
+    assert_eq!(
+        (
+            view.total.as_str(),
+            view.return_3b.as_str(),
+            view.difference.as_str()
+        ),
+        ("871", "880", "-9")
+    );
+    // The same 3b as the VAT return of the quarter.
+    let id = next_return(&pool).await;
+    let ret = VatReturnsRepository::get(&pool, id).await.unwrap();
+    assert_eq!(ret.whole_euros.unwrap().grids["3b_omzet"], "880");
+
+    // A month: January has the BE goods before the credit note.
+    let IcpOutcome::View(january) = icp("2027-01-01", "2027-01-31").await else {
+        panic!("January refused");
+    };
+    assert_eq!(january.period, IcpPeriod::Month);
+    assert_eq!(january.deadline, d("2027-02-28"));
+    assert_eq!(january.rows.len(), 1);
+    assert_eq!(january.rows[0].goods, "400");
+    assert_eq!(january.difference, "0");
+
+    // Not a calendar period; two months without crossing the limit.
+    assert_eq!(
+        icp("2027-01-05", "2027-03-31").await,
+        IcpOutcome::Refused(PERIOD_SHAPE)
+    );
+    assert_eq!(
+        icp("2027-01-01", "2027-02-28").await,
+        IcpOutcome::Refused(TWO_MONTHS)
+    );
+
+    // Over 50,000 euro of goods in April: Q2 and the four quarters after
+    // it per month; the month itself is fine.
+    let big = sales_draft(&pool, 6, 2, "2027-04-10", TAX_K, "60000.00").await;
+    assert_eq!(
+        finalize_sale(&pool, big).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    assert_eq!(
+        icp("2027-04-01", "2027-06-30").await,
+        IcpOutcome::Refused(QUARTER_NOT_ALLOWED)
+    );
+    assert_eq!(
+        icp("2027-07-01", "2027-09-30").await,
+        IcpOutcome::Refused(QUARTER_NOT_ALLOWED)
+    );
+    assert!(matches!(
+        icp("2027-04-01", "2027-04-30").await,
+        IcpOutcome::View(_)
+    ));
+
+    // The PDF, in Dutch.
+    let printed = print_icp(
+        &view,
+        "Test BV",
+        "NL123456789B01",
+        crate::common::i18n::Lang::Nl,
+    );
+    let pdf = crate::common::i18n::scope(crate::common::i18n::Lang::Nl, async {
+        crate::common::pdf::PdfGenerator::gen_pdf_temporary(
+            &crate::common::pdf::PdfTemplates::IcpView,
+            printed,
+        )
+    })
+    .await
+    .unwrap();
+    let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+    for expected in [
+        "Opgaaf intracommunautaire prestaties (ICP)",
+        "Uiterlijk indienen op",
+        "30/04/2027",
+        "Goederen",
+        "Diensten",
+        "ABC-leveringen",
+        "0987654321",
+        "Geen btw-identificatienummer: niet op de opgaaf",
+        "Rubriek 3b van de btw-aangifte",
+        "Verschil",
+        "871",
+        "880",
+    ] {
+        assert!(text.contains(expected), "{expected} missing in\n{text}");
+    }
+
+    // Under the KOR: no listing (art. 37a lid 1).
+    let mut conn = pool.acquire().await.unwrap();
+    save_setting(
+        &mut conn,
+        &Setting {
+            enabled: true,
+            start_date: Some("2027-10-01".parse().unwrap()),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        icp("2027-10-01", "2027-10-31").await,
+        IcpOutcome::Refused(NO_ICP)
+    );
+}

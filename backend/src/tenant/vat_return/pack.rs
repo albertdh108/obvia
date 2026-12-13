@@ -168,6 +168,11 @@ pub struct Form {
     pub intra_listing: BTreeMap<String, String>,
     #[serde(default)]
     pub intra_listing_credit: Vec<String>,
+    /// The quarterly amount of goods (codes L and T of `intra_listing`)
+    /// above which the intra-Community listing is monthly (the Netherlands:
+    /// Wet OB 1968 art. 37a lid 3); None: the period is not checked here.
+    #[serde(default)]
+    pub intra_quarter_limit: Option<String>,
     /// Manual grids the settlement entry does not book (Belgium: 61, 62),
     /// left out of the balance compared with the books.
     #[serde(default)]
