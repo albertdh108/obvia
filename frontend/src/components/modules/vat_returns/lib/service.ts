@@ -78,6 +78,8 @@ export interface ManualGridsInput {
     updated_at: string;
     grid_61: string;
     grid_62: string;
+    /** The manual grids of a form with a layout ("1d_btw"). */
+    grids?: Record<string, string>;
 }
 
 export function update(
@@ -230,6 +232,8 @@ export async function downloadFile(
 /** The paths of the XML files. */
 export const xmlPath = {
     vatReturn: (id: string) => `${BASE}/xml?id=${q(id)}`,
+    /** The PDF of a return with a form layout (the Netherlands). */
+    vatReturnPdf: (id: string) => `${BASE}/pdf?id=${q(id)}`,
     clients: (year: string) => `${LISTINGS}/clients_xml?year=${q(year)}`,
     intra: (period_start: string, period_end: string) =>
         `${LISTINGS}/intra_xml?period_start=${q(period_start)}&period_end=${q(period_end)}`,

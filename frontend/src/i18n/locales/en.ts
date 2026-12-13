@@ -1429,6 +1429,11 @@ export const en: Translation = {
         closed_at: "Closed on",
         settlement_entry: "Settlement entry",
         download_xml: "Download XML",
+        download_pdf: "Download PDF",
+        form_turnover: "Turnover",
+        form_vat: "VAT",
+        whole_euros_hint:
+            "Amounts in whole euros as you type them in Mijn Belastingdienst Zakelijk, rounded in your favour (VAT down, input VAT up); the exact amount is shown below.",
         close: "Close",
         close_confirm_title: "Close the return?",
         close_confirm_text:

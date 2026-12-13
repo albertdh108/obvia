@@ -867,3 +867,267 @@ async fn vat_return_on_a_database() {
         FinalizeOutcome::NoFiscalYearForLateBooking
     );
 }
+
+/// A Dutch company (its own scratch database): accounts of the NL chart,
+/// 1550 btw-afdracht as settlement account (countries/nl/setup.json).
+const NL_SEED: &str = r#"
+INSERT INTO users (id, email) VALUES ('00000000-0000-0000-0000-000000000001', 'test@example.com');
+INSERT INTO address (id, country_code, postal_code, settlement, name_of_public_space, house_number, created_by_id)
+VALUES ('00000000-0000-0000-0000-0000000ad001', 'NL', '1011 AB', 'Amsterdam', 'Kerkstraat', '1', '00000000-0000-0000-0000-000000000001');
+UPDATE owner_profile SET name = 'Test BV', email = 'info@example.com', vat_number = 'NL123456789B01',
+    billing_address = '00000000-0000-0000-0000-0000000ad001', owner_profile_type = 'company';
+INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
+ ('00000000-0000-0000-0000-00000000a130', '1300', 'Debiteuren', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a160', '1600', 'Crediteuren', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a150', '1500', 'Btw hoog tarief', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a154', '1540', 'Voorbelasting', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a155', '1550', 'Btw-afdracht', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a400', '4000', 'Kosten', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a800', '8000', 'Omzet', '00000000-0000-0000-0000-000000000001');
+INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000f2027', '2027', '2027-01-01', '2027-12-31', '00000000-0000-0000-0000-000000000001');
+INSERT INTO accounting_journals (id, code, name, journal_type, created_by_id) VALUES
+ ('00000000-0000-0000-0000-00000000000a', 'VK', 'Verkopen', 'sale', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000000b', 'IK', 'Inkopen', 'purchase', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000000c', 'MEM', 'Memoriaal', 'miscellaneous', '00000000-0000-0000-0000-000000000001');
+UPDATE invoicing_settings SET
+ vat_period = 'quarter',
+ sales_journal_id = '00000000-0000-0000-0000-00000000000a',
+ purchase_journal_id = '00000000-0000-0000-0000-00000000000b',
+ receivable_account_id = '00000000-0000-0000-0000-00000000a130',
+ revenue_account_id = '00000000-0000-0000-0000-00000000a800',
+ vat_account_id = '00000000-0000-0000-0000-00000000a150',
+ payable_account_id = '00000000-0000-0000-0000-00000000a160',
+ deductible_vat_account_id = '00000000-0000-0000-0000-00000000a154',
+ vat_settlement_payable_account_id = '00000000-0000-0000-0000-00000000a155',
+ vat_settlement_recoverable_account_id = '00000000-0000-0000-0000-00000000a155';
+INSERT INTO customers (id, name, status, customer_type, vat_number, is_customer, is_supplier, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000c0001', 'Klant NL', 'active', 'company', 'NL111111111B01', true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0002', 'Client BE', 'active', 'company', 'BE0987654321', true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0003', 'Leverancier NL', 'active', 'company', 'NL222222222B01', false, true, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0004', 'Lieferant DE', 'active', 'company', 'DE123456789', false, true, '00000000-0000-0000-0000-000000000001');
+INSERT INTO taxes (id, rate, description, country_code, tax_category, created_by_id) VALUES
+ ('00000000-0000-0000-0000-000000000021', 21, 'Btw 21%', 'NL', 'S', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000000009', 9, 'Btw 9%', 'NL', 'S', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000000a0', 0, 'Btw 0%', 'NL', 'Z', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000000ae', 0, 'Btw verlegd', 'NL', 'AE', '00000000-0000-0000-0000-000000000001');
+INSERT INTO taxes (id, rate, description, country_code, tax_category, supply_kind, created_by_id) VALUES
+ ('00000000-0000-0000-0000-0000000000c0', 0, 'Intracommunautaire levering', 'NL', 'K', 'goods', '00000000-0000-0000-0000-000000000001');
+"#;
+
+/// The Dutch return (OB-aangifte) of a quarter: every rubriek, credit notes
+/// negative, the whole euros, closing without a file with the settlement on
+/// 1550 and the period lock, the PDF, and no return under the KOR. Runs the
+/// unfinished NL pack (`WITH_UNFINISHED`); needs a scratch database with
+/// all tenant migrations and nothing else; it commits.
+#[tokio::test]
+#[ignore]
+async fn ob_aangifte_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::countries::WITH_UNFINISHED
+        .scope(true, nl_vat_return(url))
+        .await;
+}
+
+async fn nl_vat_return(url: String) {
+    use crate::countries::small_business::{Setting, save_setting};
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    assert_eq!(
+        crate::countries::pack_for(&mut conn)
+            .await
+            .unwrap()
+            .country(),
+        "NL"
+    );
+    const TAX_9: &str = "00000000-0000-0000-0000-000000000009";
+    const TAX_0: &str = "00000000-0000-0000-0000-0000000000a0";
+    const TAX_AE: &str = "00000000-0000-0000-0000-0000000000ae";
+    const ACC_4000: &str = "00000000-0000-0000-0000-00000000a400";
+
+    // Sales: 21 %, 9 %, 0 %, an intra-Community supply, a domestic reverse
+    // charge, and a credit note of part of the 21 % invoice.
+    let high = sales_draft(&pool, 1, 1, "2027-01-15", TAX_21, "1000.00").await;
+    let low = sales_draft(&pool, 2, 1, "2027-01-16", TAX_9, "200.00").await;
+    let zero = sales_draft(&pool, 3, 1, "2027-01-17", TAX_0, "50.00").await;
+    let icp = sales_draft(&pool, 4, 2, "2027-02-01", TAX_K, "400.00").await;
+    let shifted = sales_draft(&pool, 5, 1, "2027-02-02", TAX_AE, "300.00").await;
+    for id in [high, low, zero, icp, shifted] {
+        assert_eq!(
+            finalize_sale(&pool, id).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+    }
+    let credit = credit_draft(&pool, false, 1, high, "2027-03-01", "100.00").await;
+    assert_eq!(
+        finalize_sale(&pool, credit).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    // The invoice carries the RF reference of the NL pack.
+    let reference: String =
+        sqlx::query_scalar("SELECT structured_reference FROM invoices WHERE id = $1")
+            .bind(high)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(crate::countries::eu::rf_valid(&reference), "{reference}");
+
+    // Purchases: a domestic one with VAT, one from an EU supplier with the
+    // VAT shifted to us.
+    let domestic = purchase_draft(&pool, 1, 3, "2027-02-10", false, ACC_4000, "500.00").await;
+    let from_eu = purchase_draft(&pool, 2, 4, "2027-02-11", true, ACC_4000, "250.00").await;
+    finalize_purchase(&pool, domestic).await;
+    finalize_purchase(&pool, from_eu).await;
+
+    let id = next_return(&pool).await;
+    let view = VatReturnsRepository::get(&pool, id).await.unwrap();
+    assert_eq!(view.period_start.to_string(), "2027-01-01");
+    assert_eq!(view.period_end.to_string(), "2027-03-31");
+    assert_eq!(view.country, "NL");
+    assert_eq!(view.filing, "none");
+    assert_eq!(view.entries_without_grids, 0);
+    assert_eq!(
+        grid_list(&view),
+        pairs(&[
+            ("1a_btw", "189.00"),
+            ("1a_omzet", "900.00"),
+            ("1b_btw", "18.00"),
+            ("1b_omzet", "200.00"),
+            ("1e_omzet", "350.00"),
+            ("3b_omzet", "400.00"),
+            ("4b_btw", "52.50"),
+            ("4b_omzet", "250.00"),
+            ("5b_btw", "157.50"),
+            ("totaal_te_betalen", "102.00"),
+        ])
+    );
+    assert_eq!(view.total_xx, "259.50");
+    assert_eq!(view.total_yy, "157.50");
+    // The books agree with the return.
+    assert_eq!(view.ledger_balance, "102.00");
+    assert_eq!(view.balance_difference, "0.00");
+    let whole = view.whole_euros.clone().unwrap();
+    let whole_grids: Vec<(String, String)> = whole.grids.into_iter().collect();
+    assert_eq!(
+        whole_grids,
+        pairs(&[
+            ("1a_btw", "189"),
+            ("1a_omzet", "900"),
+            ("1b_btw", "18"),
+            ("1b_omzet", "200"),
+            ("1e_omzet", "350"),
+            ("3b_omzet", "400"),
+            ("4b_btw", "52"),
+            ("4b_omzet", "250"),
+            ("5b_btw", "158"),
+        ])
+    );
+    assert_eq!(
+        (whole.due.as_str(), whole.deductible.as_str()),
+        ("259", "158")
+    );
+    assert_eq!(whole.balance, "101");
+
+    // Private use typed in (1d): in 5a and the total.
+    let at = view.updated_at;
+    let manual = [("1d_btw".to_string(), "10.25".to_string())].into();
+    VatReturnsRepository::update_manual(&pool, id, at, manual)
+        .await
+        .unwrap();
+    let view = VatReturnsRepository::get(&pool, id).await.unwrap();
+    let whole = view.whole_euros.clone().unwrap();
+    assert_eq!(whole.grids["1d_btw"], "10");
+    assert_eq!((whole.due.as_str(), whole.balance.as_str()), ("269", "111"));
+    assert_eq!(view.total_due, "112.25");
+
+    // The drill-down of a form grid finds the invoice and the credit note.
+    let lines = VatReturnsRepository::lines(&pool, id, "1a_omzet".into())
+        .await
+        .unwrap();
+    let amounts: Vec<&str> = lines.iter().map(|l| l.amount.as_str()).collect();
+    assert_eq!(amounts, ["1000.00", "-100.00"]);
+
+    // The PDF: the form in its order, in whole euros.
+    let printed = crate::tenant::vat_returns::print::print_return(
+        &view,
+        "Test BV",
+        "NL123456789B01",
+        crate::common::i18n::Lang::Nl,
+    )
+    .unwrap();
+    let pdf = crate::common::i18n::scope(crate::common::i18n::Lang::Nl, async {
+        crate::common::pdf::PdfGenerator::gen_pdf_temporary(
+            &crate::common::pdf::PdfTemplates::VatReturnView,
+            printed,
+        )
+    })
+    .await
+    .unwrap();
+    let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+    for expected in [
+        "Btw-aangifte",
+        "Concept",
+        "Leveringen/diensten belast met hoog tarief",
+        "Omzet",
+        "Totaal te betalen of terug te vragen",
+        "111",
+        "158",
+    ] {
+        assert!(text.contains(expected), "{expected} missing in\n{text}");
+    }
+    let first = text.find("1a").unwrap();
+    assert!(first < text.find("5b").unwrap());
+
+    // Closing: no file, the settlement on 1550, the period locked.
+    assert_eq!(close_return(&pool, id).await, CloseOutcome::Closed);
+    let (xml, settlement): (Option<String>, Option<Uuid>) =
+        sqlx::query_as("SELECT xml, settlement_entry_id FROM vat_returns WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(xml, None);
+    let settlement = settlement.unwrap();
+    let afdracht: (String, String) = sqlx::query_as(
+        "SELECT sum(l.debit)::text, sum(l.credit)::text FROM accounting_entry_lines l
+         JOIN accounting_accounts a ON a.id = l.account_id
+         WHERE l.entry_id = $1 AND a.code = '1550'",
+    )
+    .bind(settlement)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(afdracht, ("0.00".to_string(), "102.00".to_string()));
+    let locked: Option<chrono::NaiveDate> =
+        sqlx::query_scalar("SELECT vat_locked_until FROM invoicing_settings")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(locked.map(|d| d.to_string()).as_deref(), Some("2027-03-31"));
+    let closed = VatReturnsRepository::get(&pool, id).await.unwrap();
+    assert_eq!(closed.whole_euros.unwrap().balance, "111");
+    assert!(matches!(
+        VatReturnsRepository::xml(&pool, id).await.unwrap(),
+        XmlOutcome::Xml(crate::tenant::vat_return::xml::XmlError::NoFiling)
+    ));
+
+    // Under the KOR: no return.
+    save_setting(
+        &mut conn,
+        &Setting {
+            enabled: true,
+            start_date: Some("2027-04-01".parse().unwrap()),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        VatReturnsRepository::create(&pool, None, Uuid::parse_str(USER).unwrap())
+            .await
+            .unwrap(),
+        CreateOutcome::SmallBusiness
+    );
+}

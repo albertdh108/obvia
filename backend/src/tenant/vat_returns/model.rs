@@ -74,11 +74,38 @@ pub struct VatReturnView {
     /// Posted sales and purchase entries of the period without grids
     /// (always 0 once closed); closing is refused while there are any.
     pub entries_without_grids: i64,
+    /// The country of the grids (the company's pack, "BE" for a return
+    /// shown with the Belgian grids).
+    pub country: String,
+    /// The file the return is filed with: `intervat`, or `none` (typed over
+    /// on the tax authority's site; no XML).
+    pub filing: String,
+    /// The grids typed in on this form.
+    pub manual_codes: Vec<String>,
+    /// The form in its order, with its labels; empty for Belgium (the
+    /// screen has its own).
+    pub layout: Vec<crate::tenant::vat_return::pack::FormSection>,
+    /// The return in whole euros, for a form that takes no cents (the
+    /// Netherlands); `null` otherwise.
+    pub whole_euros: Option<WholeEurosView>,
     pub settlement_entry_id: Option<Uuid>,
     pub settlement_entry_display_number: Option<String>,
     pub closed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// The amounts to type on a form in whole euros.
+#[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct WholeEurosView {
+    /// Per form grid, whole euros ("1050").
+    pub grids: BTreeMap<String, String>,
+    /// The sum of the VAT due (NL rubriek 5a).
+    pub due: String,
+    /// The deductible VAT (NL rubriek 5b).
+    pub deductible: String,
+    /// Due minus deductible: positive to pay, negative to recover.
+    pub balance: String,
 }
 
 /// A line behind a grid (drill-down).

@@ -29,6 +29,7 @@
 use crate::countries::CountryPack;
 use crate::countries::be::VersionFile;
 use crate::countries::dated::{Dated, DatedList};
+use crate::tenant::vat_return::pack::Pack as VatReturnPack;
 use chrono::NaiveDate;
 use std::sync::LazyLock;
 
@@ -126,6 +127,45 @@ static CHART_VERSIONS: LazyLock<DatedList<VersionFile>> = LazyLock::new(|| {
         .unwrap_or_else(|e| panic!("countries/nl/versions.json: {e:?}"))
 });
 
+/// Every embedded VAT return grid file of `countries/nl/` by its path.
+const VAT_RETURN_FILES: [(&str, &str); 1] = [(
+    "vat_return_grids.json",
+    include_str!("../../../countries/nl/vat_return_grids.json"),
+)];
+
+static VAT_RETURN_VERSIONS: LazyLock<DatedList<VersionFile>> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/nl/versions.json"))
+            .expect("countries/nl/versions.json");
+    DatedList::parse(&json["vat_return"].to_string())
+        .unwrap_or_else(|e| panic!("countries/nl/versions.json, vat_return: {e:?}"))
+});
+
+static VAT_RETURN_PACKS: LazyLock<Vec<(&'static str, VatReturnPack)>> = LazyLock::new(|| {
+    VAT_RETURN_FILES
+        .iter()
+        .map(|(path, text)| {
+            let pack =
+                VatReturnPack::parse(text).unwrap_or_else(|e| panic!("countries/nl/{path}: {e}"));
+            (*path, pack)
+        })
+        .collect()
+});
+
+/// The grids of the aangifte omzetbelasting valid on `on`; `None` before
+/// the first version Obvia has.
+pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
+    let version = VAT_RETURN_VERSIONS.value_at("ob_aangifte", on)?;
+    VAT_RETURN_PACKS
+        .iter()
+        .find(|(path, _)| *path == version.file)
+        .map(|(_, pack)| pack)
+}
+
+/// The reports of the Dutch pack: the VAT return (no listings: the ICP
+/// listing is step D5).
+pub const REPORTS: [&str; 1] = ["vat_returns"];
+
 /// The chart of accounts `key` ("rgs") valid on `on`: its JSON text.
 pub fn chart_of_accounts(key: &str, on: NaiveDate) -> Option<&'static str> {
     let version = CHART_VERSIONS.value_at(key, on)?;
@@ -144,6 +184,12 @@ impl CountryPack for Netherlands {
     }
     fn selectable(&self) -> bool {
         crate::countries::info("NL").complete
+    }
+    fn vat_return(&self, on: NaiveDate) -> Option<&'static VatReturnPack> {
+        vat_return_pack(on)
+    }
+    fn reports(&self) -> &'static [&'static str] {
+        &REPORTS
     }
     fn chart_templates(&self) -> &'static [&'static str] {
         &[CHART_TEMPLATE]
@@ -529,5 +575,228 @@ mod tests {
                 .small_business_exemption("2019-12-31".parse().unwrap())
                 .is_none()
         );
+    }
+
+    mod vat_return {
+        use super::super::vat_return_pack;
+        use crate::tenant::vat_return::pack::{
+            CreditNotes, Filing, Grids, PurchaseFacts, PurchaseLineFacts, Region, SaleLineFacts,
+            Supply,
+        };
+        use bigdecimal::BigDecimal;
+        use chrono::NaiveDate;
+        use pretty_assertions::assert_eq;
+        use std::collections::{BTreeMap, BTreeSet};
+        use std::str::FromStr;
+        use uuid::Uuid;
+
+        fn d(text: &str) -> BigDecimal {
+            BigDecimal::from_str(text).unwrap()
+        }
+
+        fn grids(pairs: &[(&str, &str)]) -> Grids {
+            pairs.iter().map(|(g, a)| (g.to_string(), d(a))).collect()
+        }
+
+        fn pack() -> &'static crate::tenant::vat_return::pack::Pack {
+            vat_return_pack(NaiveDate::from_ymd_opt(2027, 1, 1).unwrap()).unwrap()
+        }
+
+        fn line(n: u128, category: &str, rate: Option<&str>, net: &str) -> SaleLineFacts {
+            SaleLineFacts {
+                tax_id: Uuid::from_u128(n),
+                category: category.into(),
+                rate: rate.map(d),
+                supply: Some(Supply::Services),
+                net: d(net),
+            }
+        }
+
+        #[test]
+        fn the_grids_are_dated_and_typed_over() {
+            let pack = pack();
+            assert_eq!(pack.country, "NL");
+            assert_eq!(pack.credit_notes, CreditNotes::Negative);
+            assert_eq!(pack.filing, Filing::None);
+            assert!(pack.form.whole_euros);
+            assert!(pack.form.client_listing_base.is_empty());
+            assert!(vat_return_pack(NaiveDate::from_ymd_opt(2025, 12, 31).unwrap()).is_none());
+        }
+
+        /// Every stored code has its form grid in the explicit map, and the
+        /// layout shows every form grid once, in the form's order.
+        #[test]
+        fn every_code_has_its_form_grid_and_its_line() {
+            let pack = pack();
+            let mut stored: BTreeSet<&str> = BTreeSet::new();
+            for rule in &pack.sales {
+                stored.extend(rule.base.as_deref());
+                stored.extend(rule.vat.as_deref());
+            }
+            stored.insert(&pack.purchases.deductible_vat);
+            for rule in &pack.purchases.reverse_charge {
+                stored.insert(&rule.base);
+                stored.insert(&rule.vat);
+            }
+            let mapped: BTreeSet<&str> = pack.form.form_grids.keys().map(String::as_str).collect();
+            assert_eq!(stored, mapped);
+            let computed: BTreeSet<&str> = pack.form.computed.iter().map(String::as_str).collect();
+            assert_eq!(computed, mapped);
+            let mut form: BTreeSet<&str> =
+                pack.form.form_grids.values().map(String::as_str).collect();
+            form.extend(pack.form.manual.iter().map(String::as_str));
+            let mut shown: Vec<&str> = Vec::new();
+            let mut codes: Vec<&str> = Vec::new();
+            for section in &pack.form.layout {
+                for lang in ["nl", "fr", "en", "hu"] {
+                    assert!(!section.title[lang].is_empty());
+                }
+                for row in &section.rows {
+                    codes.push(&row.code);
+                    for lang in ["nl", "fr", "en", "hu"] {
+                        assert!(!row.label[lang].is_empty(), "{}", row.code);
+                    }
+                    shown.extend(row.turnover.as_deref());
+                    shown.extend(row.vat.as_deref());
+                }
+            }
+            assert_eq!(shown.iter().copied().collect::<BTreeSet<_>>(), form);
+            assert_eq!(shown.len(), form.len());
+            assert_eq!(
+                codes,
+                [
+                    "1a", "1b", "1c", "1d", "1e", "2a", "3a", "3b", "3c", "4a", "4b", "5a", "5b",
+                    ""
+                ]
+            );
+            for code in pack.form.due.iter().chain(&pack.form.deductible) {
+                assert!(form.contains(code.as_str()), "{code}");
+            }
+        }
+
+        #[test]
+        fn sales_by_rubriek_and_credit_notes_negative() {
+            let pack = pack();
+            let lines = vec![
+                line(1, "S", Some("21"), "1000.00"),
+                line(2, "S", Some("9"), "200.00"),
+                line(3, "Z", Some("0"), "50.00"),
+                line(4, "AE", None, "300.00"),
+                line(5, "E", None, "70.00"),
+            ];
+            let vat = vec![
+                (Uuid::from_u128(1), d("210.00")),
+                (Uuid::from_u128(2), d("18.00")),
+            ];
+            let expected = grids(&[
+                ("1a", "1000.00"),
+                ("1aB", "210.00"),
+                ("1b", "200.00"),
+                ("1bB", "18.00"),
+                ("1e", "350.00"),
+            ]);
+            assert_eq!(
+                pack.sale_grids(false, Region::Home, &lines, &vat).unwrap(),
+                expected
+            );
+            let negative: Grids = expected.iter().map(|(k, v)| (k.clone(), -v)).collect();
+            assert_eq!(
+                pack.sale_grids(true, Region::Home, &lines, &vat).unwrap(),
+                negative
+            );
+            let abroad = |category: &str, region| {
+                pack.sale_grids(false, region, &[line(9, category, None, "10.00")], &[])
+            };
+            assert_eq!(abroad("K", Region::Eu).unwrap(), grids(&[("3b", "10.00")]));
+            assert_eq!(abroad("AE", Region::Eu).unwrap(), grids(&[("3b", "10.00")]));
+            assert_eq!(
+                abroad("G", Region::NonEu).unwrap(),
+                grids(&[("3a", "10.00")])
+            );
+            assert_eq!(
+                abroad("AE", Region::NonEu).unwrap(),
+                grids(&[("1e", "10.00")])
+            );
+            assert!(abroad("K", Region::Home).is_err());
+        }
+
+        #[test]
+        fn purchases_by_rubriek() {
+            let pack = pack();
+            let facts = |region, reverse_charge, credit_note| PurchaseFacts {
+                credit_note,
+                reverse_charge,
+                region,
+                costs: vec![("4000".into(), d("100.00"))],
+                lines: vec![PurchaseLineFacts {
+                    category: "AE".into(),
+                    supply: None,
+                    account_code: "4000".into(),
+                    net: d("100.00"),
+                }],
+                total_vat: d("21.00"),
+                total_deductible_vat: d("21.00"),
+            };
+            assert_eq!(
+                pack.purchase_grids(&facts(Region::Home, false, false)),
+                grids(&[("5bB", "21.00")])
+            );
+            assert_eq!(
+                pack.purchase_grids(&facts(Region::Home, true, false)),
+                grids(&[("2a", "100.00"), ("2aB", "21.00"), ("5bB", "21.00")])
+            );
+            assert_eq!(
+                pack.purchase_grids(&facts(Region::Eu, true, true)),
+                grids(&[("4b", "-100.00"), ("4bB", "-21.00"), ("5bB", "-21.00")])
+            );
+            assert_eq!(
+                pack.purchase_grids(&facts(Region::NonEu, true, false)),
+                grids(&[("4a", "100.00"), ("4aB", "21.00"), ("5bB", "21.00")])
+            );
+        }
+
+        /// Whole euros in the company's favour: VAT due down, input VAT up,
+        /// turnover to the nearest euro; 5a and the total from the rounded
+        /// amounts.
+        #[test]
+        fn whole_euros_in_the_companys_favour() {
+            let pack = pack();
+            let computed = grids(&[
+                ("1a", "1000.50"),
+                ("1aB", "210.99"),
+                ("1b", "-200.49"),
+                ("1bB", "-18.01"),
+                ("4b", "100.40"),
+                ("4bB", "21.08"),
+                ("5bB", "40.01"),
+            ]);
+            let manual: BTreeMap<String, BigDecimal> = [("1d_btw".to_string(), d("5.75"))].into();
+            let totals = pack.totals(&computed, &manual);
+            let whole = pack.whole_euros(&totals).unwrap();
+            let text: BTreeMap<&str, String> = whole
+                .grids
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.to_plain_string()))
+                .collect();
+            assert_eq!(
+                text,
+                [
+                    ("1a_omzet", "1001".to_string()),
+                    ("1a_btw", "210".to_string()),
+                    ("1b_omzet", "-200".to_string()),
+                    ("1b_btw", "-19".to_string()),
+                    ("1d_btw", "5".to_string()),
+                    ("4b_omzet", "100".to_string()),
+                    ("4b_btw", "21".to_string()),
+                    ("5b_btw", "41".to_string()),
+                ]
+                .into()
+            );
+            assert_eq!(whole.due.to_plain_string(), "217");
+            assert_eq!(whole.deductible.to_plain_string(), "41");
+            assert_eq!(whole.balance.to_plain_string(), "176");
+            // The exact totals stay in cents.
+            assert_eq!(totals.due, d("219.81"));
+        }
     }
 }

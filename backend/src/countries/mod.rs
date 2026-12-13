@@ -230,8 +230,26 @@ pub fn pack(country: &str) -> &'static dyn CountryPack {
     PACKS
         .iter()
         .copied()
-        .find(|p| p.country() == country && info(country).complete)
+        .find(|p| p.country() == country && (info(country).complete || unfinished_in_test()))
         .unwrap_or(LEGACY)
+}
+
+// A database test of an unfinished pack runs its company with that pack:
+// `WITH_UNFINISHED.scope(true, test)`. Task-local, so the other tests of the
+// same run keep the legacy pack for it.
+#[cfg(test)]
+tokio::task_local! {
+    pub(crate) static WITH_UNFINISHED: bool;
+}
+
+#[cfg(test)]
+fn unfinished_in_test() -> bool {
+    WITH_UNFINISHED.try_with(|on| *on).unwrap_or(false)
+}
+
+#[cfg(not(test))]
+fn unfinished_in_test() -> bool {
+    false
 }
 
 /// The packs a new company can choose.
@@ -453,6 +471,23 @@ mod tests {
         assert!(charts >= 1);
     }
 
+    /// The files `versions.json` of a pack folder names, as `<cc>/<file>`.
+    fn versioned_files(folder: &Path) -> Vec<String> {
+        let Ok(text) = std::fs::read_to_string(folder.join("versions.json")) else {
+            return Vec::new();
+        };
+        let json: Value = serde_json::from_str(&text).unwrap();
+        let name = folder.file_name().unwrap().to_string_lossy().to_string();
+        json.as_object()
+            .into_iter()
+            .flat_map(|lists| lists.values())
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter_map(|v| v.get("file").and_then(Value::as_str))
+            .map(|file| format!("{name}/{file}"))
+            .collect()
+    }
+
     #[test]
     fn all_dated_data_is_valid() {
         let unfinished = unfinished_pack_folders();
@@ -476,6 +511,11 @@ mod tests {
                 let Value::Object(lists) = json else { continue };
                 let relative = path.strip_prefix(root()).unwrap().display().to_string();
                 let folder = relative.split('/').next().unwrap_or_default().to_string();
+                // A file its folder's versions.json dates as a whole (a chart,
+                // the VAT return grids) has lists of rules, not dated lists.
+                if versioned_files(&root().join(&folder)).contains(&relative) {
+                    continue;
+                }
                 for (name, list) in lists {
                     let dated = list
                         .as_array()

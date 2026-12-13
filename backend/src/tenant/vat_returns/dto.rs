@@ -58,6 +58,18 @@ pub struct UpdateInput {
     pub grid_61: String,
     #[serde(default, deserialize_with = "text")]
     pub grid_62: String,
+    /// Other packs: the manual grids by form grid ("1d_btw"); errors come
+    /// back as `grid_<code>`.
+    #[serde(default)]
+    pub grids: BTreeMap<String, String>,
+}
+
+/// A form grid code: letters, digits and `_`, at most 16 (Belgium "61",
+/// the Netherlands "1d_btw").
+pub fn grid_code_ok(code: &str) -> bool {
+    !code.is_empty()
+        && code.len() <= 16
+        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// `POST /close`.
@@ -137,18 +149,32 @@ impl ManualGrids {
             .map_err(|e| errors.insert("updated_at".into(), e.into()))
             .ok();
         let mut grids = BTreeMap::new();
+        let other: Vec<(String, &str, &String)> = input
+            .grids
+            .iter()
+            .map(|(code, text)| (format!("grid_{code}"), code.as_str(), text))
+            .collect();
+        for code in input.grids.keys() {
+            if !grid_code_ok(code) {
+                errors.insert(format!("grid_{code}"), GRID_INVALID.into());
+            }
+        }
         let [g61, g62] = EDITABLE_GRIDS;
-        for (field, grid, text) in [
-            ("grid_61", g61, &input.grid_61),
-            ("grid_62", g62, &input.grid_62),
-        ] {
+        let fixed = [
+            ("grid_61".to_string(), g61, &input.grid_61),
+            ("grid_62".to_string(), g62, &input.grid_62),
+        ];
+        for (field, grid, text) in fixed.into_iter().chain(other) {
+            if errors.contains_key(&field) {
+                continue;
+            }
             match parse_grid_amount(text) {
                 Ok(Some(value)) => {
                     grids.insert(grid.to_string(), amount(&value));
                 }
                 Ok(None) => {}
                 Err(e) => {
-                    errors.insert(field.into(), e.into());
+                    errors.insert(field, e.into());
                 }
             }
         }
@@ -188,6 +214,7 @@ mod tests {
             updated_at: "2027-01-01T10:00:00.123456Z".into(),
             grid_61: "10".into(),
             grid_62: "x".into(),
+            grids: BTreeMap::new(),
         };
         let errors = ManualGrids::parse(&input).unwrap_err();
         assert_eq!(errors["grid_62"], AMOUNT_INVALID);
@@ -210,5 +237,35 @@ mod tests {
         }))
         .unwrap();
         assert!(ManualGrids::parse(&input).unwrap().grids.is_empty());
+    }
+
+    #[test]
+    fn test_manual_grids_of_other_packs() {
+        let input = UpdateInput {
+            id: Uuid::nil().to_string(),
+            updated_at: "2027-01-01T10:00:00Z".into(),
+            grids: [
+                ("1d_btw".to_string(), "12,50".to_string()),
+                ("1c_omzet".to_string(), "".to_string()),
+                ("bad code".to_string(), "1".to_string()),
+                ("3c_omzet".to_string(), "-1".to_string()),
+            ]
+            .into(),
+            ..UpdateInput::default()
+        };
+        let errors = ManualGrids::parse(&input).unwrap_err();
+        assert_eq!(errors["grid_bad code"], GRID_INVALID);
+        assert_eq!(errors["grid_3c_omzet"], AMOUNT_INVALID);
+        let input = UpdateInput {
+            grids: [("1d_btw".to_string(), "12,50".to_string())].into(),
+            ..input
+        };
+        let parsed = ManualGrids::parse(&input).unwrap();
+        assert_eq!(
+            parsed.grids,
+            [("1d_btw".to_string(), "12.50".to_string())].into()
+        );
+        assert!(grid_code_ok("61") && grid_code_ok("5b_btw"));
+        assert!(!grid_code_ok("") && !grid_code_ok("1a btw") && !grid_code_ok(&"x".repeat(17)));
     }
 }

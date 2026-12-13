@@ -1438,6 +1438,11 @@ export const fr: Translation = {
         closed_at: "Clôturée le",
         settlement_entry: "Écriture de liquidation",
         download_xml: "Télécharger le XML",
+        download_pdf: "Télécharger le PDF",
+        form_turnover: "Chiffre d'affaires",
+        form_vat: "TVA",
+        whole_euros_hint:
+            "Montants en euros entiers tels que vous les saisissez dans Mijn Belastingdienst Zakelijk, arrondis en votre faveur (TVA vers le bas, TVA déductible vers le haut) ; le montant exact figure en dessous.",
         close: "Clôturer",
         close_confirm_title: "Clôturer la déclaration ?",
         close_confirm_text:

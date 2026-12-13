@@ -1434,6 +1434,11 @@ export const hu = {
         closed_at: "Lezárva",
         settlement_entry: "Elszámoló könyvelés",
         download_xml: "XML letöltése",
+        download_pdf: "PDF letöltése",
+        form_turnover: "Forgalom",
+        form_vat: "Áfa",
+        whole_euros_hint:
+            "Egész euróban, ahogy a Mijn Belastingdienst Zakelijk oldalon beírja, az Ön javára kerekítve (az áfa lefelé, a levonható áfa felfelé); alatta a pontos összeg.",
         close: "Lezárás",
         close_confirm_title: "Lezárja a bevallást?",
         close_confirm_text:

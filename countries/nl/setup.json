@@ -10,12 +10,14 @@
       "vat": "1500",
       "payable": "1600",
       "deductible_vat": "1540",
-      "suspense": "2000"
+      "suspense": "2000",
+      "vat_settlement_payable": "1550",
+      "vat_settlement_recoverable": "1550"
     },
     "bank_account": "1010",
     "source": {
-      "law": "Own Dutch chart aligned to RGS 3.9 (countries/nl/versions.json): 1300 debiteuren (BVorDebHad), 8000 omzet hoog tarief (WOmzNohOlh), 1500 btw hoog tarief (BSchBepBla), 1600 crediteuren (BSchCreHac), 1540 voorbelasting (BSchBepBoo), 2000 vraagposten (BVorTusTov), 1010 bank (BLimBanRba)",
-      "note": "Defaults chosen by Obvia; the owner can change every account in the settings. The languages: Dutch, and English (decision of D1 to confirm with the owner); the chart has French names too. Not used while the pack is not complete (pack.json)."
+      "law": "Own Dutch chart aligned to RGS 3.9 (countries/nl/versions.json): 1300 debiteuren (BVorDebHad), 8000 omzet hoog tarief (WOmzNohOlh), 1500 btw hoog tarief (BSchBepBla), 1600 crediteuren (BSchCreHac), 1540 voorbelasting (BSchBepBoo), 2000 vraagposten (BVorTusTov), 1010 bank (BLimBanRba), 1550 btw-afdracht (BSchBepBaf)",
+      "note": "Defaults chosen by Obvia; the owner can change every account in the settings. The languages: Dutch, and English (decision of D1 to confirm with the owner); the chart has French names too. Not used while the pack is not complete (pack.json). The VAT return settlement goes to 1550 btw-afdracht for both what is owed and what is reclaimed: one current account with the Belastingdienst (credit: to pay, debit: to receive); it also keeps the whole-euro rounding difference of each return until cleared."
     }
   }
 }

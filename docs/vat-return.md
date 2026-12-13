@@ -75,6 +75,23 @@ the listings use it. `filing: "intervat"` (Belgium) allows the Intervat XML
 of the return and the listings; other packs get no file, and a grid code
 that is not a number is refused in the XML.
 
+A pack without a filing (`filing: "none"`, the Netherlands) closes its
+return without a file: the settlement entry and the period lock as for
+Belgium, `vat_returns.xml` stays empty (migration
+`20261219090000_vat_return_without_file`) and the XML call refuses. The
+listing fields of `form` are optional (empty for a pack without listings).
+Other `form` fields for packs other than Belgium:
+
+| Field | What |
+|---|---|
+| `layout` | the form in its order: parts with a title and lines (code, label per language, the form grids of the turnover and VAT columns, or `computed`: `due`, `deductible`, `balance`); the screen and the PDF (`GET /api/vat_returns/pdf?id=`) follow it. Empty for Belgium, whose screen is its own |
+| `whole_euros` | the form takes whole euros: the view adds `whole_euros` (every form grid rounded, VAT due down, deductible VAT up, a turnover to the nearest euro; due, deductible and balance from the rounded amounts). The stored amounts and the settlement stay in cents |
+| `not_booked` | manual grids the settlement entry does not book, left out of the return balance compared with the books (Belgium: 61, 62) |
+
+Manual grids of such a pack come in `grids` (`{"1d_btw": "10.25"}`) next to
+the Belgian `grid_61`, `grid_62`, `grid_91`; only the pack's `form.manual`
+codes are taken. A form grid code is letters, digits and `_` (at most 16).
+
 Immutable with the posted entry (same trigger rule as the lines). A
 migration fills the table for entries posted before this section, from their
 documents.
@@ -359,13 +376,14 @@ scratch database validated too.
 | Call | Input | Output (`data`) |
 |---|---|---|
 | GET `/api/vat_returns/list` | | list of returns (fields as `get`) |
-| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
+| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), country, filing (intervat, none), manual_codes, layout, whole_euros {grids, due, deductible, balance} (null for Belgium), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
 | POST `/api/vat_returns/create` | `{period_start: ""}` (empty: next period) | the return (201) |
-| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62}` text | the return; 409 when `updated_at` differs |
+| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62}` text, or `grids {code: text}` for a pack with a form layout (every grid of the form, empty ones as "" to remove them) | the return; 409 when `updated_at` differs |
 | POST `/api/vat_returns/close` | `{id, updated_at}` | the closed return |
 | GET `/api/vat_returns/lines?id=&grid=` | grid "03", "46", ... | `entry_id, entry_display_number, entry_date, document_kind (invoice, credit_note, purchase_invoice, purchase_credit_note), document_id, document_display_number, contact_name, amount` |
 | GET `/api/vat_returns/without_grids?id=` | | as `lines`, amount "0.00": the posted documents of the period without grids |
-| GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed) |
+| GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed); refused for a pack without a filing |
+| GET `/api/vat_returns/pdf?id=` | | PDF of a return with a form layout (the Netherlands), in whole euros |
 | DELETE `/api/vat_returns/delete?uuid=` | | message |
 | GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat, invalid, warning` |
 | GET `/api/vat_listings/clients_xml?year=` | | XML file |

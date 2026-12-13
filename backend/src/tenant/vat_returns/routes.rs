@@ -104,6 +104,15 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     .route_layer(permission(&module, Module::VatReturns, Action::File)),
             )
             .route(
+                "/pdf",
+                get(handler::pdf::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report("vat_returns")),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+            )
+            .route(
                 "/delete",
                 delete(handler::delete::<A>)
                     .route_layer(from_fn_with_state(

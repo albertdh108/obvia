@@ -77,3 +77,9 @@ export function documentLink(line: GridLine): string | null {
             return null;
     }
 }
+
+/** The text of a form label in the interface language, else Dutch. */
+export function pickText(texts: Record<string, string>, language: string) {
+    const primary = language.split("-")[0] ?? "";
+    return texts[primary] ?? texts["nl"] ?? Object.values(texts)[0] ?? "";
+}

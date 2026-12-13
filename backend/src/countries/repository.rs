@@ -54,6 +54,8 @@ pub trait CountriesRepository: Send + Sync {
         year: i32,
         country: String,
     ) -> RepositoryResult<(Setting, BigDecimal)>;
+    /// The small business exemption setting (off when never set).
+    async fn small_business_setting(&self) -> RepositoryResult<Setting>;
     /// Save the small business exemption setting.
     async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()>;
 }
@@ -69,6 +71,11 @@ impl CountriesRepository for PgPool {
         let setting = sb::setting_on(&mut conn).await?;
         let turnover = sb::turnover_on(&mut conn, year, &country, None).await?;
         Ok((setting, turnover))
+    }
+
+    async fn small_business_setting(&self) -> RepositoryResult<Setting> {
+        let mut conn = self.acquire().await?;
+        sb::setting_on(&mut conn).await
     }
 
     async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()> {
@@ -183,6 +190,8 @@ fn setting_column(setting: &str) -> Option<&'static str> {
         "payable" => "payable_account_id",
         "deductible_vat" => "deductible_vat_account_id",
         "suspense" => "suspense_account_id",
+        "vat_settlement_payable" => "vat_settlement_payable_account_id",
+        "vat_settlement_recoverable" => "vat_settlement_recoverable_account_id",
         _ => return None,
     })
 }
@@ -331,6 +340,8 @@ pub mod tests {
             .returning(|| Ok(OnboardingState::Done));
         repo.expect_stored_country()
             .returning(move || Ok(stored.clone()));
+        repo.expect_small_business_setting()
+            .returning(|| Ok(Setting::default()));
         let repo = Arc::new(repo);
         state
             .expect_countries_repo()

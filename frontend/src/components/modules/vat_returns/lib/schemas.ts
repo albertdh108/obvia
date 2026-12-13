@@ -30,6 +30,25 @@ const nullableString = z.string().nullish();
 const amount = z.union([z.string(), z.number()]).nullish();
 const gridMap = z.record(z.string(), amount).nullish();
 
+/** A text per language (nl, fr, en, hu). */
+const texts = z.record(z.string(), z.string());
+
+/** A line of a form with a layout: code, label, its form grids. */
+export const formRowSchema = z.looseObject({
+    code: z.string(),
+    label: texts,
+    turnover: nullableString,
+    vat: nullableString,
+    /** `due` (5a), `deductible` or `balance` (the total). */
+    computed: nullableString,
+});
+export const formSectionSchema = z.looseObject({
+    title: texts,
+    rows: z.array(formRowSchema),
+});
+export type FormRow = z.infer<typeof formRowSchema>;
+export type FormSection = z.infer<typeof formSectionSchema>;
+
 export const VAT_RETURN_STATUSES = ["draft", "closed"] as const;
 
 export const vatReturnSchema = z.looseObject({
@@ -45,6 +64,23 @@ export const vatReturnSchema = z.looseObject({
     return_balance: amount,
     balance_difference: amount,
     entries_without_grids: z.number().nullish(),
+    /** The country of the grids ("BE", "NL"). */
+    country: nullableString,
+    /** `intervat`: an XML file; `none`: typed over, no file. */
+    filing: nullableString,
+    /** The grids typed in on this form. */
+    manual_codes: z.array(z.string()).nullish(),
+    /** The form in its order; empty for Belgium (own screen). */
+    layout: z.array(formSectionSchema).nullish(),
+    /** The return in whole euros (the Netherlands). */
+    whole_euros: z
+        .looseObject({
+            grids: z.record(z.string(), z.string()),
+            due: z.string(),
+            deductible: z.string(),
+            balance: z.string(),
+        })
+        .nullish(),
     settlement_entry_id: nullableString,
     settlement_entry_display_number: nullableString,
     closed_at: nullableString,

@@ -244,6 +244,29 @@ pub async fn xml<A: AppStateInterface>(
 }
 
 #[utoipa::path(
+    get, path = "/api/vat_returns/pdf", tag = "Accounting",
+    summary = "The return as a PDF in the order of the form, in whole euros (packs with a form layout)",
+    params(IdQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "PDF document", body = crate::common::api_docs::PdfDocument, content_type = "application/pdf", headers(("Content-Disposition" = String))),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "The return has no printable form")
+    )
+)]
+#[instrument(name = "obvia::tenant::vat_returns::handler::pdf", skip(app_state))]
+pub async fn pdf<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(payload): Query<IdQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let file = map_handler_err(service.pdf(&payload.id).await, app_state.clone()).await?;
+    crate::tenant::annual_accounts::handler::download_response(file)
+}
+
+#[utoipa::path(
     delete, path = "/api/vat_returns/delete", tag = "Accounting",
     summary = "Delete the last return while it is a draft",
     params(("uuid" = uuid::Uuid, Query, description = "VAT return ID")),

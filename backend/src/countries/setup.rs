@@ -33,13 +33,15 @@ use std::sync::LazyLock;
 pub const IDENTIFIERS: [&str; 3] = ["vat_number", "registration_number", "iban"];
 
 /// The invoicing settings a pack can fill with an account of its chart.
-pub const ACCOUNT_SETTINGS: [&str; 6] = [
+pub const ACCOUNT_SETTINGS: [&str; 8] = [
     "receivable",
     "revenue",
     "vat",
     "payable",
     "deductible_vat",
     "suspense",
+    "vat_settlement_payable",
+    "vat_settlement_recoverable",
 ];
 
 /// `setup.json` of a pack.

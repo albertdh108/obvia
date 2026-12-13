@@ -1435,6 +1435,11 @@ export const nl: Translation = {
         closed_at: "Afgesloten op",
         settlement_entry: "Vereffeningsboeking",
         download_xml: "XML downloaden",
+        download_pdf: "PDF downloaden",
+        form_turnover: "Omzet",
+        form_vat: "Btw",
+        whole_euros_hint:
+            "Bedragen in hele euro's zoals u ze invult in Mijn Belastingdienst Zakelijk, afgerond in uw voordeel (btw naar beneden, voorbelasting naar boven); het exacte bedrag staat eronder.",
         close: "Afsluiten",
         close_confirm_title: "Aangifte afsluiten?",
         close_confirm_text:

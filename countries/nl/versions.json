@@ -10,5 +10,17 @@
         "note": "Aligned to RGS 3.9; codes from the public RGS list (sheet MKB-RGS3.9-def, level 4, filter Basis); account numbers and names our own (Dutch, English, French). Not the RGS file and not its numbers (Referentienummer) or descriptions. Each posting account carries its RGS code in reference_code (scheme \"RGS 3.9\" from the NL pack), for the XAF 4.0 export (ledgerAccount/RGScode). valid_from: the release date of RGS 3.9; a new RGS release gets a new version of this file."
       }
     }
+  ],
+  "vat_return": [
+    {
+      "key": "ob_aangifte",
+      "file": "vat_return_grids.json",
+      "valid_from": "2026-01-01",
+      "source": {
+        "law": "Aangifte omzetbelasting; Belastingdienst, Toelichting bij de btw-aangifte (omzetbelasting) 2026, OB 073 - 1T63FD (October 2026)",
+        "url": "https://download.belastingdienst.nl/belastingdienst/docs/toelichting_bij_btw_aangifte_ob0731t63fd.pdf",
+        "note": "Rubrieken 1a to 5b as in the 2026 explanation, read 12 Dec 2026. valid_from: the year of that explanation; earlier periods not checked (to verify). Open, for the accountant (D10): AE services to customers outside the EU in 1e; EU services on immovable property (2a, not 4b) are not told apart."
+      }
+    }
   ]
 }

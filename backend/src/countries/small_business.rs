@@ -123,6 +123,24 @@ pub fn check(
     Check::Exempt(scheme.value.mention_in(facts.language))
 }
 
+/// Whether the company is under the exemption on `on`: its pack has the
+/// scheme and the setting applies. A company under the Dutch KOR files no
+/// VAT return.
+pub async fn applies(
+    conn: &mut PgConnection,
+    pack: &dyn crate::countries::CountryPack,
+    on: NaiveDate,
+) -> RepositoryResult<bool> {
+    if pack.small_business_exemption(on).is_none() {
+        return Ok(false);
+    }
+    Ok(setting_on(conn).await?.applies_on(on))
+}
+
+/// A VAT return is refused under the exemption.
+pub const NO_VAT_RETURN: &str =
+    "Kisvállalkozói mentesség (KOR) alatt nincs áfabevallás: kapcsolja ki a mentességet";
+
 /// The draft sales document `id` at finalize, for the company's `pack`:
 /// its lines' VAT categories, the setting and the year's domestic turnover
 /// before it, then [`check`].
