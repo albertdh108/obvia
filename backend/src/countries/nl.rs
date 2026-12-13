@@ -162,9 +162,8 @@ pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
         .map(|(_, pack)| pack)
 }
 
-/// The reports of the Dutch pack: the VAT return (no listings: the ICP
-/// listing is step D5).
-pub const REPORTS: [&str; 1] = ["vat_returns"];
+/// The reports of the Dutch pack: the VAT return and the ICP listing.
+pub const REPORTS: [&str; 2] = ["vat_returns", "icp"];
 
 /// The chart of accounts `key` ("rgs") valid on `on`: its JSON text.
 pub fn chart_of_accounts(key: &str, on: NaiveDate) -> Option<&'static str> {
@@ -707,8 +706,29 @@ mod tests {
             let abroad = |category: &str, region| {
                 pack.sale_grids(false, region, &[line(9, category, None, "10.00")], &[])
             };
-            assert_eq!(abroad("K", Region::Eu).unwrap(), grids(&[("3b", "10.00")]));
-            assert_eq!(abroad("AE", Region::Eu).unwrap(), grids(&[("3b", "10.00")]));
+            // Rubriek 3b per kind, for the opgaaf ICP.
+            assert_eq!(abroad("K", Region::Eu).unwrap(), grids(&[("3bL", "10.00")]));
+            assert_eq!(
+                abroad("AE", Region::Eu).unwrap(),
+                grids(&[("3bS", "10.00")])
+            );
+            let kind = |category: &str, supply| {
+                let mut l = line(9, category, None, "10.00");
+                l.supply = Some(supply);
+                pack.sale_grids(false, Region::Eu, &[l], &[]).unwrap()
+            };
+            assert_eq!(kind("K", Supply::Triangular), grids(&[("3bT", "10.00")]));
+            assert_eq!(kind("K", Supply::Goods), grids(&[("3bL", "10.00")]));
+            assert_eq!(kind("AE", Supply::Goods), grids(&[("3bL", "10.00")]));
+            assert_eq!(
+                pack.form
+                    .intra_listing
+                    .values()
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                ["L", "S", "T"]
+            );
+            assert_eq!(pack.form.intra_quarter_limit.as_deref(), Some("50000.00"));
             assert_eq!(
                 abroad("G", Region::NonEu).unwrap(),
                 grids(&[("3a", "10.00")])

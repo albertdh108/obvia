@@ -274,7 +274,8 @@ pub fn company_pack_view_with(
                 pack.small_business_exemption(today).is_some() && small_business.applies_on(today);
             pack.reports()
                 .iter()
-                .filter(|r| !(exempt && **r == "vat_returns"))
+                // Art. 37a lid 1 Wet OB 1968: no ICP listing under the KOR.
+                .filter(|r| !(exempt && (**r == "vat_returns" || **r == "icp")))
                 .map(|r| (*r).to_string())
                 .collect()
         },
@@ -685,6 +686,27 @@ mod tests {
             assert!(view.reports.is_empty());
             assert_eq!(view.bank_formats, ["coda"]);
         }
+    }
+
+    /// Under the KOR the NL VAT return and ICP listing are hidden (Wet OB
+    /// 1968 art. 37a lid 1 for the listing).
+    #[test]
+    fn kor_hides_the_vat_return_and_the_icp_listing() {
+        crate::countries::WITH_UNFINISHED.sync_scope(true, || {
+            let nl = company_pack_view(Some("NL".into()));
+            assert_eq!(nl.reports, ["vat_returns", "icp"]);
+            let kor = small_business::Setting {
+                enabled: true,
+                start_date: Some("2020-01-01".parse().unwrap()),
+            };
+            let nl = company_pack_view_with(Some("NL".into()), &kor);
+            assert!(nl.reports.is_empty());
+        });
+        assert!(
+            !company_pack_view(Some("BE".into()))
+                .reports
+                .contains(&"icp".to_string())
+        );
     }
 
     #[test]

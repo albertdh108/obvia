@@ -24,6 +24,7 @@ import {
     isAnySuccessResponse,
     isClientListingResponse,
     isGridLinesResponse,
+    isIcpViewResponse,
     isIntraListingResponse,
     isVatReturnError,
     isVatReturnListResponse,
@@ -32,6 +33,7 @@ import {
 
 const BASE = "/api/vat_returns";
 const LISTINGS = "/api/vat_listings";
+const ICP = "/api/icp";
 
 const q = encodeURIComponent;
 
@@ -188,6 +190,19 @@ export function intraListing(
     );
 }
 
+/** The Dutch ICP listing (opgaaf ICP) of a period. */
+export function icpView(
+    period_start: string,
+    period_end: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(
+        `${ICP}/view?period_start=${q(period_start)}&period_end=${q(period_end)}`,
+        { method: "GET", token, signal, guard: isIcpViewResponse },
+    );
+}
+
 const noFieldErrors = (_value: unknown): _value is never => false;
 
 /** Fetches a file (the XML) as a blob, with the error body when refused. */
@@ -239,4 +254,7 @@ export const xmlPath = {
     clients: (year: string) => `${LISTINGS}/clients_xml?year=${q(year)}`,
     intra: (period_start: string, period_end: string) =>
         `${LISTINGS}/intra_xml?period_start=${q(period_start)}&period_end=${q(period_end)}`,
+    /** The PDF of the Dutch ICP listing. */
+    icpPdf: (period_start: string, period_end: string) =>
+        `${ICP}/pdf?period_start=${q(period_start)}&period_end=${q(period_end)}`,
 };

@@ -20,6 +20,8 @@
 use crate::common::AppStateInterface;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
+use crate::tenant::annual_accounts::model::Download;
+use crate::tenant::vat_listings::icp::{IcpOutcome, IcpView, NO_ROWS, print_icp};
 use crate::tenant::vat_listings::model::{ClientListingRow, IntraListingRow};
 use crate::tenant::vat_returns::dto::{YEAR_INVALID, parse_date};
 use crate::tenant::vat_returns::model::XmlFile;
@@ -93,6 +95,14 @@ pub trait VatListingsService {
         &self,
         query: &PeriodQuery,
     ) -> impl Future<Output = AccountingServiceResult<XmlFile>> + Send;
+    fn icp(
+        &self,
+        query: &PeriodQuery,
+    ) -> impl Future<Output = AccountingServiceResult<IcpView>> + Send;
+    fn icp_pdf(
+        &self,
+        query: &PeriodQuery,
+    ) -> impl Future<Output = AccountingServiceResult<Download>> + Send;
 }
 
 impl<'a, T> VatListingsService for BaseService<'a, T>
@@ -139,5 +149,42 @@ where
                 .intra_xml(start, end)
                 .await?,
         )
+    }
+
+    async fn icp(&self, query: &PeriodQuery) -> AccountingServiceResult<IcpView> {
+        let tenant = self.active_tenant()?;
+        let (start, end) = period(query)?;
+        match self
+            .module()
+            .vat_listings_repo(tenant)?
+            .icp(start, end)
+            .await?
+        {
+            IcpOutcome::View(view) => Ok(view),
+            IcpOutcome::Refused(message) => Err(AccountingServiceError::Rule(message)),
+        }
+    }
+
+    async fn icp_pdf(&self, query: &PeriodQuery) -> AccountingServiceResult<Download> {
+        use crate::common::pdf::{PdfGenerator, PdfTemplates};
+        let view = self.icp(query).await?;
+        if view.rows.is_empty() {
+            return Err(AccountingServiceError::Rule(NO_ROWS));
+        }
+        let tenant = self.active_tenant()?;
+        let owner = self.module().owner_profile_repo(tenant)?.get_full().await?;
+        let document = print_icp(
+            &view,
+            &owner.name,
+            owner.vat_number.as_deref().unwrap_or_default(),
+            crate::common::i18n::current(),
+        );
+        let content = PdfGenerator::gen_pdf_temporary(&PdfTemplates::IcpView, document)
+            .map_err(|e| AccountingServiceError::Internal(e.to_string()))?;
+        Ok(Download {
+            file_name: format!("opgaaf-icp-{}.pdf", view.period_start.format("%Y-%m-%d")),
+            content_type: "application/pdf",
+            content,
+        })
     }
 }

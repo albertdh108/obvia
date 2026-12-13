@@ -372,6 +372,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         ),
                     },
                     {
+                        title: t("nav.icp"),
+                        url: "/afa-lista/icp",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "icp",
+                        icon: <Globe />,
+                        isActive: location.pathname.includes("/afa-lista/icp"),
+                    },
+                    {
                         title: t("nav.fiches_28150"),
                         url: "/fiche-28150",
                         private: true,

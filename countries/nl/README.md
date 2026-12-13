@@ -5,7 +5,8 @@ Not complete: a company cannot choose this country yet (`pack.json`,
 software and the basic data (step A8 of `docs/country-pack.md`), and since
 step D1 of `docs/country-nl.md` the chart of accounts, the setup and the
 pack code (`backend/src/countries/nl.rs`, not handed out while the pack is
-not complete). No declarations and no e-invoicing yet.
+not complete). The VAT return (D4b) and the ICP listing (D5) are built; no
+e-invoicing yet.
 
 Facts marked "to verify" are to be checked against the source before they
 are relied on. The Wet op de omzetbelasting 1968 and the Algemene wet
@@ -27,7 +28,7 @@ wetten.overheid.nl) in December 2026.
 | Retention for electronic interfaces (platforms): ten years | Wet OB 1968 art. 34 lid 7 (D0) | no |
 | Retention of data on immovable property: nine years following the year in which use began | Wet OB 1968 art. 34a (corrected in D0, was 10 years) | no |
 | Invoice due by the 15th of the month after the supply | Wet OB 1968 art. 34g (D0) | no |
-| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | ICP: Wet OB 1968 art. 37a; rubrieken: Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073 - 1T63FD); see `docs/country-nl.md` (D0). Digipoort format not in scope (manual entry first) | VAT return: rubrieken 1a-5b in whole euros, screen and PDF to type over, closing with the settlement (`vat_return_grids.json`, D4b); ICP: no |
+| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | ICP: Wet OB 1968 art. 37a; rubrieken: Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073 - 1T63FD); see `docs/country-nl.md` (D0). Digipoort format not in scope (manual entry first) | VAT return: rubrieken 1a-5b in whole euros, screen and PDF to type over, closing with the settlement (`vat_return_grids.json`, D4b); ICP: per VAT number goods, services and ABC in whole euros, month or quarter by the 50,000 euro limit (Uitvoeringsbeschikking OB 1968 art. 33b), checked against 3b, screen and PDF, refused under the KOR (D5) |
 | Audit file for the tax authority (XAF) | XML Auditfile Financieel 4.0.3, Belastingdienst ([ODB](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/), confirmed in D0) | no |
 | E-invoicing to public bodies | contracting authorities receive e-invoices since 18 April 2019 (Aanbestedingsbesluit art. 6 lid 1, [Stb. 2018, 321](https://zoek.officielebekendmakingen.nl/stb-2018-321.html), D0); standards SI-UBL 2.0 and BIS Billing 3.0, OIN towards central government, provinces, municipalities ([NPa](https://www.peppolautoriteit.nl/technische-specificaties)); suppliers' duty since 2017: open | no |
 | E-invoicing B2B, ViDA | cabinet plan, not law: domestic e-invoicing 1 July 2030, reporting 1 July 2031, KOR exempt ([Rijksoverheid, 11 Sep 2026](https://www.rijksoverheid.nl/actueel/nieuws/2026/09/11/kabinet-kiest-voor-invoering-e-facturatie-en-rapportage-voor-bedrijven), D0) | no |
@@ -46,7 +47,7 @@ wetten.overheid.nl) in December 2026.
 | `address.json` | the address form | to verify |
 | `chart_nl.json` | own chart of accounts: 44 groups (one and two digits) and 244 posting accounts (four digits), names in Dutch, English and French, the RGS 3.9 reference code (level 4) of each posting account in `reference_code` (scheme "RGS 3.9" from the pack) | aligned to RGS 3.9; codes from the public RGS list; names our own |
 | `versions.json` | which chart file applies from which date (`rgs`, from 11 December 2026, the release of RGS 3.9), and which VAT return grids (`ob_aangifte`, from 1 January 2026) | |
-| `vat_return_grids.json` | the rubrieken of the aangifte omzetbelasting: rules per VAT category and region, the form grids, the form layout with its labels in nl, fr, en, hu, whole euros; dated in `versions.json` (`ob_aangifte`) | Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073) |
+| `vat_return_grids.json` | the rubrieken of the aangifte omzetbelasting: rules per VAT category and region, the form grids, the form layout with its labels in nl, fr, en, hu, whole euros; 3b stored per kind (3bL goods, 3bT ABC, 3bS services) for the opgaaf ICP, with its quarterly limit; dated in `versions.json` (`ob_aangifte`) | Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073); Toelichting bij de opgaaf ICP 2024 and Mapping ICP Opgaaf 2026; Wet OB 1968 art. 37a; Uitvoeringsbeschikking OB 1968 art. 33b |
 | `legal_mentions.json` | invoice mention per VAT category (E, AE, K) in nl, fr, en, hu, dated | Wet OB 1968 art. 35a lid 1 onderdelen l and m; E and K wording ours |
 | `small_business.json` | KOR: yearly limit (20000) and the invoice mention in nl, fr, en, hu, dated | Wet OB 1968 art. 25a; the mention is to verify, for the accountant (D10) |
 | `setup.json` | what a new company gets once the pack is complete: EUR, Dutch and English, chart `nl_rgs`, default accounts (1300 debiteuren, 8000 omzet, 1500 btw, 1600 crediteuren, 1540 voorbelasting, 2000 vraagposten, 1010 bank, 1550 btw-afdracht as the settlement account of the VAT return) | Obvia's choice |

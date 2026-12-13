@@ -26,7 +26,8 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 | Address form (street first, "1012 AB") | `countries/nl/address.json` | done, "to verify" |
 | `pack.json` | `complete: false` | country cannot be chosen |
 | Pack code (`backend/src/countries/nl.rs`), `setup.json`, chart | none | phase D |
-| VAT return, ICP, Peppol NL, XAF, bank import, year-end | none | phase D |
+| VAT return (D4b), ICP (D5) | `countries/nl/vat_return_grids.json`, `tenant/vat_listings/icp.rs` | built, `complete: false` |
+| Peppol NL, XAF, bank import, year-end | none | phase D |
 
 ## What "complete" means for NL
 
@@ -263,7 +264,7 @@ Differences with the Belgian engine, found in this design:
 |---|---|
 | Data | `countries/nl/vat_return_grids.json`, dated in `versions.json` (`ob_aangifte`, from 1 January 2026, the year of the 2026 explanation; earlier periods not checked) |
 | Stored codes | the rubriek for the Omzet column (`1a`), the rubriek with `B` for the Btw column (`1aB`); `form_grids` maps every stored code to its form grid (`1a_omzet`, `1a_btw`, ..., `5b_btw`), a unit test checks that each code of the rules is mapped and shown once in the layout |
-| Sales | S 21 % (19 % before October 2012) 1a; S 9 % (6 % before 2019) 1b; Z 1e; AE at home 1e; AE to an EU business 3b; K to the EU 3b; G 3a; E not reported. Credit notes lower the same rubriek (negative) |
+| Sales | S 21 % (19 % before October 2012) 1a; S 9 % (6 % before 2019) 1b; Z 1e; AE at home 1e; AE to an EU business 3b; K to the EU 3b; G 3a; E not reported. Credit notes lower the same rubriek (negative). Since D5, 3b is stored per kind (`3bL`, `3bT`, `3bS`, all in form grid `3b_omzet`), see ICP-opgaaf |
 | Purchases | deductible VAT 5b; VAT shifted to us at home 2a, from the EU 4b, from outside the EU 4a (turnover and VAT, and the VAT again in 5b); purchases are otherwise not on the return |
 | Manual | 1c (turnover and VAT), 1d (VAT), 3c (turnover), typed in |
 | Totals | 5a = the VAT of 1a-1d, 2a, 4a, 4b; 5b; total = 5a - 5b, positive to pay |
@@ -300,17 +301,40 @@ Read in Wet OB 1968 art. 37a:
   quarterly (lid 4). The Belastingdienst page names € 50,000 per quarter.
 - Content: the data of art. 264 and 265 of the VAT directive: per customer
   the btw-id and the total, split by type (goods, triangulation, services).
-- Deadline: the law says the last day of the month after the period
-  (art. 37a lid 1). A search summary of a Belastingdienst page spoke of two
-  months; not confirmed on the page itself (open, outside the D0 scope).
+- Deadline: the last day of the month after the period (art. 37a lid 1);
+  confirmed in D5 by the table of the Toelichting bij de opgaaf ICP 2024
+  (quarter 1: 30 April). The "two months" of a search summary in D0 was
+  wrong.
 - Filing: in Mijn Belastingdienst Zakelijk, without invitation (2026
   explanation).
 
-In Obvia: built from the stored rubriek lines of 3b (the same lines the
-Belgian intra-Community listing reads), per customer, with the customer's
-btw-id recorded on the document. A check shows when the ICP total differs
-from rubriek 3b. Output: screen and CSV for manual entry, filed with the
-OB-nummer (see Identifiers).
+Verified in D5 (13 Dec 2026):
+
+| Point | Source | Rule |
+|---|---|---|
+| Quarterly limit | Uitvoeringsbeschikking omzetbelasting 1968 (BWBR0002634, version 2026-04-01, official XML) art. 33b: "Het bedrag, bedoeld in artikel 37a, derde lid, van de wet, is € 50.000." | goods (a and b of lid 1) above 50,000 euro in the quarter or one of the four before: per month |
+| Crossing in a quarter | art. 37a lid 3 ("vanaf het einde van de maand waarin dit bedrag wordt overschreden"); Toelichting bij de opgaaf ICP 2024 p. 5 | crossed in month 1: three monthly lists; in month 2: one list for months 1-2 and one for month 3; in month 3: the whole quarter, then monthly |
+| Goods and services together | Toelichting ICP 2024 p. 5 | one listing for both follows the rules for goods |
+| Content per customer | Mapping ICP Opgaaf 2026 (odb.belastingdienst.nl): per country code and VAT number `SuppliesAmount` (goods), `ServicesAmount` (services), `ABCSuppliesAmount` (simplified ABC), type `monetaryNoDecimalsNoZero10`; Toelichting ICP 2024 rubriek 3 | whole euros, no zero; goods and services under question 3a, simplified ABC under 3b of the listing |
+| Which date | Toelichting ICP 2024 p. 4 | goods by invoice date, services by the period of supply |
+| Credit notes | Toelichting ICP 2024 rubriek 2 ("Let op") | in rubriek 3 of the period, netted; rubriek 2 only corrects earlier listings |
+| Check against the return | Toelichting ICP 2024 p. 4 and rubriek 3 | the total of rubriek 3 equals rubriek 3b of the VAT return of the same period |
+| KOR | Wet OB 1968 art. 37a lid 1 excepts the business of art. 25a lid 1; art. 25b lid 2 also frees the business under the registratiedrempel | no listing under the KOR |
+
+### As built (D5, 13 Dec 2026)
+
+| Part | What |
+|---|---|
+| Data | `vat_return_grids.json`: rubriek 3b stored per kind, `3bL` (K, AE goods), `3bT` (K with supply kind triangular), `3bS` (AE services), all three in form grid `3b_omzet`; `intra_listing` maps them to L, T, S as the Belgian listing does; `intra_quarter_limit` 50000.00 |
+| Listing | `GET /api/icp/view?period_start=&period_end=` (`tenant/vat_listings/icp.rs`), built on the Belgian `intra_on`: per VAT number as copied on the document, goods, services and ABC in whole euros (nearest euro), credit notes netted; a customer without a VAT number, with a Dutch one or one outside the EU is shown with the reason and left off the total |
+| Period | a calendar month, a quarter or its first two months; a quarter is refused when the goods (L and T) went over the limit in it or one of the four quarters before, with the message to file per month or in two lists (two months and the third); two months only when the limit was crossed in the second month |
+| Check | the total of the rows on the form against rubriek 3b of the same period in whole euros (the same grid lines as the VAT return), and the difference with its causes (rounding, rows off the form, 3b booked without an invoice) |
+| Deadline | the last day of the month after the period, on screen and PDF |
+| Screen and PDF | menu "Opgaaf ICP" (report `icp`, NL only), the table to type over, the check, the PDF `GET /api/icp/pdf`. No XML |
+| KOR | while the KOR applies, `icp` is not in the company's reports (menu hidden) and the listing is refused |
+| Test | `opgaaf_icp_on_a_database`: goods to BE with a credit note, services to DE, an ABC supply, goods to FR, a German customer without a VAT number; the rows per kind, the difference with 3b (-9: one euro of rounding, ten of the customer without a number), 3b equal to the VAT return, a month, the refused period shapes, the 50,000 limit crossed in April (Q2 and Q3 refused, April allowed), the PDF in Dutch, and the refusal under the KOR |
+| Open, for the accountant (D10) | services are listed by invoice date (Obvia has no date of supply), the Belastingdienst asks the period of supply; rounding per amount to the nearest euro (the form asks whole euros, the rule is not written); separate periods for goods and services (allowed) are not offered: one listing follows the goods rules; corrections of earlier listings (rubriek 2) are not made, a credit note of an earlier period lowers the current one; call-off stock (art. 37a lid 1 d) and own goods moved to another member state are not in Obvia; the annual listing (natural persons with a permit) is not offered |
+| Open, core | one tax per rate, country and category (taxes key): an ABC supply needs the K 0 % tax with supply kind triangular, so it cannot sit next to a goods K tax; the test switches the tax for that invoice. Belgium has the same limit |
 
 ## KOR (kleineondernemersregeling)
 
@@ -580,6 +604,12 @@ exemption (create and close refused, `vat_returns` left out of
 `CompanyPack.reports`); setup accounts `vat_settlement_payable` and
 `vat_settlement_recoverable`; the test-only `WITH_UNFINISHED` override of
 `countries::pack`; the screen `vat_returns/FormView.tsx`.
+D5: the `form` field `intra_quarter_limit`; the report key `icp` in
+`countries::REPORTS` (Belgium now lists its own four reports), left out of
+`CompanyPack.reports` under the small business exemption; `GET
+/api/icp/view` and `GET /api/icp/pdf` (`tenant/vat_listings/icp.rs`,
+`templates/icp_view.typ`); the screen `vat_returns/IcpListing.tsx` and the
+helper `wholeEuros`.
 
 | Step | Content | Size |
 |---|---|---|
@@ -589,7 +619,7 @@ exemption (create and close refused, `vat_returns` left out of
 | D3 | Invoice: `legal_mentions.json` per art. 35a, RF reference for NL invoices, KOR setting with turnover counter | medium |
 | D4a | Core (on `main`): signed amounts in the grid engine, Belgian golden files unchanged | small |
 | D4b | OB-aangifte: `vat_return_grids.json` for NL, view and PDF in form order, whole euros, manual rubrieken | medium |
-| D5 | ICP-opgaaf: per customer and period from the 3b lines, check against 3b, CSV | small |
+| D5 | ICP-opgaaf: per customer and period from the 3b lines, check against 3b, screen and PDF. Done 13 Dec 2026, see "As built (D5)" | small |
 | D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests | medium |
 | D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies | medium |
 | D8 | XAF 4.0 export with XSD validation | medium |

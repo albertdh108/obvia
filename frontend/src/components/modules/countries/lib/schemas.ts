@@ -27,6 +27,7 @@ export const PACK_REPORTS = [
     "vat_listings",
     "fiches_28150",
     "annual_accounts",
+    "icp",
 ] as const;
 export type PackReport = (typeof PACK_REPORTS)[number];
 

@@ -130,3 +130,52 @@ pub async fn intra_xml<A: AppStateInterface>(
     let file = map_handler_err(service.intra_xml(&query).await, app_state.clone()).await?;
     xml_response(file)
 }
+
+#[utoipa::path(
+    get, path = "/api/icp/view", tag = "Accounting",
+    summary = "Dutch ICP listing (opgaaf ICP) of a month, quarter or two months, checked against rubriek 3b",
+    params(PeriodQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Customers with goods, services and ABC supplies in whole euros", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::vat_listings::icp::IcpView>),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "Invalid or not allowed period, or refused under the KOR")
+    )
+)]
+#[instrument(name = "obvia::tenant::vat_listings::handler::icp", skip(app_state))]
+pub async fn icp<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(query): Query<PeriodQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.icp(&query).await, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, result).await
+}
+
+#[utoipa::path(
+    get, path = "/api/icp/pdf", tag = "Accounting",
+    summary = "Dutch ICP listing as a PDF to type over",
+    params(PeriodQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "PDF document", body = crate::common::api_docs::PdfDocument, content_type = "application/pdf", headers(("Content-Disposition" = String))),
+        (status = 401, description = "Authentication required"),
+        (status = 422, description = "Invalid or not allowed period, no rows, or refused under the KOR")
+    )
+)]
+#[instrument(
+    name = "obvia::tenant::vat_listings::handler::icp_pdf",
+    skip(app_state)
+)]
+pub async fn icp_pdf<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Query(query): Query<PeriodQuery>,
+) -> HandlerResult {
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let file = map_handler_err(service.icp_pdf(&query).await, app_state.clone()).await?;
+    crate::tenant::annual_accounts::handler::download_response(file)
+}

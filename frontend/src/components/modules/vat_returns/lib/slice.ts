@@ -70,6 +70,11 @@ export const intraListing = createApiThunk(
     (args: { period_start: string; period_end: string }, token, signal) =>
         api.intraListing(args.period_start, args.period_end, token, signal),
 );
+export const icpView = createApiThunk(
+    "icp/view",
+    (args: { period_start: string; period_end: string }, token, signal) =>
+        api.icpView(args.period_start, args.period_end, token, signal),
+);
 export const download = createApiThunk(
     "vat_returns/download",
     (args: { path: string }, token, signal) =>

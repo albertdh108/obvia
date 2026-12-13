@@ -59,6 +59,7 @@ pub enum PdfTemplates {
     InvoiceView,
     AnnualAccountView,
     VatReturnView,
+    IcpView,
 }
 
 impl Display for PdfTemplates {
@@ -80,6 +81,7 @@ impl Display for PdfTemplates {
             Self::InvoiceView => "invoice_view",
             Self::AnnualAccountView => "annual_account_view",
             Self::VatReturnView => "vat_return_view",
+            Self::IcpView => "icp_view",
         };
         write!(f, "templates/{template}.typ")
     }

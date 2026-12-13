@@ -76,6 +76,9 @@ const VatClientListing = lazy(
 const VatIntraListing = lazy(
     () => import("@/components/modules/vat_returns/IntraListing"),
 );
+const VatIcpListing = lazy(
+    () => import("@/components/modules/vat_returns/IcpListing"),
+);
 
 const InventoryEdit = lazy(() => import("@/components/modules/inventory/Edit"));
 const InventoryList = lazy(() => import("@/components/modules/inventory/List"));
@@ -278,6 +281,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/fiche-28150", element: Fiches28150, isPrivate: true },
     { path: "/eves-beszamolo", element: AnnualAccounts, isPrivate: true },
     { path: "/afa-lista/kozossegi", element: VatIntraListing, isPrivate: true },
+    { path: "/afa-lista/icp", element: VatIcpListing, isPrivate: true },
     {
         path: "/bankkivonat/reszletek/:id",
         element: BankStatementView,

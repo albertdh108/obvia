@@ -115,6 +115,31 @@ export const intraListingRowSchema = z.looseObject({
     amount: amount,
 });
 
+/** A customer VAT number on the Dutch ICP listing, amounts in whole euros. */
+export const icpRowSchema = z.looseObject({
+    customer_id: nullableString,
+    name: nullableString,
+    country: nullableString,
+    vat_number: nullableString,
+    goods: nullableString,
+    services: nullableString,
+    triangular: nullableString,
+    /** `no_vat_number` or `not_eu`: the row is not on the form. */
+    problem: nullableString,
+});
+
+/** The Dutch ICP listing of a period, checked against rubriek 3b. */
+export const icpViewSchema = z.looseObject({
+    period_start: z.string(),
+    period_end: z.string(),
+    period: nullableString,
+    deadline: nullableString,
+    rows: z.array(icpRowSchema),
+    total: nullableString,
+    return_3b: nullableString,
+    difference: nullableString,
+});
+
 /** Field errors of the update (manual grids). */
 export const vatReturnErrorSchema = z.looseObject({
     grid_61: nullableString,
@@ -142,6 +167,9 @@ export const isClientListingResponse = schemaGuard(
 export const isIntraListingResponse = schemaGuard(
     successResponseSchema(z.array(intraListingRowSchema)),
 );
+export const isIcpViewResponse = schemaGuard(
+    successResponseSchema(icpViewSchema),
+);
 export const isVatReturnError = schemaGuard(vatReturnErrorSchema);
 export const isAnySuccessResponse = schemaGuard(anySuccessResponseSchema);
 
@@ -149,4 +177,6 @@ export type VatReturn = z.infer<typeof vatReturnSchema>;
 export type GridLine = z.infer<typeof gridLineSchema>;
 export type ClientListingRow = z.infer<typeof clientListingRowSchema>;
 export type IntraListingRow = z.infer<typeof intraListingRowSchema>;
+export type IcpRow = z.infer<typeof icpRowSchema>;
+export type IcpView = z.infer<typeof icpViewSchema>;
 export type VatReturnErrors = z.infer<typeof vatReturnErrorSchema>;

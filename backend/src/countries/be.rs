@@ -146,6 +146,15 @@ pub fn vat_return_grids(on: NaiveDate) -> &'static str {
     file(&version.file)
 }
 
+/// The reports of the Belgian pack: all of [`crate::countries::REPORTS`]
+/// but the Dutch ICP listing.
+pub const REPORTS: [&str; 4] = [
+    "vat_returns",
+    "vat_listings",
+    "fiches_28150",
+    "annual_accounts",
+];
+
 /// The VAT return grids valid on `on`, parsed once per version; `None`
 /// before the first version Obvia has.
 pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
@@ -265,7 +274,7 @@ impl CountryPack for Belgium {
         legal_mentions(on)
     }
     fn reports(&self) -> &'static [&'static str] {
-        &crate::countries::REPORTS
+        &REPORTS
     }
     fn bank_formats(&self) -> &'static [&'static str] {
         &[crate::countries::CODA]

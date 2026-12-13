@@ -27,18 +27,31 @@ use axum::routing::get;
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    Router::new().nest(
-        "/vat_listings",
-        Router::new()
-            .route("/clients", get(handler::clients::<A>))
-            .route("/clients_xml", get(handler::clients_xml::<A>))
-            .route("/intra", get(handler::intra::<A>))
-            .route("/intra_xml", get(handler::intra_xml::<A>))
-            .layer(from_fn_with_state(
-                (module.clone(), Feature::Report("vat_listings")),
-                require_feature::<A>,
-            ))
-            .layer(from_fn_with_state(module.clone(), require_auth))
-            .with_state(module),
-    )
+    Router::new()
+        .nest(
+            "/icp",
+            Router::new()
+                .route("/view", get(handler::icp::<A>))
+                .route("/pdf", get(handler::icp_pdf::<A>))
+                .layer(from_fn_with_state(
+                    (module.clone(), Feature::Report(super::icp::REPORT)),
+                    require_feature::<A>,
+                ))
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module.clone()),
+        )
+        .nest(
+            "/vat_listings",
+            Router::new()
+                .route("/clients", get(handler::clients::<A>))
+                .route("/clients_xml", get(handler::clients_xml::<A>))
+                .route("/intra", get(handler::intra::<A>))
+                .route("/intra_xml", get(handler::intra_xml::<A>))
+                .layer(from_fn_with_state(
+                    (module.clone(), Feature::Report("vat_listings")),
+                    require_feature::<A>,
+                ))
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module),
+        )
 }
