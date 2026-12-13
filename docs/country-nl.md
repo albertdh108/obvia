@@ -257,6 +257,24 @@ Differences with the Belgian engine, found in this design:
 4. **No XML** in phase D: the output is a screen and a PDF in the order of
    the form, for manual entry (see Filing).
 
+### As built (D4b, 13 Dec 2026)
+
+| Part | What |
+|---|---|
+| Data | `countries/nl/vat_return_grids.json`, dated in `versions.json` (`ob_aangifte`, from 1 January 2026, the year of the 2026 explanation; earlier periods not checked) |
+| Stored codes | the rubriek for the Omzet column (`1a`), the rubriek with `B` for the Btw column (`1aB`); `form_grids` maps every stored code to its form grid (`1a_omzet`, `1a_btw`, ..., `5b_btw`), a unit test checks that each code of the rules is mapped and shown once in the layout |
+| Sales | S 21 % (19 % before October 2012) 1a; S 9 % (6 % before 2019) 1b; Z 1e; AE at home 1e; AE to an EU business 3b; K to the EU 3b; G 3a; E not reported. Credit notes lower the same rubriek (negative) |
+| Purchases | deductible VAT 5b; VAT shifted to us at home 2a, from the EU 4b, from outside the EU 4a (turnover and VAT, and the VAT again in 5b); purchases are otherwise not on the return |
+| Manual | 1c (turnover and VAT), 1d (VAT), 3c (turnover), typed in |
+| Totals | 5a = the VAT of 1a-1d, 2a, 4a, 4b; 5b; total = 5a - 5b, positive to pay |
+| Whole euros | "Rond alle bedragen af op hele euro's. Dit mag u in uw voordeel doen. Zet bij negatieve bedragen een minteken (-) voor het bedrag." (2026 explanation, p. 10, "Bedragen afronden"). Obvia rounds every VAT due amount down, 5b up, a turnover to the nearest euro, and computes 5a and the total from the rounded amounts, as "Het aangifteprogramma berekent automatisch het bedrag dat u moet betalen of terugvraagt" (p. 16). The stored amounts and the settlement entry stay in cents; the rounding difference stays on 1550 |
+| Screen and PDF | the form in its order with the Dutch labels (also in fr, en, hu), the whole euros to type with the exact amount below, a click on an amount shows the documents; PDF `GET /api/vat_returns/pdf?id=` in the same order. No XML button |
+| Closing | without a file: settlement entry and period lock as for Belgium |
+| Settlement | `setup.json`: 1550 btw-afdracht (RGS BSchBepBaf) for both what is owed and what is reclaimed: one current account with the Belastingdienst |
+| KOR | while the KOR applies, `vat_returns` is not in the company's reports (menu hidden) and creating or closing a return is refused |
+| Test | `ob_aangifte_on_a_database`: an NL company with sales at 21, 9 and 0 %, an intra-Community supply, a domestic reverse charge, a credit note, a domestic purchase and one from the EU with reverse charge; every rubriek, 5a, 5b and the total in cents and in whole euros, a typed 1d, the drill-down, the PDF, closing without file with the settlement on 1550 and the lock, and the refusal under the KOR |
+| Open, for the accountant (D10) | AE services to customers outside the EU are put in 1e; EU services on immovable property (2a, not 4b) are not told apart from other EU services; 2a's columns are not named in the explanation; whether rounding the turnover to the nearest euro (not "in your favour") is what the accountant wants |
+
 ## Filing
 
 | Way | What it needs | Fit for phase D |
@@ -549,6 +567,19 @@ seller key `small_business_exemption` read by `invoice_view.typ` (no VAT
 table, the mention), the RF label and groups of four on the PDF and the
 invoice screen, `GET`/`PUT /api/countries/small_business`,
 `CompanyPack.small_business_limit`, the settings panel.
+D4b: closing a return of a pack without a filing (no XML; migration
+20261219090000 drops the "closed needs xml" check), optional listing fields
+and the new `form` fields `layout`, `whole_euros` (`Pack::whole_euros`) and
+`not_booked` (Belgium: 61, 62, was hard-coded) in
+`tenant/vat_return/pack.rs`; the view fields `country`, `filing`,
+`manual_codes`, `layout`, `whole_euros`; manual grids by code (`grids`)
+and form grid codes beyond two digits in the update and the drill-down;
+`GET /api/vat_returns/pdf` (`vat_returns/print.rs`,
+`templates/vat_return_view.typ`); no return under the small business
+exemption (create and close refused, `vat_returns` left out of
+`CompanyPack.reports`); setup accounts `vat_settlement_payable` and
+`vat_settlement_recoverable`; the test-only `WITH_UNFINISHED` override of
+`countries::pack`; the screen `vat_returns/FormView.tsx`.
 
 | Step | Content | Size |
 |---|---|---|

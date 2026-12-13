@@ -150,14 +150,36 @@ pub struct Form {
     pub deductible: Vec<String>,
     pub balance_due: String,
     pub balance_recoverable: String,
+    /// The grids of the XML; only with a filing (Belgium).
+    #[serde(default)]
     pub xml_grids: Vec<String>,
+    // The listings (Belgium); empty for a pack without listings.
+    #[serde(default)]
     pub client_listing_base: Vec<String>,
+    #[serde(default)]
     pub client_listing_credit: Vec<String>,
+    #[serde(default)]
     pub client_listing_vat: Vec<String>,
+    #[serde(default)]
     pub client_listing_credit_vat: Vec<String>,
+    #[serde(default)]
     pub client_listing_threshold: String,
+    #[serde(default)]
     pub intra_listing: BTreeMap<String, String>,
+    #[serde(default)]
     pub intra_listing_credit: Vec<String>,
+    /// Manual grids the settlement entry does not book (Belgium: 61, 62),
+    /// left out of the balance compared with the books.
+    #[serde(default)]
+    pub not_booked: Vec<String>,
+    /// The form takes whole euros (the Netherlands): see
+    /// [`Pack::whole_euros`].
+    #[serde(default)]
+    pub whole_euros: bool,
+    /// The form in its order, for the screen and the PDF of a pack without
+    /// a screen of its own (Belgium has one); empty: none.
+    #[serde(default)]
+    pub layout: Vec<FormSection>,
     /// Stored codes carry a listing letter that the form grid drops
     /// (`46L` counts in 46): Belgium.
     #[serde(default)]
@@ -166,6 +188,36 @@ pub struct Form {
     /// (e.g. the VAT column of a Dutch rubriek, `1aB`, in its own line).
     #[serde(default)]
     pub form_grids: BTreeMap<String, String>,
+}
+
+/// A part of the form (the Dutch "1 Prestaties binnenland").
+#[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FormSection {
+    /// The title per language (nl, fr, en, hu).
+    pub title: BTreeMap<String, String>,
+    pub rows: Vec<FormRow>,
+}
+
+/// A line of the form: its code, its label and the form grids of its
+/// columns.
+#[derive(Clone, Debug, Deserialize, serde::Serialize, PartialEq, utoipa::ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FormRow {
+    /// The code on the form ("1a", "5b").
+    pub code: String,
+    /// The label per language; the form's own words in its language.
+    pub label: BTreeMap<String, String>,
+    /// The form grid of the turnover column (Omzet), if it has one.
+    #[serde(default)]
+    pub turnover: Option<String>,
+    /// The form grid of the VAT column (Btw), if it has one.
+    #[serde(default)]
+    pub vat: Option<String>,
+    /// A line the return computes: `due` (sum of the `due` grids),
+    /// `deductible`, or `balance` (due minus deductible).
+    #[serde(default)]
+    pub computed: Option<String>,
 }
 
 /// The file the return and the listings are filed with.
@@ -544,7 +596,65 @@ pub struct ReturnTotals {
     pub deductible: BigDecimal,
 }
 
+/// A return in whole euros, as typed on a form that takes no cents.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WholeEuros {
+    /// Every form grid of the totals but the balance, rounded.
+    pub grids: BTreeMap<String, BigDecimal>,
+    /// The sum of the rounded `due` grids.
+    pub due: BigDecimal,
+    /// The sum of the rounded `deductible` grids.
+    pub deductible: BigDecimal,
+    /// Due minus deductible: positive to pay, negative to recover.
+    pub balance: BigDecimal,
+}
+
 impl Pack {
+    /// The totals in whole euros when the form takes them
+    /// (`form.whole_euros`). Every amount is rounded to whole euros, in the
+    /// company's favour as the Dutch rule allows ("Rond alle bedragen af op
+    /// hele euro's. Dit mag u in uw voordeel doen.", Belastingdienst,
+    /// Toelichting bij de btw-aangifte 2026, OB 073, "Bedragen afronden"):
+    /// the VAT due down, the deductible VAT up, a turnover to the nearest
+    /// euro (it does not change the tax). The due, deductible and balance
+    /// are the sums of the rounded grids, as the return program computes
+    /// them.
+    pub fn whole_euros(&self, totals: &ReturnTotals) -> Option<WholeEuros> {
+        use bigdecimal::RoundingMode;
+        if !self.form.whole_euros {
+            return None;
+        }
+        let mut grids = BTreeMap::new();
+        for (code, amount) in &totals.grids {
+            if *code == self.form.balance_due || *code == self.form.balance_recoverable {
+                continue;
+            }
+            let mode = if self.form.due.contains(code) {
+                RoundingMode::Floor
+            } else if self.form.deductible.contains(code) {
+                RoundingMode::Ceiling
+            } else {
+                RoundingMode::HalfUp
+            };
+            grids.insert(code.clone(), amount.with_scale_round(0, mode));
+        }
+        let sum = |codes: &[String]| -> BigDecimal {
+            codes
+                .iter()
+                .filter_map(|c| grids.get(c))
+                .fold(BigDecimal::zero().with_scale(0), |s, v| s + v)
+        };
+        let due = sum(&self.form.due);
+        let deductible = sum(&self.form.deductible);
+        let balance = &due - &deductible;
+        Some(WholeEuros {
+            grids,
+            due,
+            deductible,
+            balance,
+        })
+    }
+
     /// Adds manual grids to the computed sums and works out XX, YY and the
     /// balance grid.
     pub fn totals(

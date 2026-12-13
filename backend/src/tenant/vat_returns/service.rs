@@ -32,7 +32,7 @@ use chrono::Datelike;
 use serde_json::json;
 use uuid::Uuid;
 
-pub const NO_PACK: &str = "Az áfabevallás csak belga cégnél érhető el";
+pub const NO_PACK: &str = "A cég országára az Obviában nincs áfabevallás";
 pub const BAD_START: &str = "A hónap vagy a negyedév első napját adja meg (a beállítások szerint)";
 pub const NOT_NEXT: &str = "Csak az utolsó bevallás utáni időszakra készíthető új bevallás";
 pub const EXISTS: &str = "Erre az időszakra már van bevallás";
@@ -78,6 +78,13 @@ pub trait VatReturnsService {
         id: &str,
     ) -> impl Future<Output = AccountingServiceResult<Vec<GridLine>>> + Send;
     fn xml(&self, id: &str) -> impl Future<Output = AccountingServiceResult<XmlFile>> + Send;
+    /// The PDF of a return with a form layout (the Netherlands).
+    fn pdf(
+        &self,
+        id: &str,
+    ) -> impl Future<
+        Output = AccountingServiceResult<crate::tenant::annual_accounts::model::Download>,
+    > + Send;
     fn delete(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<()>> + Send;
 }
 
@@ -115,6 +122,9 @@ where
             CreateOutcome::Created(id) => Ok(repo.get(id).await?),
             CreateOutcome::NoPack => Err(AccountingServiceError::Rule(NO_PACK)),
             CreateOutcome::BadStart => Err(field("period_start", BAD_START)),
+            CreateOutcome::SmallBusiness => Err(AccountingServiceError::Rule(
+                crate::countries::small_business::NO_VAT_RETURN,
+            )),
             CreateOutcome::NotNext => Err(field("period_start", NOT_NEXT)),
             CreateOutcome::Exists => Err(AccountingServiceError::Duplicate {
                 message: EXISTS,
@@ -128,6 +138,13 @@ where
         let parsed = ManualGrids::parse(input).map_err(AccountingServiceError::Fields)?;
         let repo = self.module().vat_returns_repo(tenant)?;
         let current = repo.get(parsed.id).await?;
+        if let Some(code) = parsed
+            .grids
+            .keys()
+            .find(|code| !current.manual_codes.contains(code))
+        {
+            return Err(field(&format!("grid_{code}"), GRID_INVALID));
+        }
         if parsed.grids.contains_key("91") && current.period_end.month() != 12 {
             return Err(field("grid_91", GRID_91_ONLY_DECEMBER));
         }
@@ -154,6 +171,9 @@ where
             CloseOutcome::AlreadyClosed => Err(rule(CLOSED)),
             CloseOutcome::EarlierOpen => Err(rule(EARLIER_OPEN)),
             CloseOutcome::NoPack => Err(rule(NO_PACK)),
+            CloseOutcome::SmallBusiness => {
+                Err(rule(crate::countries::small_business::NO_VAT_RETURN))
+            }
             CloseOutcome::SettlementAccounts => Err(rule(SETTLEMENT_ACCOUNTS)),
             CloseOutcome::NoJournal => Err(rule(NO_JOURNAL)),
             CloseOutcome::NoFiscalYear => Err(rule(NO_FISCAL_YEAR)),
@@ -166,7 +186,7 @@ where
         let tenant = self.active_tenant()?;
         let id = parse_id(id).map_err(|e| field("id", e))?;
         let grid = grid.trim();
-        if grid.len() != 2 || !grid.bytes().all(|b| b.is_ascii_digit()) {
+        if !crate::tenant::vat_returns::dto::grid_code_ok(grid) {
             return Err(field("grid", GRID_INVALID));
         }
         Ok(self
@@ -174,6 +194,32 @@ where
             .vat_returns_repo(tenant)?
             .lines(id, grid.to_string())
             .await?)
+    }
+
+    async fn pdf(
+        &self,
+        id: &str,
+    ) -> AccountingServiceResult<crate::tenant::annual_accounts::model::Download> {
+        use crate::common::pdf::{PdfGenerator, PdfTemplates};
+        use crate::tenant::vat_returns::print::{NO_PRINT, print_return};
+        let tenant = self.active_tenant()?;
+        let id = parse_id(id).map_err(|e| field("id", e))?;
+        let view = self.module().vat_returns_repo(tenant)?.get(id).await?;
+        let owner = self.module().owner_profile_repo(tenant)?.get_full().await?;
+        let document = print_return(
+            &view,
+            &owner.name,
+            owner.vat_number.as_deref().unwrap_or_default(),
+            crate::common::i18n::current(),
+        )
+        .ok_or(AccountingServiceError::Rule(NO_PRINT))?;
+        let content = PdfGenerator::gen_pdf_temporary(&PdfTemplates::VatReturnView, document)
+            .map_err(|e| AccountingServiceError::Internal(e.to_string()))?;
+        Ok(crate::tenant::annual_accounts::model::Download {
+            file_name: format!("btw-aangifte-{}.pdf", view.period_start.format("%Y-%m-%d")),
+            content_type: "application/pdf",
+            content,
+        })
     }
 
     async fn without_grids(&self, id: &str) -> AccountingServiceResult<Vec<GridLine>> {

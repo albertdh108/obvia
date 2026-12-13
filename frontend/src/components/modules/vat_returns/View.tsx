@@ -19,7 +19,7 @@
 
 import React, { useCallback, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Download, Lock, Save, Trash } from "lucide-react";
+import { Download, FileText, Lock, Save, Trash } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, FieldErrorV2, Input } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -62,18 +62,21 @@ import {
     gridText,
     hasLines,
     isManualGrid,
-    type ManualGrid,
     MANUAL_GRIDS,
 } from "./lib/grids";
 import { manualToApi, periodLabel, saveBlob } from "./lib/helpers";
 import { GridLinesDialog } from "./GridLinesDialog";
+import { FormView } from "./FormView";
 import { ReturnStatus } from "./ReturnStatus";
 
-type ManualForm = Record<ManualGrid, string>;
+type ManualForm = Record<string, string>;
 
 function manualForm(data: VatReturn): ManualForm {
-    const form = {} as ManualForm;
-    for (const code of MANUAL_GRIDS) {
+    const form: ManualForm = {};
+    const codes = data.layout?.length
+        ? (data.manual_codes ?? [])
+        : MANUAL_GRIDS;
+    for (const code of codes) {
         const value = gridText(data.manual_grids, code);
         form[code] = value === "" ? "" : formatAmount(value).replace(/\s/g, "");
     }
@@ -91,7 +94,10 @@ export default function View() {
     const [errors, setErrors] = React.useState<VatReturnErrors | null>(null);
     const [confirm, setConfirm] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
-    const [grid, setGrid] = React.useState<GridCode | "none" | null>(null);
+    const [grid, setGrid] = React.useState<{
+        code: GridCode | "none" | (string & {});
+        label?: string;
+    } | null>(null);
 
     const load = useCallback(async () => {
         if (typeof id !== "string") return;
@@ -110,6 +116,9 @@ export default function View() {
 
     if (data === null || form === null) return null;
     const draft = data.status === "draft";
+    // A form with a layout (the Netherlands): its own lines, no XML file.
+    const withLayout = (data.layout ?? []).length > 0;
+    const withFile = data.filing !== "none";
     const withoutGrids = data.entries_without_grids ?? 0;
     const difference =
         data.balance_difference != null && Number(data.balance_difference) !== 0
@@ -128,9 +137,19 @@ export default function View() {
                 input: {
                     id: data.id,
                     updated_at: data.updated_at ?? "",
-                    grid_61: manualToApi(form["61"]),
-                    grid_62: manualToApi(form["62"]),
-                    grid_91: manualToApi(form["91"]),
+                    grid_61: withLayout ? "" : manualToApi(form["61"] ?? ""),
+                    grid_62: withLayout ? "" : manualToApi(form["62"] ?? ""),
+                    grid_91: withLayout ? "" : manualToApi(form["91"] ?? ""),
+                    ...(withLayout
+                        ? {
+                              grids: Object.fromEntries(
+                                  Object.entries(form).map(([code, value]) => [
+                                      code,
+                                      manualToApi(value),
+                                  ]),
+                              ),
+                          }
+                        : {}),
                 },
             }),
         ).unwrap();
@@ -175,6 +194,14 @@ export default function View() {
             saveBlob(result.data, `intervat-${data.period_start}.xml`);
     };
 
+    const handlePdf = async () => {
+        const result = await dispatch(
+            download({ path: xmlPath.vatReturnPdf(data.id) }),
+        ).unwrap();
+        if (result.kind === "success")
+            saveBlob(result.data, `btw-aangifte-${data.period_start}.pdf`);
+    };
+
     const info: [string, React.ReactNode][] = [
         [t("vat.period"), periodLabel(data.period_start, data.period_end)],
         [t("common.status"), <ReturnStatus status={data.status} />],
@@ -202,7 +229,7 @@ export default function View() {
                         aria-label={`${t("vat.grid")} ${code}`}
                         className="text-right"
                         inputMode="decimal"
-                        value={form[code]}
+                        value={form[code] ?? ""}
                         aria-invalid={!!error}
                         onChange={(e) =>
                             setForm({ ...form, [code]: e.target.value })
@@ -220,7 +247,8 @@ export default function View() {
             {grid ? (
                 <GridLinesDialog
                     returnId={data.id}
-                    grid={grid}
+                    grid={grid.code}
+                    label={grid.label}
                     onClose={() => setGrid(null)}
                 />
             ) : null}
@@ -257,12 +285,22 @@ export default function View() {
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <ButtonGroup orientation="responsive" className="ml-auto">
-                        <Button
-                            variant="outline"
-                            onClick={() => void handleDownload()}
-                        >
-                            {t("vat.download_xml")} <Download />
-                        </Button>
+                        {withFile ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleDownload()}
+                            >
+                                {t("vat.download_xml")} <Download />
+                            </Button>
+                        ) : null}
+                        {withLayout ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => void handlePdf()}
+                            >
+                                {t("vat.download_pdf")} <FileText />
+                            </Button>
+                        ) : null}
                         {draft ? (
                             <>
                                 <Button
@@ -302,7 +340,7 @@ export default function View() {
                                 <button
                                     type="button"
                                     className="underline"
-                                    onClick={() => setGrid("none")}
+                                    onClick={() => setGrid({ code: "none" })}
                                 >
                                     {t("vat.without_grids_show")}
                                 </button>
@@ -331,12 +369,23 @@ export default function View() {
                             ))}
                         </TableBody>
                     </Table>
-                    {draft ? (
+                    {draft && !withLayout ? (
                         <p className="text-sm text-muted-foreground">
                             {t("vat.manual_hint")}
                         </p>
                     ) : null}
-                    {GRID_SECTIONS.map((section) => (
+                    {withLayout ? (
+                        <FormView
+                            data={data}
+                            manual={form}
+                            onManual={(code, value) =>
+                                setForm({ ...form, [code]: value })
+                            }
+                            errors={errors}
+                            onLines={(code, label) => setGrid({ code, label })}
+                        />
+                    ) : null}
+                    {(withLayout ? [] : GRID_SECTIONS).map((section) => (
                         <section key={section.key} data-testid="grid-section">
                             <h3 className="mb-2 font-semibold">
                                 {t(`vat.sections.${section.key}`)}
@@ -354,7 +403,7 @@ export default function View() {
                                                         type="button"
                                                         className="underline"
                                                         onClick={() =>
-                                                            setGrid(code)
+                                                            setGrid({ code })
                                                         }
                                                     >
                                                         {code}

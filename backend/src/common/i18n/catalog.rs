@@ -3192,10 +3192,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Une remise sur l’ensemble du document ne peut pas être reprise automatiquement ; saisissez-le à la main",
     },
     Entry {
-        hu: "Az áfabevallás csak belga cégnél érhető el",
-        en: "The VAT return is only available for a Belgian company",
-        nl: "De btw-aangifte is alleen beschikbaar voor een Belgisch bedrijf",
-        fr: "La déclaration TVA n’est disponible que pour une entreprise belge",
+        hu: "A cég országára az Obviában nincs áfabevallás",
+        en: "Obvia has no VAT return for the company's country",
+        nl: "Obvia heeft geen btw-aangifte voor het land van het bedrijf",
+        fr: "Obvia n’a pas de déclaration TVA pour le pays de l’entreprise",
     },
     Entry {
         hu: "A hónap vagy a negyedév első napját adja meg (a beállítások szerint)",
@@ -4144,5 +4144,47 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Payment reference",
         nl: "Betalingskenmerk",
         fr: "Référence de paiement",
+    },
+    Entry {
+        hu: "Kisvállalkozói mentesség (KOR) alatt nincs áfabevallás: kapcsolja ki a mentességet",
+        en: "Under the small business scheme (KOR) there is no VAT return: turn the scheme off first",
+        nl: "Onder de kleineondernemersregeling (KOR) doet u geen btw-aangifte: zet de regeling eerst uit",
+        fr: "Sous le régime des petites entreprises (KOR), il n'y a pas de déclaration TVA : désactivez d'abord le régime",
+    },
+    Entry {
+        hu: "Ehhez a bevalláshoz nincs nyomtatható nyomtatvány",
+        en: "This return has no printable form",
+        nl: "Deze aangifte heeft geen afdrukbaar formulier",
+        fr: "Cette déclaration n’a pas de formulaire imprimable",
+    },
+    Entry {
+        hu: "Áfabevallás",
+        en: "VAT return",
+        nl: "Btw-aangifte",
+        fr: "Déclaration TVA",
+    },
+    Entry {
+        hu: "Tervezet",
+        en: "Draft",
+        nl: "Concept",
+        fr: "Brouillon",
+    },
+    Entry {
+        hu: "Időszak",
+        en: "Period",
+        nl: "Periode",
+        fr: "Période",
+    },
+    Entry {
+        hu: "Egész euróban, az adózó javára kerekítve",
+        en: "In whole euros, rounded in the company's favour",
+        nl: "In hele euro's, afgerond in uw voordeel",
+        fr: "En euros entiers, arrondis en faveur de l’entreprise",
+    },
+    Entry {
+        hu: "Forgalom",
+        en: "Turnover",
+        nl: "Omzet",
+        fr: "Chiffre d’affaires",
     },
 ];

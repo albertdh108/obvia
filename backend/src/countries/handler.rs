@@ -254,12 +254,30 @@ pub struct CompanyPack {
 
 /// The pack of a company in `country`.
 pub fn company_pack_view(country: Option<String>) -> CompanyPack {
+    company_pack_view_with(country, &small_business::Setting::default())
+}
+
+/// The pack of a company in `country` with its small business exemption
+/// setting: under the exemption (the Dutch KOR) the VAT return is hidden.
+pub fn company_pack_view_with(
+    country: Option<String>,
+    small_business: &small_business::Setting,
+) -> CompanyPack {
     let pack = crate::countries::pack_of(country.as_deref());
     let owned = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect();
     CompanyPack {
         country,
         pack: pack.country().to_string(),
-        reports: owned(pack.reports()),
+        reports: {
+            let today = crate::countries::eu::today();
+            let exempt =
+                pack.small_business_exemption(today).is_some() && small_business.applies_on(today);
+            pack.reports()
+                .iter()
+                .filter(|r| !(exempt && **r == "vat_returns"))
+                .map(|r| (*r).to_string())
+                .collect()
+        },
         bank_formats: owned(pack.bank_formats()),
         chart_templates: owned(pack.chart_templates()),
         account_reference_scheme: pack.account_reference_scheme().map(str::to_string),
@@ -293,16 +311,20 @@ pub async fn get_company<A: AppStateInterface>(
         let tenant_id = claims
             .active_tenant()
             .ok_or(AccountingServiceError::Unauthorized)?;
-        Ok::<_, AccountingServiceError>(
-            app_state
-                .countries_repo(tenant_id)?
-                .company_country()
-                .await?,
-        )
+        let repo = app_state.countries_repo(tenant_id)?;
+        Ok::<_, AccountingServiceError>((
+            repo.company_country().await?,
+            repo.small_business_setting().await?,
+        ))
     }
     .await;
-    let country = map_handler_err(country, app_state.clone()).await?;
-    respond(app_state, StatusCode::OK, company_pack_view(country)).await
+    let (country, setting) = map_handler_err(country, app_state.clone()).await?;
+    respond(
+        app_state,
+        StatusCode::OK,
+        company_pack_view_with(country, &setting),
+    )
+    .await
 }
 
 /// `?year=YYYY` (default: this year).

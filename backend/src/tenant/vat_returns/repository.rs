@@ -33,7 +33,9 @@ use crate::tenant::vat_return::record::{
     ENTRIES_WITHOUT_GRIDS, NO_GRIDS, has_vat_return, pack_on, regrade_period,
 };
 use crate::tenant::vat_return::xml::{self, XmlError, amount};
-use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
+use crate::tenant::vat_returns::model::{
+    GridLine, VatReturnRow, VatReturnView, WholeEurosView, XmlFile,
+};
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
@@ -52,6 +54,8 @@ pub enum CreateOutcome {
     NoPack,
     /// Not the first day of a month or quarter (per the settings).
     BadStart,
+    /// The company is under the small business exemption (the Dutch KOR).
+    SmallBusiness,
     /// Returns follow each other: only the period after the last one.
     NotNext,
     Exists,
@@ -71,6 +75,8 @@ pub enum CloseOutcome {
     AlreadyClosed,
     EarlierOpen,
     NoPack,
+    /// The company is under the small business exemption (the Dutch KOR).
+    SmallBusiness,
     SettlementAccounts,
     NoJournal,
     NoFiscalYear,
@@ -235,11 +241,18 @@ async fn view_pack(conn: &mut PgConnection, row: &VatReturnRow) -> RepositoryRes
 async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
     let pack = view_pack(conn, &row).await?;
     let totals = totals_on(conn, pack, &row).await?;
-    // The balance of the return without the manual grids 61 and 62, which
-    // the settlement entry does not book: positive is to pay.
+    // The balance of the return without the manual grids the settlement
+    // entry does not book (Belgium: 61 and 62): positive is to pay.
     let manual = decimal_map(&row.manual_grids);
-    let manual_grid = |code: &str| manual.get(code).cloned().unwrap_or_default();
-    let return_due = (&totals.due - manual_grid("61")) - (&totals.deductible - manual_grid("62"));
+    let not_booked = |codes: &[String]| -> BigDecimal {
+        codes
+            .iter()
+            .filter(|c| pack.form.not_booked.contains(c))
+            .filter_map(|c| manual.get(c))
+            .fold(BigDecimal::zero(), |s, v| s + v)
+    };
+    let return_due = (&totals.due - not_booked(&pack.form.due))
+        - (&totals.deductible - not_booked(&pack.form.deductible));
     let ledger_due = ledger_due_on(conn, &row).await?;
     let entries_without_grids = count_without_grids(conn, &row).await?;
     let grid = |code: &str| {
@@ -261,6 +274,24 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
         return_balance: amount(&return_due),
         balance_difference: amount(&(&ledger_due - &return_due)),
         entries_without_grids,
+        country: pack.country.clone(),
+        filing: match pack.filing {
+            Filing::None => "none",
+            Filing::Intervat => "intervat",
+        }
+        .to_string(),
+        manual_codes: pack.form.manual.clone(),
+        layout: pack.form.layout.clone(),
+        whole_euros: pack.whole_euros(&totals).map(|w| WholeEurosView {
+            grids: w
+                .grids
+                .iter()
+                .map(|(k, v)| (k.clone(), v.to_plain_string()))
+                .collect(),
+            due: w.due.to_plain_string(),
+            deductible: w.deductible.to_plain_string(),
+            balance: w.balance.to_plain_string(),
+        }),
         grids: text_map(&totals.grids),
         manual_grids: text_map(&decimal_map(&row.manual_grids)),
         status: row.status,
@@ -418,6 +449,10 @@ impl VatReturnsRepository for PgPool {
         if pack_on(&mut tx, start).await?.is_none() {
             return Ok(CreateOutcome::NoPack);
         }
+        let company = crate::countries::pack_for(&mut tx).await?;
+        if crate::countries::small_business::applies(&mut tx, company, start).await? {
+            return Ok(CreateOutcome::SmallBusiness);
+        }
         let id: Option<Uuid> = sqlx::query_scalar(
             "INSERT INTO vat_returns (period_start, period_end, created_by_id) VALUES ($1, $2, $3)
              ON CONFLICT DO NOTHING RETURNING id",
@@ -502,6 +537,10 @@ impl VatReturnsRepository for PgPool {
         let Some(pack) = pack_on(&mut tx, row.period_start).await? else {
             return Ok(CloseOutcome::NoPack);
         };
+        let company = crate::countries::pack_for(&mut tx).await?;
+        if crate::countries::small_business::applies(&mut tx, company, row.period_start).await? {
+            return Ok(CloseOutcome::SmallBusiness);
+        }
         let (Some(payable), Some(recoverable)) = (
             settings.vat_settlement_payable_account_id,
             settings.vat_settlement_recoverable_account_id,
@@ -514,9 +553,15 @@ impl VatReturnsRepository for PgPool {
         }
         let computed = grid_sums(&mut tx, row.period_start, row.period_end).await?;
         let totals = pack.totals(&computed, &decimal_map(&row.manual_grids));
-        let xml = match xml_on(&mut tx, pack, &row, &totals).await? {
-            Ok(xml) => xml,
-            Err(e) => return Ok(CloseOutcome::Xml(e)),
+        // A pack without a filing closes without a file (typed over on the
+        // tax authority's site).
+        let xml = if pack.filing == Filing::None {
+            None
+        } else {
+            match xml_on(&mut tx, pack, &row, &totals).await? {
+                Ok(xml) => Some(xml),
+                Err(e) => return Ok(CloseOutcome::Xml(e)),
+            }
         };
 
         // The settlement entry: the balances of the VAT accounts up to the
@@ -762,10 +807,14 @@ impl VatReturnsRepository for PgPool {
                     .bind(id)
                     .fetch_one(&mut *conn)
                     .await?;
-            return Ok(XmlOutcome::File(XmlFile {
-                file_name: name,
-                content: stored.unwrap_or_default(),
-            }));
+            // Closed without a file: the pack has no filing.
+            return Ok(match stored {
+                Some(content) => XmlOutcome::File(XmlFile {
+                    file_name: name,
+                    content,
+                }),
+                None => XmlOutcome::Xml(XmlError::NoFiling),
+            });
         }
         let Some(pack) = pack_on(&mut conn, row.period_start).await? else {
             return Ok(XmlOutcome::NoPack);

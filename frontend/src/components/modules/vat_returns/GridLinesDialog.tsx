@@ -49,10 +49,14 @@ import { documentLink } from "./lib/helpers";
 export function GridLinesDialog({
     returnId,
     grid,
+    label,
     onClose,
 }: {
     returnId: string;
-    grid: GridCode | "none";
+    /** A Belgian grid, a form grid of a layout ("1a_omzet") or "none". */
+    grid: GridCode | "none" | (string & {});
+    /** The line's label on a form with a layout. */
+    label?: string;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -92,7 +96,7 @@ export function GridLinesDialog({
                     <DialogDescription>
                         {grid === "none"
                             ? t("vat.without_grids_description")
-                            : t(`vat.grids.g${grid}`)}
+                            : (label ?? t(`vat.grids.g${grid as GridCode}`))}
                     </DialogDescription>
                 </DialogHeader>
                 {rows === null ? null : rows.length === 0 ? (

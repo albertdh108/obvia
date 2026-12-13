@@ -38,6 +38,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route("/lines", get(handler::lines::<A>))
             .route("/without_grids", get(handler::without_grids::<A>))
             .route("/xml", get(handler::xml::<A>))
+            .route("/pdf", get(handler::pdf::<A>))
             .route("/delete", delete(handler::delete::<A>))
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("vat_returns")),

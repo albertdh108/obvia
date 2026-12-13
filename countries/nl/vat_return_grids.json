@@ -1,0 +1,338 @@
+{
+  "country": "NL",
+  "credit_notes": "negative",
+  "filing": "none",
+  "comment": "Aangifte omzetbelasting (OB) per the Belastingdienst, Toelichting bij de btw-aangifte (omzetbelasting) 2026, OB 073 - 1T63FD, October 2026 (\"the 2026 explanation\"); see docs/country-nl.md, VAT return. Stored codes: the rubriek for the turnover column (Omzet), the rubriek with B for the VAT column (Btw); form_grids maps every stored code to its form grid. Credit notes lower the rubriek of the invoice (negative). No file: the figures are typed in Mijn Belastingdienst Zakelijk, in whole euros (2026 explanation p. 10, \"Bedragen afronden\").",
+  "sales": [
+    {
+      "category": "S",
+      "rate": "21",
+      "base": "1a",
+      "vat": "1aB"
+    },
+    {
+      "category": "S",
+      "rate": "19",
+      "base": "1a",
+      "vat": "1aB"
+    },
+    {
+      "category": "S",
+      "rate": "9",
+      "base": "1b",
+      "vat": "1bB"
+    },
+    {
+      "category": "S",
+      "rate": "6",
+      "base": "1b",
+      "vat": "1bB"
+    },
+    {
+      "category": "Z",
+      "base": "1e"
+    },
+    {
+      "category": "AE",
+      "region": "HOME",
+      "base": "1e"
+    },
+    {
+      "category": "AE",
+      "region": "EU",
+      "base": "3b"
+    },
+    {
+      "category": "AE",
+      "region": "NON_EU",
+      "base": "1e"
+    },
+    {
+      "category": "K",
+      "region": "EU",
+      "base": "3b"
+    },
+    {
+      "category": "G",
+      "base": "3a"
+    },
+    {
+      "category": "E"
+    }
+  ],
+  "purchases": {
+    "cost_grids": [],
+    "deductible_vat": "5bB",
+    "goods_account_prefixes": [],
+    "reverse_charge": [
+      {
+        "region": "HOME",
+        "base": "2a",
+        "vat": "2aB"
+      },
+      {
+        "region": "EU",
+        "base": "4b",
+        "vat": "4bB"
+      },
+      {
+        "region": "NON_EU",
+        "base": "4a",
+        "vat": "4aB"
+      }
+    ]
+  },
+  "form": {
+    "computed": [
+      "1a",
+      "1aB",
+      "1b",
+      "1bB",
+      "1e",
+      "2a",
+      "2aB",
+      "3a",
+      "3b",
+      "4a",
+      "4aB",
+      "4b",
+      "4bB",
+      "5bB"
+    ],
+    "manual": [
+      "1c_omzet",
+      "1c_btw",
+      "1d_btw",
+      "3c_omzet"
+    ],
+    "due": [
+      "1a_btw",
+      "1b_btw",
+      "1c_btw",
+      "1d_btw",
+      "2a_btw",
+      "4a_btw",
+      "4b_btw"
+    ],
+    "deductible": [
+      "5b_btw"
+    ],
+    "balance_due": "totaal_te_betalen",
+    "balance_recoverable": "totaal_terug",
+    "whole_euros": true,
+    "form_grids": {
+      "1a": "1a_omzet",
+      "1aB": "1a_btw",
+      "1b": "1b_omzet",
+      "1bB": "1b_btw",
+      "1e": "1e_omzet",
+      "2a": "2a_omzet",
+      "2aB": "2a_btw",
+      "3a": "3a_omzet",
+      "3b": "3b_omzet",
+      "4a": "4a_omzet",
+      "4aB": "4a_btw",
+      "4b": "4b_omzet",
+      "4bB": "4b_btw",
+      "5bB": "5b_btw"
+    },
+    "layout": [
+      {
+        "title": {
+          "nl": "1 Prestaties binnenland",
+          "en": "1 Domestic supplies",
+          "fr": "1 Prestations nationales",
+          "hu": "1 Belföldi teljesítések"
+        },
+        "rows": [
+          {
+            "code": "1a",
+            "label": {
+              "nl": "Leveringen/diensten belast met hoog tarief",
+              "en": "Supplies/services taxed at the standard rate",
+              "fr": "Livraisons/services au taux normal",
+              "hu": "Általános kulccsal adózó értékesítések/szolgáltatások"
+            },
+            "turnover": "1a_omzet",
+            "vat": "1a_btw"
+          },
+          {
+            "code": "1b",
+            "label": {
+              "nl": "Leveringen/diensten belast met laag tarief",
+              "en": "Supplies/services taxed at the reduced rate",
+              "fr": "Livraisons/services au taux réduit",
+              "hu": "Kedvezményes kulccsal adózó értékesítések/szolgáltatások"
+            },
+            "turnover": "1b_omzet",
+            "vat": "1b_btw"
+          },
+          {
+            "code": "1c",
+            "label": {
+              "nl": "Leveringen/diensten belast met overige tarieven, behalve 0%",
+              "en": "Supplies/services taxed at other rates, except 0%",
+              "fr": "Livraisons/services à d'autres taux, sauf 0 %",
+              "hu": "Egyéb kulccsal adózó értékesítések/szolgáltatások, kivéve 0%"
+            },
+            "turnover": "1c_omzet",
+            "vat": "1c_btw"
+          },
+          {
+            "code": "1d",
+            "label": {
+              "nl": "Privégebruik",
+              "en": "Private use",
+              "fr": "Usage privé",
+              "hu": "Magáncélú használat"
+            },
+            "vat": "1d_btw"
+          },
+          {
+            "code": "1e",
+            "label": {
+              "nl": "Leveringen/diensten belast met 0% of niet bij u belast",
+              "en": "Supplies/services taxed at 0% or not taxed to you",
+              "fr": "Livraisons/services à 0 % ou non taxées chez vous",
+              "hu": "0%-os vagy Önnél nem adózó értékesítések/szolgáltatások"
+            },
+            "turnover": "1e_omzet"
+          }
+        ]
+      },
+      {
+        "title": {
+          "nl": "2 Verleggingsregelingen binnenland",
+          "en": "2 Domestic reverse-charge schemes",
+          "fr": "2 Autoliquidation nationale",
+          "hu": "2 Belföldi fordított adózás"
+        },
+        "rows": [
+          {
+            "code": "2a",
+            "label": {
+              "nl": "Leveringen/diensten waarbij de heffing van btw naar u is verlegd",
+              "en": "Supplies/services where the VAT has been reversed to you",
+              "fr": "Livraisons/services dont la TVA vous est reportée",
+              "hu": "Értékesítések/szolgáltatások, amelyeknél az áfa Önre hárul"
+            },
+            "turnover": "2a_omzet",
+            "vat": "2a_btw"
+          }
+        ]
+      },
+      {
+        "title": {
+          "nl": "3 Prestaties naar of in het buitenland",
+          "en": "3 Supplies to or in other countries",
+          "fr": "3 Prestations vers ou à l'étranger",
+          "hu": "3 Külföldre vagy külföldön teljesített ügyletek"
+        },
+        "rows": [
+          {
+            "code": "3a",
+            "label": {
+              "nl": "Leveringen naar landen buiten de EU (uitvoer)",
+              "en": "Supplies to countries outside the EU (export)",
+              "fr": "Livraisons hors de l'UE (exportation)",
+              "hu": "EU-n kívüli értékesítések (export)"
+            },
+            "turnover": "3a_omzet"
+          },
+          {
+            "code": "3b",
+            "label": {
+              "nl": "Leveringen naar of diensten in landen binnen de EU",
+              "en": "Supplies to or services in countries within the EU",
+              "fr": "Livraisons vers ou services dans des pays de l'UE",
+              "hu": "EU-n belüli értékesítések és szolgáltatások"
+            },
+            "turnover": "3b_omzet"
+          },
+          {
+            "code": "3c",
+            "label": {
+              "nl": "Installatie/afstandsverkopen binnen de EU",
+              "en": "Installation/distance sales within the EU",
+              "fr": "Installation/ventes à distance dans l'UE",
+              "hu": "Szerelés/távértékesítés az EU-n belül"
+            },
+            "turnover": "3c_omzet"
+          }
+        ]
+      },
+      {
+        "title": {
+          "nl": "4 Prestaties vanuit het buitenland aan u geleverd",
+          "en": "4 Supplies provided to you from abroad",
+          "fr": "4 Prestations reçues de l'étranger",
+          "hu": "4 Külföldről Önnek teljesített ügyletek"
+        },
+        "rows": [
+          {
+            "code": "4a",
+            "label": {
+              "nl": "Leveringen/diensten uit landen buiten de EU",
+              "en": "Supplies/services from countries outside the EU",
+              "fr": "Livraisons/services de pays hors UE",
+              "hu": "EU-n kívüli országokból kapott értékesítések/szolgáltatások"
+            },
+            "turnover": "4a_omzet",
+            "vat": "4a_btw"
+          },
+          {
+            "code": "4b",
+            "label": {
+              "nl": "Leveringen/diensten uit landen binnen de EU",
+              "en": "Supplies/services from countries within the EU",
+              "fr": "Livraisons/services de pays de l'UE",
+              "hu": "EU-n belüli országokból kapott értékesítések/szolgáltatások"
+            },
+            "turnover": "4b_omzet",
+            "vat": "4b_btw"
+          }
+        ]
+      },
+      {
+        "title": {
+          "nl": "5 Voorbelasting",
+          "en": "5 Input VAT",
+          "fr": "5 TVA déductible",
+          "hu": "5 Előzetesen felszámított adó"
+        },
+        "rows": [
+          {
+            "code": "5a",
+            "label": {
+              "nl": "Verschuldigde btw (rubrieken 1 t/m 4)",
+              "en": "VAT due (sections 1 to 4)",
+              "fr": "TVA due (rubriques 1 à 4)",
+              "hu": "Fizetendő áfa (1–4. rovat)"
+            },
+            "computed": "due"
+          },
+          {
+            "code": "5b",
+            "label": {
+              "nl": "Voorbelasting",
+              "en": "Input VAT",
+              "fr": "TVA déductible",
+              "hu": "Levonható áfa"
+            },
+            "vat": "5b_btw"
+          },
+          {
+            "code": "",
+            "label": {
+              "nl": "Totaal te betalen of terug te vragen",
+              "en": "Total to pay or to reclaim",
+              "fr": "Total à payer ou à récupérer",
+              "hu": "Fizetendő vagy visszaigényelhető összesen"
+            },
+            "computed": "balance"
+          }
+        ]
+      }
+    ]
+  }
+}
