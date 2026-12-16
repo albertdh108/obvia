@@ -114,6 +114,7 @@ pub async fn init_default_app(
             .merge(crate::tenant::annual_accounts::routes::routes(
                 app_state.clone(),
             ))
+            .merge(crate::tenant::audit_file::routes::routes(app_state.clone()))
             .merge(crate::tenant::opening_balances::routes::routes(
                 app_state.clone(),
             ))

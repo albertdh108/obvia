@@ -69,6 +69,7 @@ import {
     FileUser,
     Users,
     Globe,
+    FileDown,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSelect } from "@/components/language-select";
@@ -397,6 +398,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         report: "annual_accounts",
                         icon: <Landmark />,
                         isActive: location.pathname.includes("/eves-beszamolo"),
+                    },
+                    {
+                        title: t("nav.audit_file"),
+                        url: "/auditfajl",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "xaf",
+                        icon: <FileDown />,
+                        isActive: location.pathname.includes("/auditfajl"),
                     },
                     {
                         title: t("nav.accounts"),

@@ -134,6 +134,7 @@ export const en: Translation = {
         client_listing: "Client listing",
         intra_listing: "Intra-Community listing",
         icp: "ICP listing",
+        audit_file: "Audit file (XAF)",
         fiches_28150: "Forms 281.50 (fees)",
         annual_accounts: "Annual accounts",
     },
@@ -288,6 +289,7 @@ export const en: Translation = {
         client_listing: "Client listing",
         intra_listing: "Intra-Community listing",
         icp: "ICP listing",
+        audit_file: "Audit file (XAF)",
         fiches_28150: "Forms 281.50",
         annual_accounts: "Annual accounts",
     },
@@ -1328,6 +1330,13 @@ export const en: Translation = {
         download: "Download JSON file",
         download_hint:
             "Upload the file in Belcotax-on-web. Sending a form with the same key again replaces it.",
+    },
+    audit_file: {
+        title: "XML Auditfile Financieel (XAF)",
+        hint: "The books of a fiscal year as an XML Auditfile Financieel 4.0, for the Dutch tax authority or the accountant. Only the owner or the accountant of the company can download it.",
+        period_hint:
+            "Leave start and end empty for the whole fiscal year; a period must lie within the fiscal year.",
+        download: "Download audit file",
     },
     annual_accounts: {
         other_errors: "Invalid fields that are not on the screen: {{fields}}",

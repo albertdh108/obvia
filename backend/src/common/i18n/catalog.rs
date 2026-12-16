@@ -1080,6 +1080,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Seul le propriétaire de l’entreprise peut le faire",
     },
     Entry {
+        hu: "Ezt csak a cég tulajdonosa vagy könyvelője teheti meg",
+        en: "Only the owner or the accountant of the company can do this",
+        nl: "Alleen de eigenaar of de boekhouder van het bedrijf kan dit doen",
+        fr: "Seul le propriétaire ou le comptable de l’entreprise peut le faire",
+    },
+    Entry {
+        hu: "Az időszak nem esik az üzleti évbe",
+        en: "The period does not lie within the fiscal year",
+        nl: "De periode valt niet binnen het boekjaar",
+        fr: "La période ne se situe pas dans l’exercice",
+    },
+    Entry {
         hu: "Az adószám vagy a cím más országra utal, mint a cég megerősített országa",
         en: "The VAT number or the address points to another country than the company's confirmed country",
         nl: "Het btw-nummer of het adres wijst naar een ander land dan het bevestigde land van het bedrijf",
