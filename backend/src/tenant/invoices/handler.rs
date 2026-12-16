@@ -363,6 +363,7 @@ mod tests {
             email: Some("customer@example.com".to_string()),
             contact_name: None,
             billing_address: None,
+            registration_number: None,
         }
     }
 

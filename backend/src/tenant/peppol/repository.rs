@@ -157,9 +157,10 @@ async fn customer_on(
         customer_type: String,
         vat_number: Option<String>,
         billing_address: Option<Uuid>,
+        registration_number: Option<String>,
     }
     let Some(row) = sqlx::query_as::<_, Row>(
-        "SELECT id, name, customer_type, vat_number, billing_address
+        "SELECT id, name, customer_type, vat_number, billing_address, registration_number
          FROM customers WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(id)
@@ -177,6 +178,7 @@ async fn customer_on(
         name: row.name,
         customer_type: row.customer_type,
         vat_number: row.vat_number,
+        registration_number: row.registration_number,
         address_parts,
     }))
 }

@@ -131,7 +131,7 @@ pub fn registration(owner: &Value) -> Result<CompanyRegistration, Value> {
     if !fields.is_empty() {
         return Err(Value::Object(fields));
     }
-    let legal = legal_registration(&party.country, party.vat_number.as_deref());
+    let legal = legal_registration(&party.country, party.ids());
     Ok(CompanyRegistration {
         name: party.name.clone(),
         address: [Some(street.clone()), party.additional_street.clone()]
@@ -210,7 +210,7 @@ where
         let null = Value::Null;
         let buyer_copy = full.customer_copy.as_ref().unwrap_or(&null);
         let buyer = party_from_copy(buyer_copy, Some(&buyer_parts), None);
-        let found = candidates(&buyer.country, buyer.vat_number.as_deref());
+        let found = candidates(&buyer.country, buyer.ids());
         // First the own checks, with the preferred identifier.
         let draft = build_document(
             &full,
@@ -391,14 +391,15 @@ where
             return Err(AccountingServiceError::Rule(CUSTOMER_NOT_FOUND));
         };
         let party = party_from_copy(
-            &json!({ "name": customer.name, "vat_number": customer.vat_number }),
+            &json!({ "name": customer.name, "vat_number": customer.vat_number,
+                "registration_number": customer.registration_number }),
             Some(&customer.address_parts),
             None,
         );
         let found = if customer.customer_type == "natural" {
             Vec::new()
         } else {
-            candidates(&party.country, party.vat_number.as_deref())
+            candidates(&party.country, party.ids())
         };
         let on_peppol = registered_as(&*provider, &found)
             .await

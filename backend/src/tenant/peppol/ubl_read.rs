@@ -159,6 +159,8 @@ fn party(node: Node) -> UblParty {
         endpoint,
         vat_number,
         legal_id,
+        // Not kept from a received document (the legal id is above).
+        registration_number: None,
         street: get(&["StreetName"]),
         additional_street: get(&["AdditionalStreetName"]),
         city: get(&["CityName"]),

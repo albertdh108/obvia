@@ -279,6 +279,14 @@ impl CountryPack for Belgium {
     fn bank_formats(&self) -> &'static [&'static str] {
         &[crate::countries::CODA]
     }
+    /// The enterprise number (EAS 0208), made of the VAT number.
+    fn peppol_registration(
+        &self,
+        vat_number: Option<&str>,
+        _registration_number: Option<&str>,
+    ) -> Option<(&'static str, String)> {
+        vat_number.and_then(kbo::from_text).map(|n| ("0208", n))
+    }
     fn chart_templates(&self) -> &'static [&'static str] {
         &["be_mar"]
     }

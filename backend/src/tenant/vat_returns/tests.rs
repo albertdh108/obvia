@@ -844,6 +844,17 @@ async fn nl_vat_return(url: String) {
     const TAX_AE: &str = "00000000-0000-0000-0000-0000000000ae";
     const ACC_4000: &str = "00000000-0000-0000-0000-00000000a400";
 
+    // Register numbers (KvK) of the company and the Dutch customer: they go
+    // into the copies on the invoice, and from there to Peppol (D6).
+    sqlx::raw_sql(
+        "UPDATE owner_profile SET registration_number = '12345678';
+         UPDATE customers SET registration_number = '87654321'
+          WHERE id = '00000000-0000-0000-0000-0000000c0001';",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
     // Sales: 21 %, 9 %, 0 %, an intra-Community supply, a domestic reverse
     // charge, and a credit note of part of the 21 % invoice.
     let high = sales_draft(&pool, 1, 1, "2027-01-15", TAX_21, "1000.00").await;
@@ -870,6 +881,83 @@ async fn nl_vat_return(url: String) {
             .await
             .unwrap();
     assert!(crate::countries::eu::rf_valid(&reference), "{reference}");
+
+    // Peppol: KvK 0106 for the company and the Dutch customer from the
+    // copies; the Belgian customer's copy has no register number and keeps
+    // 0208 from its VAT number.
+    let copies = |id: Uuid| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_as::<_, (serde_json::Value, serde_json::Value)>(
+                "SELECT seller, customer FROM invoices WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    use crate::tenant::peppol::build::party_from_copy;
+    let (seller, buyer) = copies(high).await;
+    let legal = |copy: &serde_json::Value| party_from_copy(copy, None, None).legal_id;
+    assert_eq!(legal(&seller), Some(("0106".into(), "12345678".into())));
+    assert_eq!(legal(&buyer), Some(("0106".into(), "87654321".into())));
+    let (_, belgian) = copies(icp).await;
+    assert!(belgian.get("registration_number").is_none());
+    assert_eq!(legal(&belgian), Some(("0208".into(), "0987654321".into())));
+
+    // The customer screen stores the register number (an OIN here) through
+    // the repository, on insert and on update.
+    {
+        use crate::tenant::customers::dto::user_input::CustomerUserInput;
+        use crate::tenant::customers::repository::CustomersRepository;
+        let sub = Uuid::parse_str(USER).unwrap();
+        // The customer is read back with its author's name.
+        sqlx::query("UPDATE users SET first_name = 'Test', last_name = 'Gebruiker' WHERE id = $1")
+            .bind(sub)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let mut input = CustomerUserInput {
+            id: "".parse().unwrap(),
+            name: "Gemeente Voorbeeld".parse().unwrap(),
+            contact_name: None,
+            email: "".parse().unwrap(),
+            phone_number: "".parse().unwrap(),
+            vat_number: "".parse().unwrap(),
+            language: None,
+            payment_days: None,
+            is_customer: true,
+            is_supplier: false,
+            iban: None,
+            bic: None,
+            registration_number: Some("00000001001234567000".into()),
+            expense_account_id: None,
+            status: "active".parse().unwrap(),
+            customer_type: "legal".parse().unwrap(),
+            billing_address: None,
+            mailing_address: None,
+        };
+        let made = CustomersRepository::insert(&pool, &input, sub)
+            .await
+            .unwrap();
+        let full = CustomersRepository::get_by_id(&pool, made.id)
+            .await
+            .unwrap();
+        assert_eq!(
+            full.registration_number.as_deref(),
+            Some("00000001001234567000")
+        );
+        input.id = made.id.to_string().parse().unwrap();
+        input.registration_number = None;
+        CustomersRepository::update(&pool, &input, sub)
+            .await
+            .unwrap();
+        let full = CustomersRepository::get_by_id(&pool, made.id)
+            .await
+            .unwrap();
+        assert_eq!(full.registration_number, None);
+    }
 
     // Purchases: a domestic one with VAT, one from an EU supplier with the
     // VAT shifted to us.

@@ -67,6 +67,7 @@ import {
 } from "@/components/modules/peppol/lib/lookup";
 import BeneficiaryFields from "@/components/modules/fiches_28150/BeneficiaryFields";
 import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import { useCountries } from "@/components/modules/countries/lib/use_countries";
 import {
     beneficiaryFromApi,
     checkBeneficiary,
@@ -119,6 +120,7 @@ export default function Edit({
         is_supplier: newSupplier,
         iban: "",
         bic: "",
+        registration_number: "",
         expense_account_id: null,
         billing_address: defaultAddress(),
         mailing_address: undefined,
@@ -136,8 +138,20 @@ export default function Edit({
         React.useState<BeneficiaryErrors | null>(null);
 
     // Fiche 281.50 only for a company whose country pack has it.
-    const ficheEnabled =
-        useCompanyPack()?.reports.includes("fiches_28150") ?? false;
+    const companyPack = useCompanyPack();
+    const ficheEnabled = companyPack?.reports.includes("fiches_28150") ?? false;
+    // The register number (NL: KvK-nummer, or the OIN of a public body) is
+    // shown when the pack of the company's or the customer's country asks
+    // it, or when the customer has one.
+    const countries = useCountries();
+    const asksRegistration = (country: string | null | undefined) =>
+        countries?.countries
+            .find((c) => c.country === (country ?? "").toUpperCase())
+            ?.setup?.identifiers.includes("registration_number") ?? false;
+    const showRegistration =
+        asksRegistration(companyPack?.country) ||
+        asksRegistration(form.billing_address?.country_code) ||
+        (form.registration_number ?? "") !== "";
     const ficheFlagged =
         ficheEnabled && beneficiary.is_beneficiary && form.is_supplier === true;
     const ficheInput = (customerId: string) => ({
@@ -335,6 +349,7 @@ export default function Edit({
                                     is_supplier,
                                     iban,
                                     bic,
+                                    registration_number,
                                     expense_account_id,
                                     billing_address,
                                     mailing_address,
@@ -354,6 +369,8 @@ export default function Edit({
                                     is_supplier: is_supplier ?? false,
                                     iban: iban ?? "",
                                     bic: bic ?? "",
+                                    registration_number:
+                                        registration_number ?? "",
                                     expense_account_id:
                                         expense_account_id ?? null,
                                     billing_address:
@@ -587,6 +604,35 @@ export default function Edit({
                                 />
                                 <FieldErrorV2 error={errors?.vat_number} />
                             </Field>
+                            {showRegistration ? (
+                                <Field
+                                    data-invalid={isInvalidField(
+                                        "registration_number",
+                                    )}
+                                >
+                                    <FieldLabel htmlFor="registration_number">
+                                        {t("common.registration_number")}
+                                    </FieldLabel>
+                                    <Input
+                                        id="registration_number"
+                                        type="text"
+                                        value={form.registration_number ?? ""}
+                                        onChange={(e) => {
+                                            clearError("registration_number");
+                                            setFormField(
+                                                "registration_number",
+                                                e.target.value,
+                                            );
+                                        }}
+                                        aria-invalid={isInvalidField(
+                                            "registration_number",
+                                        )}
+                                    />
+                                    <FieldErrorV2
+                                        error={errors?.registration_number}
+                                    />
+                                </Field>
+                            ) : null}
                             <Field data-invalid={isInvalidField("status")}>
                                 <FieldLabel htmlFor="status">
                                     {t("common.status")}

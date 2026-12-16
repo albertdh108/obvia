@@ -36,8 +36,10 @@ In Belgium structured B2B e-invoices are compulsory since 1 January 2026.
   the identifier of a party (first step of phase A in
   `docs/european-standard.md`): Belgium `0208` + enterprise number (the
   10 digits of the BE VAT number, or the enterprise number of a party
-  without VAT number); Netherlands `0106` (KVK) later; fallback the VAT
-  scheme of the country (`9925` for BE VAT, `9944` NL, ...).
+  without VAT number); Netherlands `0106` (KvK) or `0190` (OIN) from the
+  register number, by the pack (`CountryPack::peppol_registration`, D6 in
+  `docs/country-nl.md`); fallback the VAT scheme of the country (`9925`
+  for BE VAT, `9944` NL, ...).
 - **Tax categories** S/Z/E/AE/K/G/O as already stored on the tax rates
   (section 2); exemption reason text and code (`VATEX-EU-AE`, `VATEX-EU-IC`,
   `VATEX-EU-G`, ...) from the tax rate.
@@ -171,8 +173,9 @@ Differences from the design above, and details it left open:
   keep `address_parts` (street, additional, postal_code, city,
   country_code). Invoices made final before this use the current address
   of the owner or customer.
-- **Recipient**: tried as `0208:` (enterprise number) and then as the VAT
-  scheme (`9925:` for BE); the first one found on Peppol is used and kept
+- **Recipient**: tried as the legal registration of the customer's
+  country (`0208:` enterprise number for BE, `0106:` KvK or `0190:` OIN
+  for NL) and then as the VAT scheme (`9925:` BE, `9944:` NL); the first one found on Peppol is used and kept
   on the customer.
 - **Finalize with `send_peppol`**: the invoice is final first; a problem
   with sending is stored as a failed attempt (errors shown on the

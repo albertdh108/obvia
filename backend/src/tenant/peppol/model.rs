@@ -75,6 +75,8 @@ pub struct PeppolCustomer {
     pub name: String,
     pub customer_type: String,
     pub vat_number: Option<String>,
+    /// Company register number (KvK, OIN).
+    pub registration_number: Option<String>,
     /// `address_parts` of the billing address (Null when none).
     pub address_parts: Value,
 }

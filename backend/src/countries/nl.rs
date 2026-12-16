@@ -75,6 +75,17 @@ pub fn identifier_ok(key: &str, number: &str) -> bool {
         .is_some_and(|(_, format)| format.is_match(number))
 }
 
+/// The Peppol legal registration of a Dutch register number: the first of
+/// KvK (8 digits) and OIN (20 digits) whose format it has.
+pub fn peppol_registration(number: &str) -> Option<(&'static str, String)> {
+    let number = number.trim();
+    IDENTIFIERS
+        .iter()
+        .filter(|(i, _)| i.key == "kvk" || i.key == "oin")
+        .find(|(_, format)| format.is_match(number))
+        .map(|(i, _)| (i.eas.as_str(), number.to_string()))
+}
+
 pub const BTW_ID_INVALID: &str =
     "Hibás holland adószám: NL, 9 számjegy, B és 2 számjegy (pl. NL123456789B01)";
 pub const KVK_INVALID: &str = "Hibás KvK-szám: nyolc számjegy";
@@ -223,6 +234,25 @@ impl CountryPack for Netherlands {
     }
     fn address_format(&self) -> Option<&'static crate::countries::address::AddressFormat> {
         Some(&crate::countries::address::NL)
+    }
+    /// The KvK-nummer (EAS 0106) or the OIN of a public body (EAS 0190)
+    /// from the company register number, by the formats and EAS codes of
+    /// `identifiers.json`; the btw-id gives neither (docs/country-nl.md,
+    /// Peppol NL).
+    fn peppol_registration(
+        &self,
+        _vat_number: Option<&str>,
+        registration_number: Option<&str>,
+    ) -> Option<(&'static str, String)> {
+        peppol_registration(registration_number?)
+    }
+    fn peppol_rules(&self) -> super::PeppolRules {
+        // NL-R-003 and BR-NL-1: a Dutch seller is known by its KvK (or OIN);
+        // NL-R-004: a Dutch buyer of a Dutch seller has a full address.
+        super::PeppolRules {
+            seller_legal_id: true,
+            domestic_buyer_address: true,
+        }
     }
     fn account_reference_scheme(&self) -> Option<&'static str> {
         Some(REFERENCE_SCHEME)

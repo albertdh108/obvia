@@ -174,6 +174,33 @@ pub trait CountryPack: Send + Sync {
     fn vat_rates(&self, _on: NaiveDate) -> Vec<&'static Dated<setup::VatRate>> {
         Vec::new()
     }
+    /// Peppol: the legal registration (BT-30 / BT-47) of a party of the
+    /// country, as EAS scheme and value, from its VAT number or its company
+    /// register number (both as stored). It is also the party's preferred
+    /// electronic address; `None`: the VAT scheme only.
+    fn peppol_registration(
+        &self,
+        _vat_number: Option<&str>,
+        _registration_number: Option<&str>,
+    ) -> Option<(&'static str, String)> {
+        None
+    }
+
+    /// Extra Peppol rules for a seller of this country (the national rules
+    /// of Peppol BIS Billing 3.0, e.g. NL-R-003 and NL-R-004).
+    fn peppol_rules(&self) -> PeppolRules {
+        PeppolRules::default()
+    }
+}
+
+/// National Peppol rules a pack adds for its own sellers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PeppolRules {
+    /// The seller needs a legal registration (BT-30), e.g. the Dutch KvK.
+    pub seller_legal_id: bool,
+    /// A buyer in the seller's own country needs street, city and postal
+    /// code (NL-R-004).
+    pub domestic_buyer_address: bool,
 }
 
 /// Every report a pack can have: the routes and menu items of the same name.

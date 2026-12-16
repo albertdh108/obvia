@@ -51,6 +51,10 @@ pub const CREDITED_INVOICE_MISSING: &str =
 pub const SELLER_IBAN_MISSING: &str =
     "Hiányzik a saját IBAN-szám (Beállítások / Számlázás) (Peppol)";
 pub const VAT_NO_COUNTRY: &str = "Az adószám országa nem állapítható meg: írja elé az ország kódját (pl. BE) vagy adja meg a címben az országot (Peppol)";
+pub const SELLER_REGISTRATION_MISSING: &str =
+    "Hiányzik a saját cég cégjegyzékszáma (KvK vagy OIN) (Peppol)";
+pub const BUYER_ADDRESS_MISSING: &str =
+    "Hiányos a vevő címe: utca, irányítószám és település kell (Peppol)";
 pub const CURRENCY_NOT_EUR: &str = "Peppolon egyelőre csak euróban lehet számlázni";
 
 const EXEMPT: [&str; 5] = ["E", "AE", "K", "G", "O"];
@@ -116,6 +120,17 @@ pub fn check(doc: &UblDocument) -> Map<String, Value> {
     }
     if b.endpoint.is_none() {
         put(e, "buyer_peppol_id", BUYER_ID_MISSING);
+    }
+    // The national rules of the seller's country (e.g. NL-R-003, NL-R-004).
+    let rules = crate::countries::pack(&s.country).peppol_rules();
+    if rules.seller_legal_id && s.legal_id.is_none() {
+        put(e, "seller_registration_number", SELLER_REGISTRATION_MISSING);
+    }
+    if rules.domestic_buyer_address
+        && b.country == s.country
+        && (blank(&b.city) || blank(&b.postal_code) || blank(&b.street))
+    {
+        put(e, "buyer_address", BUYER_ADDRESS_MISSING);
     }
     // BR-16, BR-25, categories.
     if doc.lines.is_empty() {
