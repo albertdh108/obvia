@@ -135,6 +135,7 @@ export const nl: Translation = {
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
         icp: "Opgaaf ICP",
+        audit_file: "Auditfile (XAF)",
         fiches_28150: "Fiches 281.50 (erelonen)",
         annual_accounts: "Jaarrekening",
         users_and_roles: "Gebruikers en rollen",
@@ -294,6 +295,7 @@ export const nl: Translation = {
         client_listing: "Klantenlisting",
         intra_listing: "Intracommunautaire opgave",
         icp: "Opgaaf ICP",
+        audit_file: "Auditfile (XAF)",
         fiches_28150: "Fiches 281.50",
         annual_accounts: "Jaarrekening",
     },
@@ -1619,6 +1621,13 @@ export const nl: Translation = {
         download: "JSON-bestand downloaden",
         download_hint:
             "Laad het bestand op in Belcotax-on-web. Een fiche met dezelfde sleutel opnieuw versturen vervangt ze.",
+    },
+    audit_file: {
+        title: "Auditfile financieel (XAF)",
+        hint: "Het grootboek van een boekjaar als XML Auditfile Financieel 4.0, voor de Belastingdienst of de accountant. Alleen de eigenaar of de boekhouder van het bedrijf kan het bestand downloaden.",
+        period_hint:
+            "Laat begin en einde leeg voor het hele boekjaar; een periode moet binnen het boekjaar vallen.",
+        download: "Auditfile downloaden",
     },
     annual_accounts: {
         other_errors: "Foute velden die niet op het scherm staan: {{fields}}",

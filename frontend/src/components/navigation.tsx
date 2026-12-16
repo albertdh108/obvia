@@ -48,6 +48,7 @@ import {
     Warehouse,
     UserRoundCog,
     House,
+    FileDown,
     FileSpreadsheet,
     FileUser,
     Users,
@@ -366,6 +367,15 @@ export function navigation(
                         report: "annual_accounts",
                         icon: <Landmark />,
                         isActive: pathname.includes("/eves-beszamolo"),
+                    },
+                    {
+                        title: t("nav.audit_file"),
+                        url: "/auditfajl",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "xaf",
+                        icon: <FileDown />,
+                        isActive: pathname.includes("/auditfajl"),
                     },
                     {
                         title: t("nav.accounts"),

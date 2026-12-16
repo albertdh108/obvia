@@ -135,6 +135,7 @@ export const fr: Translation = {
         client_listing: "Listing clients",
         intra_listing: "Relevé intracommunautaire",
         icp: "Relevé ICP",
+        audit_file: "Fichier d’audit (XAF)",
         fiches_28150: "Fiches 281.50 (honoraires)",
         annual_accounts: "Comptes annuels",
         users_and_roles: "Utilisateurs et rôles",
@@ -294,6 +295,7 @@ export const fr: Translation = {
         client_listing: "Listing clients",
         intra_listing: "Relevé intracommunautaire",
         icp: "Relevé ICP",
+        audit_file: "Fichier d’audit (XAF)",
         fiches_28150: "Fiches 281.50",
         annual_accounts: "Comptes annuels",
     },
@@ -1621,6 +1623,13 @@ export const fr: Translation = {
         download: "Télécharger le fichier JSON",
         download_hint:
             "Chargez le fichier dans Belcotax-on-web. Renvoyer une fiche avec la même clé la remplace.",
+    },
+    audit_file: {
+        title: "Fichier d’audit financier (XAF)",
+        hint: "La comptabilité d’un exercice au format XML Auditfile Financieel 4.0, pour l’administration fiscale néerlandaise ou le comptable. Seul le propriétaire ou le comptable de l’entreprise peut le télécharger.",
+        period_hint:
+            "Laissez le début et la fin vides pour tout l’exercice ; une période doit se situer dans l’exercice.",
+        download: "Télécharger le fichier d’audit",
     },
     annual_accounts: {
         other_errors: "Champs erronés qui ne sont pas à l'écran : {{fields}}",

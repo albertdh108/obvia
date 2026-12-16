@@ -135,6 +135,7 @@ export const hu = {
         client_listing: "Vevőlista",
         intra_listing: "Közösségi összesítő",
         icp: "ICP-lista",
+        audit_file: "Auditfájl (XAF)",
         fiches_28150: "Fiche 281.50 (díjak)",
         annual_accounts: "Éves beszámoló",
         users_and_roles: "Felhasználók és szerepkörök",
@@ -294,6 +295,7 @@ export const hu = {
         client_listing: "Vevőlista",
         intra_listing: "Közösségi összesítő",
         icp: "ICP-lista",
+        audit_file: "Auditfájl (XAF)",
         fiches_28150: "Fiche 281.50",
         annual_accounts: "Éves beszámoló",
     },
@@ -1615,6 +1617,13 @@ export const hu = {
         download: "JSON-fájl letöltése",
         download_hint:
             "Töltse fel a fájlt a Belcotax-on-web oldalon. Az azonos kulcsú fiche-ek újraküldéskor felülírják a korábbiakat.",
+    },
+    audit_file: {
+        title: "Pénzügyi auditfájl (XAF)",
+        hint: "Egy üzleti év könyvelése XML Auditfile Financieel 4.0 formátumban, a holland adóhatóságnak vagy a könyvelőnek. Csak a cég tulajdonosa vagy könyvelője töltheti le.",
+        period_hint:
+            "Hagyja üresen a kezdetet és a véget a teljes üzleti évhez; az időszaknak az üzleti évbe kell esnie.",
+        download: "Auditfájl letöltése",
     },
     annual_accounts: {
         other_errors: "Hibás mezők, amelyek nincsenek a képernyőn: {{fields}}",

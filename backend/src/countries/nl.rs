@@ -173,8 +173,9 @@ pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
         .map(|(_, pack)| pack)
 }
 
-/// The reports of the Dutch pack: the VAT return and the ICP listing.
-pub const REPORTS: [&str; 2] = ["vat_returns", "icp"];
+/// The reports of the Dutch pack: the VAT return, the ICP listing and
+/// the XAF audit file.
+pub const REPORTS: [&str; 3] = ["vat_returns", "icp", "xaf"];
 
 /// The chart of accounts `key` ("rgs") valid on `on`: its JSON text.
 pub fn chart_of_accounts(key: &str, on: NaiveDate) -> Option<&'static str> {

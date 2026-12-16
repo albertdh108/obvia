@@ -204,12 +204,13 @@ pub struct PeppolRules {
 }
 
 /// Every report a pack can have: the routes and menu items of the same name.
-pub const REPORTS: [&str; 5] = [
+pub const REPORTS: [&str; 6] = [
     "vat_returns",
     "vat_listings",
     "fiches_28150",
     "annual_accounts",
     "icp",
+    "xaf",
 ];
 
 /// The bank statement format CODA (Febelfin).

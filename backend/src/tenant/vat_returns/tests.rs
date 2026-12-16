@@ -1605,3 +1605,292 @@ async fn nl_camt053(url: String) {
         )]
     );
 }
+
+/// The XAF 4.0 audit file of the Dutch company: master data, the opening
+/// balance from earlier software, sales with a credit note and a purchase
+/// with their VAT, a period of the year, and the official XSD when
+/// OBVIA_XAF_XSD is set. Runs the unfinished NL pack; needs a scratch
+/// database with all tenant migrations and nothing else; it commits.
+#[tokio::test]
+#[ignore]
+async fn xaf_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::countries::WITH_UNFINISHED
+        .scope(true, nl_xaf(url))
+        .await;
+}
+
+async fn nl_xaf(url: String) {
+    use crate::tenant::audit_file::repository::{AuditFileRepository, XafOutcome, XafRequest};
+    use crate::tenant::audit_file::xaf::{AuditFile, validates_against_the_xsd, write};
+    use bigdecimal::{BigDecimal, Zero};
+    use chrono::NaiveDate;
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "UPDATE users SET first_name = 'Test', last_name = 'Boekhouder';
+         UPDATE owner_profile SET registration_number = '12345678';
+         UPDATE address SET building = 'A';
+         INSERT INTO accounting_accounts (id, code, name, reference_code, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a050', '0500', 'Geplaatst kapitaal', 'BEivGokGea',
+           '00000000-0000-0000-0000-000000000001');
+         UPDATE accounting_accounts SET reference_code = CASE code
+             WHEN '1300' THEN 'BVorDebHad' WHEN '1500' THEN 'BSchBepBla'
+             WHEN '1540' THEN 'BSchBepBoo' WHEN '1550' THEN 'BSchBepBaf'
+             WHEN '1600' THEN 'BSchCreHac' END
+          WHERE code IN ('1300', '1500', '1540', '1550', '1600');
+         INSERT INTO accounting_entries (id, fiscal_year_id, journal_id, entry_date, description,
+             status, kind, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000f2027',
+             '00000000-0000-0000-0000-00000000000c', '2027-01-01', 'Beginbalans', 'draft',
+             'opening_balance', '00000000-0000-0000-0000-000000000001');
+         INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit, customer_id)
+         VALUES ('00000000-0000-0000-0000-0000000e0001', 1, '00000000-0000-0000-0000-00000000a130',
+                 50, 0, '00000000-0000-0000-0000-0000000c0001'),
+                ('00000000-0000-0000-0000-0000000e0001', 2, '00000000-0000-0000-0000-00000000a050',
+                 0, 50, NULL);
+         UPDATE accounting_entries SET status = 'posted', posted_at = now(),
+             posted_by_id = created_by_id, number = 1
+          WHERE id = '00000000-0000-0000-0000-0000000e0001';",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let sale = sales_draft(&pool, 1, 1, "2027-02-15", TAX_21, "100.00").await;
+    assert_eq!(
+        finalize_sale(&pool, sale).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    let credit = credit_draft(&pool, false, 1, sale, "2027-02-20", "20.00").await;
+    assert_eq!(
+        finalize_sale(&pool, credit).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    let purchase = purchase_draft(
+        &pool,
+        1,
+        3,
+        "2027-03-10",
+        false,
+        "00000000-0000-0000-0000-00000000a400",
+        "200.00",
+    )
+    .await;
+    finalize_purchase(&pool, purchase).await;
+    let april = sales_draft(&pool, 2, 2, "2027-04-05", TAX_21, "50.00").await;
+    assert_eq!(
+        finalize_sale(&pool, april).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+
+    let year = Uuid::parse_str("00000000-0000-0000-0000-0000000f2027").unwrap();
+    let day = |text: &str| NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap();
+    let request = |from: Option<&str>, to: Option<&str>| XafRequest {
+        fiscal_year_id: year,
+        from: from.map(day),
+        to: to.map(day),
+        country: "NL".into(),
+        currency: "EUR".into(),
+        rgs_version: Some("3.9".into()),
+        software_version: "test".into(),
+        created: day("2028-01-15"),
+    };
+    let export = |from: Option<&'static str>, to: Option<&'static str>| {
+        let pool = pool.clone();
+        let request = request(from, to);
+        async move {
+            match AuditFileRepository::audit_file(&pool, request)
+                .await
+                .unwrap()
+            {
+                XafOutcome::File(file) => *file,
+                other => panic!("{other:?}"),
+            }
+        }
+    };
+    let n = |text: &str| text.parse::<BigDecimal>().unwrap();
+    // The consistency rules [0004] to [0010] of the explanation.
+    let balanced = |file: &AuditFile| {
+        let opening = file
+            .opening
+            .iter()
+            .fold(BigDecimal::zero(), |sum, (_, a)| sum + a);
+        assert!(opening.is_zero(), "opening balance {opening}");
+        for journal in &file.journals {
+            for t in &journal.transactions {
+                let sum = t
+                    .lines
+                    .iter()
+                    .fold(BigDecimal::zero(), |s, l| s + &l.amount);
+                assert!(sum.is_zero(), "{} {} is off by {sum}", journal.id, t.nr);
+            }
+        }
+    };
+    let amounts = |file: &AuditFile, journal: &str| -> Vec<Vec<String>> {
+        file.journals
+            .iter()
+            .find(|j| j.id == journal)
+            .unwrap()
+            .transactions
+            .iter()
+            .map(|t| {
+                t.lines
+                    .iter()
+                    .map(|l| {
+                        let vat: Vec<String> = l
+                            .vat
+                            .iter()
+                            .map(|v| format!(" {} {}", v.id, v.amount.with_scale(2)))
+                            .collect();
+                        format!(
+                            "{} {} {}{}{}",
+                            l.account,
+                            l.amount.with_scale(2),
+                            l.doc_ref,
+                            l.invoice
+                                .as_deref()
+                                .map(|i| format!(" inv {i}"))
+                                .unwrap_or_default(),
+                            vat.concat()
+                        )
+                    })
+                    .collect()
+            })
+            .collect()
+    };
+
+    let file = export(None, None).await;
+    balanced(&file);
+    assert_eq!(file.fiscal_year, "2027");
+    assert_eq!(file.company.name, "Test BV");
+    assert_eq!(file.company.tax_country, "NL");
+    assert_eq!(file.company.commerce_nr.as_deref(), Some("12345678"));
+    assert_eq!(
+        file.company
+            .address
+            .as_ref()
+            .unwrap()
+            .number_extension
+            .as_deref(),
+        Some("A")
+    );
+    assert_eq!(
+        file.opening,
+        [
+            ("0500".to_string(), n("-50.00")),
+            ("1300".to_string(), n("50.00"))
+        ]
+    );
+    let ledger: Vec<(&str, bool, Option<&str>)> = file
+        .accounts
+        .iter()
+        .map(|a| (a.id.as_str(), a.balance, a.rgs.as_deref()))
+        .collect();
+    assert!(ledger.contains(&("0500", true, Some("BEivGokGea"))));
+    assert!(ledger.contains(&("1300", true, Some("BVorDebHad"))));
+    assert!(ledger.contains(&("4000", false, None)));
+    assert!(ledger.contains(&("8000", false, None)));
+    let codes: Vec<(&str, Option<&str>, Option<&str>)> = file
+        .vat_codes
+        .iter()
+        .map(|v| (v.id.as_str(), v.to_pay.as_deref(), v.to_claim.as_deref()))
+        .collect();
+    assert!(codes.contains(&("S21", Some("1500"), Some("1540"))));
+    assert!(codes.contains(&("S9", Some("1500"), Some("1540"))));
+    let klant = file.parties.iter().find(|p| p.name == "Klant NL").unwrap();
+    assert_eq!((klant.kind, klant.opening.clone()), ("C", n("50.00")));
+    assert_eq!(klant.closing, n("146.80"));
+    let supplier = file
+        .parties
+        .iter()
+        .find(|p| p.name == "Leverancier NL")
+        .unwrap();
+    assert_eq!(
+        (supplier.kind, supplier.closing.clone()),
+        ("S", n("-242.00"))
+    );
+    assert_eq!(file.parties.len(), 4);
+    assert_eq!(
+        amounts(&file, "VK"),
+        [
+            vec![
+                "1300 121.00 2027/00001 inv 2027/00001 S21 -21.00",
+                "8000 -100.00 2027/00001",
+                "1500 -21.00 2027/00001",
+            ],
+            vec![
+                "1300 -24.20 2027/00002 inv 2027/00002 S21 4.20",
+                "8000 20.00 2027/00002",
+                "1500 4.20 2027/00002",
+            ],
+            vec![
+                "1300 60.50 2027/00003 inv 2027/00003 S21 -10.50",
+                "8000 -50.00 2027/00003",
+                "1500 -10.50 2027/00003",
+            ],
+        ]
+    );
+    assert_eq!(
+        amounts(&file, "IK"),
+        [vec![
+            "4000 200.00 IK/2027/00001",
+            "1540 42.00 IK/2027/00001",
+            "1600 -242.00 IK/2027/00001 inv F1 S21 42.00",
+        ]]
+    );
+    let vk = file.journals.iter().find(|j| j.id == "VK").unwrap();
+    assert_eq!(vk.kind, Some("S"));
+    assert_eq!(vk.transactions[0].period, 2);
+    assert_eq!(vk.transactions[0].user.as_deref(), Some("Test Boekhouder"));
+    // The opening balance is not a transaction.
+    let mem = file.journals.iter().find(|j| j.id == "MEM").unwrap();
+    assert!(mem.transactions.is_empty());
+    let xml = write(&file);
+    if let Some(valid) = validates_against_the_xsd("nl-2027.xaf", &xml) {
+        assert!(valid, "the audit file of 2027 does not validate");
+    }
+
+    // The second quarter: the first quarter in the opening balance.
+    let q2 = export(Some("2027-04-01"), Some("2027-06-30")).await;
+    balanced(&q2);
+    assert_eq!(q2.start, day("2027-01-01"));
+    assert_eq!(q2.periods.len(), 12);
+    assert_eq!(amounts(&q2, "VK").len(), 1);
+    assert!(amounts(&q2, "IK").is_empty());
+    let opening = |code: &str| {
+        q2.opening
+            .iter()
+            .find(|(c, _)| c == code)
+            .map(|(_, a)| a.clone())
+    };
+    assert_eq!(opening("1300"), Some(n("146.80")));
+    assert_eq!(opening("1600"), Some(n("-242.00")));
+    let klant = q2.parties.iter().find(|p| p.name == "Klant NL").unwrap();
+    assert_eq!(
+        (klant.opening.clone(), klant.closing.clone()),
+        (n("146.80"), n("146.80"))
+    );
+    if let Some(valid) = validates_against_the_xsd("nl-2027-q2.xaf", &write(&q2)) {
+        assert!(
+            valid,
+            "the audit file of the second quarter does not validate"
+        );
+    }
+
+    assert_eq!(
+        AuditFileRepository::audit_file(&pool, request(Some("2026-12-01"), None))
+            .await
+            .unwrap(),
+        XafOutcome::PeriodOutside
+    );
+    let mut unknown = request(None, None);
+    unknown.fiscal_year_id = Uuid::now_v7();
+    assert_eq!(
+        AuditFileRepository::audit_file(&pool, unknown)
+            .await
+            .unwrap(),
+        XafOutcome::YearNotFound
+    );
+}

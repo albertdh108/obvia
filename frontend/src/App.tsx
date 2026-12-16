@@ -78,6 +78,9 @@ const VatClientListing = lazy(
 const VatIntraListing = lazy(
     () => import("@/components/modules/vat_returns/IntraListing"),
 );
+const AuditFile = lazy(
+    () => import("@/components/modules/audit_file/AuditFile"),
+);
 const VatIcpListing = lazy(
     () => import("@/components/modules/vat_returns/IcpListing"),
 );
@@ -301,6 +304,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/afa-lista/ugyfel", element: VatClientListing, isPrivate: true },
     { path: "/fiche-28150", element: Fiches28150, isPrivate: true },
     { path: "/eves-beszamolo", element: AnnualAccounts, isPrivate: true },
+    { path: "/auditfajl", element: AuditFile, isPrivate: true },
     { path: "/afa-lista/kozossegi", element: VatIntraListing, isPrivate: true },
     { path: "/afa-lista/icp", element: VatIcpListing, isPrivate: true },
     {

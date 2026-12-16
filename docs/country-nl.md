@@ -29,7 +29,8 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 | VAT return (D4b), ICP (D5) | `countries/nl/vat_return_grids.json`, `tenant/vat_listings/icp.rs` | built, `complete: false` |
 | Peppol NL (D6) | `countries/nl.rs` (`peppol_registration`, `peppol_rules`), `backend/testing/golden/nl/` | built, checked against the NPa and BIS 3.1.0 rules, `complete: false` |
 | Bank import (D7) | `tenant/bank_statements/camt053.rs`, NL `bank_formats` | built, `complete: false` |
-| XAF, year-end | none | phase D |
+| XAF 4.0 audit file (D8) | `tenant/audit_file/`, NL report `xaf` | built, validated against the XSD, `complete: false` |
+| Year-end | none | phase D |
 
 ## What "complete" means for NL
 
@@ -548,7 +549,7 @@ Checked in D0 (12 Dec 2026) on odb.belastingdienst.nl:
 | RGS | `header/RGSVersion` and `generalLedger/ledgerAccount/RGScode`, both optional; one RGS code may be linked to several accounts (a wrong VTS check was removed) | the XSD; [ODB news XAF4.03 aangepaste VTS, 22 Oct 2026](https://odb.belastingdienst.nl/xaf4-03-aangepaste-vts/) |
 | XAF 3.2 | from 2014; the ODB still calls for 3.2 with RGS on a page last updated 04-01-2024 | [ODB, oproep XAF3.2 met RGS](https://odb.belastingdienst.nl/auditfiles/oproep-tot-implementeren-van-auditfile-financieel-xaf3-2-met-rgs/) |
 | "Only 4.0 accepted from 1 January 2027" | open: on no ODB page read; only the vendor AFAS says so | |
-| Terms of use of the XSD | open: no licence on the pages; the general [copyright page](https://odb.belastingdienst.nl/copyright/) not read | |
+| Terms of use of the XSD | open: no licence on the pages; the general [copyright page](https://odb.belastingdienst.nl/copyright/) (updated 22-05-2023, read in D8) puts CC0 on "de tekst van deze website" unless stated otherwise, which does not clearly cover the downloads; the functional PDF in the ZIP says "© XML Platform" | |
 
 Decided (decision 8): build only XAF 4.0 (4.0.3). The chart provides
 `RGScode` per account and the release in `RGSVersion`. The export:
@@ -557,6 +558,46 @@ VAT codes, periods, opening balance, journals and transactions of one
 fiscal year. A test validates the export against the XSD; the XSD stays
 out of the repository until its terms are known (the test then reads it
 from a local path and is skipped without it).
+
+### As built (D8, 16 Dec 2026)
+
+Package read: `XMLAuditfile-Financieel-XAF-v-4.0.3.zip` from the
+[XAF v4.0.3 page](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/)
+(sha256 `49ba39862d10277130b170002933bfdfe804b33c145a5b4f975341c7578c9f1c`),
+with `XmlAuditfileFinancieel4.0.xsd` (sha256
+`a6f35d4639deb3c4a4dc1b060cbf946558c8d3291a84ff6a75de2a0f6590dd82`), the
+explanation (Toelichting), the functional description, the VTS
+description and a test file. Not committed: the terms above do not say the
+downloads may be redistributed.
+
+The explanation names the namespace `http://www.odb.belastingdienst.nl/XAF/4.0`;
+the XSD's `targetNamespace` and the ODB's own test file use
+`http://www.odb.belastingdienst.nl/Belastingdienst/BCPP/1.1/structures/XmlauditfileXAF_4.0`.
+Obvia writes the latter, the one that validates.
+
+| Element | From |
+|---|---|
+| `header` | `fiscalYear` "2027", or "2026-2027" for a year over two calendar years (the XSD pattern); start and end of the fiscal year; `curCode` of the pack setup (EUR); `softwareDesc` "Obvia" and the backend version; `RGSVersion` "3.9" from the pack's reference scheme |
+| `company` | owner profile: KvK number (`Commercenr`), name, btw-id (`taxRegIdent`, its country from the prefix), the billing address with the house-number addition in `numberExtension` |
+| `customersSuppliers` | every customer and supplier not deleted, and any deleted one with entry lines; `custSupID` the id (32 hex characters), type B, C or S; opening and closing balance from the entry lines that carry the customer |
+| `generalLedger` | posting accounts and every account with lines; `accTp` B or P from the RGS code (B or W), else the Dutch classes 0-3 as balance; `RGScode` the account's `reference_code` |
+| `vatCodes` | the taxes (not deleted, or used on a document): `vatID` category and rate (`S21`, `S9`, `Z0`, `AE`), with the country for a foreign tax; to pay: the tax account or the VAT account of the settings; to claim: the deductible VAT account |
+| `periods` | one per calendar month of the fiscal year |
+| `openingBalance` | balance per account at the start of the export by the rule of the annual accounts (`entry_date` before the start, or an `opening_balance` entry from earlier software; never the `opening` entries of the year-end closing); zero balances left out |
+| `transactions` | all journals (`jrnTp` S, P, B with the bank account as `offsetAccID`, M otherwise); the posted entries of the period except the opening kinds; `nr` the entry number, `User` who posted it; per line `docRef` the document number (or the entry number), `effDate` the document date, the customer or supplier and `invRef` (our invoice number, the supplier's number for a purchase) on its line, with one `vat` element per tax of the document: a sale credit (C), a purchase debit (D), credit notes the other way round |
+
+Amounts: two decimals, a point, no thousands separator, the side in the
+`...Tp` element. UTF-8; texts longer than the schema allows are cut. A
+period of the year is possible (`period_start`, `period_end`): the header
+keeps the fiscal year, the opening balance is that at the period's start.
+
+| Part | What |
+|---|---|
+| Route | `GET /api/audit_file/xaf?fiscal_year_id=&period_start=&period_end=`, report key `xaf` (`Feature::Report`), in the NL pack only; kept under the KOR (the books stay) |
+| Who | the owner or the accountant of the company (`user_tenants.role` "owner" or "accountant"), others get 403; the same check as the onboarding until RBAC exists. No user has the role "accountant" yet |
+| Screen | "Auditfile (XAF)" in the menu for NL companies (`/auditfajl`): fiscal year, optional period, download |
+| Tests | writer tests; `test_xaf_validates_against_the_official_xsd` and the database test `xaf_on_a_database` (sales, a credit note, a purchase, an opening balance, the second quarter) validate against the XSD when `OBVIA_XAF_XSD` names the file, with `java` (`testing/xsd/XsdValidate.java`) or `xmllint`; the database test also checks the rules [0004]-[0010] (opening and transaction totals, each entry balanced); handler tests for the role and the pack |
+| Open | no NL golden file yet (the creation date changes per run); multi-currency (`currency` per line) not written, Obvia books in EUR; `settDate`, `bankAccNr` not filled; the file has not yet been read by an auditor's tool |
 
 ## Retention
 
@@ -687,6 +728,10 @@ service, `bank_statements.bank_id` and the wider line
 `structured_reference` (migration 20261221090000), RF matching and the
 posting text in `bank_statements/repository.rs`, the import button and RF
 display on the bank screens.
+D8: the module `tenant/audit_file/` (XAF writer, repository, the role
+check owner or accountant), the report key `xaf` in `countries::REPORTS`
+and the frontend `PACK_REPORTS`, kept under the small business exemption;
+`GET /api/audit_file/xaf`; the screen `audit_file/AuditFile.tsx`.
 
 | Step | Content | Size |
 |---|---|---|
@@ -699,7 +744,7 @@ display on the bank screens.
 | D5 | ICP-opgaaf: per customer and period from the 3b lines, check against 3b, screen and PDF. Done 13 Dec 2026, see "As built (D5)" | small |
 | D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests. Done 16 Dec 2026, see "As built (D6)" | medium |
 | D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies. Done 16 Dec 2026, see "As built (D7)" | medium |
-| D8 | XAF 4.0 export with XSD validation | medium |
+| D8 | XAF 4.0 export with XSD validation. Done 16 Dec 2026, see "As built (D8)" | medium |
 | D9 | Year-end: micro and small balance sheet from the RGS codes, for the KvK portal | small |
 | D10 | Test company end to end, review by a Dutch accountant, `complete: true`, merge into `main` | small (plus the review) |
 
