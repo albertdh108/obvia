@@ -62,6 +62,9 @@ pub struct CustomerUserInputHelper {
     pub iban: String,
     #[serde(default)]
     pub bic: String,
+    /// Company register number (KvK, OIN); "" for none.
+    #[serde(default)]
+    pub registration_number: String,
     #[serde(default)]
     pub expense_account_id: String,
     pub status: String,
@@ -84,6 +87,7 @@ pub struct CustomerUserInputError {
     pub is_supplier: Option<String>,
     pub iban: Option<String>,
     pub bic: Option<String>,
+    pub registration_number: Option<String>,
     pub expense_account_id: Option<String>,
     pub status: Option<String>,
     pub customer_type: Option<String>,
@@ -105,6 +109,7 @@ impl CustomerUserInputError {
             && self.is_supplier.is_none()
             && self.iban.is_none()
             && self.bic.is_none()
+            && self.registration_number.is_none()
             && self.expense_account_id.is_none()
             && self.status.is_none()
             && self.customer_type.is_none()
@@ -162,6 +167,7 @@ pub struct CustomerUserInput {
     pub is_supplier: bool,
     pub iban: Option<String>,
     pub bic: Option<String>,
+    pub registration_number: Option<String>,
     pub expense_account_id: Option<Uuid>,
     pub status: ValueObjectRequired<CustomerStatus>,
     pub customer_type: ValueObjectRequired<CustomerType>,
@@ -247,6 +253,13 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
             .map_err(|e| error.bic = Some(e.to_string()))
             .ok()
             .flatten();
+        let registration_number =
+            crate::tenant::owner_profile::dto::user_input::registration_number(
+                &value.registration_number,
+            )
+            .map_err(|e| error.registration_number = Some(e.to_string()))
+            .ok()
+            .flatten();
         let expense_account_id = match value.expense_account_id.trim() {
             "" => None,
             text => match text.parse::<Uuid>() {
@@ -319,6 +332,7 @@ impl TryFrom<CustomerUserInputHelper> for CustomerUserInput {
                 is_supplier,
                 iban,
                 bic,
+                registration_number,
                 expense_account_id,
                 status: status?,
                 customer_type: customer_type?,
@@ -360,6 +374,7 @@ mod tests {
             is_supplier: String::new(),
             iban: String::new(),
             bic: String::new(),
+            registration_number: String::new(),
             expense_account_id: String::new(),
             status: String::from("active"),
             customer_type: String::from("natural"),
@@ -379,6 +394,7 @@ mod tests {
             is_supplier: false,
             iban: None,
             bic: None,
+            registration_number: None,
             expense_account_id: None,
             status: "active".parse().unwrap(),
             customer_type: "natural".parse().unwrap(),
@@ -405,6 +421,7 @@ mod tests {
             is_supplier: String::new(),
             iban: String::new(),
             bic: String::new(),
+            registration_number: String::new(),
             expense_account_id: String::new(),
             status: String::from("active"),
             customer_type: String::from("legal"),
@@ -424,6 +441,7 @@ mod tests {
             is_supplier: false,
             iban: None,
             bic: None,
+            registration_number: None,
             expense_account_id: None,
             status: "active".parse().unwrap(),
             customer_type: "legal".parse().unwrap(),
@@ -448,6 +466,7 @@ mod tests {
             is_supplier: String::new(),
             iban: String::new(),
             bic: String::new(),
+            registration_number: String::new(),
             expense_account_id: String::new(),
             status: String::from("activee"),
             customer_type: String::from("natural"),
@@ -473,6 +492,7 @@ mod tests {
             is_supplier: None,
             iban: None,
             bic: None,
+            registration_number: None,
             expense_account_id: None,
             status: Some(CustomerStatus::VALIDATION_ERROR.to_string()),
             customer_type: None,
@@ -531,6 +551,7 @@ mod tests {
             is_supplier: String::new(),
             iban: String::new(),
             bic: String::new(),
+            registration_number: String::new(),
             expense_account_id: String::new(),
             status: String::from(""),
             customer_type: String::from("legal"),
@@ -556,6 +577,7 @@ mod tests {
             is_supplier: None,
             iban: None,
             bic: None,
+            registration_number: None,
             expense_account_id: None,
             status: Some(ValueObjectError::REQUIRED.to_string()),
             customer_type: None,

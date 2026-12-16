@@ -367,6 +367,7 @@ mod tests {
                 email: None,
                 contact_name: None,
                 billing_address: None,
+                registration_number: None,
             }))
         });
         sales

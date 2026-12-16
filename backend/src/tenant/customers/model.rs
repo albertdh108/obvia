@@ -53,6 +53,11 @@ pub struct Customer {
     #[builder(default)]
     #[sqlx(default)]
     pub bic: Option<String>,
+    /// The number in the company register of the customer's country (the
+    /// Dutch KvK-nummer, or the OIN of a public body); Peppol reads it.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub registration_number: Option<String>,
     #[builder(default)]
     #[sqlx(default)]
     pub expense_account_id: Option<Uuid>,
@@ -105,6 +110,11 @@ pub struct CustomerResolved {
     #[builder(default)]
     #[sqlx(default)]
     pub bic: Option<String>,
+    /// The number in the company register of the customer's country (the
+    /// Dutch KvK-nummer, or the OIN of a public body); Peppol reads it.
+    #[builder(default)]
+    #[sqlx(default)]
+    pub registration_number: Option<String>,
     #[builder(default)]
     #[sqlx(default)]
     pub expense_account_id: Option<Uuid>,
@@ -150,6 +160,7 @@ impl CustomerResolved {
             is_supplier: self.is_supplier,
             iban: self.iban,
             bic: self.bic,
+            registration_number: self.registration_number,
             expense_account_id: self.expense_account_id,
             peppol_id: self.peppol_id,
             on_peppol: self.on_peppol,
@@ -188,6 +199,8 @@ pub struct CustomerFull {
     pub iban: Option<String>,
     #[builder(default)]
     pub bic: Option<String>,
+    #[builder(default)]
+    pub registration_number: Option<String>,
     #[builder(default)]
     pub expense_account_id: Option<Uuid>,
     #[builder(default)]

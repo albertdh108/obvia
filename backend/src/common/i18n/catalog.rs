@@ -2970,6 +2970,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Les totaux du document ne correspondent pas aux lignes (Peppol)",
     },
     Entry {
+        hu: "Hiányzik a saját cég cégjegyzékszáma (KvK vagy OIN) (Peppol)",
+        en: "Your company's register number (KvK or OIN) is missing (Peppol)",
+        nl: "Het KvK-nummer (of OIN) van uw bedrijf ontbreekt (Peppol)",
+        fr: "Le numéro d’inscription (KvK ou OIN) de votre entreprise manque (Peppol)",
+    },
+    Entry {
+        hu: "Hiányos a vevő címe: utca, irányítószám és település kell (Peppol)",
+        en: "The customer's address is incomplete: street, postal code and city are needed (Peppol)",
+        nl: "Het adres van de klant is onvolledig: straat, postcode en plaats zijn nodig (Peppol)",
+        fr: "L’adresse du client est incomplète : rue, code postal et localité sont nécessaires (Peppol)",
+    },
+    Entry {
         hu: "A jóváírásnak hivatkoznia kell a jóváírt számlára (Peppol)",
         en: "A credit note must refer to the invoice it credits (Peppol)",
         nl: "Een creditnota moet verwijzen naar de gecrediteerde factuur (Peppol)",

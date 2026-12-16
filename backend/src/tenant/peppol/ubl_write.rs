@@ -38,6 +38,9 @@ pub struct UblParty {
     pub vat_number: Option<String>,
     /// Legal registration, e.g. ("0208", "0123456749") (BT-30 / BT-47).
     pub legal_id: Option<(String, String)>,
+    /// The company register number as stored (the Dutch KvK or OIN); not
+    /// written itself: the pack makes `legal_id` and `endpoint` of it.
+    pub registration_number: Option<String>,
     pub street: Option<String>,
     pub additional_street: Option<String>,
     pub city: Option<String>,
@@ -46,6 +49,16 @@ pub struct UblParty {
     pub country: String,
     pub email: Option<String>,
     pub phone: Option<String>,
+}
+
+impl UblParty {
+    /// The identifiers the pack of the party's country reads.
+    pub fn ids(&self) -> crate::tenant::peppol::identifiers::PartyIds<'_> {
+        crate::tenant::peppol::identifiers::PartyIds::new(
+            self.vat_number.as_deref(),
+            self.registration_number.as_deref(),
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

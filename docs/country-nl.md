@@ -27,7 +27,8 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 | `pack.json` | `complete: false` | country cannot be chosen |
 | Pack code (`backend/src/countries/nl.rs`), `setup.json`, chart | none | phase D |
 | VAT return (D4b), ICP (D5) | `countries/nl/vat_return_grids.json`, `tenant/vat_listings/icp.rs` | built, `complete: false` |
-| Peppol NL, XAF, bank import, year-end | none | phase D |
+| Peppol NL (D6) | `countries/nl.rs` (`peppol_registration`, `peppol_rules`), `backend/testing/golden/nl/` | built, checked against the NPa and BIS 3.1.0 rules, `complete: false` |
+| XAF, bank import, year-end | none | phase D |
 
 ## What "complete" means for NL
 
@@ -421,6 +422,47 @@ OIN towards central government, provinces and municipalities); add the
 NLCIUS customisation only if a receiver requires it. Tests run the NPa
 artefacts (MIT) on our output. Receiving uses the existing access point.
 
+### As built (D6, 16 Dec 2026)
+
+| Part | What |
+|---|---|
+| Identifiers | `CountryPack::peppol_registration`: the legal registration and preferred endpoint of a party, from its VAT number or register number. Belgium: 0208 from the VAT number (as before). NL: the register number by the formats in `identifiers.json`, KvK (8 digits) 0106, OIN (20 digits) 0190; without one, the btw-id under 9944 |
+| Customers | new column `customers.registration_number` (migration 20261220090000), same check as the company's own number; on the customer form when the pack of the company's or the customer's country asks it, or when the customer has one; copied onto the final invoice only when present, so Belgian copies stay the same |
+| UBL | the writer did not change: KvK or OIN goes to `PartyLegalEntity/CompanyID` with its scheme and to `EndpointID`; the RF reference (D3) to `PaymentMeans/PaymentID` with code 30; the btw-id to `PartyTaxScheme/CompanyID`. Customer lookup and sending try 0106/0190 first, then 9944 |
+| Own checks | `CountryPack::peppol_rules`: a Dutch seller needs its KvK or OIN (NL-R-003, BR-NL-1); a Dutch buyer of a Dutch seller needs street, postal code and city (NL-R-004); messages in nl, fr, en, hu |
+| Golden files | `backend/testing/golden/nl/invoice.ubl.xml` (21 % and 9 %, KvK on both sides) and `nl/credit_note.ubl.xml` (to a municipality by OIN); fictitious numbers. Belgian files unchanged |
+| Tests | `test_netherlands_uses_kvk_or_oin` (identifiers), `test_dutch_seller_rules` (own checks), `golden_peppol_ubl_nl`; in `ob_aangifte_on_a_database`: the KvK of company and customer in the copies of a final invoice and 0106 from them, a Belgian customer still 0208, and an OIN saved and cleared through the customer repository; the customer form shows the field for an NL company and for a number already there |
+| Validation | see below; not run in CI: the artefacts are not committed |
+
+Validation of the golden files (16 Dec 2026), with Saxon-HE 13.1 and
+SchXslt 1.10.1 as in `docs/status.md`:
+
+| Rule set | Release and sha256 of the download | Invoice | Credit note |
+|---|---|---|---|
+| OpenPeppol BIS Billing 3.0 (with the NL-R rules) | peppol-bis-invoice-3 3.1.0, "2026 November Release", `a47bb325ca6681e1f779975e34fab2ad891bd5a29f68f68a589d7af3cd0d3d2f` | 0 messages | 0 messages |
+| CEN EN 16931 UBL | eInvoicing-EN16931 1.3.17, `bf02a0e3f6cbe692a4a28e70be7bdcaded5612b4169b543e13d6cb4f33c29e92` | 0 messages | 0 messages |
+| NPa SI-UBL 2.0 (NLCIUS) | peppolautoriteit-nl/validation tag 2026-11-27 (commit 3e61a0b7ff89142e0844a5a1e6bb312b8c0dab15), SI-UBL 2.0.3.14, MIT, `f0f41150f31fc68771091a8386c252154c6d32c0acf548b3ee1fea4c7a8df7f3` | only SI-V20-INV-R000: the file is BIS 3.0, not NLCIUS (expected) | same |
+| NPa SI-UBL 2.0, on a copy with the NLCIUS CustomizationID | same | 0 messages | 1 warning, BR-NL-24: the issue date of the credited invoice is "not recommended" |
+
+A copy with a wrong scheme for the KvK, no street for the buyer and no
+payment reference gave NL-R-003, NL-R-004 and PEPPOL-COMMON-R043 on the BIS
+set, so the Dutch rules are live in the compiled files. The Belgian golden
+invoice still gives 0 messages; the Belgian credit note fixture has no
+recipient, so BIS gives R010 and R150 there (known, not changed).
+
+SI-UBL 2.0 output: not built (decision 11). The NPa requires every party
+on the Dutch network to support both BIS 3.0 and SI-UBL 2.0, so a Dutch
+receiver accepts BIS 3.0. The NPa rules only check NLCIUS documents; our
+BIS file passes them with only the CustomizationID changed, apart from one
+warning. Build it when a receiver requires it: the CustomizationID, and
+leaving out the credited invoice's issue date (BR-NL-24). The new
+BR-NL-36..39 format checks are warnings in this release.
+
+Open: the Dutch "vestigingsnummer" (12 digits) is not stored; Obvia does
+not receive NLCIUS documents differently from BIS 3.0 (the reader takes
+both, the CustomizationID is not checked on receipt); the NPa artefacts
+are run by hand, not in CI.
+
 ### E-invoicing dates
 
 | Rule | Date | Result and source |
@@ -610,6 +652,11 @@ D5: the `form` field `intra_quarter_limit`; the report key `icp` in
 /api/icp/view` and `GET /api/icp/pdf` (`tenant/vat_listings/icp.rs`,
 `templates/icp_view.typ`); the screen `vat_returns/IcpListing.tsx` and the
 helper `wholeEuros`.
+D6: `CountryPack::peppol_registration` and `peppol_rules` (`PeppolRules`),
+`PartyIds` in `tenant/peppol/identifiers.rs`, `UblParty.registration_number`,
+the column `customers.registration_number` (migration 20261220090000) and
+the key `registration_number` in the seller and customer copies, the field
+on the customer form and view.
 
 | Step | Content | Size |
 |---|---|---|
@@ -620,7 +667,7 @@ helper `wholeEuros`.
 | D4a | Core (on `main`): signed amounts in the grid engine, Belgian golden files unchanged | small |
 | D4b | OB-aangifte: `vat_return_grids.json` for NL, view and PDF in form order, whole euros, manual rubrieken | medium |
 | D5 | ICP-opgaaf: per customer and period from the 3b lines, check against 3b, screen and PDF. Done 13 Dec 2026, see "As built (D5)" | small |
-| D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests | medium |
+| D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests. Done 16 Dec 2026, see "As built (D6)" | medium |
 | D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies | medium |
 | D8 | XAF 4.0 export with XSD validation | medium |
 | D9 | Year-end: micro and small balance sheet from the RGS codes, for the KvK portal | small |

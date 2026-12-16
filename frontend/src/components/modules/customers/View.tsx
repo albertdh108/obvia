@@ -143,6 +143,18 @@ export default function View() {
                                                 "N/A"}
                                         </TableCell>
                                     </TableRow>
+                                    {data.registration_number ? (
+                                        <TableRow>
+                                            <TableCell>
+                                                {t(
+                                                    "common.registration_number",
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                {data.registration_number}
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : null}
                                     {data.customer_type === "legal" ? (
                                         <CustomerPeppolRows
                                             customerId={data.id}

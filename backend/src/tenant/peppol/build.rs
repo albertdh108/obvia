@@ -23,7 +23,7 @@
 
 use crate::tenant::invoices::model::InvoiceFull;
 use crate::tenant::peppol::identifiers::{
-    Participant, legal_registration, normalize_vat, participant_for, vat_country,
+    Participant, PartyIds, legal_registration, normalize_vat, participant_for, vat_country,
 };
 use crate::tenant::peppol::ubl_read::{ReadDocument, ReadLine};
 use crate::tenant::peppol::ubl_write::{UblDocument, UblKind, UblLine, UblParty, UblVat};
@@ -96,10 +96,13 @@ pub fn party_from_copy(
                 .to_uppercase()
         })
     });
+    let registration_number = text(copy, "registration_number");
+    let ids = PartyIds::new(vat_number.as_deref(), registration_number.as_deref());
     UblParty {
         name: text(copy, "name").unwrap_or_default(),
         endpoint: endpoint.map(|p| (p.scheme.clone(), p.value.clone())),
-        legal_id: legal_registration(&country, vat_number.as_deref()).map(|p| (p.scheme, p.value)),
+        legal_id: legal_registration(&country, ids).map(|p| (p.scheme, p.value)),
+        registration_number: registration_number.clone(),
         vat_number,
         street: part("street"),
         additional_street: part("additional"),
@@ -114,7 +117,7 @@ pub fn party_from_copy(
 /// The own Peppol identifier from the seller copy (or the current profile).
 pub fn own_participant(seller: &Value, fallback: Option<&Value>) -> Option<Participant> {
     let party = party_from_copy(seller, fallback, None);
-    participant_for(&party.country, party.vat_number.as_deref())
+    participant_for(&party.country, party.ids())
 }
 
 fn tax(taxes: &[TaxFacts], id: Uuid) -> Option<&TaxFacts> {

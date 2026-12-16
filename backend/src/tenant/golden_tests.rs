@@ -44,6 +44,7 @@ use crate::tenant::fiches_28150::service::build;
 use crate::tenant::invoices::model::InvoiceFull;
 use crate::tenant::invoices::model::tests::test_invoice;
 use crate::tenant::peppol::build::{Extras, TaxFacts, build_document};
+use crate::tenant::peppol::checks::check;
 use crate::tenant::peppol::identifiers::Participant;
 use crate::tenant::peppol::ubl_write;
 use crate::tenant::sales::document::address_parts;
@@ -434,6 +435,75 @@ fn be_credit_note() -> (InvoiceFull, Vec<TaxFacts>) {
     (full, vec![k])
 }
 
+fn nl_seller() -> Value {
+    json!({
+        "name": "Voorbeeld Nederland BV", "vat_number": "NL123456789B01",
+        "registration_number": "12345678",
+        "email": "info@voorbeeld.example", "phone_number": "+31 20 123 4567",
+        "website": "https://voorbeeld.example", "iban": "NL91ABNA0417164300", "bic": "ABNANL2A",
+        "address": "Voorbeeldstraat 1, 1011 AB Amsterdam",
+        "address_parts": {"street": "Voorbeeldstraat 1", "additional": "", "postal_code": "1011 AB",
+            "city": "Amsterdam", "country_code": "NL"},
+    })
+}
+
+fn nl_customer() -> Value {
+    json!({"name": "Klant Nederland BV", "customer_type": "legal", "contact_name": "Jan Jansen",
+        "vat_number": "NL987654321B02", "registration_number": "87654321",
+        "address": "Havenweg 5, 3011 AA Rotterdam",
+        "address_parts": {"street": "Havenweg 5", "additional": "", "postal_code": "3011 AA",
+            "city": "Rotterdam", "country_code": "NL"}})
+}
+
+/// A Dutch invoice: 21 % and 9 %, RF reference, KvK on both sides. Built
+/// with the unfinished packs on, as long as NL is not complete.
+fn nl_invoice() -> (InvoiceFull, Vec<TaxFacts>) {
+    let s21 = tax(21, "S", Some("21"), None, "", "NL");
+    let s9 = tax(9, "S", Some("9"), None, "", "NL");
+    let mut full = test_invoice("invoice", "final");
+    fixed_ids(&mut full);
+    full.invoice.structured_reference = pack("NL").payment_reference(2027, 1);
+    full.lines = vec![
+        line(1, &s21, "Advies", "2", "50", "100.00"),
+        line(2, &s9, "Boeken", "4", "2.5", "10.00"),
+    ];
+    full.vat_breakdown = vec![
+        breakdown(&s21, "Btw 21%", "100.00", "21.00"),
+        breakdown(&s9, "Btw 9%", "10.00", "0.90"),
+    ];
+    full.invoice.total_net = d("110.00");
+    full.invoice.total_vat = d("21.90");
+    full.invoice.total = d("131.90");
+    full.seller_copy = Some(nl_seller());
+    full.customer_copy = Some(nl_customer());
+    (full, vec![s21, s9])
+}
+
+/// A Dutch credit note to a public body, known by its OIN (B2G).
+fn nl_credit_note() -> (InvoiceFull, Vec<TaxFacts>) {
+    let s21 = tax(21, "S", Some("21"), None, "", "NL");
+    let mut full = test_invoice("credit_note", "final");
+    fixed_ids(&mut full);
+    full.invoice.display_number = Some("2027/00002".into());
+    full.invoice.number = Some(2);
+    full.invoice.structured_reference = pack("NL").payment_reference(2027, 2);
+    full.invoice.credited_invoice_display_number = Some("2027/00001".into());
+    full.lines = vec![line(1, &s21, "Advies", "1", "50", "50.00")];
+    full.vat_breakdown = vec![breakdown(&s21, "Btw 21%", "50.00", "10.50")];
+    full.invoice.total_net = d("50.00");
+    full.invoice.total_vat = d("10.50");
+    full.invoice.total = d("60.50");
+    full.seller_copy = Some(nl_seller());
+    full.customer_copy = Some(
+        json!({"name": "Gemeente Voorbeeld", "customer_type": "legal",
+        "vat_number": "NL001234567B01", "registration_number": "00000001001234567000",
+        "address": "Stadhuisplein 1, 9711 AA Groningen",
+        "address_parts": {"street": "Stadhuisplein 1", "additional": "", "postal_code": "9711 AA",
+            "city": "Groningen", "country_code": "NL"}}),
+    );
+    (full, vec![s21])
+}
+
 /// A Hungarian invoice as upstream prints it: Hungarian categories, 27 %,
 /// no payment reference.
 fn hu_invoice() -> InvoiceFull {
@@ -551,6 +621,42 @@ fn golden_peppol_ubl_be() {
         },
     );
     assert_golden_text("be/credit_note.ubl.xml", &ubl_write::write(&doc));
+}
+
+#[test]
+fn golden_peppol_ubl_nl() {
+    crate::countries::WITH_UNFINISHED.sync_scope(true, || {
+        let recipient = Participant::parse("0106:87654321").unwrap();
+        let (full, taxes) = nl_invoice();
+        let doc = build_document(
+            &full,
+            Extras {
+                taxes: &taxes,
+                credited_date: None,
+                seller_parts: None,
+                buyer_parts: None,
+                recipient: Some(&recipient),
+                pdf: Some(("invoice-2027-00001.pdf".into(), b"%PDF-1.4 golden".to_vec())),
+            },
+        );
+        assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+        assert_golden_text("nl/invoice.ubl.xml", &ubl_write::write(&doc));
+        let recipient = Participant::parse("0190:00000001001234567000").unwrap();
+        let (full, taxes) = nl_credit_note();
+        let doc = build_document(
+            &full,
+            Extras {
+                taxes: &taxes,
+                credited_date: Some(NaiveDate::from_ymd_opt(2027, 1, 15).unwrap()),
+                seller_parts: None,
+                buyer_parts: None,
+                recipient: Some(&recipient),
+                pdf: None,
+            },
+        );
+        assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+        assert_golden_text("nl/credit_note.ubl.xml", &ubl_write::write(&doc));
+    });
 }
 
 // ------------------------------------------------------ VAT return, listings

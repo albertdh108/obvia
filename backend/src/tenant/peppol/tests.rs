@@ -37,6 +37,7 @@ pub fn seller() -> UblParty {
         endpoint: Some(("0208".into(), "0123456749".into())),
         vat_number: Some("BE0123456749".into()),
         legal_id: Some(("0208".into(), "0123456749".into())),
+        registration_number: None,
         street: Some("Voorbeeldstraat 1".into()),
         additional_street: None,
         city: Some("Gent".into()),
@@ -53,6 +54,7 @@ fn buyer() -> UblParty {
         endpoint: Some(("0208".into(), "0876543270".into())),
         vat_number: Some("BE0876543270".into()),
         legal_id: Some(("0208".into(), "0876543270".into())),
+        registration_number: None,
         street: Some("Havenlaan 5".into()),
         additional_street: Some("bus 2".into()),
         city: Some("Antwerpen".into()),
@@ -872,4 +874,35 @@ fn test_document_charge_becomes_a_line_and_a_discount_waits() {
         import_lines(&doc, &taxes, "BE").unwrap_err(),
         super::build::IMPORT_DOCUMENT_ALLOWANCE
     );
+}
+
+#[test]
+fn test_dutch_seller_rules() {
+    let mut doc = domestic();
+    for party in [&mut doc.seller, &mut doc.buyer] {
+        party.country = "NL".into();
+        party.legal_id = None;
+    }
+    doc.seller.vat_number = Some("NL123456789B01".into());
+    doc.buyer.vat_number = Some("NL987654321B01".into());
+    doc.buyer.street = None;
+    // Without the unfinished packs, NL has no national rules yet.
+    assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+    crate::countries::WITH_UNFINISHED.sync_scope(true, || {
+        let errors = check(&doc);
+        assert_eq!(
+            errors["seller_registration_number"],
+            checks::SELLER_REGISTRATION_MISSING
+        );
+        assert_eq!(errors["buyer_address"], checks::BUYER_ADDRESS_MISSING);
+        let mut doc = doc.clone();
+        doc.seller.legal_id = Some(("0106".into(), "12345678".into()));
+        doc.buyer.street = Some("Dorpsstraat 1".into());
+        assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+        // A foreign buyer: NL-R-004 does not apply.
+        doc.buyer.street = None;
+        doc.buyer.country = "BE".into();
+        doc.buyer.vat_number = Some("BE0123456749".into());
+        assert!(check(&doc).is_empty(), "{:?}", check(&doc));
+    });
 }

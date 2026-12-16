@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
     reports: ["fiches_28150"] as string[],
     // The user's permissions; null: everything.
     permissions: null as string[] | null,
+    companyCountry: "BE",
 }));
 
 vi.mock(
@@ -54,7 +55,7 @@ vi.mock("@/components/modules/address/Address", () => ({
 }));
 vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
     useCompanyPack: () => ({
-        country: "BE",
+        country: mocks.companyCountry,
         pack: "BE",
         reports: mocks.reports,
         bank_formats: [],
@@ -63,6 +64,18 @@ vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
     companyCountry: () => "BE",
     companyCurrency: () => "EUR",
     companyChanged: () => undefined,
+}));
+vi.mock("@/components/modules/countries/lib/use_countries", () => ({
+    // Only the Dutch pack asks a register number (KvK or OIN).
+    useCountries: () => ({
+        countries: [
+            { country: "BE", setup: { identifiers: ["vat_number"] } },
+            {
+                country: "NL",
+                setup: { identifiers: ["vat_number", "registration_number"] },
+            },
+        ],
+    }),
 }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: vi.fn() } }));
 
@@ -83,6 +96,7 @@ describe("customer editor mode", () => {
         mocks.id = undefined;
         mocks.reports = ["fiches_28150"];
         mocks.permissions = null;
+        mocks.companyCountry = "BE";
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
@@ -380,5 +394,51 @@ describe("customer editor mode", () => {
                 expect.objectContaining({ kind }),
             );
         }
+    });
+
+    it("asks the register number only where a pack asks it", async () => {
+        mocks.id = "customer-id";
+        const { unmount } = render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
+        );
+        expect(screen.queryByLabelText("Cégjegyzékszám")).toBeNull();
+        unmount();
+
+        mocks.companyCountry = "NL";
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
+        );
+        fireEvent.change(screen.getByLabelText("Cégjegyzékszám"), {
+            target: { value: "87654321" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+        expect(mocks.dispatch).toHaveBeenCalledWith({
+            kind: "update",
+            payload: {
+                input: expect.objectContaining({
+                    registration_number: "87654321",
+                }),
+            },
+        });
+    });
+
+    it("shows a register number the customer already has", async () => {
+        mocks.id = "customer-id";
+        const known = { ...customer, registration_number: "12345678" };
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "accounts"
+                    ? { kind: "success", data: { data: [] } }
+                    : { kind: "success", data: { data: known } },
+        }));
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Cégjegyzékszám")).toHaveValue(
+                "12345678",
+            ),
+        );
     });
 });

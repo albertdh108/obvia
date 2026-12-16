@@ -66,27 +66,43 @@ pub fn vat_country(vat_number: &str) -> Option<String> {
     (prefix.len() == 2 && prefix.chars().all(|c| c.is_ascii_uppercase())).then_some(prefix)
 }
 
-/// The legal registration (BT-30 / BT-47) of a party: scheme and number.
-pub fn legal_registration(country: &str, vat_number: Option<&str>) -> Option<Participant> {
-    match country {
-        "BE" => vat_number
-            .and_then(kbo::from_text)
-            .map(|value| Participant {
-                scheme: "0208".into(),
-                value,
-            }),
-        _ => None,
+/// The identifiers of a party as stored: its VAT number and its company
+/// register number (the Dutch KvK-nummer or OIN).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PartyIds<'a> {
+    pub vat_number: Option<&'a str>,
+    pub registration_number: Option<&'a str>,
+}
+
+impl<'a> PartyIds<'a> {
+    pub fn new(vat_number: Option<&'a str>, registration_number: Option<&'a str>) -> Self {
+        let filled = |v: Option<&'a str>| v.map(str::trim).filter(|v| !v.is_empty());
+        PartyIds {
+            vat_number: filled(vat_number),
+            registration_number: filled(registration_number),
+        }
     }
 }
 
-/// The Peppol identifier of a party of `country` with this VAT number:
-/// the country's own registration where it has one, else its VAT scheme.
-pub fn participant_for(country: &str, vat_number: Option<&str>) -> Option<Participant> {
-    let vat_number = vat_number.map(str::trim).filter(|v| !v.is_empty());
-    if let Some(registration) = legal_registration(country, vat_number) {
+/// The legal registration (BT-30 / BT-47) of a party: scheme and number,
+/// as the pack of the party's country makes it (Belgium: 0208 from the VAT
+/// number; the Netherlands: 0106 KvK or 0190 OIN from the register number).
+pub fn legal_registration(country: &str, ids: PartyIds) -> Option<Participant> {
+    crate::countries::pack(country)
+        .peppol_registration(ids.vat_number, ids.registration_number)
+        .map(|(scheme, value)| Participant {
+            scheme: scheme.to_string(),
+            value,
+        })
+}
+
+/// The Peppol identifier of a party of `country`: the country's own
+/// registration where it has one, else its VAT scheme.
+pub fn participant_for(country: &str, ids: PartyIds) -> Option<Participant> {
+    if let Some(registration) = legal_registration(country, ids) {
         return Some(registration);
     }
-    by_vat_scheme(country, vat_number?)
+    by_vat_scheme(country, ids.vat_number?)
 }
 
 /// The identifier under the VAT scheme of the number's country, with the
@@ -130,10 +146,9 @@ pub fn normalize_vat(vat_number: &str, country: &str) -> Option<String> {
 /// Every identifier a party may be registered under, the preferred one
 /// first: the country's own registration, then the VAT scheme (a Belgian
 /// company can be on Peppol as `0208:` and/or `9925:`).
-pub fn candidates(country: &str, vat_number: Option<&str>) -> Vec<Participant> {
-    let mut found: Vec<Participant> = participant_for(country, vat_number).into_iter().collect();
-    let vat_number = vat_number.map(str::trim).filter(|v| !v.is_empty());
-    if let Some(by_vat) = vat_number.and_then(|v| by_vat_scheme(country, v))
+pub fn candidates(country: &str, ids: PartyIds) -> Vec<Participant> {
+    let mut found: Vec<Participant> = participant_for(country, ids).into_iter().collect();
+    if let Some(by_vat) = ids.vat_number.and_then(|v| by_vat_scheme(country, v))
         && !found.contains(&by_vat)
     {
         found.push(by_vat);
@@ -181,10 +196,10 @@ mod tests {
 
     #[test]
     fn test_belgium_uses_the_enterprise_number() {
-        let p = participant_for("BE", Some("BE 0123.456.749")).unwrap();
+        let p = participant_for("BE", PartyIds::new(Some("BE 0123.456.749"), None)).unwrap();
         assert_eq!(p.to_string(), "0208:0123456749");
         assert_eq!(
-            participant_for("BE", Some("0123456749"))
+            participant_for("BE", PartyIds::new(Some("0123456749"), None))
                 .unwrap()
                 .to_string(),
             "0208:0123456749"
@@ -194,20 +209,23 @@ mod tests {
     #[test]
     fn test_other_countries_fall_back_to_the_vat_scheme() {
         assert_eq!(
-            participant_for("NL", Some("NL123456789B01"))
+            participant_for("NL", PartyIds::new(Some("NL123456789B01"), None))
                 .unwrap()
                 .to_string(),
             "9944:NL123456789B01"
         );
         // The VAT number's own country counts, not the address.
         assert_eq!(
-            participant_for("BE", Some("DE123456789"))
+            participant_for("BE", PartyIds::new(Some("DE123456789"), None))
                 .unwrap()
                 .to_string(),
             "9930:DE123456789"
         );
-        assert_eq!(participant_for("US", Some("123")), None);
-        assert_eq!(participant_for("NL", None), None);
+        assert_eq!(
+            participant_for("US", PartyIds::new(Some("123"), None)),
+            None
+        );
+        assert_eq!(participant_for("NL", PartyIds::new(None, None)), None);
     }
 
     #[test]
@@ -223,19 +241,51 @@ mod tests {
         assert_eq!(Participant::parse("208:1"), None);
     }
 
+    /// The Netherlands: KvK (0106) or OIN (0190) from the register number,
+    /// first; the btw-id (9944) after it. Only with the NL pack.
+    #[test]
+    fn test_netherlands_uses_kvk_or_oin() {
+        crate::countries::WITH_UNFINISHED.sync_scope(true, || {
+            let kvk = PartyIds::new(Some("NL123456789B01"), Some("12345678"));
+            let found: Vec<String> = candidates("NL", kvk)
+                .iter()
+                .map(ToString::to_string)
+                .collect();
+            assert_eq!(found, ["0106:12345678", "9944:NL123456789B01"]);
+            let oin = PartyIds::new(None, Some("00000001234567890000"));
+            assert_eq!(
+                participant_for("NL", oin).unwrap().to_string(),
+                "0190:00000001234567890000"
+            );
+            // A number of neither format: the btw-id only.
+            let other = PartyIds::new(Some("NL123456789B01"), Some("1234"));
+            assert_eq!(legal_registration("NL", other), None);
+            assert_eq!(
+                participant_for("NL", other).unwrap().to_string(),
+                "9944:NL123456789B01"
+            );
+        });
+        // While the pack is not complete: the btw-id, as before.
+        let kvk = PartyIds::new(Some("NL123456789B01"), Some("12345678"));
+        assert_eq!(
+            participant_for("NL", kvk).unwrap().to_string(),
+            "9944:NL123456789B01"
+        );
+    }
+
     #[test]
     fn test_candidates_and_sender_numbers() {
-        let found: Vec<String> = candidates("BE", Some("BE 0123.456.749"))
+        let found: Vec<String> = candidates("BE", PartyIds::new(Some("BE 0123.456.749"), None))
             .iter()
             .map(|p| p.to_string())
             .collect();
         assert_eq!(found, vec!["0208:0123456749", "9925:BE0123456749"]);
-        let found: Vec<String> = candidates("NL", Some("NL123456789B01"))
+        let found: Vec<String> = candidates("NL", PartyIds::new(Some("NL123456789B01"), None))
             .iter()
             .map(|p| p.to_string())
             .collect();
         assert_eq!(found, vec!["9944:NL123456789B01"]);
-        assert!(candidates("BE", None).is_empty());
+        assert!(candidates("BE", PartyIds::new(None, None)).is_empty());
         let sender = Participant::parse("0208:0123456749");
         assert_eq!(
             sender_vat_numbers(None, sender.as_ref()),
@@ -262,12 +312,12 @@ mod tests {
             Some("EL094259216")
         );
         assert_eq!(normalize_vat("0123456749", ""), None);
-        let found: Vec<String> = candidates("BE", Some("0123.456.749"))
+        let found: Vec<String> = candidates("BE", PartyIds::new(Some("0123.456.749"), None))
             .iter()
             .map(|p| p.to_string())
             .collect();
         assert_eq!(found, vec!["0208:0123456749", "9925:BE0123456749"]);
-        let found: Vec<String> = candidates("NL", Some("123456789B01"))
+        let found: Vec<String> = candidates("NL", PartyIds::new(Some("123456789B01"), None))
             .iter()
             .map(|p| p.to_string())
             .collect();

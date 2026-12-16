@@ -152,6 +152,7 @@ impl CustomersRepository for PgPool {
                             customers.is_supplier as is_supplier,
                             customers.iban as iban,
                             customers.bic as bic,
+                            customers.registration_number as registration_number,
                             customers.expense_account_id as expense_account_id,
                             customers.peppol_id as peppol_id,
                             customers.on_peppol as on_peppol,
@@ -198,6 +199,7 @@ impl CustomersRepository for PgPool {
                             customers.is_supplier as is_supplier,
                             customers.iban as iban,
                             customers.bic as bic,
+                            customers.registration_number as registration_number,
                             customers.expense_account_id as expense_account_id,
                             customers.peppol_id as peppol_id,
                             customers.on_peppol as on_peppol,
@@ -298,7 +300,8 @@ impl CustomersRepository for PgPool {
                     is_supplier,
                     iban,
                     bic,
-                    expense_account_id
+                    expense_account_id,
+                    registration_number
                 ) VALUES (
                     $1,
                     $2,
@@ -316,7 +319,8 @@ impl CustomersRepository for PgPool {
                     $14,
                     $15,
                     $16,
-                    $17
+                    $17,
+                    $18
                 ) RETURNING *
             "#,
         )
@@ -337,6 +341,7 @@ impl CustomersRepository for PgPool {
         .bind(&customer_user_input.iban)
         .bind(&customer_user_input.bic)
         .bind(customer_user_input.expense_account_id)
+        .bind(&customer_user_input.registration_number)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -431,7 +436,8 @@ impl CustomersRepository for PgPool {
                 is_supplier = $14,
                 iban = $15,
                 bic = $16,
-                expense_account_id = $17
+                expense_account_id = $17,
+                registration_number = $18
             WHERE id = $9
                 AND deleted_at IS NULL
             RETURNING *
@@ -454,6 +460,7 @@ impl CustomersRepository for PgPool {
         .bind(&customer_user_input.iban)
         .bind(&customer_user_input.bic)
         .bind(customer_user_input.expense_account_id)
+        .bind(&customer_user_input.registration_number)
         .fetch_one(&mut *tx)
         .await?;
 
@@ -507,6 +514,7 @@ where
                             customers.is_supplier as is_supplier,
                             customers.iban as iban,
                             customers.bic as bic,
+                            customers.registration_number as registration_number,
                             customers.expense_account_id as expense_account_id,
                             customers.peppol_id as peppol_id,
                             customers.on_peppol as on_peppol,
@@ -602,6 +610,7 @@ where
                             customers.is_supplier as is_supplier,
                             customers.iban as iban,
                             customers.bic as bic,
+                            customers.registration_number as registration_number,
                             customers.expense_account_id as expense_account_id,
                             customers.peppol_id as peppol_id,
                             customers.on_peppol as on_peppol,

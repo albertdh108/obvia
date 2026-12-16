@@ -220,6 +220,8 @@ pub struct CustomerFacts {
     pub email: Option<String>,
     pub contact_name: Option<String>,
     pub billing_address: Option<Uuid>,
+    /// Company register number (KvK, OIN), for Peppol.
+    pub registration_number: Option<String>,
 }
 
 /// The customer when it exists and is not deleted.
@@ -229,7 +231,7 @@ pub async fn customer_facts(
 ) -> RepositoryResult<Option<CustomerFacts>> {
     Ok(sqlx::query_as::<_, CustomerFacts>(
         "SELECT id, name, customer_type, language, payment_days, vat_number, email, contact_name,
-             billing_address
+             billing_address, registration_number
          FROM customers WHERE id = $1 AND deleted_at IS NULL",
     )
     .bind(id)
@@ -314,16 +316,18 @@ pub async fn seller_copy(
         phone_number: Option<String>,
         website: Option<String>,
         billing_address: Option<Uuid>,
+        registration_number: Option<String>,
     }
     let owner = sqlx::query_as::<_, Owner>(
-        "SELECT name, vat_number, email, phone_number, website, billing_address
+        "SELECT name, vat_number, email, phone_number, website, billing_address,
+             registration_number
          FROM owner_profile ORDER BY id LIMIT 1",
     )
     .fetch_optional(&mut *conn)
     .await?;
     let (address, parts) =
         address_text(conn, owner.as_ref().and_then(|o| o.billing_address)).await?;
-    Ok(json!({
+    let mut copy = json!({
         "name": owner.as_ref().map(|o| o.name.clone()).unwrap_or_default(),
         "vat_number": owner.as_ref().and_then(|o| o.vat_number.clone()),
         "email": owner.as_ref().map(|o| o.email.clone()),
@@ -333,7 +337,13 @@ pub async fn seller_copy(
         "address_parts": parts,
         "iban": settings.iban,
         "bic": settings.bic,
-    }))
+    });
+    // Only when there is one, so the copies of companies without (Belgium)
+    // stay as they were.
+    if let Some(number) = owner.and_then(|o| o.registration_number) {
+        copy["registration_number"] = json!(number);
+    }
+    Ok(copy)
 }
 
 /// The customer, as printed.
@@ -343,7 +353,7 @@ pub async fn customer_copy(
     language: &str,
 ) -> RepositoryResult<Value> {
     let (address, parts) = address_text(conn, customer.billing_address).await?;
-    Ok(json!({
+    let mut copy = json!({
         "id": customer.id,
         "name": customer.name,
         "customer_type": customer.customer_type,
@@ -353,7 +363,11 @@ pub async fn customer_copy(
         "language": language,
         "address": address,
         "address_parts": parts,
-    }))
+    });
+    if let Some(number) = &customer.registration_number {
+        copy["registration_number"] = json!(number);
+    }
+    Ok(copy)
 }
 
 #[cfg(test)]
