@@ -1069,6 +1069,7 @@ export const hu = {
         gap_warning:
             "Ennek a kivonatnak a nyitó egyenlege nem egyezik az előző kivonat záró egyenlegével. Hiányzik egy kivonat?",
         import_coda: "CODA beolvasása",
+        import_camt053: "Bankkivonat beolvasása (camt.053)",
         imported: "Beolvasott kivonatok: {{count}}",
         journal: "Banknapló",
         line_matched: "Párosítva",

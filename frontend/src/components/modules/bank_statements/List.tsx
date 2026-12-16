@@ -77,13 +77,18 @@ import { statementNumber } from "./lib/helpers";
 
 const STATUSES = ["draft", "posted"] as const;
 
-/** The bank statements read from CODA files. */
+/** The bank statements read from CODA or camt.053 files. */
 export default function List() {
     const { t } = useTranslation();
-    // CODA only for a company whose pack reads it; shown while unknown (the
-    // server refuses what the pack lacks).
+    // The import for a company whose pack reads a bank format (CODA,
+    // camt.053); shown while unknown (the server refuses what the pack
+    // lacks). The server tells the format by the file.
     const companyPack = useCompanyPack();
-    const coda = companyPack?.bank_formats.includes("coda") ?? true;
+    const formats = companyPack?.bank_formats ?? ["coda"];
+    const canImport = formats.length > 0;
+    const importLabel = formats.includes("camt053")
+        ? t("bank.import_camt053")
+        : t("bank.import_coda");
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const input = React.useRef<HTMLInputElement>(null);
@@ -226,7 +231,7 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    {coda ? (
+                    {canImport ? (
                         <>
                             <input
                                 ref={input}
@@ -243,7 +248,7 @@ export default function List() {
                                 disabled={busy}
                                 onClick={() => input.current?.click()}
                             >
-                                {t("bank.import_coda")} <Upload color="green" />
+                                {importLabel} <Upload color="green" />
                             </Button>
                         </>
                     ) : null}

@@ -1,0 +1,8 @@
+statement BE21001234567803 EUR 2027/1 old 1000.00 2027-01-14 new 1179.00 2027-01-15 holder Proefbedrijf BV
+  2027-01-15 Some(2027-01-15) 363.00 | Klant Proef | Some("BE57063000000035") Some("GEBABEBB") | "" | Some("090933755493") | REF00010000 | 00150000 | ""
+  2027-01-15 Some(2027-01-15) -181.50 | Proefleverancier NV | Some("BE95735000123458") None | "Factuur F-2027-0042 betaling" | None | REF00020000 | 00150000 | ""
+  2027-01-15 Some(2027-01-15) -2.50 |  | None None | "Kosten rekening" | None | REF00030000 | 00150000 | ""
+statement BE21001234567803 EUR 2027/1 old 1000.00 2027-01-14 new 1179.00 2027-01-15 holder Proefbedrijf BV
+  2027-01-15 Some(2027-01-15) 363.00 | Klant Proef | Some("BE57063000000035") Some("GEBABEBB") | "" | None | REF00010000 | 00150000 | ""
+  2027-01-15 Some(2027-01-15) -181.50 | Proefleverancier NV | Some("BE95735000123458") None | "Factuur F-2027-0042 betaling" | None | REF00020000 | 00150000 | ""
+  2027-01-15 Some(2027-01-15) -2.50 |  | None None | "Kosten rekening" | None | REF00030000 | 00150000 | ""

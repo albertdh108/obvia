@@ -17,9 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-//! Bank statements read from CODA files, matched with invoices and purchase
+//! Bank statements read from CODA or camt.053 files, matched with invoices and purchase
 //! invoices and posted in a financial journal. See docs/banking.md.
 
+pub mod camt053;
 pub mod coda;
 pub mod dto;
 pub mod handler;
@@ -27,3 +28,4 @@ pub mod model;
 pub mod repository;
 pub mod routes;
 pub mod service;
+pub mod statement_file;

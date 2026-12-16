@@ -21,8 +21,9 @@ use crate::common::AppStateInterface;
 use crate::common::dto::PaginatorMeta;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
+use crate::countries::middleware::UNAVAILABLE;
+use crate::countries::{CAMT053, CODA, company_pack};
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
-use crate::tenant::bank_statements::coda;
 use crate::tenant::bank_statements::dto::SuggestionChoice;
 use crate::tenant::bank_statements::model::{
     BankStatementFull, BankStatementResolved, OpenDocument,
@@ -31,6 +32,7 @@ use crate::tenant::bank_statements::repository::{
     AllocateOutcome, AllocationRequest, AllocationTarget, DeleteOutcome, ImportOutcome,
     PostOutcome, UnallocateOutcome,
 };
+use crate::tenant::bank_statements::{camt053, coda};
 use crate::tenant::journal_entries::service::{
     ACCOUNT_NOT_FOUND, CLOSED_FISCAL_YEAR, JOURNAL_INACTIVE, NO_FISCAL_YEAR,
 };
@@ -60,11 +62,11 @@ pub const STATEMENT_OLDER: &str =
     "A napló egy későbbi kivonata már le van könyvelve, ez nem olvasható be: {0}";
 pub const FILE_NO_MOVEMENTS: &str = "A fájl kivonatain nincs mozgás, nincs mit beolvasni";
 
-pub const MAX_CODA: usize = 5 * 1024 * 1024;
+pub const MAX_FILE: usize = 5 * 1024 * 1024;
 
-/// A CODA file to import.
+/// A bank statement file to import (CODA or camt.053).
 #[derive(Clone, Debug, PartialEq)]
-pub struct CodaUpload {
+pub struct StatementUpload {
     pub file_name: String,
     pub data: Vec<u8>,
 }
@@ -81,7 +83,7 @@ pub trait BankStatementsService {
     /// The ids of the statements created.
     fn import(
         &self,
-        upload: CodaUpload,
+        upload: StatementUpload,
     ) -> impl Future<Output = AccountingServiceResult<Vec<Uuid>>> + Send;
     fn delete(&self, id: Uuid) -> impl Future<Output = AccountingServiceResult<()>> + Send;
     fn post(
@@ -135,14 +137,29 @@ where
             .await?)
     }
 
-    async fn import(&self, upload: CodaUpload) -> AccountingServiceResult<Vec<Uuid>> {
+    async fn import(&self, upload: StatementUpload) -> AccountingServiceResult<Vec<Uuid>> {
         if upload.data.is_empty() {
             return Err(file_error(ATTACHMENT_EMPTY.into()));
         }
-        if upload.data.len() > MAX_CODA {
+        if upload.data.len() > MAX_FILE {
             return Err(file_error(FILE_TOO_LARGE.into()));
         }
-        let statements = coda::parse(&upload.data).map_err(|e| file_error(e.message()))?;
+        // The format by its first character: camt.053 is XML. Each only
+        // for a company whose pack reads it.
+        let format = if camt053::looks_like_xml(&upload.data) {
+            CAMT053
+        } else {
+            CODA
+        };
+        let pack = company_pack(self.module(), self.active_tenant()?).await?;
+        if !pack.bank_formats().contains(&format) {
+            return Err(AccountingServiceError::Rule(UNAVAILABLE));
+        }
+        let statements = if format == CAMT053 {
+            camt053::parse(&upload.data).map_err(|e| file_error(e.message()))?
+        } else {
+            coda::parse(&upload.data).map_err(|e| file_error(e.message()))?
+        };
         let repo = self.module().bank_statements_repo(self.active_tenant()?)?;
         match repo
             .import(upload.file_name, statements, self.claims()?.sub())

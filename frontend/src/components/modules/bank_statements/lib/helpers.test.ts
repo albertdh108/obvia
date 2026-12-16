@@ -43,6 +43,10 @@ describe("bank statement helpers", () => {
             "+++123/4567/89002+++",
         );
         expect(formatStructuredReference("vrije tekst")).toBe("vrije tekst");
+        // An RF reference keeps its letters, in groups of four.
+        expect(formatStructuredReference("RF892027000001")).toBe(
+            "RF89 2027 0000 01",
+        );
     });
 
     it("takes the rest of a line from the server, else from its allocations", () => {

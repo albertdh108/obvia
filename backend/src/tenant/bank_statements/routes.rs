@@ -19,7 +19,6 @@
 
 use super::handler;
 use crate::common::AppStateInterface;
-use crate::countries::CODA;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -40,7 +39,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 post(handler::import::<A>)
                     .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024))
                     .layer(from_fn_with_state(
-                        (module.clone(), Feature::BankFormat(CODA)),
+                        (module.clone(), Feature::BankImport),
                         require_feature::<A>,
                     )),
             )

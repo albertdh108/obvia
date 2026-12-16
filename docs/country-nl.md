@@ -28,7 +28,8 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 | Pack code (`backend/src/countries/nl.rs`), `setup.json`, chart | none | phase D |
 | VAT return (D4b), ICP (D5) | `countries/nl/vat_return_grids.json`, `tenant/vat_listings/icp.rs` | built, `complete: false` |
 | Peppol NL (D6) | `countries/nl.rs` (`peppol_registration`, `peppol_rules`), `backend/testing/golden/nl/` | built, checked against the NPa and BIS 3.1.0 rules, `complete: false` |
-| XAF, bank import, year-end | none | phase D |
+| Bank import (D7) | `tenant/bank_statements/camt053.rs`, NL `bank_formats` | built, `complete: false` |
+| XAF, year-end | none | phase D |
 
 ## What "complete" means for NL
 
@@ -591,6 +592,28 @@ to the EU level, next to CODA in the BE pack; the matching (structured
 reference, RF) and the posting are the existing bank code of
 `docs/banking.md`. A Dutch company has no CODA.
 
+### As built (D7, 16 Dec 2026)
+
+Checked against the banks' own format descriptions (16 Dec 2026):
+
+| Bank | Versions | Statement id and number | References | Source |
+|---|---|---|---|---|
+| ING | camt.053.001.02 (CGI-based), all ING countries; Multibank derived from MT940, with less information | `Stmt/Id` unique per statement; `ElctrncSeqNb` mandatory, "Reset on the 1st target day of the year" | `CdtrRefInf/Tp/CdOrPrtry/Cd` SCOR with `Issr` "CUR" (Dutch betalingskenmerk), "BBA" (Belgian), "ISO" (RF); batch (`Btch`) only for a batch booking, transaction details then only with "global entry enrichment" | [ING Format Description (CGI version) CAMT.053.001.02](https://assets.ing.com/m/db4c6ca1e0e59abb/original/ING-Format-Description-CGI-version-CAMT-053-001-02.pdf), 19 March 2025 |
+| Rabobank | 001.02 described; 001.08 (2019) recommended, 001.02 supported until at least November 2029 (D0, Rabobank support page) | `Stmt/Id` such as `CAMT05300000000012600001`; `ElctrncSeqNb` [0..1], `<yearyear><book date number>`, five digits | Issr "CUR", "ISO", "BBA" or own; a SEPA batch with BatchBooking true is one entry without the payments | [Format description CAMT.053, v1.5.4, Feb 2021](https://media.rabobank.com/m/79d3f353c8cb9d39/original/Format-description-CAMT-053.pdf) |
+| ABN AMRO | camt.053 next to MT940 (D0) | not verified: the ABN AMRO pages and addendum could not be opened (HTTP 503) | not verified | open |
+
+Built (details in `docs/banking.md`, "camt.053"):
+
+| Part | What |
+|---|---|
+| Reader | `tenant/bank_statements/camt053.rs`, at EU level (any `camt.053.001.NN`), into the shared `statement_file.rs` shape (was CODA's); format key `camt053` in the NL pack's `bank_formats` |
+| Import | the format by the file (XML or CODA), refused when the pack lacks it; the route needs any bank format (`Feature::BankImport`) |
+| Read once | statement number and year as for CODA, and the bank's `Stmt/Id` per journal (`bank_statements.bank_id`, migration 20261221090000) |
+| Matching | RF in `CdtrRefInf/Ref` or typed in the text; matched with the invoice's RF reference and the amount like CODA with the OGM; line column `structured_reference` widened to 25 characters |
+| Screen | button "Rekeningafschrift inlezen (camt.053)" for a pack with camt.053; RF shown in groups of four |
+| Tests | parser tests on hand-written files (001.02 and 001.08, batches, references), handler test per country, `camt053_on_a_database`, golden `be/coda_import.txt` written before the change and unchanged |
+| Open | ABN AMRO's addendum not read; a Dutch betalingskenmerk (CUR, 16 digits) is kept as text and matches nothing (Obvia uses RF, decision 5); no sample file of a bank was tested (their samples are not free to reuse); camt.052 (intraday) and camt.054 are not read |
+
 ## Year-end
 
 Read in BW Boek 2 (text of 1 July 2026):
@@ -657,6 +680,13 @@ D6: `CountryPack::peppol_registration` and `peppol_rules` (`PeppolRules`),
 the column `customers.registration_number` (migration 20261220090000) and
 the key `registration_number` in the seller and customer copies, the field
 on the customer form and view.
+D7: `tenant/bank_statements/camt053.rs` and `statement_file.rs`
+(`FileStatement`, `FileLine`, was `CodaStatement`, `CodaLine`), the format
+key `CAMT053`, `Feature::BankImport`, the format choice in the import
+service, `bank_statements.bank_id` and the wider line
+`structured_reference` (migration 20261221090000), RF matching and the
+posting text in `bank_statements/repository.rs`, the import button and RF
+display on the bank screens.
 
 | Step | Content | Size |
 |---|---|---|
@@ -668,7 +698,7 @@ on the customer form and view.
 | D4b | OB-aangifte: `vat_return_grids.json` for NL, view and PDF in form order, whole euros, manual rubrieken | medium |
 | D5 | ICP-opgaaf: per customer and period from the 3b lines, check against 3b, screen and PDF. Done 13 Dec 2026, see "As built (D5)" | small |
 | D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests. Done 16 Dec 2026, see "As built (D6)" | medium |
-| D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies | medium |
+| D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies. Done 16 Dec 2026, see "As built (D7)" | medium |
 | D8 | XAF 4.0 export with XSD validation | medium |
 | D9 | Year-end: micro and small balance sheet from the RGS codes, for the KvK portal | small |
 | D10 | Test company end to end, review by a Dutch accountant, `complete: true`, merge into `main` | small (plus the review) |

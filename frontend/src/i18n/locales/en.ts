@@ -1064,6 +1064,7 @@ export const en: Translation = {
         gap_warning:
             "The old balance of this statement differs from the new balance of the previous one. Is a statement missing?",
         import_coda: "Read CODA",
+        import_camt053: "Read bank statement (camt.053)",
         imported: "Statements read: {{count}}",
         journal: "Bank journal",
         line_matched: "Matched",
