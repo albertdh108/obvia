@@ -20,11 +20,11 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
-use crate::tenant::bank_statements::coda::CodaStatement;
 use crate::tenant::bank_statements::model::{
     AllocationView, BankLineFull, BankLineView, BankStatementFull, BankStatementResolved,
     ImportResult, OpenDocument, PaymentView, Suggestion,
 };
+use crate::tenant::bank_statements::statement_file::FileStatement;
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use crate::tenant::journal_entries::dto::user_input::{
     JournalEntryLineInput, JournalEntryUserInput,
@@ -83,6 +83,8 @@ pub enum ImportOutcome {
 
 /// The unique key (journal, year, statement number).
 const SEQUENCE_KEY: &str = "bank_statements_journal_id_year_sequence_key";
+/// The unique key (journal, the bank's id of the statement).
+const BANK_ID_KEY: &str = "bank_statements_journal_id_bank_id_key";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PostOutcome {
@@ -143,7 +145,7 @@ pub trait BankStatementsRepository: Send + Sync {
     async fn import(
         &self,
         file_name: String,
-        statements: Vec<CodaStatement>,
+        statements: Vec<FileStatement>,
         sub: Uuid,
     ) -> RepositoryResult<ImportOutcome>;
     async fn delete_draft(&self, id: Uuid) -> RepositoryResult<DeleteOutcome>;
@@ -274,6 +276,17 @@ fn reference_digits_sql(column: &str) -> String {
     format!("regexp_replace(coalesce({column}, ''), '[^0-9]', '', 'g')")
 }
 
+/// The SQL form of a document's structured reference to compare with the
+/// one on a bank line: an RF reference (ISO 11649) without spaces in
+/// capitals, a Belgian one by its digits.
+fn reference_sql(column: &str, line_reference: &str) -> String {
+    if line_reference.starts_with("RF") {
+        format!("upper(regexp_replace(coalesce({column}, ''), '[^0-9A-Za-z]', '', 'g'))")
+    } else {
+        reference_digits_sql(column)
+    }
+}
+
 async fn statement_on(
     conn: &mut PgConnection,
     id: Uuid,
@@ -358,7 +371,7 @@ async fn suggestions_for(
              FROM ({OPEN_DOCUMENTS}) d
              WHERE d.target IN ('invoice', 'opening_item') AND d.incoming = $1
                AND d.open_amount > 0 AND {} = $2",
-            reference_digits_sql("d.structured_reference")
+            reference_sql("d.structured_reference", reference)
         )))
         .bind(incoming)
         .bind(reference)
@@ -670,12 +683,19 @@ fn entry_line(
 
 fn line_description(line: &BankLineView) -> String {
     let text = match &line.structured_reference {
-        Some(reference) if line.communication.is_empty() => format!(
-            "+++{}/{}/{}+++",
-            &reference[0..3],
-            &reference[3..7],
-            &reference[7..12]
-        ),
+        Some(reference)
+            if line.communication.is_empty()
+                && reference.len() == 12
+                && reference.bytes().all(|b| b.is_ascii_digit()) =>
+        {
+            format!(
+                "+++{}/{}/{}+++",
+                &reference[0..3],
+                &reference[3..7],
+                &reference[7..12]
+            )
+        }
+        Some(reference) if line.communication.is_empty() => reference.clone(),
         _ => line.communication.clone(),
     };
     format!("{} {}", line.counterparty_name, text)
@@ -981,7 +1001,7 @@ impl BankStatementsRepository for PgPool {
     async fn import(
         &self,
         file_name: String,
-        statements: Vec<CodaStatement>,
+        statements: Vec<FileStatement>,
         sub: Uuid,
     ) -> RepositoryResult<ImportOutcome> {
         // Statements without movements (banks send a file every day) are
@@ -1041,6 +1061,21 @@ impl BankStatementsRepository for PgPool {
             if exists.is_some() {
                 return Ok(ImportOutcome::Duplicate(number));
             }
+            // The same statement under another number (camt.053: its id).
+            if let Some(bank_id) = &statement.bank_id {
+                let earlier: Option<(String,)> = sqlx::query_as(
+                    "SELECT j.code || '/' || s.year || '/' || lpad(s.sequence::text, 3, '0')
+                     FROM bank_statements s JOIN accounting_journals j ON j.id = s.journal_id
+                     WHERE s.journal_id = $1 AND s.bank_id = $2",
+                )
+                .bind(journal_id)
+                .bind(bank_id)
+                .fetch_optional(&mut *tx)
+                .await?;
+                if let Some((earlier,)) = earlier {
+                    return Ok(ImportOutcome::Duplicate(earlier));
+                }
+            }
             let later_posted: Option<(Uuid,)> = sqlx::query_as(
                 "SELECT id FROM bank_statements
                  WHERE journal_id = $1 AND status = 'posted'
@@ -1080,8 +1115,8 @@ impl BankStatementsRepository for PgPool {
             let inserted: Result<(Uuid,), sqlx::Error> = sqlx::query_as(
                 "INSERT INTO bank_statements
                      (journal_id, sequence, year, old_balance, old_balance_date, new_balance,
-                      new_balance_date, previous_gap, file_name, created_by_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+                      new_balance_date, previous_gap, file_name, created_by_id, bank_id)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
             )
             .bind(journal_id)
             .bind(statement.sequence)
@@ -1093,13 +1128,14 @@ impl BankStatementsRepository for PgPool {
             .bind(gap)
             .bind(&file_name)
             .bind(sub)
+            .bind(&statement.bank_id)
             .fetch_one(&mut *tx)
             .await;
             let id = match inserted {
                 Ok((id,)) => id,
                 Err(e) => {
                     let e = RepositoryError::from(e);
-                    if e.constraint() == Some(SEQUENCE_KEY) {
+                    if matches!(e.constraint(), Some(SEQUENCE_KEY | BANK_ID_KEY)) {
                         return Ok(ImportOutcome::Duplicate(number));
                     }
                     return Err(e);

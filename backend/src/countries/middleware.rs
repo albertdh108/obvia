@@ -40,6 +40,8 @@ pub enum Feature {
     Report(&'static str),
     /// A bank statement format.
     BankFormat(&'static str),
+    /// Any bank statement format (the import reads the one of the file).
+    BankImport,
 }
 
 impl Feature {
@@ -47,6 +49,7 @@ impl Feature {
         match self {
             Feature::Report(key) => pack.reports().contains(&key),
             Feature::BankFormat(key) => pack.bank_formats().contains(&key),
+            Feature::BankImport => !pack.bank_formats().is_empty(),
         }
     }
 }

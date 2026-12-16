@@ -988,3 +988,46 @@ fn golden_annual_account_xbrl_be() {
         );
     }
 }
+
+// ------------------------------------------------------------- CODA import
+
+/// The CODA reader on the test files of `coda::tests`, field by field: the
+/// Belgian import stays the same when other bank formats are added (D7).
+#[test]
+fn golden_coda_be() {
+    use crate::tenant::bank_statements::coda::{parse, tests::sample};
+    let mut out = String::new();
+    for file in [sample("090933755493"), sample("")] {
+        for s in parse(file.as_bytes()).unwrap() {
+            out.push_str(&format!(
+                "statement {} {} {}/{} old {} {} new {} {} holder {}\n",
+                s.account,
+                s.currency,
+                s.year,
+                s.sequence,
+                s.old_balance,
+                s.old_balance_date,
+                s.new_balance,
+                s.new_balance_date,
+                s.holder_name
+            ));
+            for l in &s.lines {
+                out.push_str(&format!(
+                    "  {} {:?} {} | {} | {:?} {:?} | {:?} | {:?} | {} | {} | {:?}\n",
+                    l.entry_date,
+                    l.value_date,
+                    l.amount,
+                    l.counterparty_name,
+                    l.counterparty_iban,
+                    l.counterparty_bic,
+                    l.communication,
+                    l.structured_reference,
+                    l.bank_reference,
+                    l.transaction_code,
+                    l.details
+                ));
+            }
+        }
+    }
+    assert_golden_text("be/coda_import.txt", &out);
+}

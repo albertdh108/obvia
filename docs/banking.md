@@ -1,4 +1,4 @@
-# Bank statements (CODA) and reconciliation
+# Bank statements (CODA, camt.053) and reconciliation
 
 Design of reading bank statements, matching their lines with invoices and
 purchase invoices, and posting them in a financial journal of the accounting
@@ -8,7 +8,8 @@ purchases (`docs/purchases.md`).
 ## Decisions (owner, 4 Dec 2026)
 
 1. **CODA first.** Belgian CODA files (Febelfin, version 2) are read now;
-   CAMT.053 later (see `docs/open-points.md`).
+   CAMT.053 later (see `docs/open-points.md`). camt.053 was added for the
+   Dutch pack in D7, see "camt.053" below.
 2. **Upload by hand.** The user uploads a CODA file; automatic retrieval from
    the bank or a service such as Codabox comes later.
 3. **Automatic match** when a line carries the structured reference of an
@@ -112,7 +113,7 @@ ALTER TABLE invoicing_settings ADD COLUMN suspense_account_id uuid
 CREATE TABLE bank_statements (
     id               uuid PRIMARY KEY DEFAULT uuidv7(),
     journal_id       uuid NOT NULL REFERENCES accounting_journals (id),
-    sequence         integer NOT NULL,             -- CODA statement number
+    sequence         integer NOT NULL,             -- statement number (CODA, camt.053)
     year             integer NOT NULL,             -- of new_balance_date
     old_balance      numeric(15,2) NOT NULL,
     old_balance_date date NOT NULL,
@@ -178,6 +179,32 @@ statement. Allocations are locked with the documents they touch
 (`SELECT ... FOR UPDATE` on the invoice rows, in id order) so two users
 cannot pay the same open amount twice.
 
+## camt.053 (D7, 16 Dec 2026)
+
+ISO 20022 Bank to Customer Statement, read by
+`tenant/bank_statements/camt053.rs` into the same statements and lines as
+CODA (`statement_file.rs`), so the checks, matching and posting above are
+shared. Format key `camt053` in `CountryPack::bank_formats`; the Dutch pack
+has it, the Belgian pack keeps `coda` only. The import tells the format by
+the file (XML or not) and refuses a format the company's pack does not read.
+
+| Point | Rule |
+|---|---|
+| Versions | any `camt.053.001.NN` namespace; tested with 001.02 (2009) and 001.08 (2019), the two Rabobank offers; ING documents 001.02 |
+| Statements | every `Stmt` of the file, per account; opening balance OPBD (else PRCD), closing CLBD; opening plus the booked entries must be the closing balance, else the file is refused |
+| Entries | only `Sts` BOOK (`Sts/Cd` in later versions); amount signed by `CdtDbtInd`; entry date `BookgDt`, value date `ValDt` |
+| Counterparty | the debtor of money in, the creditor of money out: `RltdPties/Dbtr/Nm` (001.02) or `Dbtr/Pty/Nm` (later), the IBAN of `DbtrAcct`/`CdtrAcct`, BIC or BICFI of the agent |
+| Remittance | `RmtInf/Strd/CdtrRefInf/Ref`: a valid RF reference (ISO 11649) or Belgian reference becomes the structured reference; anything else (a Dutch betalingskenmerk, issuer CUR, or an own reference) stays text. `Ustrd` is the communication; an RF or Belgian reference typed in it is found too |
+| Batches | a batch entry whose transaction details carry amounts adding up to the entry is split into one line per payment (each can be matched); a batch booked as one total stays one line, its count and details as text |
+| Number | `ElctrncSeqNb`, else `LglSeqNb`: ING counts from 1 each year; Rabobank writes year and book date number (`26001`), of which the last three digits are kept when the first two are the year; without either, the day of the year of the closing balance. The year is that of the closing balance |
+| Read once | the statement number per journal and year as for CODA, and the bank's `Stmt/Id` per journal (`bank_statements.bank_id`, unique), so the same statement under another number is refused too |
+| Matching | as for CODA; an RF reference is compared with the invoice's reference in capitals without spaces, a Belgian one by its digits |
+| Safety | XML with a DTD is refused (no entities are expanded); 5 MB at most |
+
+The format descriptions were read for the facts above; no bank sample file
+is copied (the ING description is Swift MyStandards material, all rights
+reserved), the test files are written by hand.
+
 ## Server API
 
 All input fields are text (as in the other modules); amounts with a dot.
@@ -197,7 +224,8 @@ Errors are translated (catalog), as everywhere.
 
 - **Bank statements** (menu under accounting): list with journal, number
   (`journal/year/sequence`), date, old and new balance, status; button
-  "CODA inlezen" (file chooser, multiple statements possible).
+  "CODA inlezen" or, for a pack with camt.053, "Rekeningafschrift inlezen
+  (camt.053)" (file chooser, multiple statements possible).
 - **Statement view**: header (balances, gap warning) and lines table: date,
   counterparty, communication or structured reference, amount, status
   (afgestemd / deels / open) with the allocations and suggestions; per line
@@ -214,7 +242,14 @@ Errors are translated (catalog), as everywhere.
 
 - CODA parser: fixtures for one and several statements, structured and free
   communication, globalisation, debit and credit, wrong length, wrong
-  totals, wrong balance.
+  totals, wrong balance. Golden file `be/coda_import.txt`: the parsed test
+  files field by field, written before camt.053 was added.
+- camt.053 parser: hand-written files in 001.02 and 001.08, RF, Dutch and
+  Belgian references, references in text, batches split and whole, pending
+  entries, two accounts, numbering, refusals (not XML, camt.052, DTD, wrong
+  balance, no closing balance). Database test `camt053_on_a_database`:
+  match by RF and amount, suggestion by RF with another amount, the same
+  file and the same statement id refused.
 - Matching and posting: rules above, open amount with credit notes, partial
   payments, reverse charge purchase, match after posting, duplicate import,
   order of posting, concurrency (two allocations on the same invoice).

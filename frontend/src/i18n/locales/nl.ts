@@ -1332,6 +1332,7 @@ export const nl: Translation = {
         gap_warning:
             "Het beginsaldo van dit uittreksel verschilt van het eindsaldo van het vorige. Ontbreekt er een uittreksel?",
         import_coda: "CODA inlezen",
+        import_camt053: "Rekeningafschrift inlezen (camt.053)",
         imported: "Uittreksels ingelezen: {{count}}",
         journal: "Bankdagboek",
         line_matched: "Afgestemd",

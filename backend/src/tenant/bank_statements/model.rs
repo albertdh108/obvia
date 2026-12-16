@@ -31,7 +31,7 @@ pub struct BankStatementResolved {
     pub journal_id: Uuid,
     pub journal_code: String,
     pub journal_name: String,
-    /// Statement number from the CODA file.
+    /// Statement number from the file (CODA, camt.053).
     pub sequence: i32,
     /// Year of the new balance date.
     pub year: i32,

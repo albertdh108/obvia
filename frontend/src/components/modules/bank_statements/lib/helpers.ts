@@ -52,8 +52,13 @@ export function statementNumber(
     return t("bank.statement");
 }
 
-/** A Belgian structured reference as printed: +++123/4567/89012+++. */
+/**
+ * A structured reference as printed: an RF creditor reference (ISO 11649)
+ * in groups of four, a Belgian one as +++123/4567/89012+++.
+ */
 export function formatStructuredReference(value: string): string {
+    if (value.toUpperCase().startsWith("RF"))
+        return (value.replace(/\s/g, "").match(/.{1,4}/g) ?? [value]).join(" ");
     const digits = value.replace(/\D/g, "");
     if (digits.length !== 12) return value;
     return `+++${digits.slice(0, 3)}/${digits.slice(3, 7)}/${digits.slice(7)}+++`;

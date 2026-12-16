@@ -27,6 +27,7 @@
 //! detail) before them. Positions below are 1-based, as in the Febelfin
 //! standard.
 
+use super::statement_file::{FileLine, FileStatement};
 use crate::countries::be::ogm;
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use bigdecimal::num_bigint::BigInt;
@@ -61,45 +62,6 @@ impl CodaError {
             CodaError::Balance(sequence) => CODA_BALANCE.replace("{0}", &sequence.to_string()),
         }
     }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct CodaStatement {
-    /// IBAN (or old account number) of the own account, without spaces.
-    pub account: String,
-    pub currency: String,
-    /// Number of the coded statement (record 1, positions 126-128): starts
-    /// at 001 each year and goes up by one for every file, with or without
-    /// movements. When a bank leaves it at zero, the paper statement number
-    /// (positions 3-5) is used.
-    pub sequence: i32,
-    /// Year the sequence belongs to: of the creation date of the file
-    /// (record 0, positions 6-11).
-    pub year: i32,
-    pub old_balance: BigDecimal,
-    pub old_balance_date: NaiveDate,
-    pub new_balance: BigDecimal,
-    pub new_balance_date: NaiveDate,
-    pub holder_name: String,
-    pub lines: Vec<CodaLine>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct CodaLine {
-    pub entry_date: NaiveDate,
-    pub value_date: Option<NaiveDate>,
-    /// Positive: money in; negative: money out.
-    pub amount: BigDecimal,
-    pub counterparty_name: String,
-    pub counterparty_iban: Option<String>,
-    pub counterparty_bic: Option<String>,
-    pub communication: String,
-    /// 12 digits, without `+++` or `/`.
-    pub structured_reference: Option<String>,
-    pub bank_reference: String,
-    pub transaction_code: String,
-    /// Globalisation details and information records, one per line.
-    pub details: String,
 }
 
 /// Text from position `from` to `to` (1-based, inclusive).
@@ -176,7 +138,7 @@ fn account(line: &[char], start: usize) -> (String, String) {
 
 /// A structured reference written in free text, such as
 /// `+++090/9337/55493+++` or `***090/9337/55493***`.
-fn structured_in_text(text: &str) -> Option<String> {
+pub(super) fn structured_in_text(text: &str) -> Option<String> {
     let chars: Vec<char> = text.chars().collect();
     for start in 0..chars.len() {
         if !matches!(chars[start], '+' | '*') {
@@ -199,7 +161,7 @@ fn structured_in_text(text: &str) -> Option<String> {
 }
 
 /// Collapses runs of spaces and trims.
-fn tidy(text: &str) -> String {
+pub(super) fn tidy(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -213,14 +175,14 @@ fn decode(data: &[u8]) -> String {
 
 struct Movement {
     sequence: i64,
-    line: CodaLine,
+    line: FileLine,
     /// Free communication still being collected over 2.1, 2.2 and 2.3.
     free: String,
     structured: bool,
 }
 
 struct OpenStatement {
-    statement: CodaStatement,
+    statement: FileStatement,
     movements: Vec<Movement>,
 }
 
@@ -233,7 +195,7 @@ enum Target {
 /// Movements become lines. A movement of 0.00 (some banks report
 /// information this way) is no line: its text goes to the details of the
 /// movement before it, or is dropped when there is none.
-fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<CodaLine> {
+fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<FileLine> {
     let lines = movements
         .into_iter()
         .map(|m| {
@@ -251,7 +213,7 @@ fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<CodaLin
             line
         })
         .collect::<Vec<_>>();
-    let mut kept: Vec<CodaLine> = Vec::with_capacity(lines.len());
+    let mut kept: Vec<FileLine> = Vec::with_capacity(lines.len());
     for line in lines {
         if !line.amount.is_zero() {
             kept.push(line);
@@ -284,7 +246,7 @@ fn close_movements(movements: Vec<Movement>, fallback: NaiveDate) -> Vec<CodaLin
 
 /// Reads a CODA file. Lines shorter than 128 characters are padded with
 /// spaces (some tools strip trailing spaces); longer lines are refused.
-pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
+pub fn parse(data: &[u8]) -> Result<Vec<FileStatement>, CodaError> {
     let text = decode(data);
     let mut statements = Vec::new();
     let mut open: Option<OpenStatement> = None;
@@ -337,7 +299,8 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                     return Err(CodaError::Line(at));
                 }
                 open = Some(OpenStatement {
-                    statement: CodaStatement {
+                    statement: FileStatement {
+                        bank_id: None,
                         account,
                         currency,
                         sequence: i32::try_from(sequence).map_err(|_| CodaError::Line(at))?,
@@ -389,7 +352,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                     };
                     current.movements.push(Movement {
                         sequence,
-                        line: CodaLine {
+                        line: FileLine {
                             entry_date: date(&line, 116, at)?.unwrap_or(NaiveDate::MIN),
                             value_date: date(&line, 48, at)?,
                             amount: value,

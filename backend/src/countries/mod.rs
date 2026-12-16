@@ -214,6 +214,8 @@ pub const REPORTS: [&str; 5] = [
 
 /// The bank statement format CODA (Febelfin).
 pub const CODA: &str = "coda";
+/// The ISO 20022 bank statement camt.053 (version 001.02 and later).
+pub const CAMT053: &str = "camt053";
 
 /// Companies whose country has no pack, or is not known yet: the behaviour
 /// from before the packs. Never offered in the country list.

@@ -1437,3 +1437,171 @@ INSERT INTO customers (id, name, status, customer_type, billing_address, is_cust
         IcpOutcome::Refused(NO_ICP)
     );
 }
+
+/// camt.053 for a Dutch company: a customer pays an invoice by its RF
+/// reference and the line is matched at once; a payment of part of another
+/// invoice with the RF typed in the text is suggested; the same file, or
+/// the same statement under another number, is not read twice. Runs the
+/// unfinished NL pack; needs a scratch database with all tenant migrations
+/// and nothing else; it commits.
+#[tokio::test]
+#[ignore]
+async fn camt053_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::countries::WITH_UNFINISHED
+        .scope(true, nl_camt053(url))
+        .await;
+}
+
+async fn nl_camt053(url: String) {
+    use crate::tenant::bank_statements::camt053::{
+        parse,
+        tests::{CUSTOMER_IBAN, OWN_IBAN, payment, sample, statement, v02},
+    };
+    use crate::tenant::bank_statements::repository::{BankStatementsRepository, ImportOutcome};
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a110', '1100', 'Bank', $1::uuid);
+         ",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO accounting_journals (id, code, name, journal_type, account_id, iban, created_by_id)
+         VALUES ('00000000-0000-0000-0000-00000000000d', 'BNK', 'Bank', 'financial',
+                 '00000000-0000-0000-0000-00000000a110', $1, $2::uuid)",
+    )
+    .bind(OWN_IBAN)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let sub = Uuid::parse_str(USER).unwrap();
+    let reference = |id: Uuid| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>(
+                "SELECT structured_reference FROM invoices WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let paid = sales_draft(&pool, 1, 1, "2027-02-15", TAX_21, "100.00").await;
+    let part = sales_draft(&pool, 2, 1, "2027-02-16", TAX_21, "200.00").await;
+    for id in [paid, part] {
+        assert_eq!(
+            finalize_sale(&pool, id).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+    }
+    let paid_rf = reference(paid).await;
+    let part_rf = reference(part).await;
+    assert!(paid_rf.starts_with("RF"), "{paid_rf}");
+
+    let file = sample(&paid_rf, "121.00");
+    let outcome = BankStatementsRepository::import(
+        &pool,
+        "ing.xml".into(),
+        parse(file.as_bytes()).unwrap(),
+        sub,
+    )
+    .await
+    .unwrap();
+    let ImportOutcome::Imported(result) = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(result.auto_matched, 1);
+    assert_eq!(result.statements[0].display_number, "BNK/2027/041");
+    let allocated: Vec<(String,)> =
+        sqlx::query_as("SELECT amount::text FROM bank_allocations WHERE invoice_id = $1")
+            .bind(paid)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(allocated, [("121.00".to_string(),)]);
+
+    // Idempotent: the same file, and the same statement id with another
+    // sequence number, are refused as read before.
+    for again in [
+        file.clone(),
+        file.replace("<ElctrncSeqNb>41<", "<ElctrncSeqNb>99<"),
+    ] {
+        let outcome = BankStatementsRepository::import(
+            &pool,
+            "ing.xml".into(),
+            parse(again.as_bytes()).unwrap(),
+            sub,
+        )
+        .await
+        .unwrap();
+        assert_eq!(outcome, ImportOutcome::Duplicate("BNK/2027/041".into()));
+    }
+
+    // Part of the second invoice, its RF typed in groups of four in the
+    // free text: suggested with the amount of the line, not matched.
+    let grouped = part_rf
+        .chars()
+        .collect::<Vec<_>>()
+        .chunks(4)
+        .map(|c| c.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let next = v02(&statement(
+        "20270302000001",
+        "42",
+        "1100.00",
+        &payment(
+            "100.00",
+            "CRDT",
+            "Klant BV",
+            CUSTOMER_IBAN,
+            &format!("<Ustrd>Deelbetaling {grouped}</Ustrd>"),
+        ),
+    ))
+    .replace("2027-03-01", "2027-03-02");
+    let outcome = BankStatementsRepository::import(
+        &pool,
+        "ing2.xml".into(),
+        parse(next.as_bytes()).unwrap(),
+        sub,
+    )
+    .await
+    .unwrap();
+    let ImportOutcome::Imported(result) = outcome else {
+        panic!("{outcome:?}");
+    };
+    assert_eq!(result.auto_matched, 0);
+    let full = BankStatementsRepository::get_full(&pool, result.statements[0].id)
+        .await
+        .unwrap();
+    let line = &full.lines[0];
+    assert_eq!(
+        line.line.structured_reference.as_deref(),
+        Some(part_rf.as_str())
+    );
+    assert_eq!(
+        line.suggestions
+            .iter()
+            .map(|s| (
+                s.target_id,
+                s.reason.clone(),
+                s.amount.with_scale(2).to_string()
+            ))
+            .collect::<Vec<_>>(),
+        [(
+            part,
+            "structured_reference_amount".to_string(),
+            "100.00".to_string()
+        )]
+    );
+}

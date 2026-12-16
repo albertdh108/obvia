@@ -28,7 +28,9 @@ use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::bank_statements::dto::{
     AcceptSuggestionInput, AllocateInput, ImportForm, OpenDocumentsQuery, UnallocateInput,
 };
-use crate::tenant::bank_statements::service::{BankStatementsService, CodaUpload, FILE_TOO_LARGE};
+use crate::tenant::bank_statements::service::{
+    BankStatementsService, FILE_TOO_LARGE, StatementUpload,
+};
 use crate::tenant::purchase_invoices::handler::UPLOAD_INVALID;
 use crate::tenant::purchase_invoices::service::clean_file_name;
 use crate::tenant::sales::document::VersionInput;
@@ -108,7 +110,7 @@ pub async fn list<A: AppStateInterface>(
     .into_response())
 }
 
-async fn read_file(mut multipart: Multipart) -> Result<CodaUpload, AccountingServiceError> {
+async fn read_file(mut multipart: Multipart) -> Result<StatementUpload, AccountingServiceError> {
     let file_error = |message: &str| AccountingServiceError::Fields(json!({ "file": message }));
     let upload_error = |e: axum::extract::multipart::MultipartError| {
         if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
@@ -122,7 +124,7 @@ async fn read_file(mut multipart: Multipart) -> Result<CodaUpload, AccountingSer
         if field.name() == Some("file") {
             let file_name = clean_file_name(field.file_name().unwrap_or_default());
             let data = field.bytes().await.map_err(upload_error)?.to_vec();
-            file = Some(CodaUpload { file_name, data });
+            file = Some(StatementUpload { file_name, data });
         }
     }
     file.ok_or_else(|| file_error(REQUIRED))
@@ -130,14 +132,14 @@ async fn read_file(mut multipart: Multipart) -> Result<CodaUpload, AccountingSer
 
 #[utoipa::path(
     post, path = "/api/bank_statements/import", tag = "Bank",
-    summary = "Read a CODA file (at most 5 MB): one draft statement per statement in the file",
+    summary = "Read a CODA or camt.053 file (at most 5 MB): one draft statement per statement in the file",
     description = "multipart/form-data with the field `file`. All or nothing: a file with an error, an unknown account (no financial journal with its IBAN), a non-euro account or a statement imported before is refused with a message under `fields.file`. Lines with the structured reference and open amount of an invoice, or with the IBAN of a supplier and the open amount of exactly one of its purchase invoices, are matched at once. Returns the ids of the new statements.",
     request_body(content = ImportForm, content_type = "multipart/form-data"),
     security(("bearer_auth" = [])),
     responses(
         (status = 201, description = "Imported: the statement ids", body = Vec<uuid::Uuid>),
         (status = 401, description = "Authentication required"),
-        (status = 422, description = "No file, too large, not a valid CODA file, unknown account, not euro, or imported before")
+        (status = 422, description = "No file, too large, a format the company's pack does not read, not a valid CODA or camt.053 file, unknown account, not euro, or imported before")
     )
 )]
 #[instrument(
@@ -463,6 +465,70 @@ mod tests {
         repo.expect_import().never();
         let response = app_in(repo, Some("HU"))
             .oneshot(upload(sample("090933755493").as_bytes()))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(
+            extract_json_response(response).await["error"]["message"],
+            json!(crate::countries::middleware::UNAVAILABLE)
+        );
+    }
+
+    /// A Dutch company reads camt.053 and not CODA; a Belgian one CODA and
+    /// not camt.053 (the format is told by the file).
+    #[tokio::test]
+    async fn import_reads_the_format_of_the_company() {
+        use crate::tenant::bank_statements::camt053::tests::sample as camt;
+        let file = camt("RF892027000001", "121.00");
+        crate::countries::WITH_UNFINISHED
+            .scope(true, async {
+                let mut repo = MockBankStatementsRepository::new();
+                repo.expect_import()
+                    .withf(|_, statements, _| {
+                        statements.len() == 1
+                            && statements[0].bank_id.as_deref() == Some("20270301000001")
+                            && statements[0].lines[0].structured_reference.as_deref()
+                                == Some("RF892027000001")
+                    })
+                    .returning(|_, _, _| Ok(ImportOutcome::Duplicate("BNK/2027/041".into())));
+                let response = app_in(repo, Some("NL"))
+                    .oneshot(upload(file.as_bytes()))
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    extract_json_response(response).await["error"]["fields"]["file"],
+                    json!(
+                        crate::tenant::bank_statements::service::STATEMENT_DUPLICATE
+                            .replace("{0}", "BNK/2027/041")
+                    )
+                );
+                let mut repo = MockBankStatementsRepository::new();
+                repo.expect_import().never();
+                let response = app_in(repo, Some("NL"))
+                    .oneshot(upload(sample("090933755493").as_bytes()))
+                    .await
+                    .unwrap();
+                assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+                assert_eq!(
+                    extract_json_response(response).await["error"]["message"],
+                    json!(crate::countries::middleware::UNAVAILABLE)
+                );
+                let mut repo = MockBankStatementsRepository::new();
+                repo.expect_import().never();
+                let response = app_in(repo, Some("NL"))
+                    .oneshot(upload(b"<Document/>"))
+                    .await
+                    .unwrap();
+                assert_eq!(
+                    extract_json_response(response).await["error"]["fields"]["file"],
+                    json!(crate::tenant::bank_statements::camt053::CAMT_NOT_A_STATEMENT)
+                );
+            })
+            .await;
+        let mut repo = MockBankStatementsRepository::new();
+        repo.expect_import().never();
+        let response = app_with(repo)
+            .oneshot(upload(file.as_bytes()))
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);

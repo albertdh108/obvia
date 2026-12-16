@@ -13,6 +13,7 @@ During phase A every file here must stay the same.
 | `be/invoice.pdf.txt`, `be/credit_note.pdf.txt`, `hu/invoice.pdf.txt` | the text of the rendered PDF (needs `typst` on the path, like the other PDF tests) |
 | `be/invoice.ubl.xml`, `be/credit_note.ubl.xml` | Peppol BIS 3.0 UBL |
 | `nl/invoice.ubl.xml`, `nl/credit_note.ubl.xml` | Peppol BIS 3.0 UBL of the Dutch pack (step D6): KvK 0106, OIN 0190 (B2G), RF reference; written with the unfinished packs on |
+| `be/coda_import.txt` | the CODA test files as read, field by field; written with the code before camt.053 (D7) and unchanged by it |
 | `be/vat_grids.txt` | the VAT return grids of the Belgian pack for every category, region and kind of supply, sales and purchases |
 | `be/vat_return_q1.xml`, `be/vat_return_month.xml` | Intervat VAT return |
 | `be/client_listing.xml`, `be/intra_listing.xml` | client listing, intra-Community listing |

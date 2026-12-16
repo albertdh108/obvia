@@ -139,6 +139,18 @@ describe("bank statement list", () => {
         expect(screen.queryByTestId("coda-input")).not.toBeInTheDocument();
     });
 
+    it("reads camt.053 for a pack with that format", async () => {
+        mocks.bankFormats = ["camt053"];
+        render(<List />);
+        await screen.findByTestId("statement-row");
+        expect(
+            screen.getByRole("button", {
+                name: "Bankkivonat beolvasása (camt.053)",
+            }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("CODA beolvasása")).toBeNull();
+    });
+
     it("stays on the list when a file holds several statements", async () => {
         mocks.imported = ["st-9", "st-10"];
         render(<List />);

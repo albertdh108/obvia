@@ -1336,6 +1336,7 @@ export const fr: Translation = {
         gap_warning:
             "Le solde initial de cet extrait diffère du solde final du précédent. Manque-t-il un extrait ?",
         import_coda: "Lire un CODA",
+        import_camt053: "Lire un extrait (camt.053)",
         imported: "Extraits lus : {{count}}",
         journal: "Journal financier",
         line_matched: "Lettré",

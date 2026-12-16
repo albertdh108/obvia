@@ -2772,6 +2772,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le fichier CODA est invalide à la ligne {0}",
     },
     Entry {
+        hu: "A fájl nem camt.053-bankkivonat",
+        en: "The file is not a camt.053 bank statement",
+        nl: "Het bestand is geen camt.053-rekeningafschrift",
+        fr: "Le fichier n’est pas un extrait de compte camt.053",
+    },
+    Entry {
+        hu: "A camt.053-kivonatból hiányzik vagy hibás: {0}",
+        en: "Missing or wrong in the camt.053 statement: {0}",
+        nl: "Ontbreekt of fout in het camt.053-afschrift: {0}",
+        fr: "Manquant ou erroné dans l’extrait camt.053 : {0}",
+    },
+    Entry {
+        hu: "A fájl nem tartalmaz bankkivonatot",
+        en: "The file contains no bank statement",
+        nl: "Het bestand bevat geen rekeningafschrift",
+        fr: "Le fichier ne contient pas d’extrait de compte",
+    },
+    Entry {
         hu: "A fájl nem tartalmaz CODA-kivonatot",
         en: "The file contains no CODA statement",
         nl: "Het bestand bevat geen CODA-uittreksel",

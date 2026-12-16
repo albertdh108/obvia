@@ -246,6 +246,10 @@ impl CountryPack for Netherlands {
     ) -> Option<(&'static str, String)> {
         peppol_registration(registration_number?)
     }
+    fn bank_formats(&self) -> &'static [&'static str] {
+        // The Dutch banks deliver camt.053 (MT940 is ending, decision 9).
+        &[super::CAMT053]
+    }
     fn peppol_rules(&self) -> super::PeppolRules {
         // NL-R-003 and BR-NL-1: a Dutch seller is known by its KvK (or OIN);
         // NL-R-004: a Dutch buyer of a Dutch seller has a full address.
