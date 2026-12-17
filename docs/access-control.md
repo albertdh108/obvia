@@ -1,0 +1,517 @@
+# Access control (roles and permissions)
+
+Design of role-based access control inside a company and on the instance.
+It closes backlog item 5 of `risks-and-roadmap.md` ("Roles inside a
+company") and risk 3 of `architecture.md` ("No authorisation inside a
+company"). No code yet: this document is for the owner's decisions at the
+end.
+
+Principles:
+
+- **Deny by default, in the server.** Every route declares the permission
+  it needs; a route without one cannot be registered without failing a test,
+  and a user without the permission gets 403 before the handler runs. The
+  screens only hide what the server refuses; they decide nothing.
+- **Roles are data per company**: standard roles shipped by Obvia, plus
+  roles the company makes itself.
+- **A permission is a module and an action.** Roles are sets of
+  permissions. Scopes (per journal, per warehouse) narrow a user's rows.
+- **Nobody is locked out by the migration**, and nobody gains rights they do
+  not have today.
+
+## Where we stand
+
+State on 17 December 2026, `origin/main` (e03d0a1e); `land-nl` (0027db19)
+where named. Line references are to `backend/`.
+
+### Authentication
+
+| Piece | Where | What it does |
+|---|---|---|
+| Access token | `src/manager/auth/dto/claims.rs:86` | JWT with `sub` (user), `active_tenant`, locale, time zone, refresh family; no role, no permission |
+| `require_auth` | `src/manager/auth/middleware.rs:34` | checks the signature, issuer and audience, puts `Claims` in the request; layered on every router except register, login, e-mail verification, password reset and the API docs |
+| `AuthenticatedUser` | `middleware.rs:62` | extractor that takes the `Claims` from the request; every handler uses it |
+| Choosing the company | `src/manager/tenants/service.rs:176` | `/tenants/activate` checks the row in `user_tenants` (not deleted; `status` is not checked) and sets `active_tenant` in a new token |
+| Membership after activation | `architecture.md`, "Isolation" | not checked per request; the token lives 5 minutes, the refresh reads the membership again |
+| Company database | `src/common/mod.rs:231` and siblings | each handler takes `claims.active_tenant()` and gets that company's pool from `PgPoolManager` |
+
+### Roles today
+
+| Piece | Where | Fact |
+|---|---|---|
+| `user_tenants.role` | `migrations/main/20250530142325_create_base_data_structure.up.sql` | `varchar(32) not null default 'member'`; also `status` (default `'pending'`) and `invited_by` |
+| Values written | `src/manager/tenants/repository.rs:340-346` | only `'owner'`, for the user who creates the company. No code adds a second user to a company: there is no invitation, no member list, no screen. A `'member'` row can only exist if it was inserted by hand |
+| `users.status`, `users.invited_by` | same migration | upstream columns for invitations (`'invited'`), unused |
+| `user_role` | `src/manager/tenants/repository.rs:66,265` | reads the role of a user in a company |
+| Onboarding (main) | `src/countries/onboarding.rs:346` `require_owner` | installing or confirming the country: `'owner'` only, else 403 |
+| Company delete | `src/manager/tenants/repository.rs:276` | only the user in `tenants.created_by` |
+| KOR switch (`land-nl`) | `PUT /api/countries/small_business` in `countries/handler.rs` | `'owner'` or `'accountant'`, else 403 |
+| XAF audit file (`land-nl`) | `src/tenant/audit_file/service.rs` `require_owner_or_accountant` | `'owner'` or `'accountant'`; `docs/country-nl.md:597`: "the same check as the onboarding until RBAC exists. No user has the role 'accountant' yet" |
+| Everything else | all other handlers | no check: whoever has a token for the company may post, close a VAT period or a year, change accounts and settings |
+
+`architecture.md` ("Authorisation inside a company") says no handler checks
+the role; that was true before step A7. Today three checks exist, all by
+comparing the string.
+
+There is no instance administrator: the word "admin" appears only in the
+error e-mail to the operator (`src/common/error.rs:238`). Any registered user
+may create a company (`/tenants/create`).
+
+### Routes
+
+212 method routes in `src/tenant/*/routes.rs` and `src/countries/routes.rs`
+(18 more in `src/manager`), each module with one `require_auth` layer. The
+country middleware `require_feature` (`src/countries/middleware.rs:53`) is
+already a per-route layer after `require_auth` that refuses by the company's
+pack; `require_permission` follows the same pattern. The OpenAPI document
+(`src/common/api_docs.rs`, 227 `handler::` paths) lists the routes and has
+contract tests.
+
+Columns that segregation of duties can use already exist:
+`purchase_invoices.created_by_id` and `finalized_by_id`,
+`accounting_entries.posted_by_id`, `bank_statements.posted_by_id`,
+`vat_returns.closed_by_id`, `accounting_fiscal_years.closed_by_id`.
+
+### Screens
+
+`frontend/src/components/app-sidebar.tsx` builds the menu from a fixed list.
+Items are filtered by login, active company and the company's pack (`report`
+key, line 349 onward, through `useCompanyPack`). The same filter takes a
+`permission` key in this design. No screen shows users of a company.
+
+## Model
+
+```
+main database                         company database
+  users (is_instance_admin)            roles (key, name, standard, all_permissions)
+  user_tenants (membership)  ───────►  role_permissions (role, module, action)
+  invitations                          user_roles (user, role)
+  instance_audit                       user_scopes (user, journal | warehouse)
+                                       access_audit (append-only)
+```
+
+| Table | Database | Holds |
+|---|---|---|
+| `user_tenants` | main | membership only: may this user open this company at all. `role` stays (upstream column), written as today, no longer read |
+| `users.is_instance_admin` | main | the systeembeheerder flag |
+| `invitations` | main | e-mail, company, roles to grant, hash of the token, expiry, invited by, accepted at |
+| `instance_audit` | main | actions of the systeembeheerder |
+| `roles` | company | standard and custom roles: `key` (unique), `name`, `description`, `standard` (bool), `all_permissions` (bool, only for bedrijfsbeheerder) |
+| `role_permissions` | company | `(role_id, module, action)`, primary key on the three |
+| `user_roles` | company | `(user_id, role_id)`, `granted_by_id`, `granted_at`; a user may have several roles, the permissions add up |
+| `user_scopes` | company | `(user_id, kind, target_id)` with `kind` `journal` or `warehouse`, foreign key to `accounting_journals` or `warehouses`; no rows of a kind = all |
+| `access_audit` | company | permission changes and refused attempts (below); append-only by trigger |
+
+Why the roles live in the company database: scopes point to journals and
+warehouses of that database (foreign keys), custom roles belong to the
+company, the audit stays with the company's data (back-up, export, deletion
+together), and a self-hosted company keeps its rights with its data. The
+company database already has its own `users` table (copied from main), so
+`user_roles.user_id` has a foreign key.
+
+Consequence for a self-hosted company: whoever administers its database can
+change its roles. That is the case for all its data today; documented, not
+prevented.
+
+### Permission catalogue in code
+
+```rust
+pub enum Module { Company, Users, Contacts, Products, Quotes, SalesInvoices, ... }
+pub enum Action { View, Create, Update, Delete, Approve, Post, Export, File, Close, Administer }
+
+/// The pairs that exist; a role can hold no other.
+pub const CATALOGUE: &[(Module, &[Action])] = &[ ... ];
+
+pub struct Permission(pub Module, pub Action);
+```
+
+The catalogue (which module has which actions) is code, the roles are data.
+`role_permissions` stores `module` and `action` as text; the server refuses
+a pair that is not in the catalogue, and a test checks every standard role
+against it. A new module (production, projects) adds an enum value, its
+pairs in the catalogue and its routes; the bedrijfsbeheerder has it at once
+(`all_permissions`), other standard roles get it from the code (below), and
+custom roles do not get it until someone grants it (deny by default).
+
+### Actions
+
+| Action | Meaning | Examples today |
+|---|---|---|
+| view | read records, lists, select lists, a PDF of one record | `/get`, `/list`, `/select_list`, `/print`, reports on screen |
+| create | make a draft or a new record | `/create`, `/import` of a bank statement, a credit note draft |
+| update | change a draft or a record that may still change | `/update`, `/save`, allocate a bank line |
+| delete | delete a draft or an unused record | `/delete` |
+| approve | approve a document before it is final (segregation of duties) | purchase invoice approval (R6); payment authorisation (later) |
+| post | make final and book (definitief boeken); gives a number and an entry | finalize invoice or purchase invoice, issue a quote, post an entry, post a bank statement, reverse an entry, send a final invoice |
+| export | take data out for reading or audit | XAF, PDF of reports and returns, general ledger, list downloads |
+| file | produce or submit the official file of a declaration (indienen) | Intervat XML of a return and the listings, Belcotax JSONL, NBB XBRL, KvK filing; later direct filing (`open-points.md`) |
+| close | close a period or a year | close a VAT period (ADR 0015), close a fiscal year |
+| administer | settings of the module | journals and chart templates, invoicing settings, Peppol registration, KOR switch, users and roles |
+
+The split of export and file is decision 6: the auditor may read and export
+everything, but produces no declaration file.
+
+### Modules and routes
+
+Every route below gets exactly one permission. "std" is the usual mapping:
+`get`, `get_resolved`, `get_full`, `list`, `select_list`, `print` = view;
+`create` = create; `update` = update; `delete` = delete.
+
+| Module | Routes | Mapping |
+|---|---|---|
+| company | `owner_profile/*`, `invoicing_settings/*`, `onboarding` (GET, POST, `/confirm`), `tenants/delete` | view: `get_full`, `invoicing_settings/get`, onboarding GET; administer: `owner_profile/update`, `invoicing_settings/update`, onboarding POST and `/confirm` (today `require_owner`), company delete (and still the creator, decision 18) |
+| users | new: members, invitations, roles, scopes, `access_audit` | view: members and roles; administer: invite, remove, grant, role editor, scopes |
+| audit_log | new: `access_audit` | view, export |
+| contacts | `customers/*` (customers and suppliers), `address/select_list`, `peppol/verify_customer` | std; `print` view; `verify_customer` update |
+| products | `products/*`, `services/*` | std |
+| taxes | `taxes/*` | std |
+| quotes | `quotes/*` | std; `issue` post; `set_status` update; `to_invoice` sales_invoices.create; `send` post |
+| sales_invoices | `invoices/*`, `peppol/send` | std; `credit` create; `finalize` post; `send`, `peppol/send` post |
+| purchase_invoices | `purchase_invoices/*`, `peppol/inbox`, `peppol/xml`, `peppol/fetch`, `peppol/refresh`, `peppol/retry_import` | std; `credit` create; `finalize` post; `attachments/get` view, `attachments/upload` and `/delete` update; inbox and xml view; fetch, refresh, retry_import create; `approve` (R6) approve |
+| peppol | `peppol/status`, `peppol/register_company` | view, administer |
+| bank | `bank_statements/*` | std; `import` create; `lines/allocate`, `unallocate`, `accept_suggestion` update; `open_documents` view; `post` post |
+| journal_entries | `journal_entries/*` | std; `post`, `reverse` post |
+| accounts | `accounts/*` | std; `load_template` administer |
+| journals | `journals/*` | std; `create_defaults` administer |
+| fiscal_years | `fiscal_years/*` | std (create, update, delete of open years); closing is year_end |
+| opening_balances | `opening_balances/*` | std; `save` update; `import` create; `open_items` view; `post` post |
+| accounting_reports | `accounting_reports/*`, `audit_file/xaf` (`land-nl`) | `trial_balance`, `general_ledger` view; their downloads and XAF export |
+| vat_returns | `vat_returns/*`, `countries/small_business` (`land-nl`) | std; `lines`, `without_grids` view; `close` close; `xml` file; `pdf` (`land-nl`) export; KOR GET view, PUT administer |
+| vat_listings | `vat_listings/*`, `icp/*` (`land-nl`) | `clients`, `intra`, `icp/view` view; `clients_xml`, `intra_xml` file; `icp/pdf` export |
+| fiches_28150 | `fiches_28150/*` | `beneficiary` GET, `report` view; `beneficiary` PUT, `beneficiary/check` update; `jsonl` file |
+| annual_accounts | `annual_accounts/*`, `kvk_filing/*` (`land-nl`) | `company` GET, `get`, `kvk_filing/view` view; `company` PUT, `save`, `previous_filing` POST update and DELETE delete; `xbrl`, `kvk_filing/pdf` file; `pdf` export |
+| year_end | `year_end/*` | `preview`, `simulate` view; `close` close |
+| warehouses | `warehouses/*` | std |
+| stock | `inventory/*`, `inventory_movements/*`, `inventory_reservations/*` | std, scoped per warehouse |
+| work | `tasks/*`, `worksheets/*`, `handover_and_acceptance/*` | std |
+| (derived) | `comments/post`, `comments/delete`, `activity_feed/list` | not a module of their own: a comment needs view on the module of the record it belongs to (delete: also its author, or users.administer); the activity feed lists only events of modules the user may view |
+| (member) | `countries/`, `countries/legal_mentions`, `countries/company` | any member of the active company: country data the screens need (menu, forms); declared as `Permission::Member`, not left empty |
+| (self) | `users/get_claims`, `users/otp/*`, `tenants/list`, `tenants/get*`, `tenants/activate` | the user's own account and companies; `Permission::SelfService` |
+| (instance) | `tenants/create`, new instance screens | systeembeheerder, or any user while the instance allows self-service companies (decision 16) |
+| (public) | register, login, verify e-mail, new password, refresh, logout, API docs | `PUBLIC_ROUTES`, an explicit list |
+
+Select lists of other modules: a form needs the select list of the module
+it uses (an invoice line needs taxes and products; a purchase invoice needs
+accounts). The standard roles therefore include view on the modules whose
+lists their forms use (table below). No special "lookup" permission.
+
+## Roles
+
+### Systeembeheerder (instance)
+
+Not a company role. `users.is_instance_admin`, set from the server's command
+line (decision 15), never from a screen by the user himself.
+
+| May | May not |
+|---|---|
+| list companies (name, size, created, status), create, suspend, delete | open a company's data without being a member |
+| block a user, reset a user's two-factor authentication | change roles inside a company in a screen |
+| choose whether users may create companies themselves (decision 16) | |
+| recovery: make a member bedrijfsbeheerder of a company that has none left (break glass), from the command line; logged in `instance_audit` and in that company's `access_audit`, shown to its bedrijfsbeheerders | |
+
+### Standard company roles
+
+Shipped by Obvia, the same in every company, kept up to date by the server
+at start (as the VAT grids are back-filled after migrations): it writes the
+permissions of each standard role from the code. Standard roles cannot be
+edited; a company copies one to a custom role to adapt it (decision 3).
+
+V view, C create, U update, D delete, A approve, P post, E export, F file,
+Cl close, Ad administer. "all" = every action of the module in the
+catalogue. Empty = none.
+
+| Module | bedrijfs-beheerder | financieel directeur | boekhouder | verkoper | aankoper | magazijn-medewerker | auditor | externe accountant |
+|---|---|---|---|---|---|---|---|---|
+| company | all | V | V | | | | V | V |
+| users | all | V | | | | | V | |
+| audit_log | all | V E | | | | | V E | V E |
+| contacts | all | V C U | V C U | V C U | V C U | V | V E | V E |
+| products | all | V | V | V | V C U | V | V E | V E |
+| taxes | all | V C U | V C U | V | V | | V E | V E |
+| quotes | all | V | V | V C U D P | | | V E | V E |
+| sales_invoices | all | V A E | V C U D P E | V C U D P | | | V E | V E |
+| purchase_invoices | all | V A P E | V C U D P E | | V C U D | | V E | V E |
+| peppol | all | V | V | | | | V | V |
+| bank | all | V C U D P A E | V C U D P E | | | | V E | V E |
+| journal_entries | all | V C U D P E | V C U D P E | | | | V E | V E |
+| accounts | all | V C U D | V C U D | V | V | | V E | V E |
+| journals | all | V C U Ad | V | V | V | | V E | V E |
+| fiscal_years | all | V C U D | V | | | | V | V |
+| opening_balances | all | V C U D P | V C U D P | | | | V E | V E |
+| accounting_reports | all | V E | V E | | | | V E | V E |
+| vat_returns | all | V C U D Cl F E Ad | V C U E | | | | V E | V C U D Cl F E Ad |
+| vat_listings | all | V F E | V E | | | | V E | V F E |
+| fiches_28150 | all | V U F | V U | | | | V | V U F (decision 7) |
+| annual_accounts | all | V U D F E | V | | | | V E | V U D F E (decision 7) |
+| year_end | all | V Cl | V | | | | V | V |
+| warehouses | all | V | V | V | V | V | V | |
+| stock | all | V | V | V C U D (reservations) | V | V C U D | V E | |
+| work | all | V | | V C U D (decision 20) | | V | V | |
+
+Notes:
+
+- **bedrijfsbeheerder** (company admin) has `all_permissions`: every pair of
+  the catalogue, also of modules added later. At least one active member has
+  this role at all times (below).
+- **financieel directeur**: all of finance including closing and approval,
+  no user administration (decision 9 for the VAT close).
+- **boekhouder**: day-to-day bookkeeping; prepares the VAT return, does not
+  close it (decision 9), does not close the year.
+- **verkoper**: contacts, quotes, sales invoices up to final and sending
+  (decision 8), reservations of stock.
+- **aankoper**: suppliers, products, registers purchase invoices as drafts;
+  does not make them final.
+- **magazijnmedewerker**: stock movements and reservations, scoped per
+  warehouse.
+- **auditor**: read-only and export everywhere, no declaration files, sees
+  the user list and the audit log.
+- **externe accountant**: reads and exports, does the VAT returns and
+  listings (close, file, KOR switch), no user administration; 281.50 and
+  annual account per decision 7. Replaces the `'accountant'` value of
+  `land-nl`.
+- **lid (overgang)**: only for the migration (below); not offered for new
+  users.
+- No roles for production or projects: those modules do not exist. Adding
+  one is a module in the catalogue plus, if needed, a standard role in the
+  code.
+
+### Custom roles
+
+The bedrijfsbeheerder (or whoever has users.administer) makes a role:
+name, description, and a grid of modules and actions with checkboxes, only
+pairs from the catalogue. A custom role can start as a copy of a standard
+role. Deleting a role that users still hold is refused.
+
+## Enforcement
+
+### In the server
+
+```rust
+// routes.rs
+.route("/post", post(handler::post::<A>)
+    .route_layer(permission(&module, JournalEntries, Post)))
+```
+
+`permission(...)` adds a layer `require_permission` after `require_auth`:
+
+1. takes the `Claims`; without an active company: 403;
+2. checks the membership in the main database (row in `user_tenants` not
+   deleted, `status` active, user not blocked): this closes the 5-minute
+   window in which a removed member still works;
+3. reads the user's permissions and scopes in the company database (one
+   query over `user_roles`, `role_permissions`, `roles.all_permissions`,
+   `user_scopes`);
+4. without the permission: 403 with a translated message key (ADR 0003),
+   an entry in `access_audit`, and the handler never runs;
+5. with it: puts `Access { user, tenant, permissions, scopes }` in the
+   request for the handler and the service (scopes, segregation of duties).
+
+Per request, two small queries. A cache is added only if measured
+(open question 1).
+
+Records outside a scope answer 404, not 403, so their existence does not
+leak (decision 11). Segregation-of-duties refusals answer 422 with the rule
+("you registered this invoice; another user approves it").
+
+The three existing string checks are replaced: `require_owner` (onboarding)
+by company.administer, the `land-nl` checks by vat_returns.administer (KOR)
+and accounting_reports.export (XAF).
+
+Background work (Peppol polling, `tenant/peppol/jobs.rs`) runs without a
+user and is not behind routes; it keeps working as the system and is
+recorded as such where it writes.
+
+### Escalation rules
+
+- Only users.administer changes members, roles and scopes.
+- Nobody changes his own roles or scopes.
+- A user grants only roles whose permissions he holds himself, and builds
+  custom roles only from permissions he holds (the bedrijfsbeheerder holds
+  all).
+- The last bedrijfsbeheerder cannot be removed, lose the role or be blocked:
+  the change is refused in the same transaction (row lock on the role).
+- Removing a member deletes his `user_roles` and `user_scopes`, and his next
+  request fails at step 2.
+
+### In the screens
+
+- `GET /api/access` (member of the active company): roles, permissions as
+  `module:action` strings, scopes. Read after activating a company and after
+  a 403.
+- Redux slice `access`, hook `useCan(module, action)`.
+- Sidebar items get a `permission` key, filtered like `report`. Buttons
+  (new, final, close, export, file) are hidden without the permission. A
+  route the user may not open shows "no access" instead of an empty list.
+- The screens never decide alone: a hidden button whose route is called
+  anyway gets 403 from the server.
+
+New screens (R4): members (list, invite, remove, roles, scopes), roles
+(standard read-only, custom editable as a grid), audit log.
+
+## Scopes
+
+| Scope | Now | Applies to | How |
+|---|---|---|---|
+| journal | yes | journal entries, bank statements (financial journals), sales and purchase invoices (their journal), opening balances | list queries filter `journal_id = ANY($scope)`; get, update, post check the row; create checks the target journal; select lists of journals show only those in scope |
+| warehouse | yes | inventory, movements, reservations, warehouse list | filter and check on `warehouse_id`, the same way |
+| legal entity, department, project | no | | extension point only: `user_scopes.kind` is text, `Access.scopes` a map per kind, the repository filter takes the scope of its kind. Nothing is built until those concepts exist in the data |
+
+A user without rows of a kind has no restriction of that kind. A scope
+narrows, never widens: it does not give permissions.
+
+Reports (trial balance, general ledger, VAT return, annual account) cover
+all journals; a user with a journal scope sees them only with the separate
+permission on the report module (decision 10). The standard roles have no
+scopes; the bedrijfsbeheerder sets them per user.
+
+The inventory modules are upstream (`docs/upstream-strategy.md`): their
+repository change is one extra filter per query, in commits of its own.
+
+## Segregation of duties
+
+| Rule | Where | When |
+|---|---|---|
+| Purchase invoice: whoever registers (`created_by_id`, last editor) does not approve | new approval step: status draft, to approve, approved, final; `approved_by_id` with a check and trigger `approved_by_id <> created_by_id`; a change after approval clears it | R6; this is the open point "Approval of a purchase invoice before it is posted" (`open-points.md`, 3 Dec 2026, "after section 5, when needed") |
+| Purchase invoice: approval required above an amount | company setting (amount, or always, or never) | R6 |
+| Payment authorisation: whoever prepares a payment file does not authorise it | with the SEPA payment file (pain.001, `open-points.md`, 4 Dec 2026): batch prepared (bank.create), authorised (bank.approve) by another user; only an authorised batch can be downloaded | with that open point |
+| Supplier IBAN change | a changed IBAN blocks the supplier in a payment batch until another user confirms it (contacts.approve) | with the payment file |
+| Roles and users | nobody changes his own roles; the audit log cannot be changed by anyone | R2, R4 |
+| Role conflicts | the role editor and member screen warn when one user can both register and approve purchase invoices, or prepare and authorise payments | R4 |
+
+Small companies have one or two users, so segregation of duties is a
+company setting, off by default; when on, the server and the database
+enforce it, and the company must have two users with the rights (decision
+12). Without the setting, the approval step can still be used as a
+workflow.
+
+## Migration of existing companies
+
+| Today | After R1 |
+|---|---|
+| `user_tenants.role = 'owner'` | role bedrijfsbeheerder |
+| `'member'` | role **lid (overgang)**: every permission except users.administer and company.administer. Exactly what a member can do today (everything except onboarding, which is owner-only), so nobody loses access and nobody gains (decision 1) |
+| `'accountant'` (`land-nl`, no user has it) | externe accountant |
+| any other value | lid (overgang), and a warning in the server log |
+| a company without any `'owner'` row | its creator (`tenants.created_by`) gets bedrijfsbeheerder if still a member; otherwise the members keep lid (overgang) and the systeembeheerder is told to use the recovery command |
+
+The migration runs at server start after the company migrations, per
+company, writes one `access_audit` entry per grant (actor "migration"), and
+does nothing on a second run. The bedrijfsbeheerder sees a notice while
+members still hold lid (overgang). In practice only owners exist today
+(no code adds a member), so the transitional role is a safety net.
+
+`user_tenants.role` keeps being written (`'owner'` for the creator,
+`'member'` for invited users) for upstream compatibility; the server no
+longer reads it after R2.
+
+## Audit log
+
+`access_audit` in the company database, append-only (trigger refuses
+UPDATE and DELETE, as ADR 0004), `uuidv7` ids.
+
+| Field | Content |
+|---|---|
+| `at` | time |
+| `actor_user_id` | who; null for migration and system, with `actor_kind` (user, migration, instance_admin, system, later mcp) |
+| `event` | role_created, role_changed, role_deleted, role_granted, role_revoked, scope_changed, member_invited, member_joined, member_removed, member_blocked, recovery_grant, denied, sod_refused |
+| `subject_user_id`, `role_id` | where it applies |
+| `detail` | JSON: for changes the permissions added and removed; for a refusal the route template (`/api/vat_returns/close`, never the query string or body), method and the missing permission |
+| `request_id` | correlation with the server log |
+
+Not logged: tokens, passwords, two-factor codes, request bodies, amounts,
+names of customers or suppliers, query strings, IP addresses (decision 13).
+Refusals are throttled: at most one entry per user, route and minute, with
+a count. The audit log screen shows it to users with audit_log.view;
+export as CSV with audit_log.export. Retention: as long as the company
+(open question 2).
+
+Instance actions go to `instance_audit` in the main database with the same
+rules.
+
+## Tests
+
+| Test | What it proves |
+|---|---|
+| Route matrix (deny by default) | builds the full router of `common/init.rs` with a mock state; for every operation of the OpenAPI document, a request with a valid token of a member without permissions gets 403 and no repository mock is called. A source test counts the method routes in every `routes.rs` and compares them with the OpenAPI operations, so a route missing from the docs fails too. A new route without a permission fails both |
+| Permission table | the declared permission of every route is written to `backend/testing/permissions.txt` and compared, as a golden file: a changed or new permission shows in the review diff and is rewritten only on purpose |
+| Catalogue | every standard role holds only catalogue pairs; every catalogue module has at least one route; `all_permissions` only on bedrijfsbeheerder |
+| Positive per role | per standard role, one allowed and one refused route per module, from the role table above |
+| Escalation | a user with users.administer but no vat_returns.close cannot make a role with it, cannot grant bedrijfsbeheerder, cannot change his own roles; removing the last bedrijfsbeheerder is refused; a removed member's still valid token gets 403 at once; a blocked user gets 403 |
+| Cross-tenant | user is bedrijfsbeheerder in A and verkoper in B: with B active, admin routes give 403; a role or scope id of A used in B gives 404; a token whose active company the user left gives 403; roles of A do not appear in B |
+| Scopes | a journal-scoped user lists, gets, posts only in his journals; a record outside gives 404; same for warehouses |
+| Segregation of duties | SQL test script in `backend/testing/sql/` for the approval trigger; handler test for the 422 |
+| Audit | every change writes one entry; a refusal writes one throttled entry; the log holds no body, token or query string; UPDATE and DELETE on it fail |
+| Screens | `useCan` and the sidebar filter in `vitest`; a browser test with a verkoper and an auditor |
+| Migration | owner, member, accountant, unknown value and a company without owner, each on a test database; a second run changes nothing |
+
+AI and MCP (later): an MCP server or AI assistant acts for a user, with that
+user's token and through the same routes, or in process through the same
+`authorize(access, permission)` function. It never has a path around the
+checks. Each MCP tool declares its `Permission`; the matrix test includes
+the tool list, the tool list shown to the model is filtered by the user's
+permissions, and its actions are logged with `actor_kind = mcp`. An agent
+token may be narrower than the user (a subset of permissions), never wider.
+
+## Steps
+
+Each step is a separate merge, all existing tests stay green, golden files
+unchanged. R0-R3 come before a company gets a second user (backlog 5).
+
+| Step | Content | Size |
+|---|---|---|
+| R0 | ADR "role-based access control"; `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
+| R1 | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
+| R2 | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
+| R3 | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
+| R4a | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
+| R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
+| R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
+| R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
+| R7 | Systeembeheerder screens: companies, users, self-service setting, recovery visible | small |
+| later | payment authorisation and IBAN confirmation (with pain.001); MCP tools on the same checks; scopes per legal entity, department, project when those exist; roles for production and projects when those modules exist | |
+
+Order: R0, R1, R2, R3, R4a, R4b; then R5, R6, R7 in any order. R0 can be
+merged alone: it changes no behaviour and makes the next steps reviewable
+route by route.
+
+`land-nl`: if it merges before R2, its two checks keep comparing the string
+until R2 replaces them; if after, the branch takes the new permissions when
+it is rebased. Either way the migration maps `'accountant'`.
+
+## Open questions
+
+1. Cache of permissions per request: two queries per request are expected
+   to be cheap; measure in R2 before adding a cache (and its invalidation).
+2. Retention of the audit log: kept as long as the company. To verify
+   against the bookkeeping retention (7 years in Belgium,
+   `accounting-legal.md`) and the GDPR (the log holds user ids, no other
+   personal data).
+3. Does the auditor see personal data of contacts (names, addresses)? The
+   table says yes (V E on contacts); an audit usually needs it.
+4. A suspended company (R7): read-only for its members, or closed? To
+   decide with R7.
+
+## Decisions for the owner
+
+| Nr | Question | Recommendation |
+|---|---|---|
+| 1 | Existing `'member'` rows: which role? | A transitional role "lid (overgang)" with everything except user and company administration: today's rights exactly, nobody locked out; the bedrijfsbeheerder is reminded to assign real roles |
+| 2 | Does the bedrijfsbeheerder hold every permission, also of modules added later? | Yes (`all_permissions`), only for that role |
+| 3 | Standard roles fixed and kept up to date by Obvia, adapted by copying to a custom role? | Yes: updates reach every company, and a company's changes are never overwritten |
+| 4 | Several roles per user, permissions added up? | Yes |
+| 5 | Roles, scopes and audit in the company database; membership stays in the main database? | Yes (reasons under "Model") |
+| 6 | Split export (read copies) and file (official declaration files)? | Yes: the auditor exports but produces no Intervat XML, Belcotax or XBRL |
+| 7 | Externe accountant: beyond read, export and VAT returns, also the 281.50 fiches, the annual account and the KOR switch? | Yes for those three (they are declarations, like VAT); no journal entries and no year close by default; a custom role can add them |
+| 8 | Verkoper makes sales invoices final and sends them? | Yes (small companies work that way); a custom role without post if a company wants the bookkeeper to finalize |
+| 9 | Who closes a VAT period? | Bedrijfsbeheerder, financieel directeur, externe accountant; the boekhouder prepares only |
+| 10 | A journal scope does not cover reports; reports need their own permission? | Yes |
+| 11 | Records outside a scope answer 404, missing permissions 403? | Yes |
+| 12 | Segregation of duties as a company setting, off by default, enforced by server and database when on; purchase invoice approval built in R6 (open point of 3 Dec 2026)? | Yes |
+| 13 | Audit log without IP addresses, bodies or query strings; refusals throttled? | Yes |
+| 14 | Systeembeheerder separate from company roles, no access to company data without membership, recovery only from the command line and logged in the company? | Yes |
+| 15 | First systeembeheerder set by a server command, not "the first registered user"? | Yes |
+| 16 | May any registered user create a company? | Keep upstream's behaviour as default, with an instance setting to turn it off; the LPI server turns it off |
+| 17 | Two-factor authentication required for bedrijfsbeheerder and systeembeheerder? | Yes, from R4 (TOTP exists, `manager/auth`) |
+| 18 | Deleting a company: bedrijfsbeheerder, or only its creator as today? | company.administer and the systeembeheerder; drop the creator rule, which locks the company once the creator leaves |
+| 19 | Order R0-R7 as above, R0-R3 before any company gets a second user? | Yes |
+| 20 | Tasks, worksheets and handover (upstream "work" modules): verkoper edits, magazijnmedewerker reads? | Yes; adapt when the owner uses these modules |
