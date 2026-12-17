@@ -151,7 +151,7 @@ pub fn vat_return_grids(on: NaiveDate) -> &'static str {
 }
 
 /// The reports of the Belgian pack: all of [`crate::countries::REPORTS`]
-/// but the Dutch ICP listing and XAF audit file.
+/// but the Dutch ICP listing, XAF audit file and KvK filing.
 pub const REPORTS: [&str; 4] = [
     "vat_returns",
     "vat_listings",

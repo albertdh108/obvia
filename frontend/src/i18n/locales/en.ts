@@ -135,6 +135,7 @@ export const en: Translation = {
         intra_listing: "Intra-Community listing",
         icp: "ICP listing",
         audit_file: "Audit file (XAF)",
+        kvk_filing: "KvK filing (balance sheet)",
         fiches_28150: "Forms 281.50 (fees)",
         annual_accounts: "Annual accounts",
         users_and_roles: "Users and roles",
@@ -295,6 +296,7 @@ export const en: Translation = {
         intra_listing: "Intra-Community listing",
         icp: "ICP listing",
         audit_file: "Audit file (XAF)",
+        kvk_filing: "KvK filing (balance sheet)",
         fiches_28150: "Forms 281.50",
         annual_accounts: "Annual accounts",
     },
@@ -1612,6 +1614,58 @@ export const en: Translation = {
         download: "Download JSON file",
         download_hint:
             "Upload the file in Belcotax-on-web. Sending a form with the same key again replaces it.",
+    },
+    kvk_filing: {
+        title: "Balance sheet for the KvK filing",
+        hint: "The limited balance sheet (micro) or abridged balance sheet (small, model C) from the books, with last year's figures, to enter in the KvK portal Zelf Deponeren. Accounts go to a line by their RGS code.",
+        model: "Layout",
+        models: {
+            micro: "Micro: limited balance sheet",
+            small: "Small: abridged balance sheet (model C)",
+        },
+        employees: "Average number of employees",
+        previous_employees: "Employees last year",
+        class_title: "Size class",
+        classes: {
+            micro: "Micro",
+            small: "Small",
+            larger: "Medium-sized or large: this screen does not cover it",
+            unknown: "Cannot be decided",
+        },
+        reasons: {
+            two_years:
+                "The same on two consecutive balance dates (BW 2:395a and 396, para. 1).",
+            first_year:
+                "First fiscal year: the first balance date decides (BW 2:398 para. 1).",
+            no_previous_year:
+                "The previous fiscal year is not in Obvia: confirm the class from the previous annual accounts.",
+            classes_differ:
+                "The two balance dates differ: the class only changes after two consecutive balance dates. Confirm it from the earlier years.",
+            employees_missing:
+                "The average number of employees decides: enter it.",
+        },
+        balance_date: "Balance sheet date",
+        assets: "Assets",
+        turnover: "Net turnover",
+        met: "Met",
+        not_met: "Not met",
+        unknown: "Not known",
+        limits: "up to {{assets}} assets, {{turnover}} turnover, fewer than {{employees}} employees",
+        not_in_obvia: "Not in Obvia",
+        kvk_number: "KvK number",
+        provisional: "Provisional: the fiscal year is not closed",
+        result_not_processed:
+            "The appropriation of the result is not processed in the balance sheet (Besluit modellen jaarrekening art. 11).",
+        balanced: "The balance sheet balances.",
+        difference:
+            "The balance sheet does not balance: difference {{amount}}.",
+        unmapped:
+            "Accounts with a balance on no line (RGS code missing or unknown):",
+        notes_title: "Notes",
+        notes_employees:
+            "Average number of employees in the fiscal year: {{number}}",
+        notes_policies:
+            "Accounting policies: to fill in; mention it when you apply the tax rules (BW 2:396 para. 6).",
     },
     audit_file: {
         title: "XML Auditfile Financieel (XAF)",

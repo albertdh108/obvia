@@ -378,6 +378,15 @@ export function navigation(
                         isActive: pathname.includes("/auditfajl"),
                     },
                     {
+                        title: t("nav.kvk_filing"),
+                        url: "/kvk-deponering",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "kvk_filing",
+                        icon: <Scale />,
+                        isActive: pathname.includes("/kvk-deponering"),
+                    },
+                    {
                         title: t("nav.accounts"),
                         url: "/fokonyvi-szamla/lista",
                         private: true,

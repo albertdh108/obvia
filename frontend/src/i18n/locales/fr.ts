@@ -136,6 +136,7 @@ export const fr: Translation = {
         intra_listing: "Relevé intracommunautaire",
         icp: "Relevé ICP",
         audit_file: "Fichier d’audit (XAF)",
+        kvk_filing: "Dépôt KvK (bilan)",
         fiches_28150: "Fiches 281.50 (honoraires)",
         annual_accounts: "Comptes annuels",
         users_and_roles: "Utilisateurs et rôles",
@@ -296,6 +297,7 @@ export const fr: Translation = {
         intra_listing: "Relevé intracommunautaire",
         icp: "Relevé ICP",
         audit_file: "Fichier d’audit (XAF)",
+        kvk_filing: "Dépôt KvK (bilan)",
         fiches_28150: "Fiches 281.50",
         annual_accounts: "Comptes annuels",
     },
@@ -1623,6 +1625,55 @@ export const fr: Translation = {
         download: "Télécharger le fichier JSON",
         download_hint:
             "Chargez le fichier dans Belcotax-on-web. Renvoyer une fiche avec la même clé la remplace.",
+    },
+    kvk_filing: {
+        title: "Bilan pour le dépôt à la KvK",
+        hint: "Le bilan limité (micro) ou abrégé (petite, modèle C) tiré de la comptabilité, avec les chiffres de l’exercice précédent, à saisir dans le portail KvK Zelf Deponeren. Les comptes vont sur un poste selon leur code RGS.",
+        model: "Schéma",
+        models: {
+            micro: "Micro : bilan limité",
+            small: "Petite : bilan abrégé (modèle C)",
+        },
+        employees: "Effectif moyen",
+        previous_employees: "Effectif de l’exercice précédent",
+        class_title: "Catégorie de taille",
+        classes: {
+            micro: "Micro",
+            small: "Petite",
+            larger: "Moyenne ou grande : cet écran ne la couvre pas",
+            unknown: "Indéterminable",
+        },
+        reasons: {
+            two_years:
+                "Identique à deux dates de bilan consécutives (BW 2:395a et 396, al. 1).",
+            first_year:
+                "Premier exercice : la première date de bilan décide (BW 2:398, al. 1).",
+            no_previous_year:
+                "L’exercice précédent n’est pas dans Obvia : confirmez la catégorie d’après les comptes annuels précédents.",
+            classes_differ:
+                "Les deux dates de bilan diffèrent : la catégorie ne change qu’après deux dates de bilan consécutives. Confirmez-la d’après les exercices antérieurs.",
+            employees_missing: "L’effectif moyen décide : saisissez-le.",
+        },
+        balance_date: "Date du bilan",
+        assets: "Actifs",
+        turnover: "Chiffre d’affaires net",
+        met: "Rempli",
+        not_met: "Non rempli",
+        unknown: "Inconnu",
+        limits: "jusqu’à {{assets}} d’actifs, {{turnover}} de chiffre d’affaires, moins de {{employees}} salariés",
+        not_in_obvia: "Pas dans Obvia",
+        kvk_number: "Numéro KvK",
+        provisional: "Provisoire : l’exercice n’est pas clôturé",
+        result_not_processed:
+            "L’affectation du résultat n’est pas traitée dans le bilan (Besluit modellen jaarrekening art. 11).",
+        balanced: "Le bilan est équilibré.",
+        difference: "Le bilan n’est pas équilibré : différence {{amount}}.",
+        unmapped:
+            "Comptes avec un solde sur aucun poste (code RGS absent ou inconnu) :",
+        notes_title: "Annexe",
+        notes_employees: "Effectif moyen de l’exercice : {{number}}",
+        notes_policies:
+            "Règles d’évaluation : à compléter ; mentionnez l’application des règles fiscales le cas échéant (BW 2:396, al. 6).",
     },
     audit_file: {
         title: "Fichier d’audit financier (XAF)",

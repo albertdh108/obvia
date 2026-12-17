@@ -56,7 +56,7 @@ use crate::{
         invoices::repository::InvoicesRepository,
         invoicing_settings::repository::InvoicingSettingsRepository,
         journal_entries::repository::JournalEntriesRepository,
-        journals::repository::JournalsRepository,
+        journals::repository::JournalsRepository, kvk_filing::repository::KvkFilingRepository,
         opening_balances::repository::OpeningBalancesRepository,
         owner_profile::repository::OwnerProfileRepository, peppol::repository::PeppolRepository,
         products::repository::ProductsRepository,
@@ -190,6 +190,12 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn AuditFileRepository + Send + Sync>> {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    fn kvk_filing_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn KvkFilingRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn opening_balances_repo(
@@ -663,6 +669,10 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn AuditFileRepository + Send + Sync>>;
+            fn kvk_filing_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn KvkFilingRepository + Send + Sync>>;
             fn opening_balances_repo(
                 &self,
                 tenant_id: Uuid,

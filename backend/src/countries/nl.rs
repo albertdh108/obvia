@@ -29,6 +29,7 @@
 use crate::countries::CountryPack;
 use crate::countries::be::VersionFile;
 use crate::countries::dated::{Dated, DatedList};
+use crate::tenant::kvk_filing::layout::{Layout, Thresholds};
 use crate::tenant::vat_return::pack::Pack as VatReturnPack;
 use chrono::NaiveDate;
 use std::sync::LazyLock;
@@ -163,6 +164,57 @@ static VAT_RETURN_PACKS: LazyLock<Vec<(&'static str, VatReturnPack)>> = LazyLock
         .collect()
 });
 
+/// The balance sheet layouts for the KvK filing, by date
+/// (`countries/nl/versions.json`, `balance_sheet`).
+const BALANCE_SHEET_FILES: [(&str, &str); 1] = [(
+    "balance_sheet_nl.json",
+    include_str!("../../../countries/nl/balance_sheet_nl.json"),
+)];
+
+static BALANCE_SHEET_VERSIONS: LazyLock<DatedList<VersionFile>> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/nl/versions.json"))
+            .expect("countries/nl/versions.json");
+    DatedList::parse(&json["balance_sheet"].to_string())
+        .unwrap_or_else(|e| panic!("countries/nl/versions.json, balance_sheet: {e:?}"))
+});
+
+static BALANCE_SHEETS: LazyLock<Vec<(&'static str, Layout)>> = LazyLock::new(|| {
+    BALANCE_SHEET_FILES
+        .iter()
+        .map(|(path, text)| {
+            let layout = Layout::parse(text).unwrap_or_else(|e| panic!("countries/nl/{path}: {e}"));
+            (*path, layout)
+        })
+        .collect()
+});
+
+/// The balance sheet layouts for fiscal years starting on `on`, with the
+/// source of that version.
+pub fn balance_sheet(on: NaiveDate) -> Option<(&'static Layout, &'static Dated<VersionFile>)> {
+    let version = BALANCE_SHEET_VERSIONS.at("kvk", on)?;
+    BALANCE_SHEETS
+        .iter()
+        .find(|(path, _)| *path == version.value.file)
+        .map(|(_, layout)| (layout, version))
+}
+
+/// The size classes micro and small of BW Boek 2 art. 395a and 396
+/// (`countries/nl/size_classes.json`).
+static SIZE_CLASSES: LazyLock<DatedList<Thresholds>> = LazyLock::new(|| {
+    let json: serde_json::Value =
+        serde_json::from_str(include_str!("../../../countries/nl/size_classes.json"))
+            .expect("countries/nl/size_classes.json");
+    DatedList::parse(&json["size_classes"].to_string())
+        .unwrap_or_else(|e| panic!("countries/nl/size_classes.json: {e:?}"))
+});
+
+/// The limits of `class` ("micro", "small") for a fiscal year starting on
+/// `on`, with their source.
+pub fn size_class(class: &str, on: NaiveDate) -> Option<&'static Dated<Thresholds>> {
+    SIZE_CLASSES.at(class, on)
+}
+
 /// The grids of the aangifte omzetbelasting valid on `on`; `None` before
 /// the first version Obvia has.
 pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
@@ -173,9 +225,9 @@ pub fn vat_return_pack(on: NaiveDate) -> Option<&'static VatReturnPack> {
         .map(|(_, pack)| pack)
 }
 
-/// The reports of the Dutch pack: the VAT return, the ICP listing and
-/// the XAF audit file.
-pub const REPORTS: [&str; 3] = ["vat_returns", "icp", "xaf"];
+/// The reports of the Dutch pack: the VAT return, the ICP listing, the
+/// XAF audit file and the balance sheet for the KvK filing.
+pub const REPORTS: [&str; 4] = ["vat_returns", "icp", "xaf", "kvk_filing"];
 
 /// The chart of accounts `key` ("rgs") valid on `on`: its JSON text.
 pub fn chart_of_accounts(key: &str, on: NaiveDate) -> Option<&'static str> {

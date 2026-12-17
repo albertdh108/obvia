@@ -1894,3 +1894,202 @@ async fn nl_xaf(url: String) {
         XafOutcome::YearNotFound
     );
 }
+
+/// The balance sheet for the KvK filing of the Dutch company: two fiscal
+/// years, the second with last year's figures, the micro and the small
+/// layout, the check, the size class and the PDF. Runs the unfinished NL
+/// pack; needs a scratch database with all tenant migrations and nothing
+/// else; it commits.
+#[tokio::test]
+#[ignore]
+async fn kvk_filing_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::countries::WITH_UNFINISHED
+        .scope(true, nl_kvk_filing(url))
+        .await;
+}
+
+async fn nl_kvk_filing(url: String) {
+    use crate::common::i18n::Lang;
+    use crate::tenant::kvk_filing::layout::{ClassReason, SizeClass};
+    use crate::tenant::kvk_filing::repository::KvkFilingRepository;
+    use crate::tenant::kvk_filing::service::view_of;
+    use crate::tenant::kvk_filing::view::{Choices, KvkFilingView};
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "UPDATE owner_profile SET registration_number = '12345678';
+         INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000f2026', '2026', '2026-01-01', '2026-12-31',
+           '00000000-0000-0000-0000-000000000001');
+         INSERT INTO accounting_accounts (id, code, name, reference_code, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a050', '0500', 'Geplaatst kapitaal', 'BEivGokGea',
+           '00000000-0000-0000-0000-000000000001'),
+          ('00000000-0000-0000-0000-00000000a101', '1010', 'Bank', 'BLimBanRba',
+           '00000000-0000-0000-0000-000000000001');
+         UPDATE accounting_accounts SET reference_code = CASE code
+             WHEN '1300' THEN 'BVorDebHad' WHEN '1500' THEN 'BSchBepBla'
+             WHEN '1540' THEN 'BSchBepBoo' WHEN '1550' THEN 'BSchBepBaf'
+             WHEN '1600' THEN 'BSchCreHac' WHEN '8000' THEN 'WOmzNohOlh' END
+          WHERE code IN ('1300', '1500', '1540', '1550', '1600', '8000');
+         INSERT INTO accounting_entries (id, fiscal_year_id, journal_id, entry_date, description,
+             status, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000f2026',
+             '00000000-0000-0000-0000-00000000000c', '2026-01-02', 'Storting kapitaal', 'draft',
+             '00000000-0000-0000-0000-000000000001');
+         INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit)
+         VALUES ('00000000-0000-0000-0000-0000000e0001', 1, '00000000-0000-0000-0000-00000000a101',
+                 18000, 0),
+                ('00000000-0000-0000-0000-0000000e0001', 2, '00000000-0000-0000-0000-00000000a050',
+                 0, 18000);
+         UPDATE accounting_entries SET status = 'posted', posted_at = now(),
+             posted_by_id = created_by_id, number = 1
+          WHERE id = '00000000-0000-0000-0000-0000000e0001';",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let sale_2026 = sales_draft(&pool, 1, 1, "2026-06-01", TAX_21, "100.00").await;
+    let sale_2027 = sales_draft(&pool, 2, 1, "2027-02-15", TAX_21, "1000.00").await;
+    for id in [sale_2026, sale_2027] {
+        assert_eq!(
+            finalize_sale(&pool, id).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+    }
+    let purchase = purchase_draft(
+        &pool,
+        1,
+        3,
+        "2027-03-10",
+        false,
+        "00000000-0000-0000-0000-00000000a400",
+        "200.00",
+    )
+    .await;
+    finalize_purchase(&pool, purchase).await;
+
+    let view = |year: &'static str, model: Option<&'static str>, employees: Option<u32>| {
+        let pool = pool.clone();
+        async move {
+            let id = Uuid::parse_str(year).unwrap();
+            let books = KvkFilingRepository::books(&pool, id)
+                .await
+                .unwrap()
+                .unwrap();
+            let choices = Choices {
+                model: model.map(str::to_string),
+                employees,
+                previous_employees: employees,
+            };
+            view_of(&books, &choices, Lang::Nl).unwrap()
+        }
+    };
+    let lines = |v: &KvkFilingView| -> Vec<String> {
+        v.lines
+            .iter()
+            .map(|l| {
+                format!(
+                    "{} {} {}",
+                    l.id,
+                    l.current.as_deref().unwrap_or("-"),
+                    l.previous.as_deref().unwrap_or("-")
+                )
+            })
+            .collect()
+    };
+    const Y2026: &str = "00000000-0000-0000-0000-0000000f2026";
+    const Y2027: &str = "00000000-0000-0000-0000-0000000f2027";
+
+    // 2027, micro: last year's figures next to this year's; the result of
+    // both years (not appropriated) in the equity; the input VAT (an RGS
+    // debt code) lowers the debts.
+    let v = view(Y2027, None, None).await;
+    assert_eq!(v.model, "micro");
+    assert_eq!(
+        lines(&v),
+        [
+            "VLA 19331.00 18121.00",
+            "TA 19331.00 18121.00",
+            "EV 18900.00 18100.00",
+            "S1 431.00 21.00",
+            "S 431.00 21.00",
+            "TP 19331.00 18121.00",
+        ]
+    );
+    assert_eq!(v.lines[0].label, "Vlottende activa");
+    assert!(v.balanced && v.previous_balanced == Some(true));
+    assert!(v.unmapped.is_empty());
+    assert_eq!(v.company, "Test BV");
+    assert_eq!(v.kvk_number.as_deref(), Some("12345678"));
+    // Micro on both balance dates, decided by assets and turnover without
+    // the number of employees.
+    assert_eq!(v.size.class, Some(SizeClass::Micro));
+    assert_eq!(v.size.reason, ClassReason::TwoYears);
+    assert!(!v.size.confirm);
+    assert_eq!(v.size.years[0].turnover.as_deref(), Some("1000.00"));
+    assert_eq!(v.size.years[1].turnover.as_deref(), Some("100.00"));
+    assert_eq!(v.size.years[0].micro_limits.assets.to_string(), "450000");
+    assert!(v.source.law.contains("model C"));
+    assert_eq!(v.size.sources.len(), 2);
+
+    // The small layout (model C) on request: items without an amount in
+    // both years are left out (Besluit modellen jaarrekening art. 4 lid 3).
+    let v = view(Y2027, Some("small"), Some(1)).await;
+    assert_eq!(
+        lines(&v),
+        [
+            "A - -",
+            "A.IV 0.00 0.00",
+            "B - -",
+            "B.II 1331.00 121.00",
+            "B.IV 18000.00 18000.00",
+            "B.V 19331.00 18121.00",
+            "C 431.00 21.00",
+            "D 18900.00 18100.00",
+            "E 18900.00 18100.00",
+            "H - -",
+            "H.I 18000.00 18000.00",
+            "H.VI 900.00 100.00",
+            "H.T 18900.00 18100.00",
+        ]
+    );
+    assert!(v.balanced);
+
+    // 2026, the first fiscal year: no previous column; art. 398 lid 1.
+    let v = view(Y2026, None, None).await;
+    assert!(v.previous_date.is_none());
+    assert_eq!(v.size.reason, ClassReason::FirstYear);
+    assert!(v.lines.iter().all(|l| l.previous.is_none()));
+    assert_eq!(
+        v.lines
+            .iter()
+            .find(|l| l.id == "TA")
+            .unwrap()
+            .current
+            .as_deref(),
+        Some("18121.00")
+    );
+
+    // The PDF the user types over, in the language of the request.
+    let pdf = crate::common::i18n::scope(Lang::Nl, async {
+        let document = crate::tenant::kvk_filing::print::print(
+            &view(Y2027, Some("small"), Some(1)).await,
+            Lang::Nl,
+        );
+        assert_eq!(
+            document.title,
+            "Verkorte balans (kleine onderneming, model C)"
+        );
+        assert_eq!(document.class, "Micro");
+        crate::common::pdf::PdfGenerator::gen_pdf_temporary(
+            &crate::common::pdf::PdfTemplates::KvkFilingView,
+            document,
+        )
+        .unwrap()
+    })
+    .await;
+    assert!(pdf.starts_with(b"%PDF"));
+}
