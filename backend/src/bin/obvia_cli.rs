@@ -159,41 +159,84 @@ async fn gen_pdf_test_snapshot(module: &Modules, folder: &str) -> anyhow::Result
     }
 }
 
+/// The OS user running the command, recorded as the operator.
+fn operator() -> Option<String> {
+    ["SUDO_USER", "USER", "LOGNAME"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok().filter(|v| !v.is_empty()))
+}
+
+/// Refuses when the database has migrations this binary would apply: the
+/// command does not migrate; the server does at start.
+async fn refuse_pending(
+    pool: &sqlx::PgPool,
+    migrator: &sqlx::migrate::Migrator,
+    what: &str,
+) -> anyhow::Result<()> {
+    let pending = obvia::access::repository::pending_migrations(pool, migrator).await?;
+    if pending.is_empty() {
+        Ok(())
+    } else {
+        Err(anyhow!(
+            "the {what} database has {} pending migration(s) ({:?}); start the server of this \
+             version once (it migrates), then run the command again",
+            pending.len(),
+            pending
+        ))
+    }
+}
+
+/// Access commands connect without migrating and without setting up roles.
 async fn access(command: &AccessCommands) -> anyhow::Result<()> {
     use obvia::access::repository::{
-        FlagOutcome, RecoveryOutcome, instance_admins, recover, set_instance_admin,
+        FlagOutcome, RecoveryOutcome, instance_admins, open_company, recover, set_instance_admin,
     };
-    use obvia::common::database::PoolManager;
-    let app_state = init_default_app_state(AppConfig::from_env()?).await?;
-    let main = app_state.pool_manager().get_main_pool();
+    use obvia::common::database::{PgPoolManager, PoolManager};
+    let config = AppConfig::from_env()?;
+    let pools = PgPoolManager::new(config.main_database()).await?;
+    let main = pools.get_main_pool();
+    refuse_pending(&main, &sqlx::migrate!("./migrations/main"), "main").await?;
+    let operator = operator();
     let flag = |outcome: FlagOutcome, email: &str| match outcome {
         FlagOutcome::Changed => println!("{email}: changed"),
         FlagOutcome::Unchanged => println!("{email}: already so, nothing changed"),
         FlagOutcome::UnknownUser => println!("{email}: no such user"),
+        FlagOutcome::Ambiguous(emails) => println!(
+            "{email}: several users match ({}); give the exact address",
+            emails.join(", ")
+        ),
     };
     match command {
-        AccessCommands::GrantInstanceAdmin { email } => {
-            flag(set_instance_admin(&main, email, true).await?, email)
-        }
-        AccessCommands::RevokeInstanceAdmin { email } => {
-            flag(set_instance_admin(&main, email, false).await?, email)
-        }
+        AccessCommands::GrantInstanceAdmin { email } => flag(
+            set_instance_admin(&main, email, true, operator.as_deref()).await?,
+            email,
+        ),
+        AccessCommands::RevokeInstanceAdmin { email } => flag(
+            set_instance_admin(&main, email, false, operator.as_deref()).await?,
+            email,
+        ),
         AccessCommands::ListInstanceAdmins => {
             for email in instance_admins(&main).await? {
                 println!("{email}");
             }
         }
         AccessCommands::Recover { tenant, email } => {
-            let company = app_state.pool_manager().get_tenant_pool(*tenant)?;
-            match recover(&main, &company, *tenant, email).await? {
+            let company = open_company(&pools, *tenant).await?;
+            refuse_pending(&company, &sqlx::migrate!("./migrations/tenant"), "company").await?;
+            match recover(&main, &company, *tenant, email, operator.as_deref()).await? {
                 RecoveryOutcome::Granted => println!("{email} is now bedrijfsbeheerder"),
                 RecoveryOutcome::HasAdmins(admins) => println!(
-                    "nothing changed: the company still has bedrijfsbeheerders: {}",
+                    "nothing changed: active members are still bedrijfsbeheerder: {}",
                     admins.join(", ")
                 ),
                 RecoveryOutcome::NotAMember => {
-                    println!("nothing changed: {email} is not a member of {tenant}")
+                    println!("nothing changed: {email} is not an active member of {tenant}")
                 }
+                RecoveryOutcome::Ambiguous(emails) => println!(
+                    "nothing changed: several members match ({}); give the exact address",
+                    emails.join(", ")
+                ),
+                RecoveryOutcome::Refused(problem) => println!("nothing changed: {problem}"),
             }
         }
     }

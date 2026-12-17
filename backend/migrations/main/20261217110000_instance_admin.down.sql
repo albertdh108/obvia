@@ -20,3 +20,4 @@
 DROP TABLE instance_audit;
 DROP FUNCTION instance_audit_append_only();
 ALTER TABLE users DROP COLUMN is_instance_admin;
+ALTER TABLE user_tenants ALTER COLUMN status SET DEFAULT 'pending';

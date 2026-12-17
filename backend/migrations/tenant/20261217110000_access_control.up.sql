@@ -67,7 +67,9 @@ CREATE TABLE user_roles
 CREATE INDEX idx_user_roles_role_id ON user_roles (role_id);
 
 -- Standard roles change only when the server writes them from the code, in
--- a transaction that sets obvia.access_sync = 'on'.
+-- a transaction that sets obvia.access_sync = 'on'. The triggers guard
+-- against mistakes (a hand-written query, a bug), not against a compromised
+-- application, which can set the same variable.
 CREATE FUNCTION access_standard_role_guard() RETURNS trigger AS
 $$
 DECLARE
@@ -111,7 +113,7 @@ CREATE TABLE access_audit
     at              timestamptz NOT NULL DEFAULT now(),
     actor_user_id   uuid REFERENCES users (id),
     actor_kind      varchar(16) NOT NULL CHECK (actor_kind IN
-        ('user', 'migration', 'instance_admin', 'system', 'mcp')),
+        ('user', 'migration', 'instance_admin', 'cli', 'system', 'mcp')),
     event           varchar(32) NOT NULL CHECK (event IN
         ('role_created', 'role_changed', 'role_deleted', 'role_granted',
          'role_revoked', 'scope_changed', 'member_invited', 'member_joined',
@@ -145,3 +147,15 @@ CREATE TRIGGER access_audit_no_truncate
     ON access_audit
     FOR EACH STATEMENT
 EXECUTE FUNCTION access_audit_append_only();
+
+-- Whether the roles of the company are set up: written by the server at
+-- every start. Incomplete (a member without a role, no bedrijfsbeheerder,
+-- a standard key taken by a custom role) means R2 refuses with a clear
+-- message instead of guessing; `problems` says why.
+CREATE TABLE access_setup
+(
+    id         boolean PRIMARY KEY DEFAULT true CHECK (id),
+    complete   boolean     NOT NULL,
+    problems   jsonb       NOT NULL DEFAULT '[]'::jsonb,
+    checked_at timestamptz NOT NULL DEFAULT now()
+);

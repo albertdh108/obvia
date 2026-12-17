@@ -22,7 +22,16 @@
 ALTER TABLE users
     ADD COLUMN is_instance_admin boolean NOT NULL DEFAULT false;
 
+-- A membership is active once it exists: there is no invitation flow
+-- (invitations get a table of their own in R4a), and the column was never
+-- written, so every row still had the upstream default 'pending'. The
+-- access checks read only active memberships (docs/access-control.md).
+UPDATE user_tenants SET status = 'active' WHERE status = 'pending';
+ALTER TABLE user_tenants ALTER COLUMN status SET DEFAULT 'active';
+
 -- Actions of the systeembeheerder and of the command line. Append-only.
+-- The triggers guard against mistakes, not against a compromised
+-- application.
 CREATE TABLE instance_audit
 (
     id              uuid PRIMARY KEY     DEFAULT uuidv7(),

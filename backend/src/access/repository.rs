@@ -28,7 +28,7 @@ use crate::common::error::{RepositoryError, RepositoryResult};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{Connection, PgConnection, PgPool};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use uuid::Uuid;
@@ -49,21 +49,25 @@ pub struct Member {
     pub email_verified_at: Option<DateTime<Utc>>,
 }
 
-/// The members of one company and its creator (`tenants.created_by`).
+/// The active members of one company and its creator
+/// (`tenants.created_by`).
 #[derive(Debug, Clone)]
 pub struct CompanyMembers {
     pub created_by: Uuid,
     pub members: Vec<Member>,
 }
 
-/// What [`AccessRepository::prepare`] changed.
+/// What [`AccessRepository::prepare`] changed and found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PrepareReport {
     pub roles_created: usize,
     pub roles_changed: usize,
     /// User and role key of each grant by the migration.
     pub grants: Vec<(Uuid, &'static str)>,
+    /// Worth knowing, nothing is missing (an unknown `user_tenants.role`).
     pub warnings: Vec<String>,
+    /// Why the company is not set up; stored in `access_setup`.
+    pub problems: Vec<String>,
 }
 
 impl PrepareReport {
@@ -72,18 +76,29 @@ impl PrepareReport {
     }
 }
 
+/// The row of `access_setup`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetupState {
+    pub complete: bool,
+    pub problems: Vec<String>,
+}
+
 #[async_trait]
 pub trait AccessRepository: Send + Sync {
     /// The permissions of the user in this company: the sum of his roles.
     async fn granted(&self, user_id: Uuid) -> RepositoryResult<Granted>;
     /// Writes the standard roles from the code and gives each member who
     /// never had a role the role of his `user_tenants.role`. Idempotent:
-    /// a second run changes nothing.
+    /// a second run changes nothing. One member or role that fails does not
+    /// stop the others; the problems are stored in `access_setup`.
     async fn prepare(&self, company: &CompanyMembers) -> RepositoryResult<PrepareReport>;
+    /// Whether the roles of the company are set up; `None` before the
+    /// first [`AccessRepository::prepare`].
+    async fn setup(&self) -> RepositoryResult<Option<SetupState>>;
 }
 
 /// Test only: every user holds every permission and nothing is written;
-/// the access repository of `MockAppState` unless a test sets another.
+/// the access repository of `MockAppState`.
 #[cfg(test)]
 pub struct AllowAll;
 
@@ -95,6 +110,12 @@ impl AccessRepository for AllowAll {
     }
     async fn prepare(&self, _company: &CompanyMembers) -> RepositoryResult<PrepareReport> {
         Ok(PrepareReport::default())
+    }
+    async fn setup(&self) -> RepositoryResult<Option<SetupState>> {
+        Ok(Some(SetupState {
+            complete: true,
+            problems: Vec::new(),
+        }))
     }
 }
 
@@ -142,12 +163,44 @@ impl AccessRepository for PgPool {
             .execute(&mut *tx)
             .await?;
         let mut report = PrepareReport::default();
+        let mut unavailable = BTreeSet::new();
         for role in STANDARD_ROLES {
-            sync_standard_role(&mut tx, role, &mut report).await?;
+            let mut savepoint = (*tx).begin().await?;
+            match sync_standard_role(&mut savepoint, role, &mut report).await {
+                Ok(()) => savepoint.commit().await?,
+                Err(e) => {
+                    savepoint.rollback().await?;
+                    report
+                        .problems
+                        .push(format!("standard role {}: {e}", role.key));
+                    unavailable.insert(role.key);
+                }
+            }
         }
-        migrate_members(&mut tx, company, &mut report).await?;
+        migrate_members(&mut tx, company, &unavailable, &mut report).await?;
+        sqlx::query(
+            "INSERT INTO access_setup (id, complete, problems, checked_at)
+             VALUES (true, $1, $2, now())
+             ON CONFLICT (id) DO UPDATE
+                 SET complete = $1, problems = $2, checked_at = now()",
+        )
+        .bind(report.problems.is_empty())
+        .bind(json!(report.problems))
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(report)
+    }
+
+    async fn setup(&self) -> RepositoryResult<Option<SetupState>> {
+        let row: Option<(bool, serde_json::Value)> =
+            sqlx::query_as("SELECT complete, problems FROM access_setup")
+                .fetch_optional(self)
+                .await?;
+        Ok(row.map(|(complete, problems)| SetupState {
+            complete,
+            problems: serde_json::from_value(problems).unwrap_or_default(),
+        }))
     }
 }
 
@@ -222,10 +275,9 @@ async fn sync_standard_role(
         return Ok(());
     };
     if !standard {
-        return Err(RepositoryError::Custom(format!(
-            "a custom role has the key of the standard role {}",
-            role.key
-        )));
+        return Err(RepositoryError::Custom(
+            "a custom role has this key; rename the custom role".into(),
+        ));
     }
     let mut changed = false;
     if name != role.name || description != role.description || all != role.all_permissions() {
@@ -295,13 +347,30 @@ async fn insert_pairs(
 }
 
 /// Copies the user into the company's `users` table when he is not there
-/// yet (only the creator of a company is copied today).
-async fn copy_user(conn: &mut PgConnection, member: &Member) -> RepositoryResult<()> {
+/// yet (only the creator of a company is copied today). `Err` with the
+/// reason when another user of the company has his e-mail address.
+async fn copy_user(
+    conn: &mut PgConnection,
+    member: &Member,
+) -> RepositoryResult<Result<(), String>> {
+    let found: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE id = $1 OR email = $2")
+        .bind(member.user_id)
+        .bind(&member.email)
+        .fetch_all(&mut *conn)
+        .await?;
+    if found.contains(&member.user_id) {
+        return Ok(Ok(()));
+    }
+    if let Some(other) = found.first() {
+        return Ok(Err(format!(
+            "member {}: his e-mail address belongs to user {other} in the company database",
+            member.user_id
+        )));
+    }
     sqlx::query(
         "INSERT INTO users (id, email, first_name, last_name, phone, status, locale,
                             email_verified_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         ON CONFLICT DO NOTHING",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
     )
     .bind(member.user_id)
     .bind(&member.email)
@@ -313,31 +382,29 @@ async fn copy_user(conn: &mut PgConnection, member: &Member) -> RepositoryResult
     .bind(member.email_verified_at)
     .execute(conn)
     .await?;
-    Ok(())
+    Ok(Ok(()))
 }
 
-async fn grant(conn: &mut PgConnection, member: &Member, key: &str) -> RepositoryResult<Uuid> {
-    copy_user(&mut *conn, member).await?;
-    let role_id: Uuid = sqlx::query_scalar(
+/// Gives the member the role; `Ok(Err(reason))` when he cannot have it.
+async fn grant(
+    conn: &mut PgConnection,
+    member: &Member,
+    key: &str,
+) -> RepositoryResult<Result<Uuid, String>> {
+    if let Err(problem) = copy_user(&mut *conn, member).await? {
+        return Ok(Err(problem));
+    }
+    let role_id: Option<Uuid> = sqlx::query_scalar(
         "INSERT INTO user_roles (user_id, role_id)
-         SELECT $1, id FROM roles WHERE key = $2
+         SELECT $1, id FROM roles WHERE key = $2 AND standard
          ON CONFLICT DO NOTHING
          RETURNING role_id",
     )
     .bind(member.user_id)
     .bind(key)
     .fetch_optional(&mut *conn)
-    .await?
-    .map_or_else(
-        || {
-            Err(RepositoryError::Custom(format!(
-                "role {key} not granted to {}",
-                member.user_id
-            )))
-        },
-        Ok,
-    )?;
-    Ok(role_id)
+    .await?;
+    Ok(role_id.ok_or_else(|| format!("member {}: role {key} not granted", member.user_id)))
 }
 
 /// The role a member gets from the migration, and a warning for an unknown
@@ -359,9 +426,25 @@ fn migration_role(company: &CompanyMembers, member: &Member) -> (&'static str, O
     }
 }
 
+/// The bedrijfsbeheerders among the given (active) members, by e-mail.
+async fn admins_among(conn: &mut PgConnection, members: &[Uuid]) -> RepositoryResult<Vec<String>> {
+    Ok(sqlx::query_scalar(
+        "SELECT u.email FROM user_roles ur
+         JOIN roles r ON r.id = ur.role_id
+         JOIN users u ON u.id = ur.user_id
+         WHERE r.key = $1 AND r.standard AND ur.user_id = ANY($2)
+         ORDER BY u.email",
+    )
+    .bind(BEDRIJFSBEHEERDER)
+    .bind(members)
+    .fetch_all(conn)
+    .await?)
+}
+
 async fn migrate_members(
     conn: &mut PgConnection,
     company: &CompanyMembers,
+    unavailable: &BTreeSet<&str>,
     report: &mut PrepareReport,
 ) -> RepositoryResult<()> {
     for member in &company.members {
@@ -380,38 +463,52 @@ async fn migrate_members(
             continue;
         }
         let (key, warning) = migration_role(company, member);
-        if let Some(warning) = warning {
-            report.warnings.push(warning);
+        if unavailable.contains(key) {
+            report.problems.push(format!(
+                "member {}: role {key} is not available",
+                member.user_id
+            ));
+            continue;
         }
-        let role_id = grant(conn, member, key).await?;
-        audit(
-            conn,
-            "migration",
-            "role_granted",
-            Some(member.user_id),
-            Some(role_id),
-            json!({"key": key, "from": member.role}),
-        )
-        .await?;
-        report.grants.push((member.user_id, key));
+        // One member that fails does not stop the others.
+        let mut savepoint = conn.begin().await?;
+        let outcome = match grant(&mut savepoint, member, key).await {
+            Ok(Ok(role_id)) => audit(
+                &mut savepoint,
+                "migration",
+                "role_granted",
+                Some(member.user_id),
+                Some(role_id),
+                json!({"key": key, "from": member.role}),
+            )
+            .await
+            .map(|()| Ok(())),
+            other => other.map(|r| r.map(|_| ())),
+        };
+        match outcome {
+            Ok(Ok(())) => {
+                savepoint.commit().await?;
+                report.warnings.extend(warning);
+                report.grants.push((member.user_id, key));
+            }
+            Ok(Err(problem)) => {
+                savepoint.rollback().await?;
+                report.problems.push(problem);
+            }
+            Err(e) => {
+                savepoint.rollback().await?;
+                report
+                    .problems
+                    .push(format!("member {}: {e}", member.user_id));
+            }
+        }
     }
-    let has_owner = company.members.iter().any(|m| m.role == "owner");
-    let creator_member = company
-        .members
-        .iter()
-        .any(|m| m.user_id == company.created_by);
-    if !company.members.is_empty() && !has_owner && !creator_member {
-        let admins: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
-             WHERE r.key = $1",
-        )
-        .bind(BEDRIJFSBEHEERDER)
-        .fetch_one(&mut *conn)
-        .await?;
-        if admins == 0 {
-            report.warnings.push(
-                "no owner and the creator is no longer a member: no bedrijfsbeheerder; \
-                 use the recovery command (obvia_cli access recover)"
+    if !company.members.is_empty() {
+        let ids: Vec<Uuid> = company.members.iter().map(|m| m.user_id).collect();
+        if admins_among(conn, &ids).await?.is_empty() {
+            report.problems.push(
+                "no active member is bedrijfsbeheerder; use the recovery command \
+                 (obvia_cli access recover)"
                     .into(),
             );
         }
@@ -419,19 +516,26 @@ async fn migrate_members(
     Ok(())
 }
 
-/// The members of a company, from the main database.
+/// The condition of an active membership (docs/access-control.md,
+/// "Enforcement", step 2): the row and the user not deleted, the row active,
+/// the user not blocked.
+const ACTIVE_MEMBER: &str = "ut.deleted_at IS NULL AND ut.status = 'active'
+     AND u.deleted_at IS NULL AND u.status NOT IN ('suspended', 'disabled', 'locked')";
+
+/// The active members of a company, from the main database.
 pub async fn members(main: &PgPool, tenant_id: Uuid) -> RepositoryResult<Vec<Member>> {
-    Ok(sqlx::query_as::<_, Member>(
+    let sql = format!(
         "SELECT ut.user_id, ut.role, u.email, u.first_name, u.last_name, u.phone, u.status,
                 u.locale, u.email_verified_at
          FROM user_tenants ut
          JOIN users u ON u.id = ut.user_id
-         WHERE ut.tenant_id = $1 AND ut.deleted_at IS NULL AND u.deleted_at IS NULL
-         ORDER BY ut.created_at, ut.user_id",
-    )
-    .bind(tenant_id)
-    .fetch_all(main)
-    .await?)
+         WHERE ut.tenant_id = $1 AND {ACTIVE_MEMBER}
+         ORDER BY ut.created_at, ut.user_id"
+    );
+    Ok(sqlx::query_as::<_, Member>(sqlx::AssertSqlSafe(sql))
+        .bind(tenant_id)
+        .fetch_all(main)
+        .await?)
 }
 
 /// At start, after the company's migrations: standard roles and the
@@ -454,30 +558,96 @@ pub async fn prepare_company(
         .await
 }
 
+/// Connects to one company database, without migrating it (command line).
+pub async fn open_company<P: PoolManager>(
+    pools: &P,
+    tenant_id: Uuid,
+) -> RepositoryResult<Arc<PgPool>> {
+    use crate::common::config::BasicDatabaseConfig;
+    use crate::manager::tenants::repository::TenantsRepository;
+    let row = TenantsRepository::get_by_uuid(&*pools.get_main_pool(), tenant_id).await?;
+    let config =
+        BasicDatabaseConfig::try_from(&row).map_err(|e| RepositoryError::Custom(e.to_string()))?;
+    pools.add_tenant_pool(tenant_id, &config).await?;
+    pools.get_tenant_pool(tenant_id)
+}
+
+/// Versions of migrations not yet applied to the database.
+pub async fn pending_migrations(
+    pool: &PgPool,
+    migrator: &sqlx::migrate::Migrator,
+) -> RepositoryResult<Vec<i64>> {
+    let applied: Vec<i64> =
+        sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success")
+            .fetch_all(pool)
+            .await
+            .unwrap_or_default();
+    Ok(migrator
+        .iter()
+        .filter(|m| !m.migration_type.is_down_migration())
+        .map(|m| m.version)
+        .filter(|version| !applied.contains(version))
+        .collect())
+}
+
+/// Which of several e-mail addresses is meant: the exact one, else the only
+/// one that matches without case.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EmailMatch<T> {
+    One(T),
+    None,
+    Ambiguous(Vec<String>),
+}
+
+pub fn match_email<T: Clone>(candidates: &[(String, T)], email: &str) -> EmailMatch<T> {
+    if let Some((_, item)) = candidates.iter().find(|(e, _)| e == email) {
+        return EmailMatch::One(item.clone());
+    }
+    let loose: Vec<_> = candidates
+        .iter()
+        .filter(|(e, _)| e.to_lowercase() == email.to_lowercase())
+        .collect();
+    match loose.as_slice() {
+        [] => EmailMatch::None,
+        [(_, item)] => EmailMatch::One(item.clone()),
+        many => EmailMatch::Ambiguous(many.iter().map(|(e, _)| e.clone()).collect()),
+    }
+}
+
 /// Outcome of a change to the systeembeheerder flag.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FlagOutcome {
     Changed,
     Unchanged,
     UnknownUser,
+    /// Several users match without case; give the exact address.
+    Ambiguous(Vec<String>),
 }
 
-/// Sets or clears `users.is_instance_admin`, logged in `instance_audit`.
+/// Sets or clears `users.is_instance_admin`, logged in `instance_audit`
+/// with the operator (the OS user running the command).
 pub async fn set_instance_admin(
     main: &PgPool,
     email: &str,
     on: bool,
+    operator: Option<&str>,
 ) -> RepositoryResult<FlagOutcome> {
     let mut tx = main.begin().await?;
-    let user: Option<(Uuid, bool)> = sqlx::query_as(
-        "SELECT id, is_instance_admin FROM users
+    let candidates: Vec<(String, Uuid, bool)> = sqlx::query_as(
+        "SELECT email, id, is_instance_admin FROM users
          WHERE lower(email) = lower($1) AND deleted_at IS NULL FOR UPDATE",
     )
     .bind(email)
-    .fetch_optional(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
-    let Some((user_id, current)) = user else {
-        return Ok(FlagOutcome::UnknownUser);
+    let candidates: Vec<(String, (Uuid, bool))> = candidates
+        .into_iter()
+        .map(|(e, id, flag)| (e, (id, flag)))
+        .collect();
+    let (user_id, current) = match match_email(&candidates, email) {
+        EmailMatch::One(found) => found,
+        EmailMatch::None => return Ok(FlagOutcome::UnknownUser),
+        EmailMatch::Ambiguous(emails) => return Ok(FlagOutcome::Ambiguous(emails)),
     };
     if current == on {
         return Ok(FlagOutcome::Unchanged);
@@ -488,7 +658,8 @@ pub async fn set_instance_admin(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "INSERT INTO instance_audit (actor_kind, event, subject_user_id) VALUES ('cli', $1, $2)",
+        "INSERT INTO instance_audit (actor_kind, event, subject_user_id, detail)
+         VALUES ('cli', $1, $2, $3)",
     )
     .bind(if on {
         "instance_admin_granted"
@@ -496,6 +667,7 @@ pub async fn set_instance_admin(
         "instance_admin_revoked"
     })
     .bind(user_id)
+    .bind(json!({"operator": operator}))
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -515,62 +687,73 @@ pub async fn instance_admins(main: &PgPool) -> RepositoryResult<Vec<String>> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecoveryOutcome {
     Granted,
-    /// The company still has bedrijfsbeheerders; nothing changed.
+    /// Active members are still bedrijfsbeheerder; nothing changed.
     HasAdmins(Vec<String>),
     NotAMember,
+    /// Several members match without case; give the exact address.
+    Ambiguous(Vec<String>),
+    /// The member cannot get the role (e.g. his e-mail address belongs to
+    /// another user of the company database).
+    Refused(String),
 }
 
-/// Break glass: makes a member bedrijfsbeheerder of a company that has none
-/// left. Logged in the company's `access_audit` and in `instance_audit`.
+/// Break glass: makes an active member bedrijfsbeheerder of a company that
+/// has no active one left. The instance audit is written before the
+/// company's transaction commits, so a grant is never unrecorded; a
+/// failure after that is returned as an error naming both.
 pub async fn recover(
     main: &PgPool,
     company: &PgPool,
     tenant_id: Uuid,
     email: &str,
+    operator: Option<&str>,
 ) -> RepositoryResult<RecoveryOutcome> {
-    let Some(member) = members(main, tenant_id)
-        .await?
-        .into_iter()
-        .find(|m| m.email.eq_ignore_ascii_case(email))
-    else {
-        return Ok(RecoveryOutcome::NotAMember);
+    let members = members(main, tenant_id).await?;
+    let candidates: Vec<(String, Member)> = members
+        .iter()
+        .map(|m| (m.email.clone(), m.clone()))
+        .collect();
+    let member = match match_email(&candidates, email) {
+        EmailMatch::One(member) => member,
+        EmailMatch::None => return Ok(RecoveryOutcome::NotAMember),
+        EmailMatch::Ambiguous(emails) => return Ok(RecoveryOutcome::Ambiguous(emails)),
     };
     let mut tx = company.begin().await?;
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('obvia.access'))")
         .execute(&mut *tx)
         .await?;
-    let admins: Vec<String> = sqlx::query_scalar(
-        "SELECT u.email FROM user_roles ur
-         JOIN roles r ON r.id = ur.role_id
-         JOIN users u ON u.id = ur.user_id
-         WHERE r.key = $1
-         ORDER BY u.email",
-    )
-    .bind(BEDRIJFSBEHEERDER)
-    .fetch_all(&mut *tx)
-    .await?;
+    let ids: Vec<Uuid> = members.iter().map(|m| m.user_id).collect();
+    let admins = admins_among(&mut tx, &ids).await?;
     if !admins.is_empty() {
         return Ok(RecoveryOutcome::HasAdmins(admins));
     }
-    let role_id = grant(&mut tx, &member, BEDRIJFSBEHEERDER).await?;
+    let role_id = match grant(&mut tx, &member, BEDRIJFSBEHEERDER).await? {
+        Ok(role_id) => role_id,
+        Err(problem) => return Ok(RecoveryOutcome::Refused(problem)),
+    };
     audit(
         &mut tx,
-        "instance_admin",
+        "cli",
         "recovery_grant",
         Some(member.user_id),
         Some(role_id),
-        json!({"key": BEDRIJFSBEHEERDER, "via": "cli"}),
+        json!({"key": BEDRIJFSBEHEERDER, "operator": operator}),
     )
     .await?;
-    tx.commit().await?;
     sqlx::query(
-        "INSERT INTO instance_audit (actor_kind, event, subject_user_id, tenant_id)
-         VALUES ('cli', 'recovery_grant', $1, $2)",
+        "INSERT INTO instance_audit (actor_kind, event, subject_user_id, tenant_id, detail)
+         VALUES ('cli', 'recovery_grant', $1, $2, $3)",
     )
     .bind(member.user_id)
     .bind(tenant_id)
+    .bind(json!({"operator": operator}))
     .execute(main)
     .await?;
+    tx.commit().await.map_err(|e| {
+        RepositoryError::Custom(format!(
+            "the instance audit records the recovery, but the company grant failed: {e}"
+        ))
+    })?;
     Ok(RecoveryOutcome::Granted)
 }
 

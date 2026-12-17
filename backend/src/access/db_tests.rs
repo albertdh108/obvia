@@ -147,15 +147,26 @@ async fn access_on_a_database() {
         panic!("set OBVIA_TEST_DATABASE_URL to a scratch company database");
     };
     let pool = PgPool::connect(&url).await.unwrap();
-    let (owner, plain, accountant, odd) = (
+    let (owner, plain, accountant, odd, clash) = (
         member("owner"),
         member("member"),
         member("accountant"),
         member("boss"),
+        member("member"),
     );
+    // Another user of the company database already has the e-mail address
+    // of one member.
+    let squatter = Uuid::now_v7();
+    sqlx::query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')")
+        .bind(squatter)
+        .bind(&clash.email)
+        .execute(&pool)
+        .await
+        .unwrap();
     let company = CompanyMembers {
         created_by: owner.user_id,
         members: vec![
+            clash.clone(),
             owner.clone(),
             plain.clone(),
             accountant.clone(),
@@ -163,7 +174,13 @@ async fn access_on_a_database() {
         ],
     };
 
+    // The clash does not stop the others; the company is not set up.
     let report = pool.prepare(&company).await.unwrap();
+    assert_eq!(report.problems.len(), 1, "{:?}", report.problems);
+    assert!(report.problems[0].contains("e-mail address"));
+    let state = pool.setup().await.unwrap().unwrap();
+    assert!(!state.complete);
+    assert_eq!(state.problems, report.problems);
     assert_eq!(report.roles_created, STANDARD_ROLES.len());
     assert_eq!(report.roles_changed, 0);
     assert_eq!(
@@ -189,9 +206,24 @@ async fn access_on_a_database() {
     assert!(accountant_granted.allows(Permission::Grant(Module::VatReturns, Action::Close)));
     assert!(!accountant_granted.allows(Permission::Grant(Module::JournalEntries, Action::Post)));
     // The members were copied into the company's users table.
-    assert_eq!(count(&pool, "SELECT count(*) FROM users").await, 4);
+    assert_eq!(count(&pool, "SELECT count(*) FROM users").await, 5);
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM access_audit").await,
+        STANDARD_ROLES.len() as i64 + 4
+    );
+
+    // Once the clash is solved, the next start sets the member up.
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(squatter)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let healed = pool.prepare(&company).await.unwrap();
+    assert_eq!(healed.grants, vec![(clash.user_id, LID_OVERGANG)]);
+    assert!(healed.problems.is_empty(), "{:?}", healed.problems);
+    assert!(pool.setup().await.unwrap().unwrap().complete);
     let audit = count(&pool, "SELECT count(*) FROM access_audit").await;
-    assert_eq!(audit, STANDARD_ROLES.len() as i64 + 4);
+    assert_eq!(audit, STANDARD_ROLES.len() as i64 + 5);
 
     // Idempotent: a second run changes nothing.
     let user_roles = count(&pool, "SELECT count(*) FROM user_roles").await;
@@ -377,59 +409,145 @@ async fn access_on_copies_of_a_company() {
     // The systeembeheerder flag.
     let email = &added[0].email;
     assert_eq!(
-        set_instance_admin(&main, email, true).await.unwrap(),
+        set_instance_admin(&main, email, true, Some("tester"))
+            .await
+            .unwrap(),
         FlagOutcome::Changed
     );
     assert_eq!(
-        set_instance_admin(&main, email, true).await.unwrap(),
+        set_instance_admin(&main, email, true, Some("tester"))
+            .await
+            .unwrap(),
         FlagOutcome::Unchanged
     );
     assert_eq!(
-        set_instance_admin(&main, "nobody@example.invalid", true)
+        set_instance_admin(&main, "nobody@example.invalid", true, Some("tester"))
             .await
             .unwrap(),
         FlagOutcome::UnknownUser
     );
     assert_eq!(
-        set_instance_admin(&main, email, false).await.unwrap(),
+        set_instance_admin(&main, email, false, Some("tester"))
+            .await
+            .unwrap(),
         FlagOutcome::Changed
     );
 
     // Recovery only when no bedrijfsbeheerder is left.
     assert!(matches!(
-        recover(&main, &company, tenant_id, email).await.unwrap(),
+        recover(&main, &company, tenant_id, email, Some("tester"))
+            .await
+            .unwrap(),
         RecoveryOutcome::HasAdmins(_)
     ));
     assert_eq!(
-        recover(&main, &company, tenant_id, "nobody@example.invalid")
-            .await
-            .unwrap(),
+        recover(
+            &main,
+            &company,
+            tenant_id,
+            "nobody@example.invalid",
+            Some("tester")
+        )
+        .await
+        .unwrap(),
         RecoveryOutcome::NotAMember
     );
+    // The owners leave the company (in the copy): their roles stay in the
+    // company database, but only active members count.
     sqlx::query(
-        "DELETE FROM user_roles WHERE role_id = (SELECT id FROM roles WHERE key = 'bedrijfsbeheerder')",
+        "UPDATE user_tenants SET deleted_at = now() WHERE tenant_id = $1 AND role = 'owner'",
     )
-    .execute(&company)
+    .bind(tenant_id)
+    .execute(&main)
     .await
     .unwrap();
+    let orphaned = prepare_company(&main, &company, tenant_id).await.unwrap();
+    assert_eq!(orphaned.problems.len(), 1, "{:?}", orphaned.problems);
+    assert!(orphaned.problems[0].contains("no active member is bedrijfsbeheerder"));
+    assert!(!company.setup().await.unwrap().unwrap().complete);
     assert_eq!(
-        recover(&main, &company, tenant_id, email).await.unwrap(),
+        recover(&main, &company, tenant_id, email, Some("tester"))
+            .await
+            .unwrap(),
         RecoveryOutcome::Granted
     );
     holds_everything(&company, added[0].user_id).await;
     assert_eq!(
         count(
             &company,
-            "SELECT count(*) FROM access_audit WHERE event = 'recovery_grant'"
+            "SELECT count(*) FROM access_audit
+             WHERE event = 'recovery_grant' AND actor_kind = 'cli'
+               AND detail ->> 'operator' = 'tester'"
         )
         .await,
         1
     );
+    assert!(
+        prepare_company(&main, &company, tenant_id)
+            .await
+            .unwrap()
+            .problems
+            .is_empty()
+    );
+    assert!(company.setup().await.unwrap().unwrap().complete);
+
+    // Two addresses that differ only in case: the exact one is needed.
+    for email in ["Case@example.com", "case@example.com"] {
+        sqlx::query(
+            "INSERT INTO users (id, email, password_hash, status) VALUES ($1, $2, 'x', 'active')",
+        )
+        .bind(Uuid::now_v7())
+        .bind(email)
+        .execute(&main)
+        .await
+        .unwrap();
+    }
+    assert!(matches!(
+        set_instance_admin(&main, "CASE@example.com", true, Some("tester"))
+            .await
+            .unwrap(),
+        FlagOutcome::Ambiguous(_)
+    ));
     assert_eq!(count(&main, "SELECT count(*) FROM instance_audit").await, 3);
     assert!(
         sqlx::query("DELETE FROM instance_audit")
             .execute(&main)
             .await
             .is_err()
+    );
+}
+
+/// A custom role holding the key of a standard role (possible once R4 lets
+/// companies make roles) does not stop the rest: the owner still becomes
+/// bedrijfsbeheerder, the member who needed that role is reported.
+#[tokio::test]
+#[ignore]
+async fn access_with_a_taken_key_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        panic!("set OBVIA_TEST_DATABASE_URL to a scratch company database");
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::query("INSERT INTO roles (key, name) VALUES ($1, 'Eigen')")
+        .bind(LID_OVERGANG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (owner, plain) = (member("owner"), member("member"));
+    let company = CompanyMembers {
+        created_by: owner.user_id,
+        members: vec![plain.clone(), owner.clone()],
+    };
+    let report = pool.prepare(&company).await.unwrap();
+    assert_eq!(report.roles_created, STANDARD_ROLES.len() - 1);
+    assert_eq!(report.grants, vec![(owner.user_id, BEDRIJFSBEHEERDER)]);
+    assert_eq!(report.problems.len(), 2, "{:?}", report.problems);
+    assert!(report.problems[0].contains("standard role lid_overgang"));
+    assert!(report.problems[1].contains(&plain.user_id.to_string()));
+    holds_everything(&pool, owner.user_id).await;
+    assert!(!pool.setup().await.unwrap().unwrap().complete);
+    // The member got no role, not the custom one.
+    assert_eq!(
+        pool.granted(plain.user_id).await.unwrap(),
+        Default::default()
     );
 }

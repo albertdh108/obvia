@@ -187,6 +187,13 @@ impl DatabaseMigrator for PgPoolManager {
                             for warning in report.warnings {
                                 warn!("Roles of {}: {warning}", tenant.id);
                             }
+                            if !report.problems.is_empty() {
+                                error!(
+                                    "Roles of {} not set up (R2 will refuse its users until \
+                                     fixed): {:?}",
+                                    tenant.id, report.problems
+                                );
+                            }
                         }
                         Err(e) => error!("Roles not prepared for {}: {e}", tenant.id),
                     }

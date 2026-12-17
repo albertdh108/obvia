@@ -166,13 +166,25 @@ where
             .await?;
 
         // The creator becomes bedrijfsbeheerder (docs/access-control.md).
-        self.module()
-            .access_repo(tenant.id)?
-            .prepare(&crate::access::repository::CompanyMembers {
-                created_by: member.user_id,
-                members: vec![member],
-            })
-            .await?;
+        // The company exists by now: a failure is logged, not returned, and
+        // the next start sets the roles up (prepare is idempotent).
+        let company = crate::access::repository::CompanyMembers {
+            created_by: member.user_id,
+            members: vec![member],
+        };
+        let prepared = match self.module().access_repo(tenant.id) {
+            Ok(repo) => repo.prepare(&company).await,
+            Err(e) => Err(e),
+        };
+        match prepared {
+            Ok(report) if report.problems.is_empty() => {}
+            Ok(report) => tracing::error!(
+                "Roles of new company {} not set up: {:?}",
+                tenant.id,
+                report.problems
+            ),
+            Err(e) => tracing::error!("Roles of new company {} not set up: {e}", tenant.id),
+        }
 
         Ok(tenant)
     }

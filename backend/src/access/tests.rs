@@ -272,8 +272,9 @@ async fn report_mode_runs_the_handler() {
     assert!(response.extensions().get::<Permission>().is_none());
 }
 
-/// A company database where the user holds exactly these roles' rights.
-struct Fixed(crate::access::roles::Granted);
+/// A company database where the user holds exactly these roles' rights,
+/// set up or not.
+struct Fixed(crate::access::roles::Granted, bool);
 
 #[async_trait::async_trait]
 impl crate::access::repository::AccessRepository for Fixed {
@@ -288,6 +289,14 @@ impl crate::access::repository::AccessRepository for Fixed {
         _company: &crate::access::repository::CompanyMembers,
     ) -> crate::common::error::RepositoryResult<crate::access::repository::PrepareReport> {
         Ok(Default::default())
+    }
+    async fn setup(
+        &self,
+    ) -> crate::common::error::RepositoryResult<Option<crate::access::repository::SetupState>> {
+        Ok(Some(crate::access::repository::SetupState {
+            complete: self.1,
+            problems: Vec::new(),
+        }))
     }
 }
 
@@ -326,7 +335,8 @@ async fn report_mode_logs_a_role_without_the_permission() {
     };
     let close = Permission::Grant(Module::VatReturns, Action::Close);
     let user = Uuid::now_v7();
-    let run = |granted: Granted| async move {
+    let tenant = Uuid::now_v7();
+    let run = |granted: Granted, complete: bool| async move {
         let captured = Captured::default();
         let writer = captured.clone();
         let subscriber = tracing_subscriber::fmt()
@@ -336,14 +346,15 @@ async fn report_mode_logs_a_role_without_the_permission() {
         let _guard = tracing::subscriber::set_default(subscriber);
         let app = Router::new().route(
             "/api/vat_returns/close",
-            post(|| async { "closed" }).route_layer(with_access(close, Arc::new(Fixed(granted)))),
+            post(|| async { "closed" })
+                .route_layer(with_access(close, Arc::new(Fixed(granted, complete)))),
         );
         let mut request = Request::builder()
             .method("POST")
             .uri("/api/vat_returns/close?period=secret")
             .body(Body::empty())
             .unwrap();
-        let token = generate_valid_jwt(Some(user), Some(Uuid::now_v7()));
+        let token = generate_valid_jwt(Some(user), Some(tenant));
         let config = test_app_config_builder().build().unwrap();
         let auth = config.auth();
         request.extensions_mut().insert(
@@ -364,7 +375,7 @@ async fn report_mode_logs_a_role_without_the_permission() {
         (status, body, log)
     };
 
-    let (status, body, log) = run(boekhouder).await;
+    let (status, body, log) = run(boekhouder.clone(), true).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(&body[..], b"closed");
     assert!(log.contains("access would be refused"), "{log}");
@@ -379,7 +390,17 @@ async fn report_mode_logs_a_role_without_the_permission() {
     assert!(!log.contains("secret"), "query string in the log: {log}");
     assert_eq!(log.lines().count(), 1, "{log}");
 
-    let (status, _, log) = run(Granted::everything()).await;
+    let (status, _, log) = run(Granted::everything(), true).await;
     assert_eq!(status, StatusCode::OK);
     assert!(log.is_empty(), "{log}");
+
+    // A company whose roles are not set up: one error, not one per request.
+    let (status, _, log) = run(boekhouder.clone(), false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(log.contains("ERROR"), "{log}");
+    assert!(log.contains("not set up"), "{log}");
+    assert!(log.contains(&tenant.to_string()), "{log}");
+    let (status, _, log) = run(boekhouder, false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(log.is_empty(), "logged again: {log}");
 }

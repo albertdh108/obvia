@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+DROP TABLE access_setup;
 DROP TABLE access_audit;
 DROP FUNCTION access_audit_append_only();
 DROP TABLE user_roles;

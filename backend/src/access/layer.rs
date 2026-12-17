@@ -176,12 +176,46 @@ pub async fn decide(
     let Some(tenant_id) = claims.active_tenant() else {
         return Ok(None);
     };
-    let granted = access(tenant_id)
-        .map_err(|e| e.to_string())?
+    let repo = access(tenant_id).map_err(|e| e.to_string())?;
+    let granted = repo
         .granted(claims.sub())
         .await
         .map_err(|e| e.to_string())?;
-    Ok((!granted.allows(permission)).then_some("no role with the permission"))
+    if granted.allows(permission) {
+        return Ok(None);
+    }
+    // Only for a would-be refusal: is the company set up at all?
+    let complete = repo
+        .setup()
+        .await
+        .map_err(|e| e.to_string())?
+        .is_some_and(|state| state.complete);
+    Ok(Some(if complete { NO_ROLE } else { NOT_SET_UP }))
+}
+
+/// The user's roles lack the permission.
+pub const NO_ROLE: &str = "no role with the permission";
+/// The roles of the company are not set up (`access_setup`); R2 refuses
+/// with a clear message.
+pub const NOT_SET_UP: &str = "the roles of the company are not set up";
+
+/// Problems of a whole company are logged once per company and kind every
+/// ten minutes, not per request.
+fn first_in_a_while(tenant: Option<Uuid>, kind: &'static str) -> bool {
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex};
+    use std::time::{Duration, Instant};
+    type Seen = HashMap<(Option<Uuid>, &'static str), Instant>;
+    static SEEN: LazyLock<Mutex<Seen>> = LazyLock::new(Default::default);
+    let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let now = Instant::now();
+    match seen.get(&(tenant, kind)) {
+        Some(at) if now.duration_since(*at) < Duration::from_secs(600) => false,
+        _ => {
+            seen.insert((tenant, kind), now);
+            true
+        }
+    }
 }
 
 /// Report mode: log the refusal the server would make. The route template
@@ -193,27 +227,43 @@ async fn report(
     permission: Permission,
     access: Option<&AccessSource>,
 ) {
+    let tenant = claims.and_then(Claims::active_tenant);
     match decide(claims, permission, access).await {
         Ok(None) => {}
+        Ok(Some(NOT_SET_UP)) => {
+            if first_in_a_while(tenant, NOT_SET_UP) {
+                tracing::error!(
+                    mode = "report",
+                    ?tenant,
+                    "the roles of the company are not set up: its users would be refused \
+                     (see access_setup; logged once every ten minutes)"
+                );
+            }
+        }
         Ok(Some(reason)) => tracing::warn!(
             mode = "report",
             %permission,
             %method,
             route,
             user = ?claims.map(Claims::sub),
-            tenant = ?claims.and_then(Claims::active_tenant),
+            ?tenant,
             reason,
             "access would be refused"
         ),
-        Err(error) => tracing::warn!(
-            mode = "report",
-            %permission,
-            %method,
-            route,
-            user = ?claims.map(Claims::sub),
-            error,
-            "access not checked: the roles could not be read"
-        ),
+        Err(error) => {
+            if first_in_a_while(tenant, "unreadable") {
+                tracing::warn!(
+                    mode = "report",
+                    ?tenant,
+                    %permission,
+                    %method,
+                    route,
+                    error,
+                    "access not checked: the roles could not be read (logged once every ten \
+                     minutes per company)"
+                );
+            }
+        }
     }
 }
 

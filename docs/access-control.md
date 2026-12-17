@@ -393,7 +393,7 @@ workflow.
 | Today | After R1 |
 |---|---|
 | `user_tenants.role = 'owner'` | role bedrijfsbeheerder |
-| `'member'` | role **lid (overgang)**: every permission except users.administer and company.administer. Exactly what a member can do today (everything except onboarding, which is owner-only), so nobody loses access and nobody gains (decision 1) |
+| `'member'` | role **lid (overgang)**: every permission except users.administer and company.administer: today's rights minus user and company administration. Onboarding is owner-only today; the owner profile and the invoicing settings, which any member may change today, become company.administer too. Nobody gains rights, and nobody loses access to the bookkeeping (decision 1) |
 | `'accountant'` (`land-nl`, no user has it) | externe accountant |
 | any other value | lid (overgang), and a warning in the server log |
 | a company without any `'owner'` row | its creator (`tenants.created_by`) gets bedrijfsbeheerder if still a member; otherwise the members keep lid (overgang) and the systeembeheerder is told to use the recovery command |
@@ -401,7 +401,7 @@ workflow.
 The migration runs at server start after the company migrations, per
 company, writes one `access_audit` entry per grant (actor "migration"), and
 does nothing on a second run. The bedrijfsbeheerder sees a notice while
-members still hold lid (overgang). In practice only owners exist today
+members still hold lid (overgang) (not built yet: R4b). In practice only owners exist today
 (no code adds a member), so the transitional role is a safety net.
 
 `user_tenants.role` keeps being written (`'owner'` for the creator,
@@ -479,7 +479,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | Piece | Where |
 |---|---|
 | Catalogue, `Permission`, `PUBLIC_ROUTES` | `backend/src/access/mod.rs` |
-| Layer `permission(module, action)` and `requires(permission)`, a `route_layer` on every method route | `backend/src/access/layer.rs`, every `routes.rs` |
+| Layer `permission(&state, module, action)` (since R1; `permission(module, action)` in R0) and `requires(permission)`, a `route_layer` on every method route | `backend/src/access/layer.rs`, every `routes.rs` |
 | Route test: every OpenAPI operation that is not public is probed through the full router and must answer with its declared permission, from the catalogue; every catalogue module except users and audit_log (R4) has a route | `backend/src/access/tests.rs` |
 | Source test: the routes read from the source (method and full path, comments and test code skipped, any handler form) are exactly the OpenAPI operations; `.route(` only in `routes.rs`, nested routers built inline, no `route_service`, `nest_service` or `fallback` | `backend/src/access/route_source.rs`, `tests.rs` |
 | The probe passes `require_feature` whatever the pack (test builds only), so country-gated routes are probed too | `backend/src/countries/middleware.rs` |
@@ -500,13 +500,17 @@ the pack check.
 
 | Piece | Where |
 |---|---|
-| `roles`, `role_permissions`, `user_roles`, `access_audit` (append-only: UPDATE, DELETE and TRUNCATE refused) in the company database; a standard role and its permissions change only in the server's own transaction (`obvia.access_sync`) | `migrations/tenant/20261217110000_access_control.up.sql` |
-| `users.is_instance_admin` and `instance_audit` (append-only) in the main database | `migrations/main/20261217110000_instance_admin.up.sql` |
+| `roles`, `role_permissions`, `user_roles`, `access_audit` (append-only: UPDATE, DELETE and TRUNCATE refused) and `access_setup` in the company database; a standard role and its permissions change only in the server's own transaction (`obvia.access_sync`). These triggers guard against mistakes (a hand-written query, a bug), not against a compromised application, which can set the same variable | `migrations/tenant/20261217110000_access_control.up.sql` |
+| `users.is_instance_admin` and `instance_audit` (append-only) in the main database; `user_tenants.status` set to `active` for every existing row (it was never written, all rows had the default `pending`) and `active` as the new default | `migrations/main/20261217110000_instance_admin.up.sql` |
 | The nine standard roles (the eight of the table plus lid (overgang)) | `backend/src/access/roles.rs` |
-| At start, per company after its migrations, and when a company is created: standard roles written from the code (logged as `role_created`, `role_changed`), then each member who never had a role gets the role of his `user_tenants.role` (`role_granted`, actor `migration`); members missing from the company's `users` table are copied from the main database | `backend/src/access/repository.rs`, `common/database.rs`, `manager/tenants/service.rs` |
-| `obvia_cli access grant-instance-admin <email>`, `revoke-instance-admin`, `list-instance-admins`, `recover --tenant <id> --email <member>` (only when the company has no bedrijfsbeheerder left) | `backend/src/bin/obvia_cli.rs` |
-| Report mode by role: a module permission is checked against the user's roles in the company database; a would-be refusal is logged with reason "no role with the permission"; nothing is refused | `backend/src/access/layer.rs` |
-| Tests: role table against the catalogue and the decisions; the log of report mode; on a scratch database the migration, idempotence, no lockout, the database guards and report mode by role; on copies of the main database and of a real company the same, plus the systeembeheerder flag and recovery | `roles.rs`, `tests.rs`, `db_tests.rs` |
+| At start, per company after its migrations, and when a company is created: standard roles written from the code (logged as `role_created`, `role_changed`), then each active member who never had a role gets the role of his `user_tenants.role` (`role_granted`, actor `migration`); members missing from the company's `users` table are copied from the main database. Each standard role and each member runs in a savepoint: one that fails (an e-mail address of another user in the company database, a custom role holding a standard key) does not stop the others. The outcome is stored in `access_setup` (complete, problems) and logged once per start; R2 refuses the users of an incomplete company with a clear message. A failure when a company is created is logged, not returned: the company exists, and the next start sets it up | `backend/src/access/repository.rs`, `common/database.rs`, `manager/tenants/service.rs` |
+| `obvia_cli access grant-instance-admin <email>`, `revoke-instance-admin`, `list-instance-admins`, `recover --tenant <id> --email <member>` (only when no active member is bedrijfsbeheerder). The commands do not migrate: with a pending migration they refuse. The e-mail address must match exactly, or be the only one that matches without case. The OS user is recorded as the operator, the actor is `cli`; the instance audit is written before the company grant commits | `backend/src/bin/obvia_cli.rs` |
+| Report mode by role: a module permission is checked against the user's roles in the company database; a would-be refusal is logged with reason "no role with the permission"; a company that is not set up, or whose roles cannot be read, is logged once per company every ten minutes, not per request; nothing is refused | `backend/src/access/layer.rs` |
+| Tests: role table against the catalogue and the decisions; the log of report mode; on a scratch database the migration, idempotence, no lockout, an e-mail clash and a taken standard key (the others still set up, the company marked incomplete, healed on the next run), the database guards and report mode by role; on copies of the main database and of a real company the same, plus the systeembeheerder flag and recovery | `roles.rs`, `tests.rs`, `db_tests.rs` |
+
+Active member: the `user_tenants` row and the user not deleted, the row
+`active`, the user not `suspended`, `disabled` or `locked`. Only active
+members are migrated and counted as bedrijfsbeheerder.
 
 Idempotence: a member is migrated once. Who has a role, or once got one
 from the migration (and may since have lost it), is left alone. Not built
@@ -540,7 +544,7 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016).
 
 | Nr | Question | Recommendation (approved 17 Dec 2026) |
 |---|---|---|
-| 1 | Existing `'member'` rows: which role? | A transitional role "lid (overgang)" with everything except user and company administration: today's rights exactly, nobody locked out; the bedrijfsbeheerder is reminded to assign real roles |
+| 1 | Existing `'member'` rows: which role? | A transitional role "lid (overgang)": today's rights minus user and company administration (onboarding, owner profile and invoicing settings become company.administer), nobody locked out of the bookkeeping; the bedrijfsbeheerder is reminded to assign real roles (R4b) |
 | 2 | Does the bedrijfsbeheerder hold every permission, also of modules added later? | Yes (`all_permissions`), only for that role |
 | 3 | Standard roles fixed and kept up to date by Obvia, adapted by copying to a custom role? | Yes: updates reach every company, and a company's changes are never overwritten |
 | 4 | Several roles per user, permissions added up? | Yes |
