@@ -20,7 +20,7 @@
 //! `GET /api/access`: what the user may do, for the screens (R3). The
 //! screens hide what is not allowed; the server still checks every request.
 
-use super::check::{Gate, Refusal};
+use super::check::{Access, Gate, Refusal};
 use super::roles::catalogue_pairs;
 use super::{Action, Module, Permission};
 use crate::common::AppStateInterface;
@@ -76,15 +76,15 @@ pub async fn get<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Extension(gate): Extension<Gate>,
+    Extension(access): Extension<Access>,
 ) -> HandlerResult {
     let unavailable =
         |e: crate::common::error::RepositoryError| Refusal::Unavailable(e.to_string());
-    let state = gate
-        .checker
-        .members
-        .user_state(claims.sub())
-        .await
-        .map_err(unavailable)?;
+    // The layer read the user's state for `SelfService` (and refused an
+    // inactive user); without it, refuse rather than guess.
+    let state = access
+        .user_state
+        .ok_or_else(|| Refusal::Unavailable("user state not read".into()))?;
     let mut view = AccessView {
         tenant: claims.active_tenant(),
         all: false,

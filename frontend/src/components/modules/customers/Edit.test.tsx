@@ -14,7 +14,21 @@ const mocks = vi.hoisted(() => ({
     dispatch: vi.fn(),
     navigate: vi.fn(),
     reports: ["fiches_28150"] as string[],
+    // The user's permissions; null: everything.
+    permissions: null as string[] | null,
 }));
+
+vi.mock(
+    "@/components/modules/access/lib/use_access",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@/components/modules/access/lib/use_access")
+        >()),
+        useCan: (module: string, action: string) =>
+            mocks.permissions === null ||
+            mocks.permissions.includes(`${module}:${action}`),
+    }),
+);
 
 vi.mock("react-router", () => ({
     useNavigate: () => mocks.navigate,
@@ -68,6 +82,7 @@ describe("customer editor mode", () => {
     beforeEach(() => {
         mocks.id = undefined;
         mocks.reports = ["fiches_28150"];
+        mocks.permissions = null;
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
@@ -322,6 +337,30 @@ describe("customer editor mode", () => {
     it("has no 281.50 data for a company outside Belgium", async () => {
         mocks.id = "customer-id";
         mocks.reports = [];
+        const supplier = { ...customer, is_supplier: true };
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "accounts"
+                    ? { kind: "success", data: { data: [] } }
+                    : { kind: "success", data: { data: supplier } },
+        }));
+        render(<Edit />);
+        await waitFor(() =>
+            expect(screen.getByLabelText("Név")).toHaveValue("Customer"),
+        );
+        expect(screen.queryByTestId("fiche-28150")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+        await waitFor(() => expect(mocks.navigate).toHaveBeenCalled());
+        for (const kind of ["get_fiche", "check_fiche", "save_fiche"]) {
+            expect(mocks.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ kind }),
+            );
+        }
+    });
+
+    it("hides the 281.50 data without fiches_28150:update", async () => {
+        mocks.id = "customer-id";
+        mocks.permissions = ["contacts:update"];
         const supplier = { ...customer, is_supplier: true };
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
             unwrap: async () =>

@@ -33,7 +33,28 @@ import List from "./List";
 const mocks = vi.hoisted(() => ({
     dispatch: vi.fn(),
     responses: {} as Record<string, unknown>,
+    canCreateCompany: true,
 }));
+vi.mock(
+    "@/components/modules/access/lib/use_access",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@/components/modules/access/lib/use_access")
+        >()),
+        useAccess: () => ({
+            status: "none",
+            data: {
+                tenant: null,
+                all: false,
+                permissions: [],
+                roles: [],
+                instance_admin: false,
+                can_create_company: mocks.canCreateCompany,
+            },
+            can: () => true,
+        }),
+    }),
+);
 vi.mock("@/store/hooks.ts", () => ({
     useAppDispatch: () => mocks.dispatch,
     useAppSelector: () => null,
@@ -77,6 +98,7 @@ const success = (data: unknown, status = 200) => ({
 describe("database UI flows", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        mocks.canCreateCompany = true;
         mocks.responses = {
             create: success(database, 201),
             activate: success(tokenData),
@@ -208,5 +230,28 @@ describe("database UI flows", () => {
                 ([action]) => action.kind === "list",
             ),
         ).toHaveLength(2);
+    });
+
+    it("shows the new company button only when the user may create one", async () => {
+        const { unmount } = render(
+            <MemoryRouter>
+                <List />
+            </MemoryRouter>,
+        );
+        await screen.findByText("Company");
+        expect(screen.getByRole("link", { name: /Új/ })).toHaveAttribute(
+            "href",
+            "/adatbazis/letrehozas",
+        );
+        unmount();
+
+        mocks.canCreateCompany = false;
+        render(
+            <MemoryRouter>
+                <List />
+            </MemoryRouter>,
+        );
+        await screen.findByText("Company");
+        expect(screen.queryByRole("link", { name: /Új/ })).toBeNull();
     });
 });

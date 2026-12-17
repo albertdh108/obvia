@@ -127,26 +127,44 @@ const SUB_PAGE_MODULES: Record<string, AccessModule> = {
     "uzleti-ev/nyitomerleg": "opening_balances",
 };
 
+/** An id in a path: a route parameter (`:id`), a uuid or a number. */
+function isId(segment: string): boolean {
+    return (
+        segment.startsWith(":") ||
+        /^\d+$/.test(segment) ||
+        /^[0-9a-f]{8}-[0-9a-f-]+$/i.test(segment)
+    );
+}
+
 /**
  * The permission to open a page: view of its module, create on a
- * `letrehozas` page, update on a `modositas` page. `null`: none needed;
- * `undefined`: the page is not in the map.
+ * `letrehozas` page, update on a `modositas` page. Ids are skipped, and the
+ * last page in the path decides, so `/munkalap/:id/feladat/letrehozas` asks
+ * `work:create` and `/raktarkeszlet-mozgas/letrehozas/:id` `stock:create`.
+ * `null`: none needed; `undefined`: the page is not in the map.
  */
 export function pagePermission(path: string): Permission | null | undefined {
-    const [first = "", second = ""] = path
+    const segments = path
         .split(/[?#]/)[0]
         .split("/")
-        .filter((segment) => segment.length > 0);
-    const sub = SUB_PAGE_MODULES[`${first}/${second}`];
-    if (sub !== undefined) return { module: sub, action: "view" };
-    if (!(first in PAGE_MODULES)) return undefined;
-    const module = PAGE_MODULES[first];
-    if (module === null) return null;
-    const action: AccessAction =
-        second === "letrehozas"
-            ? "create"
-            : second === "modositas"
-              ? "update"
-              : "view";
-    return { module, action };
+        .filter((segment) => segment.length > 0 && !isId(segment));
+    // The root page is the empty first segment.
+    if (segments.length === 0) segments.push("");
+    for (let index = segments.length - 1; index >= 0; index--) {
+        const first = segments[index];
+        const second = segments[index + 1] ?? "";
+        const sub = SUB_PAGE_MODULES[`${first}/${second}`];
+        if (sub !== undefined) return { module: sub, action: "view" };
+        if (!(first in PAGE_MODULES)) continue;
+        const module = PAGE_MODULES[first];
+        if (module === null) return null;
+        const action: AccessAction =
+            second === "letrehozas"
+                ? "create"
+                : second === "modositas"
+                  ? "update"
+                  : "view";
+        return { module, action };
+    }
+    return undefined;
 }

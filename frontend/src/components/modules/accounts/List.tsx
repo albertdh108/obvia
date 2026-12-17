@@ -224,7 +224,7 @@ export default function List() {
                         </PopoverContent>
                     </Popover>
                     {marTemplate ? (
-                        <Can module="accounts" action="create">
+                        <Can module="accounts" action="administer">
                             <Button
                                 variant="outline"
                                 onClick={handleLoadTemplate}

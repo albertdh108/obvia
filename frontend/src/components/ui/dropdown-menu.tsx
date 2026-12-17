@@ -186,6 +186,11 @@ function DropdownMenuLabel({
     );
 }
 
+/**
+ * A line between groups of items. It hides itself when nothing visible
+ * follows or precedes it, or when another line follows it: menu items the
+ * user may not use are left out (`<Can>`), and a line must not dangle.
+ */
 function DropdownMenuSeparator({
     className,
     ...props
@@ -193,7 +198,10 @@ function DropdownMenuSeparator({
     return (
         <DropdownMenuPrimitive.Separator
             data-slot="dropdown-menu-separator"
-            className={cn("bg-border -mx-1 my-1 h-px", className)}
+            className={cn(
+                "bg-border -mx-1 my-1 h-px first:hidden last:hidden [&:has(+[data-slot=dropdown-menu-separator])]:hidden",
+                className,
+            )}
             {...props}
         />
     );

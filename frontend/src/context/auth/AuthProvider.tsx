@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import type { RootState } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -26,6 +26,7 @@ import {
 } from "@/components/modules/auth/lib/slice.ts";
 import { AuthContext } from "@/context/auth/AuthContext";
 import { noteActiveTenant } from "@/components/modules/countries/lib/use_company_pack";
+import { noteSession } from "@/components/modules/access/lib/use_access";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const dispach = useAppDispatch();
@@ -41,6 +42,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Before the screens below read the defaults of a new record: the pack
     // of the previous company no longer counts after a switch.
     noteActiveTenant(claims?.active_tenant ?? null);
+    // The permissions of the screens belong to this user and company.
+    const token = useAppSelector((state: RootState) => state.auth.login.token);
+    const user = isLoggedIn ? (claims?.sub ?? null) : null;
+    const tenant = claims?.active_tenant ?? null;
+    useEffect(() => {
+        noteSession(user, tenant, token);
+    }, [user, tenant, token]);
     const login = (email: string, password: string, otp: string | null) => {
         return dispach(loginUserRequest({ email, password, otp }));
     };

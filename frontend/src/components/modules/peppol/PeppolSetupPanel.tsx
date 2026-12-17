@@ -26,6 +26,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useAppDispatch } from "@/store/hooks.ts";
 import type { PeppolSetup } from "./lib/schemas";
 import { peppolStatus, registerCompany } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 /**
  * What the installation knows of Peppol: the access point, playground or
@@ -116,15 +117,17 @@ export function PeppolSetupPanel() {
                         : t("peppol.company_not_registered")}
                 </span>
                 {setup.provider && !setup.company_registered ? (
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void register()}
-                    >
-                        {t("peppol.register")}
-                    </Button>
+                    <Can module="peppol" action="administer">
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void register()}
+                        >
+                            {t("peppol.register")}
+                        </Button>
+                    </Can>
                 ) : null}
             </div>
             {verification ? (

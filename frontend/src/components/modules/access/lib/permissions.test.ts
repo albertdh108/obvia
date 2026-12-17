@@ -96,6 +96,42 @@ describe("the permission map", () => {
         expect(pagePermission("/vezerlopult")).toBeNull();
         expect(pagePermission("/nieuw")).toBeUndefined();
     });
+
+    it("skips ids and lets the last page in the path decide", () => {
+        const stockCreate = { module: "stock", action: "create" };
+        const workCreate = { module: "work", action: "create" };
+        expect(
+            pagePermission(
+                "/munkalap/:referenceId/raktarkeszlet-mozgas/letrehozas",
+            ),
+        ).toEqual(stockCreate);
+        expect(
+            pagePermission(
+                "/munkalap/01a22402-e22c-7651-913b-cb8efe99f652/raktarkeszlet-mozgas/letrehozas",
+            ),
+        ).toEqual(stockCreate);
+        expect(
+            pagePermission("/munkalap/:referenceId/feladat/letrehozas"),
+        ).toEqual(workCreate);
+        expect(pagePermission("/munkalap/42/feladat/letrehozas")).toEqual(
+            workCreate,
+        );
+        expect(
+            pagePermission("/raktarkeszlet-mozgas/letrehozas/:inventoryId"),
+        ).toEqual(stockCreate);
+        expect(pagePermission("/raktarkeszlet-mozgas/lista/7")).toEqual({
+            module: "stock",
+            action: "view",
+        });
+        expect(pagePermission("/munkalap/modositas/12")).toEqual({
+            module: "work",
+            action: "update",
+        });
+        expect(pagePermission("/uzleti-ev/nyitomerleg/:id")).toEqual({
+            module: "opening_balances",
+            action: "view",
+        });
+    });
 });
 
 describe("the menu", () => {

@@ -51,7 +51,18 @@ vi.mock(
         ...(await importOriginal<
             typeof import("@/components/modules/access/lib/use_access")
         >()),
-        useAccess: () => ({ status: "ready", data: null, can: () => true }),
+        useAccess: () => ({
+            status: "ready",
+            data: {
+                tenant: null,
+                all: true,
+                permissions: [],
+                roles: [],
+                instance_admin: false,
+                can_create_company: true,
+            },
+            can: () => true,
+        }),
         useCan: () => true,
     }),
 );

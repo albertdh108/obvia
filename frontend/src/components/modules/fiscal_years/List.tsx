@@ -209,46 +209,61 @@ export default function List() {
                                                                     </DropdownMenuItem>
                                                                 </Link>
                                                             </Can>
-                                                            <Link
-                                                                to={yearEndRoute(
-                                                                    item.id,
-                                                                )}
+                                                            <Can
+                                                                module="year_end"
+                                                                action="view"
                                                             >
-                                                                <DropdownMenuItem>
-                                                                    <Lock />{" "}
+                                                                <Link
+                                                                    to={yearEndRoute(
+                                                                        item.id,
+                                                                    )}
+                                                                >
+                                                                    <DropdownMenuItem>
+                                                                        <Lock />{" "}
+                                                                        {t(
+                                                                            "fiscal_years.close",
+                                                                        )}
+                                                                    </DropdownMenuItem>
+                                                                </Link>
+                                                            </Can>
+                                                            <DropdownMenuSeparator />
+                                                            <Can
+                                                                module="fiscal_years"
+                                                                action="delete"
+                                                            >
+                                                                <DropdownMenuItem
+                                                                    className="cursor-pointer"
+                                                                    onClick={() =>
+                                                                        handleDelete(
+                                                                            item.id,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Trash />{" "}
                                                                     {t(
-                                                                        "fiscal_years.close",
+                                                                        "common.delete",
                                                                     )}
                                                                 </DropdownMenuItem>
-                                                            </Link>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                className="cursor-pointer"
-                                                                onClick={() =>
-                                                                    handleDelete(
-                                                                        item.id,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Trash />{" "}
-                                                                {t(
-                                                                    "common.delete",
-                                                                )}
-                                                            </DropdownMenuItem>
+                                                            </Can>
                                                         </>
                                                     ) : null}
-                                                    <Link
-                                                        to={openingBalanceRoute(
-                                                            item.id,
-                                                        )}
+                                                    <Can
+                                                        module="opening_balances"
+                                                        action="view"
                                                     >
-                                                        <DropdownMenuItem>
-                                                            <BookOpen />{" "}
-                                                            {t(
-                                                                "fiscal_years.opening_balance",
+                                                        <Link
+                                                            to={openingBalanceRoute(
+                                                                item.id,
                                                             )}
-                                                        </DropdownMenuItem>
-                                                    </Link>
+                                                        >
+                                                            <DropdownMenuItem>
+                                                                <BookOpen />{" "}
+                                                                {t(
+                                                                    "fiscal_years.opening_balance",
+                                                                )}
+                                                            </DropdownMenuItem>
+                                                        </Link>
+                                                    </Can>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </TableCell>

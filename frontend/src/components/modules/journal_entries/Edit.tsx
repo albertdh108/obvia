@@ -69,6 +69,7 @@ import {
     type LineForm,
     toInputLines,
 } from "./lib/lines";
+import { Can } from "@/components/modules/access/Can";
 
 interface Header {
     journal_id: string;
@@ -650,13 +651,15 @@ export default function Edit() {
                             >
                                 {t("journal_entries.save_draft")}
                             </Button>
-                            <Button
-                                type="button"
-                                disabled={busy || !totals.canPost}
-                                onClick={() => setConfirmPost(true)}
-                            >
-                                {t("journal_entries.post")}
-                            </Button>
+                            <Can module="journal_entries" action="post">
+                                <Button
+                                    type="button"
+                                    disabled={busy || !totals.canPost}
+                                    onClick={() => setConfirmPost(true)}
+                                >
+                                    {t("journal_entries.post")}
+                                </Button>
+                            </Can>
                         </div>
                     </form>
                 </CardContent>

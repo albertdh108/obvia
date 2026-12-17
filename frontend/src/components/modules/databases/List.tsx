@@ -77,9 +77,13 @@ import { updateToken } from "@/components/modules/auth/lib/slice.ts";
 import { useAuth } from "@/hooks/use_auth";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useTranslation } from "react-i18next";
+import { useAccess } from "@/components/modules/access/lib/use_access";
 
 export default function List() {
     const { t } = useTranslation();
+    // Instance level (decision 16): known also without an active company;
+    // hidden while unknown.
+    const canCreateCompany = useAccess().data?.can_create_company === true;
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<DatabaseList>([]);
     const active_database = useAppSelector(
@@ -243,15 +247,17 @@ export default function List() {
                                 </div>
                             </PopoverContent>
                         </Popover>
-                        <Button
-                            style={{ color: "green" }}
-                            variant="outline"
-                            asChild
-                        >
-                            <Link to={"/adatbazis/letrehozas"}>
-                                {t("common.new")} <Plus color="green" />
-                            </Link>
-                        </Button>
+                        {canCreateCompany ? (
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                asChild
+                            >
+                                <Link to={"/adatbazis/letrehozas"}>
+                                    {t("common.new")} <Plus color="green" />
+                                </Link>
+                            </Button>
+                        ) : null}
                     </ButtonGroup>
                     <Table>
                         <TableHeader>

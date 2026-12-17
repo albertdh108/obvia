@@ -41,6 +41,7 @@ import { useCompanyPack } from "@/components/modules/countries/lib/use_company_p
 import { get } from "./lib/slice";
 import type { Account } from "./lib/schemas";
 import { isFiche28150Box } from "./lib/schemas";
+import { Can } from "@/components/modules/access/Can";
 
 export default function View() {
     const { t } = useTranslation();
@@ -118,9 +119,11 @@ export default function View() {
                         {t("common.back")}
                     </Button>
                     <Button variant="outline" asChild>
-                        <Link to={`/fokonyvi-karton?account_id=${data.id}`}>
-                            {t("nav.general_ledger")}
-                        </Link>
+                        <Can module="accounting_reports" action="view">
+                            <Link to={`/fokonyvi-karton?account_id=${data.id}`}>
+                                {t("nav.general_ledger")}
+                            </Link>
+                        </Can>
                     </Button>
                 </div>
             </CardContent>

@@ -130,7 +130,7 @@ export default function List() {
             </CardHeader>
             <CardContent>
                 <ButtonGroup orientation="responsive" className="ml-auto mb-5">
-                    <Can module="journals" action="create">
+                    <Can module="journals" action="administer">
                         <Button
                             variant="outline"
                             onClick={handleCreateDefaults}

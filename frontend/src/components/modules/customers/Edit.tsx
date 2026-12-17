@@ -66,6 +66,7 @@ import {
     canLookUp,
     lookUpQuietly,
 } from "@/components/modules/peppol/lib/lookup";
+import { useCan } from "@/components/modules/access/lib/use_access";
 import BeneficiaryFields from "@/components/modules/fiches_28150/BeneficiaryFields";
 import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import {
@@ -136,9 +137,13 @@ export default function Edit({
     const [beneficiaryErrors, setBeneficiaryErrors] =
         React.useState<BeneficiaryErrors | null>(null);
 
-    // Fiche 281.50 only for a company whose country pack has it.
+    // Fiche 281.50 only for a company whose country pack has it, and only for
+    // a user who may change it: without fiches_28150:update the fields stay
+    // hidden and the save never sends them, so it cannot end half done.
+    const canEditFiche = useCan("fiches_28150", "update");
     const ficheEnabled =
-        useCompanyPack()?.reports.includes("fiches_28150") ?? false;
+        (useCompanyPack()?.reports.includes("fiches_28150") ?? false) &&
+        canEditFiche;
     const ficheFlagged =
         ficheEnabled && beneficiary.is_beneficiary && form.is_supplier === true;
     const ficheInput = (customerId: string) => ({

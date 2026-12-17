@@ -31,7 +31,7 @@
 //! handler (scopes come in R5).
 
 use super::layer::AccessSource;
-use super::repository::{AccessRepositoryProvider, MembershipRepository};
+use super::repository::{AccessRepositoryProvider, MembershipRepository, UserState};
 use super::roles::Granted;
 use super::{Action, Module, Permission};
 use crate::common::error::v2::{AppError, AppErrorVisibility};
@@ -89,6 +89,9 @@ pub struct Access {
     /// Per kind (`journal`, `warehouse`), the ids the user is limited to;
     /// empty: no limit. Filled in R5.
     pub scopes: BTreeMap<String, Vec<Uuid>>,
+    /// The user's own state, read once by the checks outside a company
+    /// (`SelfService`, `Instance`, `InNamedCompany`); `None` in a company.
+    pub user_state: Option<UserState>,
 }
 
 impl Access {
@@ -283,6 +286,7 @@ pub async fn check(
                 tenant: None,
                 granted: Granted::default(),
                 scopes: BTreeMap::new(),
+                user_state: Some(state),
             })
         }
         Permission::Grant(..) | Permission::Member | Permission::Derived => {
@@ -389,6 +393,7 @@ pub async fn check_in(
         tenant: Some(tenant),
         granted,
         scopes: BTreeMap::new(),
+        user_state: None,
     })
 }
 

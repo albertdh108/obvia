@@ -31,14 +31,27 @@ import {
     permissionKey,
 } from "./permissions";
 
-// One copy for the whole app, read once per company: the menu, the pages
-// and the buttons ask the same permissions.
+// One copy for the whole app, per user and company: the menu, the pages
+// and the buttons ask the same permissions. A re-read keeps the previous
+// permissions on screen until the new ones arrive, so no page unmounts.
 type Entry =
-    | { tenant: string; state: "ready"; data: AccessData }
-    | { tenant: string; state: "failed" };
+    | { key: string; state: "ready"; data: AccessData }
+    | { key: string; state: "failed" };
 
-let cache: Entry | null = null;
+interface Store {
+    entry: Entry | null;
+    /** The entry is to be read again (it stays shown meanwhile). */
+    stale: boolean;
+}
+
+const REREAD_MS = 60_000;
+const RETRY_MS = [5_000, 15_000, 60_000, 300_000];
+
+let store: Store = { entry: null, stale: false };
 let loading: string | null = null;
+let lastRead = 0;
+let failures = 0;
+let retry: ReturnType<typeof setTimeout> | null = null;
 const subscribers = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -48,15 +61,40 @@ function subscribe(listener: () => void) {
     };
 }
 
-function publish() {
+function set(next: Partial<Store>) {
+    store = { ...store, ...next };
     subscribers.forEach((listener) => listener());
 }
 
-/** Forget the permissions: they are read again (after a role change). */
-export function accessChanged() {
-    cache = null;
+function stopRetry() {
+    if (retry !== null) clearTimeout(retry);
+    retry = null;
+}
+
+/** Forget the permissions (login, logout, another user or company). */
+export function clearAccess() {
+    stopRetry();
     loading = null;
-    publish();
+    failures = 0;
+    lastRead = 0;
+    set({ entry: null, stale: false });
+}
+
+/**
+ * Read the permissions again, showing the current ones meanwhile. Without
+ * `force` at most once a minute (token refresh, window focus); a failed
+ * read is retried at once.
+ */
+export function refreshAccess(force = false) {
+    if (store.entry === null) return;
+    const failed = store.entry.state === "failed";
+    if (!force && !failed && Date.now() - lastRead < REREAD_MS) return;
+    set({ stale: true });
+}
+
+/** Kept for the callers of R3: read the permissions again now. */
+export function accessChanged() {
+    refreshAccess(true);
 }
 
 function holds(data: AccessData, key: string): boolean {
@@ -69,23 +107,56 @@ function holds(data: AccessData, key: string): boolean {
  */
 export function noteRefusal(permission: string | undefined) {
     if (
-        cache?.state === "ready" &&
+        store.entry?.state === "ready" &&
         permission !== undefined &&
-        holds(cache.data, permission)
+        holds(store.entry.data, permission)
     ) {
-        accessChanged();
+        refreshAccess(true);
     }
 }
 
 onRefusal(noteRefusal);
 
+if (typeof window !== "undefined") {
+    window.addEventListener("focus", () => refreshAccess());
+}
+
+// The session as the auth provider last saw it.
+let session: { key: string | null; token: string | null } = {
+    key: null,
+    token: null,
+};
+
+function keyOf(user: string, tenant: string | null) {
+    return `${user}:${tenant ?? "-"}`;
+}
+
+/**
+ * Called by the auth provider on every render: another user, company or a
+ * logout clears the permissions; a new token (refresh, switch) reads them
+ * again, at most once a minute.
+ */
+export function noteSession(
+    user: string | null,
+    tenant: string | null,
+    token: string | null,
+) {
+    const key = user === null ? null : keyOf(user, tenant);
+    if (key !== session.key) {
+        if (session.key !== null || store.entry !== null) clearAccess();
+    } else if (token !== session.token && token !== null) {
+        refreshAccess();
+    }
+    session = { key, token };
+}
+
 export type AccessStatus = "none" | "loading" | "ready" | "failed";
 
 export interface AccessView {
     /**
-     * none: no login or no active company; loading; ready; failed: the
-     * permissions could not be read, the screens show everything and the
-     * server decides.
+     * none: no login or no active company (`data` may still hold the
+     * instance-level flags); loading; ready; failed: the permissions could
+     * not be read, the screens show everything and the server decides.
      */
     status: AccessStatus;
     data: AccessData | null;
@@ -104,42 +175,69 @@ function view(status: AccessStatus, data: AccessData | null): AccessView {
     };
 }
 
+function scheduleRetry() {
+    stopRetry();
+    const delay = RETRY_MS[Math.min(failures - 1, RETRY_MS.length - 1)];
+    retry = setTimeout(() => {
+        retry = null;
+        refreshAccess(true);
+    }, delay);
+}
+
 /** The user's permissions in the active company. */
 export function useAccess(): AccessView {
     const dispatch = useAppDispatch();
-    const { isLoggedIn, hasActiveDatabase, claims } = useAuth();
+    const { isLoggedIn, claims } = useAuth();
+    const user = isLoggedIn ? (claims?.sub ?? null) : null;
     const tenant = claims?.active_tenant ?? null;
-    const ready = isLoggedIn && hasActiveDatabase && tenant !== null;
-    const snapshot = useSyncExternalStore(subscribe, () => cache);
+    const key = user === null ? null : keyOf(user, tenant);
+    const snapshot = useSyncExternalStore(subscribe, () => store);
 
     useEffect(() => {
-        if (!ready || tenant === null) return;
-        if (snapshot?.tenant === tenant || loading === tenant) return;
-        loading = tenant;
+        if (key === null || loading === key) return;
+        const current = snapshot.entry?.key === key;
+        if (current && !snapshot.stale) return;
+        loading = key;
         dispatch(loadAccess({ silent: true }))
             .unwrap()
             .then((result) => {
-                if (loading !== tenant) return;
+                if (loading !== key) return;
                 if (result.kind === "aborted") return;
-                cache =
-                    result.kind === "success"
-                        ? { tenant, state: "ready", data: result.data.data }
-                        : { tenant, state: "failed" };
-                publish();
+                lastRead = Date.now();
+                // The answer must be about the company the user is in.
+                if (
+                    result.kind === "success" &&
+                    result.data.data.tenant === tenant
+                ) {
+                    failures = 0;
+                    stopRetry();
+                    set({
+                        entry: { key, state: "ready", data: result.data.data },
+                        stale: false,
+                    });
+                    return;
+                }
+                failures += 1;
+                // A failed re-read keeps the permissions already shown.
+                const keep =
+                    store.entry?.key === key && store.entry.state === "ready";
+                set({
+                    entry: keep ? store.entry : { key, state: "failed" },
+                    stale: false,
+                });
+                scheduleRetry();
             })
             .catch(() => undefined)
             .finally(() => {
-                if (loading === tenant) loading = null;
+                if (loading === key) loading = null;
             });
-    }, [dispatch, ready, tenant, snapshot]);
+    }, [dispatch, key, tenant, snapshot]);
 
-    if (!ready) return view("none", null);
-    if (snapshot === null || snapshot.tenant !== tenant) {
-        return view("loading", null);
-    }
-    return snapshot.state === "ready"
-        ? view("ready", snapshot.data)
-        : view("failed", null);
+    const entry = snapshot.entry?.key === key ? snapshot.entry : null;
+    const data = entry?.state === "ready" ? entry.data : null;
+    if (key === null || tenant === null) return view("none", data);
+    if (entry === null) return view("loading", null);
+    return entry.state === "ready" ? view("ready", data) : view("failed", null);
 }
 
 /** Whether the user may do `action` in `module` of the active company. */

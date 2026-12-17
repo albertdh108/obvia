@@ -24,6 +24,7 @@ vi.unmock("./use_access");
 
 const mocks = vi.hoisted(() => ({
     dispatch: vi.fn(),
+    user: "user-1",
     tenant: "tenant-a" as string | null,
 }));
 
@@ -31,7 +32,7 @@ vi.mock("@/hooks/use_auth", () => ({
     useAuth: () => ({
         isLoggedIn: true,
         hasActiveDatabase: mocks.tenant !== null,
-        claims: { active_tenant: mocks.tenant },
+        claims: { sub: mocks.user, active_tenant: mocks.tenant },
     }),
 }));
 vi.mock("@/store/hooks", () => ({ useAppDispatch: () => mocks.dispatch }));
@@ -39,9 +40,16 @@ vi.mock("./slice", () => ({
     loadAccess: (payload: unknown) => ({ kind: "access", payload }),
 }));
 
-import { accessChanged, noteRefusal, useAccess, useCan } from "./use_access";
+import {
+    clearAccess,
+    noteRefusal,
+    noteSession,
+    refreshAccess,
+    useAccess,
+    useCan,
+} from "./use_access";
 
-function answer(permissions: string[], all = false) {
+function answer(permissions: string[], all = false, extra: object = {}) {
     mocks.dispatch.mockImplementation(() => ({
         unwrap: async () => ({
             kind: "success",
@@ -54,6 +62,7 @@ function answer(permissions: string[], all = false) {
                     roles: [],
                     instance_admin: false,
                     can_create_company: false,
+                    ...extra,
                 },
             },
         }),
@@ -63,9 +72,11 @@ function answer(permissions: string[], all = false) {
 describe("useCan", () => {
     afterEach(() => {
         cleanup();
-        accessChanged();
+        clearAccess();
         mocks.dispatch.mockReset();
+        mocks.user = "user-1";
         mocks.tenant = "tenant-a";
+        vi.useRealTimers();
     });
 
     it("is false while loading, then follows the permissions", async () => {
@@ -79,13 +90,14 @@ describe("useCan", () => {
         expect(result.current.close).toBe(false);
     });
 
-    it("reads the permissions once per company and again after a switch", async () => {
+    it("reads the permissions once per user and company", async () => {
         answer(["contacts:view"]);
         const first = renderHook(() => useCan("contacts", "view"));
         await waitFor(() => expect(first.result.current).toBe(true));
         renderHook(() => useCan("contacts", "view"));
         expect(mocks.dispatch).toHaveBeenCalledTimes(1);
 
+        // Another company.
         mocks.tenant = "tenant-b";
         answer([]);
         const second = renderHook(() => useCan("contacts", "view"));
@@ -96,6 +108,26 @@ describe("useCan", () => {
             ),
         );
         expect(second.result.current).toBe(false);
+
+        // Another user in the same company never sees the first one's.
+        mocks.user = "user-2";
+        answer(["bank:post"]);
+        const third = renderHook(() => ({
+            contacts: useCan("contacts", "view"),
+            bank: useCan("bank", "post"),
+        }));
+        expect(third.result.current.contacts).toBe(false);
+        await waitFor(() => expect(third.result.current.bank).toBe(true));
+        expect(mocks.dispatch).toHaveBeenCalledTimes(3);
+    });
+
+    it("clears on logout and on another user", async () => {
+        answer(["contacts:view"]);
+        noteSession("user-1", "tenant-a", "t1");
+        const { result } = renderHook(() => useAccess());
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        act(() => noteSession(null, null, null));
+        expect(result.current.status).toBe("loading");
     });
 
     it("gives every permission to the bedrijfsbeheerder", async () => {
@@ -104,22 +136,68 @@ describe("useCan", () => {
         await waitFor(() => expect(result.current).toBe(true));
     });
 
-    it("reads again after a refusal that contradicts the cache", async () => {
+    it("reads again after a contradicting refusal, keeping the page", async () => {
         answer(["bank:post"]);
-        const { result } = renderHook(() => useCan("bank", "post"));
-        await waitFor(() => expect(result.current).toBe(true));
+        const { result } = renderHook(() => useAccess());
+        await waitFor(() => expect(result.current.status).toBe("ready"));
 
         // A refusal of a permission the user does not hold changes nothing.
         act(() => noteRefusal("vat_returns:close"));
         expect(mocks.dispatch).toHaveBeenCalledTimes(1);
 
-        answer([]);
+        let release: () => void = () => undefined;
+        mocks.dispatch.mockImplementation(() => ({
+            unwrap: () =>
+                new Promise((resolve) => {
+                    release = () =>
+                        resolve({
+                            kind: "success",
+                            status: 200,
+                            data: {
+                                data: {
+                                    tenant: mocks.tenant,
+                                    all: false,
+                                    permissions: [],
+                                    roles: [],
+                                    instance_admin: false,
+                                    can_create_company: false,
+                                },
+                            },
+                        });
+                }),
+        }));
         act(() => noteRefusal("bank:post"));
         await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(2));
-        await waitFor(() => expect(result.current).toBe(false));
+        // While re-reading the page stays, with the previous permissions.
+        expect(result.current.status).toBe("ready");
+        expect(result.current.can({ module: "bank", action: "post" })).toBe(
+            true,
+        );
+        await act(async () => release());
+        await waitFor(() =>
+            expect(result.current.can({ module: "bank", action: "post" })).toBe(
+                false,
+            ),
+        );
     });
 
-    it("leaves the decision to the server when the permissions cannot be read", async () => {
+    it("re-reads on a new token or focus at most once a minute", async () => {
+        answer(["contacts:view"]);
+        noteSession("user-1", "tenant-a", "t1");
+        const { result } = renderHook(() => useAccess());
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        act(() => noteSession("user-1", "tenant-a", "t2"));
+        act(() => window.dispatchEvent(new Event("focus")));
+        expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+
+        const now = Date.now();
+        vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
+        act(() => window.dispatchEvent(new Event("focus")));
+        await waitFor(() => expect(mocks.dispatch).toHaveBeenCalledTimes(2));
+        vi.restoreAllMocks();
+    });
+
+    it("retries after a failure and leaves the decision to the server meanwhile", async () => {
         mocks.dispatch.mockImplementation(() => ({
             unwrap: async () => ({ kind: "http_error", status: 503 }),
         }));
@@ -128,12 +206,31 @@ describe("useCan", () => {
         expect(result.current.can({ module: "bank", action: "post" })).toBe(
             true,
         );
+        answer(["contacts:view"]);
+        // The next focus retries at once.
+        act(() => refreshAccess());
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        expect(result.current.can({ module: "bank", action: "post" })).toBe(
+            false,
+        );
     });
 
-    it("has no permissions without a company", () => {
-        mocks.tenant = null;
+    it("does not take permissions of another company", async () => {
+        answer(["contacts:view"], false, { tenant: "tenant-other" });
         const { result } = renderHook(() => useAccess());
+        await waitFor(() => expect(result.current.status).toBe("failed"));
+    });
+
+    it("reads the instance flags without a company", async () => {
+        mocks.tenant = null;
+        answer([], false, { can_create_company: true });
+        const { result } = renderHook(() => useAccess());
+        await waitFor(() =>
+            expect(result.current.data?.can_create_company).toBe(true),
+        );
         expect(result.current.status).toBe("none");
-        expect(mocks.dispatch).not.toHaveBeenCalled();
+        expect(result.current.can({ module: "contacts", action: "view" })).toBe(
+            false,
+        );
     });
 });

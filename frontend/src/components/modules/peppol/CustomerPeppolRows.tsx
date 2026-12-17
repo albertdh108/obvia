@@ -27,6 +27,7 @@ import { formatDateLocal } from "@/lib/utils.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import type { CustomerPeppol } from "./lib/schemas";
 import { verifyCustomer } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 /**
  * The Peppol rows of a business customer: identifier, whether it can
@@ -90,15 +91,17 @@ export function CustomerPeppolRows({
                                 })}
                             </span>
                         ) : null}
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void check()}
-                        >
-                            {t("peppol.check")}
-                        </Button>
+                        <Can module="contacts" action="update">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void check()}
+                            >
+                                {t("peppol.check")}
+                            </Button>
+                        </Can>
                     </span>
                 </TableCell>
             </TableRow>
