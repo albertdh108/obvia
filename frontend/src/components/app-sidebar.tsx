@@ -409,6 +409,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         isActive: location.pathname.includes("/auditfajl"),
                     },
                     {
+                        title: t("nav.kvk_filing"),
+                        url: "/kvk-deponering",
+                        private: true,
+                        needActiveDatabase: true,
+                        report: "kvk_filing",
+                        icon: <Scale />,
+                        isActive: location.pathname.includes("/kvk-deponering"),
+                    },
+                    {
                         title: t("nav.accounts"),
                         url: "/fokonyvi-szamla/lista",
                         private: true,

@@ -43,6 +43,7 @@ pub mod invoices;
 pub mod invoicing_settings;
 pub mod journal_entries;
 pub mod journals;
+pub mod kvk_filing;
 pub mod opening_balances;
 pub mod owner_profile;
 pub mod peppol;

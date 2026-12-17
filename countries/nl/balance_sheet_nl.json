@@ -1,0 +1,494 @@
+{
+  "note": "Lines of the balance sheet for the KvK filing and the RGS codes (prefixes) of the accounts on each line; an account goes to the line with the longest matching prefix. Accounts whose RGS code starts with W are results: their balance is the result of the year, on the line marked result.",
+  "turnover_rgs": [
+    "WOmz"
+  ],
+  "result_rgs": [
+    "W"
+  ],
+  "models": {
+    "micro": {
+      "law": "BW Boek 2 art. 395a lid 4: the balance sheet of a micro entity (beperkte balans): fixed and current assets (art. 364 lid 1), equity as one item (art. 373 lid 1), provisions (art. 374 lid 1), debts as one item with the amounts due within one year and after more than one year (art. 375 lid 1). The Besluit modellen jaarrekening does not apply (art. 1 lid 3).",
+      "lines": [
+        {
+          "id": "VA",
+          "label": {
+            "nl": "Vaste activa",
+            "en": "Fixed assets",
+            "fr": "Actifs immobilisés",
+            "hu": "Befektetett eszközök"
+          },
+          "rgs": [
+            "BIva",
+            "BMva",
+            "BFva"
+          ]
+        },
+        {
+          "id": "VLA",
+          "label": {
+            "nl": "Vlottende activa",
+            "en": "Current assets",
+            "fr": "Actifs circulants",
+            "hu": "Forgóeszközök"
+          },
+          "rgs": [
+            "BVrd",
+            "BVor",
+            "BEff",
+            "BLim"
+          ]
+        },
+        {
+          "id": "TA",
+          "kind": "total",
+          "label": {
+            "nl": "Totaal activa",
+            "en": "Total assets",
+            "fr": "Total de l’actif",
+            "hu": "Eszközök összesen"
+          },
+          "sum": [
+            "VA",
+            "VLA"
+          ]
+        },
+        {
+          "id": "EV",
+          "label": {
+            "nl": "Eigen vermogen",
+            "en": "Equity",
+            "fr": "Capitaux propres",
+            "hu": "Saját tőke"
+          },
+          "rgs": [
+            "BEiv"
+          ],
+          "credit": true,
+          "result": true
+        },
+        {
+          "id": "VZ",
+          "label": {
+            "nl": "Voorzieningen",
+            "en": "Provisions",
+            "fr": "Provisions",
+            "hu": "Céltartalékok"
+          },
+          "rgs": [
+            "BVrz"
+          ],
+          "credit": true
+        },
+        {
+          "id": "S1",
+          "level": 1,
+          "label": {
+            "nl": "Schulden met een resterende looptijd van ten hoogste een jaar",
+            "en": "Debts due within one year",
+            "fr": "Dettes à un an au plus",
+            "hu": "Legfeljebb egy éven belül esedékes kötelezettségek"
+          },
+          "rgs": [
+            "BSch"
+          ],
+          "credit": true
+        },
+        {
+          "id": "S2",
+          "level": 1,
+          "label": {
+            "nl": "Schulden met een resterende looptijd langer dan een jaar",
+            "en": "Debts due after more than one year",
+            "fr": "Dettes à plus d’un an",
+            "hu": "Egy éven túl esedékes kötelezettségek"
+          },
+          "rgs": [
+            "BLas"
+          ],
+          "credit": true
+        },
+        {
+          "id": "S",
+          "kind": "total",
+          "label": {
+            "nl": "Schulden",
+            "en": "Debts",
+            "fr": "Dettes",
+            "hu": "Kötelezettségek"
+          },
+          "sum": [
+            "S1",
+            "S2"
+          ]
+        },
+        {
+          "id": "TP",
+          "kind": "total",
+          "label": {
+            "nl": "Totaal passiva",
+            "en": "Total liabilities and equity",
+            "fr": "Total du passif",
+            "hu": "Források összesen"
+          },
+          "sum": [
+            "EV",
+            "VZ",
+            "S"
+          ]
+        }
+      ],
+      "assets": [
+        "TA"
+      ],
+      "check": {
+        "left": [
+          "TA"
+        ],
+        "right": [
+          "TP"
+        ]
+      }
+    },
+    "small": {
+      "law": "Besluit modellen jaarrekening art. 1 lid 2 and model C (verkorte balans of a small entity, BW Boek 2 art. 396 lid 3).",
+      "lines": [
+        {
+          "id": "A",
+          "kind": "heading",
+          "label": {
+            "nl": "A. Vaste activa",
+            "en": "A. Fixed assets",
+            "fr": "A. Actifs immobilisés",
+            "hu": "A. Befektetett eszközök"
+          }
+        },
+        {
+          "id": "A.I",
+          "level": 1,
+          "label": {
+            "nl": "I. immateriële vaste activa",
+            "en": "I. intangible fixed assets",
+            "fr": "I. immobilisations incorporelles",
+            "hu": "I. immateriális javak"
+          },
+          "rgs": [
+            "BIva"
+          ]
+        },
+        {
+          "id": "A.II",
+          "level": 1,
+          "label": {
+            "nl": "II. materiële vaste activa",
+            "en": "II. tangible fixed assets",
+            "fr": "II. immobilisations corporelles",
+            "hu": "II. tárgyi eszközök"
+          },
+          "rgs": [
+            "BMva"
+          ]
+        },
+        {
+          "id": "A.III",
+          "level": 1,
+          "label": {
+            "nl": "III. financiële vaste activa",
+            "en": "III. financial fixed assets",
+            "fr": "III. immobilisations financières",
+            "hu": "III. befektetett pénzügyi eszközök"
+          },
+          "rgs": [
+            "BFva"
+          ]
+        },
+        {
+          "id": "A.IV",
+          "kind": "total",
+          "level": 1,
+          "label": {
+            "nl": "IV. som der vaste activa",
+            "en": "IV. total fixed assets",
+            "fr": "IV. total des actifs immobilisés",
+            "hu": "IV. befektetett eszközök összesen"
+          },
+          "sum": [
+            "A.I",
+            "A.II",
+            "A.III"
+          ]
+        },
+        {
+          "id": "B",
+          "kind": "heading",
+          "label": {
+            "nl": "B. Vlottende activa",
+            "en": "B. Current assets",
+            "fr": "B. Actifs circulants",
+            "hu": "B. Forgóeszközök"
+          }
+        },
+        {
+          "id": "B.I",
+          "level": 1,
+          "label": {
+            "nl": "I. voorraden",
+            "en": "I. inventories",
+            "fr": "I. stocks",
+            "hu": "I. készletek"
+          },
+          "rgs": [
+            "BVrd"
+          ]
+        },
+        {
+          "id": "B.II",
+          "level": 1,
+          "label": {
+            "nl": "II. vorderingen en overlopende activa",
+            "en": "II. receivables, prepayments and accrued income",
+            "fr": "II. créances et comptes de régularisation",
+            "hu": "II. követelések és aktív időbeli elhatárolások"
+          },
+          "rgs": [
+            "BVor"
+          ]
+        },
+        {
+          "id": "B.III",
+          "level": 1,
+          "label": {
+            "nl": "III. effecten",
+            "en": "III. securities",
+            "fr": "III. valeurs mobilières",
+            "hu": "III. értékpapírok"
+          },
+          "rgs": [
+            "BEff"
+          ]
+        },
+        {
+          "id": "B.IV",
+          "level": 1,
+          "label": {
+            "nl": "IV. liquide middelen",
+            "en": "IV. cash and cash equivalents",
+            "fr": "IV. valeurs disponibles",
+            "hu": "IV. pénzeszközök"
+          },
+          "rgs": [
+            "BLim"
+          ]
+        },
+        {
+          "id": "B.V",
+          "kind": "total",
+          "level": 1,
+          "label": {
+            "nl": "V. som der vlottende activa",
+            "en": "V. total current assets",
+            "fr": "V. total des actifs circulants",
+            "hu": "V. forgóeszközök összesen"
+          },
+          "sum": [
+            "B.I",
+            "B.II",
+            "B.III",
+            "B.IV"
+          ]
+        },
+        {
+          "id": "C",
+          "label": {
+            "nl": "C. Kortlopende schulden (ten hoogste 1 jaar) en overlopende passiva",
+            "en": "C. Current liabilities (due within one year), accruals and deferred income",
+            "fr": "C. Dettes à court terme (un an au plus) et comptes de régularisation",
+            "hu": "C. Rövid lejáratú (legfeljebb egy éves) kötelezettségek és passzív időbeli elhatárolások"
+          },
+          "rgs": [
+            "BSch"
+          ],
+          "credit": true
+        },
+        {
+          "id": "D",
+          "kind": "total",
+          "label": {
+            "nl": "D. Uitkomst vlottende activa min kortlopende schulden",
+            "en": "D. Current assets less current liabilities",
+            "fr": "D. Actifs circulants moins dettes à court terme",
+            "hu": "D. Forgóeszközök mínusz rövid lejáratú kötelezettségek"
+          },
+          "sum": [
+            "B.V",
+            "-C"
+          ]
+        },
+        {
+          "id": "E",
+          "kind": "total",
+          "label": {
+            "nl": "E. Uitkomst activa min kortlopende schulden",
+            "en": "E. Total assets less current liabilities",
+            "fr": "E. Total de l’actif moins dettes à court terme",
+            "hu": "E. Eszközök mínusz rövid lejáratú kötelezettségek"
+          },
+          "sum": [
+            "A.IV",
+            "D"
+          ]
+        },
+        {
+          "id": "F",
+          "label": {
+            "nl": "F. Langlopende schulden (nog voor meer dan een jaar)",
+            "en": "F. Long-term liabilities (due after more than one year)",
+            "fr": "F. Dettes à long terme (plus d’un an)",
+            "hu": "F. Hosszú lejáratú (egy éven túli) kötelezettségek"
+          },
+          "rgs": [
+            "BLas"
+          ],
+          "credit": true
+        },
+        {
+          "id": "G",
+          "label": {
+            "nl": "G. Voorzieningen",
+            "en": "G. Provisions",
+            "fr": "G. Provisions",
+            "hu": "G. Céltartalékok"
+          },
+          "rgs": [
+            "BVrz"
+          ],
+          "credit": true
+        },
+        {
+          "id": "H",
+          "kind": "heading",
+          "label": {
+            "nl": "H. Eigen vermogen",
+            "en": "H. Equity",
+            "fr": "H. Capitaux propres",
+            "hu": "H. Saját tőke"
+          }
+        },
+        {
+          "id": "H.I",
+          "level": 1,
+          "label": {
+            "nl": "I. gestort en opgevraagd kapitaal",
+            "en": "I. paid-up and called-up capital",
+            "fr": "I. capital libéré et appelé",
+            "hu": "I. befizetett és lehívott jegyzett tőke"
+          },
+          "rgs": [
+            "BEivGok"
+          ],
+          "credit": true
+        },
+        {
+          "id": "H.II",
+          "level": 1,
+          "label": {
+            "nl": "II. agio",
+            "en": "II. share premium",
+            "fr": "II. prime d’émission",
+            "hu": "II. tőketartalék (ázsió)"
+          },
+          "rgs": [
+            "BEivAgi"
+          ],
+          "credit": true
+        },
+        {
+          "id": "H.III",
+          "level": 1,
+          "label": {
+            "nl": "III. herwaarderingsreserve",
+            "en": "III. revaluation reserve",
+            "fr": "III. réserve de réévaluation",
+            "hu": "III. értékelési tartalék"
+          },
+          "rgs": [],
+          "credit": true
+        },
+        {
+          "id": "H.IV",
+          "level": 1,
+          "label": {
+            "nl": "IV. wettelijke en statutaire reserves",
+            "en": "IV. legal and statutory reserves",
+            "fr": "IV. réserves légales et statutaires",
+            "hu": "IV. törvényi és alapszabály szerinti tartalékok"
+          },
+          "rgs": [],
+          "credit": true
+        },
+        {
+          "id": "H.V",
+          "level": 1,
+          "label": {
+            "nl": "V. overige reserves",
+            "en": "V. other reserves",
+            "fr": "V. autres réserves",
+            "hu": "V. egyéb tartalékok"
+          },
+          "rgs": [
+            "BEiv"
+          ],
+          "credit": true
+        },
+        {
+          "id": "H.VI",
+          "level": 1,
+          "label": {
+            "nl": "VI. onverdeelde winst",
+            "en": "VI. undistributed profit",
+            "fr": "VI. bénéfice non distribué",
+            "hu": "VI. fel nem osztott eredmény"
+          },
+          "rgs": [
+            "BEivOre"
+          ],
+          "credit": true,
+          "result": true
+        },
+        {
+          "id": "H.T",
+          "kind": "total",
+          "level": 1,
+          "label": {
+            "nl": "Som eigen vermogen",
+            "en": "Total equity",
+            "fr": "Total des capitaux propres",
+            "hu": "Saját tőke összesen"
+          },
+          "sum": [
+            "H.I",
+            "H.II",
+            "H.III",
+            "H.IV",
+            "H.V",
+            "H.VI"
+          ]
+        }
+      ],
+      "assets": [
+        "A.IV",
+        "B.V"
+      ],
+      "check": {
+        "left": [
+          "E"
+        ],
+        "right": [
+          "F",
+          "G",
+          "H.T"
+        ]
+      }
+    }
+  }
+}

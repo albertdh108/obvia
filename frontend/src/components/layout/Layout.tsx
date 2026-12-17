@@ -149,6 +149,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/fiche-28150": "breadcrumb.fiches_28150",
         "/eves-beszamolo": "breadcrumb.annual_accounts",
         "/auditfajl": "breadcrumb.audit_file",
+        "/kvk-deponering": "breadcrumb.kvk_filing",
         "/fokonyvi-kivonat": "nav.trial_balance",
         "/fokonyvi-karton": "nav.general_ledger",
         "/felhasznalo/beallitasok": "nav.settings",

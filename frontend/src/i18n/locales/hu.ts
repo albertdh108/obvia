@@ -136,6 +136,7 @@ export const hu = {
         intra_listing: "Közösségi összesítő",
         icp: "ICP-lista",
         audit_file: "Auditfájl (XAF)",
+        kvk_filing: "KvK-letétbe helyezés (mérleg)",
         fiches_28150: "Fiche 281.50 (díjak)",
         annual_accounts: "Éves beszámoló",
     },
@@ -291,6 +292,7 @@ export const hu = {
         intra_listing: "Közösségi összesítő",
         icp: "ICP-lista",
         audit_file: "Auditfájl (XAF)",
+        kvk_filing: "KvK-letétbe helyezés (mérleg)",
         fiches_28150: "Fiche 281.50",
         annual_accounts: "Éves beszámoló",
     },
@@ -1334,6 +1336,55 @@ export const hu = {
         download: "JSON-fájl letöltése",
         download_hint:
             "Töltse fel a fájlt a Belcotax-on-web oldalon. Az azonos kulcsú fiche-ek újraküldéskor felülírják a korábbiakat.",
+    },
+    kvk_filing: {
+        title: "Mérleg a KvK-hoz való letétbe helyezéshez",
+        hint: "A korlátozott (mikro) vagy rövidített (kicsi, C modell) mérleg a könyvelésből, az előző év számaival, a KvK Zelf Deponeren portálon való kitöltéshez. A számlák az RGS-kódjuk szerint kerülnek a sorokra.",
+        model: "Mérlegséma",
+        models: {
+            micro: "Mikro: korlátozott mérleg",
+            small: "Kicsi: rövidített mérleg (C modell)",
+        },
+        employees: "Átlagos létszám",
+        previous_employees: "Előző évi létszám",
+        class_title: "Méretkategória",
+        classes: {
+            micro: "Mikro",
+            small: "Kicsi",
+            larger: "Közepes vagy nagy: ez a képernyő nem erre készült",
+            unknown: "Nem dönthető el",
+        },
+        reasons: {
+            two_years:
+                "Két egymást követő mérlegfordulónapon ugyanaz (BW 2:395a és 396, 1. bek.).",
+            first_year:
+                "Első üzleti év: az első mérlegfordulónap dönt (BW 2:398, 1. bek.).",
+            no_previous_year:
+                "Az előző üzleti év nincs az Obviában: erősítse meg a kategóriát az előző beszámoló alapján.",
+            classes_differ:
+                "A két mérlegfordulónap eltér: a kategória csak két egymást követő mérlegfordulónap után változik. Erősítse meg a korábbi évek alapján.",
+            employees_missing: "Az átlagos létszám dönt: adja meg.",
+        },
+        balance_date: "Mérlegfordulónap",
+        assets: "Eszközök",
+        turnover: "Nettó árbevétel",
+        met: "Teljesül",
+        not_met: "Nem teljesül",
+        unknown: "Nem ismert",
+        limits: "legfeljebb {{assets}} eszköz, {{turnover}} árbevétel, {{employees}} főnél kevesebb",
+        not_in_obvia: "Nincs az Obviában",
+        kvk_number: "KvK-szám",
+        provisional: "Ideiglenes: az üzleti év nincs lezárva",
+        result_not_processed:
+            "Az eredmény felosztása nincs feldolgozva a mérlegben (Besluit modellen jaarrekening 11. cikk).",
+        balanced: "A mérleg egyezik.",
+        difference: "A mérleg nem egyezik: eltérés {{amount}}.",
+        unmapped:
+            "Egyenleggel rendelkező számlák, amelyek egyik sorra sem kerülnek (hiányzó vagy ismeretlen RGS-kód):",
+        notes_title: "Kiegészítő melléklet",
+        notes_employees: "Átlagos létszám az üzleti évben: {{number}}",
+        notes_policies:
+            "Értékelési elvek: töltse ki; ha adóügyi elveket alkalmaz, azt is említse (BW 2:396, 6. bek.).",
     },
     audit_file: {
         title: "Pénzügyi auditfájl (XAF)",

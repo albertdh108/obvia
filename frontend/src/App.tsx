@@ -76,6 +76,9 @@ const VatClientListing = lazy(
 const VatIntraListing = lazy(
     () => import("@/components/modules/vat_returns/IntraListing"),
 );
+const KvkFiling = lazy(
+    () => import("@/components/modules/kvk_filing/KvkFiling"),
+);
 const AuditFile = lazy(
     () => import("@/components/modules/audit_file/AuditFile"),
 );
@@ -284,6 +287,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/fiche-28150", element: Fiches28150, isPrivate: true },
     { path: "/eves-beszamolo", element: AnnualAccounts, isPrivate: true },
     { path: "/auditfajl", element: AuditFile, isPrivate: true },
+    { path: "/kvk-deponering", element: KvkFiling, isPrivate: true },
     { path: "/afa-lista/kozossegi", element: VatIntraListing, isPrivate: true },
     { path: "/afa-lista/icp", element: VatIcpListing, isPrivate: true },
     {

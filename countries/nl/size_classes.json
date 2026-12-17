@@ -1,0 +1,54 @@
+{
+  "size_classes": [
+    {
+      "key": "micro",
+      "assets": "350000",
+      "turnover": "700000",
+      "employees_below": 10,
+      "valid_from": "2016-01-01",
+      "valid_to": "2023-12-31",
+      "source": {
+        "law": "BW Boek 2 art. 395a lid 1 (text valid on 1 January 2024): assets at most EUR 350,000, net turnover at most EUR 700,000, on average fewer than 10 employees; two of three on two consecutive balance dates",
+        "url": "https://wetten.overheid.nl/BWBR0003045/2024-01-01",
+        "note": "Read 17 Dec 2026 in the official XML of that version. valid_from: the Uitvoeringswet richtlijn jaarrekening (Stb. 2015, 349) applies from fiscal years starting on or after 1 January 2016, to verify for these amounts. Looked up by the start of the fiscal year."
+      }
+    },
+    {
+      "key": "micro",
+      "assets": "450000",
+      "turnover": "900000",
+      "employees_below": 10,
+      "valid_from": "2024-01-01",
+      "source": {
+        "law": "BW Boek 2 art. 395a lid 1 (text valid on 1 July 2026; amounts per 13 March 2024, Stb. 2024, 52): assets at most EUR 450,000, net turnover at most EUR 900,000, on average fewer than 10 employees; two of three on two consecutive balance dates",
+        "url": "https://wetten.overheid.nl/BWBR0003045/2026-07-01",
+        "note": "Read 17 Dec 2026 in the official XML. The new amounts apply to fiscal years starting on or after 1 January 2024 and may be applied to fiscal years starting in 2023 (the note on the article); Obvia uses them from 2024. Looked up by the start of the fiscal year."
+      }
+    },
+    {
+      "key": "small",
+      "assets": "6000000",
+      "turnover": "12000000",
+      "employees_below": 50,
+      "valid_from": "2016-01-01",
+      "valid_to": "2023-12-31",
+      "source": {
+        "law": "BW Boek 2 art. 396 lid 1 (text valid on 1 January 2024): assets at most EUR 6,000,000, net turnover at most EUR 12,000,000, on average fewer than 50 employees; two of three on two consecutive balance dates",
+        "url": "https://wetten.overheid.nl/BWBR0003045/2024-01-01",
+        "note": "Read 17 Dec 2026 in the official XML of that version. valid_from: the Uitvoeringswet richtlijn jaarrekening (Stb. 2015, 349), fiscal years from 1 January 2016, to verify for these amounts."
+      }
+    },
+    {
+      "key": "small",
+      "assets": "7500000",
+      "turnover": "15000000",
+      "employees_below": 50,
+      "valid_from": "2024-01-01",
+      "source": {
+        "law": "BW Boek 2 art. 396 lid 1 (text valid on 1 July 2026; Stb. 2024, 52): assets at most EUR 7,500,000, net turnover at most EUR 15,000,000, on average fewer than 50 employees; two of three on two consecutive balance dates",
+        "url": "https://wetten.overheid.nl/BWBR0003045/2026-07-01",
+        "note": "Read 17 Dec 2026 in the official XML. Fiscal years starting on or after 1 January 2024 (optional for 2023). Art. 398 lid 1: in the first and second fiscal year a class applies when its conditions are met on the first balance date."
+      }
+    }
+  ]
+}

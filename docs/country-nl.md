@@ -30,7 +30,7 @@ State on 12 December 2026, branch `land-nl` (182f22f7), on top of `main`
 | Peppol NL (D6) | `countries/nl.rs` (`peppol_registration`, `peppol_rules`), `backend/testing/golden/nl/` | built, checked against the NPa and BIS 3.1.0 rules, `complete: false` |
 | Bank import (D7) | `tenant/bank_statements/camt053.rs`, NL `bank_formats` | built, `complete: false` |
 | XAF 4.0 audit file (D8) | `tenant/audit_file/`, NL report `xaf` | built, validated against the XSD, `complete: false` |
-| Year-end | none | phase D |
+| KvK filing figures (D9) | `tenant/kvk_filing/`, `countries/nl/balance_sheet_nl.json`, `size_classes.json`, NL report `kvk_filing` | built, `complete: false` |
 
 ## What "complete" means for NL
 
@@ -679,6 +679,36 @@ by hand. Producing and sending XBRL through SBR (KvK taxonomy in the
 Nederlandse Taxonomie) is large and comes later, like Digipoort. To verify
 in D0: what the KvK portal still accepts by hand.
 
+### As built (D9, 17 Dec 2026)
+
+Read on 17 Dec 2026 (official XML from repository.officiele-overheidspublicaties.nl):
+
+| Rule | Where | Source |
+|---|---|---|
+| Micro: assets at most € 450,000, net turnover at most € 900,000, fewer than 10 employees on average; two of three on two consecutive balance dates, the class kept until two consecutive balance dates fail ("zonder onderbreking nadien") | BW 2:395a lid 1 | BW Boek 2, version of 1 July 2026 (BWBR0003045); amounts per 13 March 2024 (Stb. 2024, 52), for fiscal years from 1 January 2024, optional for 2023 |
+| Before: micro € 350,000 / € 700,000; small € 6,000,000 / € 12,000,000 | 395a, 396 lid 1 | BW Boek 2, version of 1 January 2024 |
+| Small: € 7,500,000 / € 15,000,000 / fewer than 50 | BW 2:396 lid 1 | version of 1 July 2026 |
+| First and second fiscal year: the first balance date decides | BW 2:398 lid 1 | idem |
+| Micro balance sheet: fixed and current assets, equity as one item, provisions, debts as one item with the parts due within and after one year | BW 2:395a lid 4 | idem |
+| The Besluit modellen jaarrekening does not apply to micro entities; small entities may use model C or D | BMJ art. 1 lid 2 and 3 | Besluit modellen jaarrekening (BWBR0003648), version of 1 November 2015 |
+| Model C (vertical): A vaste activa I-IV, B vlottende activa I-V, C kortlopende schulden en overlopende passiva, D and E results, F langlopende schulden, G voorzieningen, H eigen vermogen I-VI. Model D is an image in the official text | BMJ model C | idem |
+| Last year's figures next to this year's; items without an amount left out; the result not appropriated is stated | BMJ art. 3, 4 lid 3, 11 | idem |
+| Micro files the beperkte balans, small the verkorte balans and the toelichting; filing in the portal Zelf Deponeren (eHerkenning only from 1 March 2027) | kvk.nl | [Jaarrekening deponeren micro en klein](https://www.kvk.nl/deponeren/jaarrekening-deponeren-bedrijfsklasse-micro-en-klein/) (4 Dec 2025), [Zelf deponeren](https://www.kvk.nl/deponeren/zelf-deponeren-jaarrekening/) (8 Dec 2026) |
+| Small notes: the average number of employees; the fiscal valuation rules when used | BW 2:396 lid 5 and 6 | BW Boek 2 |
+
+Built:
+
+| Part | What |
+|---|---|
+| Data | `countries/nl/size_classes.json` (dated limits micro and small, by the start of the fiscal year); `countries/nl/balance_sheet_nl.json` (versioned in `versions.json`, key `balance_sheet`): the lines of both layouts, the RGS prefixes per line (longest prefix wins), totals, the check and the asset lines |
+| Mapping | balance accounts by their RGS code: BIva, BMva, BFva, BVrd, BVor, BEff, BLim, BSch, BLas, BVrz, BEiv (BEivGok, BEivAgi, BEivOre on their own lines in model C, the other BEiv codes under overige reserves); accounts with a W code, or without a code in classes 4-9, are the result, put under equity (onverdeelde winst) |
+| Check | micro: total assets = total liabilities; small: E = F + G + equity; a balance account on no line is listed and the balance sheet is not "balanced" |
+| Size class | assets (all asset lines), net turnover (WOmz in the year), average employees typed in (not in the books); the class of this and the previous balance date; "two years" or "first year" (art. 398) confirmed, otherwise the screen asks to confirm: previous year not in Obvia, the two dates differ (the larger class proposed), or the number of employees decides |
+| Route | `GET /api/kvk_filing/view` and `/pdf` (`fiscal_year_id`, `model` micro or small, `employees`, `previous_employees`), report key `kvk_filing`, NL only, kept under the KOR |
+| Screen | "KvK-deponering (balans)" (`/kvk-deponering`): fiscal year, layout, employees, the size class with the figures and limits, the balance sheet with the Dutch names, the check, the notes skeleton for small, PDF |
+| Tests | layout, mapping and size class unit tests; the view and PDF payload; handler tests; `kvk_filing_on_a_database` (two fiscal years, micro and small, first year, the PDF in Dutch) |
+| Open | the RGS mapping per line is Obvia's, for the accountant (D10); sign-based reclassification (a bank account in overdraft, a VAT receivable on a BSch code) is not done; herwaarderingsreserve and wettelijke reserves have no account in the chart; the micro statement of art. 395a lid 3 (no accruals) and the NV data of lid 4 are not produced; the profit and loss account is not filed by micro and small and is not built; the portal fields were not compared one by one with the KvK portal (no account); the 2016 start of the old amounts is to verify |
+
 ## Steps
 
 Each step is one commit series on `land-nl`; core changes go to `main`
@@ -732,6 +762,11 @@ D8: the module `tenant/audit_file/` (XAF writer, repository, the role
 check owner or accountant), the report key `xaf` in `countries::REPORTS`
 and the frontend `PACK_REPORTS`, kept under the small business exemption;
 `GET /api/audit_file/xaf`; the screen `audit_file/AuditFile.tsx`.
+D9: the module `tenant/kvk_filing/` (layout engine, size class, view,
+PDF `templates/kvk_filing_view.typ`, `PdfTemplates::KvkFilingView`), the
+data files `countries/nl/size_classes.json` and `balance_sheet_nl.json`,
+the report key `kvk_filing`; `GET /api/kvk_filing/view` and `/pdf`; the
+screen `kvk_filing/KvkFiling.tsx`.
 
 | Step | Content | Size |
 |---|---|---|
@@ -745,7 +780,7 @@ and the frontend `PACK_REPORTS`, kept under the small business exemption;
 | D6 | Peppol NL: KvK and OIN endpoints, NL fixtures, NPa validation in tests. Done 16 Dec 2026, see "As built (D6)" | medium |
 | D7 | camt.053 reader at EU level, RF recognition, bank import for NL companies. Done 16 Dec 2026, see "As built (D7)" | medium |
 | D8 | XAF 4.0 export with XSD validation. Done 16 Dec 2026, see "As built (D8)" | medium |
-| D9 | Year-end: micro and small balance sheet from the RGS codes, for the KvK portal | small |
+| D9 | Year-end: micro and small balance sheet from the RGS codes, for the KvK portal. Done 17 Dec 2026, see "As built (D9)" | small |
 | D10 | Test company end to end, review by a Dutch accountant, `complete: true`, merge into `main` | small (plus the review) |
 
 Order: D0 first (no code on unverified rules), then D1-D3, D4a before D4b,

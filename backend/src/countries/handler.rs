@@ -694,14 +694,14 @@ mod tests {
     fn kor_hides_the_vat_return_and_the_icp_listing() {
         crate::countries::WITH_UNFINISHED.sync_scope(true, || {
             let nl = company_pack_view(Some("NL".into()));
-            assert_eq!(nl.reports, ["vat_returns", "icp", "xaf"]);
+            assert_eq!(nl.reports, ["vat_returns", "icp", "xaf", "kvk_filing"]);
             let kor = small_business::Setting {
                 enabled: true,
                 start_date: Some("2020-01-01".parse().unwrap()),
             };
             let nl = company_pack_view_with(Some("NL".into()), &kor);
-            // The books, and so the audit file, stay.
-            assert_eq!(nl.reports, ["xaf"]);
+            // The books, and so the audit file and the filing, stay.
+            assert_eq!(nl.reports, ["xaf", "kvk_filing"]);
         });
         assert!(
             !company_pack_view(Some("BE".into()))

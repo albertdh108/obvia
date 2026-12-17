@@ -22,5 +22,17 @@
         "note": "Rubrieken 1a to 5b as in the 2026 explanation, read 12 Dec 2026. valid_from: the year of that explanation; earlier periods not checked (to verify). Open, for the accountant (D10): AE services to customers outside the EU in 1e; EU services on immovable property (2a, not 4b) are not told apart."
       }
     }
+  ],
+  "balance_sheet": [
+    {
+      "key": "kvk",
+      "file": "balance_sheet_nl.json",
+      "valid_from": "2016-01-01",
+      "source": {
+        "law": "BW Boek 2 art. 395a lid 4 (micro, beperkte balans) and art. 396 lid 3 (small); Besluit modellen jaarrekening (BWBR0003648, text valid from 1 November 2015) art. 1 lid 2 and lid 3, art. 3, art. 11, model C",
+        "url": "https://wetten.overheid.nl/BWBR0003648/2015-11-01",
+        "note": "Read 17 Dec 2026 in the official XML (repository.officiele-overheidspublicaties.nl). Model C (vertical) is used for small entities; model D, the other option, is an image in the official text. KvK (kvk.nl, Jaarrekening deponeren bedrijfsklasse micro en klein, 4 Dec 2025): micro files the beperkte balans, small the verkorte balans and the toelichting. The RGS prefixes per line are Obvia's mapping, for the accountant to review (D10). valid_from: fiscal years from 2016 (Stb. 2015, 349 and 350), to verify."
+      }
+    }
   ]
 }

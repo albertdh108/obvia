@@ -96,6 +96,8 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::annual_accounts::handler::xbrl,
         crate::tenant::annual_accounts::handler::pdf,
         crate::tenant::audit_file::handler::xaf,
+        crate::tenant::kvk_filing::handler::view,
+        crate::tenant::kvk_filing::handler::pdf,
         crate::tenant::opening_balances::handler::get,
         crate::tenant::opening_balances::handler::save,
         crate::tenant::opening_balances::handler::import,
@@ -428,7 +430,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 231);
+        assert_eq!(paths.len(), 233);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
@@ -450,6 +452,7 @@ mod tests {
             ("/api/fiches_28150/", 4),
             ("/api/annual_accounts/", 6),
             ("/api/audit_file/", 1),
+            ("/api/kvk_filing/", 2),
             ("/api/opening_balances/", 6),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),

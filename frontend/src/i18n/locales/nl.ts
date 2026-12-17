@@ -136,6 +136,7 @@ export const nl: Translation = {
         intra_listing: "Intracommunautaire opgave",
         icp: "Opgaaf ICP",
         audit_file: "Auditfile (XAF)",
+        kvk_filing: "KvK-deponering (balans)",
         fiches_28150: "Fiches 281.50 (erelonen)",
         annual_accounts: "Jaarrekening",
     },
@@ -291,6 +292,7 @@ export const nl: Translation = {
         intra_listing: "Intracommunautaire opgave",
         icp: "Opgaaf ICP",
         audit_file: "Auditfile (XAF)",
+        kvk_filing: "KvK-deponering (balans)",
         fiches_28150: "Fiches 281.50",
         annual_accounts: "Jaarrekening",
     },
@@ -1338,6 +1340,57 @@ export const nl: Translation = {
         download: "JSON-bestand downloaden",
         download_hint:
             "Laad het bestand op in Belcotax-on-web. Een fiche met dezelfde sleutel opnieuw versturen vervangt ze.",
+    },
+    kvk_filing: {
+        title: "Balans voor de deponering bij de KvK",
+        hint: "De beperkte balans (micro) of verkorte balans (klein, model C) uit de boekhouding, met de cijfers van vorig jaar, om in te vullen in het KvK-portaal Zelf Deponeren. De rekeningen staan op een post volgens hun RGS-code.",
+        model: "Balansindeling",
+        models: {
+            micro: "Micro: beperkte balans",
+            small: "Klein: verkorte balans (model C)",
+        },
+        employees: "Gemiddeld aantal werknemers",
+        previous_employees: "Werknemers vorig jaar",
+        class_title: "Bedrijfsklasse",
+        classes: {
+            micro: "Micro",
+            small: "Klein",
+            larger: "Middelgroot of groot: dit scherm is daar niet voor",
+            unknown: "Niet te bepalen",
+        },
+        reasons: {
+            two_years:
+                "Gelijk op twee opeenvolgende balansdata (BW 2:395a en 396, lid 1).",
+            first_year:
+                "Eerste boekjaar: de eerste balansdatum beslist (BW 2:398 lid 1).",
+            no_previous_year:
+                "Het vorige boekjaar staat niet in Obvia: bevestig de klasse aan de hand van de vorige jaarrekening.",
+            classes_differ:
+                "De twee balansdata verschillen: de klasse verandert pas na twee opeenvolgende balansdata. Bevestig ze aan de hand van de eerdere jaren.",
+            employees_missing:
+                "Het gemiddeld aantal werknemers beslist: vul het in.",
+        },
+        balance_date: "Balansdatum",
+        assets: "Activa",
+        turnover: "Netto-omzet",
+        met: "Voldaan",
+        not_met: "Niet voldaan",
+        unknown: "Niet bekend",
+        limits: "tot {{assets}} activa, {{turnover}} omzet, minder dan {{employees}} werknemers",
+        not_in_obvia: "Niet in Obvia",
+        kvk_number: "KvK-nummer",
+        provisional: "Voorlopig: het boekjaar is niet afgesloten",
+        result_not_processed:
+            "De bestemming van het resultaat is niet in de balans verwerkt (Besluit modellen jaarrekening art. 11).",
+        balanced: "De balans sluit.",
+        difference: "De balans sluit niet: verschil {{amount}}.",
+        unmapped:
+            "Rekeningen met een saldo die op geen post staan (RGS-code ontbreekt of onbekend):",
+        notes_title: "Toelichting",
+        notes_employees:
+            "Gemiddeld aantal werknemers in het boekjaar: {{number}}",
+        notes_policies:
+            "Waarderingsgrondslagen: in te vullen; vermeld het als u fiscale grondslagen toepast (BW 2:396 lid 6).",
     },
     audit_file: {
         title: "Auditfile financieel (XAF)",
