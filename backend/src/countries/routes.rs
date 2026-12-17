@@ -27,39 +27,43 @@ use axum::routing::{get, post};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    let onboarding = Router::new()
-        .route(
-            "/",
-            get(super::onboarding::get_status::<A>)
-                .route_layer(permission(Module::Company, Action::View))
-                .merge(
-                    post(super::onboarding::install::<A>)
+    Router::new()
+        .nest(
+            "/onboarding",
+            Router::new()
+                .route(
+                    "/",
+                    get(super::onboarding::get_status::<A>)
+                        .route_layer(permission(Module::Company, Action::View))
+                        .merge(
+                            post(super::onboarding::install::<A>)
+                                .route_layer(permission(Module::Company, Action::Administer)),
+                        ),
+                )
+                .route(
+                    "/confirm",
+                    post(super::onboarding::confirm::<A>)
                         .route_layer(permission(Module::Company, Action::Administer)),
-                ),
+                )
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module.clone()),
         )
-        .route(
-            "/confirm",
-            post(super::onboarding::confirm::<A>)
-                .route_layer(permission(Module::Company, Action::Administer)),
+        .nest(
+            "/countries",
+            Router::new()
+                .route(
+                    "/legal_mentions",
+                    get(handler::get_legal_mentions::<A>).route_layer(requires(Permission::Member)),
+                )
+                .route(
+                    "/company",
+                    get(handler::get_company::<A>).route_layer(requires(Permission::Member)),
+                )
+                .route(
+                    "/",
+                    get(handler::get_countries::<A>).route_layer(requires(Permission::Member)),
+                )
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module),
         )
-        .layer(from_fn_with_state(module.clone(), require_auth))
-        .with_state(module.clone());
-    Router::new().nest("/onboarding", onboarding).nest(
-        "/countries",
-        Router::new()
-            .route(
-                "/legal_mentions",
-                get(handler::get_legal_mentions::<A>).route_layer(requires(Permission::Member)),
-            )
-            .route(
-                "/company",
-                get(handler::get_company::<A>).route_layer(requires(Permission::Member)),
-            )
-            .route(
-                "/",
-                get(handler::get_countries::<A>).route_layer(requires(Permission::Member)),
-            )
-            .layer(from_fn_with_state(module.clone(), require_auth))
-            .with_state(module),
-    )
 }

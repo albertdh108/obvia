@@ -27,6 +27,8 @@
 
 pub mod layer;
 #[cfg(test)]
+mod route_source;
+#[cfg(test)]
 mod tests;
 
 pub use layer::{PermissionLayer, permission, requires};

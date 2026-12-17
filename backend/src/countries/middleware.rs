@@ -57,6 +57,15 @@ pub async fn require_feature<A: AppStateInterface>(
     request: Request,
     next: Next,
 ) -> Response {
+    // The route test probes every route's permission, whatever the pack.
+    #[cfg(test)]
+    if request
+        .extensions()
+        .get::<crate::access::layer::Probe>()
+        .is_some()
+    {
+        return next.run(request).await;
+    }
     // Without a tenant the handler refuses the request itself.
     let Some(tenant_id) = request
         .extensions()

@@ -38,7 +38,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use pretty_assertions::assert_eq;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -64,11 +64,10 @@ fn operations() -> Vec<(String, String)> {
     operations
 }
 
-/// The full API router for a member of a Belgian company (every feature of
-/// a pack is present, so `require_feature` lets the probe through).
+/// The full API router. `require_feature` lets a probe through whatever the
+/// pack, so no company data is needed.
 fn app() -> Router {
     let mut state = MockAppState::new();
-    crate::countries::repository::tests::with_country(&mut state, Some("BE"));
     state
         .expect_config()
         .return_const(test_app_config_builder().build().unwrap());
@@ -171,62 +170,20 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
     compare_or_write(&manifest().join("testing/permissions.txt"), &table);
 }
 
-/// Method routes written in the `routes.rs` files: `get(handler::…)`,
-/// `.put(super::onboarding::…)` and the like.
-fn count_method_routes(source: &str) -> usize {
-    let mut count = 0;
-    for method in ["get", "post", "put", "delete", "patch"] {
-        let needle = format!("{method}(");
-        let mut rest = source;
-        while let Some(at) = rest.find(&needle) {
-            let before = rest[..at].chars().next_back();
-            let after = &rest[at + needle.len()..];
-            if !before.is_some_and(|c| c.is_alphanumeric() || c == '_')
-                && (after.starts_with("handler::") || after.starts_with("super::"))
-            {
-                count += 1;
-            }
-            rest = after;
-        }
-    }
-    count
-}
-
-fn routes_files(dir: &Path, files: &mut Vec<PathBuf>) {
-    for entry in std::fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
-        if path.is_dir() {
-            routes_files(&path, files);
-        } else if path.file_name().is_some_and(|name| name == "routes.rs") {
-            files.push(path);
-        }
-    }
-}
-
-/// A route missing from the OpenAPI document would escape the test above.
+/// A route missing from the OpenAPI document would escape the test above:
+/// the routes in the source (method and path) must be the operations.
 #[test]
 fn every_route_in_the_source_is_in_the_api_document() {
-    let mut files = Vec::new();
-    routes_files(&manifest().join("src"), &mut files);
-    let per_file: BTreeMap<String, usize> = files
-        .iter()
-        .map(|file| {
-            (
-                file.display().to_string(),
-                count_method_routes(&std::fs::read_to_string(file).unwrap()),
-            )
-        })
-        .collect();
-    let in_source: usize = per_file.values().sum();
-    assert_eq!(in_source, operations().len(), "{per_file:#?}");
-}
-
-#[test]
-fn count_method_routes_reads_chained_methods() {
-    let source = r#".route("/a", get(handler::a::<A>).put(handler::b::<A>))
-        .route("/b", post(super::onboarding::c::<A>))
-        .route("/c", get(handler_like::d))"#;
-    assert_eq!(count_method_routes(source), 3);
+    let in_source = super::route_source::routes_in(&manifest().join("src"))
+        .unwrap_or_else(|problems| panic!("{}", problems.join("\n")));
+    let documented: BTreeSet<(String, String)> = operations().into_iter().collect();
+    let undocumented: Vec<_> = in_source.difference(&documented).collect();
+    let not_in_source: Vec<_> = documented.difference(&in_source).collect();
+    assert!(
+        undocumented.is_empty() && not_in_source.is_empty(),
+        "routes not in the OpenAPI document: {undocumented:?}\n\
+         operations without a route in the source: {not_in_source:?}"
+    );
 }
 
 #[test]
@@ -287,14 +244,14 @@ fn report_mode_would_refuse_only_without_login_or_company() {
     }
 }
 
-/// Report mode refuses nothing: without a company the handler still runs
-/// (and answers as it did before R0).
+/// Report mode refuses nothing: a module route without an active company
+/// (a would-be refusal) still runs its handler, which answers as before R0.
 #[tokio::test]
 async fn report_mode_runs_the_handler() {
     let response = app()
         .oneshot(
             Request::builder()
-                .uri("/api/users/get_claims")
+                .uri("/api/journal_entries/list")
                 .header(
                     "Authorization",
                     format!("Bearer {}", generate_valid_jwt(None, None)),
@@ -304,6 +261,13 @@ async fn report_mode_runs_the_handler() {
         )
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        would_refuse(
+            Some(&claims(None)),
+            Permission::Grant(Module::JournalEntries, Action::View)
+        )
+        .is_some()
+    );
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     assert!(response.extensions().get::<Permission>().is_none());
 }

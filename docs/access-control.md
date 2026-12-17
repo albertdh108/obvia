@@ -479,7 +479,8 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | Catalogue, `Permission`, `PUBLIC_ROUTES` | `backend/src/access/mod.rs` |
 | Layer `permission(module, action)` and `requires(permission)`, a `route_layer` on every method route | `backend/src/access/layer.rs`, every `routes.rs` |
 | Route test: every OpenAPI operation that is not public is probed through the full router and must answer with its declared permission, from the catalogue; every catalogue module except users and audit_log (R4) has a route | `backend/src/access/tests.rs` |
-| Source test: method routes in all `routes.rs` = OpenAPI operations | same |
+| Source test: the routes read from the source (method and full path, comments and test code skipped, any handler form) are exactly the OpenAPI operations; `.route(` only in `routes.rs`, nested routers built inline, no `route_service`, `nest_service` or `fallback` | `backend/src/access/route_source.rs`, `tests.rs` |
+| The probe passes `require_feature` whatever the pack (test builds only), so country-gated routes are probed too | `backend/src/countries/middleware.rs` |
 | Table of route and permission | `backend/testing/permissions.txt` (222 routes; rewrite with `OBVIA_UPDATE_PERMISSIONS=1 cargo test --lib access::`) |
 
 230 method routes: 8 public, 222 with a permission (207 module pairs,
