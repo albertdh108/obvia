@@ -32,7 +32,8 @@ pub fn routes<A: AppStateInterface>(activity_feed_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(requires(Permission::Derived)),
+                get(handler::list::<A>)
+                    .route_layer(requires(&activity_feed_module, Permission::Derived)),
             )
             .layer(from_fn_with_state(
                 activity_feed_module.clone(),

@@ -4097,4 +4097,40 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Rubrieken en labels: CBSO-taxonomie van de Nationale Bank van België.",
         fr: "Rubriques et libellés : taxonomie CBSO de la Banque nationale de Belgique.",
     },
+    Entry {
+        hu: "Nincs jogosultsága ehhez a művelethez",
+        en: "You do not have permission for this action",
+        nl: "U hebt geen recht op deze handeling",
+        fr: "Vous n’avez pas le droit d’effectuer cette action",
+    },
+    Entry {
+        hu: "Nem tagja ennek a cégnek",
+        en: "You are not a member of this company",
+        nl: "U bent geen lid van dit bedrijf",
+        fr: "Vous n’êtes pas membre de cette entreprise",
+    },
+    Entry {
+        hu: "Nincs kiválasztott cég",
+        en: "No company selected",
+        nl: "Er is geen bedrijf gekozen",
+        fr: "Aucune entreprise sélectionnée",
+    },
+    Entry {
+        hu: "A cég jogosultságai nincsenek beállítva; forduljon a rendszergazdához",
+        en: "The access rights of this company are not set up; contact the system administrator",
+        nl: "De rechten van dit bedrijf zijn niet ingesteld; neem contact op met de systeembeheerder",
+        fr: "Les droits de cette entreprise ne sont pas configurés ; contactez l’administrateur système",
+    },
+    Entry {
+        hu: "A jogosultságok most nem ellenőrizhetők, próbálja újra később",
+        en: "Access rights cannot be checked right now; try again later",
+        nl: "De rechten kunnen nu niet worden gecontroleerd; probeer later opnieuw",
+        fr: "Les droits ne peuvent pas être vérifiés pour le moment ; réessayez plus tard",
+    },
+    Entry {
+        hu: "A keresett elem nem található",
+        en: "Not found",
+        nl: "Niet gevonden",
+        fr: "Introuvable",
+    },
 ];

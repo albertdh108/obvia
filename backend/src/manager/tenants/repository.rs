@@ -273,19 +273,20 @@ impl TenantsRepository for PgPool {
         .await?)
     }
 
-    async fn delete(&self, id: Uuid, sub: Uuid) -> RepositoryResult<Tenant> {
+    /// Who may delete is checked before (company.administer in this
+    /// company, docs/access-control.md decision 18); `_sub` is no longer a
+    /// condition (the creator rule locked a company once its creator left).
+    async fn delete(&self, id: Uuid, _sub: Uuid) -> RepositoryResult<Tenant> {
         let tenant = sqlx::query_as::<_, Tenant>(
             r#"
             UPDATE tenants
             SET deleted_at = NOW()
             WHERE id = $1
-                AND created_by = $2
                 AND deleted_at IS NULL
             RETURNING *
             "#,
         )
         .bind(id)
-        .bind(sub)
         .fetch_one(self)
         .await?;
 

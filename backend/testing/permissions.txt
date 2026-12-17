@@ -186,7 +186,7 @@ POST   /api/tasks/create work:create
 POST   /api/taxes/create taxes:create
 POST   /api/tenants/activate self
 POST   /api/tenants/create instance
-POST   /api/tenants/delete company:administer
+POST   /api/tenants/delete company:administer in the named company
 POST   /api/users/otp/disable self
 POST   /api/users/otp/verify self
 POST   /api/vat_returns/close vat_returns:close

@@ -23,17 +23,18 @@
 //! .route("/post", post(handler::post::<A>).route_layer(permission(&module, JournalEntries, Post)))
 //! ```
 //!
-//! Report mode (steps R0 and R1): the layer checks the request and writes a
-//! refusal it would make to the server log, then always runs the handler.
-//! Nothing is refused until R2. Since R1 a module permission is checked
-//! against the user's roles in the company database.
+//! Since R2 the layer enforces ([`super::check`]): a refused request gets
+//! 403 (or 401, 503) and its handler never runs; an allowed one carries
+//! its [`super::check::Access`] to the handler.
 
+use super::check::{Checker, Refusal, audit_refusal, check};
 use super::repository::{AccessRepository, AccessRepositoryProvider};
 use super::{Action, Module, Permission};
 use crate::common::error::RepositoryResult;
+use crate::common::error::v2::AppError;
 use crate::manager::auth::dto::claims::Claims;
 use axum::extract::{MatchedPath, Request};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use std::convert::Infallible;
 use std::future::Future;
 use std::pin::Pin;
@@ -52,31 +53,27 @@ pub fn permission<A: AccessRepositoryProvider + Send + Sync + 'static>(
     module: Module,
     action: Action,
 ) -> PermissionLayer {
-    let state = state.clone();
-    PermissionLayer {
-        permission: Permission::Grant(module, action),
-        access: Some(Arc::new(move |tenant_id| state.access_repo(tenant_id))),
-    }
+    requires(state, Permission::Grant(module, action))
 }
 
-/// The layer for any other permission (member, self-service, instance,
-/// derived); these need no roles.
-pub fn requires(permission: Permission) -> PermissionLayer {
-    PermissionLayer {
-        permission,
-        access: None,
-    }
-}
-
-/// Test only: the layer with a given access repository.
-#[cfg(test)]
-pub fn with_access(
+/// The layer for any permission (member, self-service, instance, derived,
+/// in the named company).
+pub fn requires<A: AccessRepositoryProvider + Send + Sync + 'static>(
+    state: &Arc<A>,
     permission: Permission,
-    access: Arc<dyn AccessRepository + Send + Sync>,
 ) -> PermissionLayer {
     PermissionLayer {
         permission,
-        access: Some(Arc::new(move |_| Ok(access.clone()))),
+        checker: Checker::of(state),
+    }
+}
+
+/// Test only: the layer with a given checker.
+#[cfg(test)]
+pub fn with_checker(permission: Permission, checker: Checker) -> PermissionLayer {
+    PermissionLayer {
+        permission,
+        checker,
     }
 }
 
@@ -84,7 +81,7 @@ pub fn with_access(
 #[derive(Clone)]
 pub struct PermissionLayer {
     permission: Permission,
-    access: Option<AccessSource>,
+    checker: Checker,
 }
 
 impl<S> Layer<S> for PermissionLayer {
@@ -94,7 +91,7 @@ impl<S> Layer<S> for PermissionLayer {
         PermissionService {
             inner,
             permission: self.permission,
-            access: self.access.clone(),
+            checker: self.checker.clone(),
         }
     }
 }
@@ -103,7 +100,7 @@ impl<S> Layer<S> for PermissionLayer {
 pub struct PermissionService<S> {
     inner: S,
     permission: Permission,
-    access: Option<AccessSource>,
+    checker: Checker,
 }
 
 impl<S> Service<Request> for PermissionService<S>
@@ -127,143 +124,74 @@ where
         // The clone is not ready; keep the ready service for this request.
         let clone = self.inner.clone();
         let mut inner = std::mem::replace(&mut self.inner, clone);
-        let (permission, access) = (self.permission, self.access.clone());
+        let permission = self.permission;
+        #[cfg(test)]
+        let checker = request
+            .extensions()
+            .get::<super::check::TestChecker>()
+            .map_or_else(|| self.checker.clone(), |test| test.0.clone());
+        #[cfg(not(test))]
+        let checker = self.checker.clone();
         let claims = request.extensions().get::<Claims>().cloned();
-        let method = request.method().clone();
+        let method = request.method().to_string();
+        // The route template only, never the query string or the body
+        // (decision 13).
         let route = request
             .extensions()
             .get::<MatchedPath>()
             .map_or_else(String::new, |path| path.as_str().to_string());
         Box::pin(async move {
-            report(
-                claims.as_ref(),
-                &method,
-                &route,
-                permission,
-                access.as_ref(),
-            )
-            .await;
-            request.extensions_mut().insert(permission);
-            inner.call(request).await
+            match check(&checker, claims.as_ref(), permission).await {
+                Ok(access) => {
+                    request.extensions_mut().insert(permission);
+                    request.extensions_mut().insert(access);
+                    request.extensions_mut().insert(checker);
+                    inner.call(request).await
+                }
+                Err(refusal) => {
+                    refused(
+                        &checker,
+                        claims.as_ref(),
+                        &method,
+                        &route,
+                        permission,
+                        &refusal,
+                    )
+                    .await;
+                    Ok(AppError::from(refusal).into_response())
+                }
+            }
         })
     }
 }
 
-/// Why the request would be refused before its roles are read, if it would.
-pub fn would_refuse(claims: Option<&Claims>, permission: Permission) -> Option<&'static str> {
-    let Some(claims) = claims else {
-        return Some("not logged in");
-    };
-    if permission.needs_company() && claims.active_tenant().is_none() {
-        return Some("no active company");
-    }
-    None
-}
-
-/// Why the request would be refused, reading the user's roles for a module
-/// permission. `Err` when the roles cannot be read.
-pub async fn decide(
+/// Logs a refusal and writes it, throttled, to the company's audit log.
+async fn refused(
+    checker: &Checker,
     claims: Option<&Claims>,
-    permission: Permission,
-    access: Option<&AccessSource>,
-) -> Result<Option<&'static str>, String> {
-    if let Some(reason) = would_refuse(claims, permission) {
-        return Ok(Some(reason));
-    }
-    let (Some(claims), Some(access), Permission::Grant(..)) = (claims, access, permission) else {
-        return Ok(None);
-    };
-    let Some(tenant_id) = claims.active_tenant() else {
-        return Ok(None);
-    };
-    let repo = access(tenant_id).map_err(|e| e.to_string())?;
-    let granted = repo
-        .granted(claims.sub())
-        .await
-        .map_err(|e| e.to_string())?;
-    if granted.allows(permission) {
-        return Ok(None);
-    }
-    // Only for a would-be refusal: is the company set up at all?
-    let complete = repo
-        .setup()
-        .await
-        .map_err(|e| e.to_string())?
-        .is_some_and(|state| state.complete);
-    Ok(Some(if complete { NO_ROLE } else { NOT_SET_UP }))
-}
-
-/// The user's roles lack the permission.
-pub const NO_ROLE: &str = "no role with the permission";
-/// The roles of the company are not set up (`access_setup`); R2 refuses
-/// with a clear message.
-pub const NOT_SET_UP: &str = "the roles of the company are not set up";
-
-/// Problems of a whole company are logged once per company and kind every
-/// ten minutes, not per request.
-fn first_in_a_while(tenant: Option<Uuid>, kind: &'static str) -> bool {
-    use std::collections::HashMap;
-    use std::sync::{LazyLock, Mutex};
-    use std::time::{Duration, Instant};
-    type Seen = HashMap<(Option<Uuid>, &'static str), Instant>;
-    static SEEN: LazyLock<Mutex<Seen>> = LazyLock::new(Default::default);
-    let mut seen = SEEN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let now = Instant::now();
-    match seen.get(&(tenant, kind)) {
-        Some(at) if now.duration_since(*at) < Duration::from_secs(600) => false,
-        _ => {
-            seen.insert((tenant, kind), now);
-            true
-        }
-    }
-}
-
-/// Report mode: log the refusal the server would make. The route template
-/// only, never the query string or the body (decision 13).
-async fn report(
-    claims: Option<&Claims>,
-    method: &axum::http::Method,
+    method: &str,
     route: &str,
     permission: Permission,
-    access: Option<&AccessSource>,
+    refusal: &Refusal,
 ) {
+    let user = claims.map(Claims::sub);
     let tenant = claims.and_then(Claims::active_tenant);
-    match decide(claims, permission, access).await {
-        Ok(None) => {}
-        Ok(Some(NOT_SET_UP)) => {
-            if first_in_a_while(tenant, NOT_SET_UP) {
-                tracing::error!(
-                    mode = "report",
-                    ?tenant,
-                    "the roles of the company are not set up: its users would be refused \
-                     (see access_setup; logged once every ten minutes)"
-                );
-            }
-        }
-        Ok(Some(reason)) => tracing::warn!(
-            mode = "report",
-            %permission,
-            %method,
-            route,
-            user = ?claims.map(Claims::sub),
-            ?tenant,
-            reason,
-            "access would be refused"
-        ),
-        Err(error) => {
-            if first_in_a_while(tenant, "unreadable") {
-                tracing::warn!(
-                    mode = "report",
-                    ?tenant,
-                    %permission,
-                    %method,
-                    route,
-                    error,
-                    "access not checked: the roles could not be read (logged once every ten \
-                     minutes per company)"
-                );
-            }
-        }
+    tracing::info!(
+        %permission,
+        method,
+        route,
+        ?user,
+        ?tenant,
+        reason = refusal.reason(),
+        "access refused"
+    );
+    if let (Some(user), Some(tenant)) = (user, tenant)
+        && matches!(
+            refusal,
+            Refusal::Missing(_) | Refusal::NotAMember | Refusal::NotSetUp
+        )
+    {
+        audit_refusal(checker, tenant, user, method, route, permission, refusal).await;
     }
 }
 

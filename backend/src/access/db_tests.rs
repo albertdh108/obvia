@@ -35,7 +35,7 @@
 //!   OBVIA_TEST_TENANT_ID=<tenant id> \
 //!     cargo test access_on_copies_of_a_company -- --ignored
 
-use super::layer::{AccessSource, decide};
+use super::check::{Checker, Refusal, check_in};
 use super::repository::tests::member;
 use super::repository::{
     AccessRepository, CompanyMembers, FlagOutcome, PrepareReport, RecoveryOutcome, members,
@@ -45,9 +45,6 @@ use super::roles::{
     BEDRIJFSBEHEERDER, EXTERNE_ACCOUNTANT, LID_OVERGANG, STANDARD_ROLES, catalogue_pairs,
 };
 use super::{Action, Module, Permission};
-use crate::common::config::tests::test_app_config_builder;
-use crate::common::handler::tests::generate_valid_jwt;
-use crate::manager::auth::dto::claims::Claims;
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
 use std::collections::BTreeSet;
@@ -56,19 +53,6 @@ use uuid::Uuid;
 
 async fn count(pool: &PgPool, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
-}
-
-fn claims(user: Uuid) -> Claims {
-    let token = generate_valid_jwt(Some(user), Some(Uuid::now_v7()));
-    let config = test_app_config_builder().build().unwrap();
-    let auth = config.auth();
-    Claims::from_token(
-        &token,
-        auth.jwt_secret().as_bytes(),
-        auth.jwt_issuer(),
-        &format!("{}-api", auth.jwt_audience()),
-    )
-    .unwrap()
 }
 
 /// Every catalogue pair is allowed: nobody is locked out.
@@ -278,36 +262,70 @@ async fn access_on_a_database() {
     .execute(&pool)
     .await
     .unwrap();
+    // Enforcement on the real tables: a boekhouder may update a VAT return,
+    // not close it; a user without any role gets nothing; refusals are
+    // written to access_audit.
+    struct Everyone;
+    #[async_trait::async_trait]
+    impl super::repository::MembershipRepository for Everyone {
+        async fn is_active_member(
+            &self,
+            _user: Uuid,
+            _tenant: Uuid,
+        ) -> crate::common::error::RepositoryResult<bool> {
+            Ok(true)
+        }
+        async fn company_members(
+            &self,
+            _tenant: Uuid,
+        ) -> crate::common::error::RepositoryResult<CompanyMembers> {
+            unreachable!("the company is set up")
+        }
+    }
     let repo: Arc<dyn AccessRepository + Send + Sync> = Arc::new(pool.clone());
-    let access: AccessSource = Arc::new(move |_| Ok(repo.clone()));
-    let claims_of = claims(boekhouder.user_id);
+    let checker = Checker {
+        members: Arc::new(Everyone),
+        company: Arc::new(move |_| Ok(repo.clone())),
+    };
+    let tenant = Uuid::now_v7();
+    let close = Permission::Grant(Module::VatReturns, Action::Close);
     assert_eq!(
-        decide(
-            Some(&claims_of),
-            Permission::Grant(Module::VatReturns, Action::Close),
-            Some(&access)
-        )
-        .await,
-        Ok(Some("no role with the permission"))
+        check_in(&checker, boekhouder.user_id, tenant, close).await,
+        Err(Refusal::Missing(close))
     );
-    assert_eq!(
-        decide(
-            Some(&claims_of),
-            Permission::Grant(Module::VatReturns, Action::Update),
-            Some(&access)
+    assert!(
+        check_in(
+            &checker,
+            boekhouder.user_id,
+            tenant,
+            Permission::Grant(Module::VatReturns, Action::Update)
         )
-        .await,
-        Ok(None)
+        .await
+        .is_ok()
     );
-    // A user without any role would be refused everything.
+    assert!(
+        check_in(&checker, owner.user_id, tenant, close)
+            .await
+            .is_ok()
+    );
+    let quotes = Permission::Grant(Module::Quotes, Action::View);
     assert_eq!(
-        decide(
-            Some(&claims(Uuid::now_v7())),
-            Permission::Grant(Module::Quotes, Action::View),
-            Some(&access)
+        check_in(&checker, Uuid::now_v7(), tenant, quotes).await,
+        Err(Refusal::Missing(quotes))
+    );
+    pool.record_denied(
+        boekhouder.user_id,
+        serde_json::json!({"route": "/api/vat_returns/close"}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT count(*) FROM access_audit WHERE event = 'denied'"
         )
         .await,
-        Ok(Some("no role with the permission"))
+        1
     );
 }
 
@@ -379,7 +397,22 @@ async fn access_on_copies_of_a_company() {
     standard_roles_match_the_code(&company).await;
     for owner in &owners {
         holds_everything(&company, *owner).await;
+        // R2 reads the membership per request.
+        assert!(
+            super::repository::MembershipRepository::is_active_member(&main, *owner, tenant_id)
+                .await
+                .unwrap()
+        );
     }
+    assert!(
+        !super::repository::MembershipRepository::is_active_member(
+            &main,
+            owners[0],
+            Uuid::now_v7()
+        )
+        .await
+        .unwrap()
+    );
     assert!(
         !company
             .granted(added[0].user_id)

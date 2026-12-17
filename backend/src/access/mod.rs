@@ -26,8 +26,11 @@
 //! tables in the company database ([`repository`]) and report mode by role
 //! ([`layer`]). Enforcement comes in R2.
 
+pub mod check;
 #[cfg(test)]
 mod db_tests;
+#[cfg(test)]
+mod enforce_tests;
 pub mod layer;
 pub mod repository;
 pub mod roles;
@@ -244,6 +247,10 @@ pub enum Permission {
     /// Comments and the activity feed: decided by the module of the record
     /// they belong to, in the handler (R2). Needs an active company.
     Derived,
+    /// An action in a module of the company the request names (company
+    /// delete, decision 18), checked by the handler in that company; the
+    /// route itself needs a login only.
+    InNamedCompany(Module, Action),
 }
 
 impl Permission {
@@ -266,6 +273,9 @@ impl fmt::Display for Permission {
             Permission::SelfService => f.write_str("self"),
             Permission::Instance => f.write_str("instance"),
             Permission::Derived => f.write_str("derived"),
+            Permission::InNamedCompany(module, action) => {
+                write!(f, "{}:{} in the named company", module.key(), action.key())
+            }
         }
     }
 }

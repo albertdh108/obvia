@@ -95,6 +95,47 @@ pub trait AccessRepository: Send + Sync {
     /// Whether the roles of the company are set up; `None` before the
     /// first [`AccessRepository::prepare`].
     async fn setup(&self) -> RepositoryResult<Option<SetupState>>;
+    /// The user's permissions and whether the company is set up, in one
+    /// query (every request, R2).
+    async fn check(&self, user_id: Uuid) -> RepositoryResult<(Granted, Option<bool>)>;
+    /// Appends a `denied` entry to `access_audit`.
+    async fn record_denied(&self, user_id: Uuid, detail: serde_json::Value)
+    -> RepositoryResult<()>;
+}
+
+/// Membership in the main database, read per request (R2).
+#[async_trait]
+pub trait MembershipRepository: Send + Sync {
+    /// Whether the user is an active member of the company: the row and the
+    /// user not deleted, the row active, the user not blocked.
+    async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool>;
+    /// The active members and the creator, to set the roles up again.
+    async fn company_members(&self, tenant_id: Uuid) -> RepositoryResult<CompanyMembers>;
+}
+
+#[async_trait]
+impl MembershipRepository for PgPool {
+    async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool> {
+        let sql = format!(
+            "SELECT EXISTS (SELECT 1 FROM user_tenants ut JOIN users u ON u.id = ut.user_id
+                            WHERE ut.user_id = $1 AND ut.tenant_id = $2 AND {ACTIVE_MEMBER})"
+        );
+        Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .bind(user_id)
+            .bind(tenant_id)
+            .fetch_one(self)
+            .await?)
+    }
+    async fn company_members(&self, tenant_id: Uuid) -> RepositoryResult<CompanyMembers> {
+        let created_by: Uuid = sqlx::query_scalar("SELECT created_by FROM tenants WHERE id = $1")
+            .bind(tenant_id)
+            .fetch_one(self)
+            .await?;
+        Ok(CompanyMembers {
+            created_by,
+            members: members(self, tenant_id).await?,
+        })
+    }
 }
 
 /// Test only: every user holds every permission and nothing is written;
@@ -117,6 +158,30 @@ impl AccessRepository for AllowAll {
             problems: Vec::new(),
         }))
     }
+    async fn check(&self, _user_id: Uuid) -> RepositoryResult<(Granted, Option<bool>)> {
+        Ok((Granted::everything(), Some(true)))
+    }
+    async fn record_denied(
+        &self,
+        _user_id: Uuid,
+        _detail: serde_json::Value,
+    ) -> RepositoryResult<()> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[async_trait]
+impl MembershipRepository for AllowAll {
+    async fn is_active_member(&self, _user_id: Uuid, _tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(true)
+    }
+    async fn company_members(&self, _tenant_id: Uuid) -> RepositoryResult<CompanyMembers> {
+        Ok(CompanyMembers {
+            created_by: Uuid::nil(),
+            members: Vec::new(),
+        })
+    }
 }
 
 /// The access repository of a company.
@@ -127,10 +192,53 @@ pub trait AccessRepositoryProvider: PoolManager {
     ) -> RepositoryResult<Arc<dyn AccessRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
+    fn membership_repo(&self) -> Arc<dyn MembershipRepository + Send + Sync> {
+        self.get_main_pool()
+    }
 }
 
 #[async_trait]
 impl AccessRepository for PgPool {
+    async fn check(&self, user_id: Uuid) -> RepositoryResult<(Granted, Option<bool>)> {
+        let (complete, all, pairs): (Option<bool>, bool, Vec<String>) = sqlx::query_as(
+            "SELECT (SELECT complete FROM access_setup),
+                    COALESCE(bool_or(r.all_permissions), false),
+                    COALESCE(array_agg(rp.module || ':' || rp.action)
+                             FILTER (WHERE rp.module IS NOT NULL), '{}')
+             FROM user_roles ur
+             JOIN roles r ON r.id = ur.role_id
+             LEFT JOIN role_permissions rp ON rp.role_id = r.id
+             WHERE ur.user_id = $1",
+        )
+        .bind(user_id)
+        .fetch_one(self)
+        .await?;
+        let pairs = pairs
+            .into_iter()
+            .filter_map(|pair| {
+                pair.split_once(':')
+                    .map(|(m, a)| (m.to_string(), a.to_string()))
+            })
+            .collect();
+        Ok((Granted { all, pairs }, complete))
+    }
+
+    async fn record_denied(
+        &self,
+        user_id: Uuid,
+        detail: serde_json::Value,
+    ) -> RepositoryResult<()> {
+        sqlx::query(
+            "INSERT INTO access_audit (actor_user_id, actor_kind, event, subject_user_id, detail)
+             VALUES ($1, 'user', 'denied', $1, $2)",
+        )
+        .bind(user_id)
+        .bind(detail)
+        .execute(self)
+        .await?;
+        Ok(())
+    }
+
     async fn granted(&self, user_id: Uuid) -> RepositoryResult<Granted> {
         let rows: Vec<(bool, Option<String>, Option<String>)> = sqlx::query_as(
             "SELECT r.all_permissions, rp.module, rp.action

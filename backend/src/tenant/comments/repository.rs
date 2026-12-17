@@ -35,6 +35,9 @@ pub trait CommentsRepository: Send + Sync {
         sub: Uuid,
     ) -> RepositoryResult<Comment>;
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()>;
+    /// The type of the record a comment belongs to and its author, for the
+    /// access check (docs/access-control.md); `None` when there is none.
+    async fn get_meta(&self, id: Uuid) -> RepositoryResult<Option<(String, Option<Uuid>)>>;
 }
 
 #[async_trait]
@@ -67,6 +70,15 @@ impl CommentsRepository for PgPool {
         .bind(comment_user_input.comment.as_str()?)
         .bind(sub)
         .fetch_one(self)
+        .await?)
+    }
+    async fn get_meta(&self, id: Uuid) -> RepositoryResult<Option<(String, Option<Uuid>)>> {
+        Ok(sqlx::query_as(
+            "SELECT commentable_type, created_by_id FROM comments
+             WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .fetch_optional(self)
         .await?)
     }
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {

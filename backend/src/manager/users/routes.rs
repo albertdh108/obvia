@@ -34,19 +34,23 @@ pub fn routes<A: AppStateInterface>(users_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get_claims",
-                get(handler::get_claims::<A>).route_layer(requires(Permission::SelfService)),
+                get(handler::get_claims::<A>)
+                    .route_layer(requires(&users_module, Permission::SelfService)),
             )
             .route(
                 "/otp/enable",
-                get(handler::otp_enable::<A>).route_layer(requires(Permission::SelfService)),
+                get(handler::otp_enable::<A>)
+                    .route_layer(requires(&users_module, Permission::SelfService)),
             )
             .route(
                 "/otp/verify",
-                post(handler::otp_verify::<A>).route_layer(requires(Permission::SelfService)),
+                post(handler::otp_verify::<A>)
+                    .route_layer(requires(&users_module, Permission::SelfService)),
             )
             .route(
                 "/otp/disable",
-                post(handler::otp_disable::<A>).route_layer(requires(Permission::SelfService)),
+                post(handler::otp_disable::<A>)
+                    .route_layer(requires(&users_module, Permission::SelfService)),
             )
             .layer(from_fn_with_state(users_module.clone(), require_auth))
             .with_state(users_module),

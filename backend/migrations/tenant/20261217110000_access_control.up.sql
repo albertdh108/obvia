@@ -111,7 +111,8 @@ CREATE TABLE access_audit
 (
     id              uuid PRIMARY KEY     DEFAULT uuidv7(),
     at              timestamptz NOT NULL DEFAULT now(),
-    actor_user_id   uuid REFERENCES users (id),
+    -- No foreign key: a refused user need not be in the company's users.
+    actor_user_id   uuid,
     actor_kind      varchar(16) NOT NULL CHECK (actor_kind IN
         ('user', 'migration', 'instance_admin', 'cli', 'system', 'mcp')),
     event           varchar(32) NOT NULL CHECK (event IN

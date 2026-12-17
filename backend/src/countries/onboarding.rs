@@ -64,7 +64,6 @@ pub const LANGUAGE_NOT_IN_COUNTRY: &str = "Ez a nyelv ebben az országban nem v�
 pub const ALREADY_SET_UP: &str = "A cég országa már be van állítva";
 pub const NOTHING_TO_CONFIRM: &str = "Nincs megerősítendő ország";
 pub const COMPANY_HAS_DATA: &str = "A cégnek már vannak adatai, ezért a csomag nem telepíthető";
-pub const OWNER_ONLY: &str = "Ezt csak a cég tulajdonosa teheti meg";
 
 /// Where the company stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, utoipa::ToSchema)]
@@ -341,23 +340,6 @@ pub async fn plan(input: &OnboardingInput, on: chrono::NaiveDate) -> Result<Inst
     })
 }
 
-/// Installing or confirming the country is for the owner of the company
-/// (`user_tenants.role`), not for every user of it.
-async fn require_owner<A: AppStateInterface + ?Sized>(
-    app_state: &A,
-    claims: &crate::manager::auth::dto::claims::Claims,
-    tenant_id: Uuid,
-) -> Result<(), AccountingServiceError> {
-    let role = app_state
-        .tenants_repo()
-        .user_role(claims.sub(), tenant_id)
-        .await?;
-    match role.as_deref() {
-        Some("owner") => Ok(()),
-        _ => Err(AccountingServiceError::Forbidden(OWNER_ONLY)),
-    }
-}
-
 /// The onboarding asks no website, document prefix, phone number or mailing
 /// address: those of the saved profile stay. A saved value that no longer
 /// passes the checks is left out, as the screen would send it.
@@ -454,7 +436,6 @@ pub async fn install<A: AppStateInterface>(
 ) -> HandlerResult {
     let outcome = async {
         let tenant_id = tenant(&claims)?;
-        require_owner(app_state.as_ref(), &claims, tenant_id).await?;
         // The owner profile row exists from the first migration; its id and
         // that of a billing address already saved go with the update.
         let current = app_state.owner_profile_repo(tenant_id)?.get_full().await?;
@@ -513,7 +494,6 @@ pub async fn confirm<A: AppStateInterface>(
 ) -> HandlerResult {
     let status = async {
         let tenant_id = tenant(&claims)?;
-        require_owner(app_state.as_ref(), &claims, tenant_id).await?;
         let repo = app_state.countries_repo(tenant_id)?;
         match repo.onboarding_state().await? {
             OnboardingState::Confirm => repo.confirm_country().await?,
@@ -899,34 +879,6 @@ mod tests {
                 crate::tenant::owner_profile::service::NO_PACK_FOR_COUNTRY
             );
         }
-        /// Only the owner installs or confirms (`user_tenants.role`).
-        #[tokio::test]
-        async fn only_the_owner_installs_or_confirms() {
-            let mut repo = MockCountriesRepository::new();
-            repo.expect_install().never();
-            repo.expect_confirm_country().never();
-            let (status, body) = call(
-                app_as(repo, true, "member"),
-                "POST",
-                "/api/onboarding",
-                Some(json!(be_input())),
-            )
-            .await;
-            assert_eq!(status, StatusCode::FORBIDDEN);
-            assert_eq!(body["error"]["message"], OWNER_ONLY);
-            let mut repo = MockCountriesRepository::new();
-            repo.expect_onboarding_state().never();
-            repo.expect_confirm_country().never();
-            let (status, _) = call(
-                app_as(repo, false, "member"),
-                "POST",
-                "/api/onboarding/confirm",
-                None,
-            )
-            .await;
-            assert_eq!(status, StatusCode::FORBIDDEN);
-        }
-
         /// A company with data gets no pack on top of it.
         #[tokio::test]
         async fn install_refuses_a_company_with_data() {

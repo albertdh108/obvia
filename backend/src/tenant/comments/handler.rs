@@ -47,8 +47,12 @@ pub async fn post<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
     UserInput(user_input, _): UserInput<CommentUserInput, CommentUserInputHelper>,
 ) -> HandlerResult {
+    // A comment needs view on the module of its record.
+    let resource = map_handler_err(user_input.commentable_type.as_str(), app_state.clone()).await?;
+    crate::access::check::require_view_of(&checker, &claims, resource).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.post(&user_input).await, app_state.clone()).await?;
     Ok(map_handler_err(
@@ -78,8 +82,42 @@ pub async fn delete<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
     Query(payload): Query<UuidParam>,
 ) -> HandlerResult {
+    // View on the module of its record, and its author or users.administer.
+    if let Some(tenant) = claims.active_tenant() {
+        let meta = map_handler_err(
+            async {
+                app_state
+                    .comments_repo(tenant)?
+                    .get_meta(payload.uuid)
+                    .await
+            }
+            .await
+            .map_err(crate::tenant::accounting_error::AccountingServiceError::Repository),
+            app_state.clone(),
+        )
+        .await?;
+        if let Some((resource, author)) = meta {
+            let access =
+                crate::access::check::require_view_of(&checker, &claims, &resource).await?;
+            if author != Some(claims.sub())
+                && !access.allows(
+                    crate::access::Module::Users,
+                    crate::access::Action::Administer,
+                )
+            {
+                return Err(crate::access::check::Refusal::Missing(
+                    crate::access::Permission::Grant(
+                        crate::access::Module::Users,
+                        crate::access::Action::Administer,
+                    ),
+                )
+                .into());
+            }
+        }
+    }
     let service = BaseService::new(Some(&claims), app_state.clone());
     map_handler_err(service.delete(payload.uuid).await, app_state.clone()).await?;
     Ok(map_handler_err(
@@ -398,6 +436,9 @@ mod tests {
         let comment_id = Uuid::now_v7();
         let mut repo = MockCommentsRepository::new();
 
+        repo.expect_get_meta()
+            .with(eq(comment_id))
+            .returning(|_| Ok(Some(("worksheets".to_string(), None))));
         repo.expect_delete_by_id()
             .times(1)
             .with(eq(comment_id))
@@ -409,7 +450,7 @@ mod tests {
         app_state
             .expect_comments_repo()
             .with(eq(active_tenant_id))
-            .times(1)
+            .times(2)
             .returning(move |_| Ok(repo.clone()));
         app_state
             .expect_config()

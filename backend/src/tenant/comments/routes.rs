@@ -32,11 +32,13 @@ pub fn routes<A: AppStateInterface>(comments_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/post",
-                post(handler::post::<A>).route_layer(requires(Permission::Derived)),
+                post(handler::post::<A>)
+                    .route_layer(requires(&comments_module, Permission::Derived)),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>).route_layer(requires(Permission::Derived)),
+                delete(handler::delete::<A>)
+                    .route_layer(requires(&comments_module, Permission::Derived)),
             )
             .layer(from_fn_with_state(comments_module.clone(), require_auth))
             .with_state(comments_module),

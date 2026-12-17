@@ -191,8 +191,21 @@ pub async fn delete<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
     ValidJson(payload): ValidJson<TenantIdRequest>,
 ) -> HandlerResult {
+    // company.administer in the company named in the request, not in the
+    // active one (decision 18).
+    crate::access::check::check_in(
+        &checker,
+        claims.sub(),
+        payload.uuid,
+        crate::access::Permission::InNamedCompany(
+            crate::access::Module::Company,
+            crate::access::Action::Administer,
+        ),
+    )
+    .await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.delete(payload.uuid).await, app_state.clone()).await?;
     Ok(map_handler_err(

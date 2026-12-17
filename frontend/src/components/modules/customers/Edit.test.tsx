@@ -143,6 +143,42 @@ describe("customer editor mode", () => {
         });
     });
 
+    it("keeps the screen when the server refuses (403)", async () => {
+        mocks.id = "customer-id";
+        mocks.dispatch.mockImplementation((action: { kind: string }) => ({
+            unwrap: async () =>
+                action.kind === "accounts"
+                    ? { kind: "success", data: { data: [] } }
+                    : {
+                          kind: "http_error",
+                          status: 403,
+                          body: {
+                              error: {
+                                  message:
+                                      "Nincs jogosultsága ehhez a művelethez",
+                                  permission: "customers:edit",
+                              },
+                          },
+                      },
+        }));
+        render(<Edit />);
+
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "get" }),
+            ),
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
+
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "update" }),
+            ),
+        );
+        expect(screen.getByLabelText("Név")).toBeInTheDocument();
+        expect(mocks.navigate).not.toHaveBeenCalled();
+    });
+
     it("continues to create on the standalone creation route", async () => {
         render(<Edit />);
         fireEvent.click(screen.getByRole("button", { name: "Létrehozás" }));

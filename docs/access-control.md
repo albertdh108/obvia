@@ -161,7 +161,7 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 
 | Module | Routes | Mapping |
 |---|---|---|
-| company | `owner_profile/*`, `invoicing_settings/*`, `onboarding` (GET, POST, `/confirm`), `tenants/delete` | view: `get_full`, `invoicing_settings/get`, onboarding GET; administer: `owner_profile/update`, `invoicing_settings/update`, onboarding POST and `/confirm` (today `require_owner`), company delete (decision 18: the creator rule is dropped in R2; `tenants/delete` names the company in its body, so R2 checks the permission in that company, not in the active one) |
+| company | `owner_profile/*`, `invoicing_settings/*`, `onboarding` (GET, POST, `/confirm`), `tenants/delete` | view: `get_full`, `invoicing_settings/get`, onboarding GET; administer: `owner_profile/update`, `invoicing_settings/update`, onboarding POST and `/confirm` (`require_owner` until R2), company delete (decision 18: the creator rule is dropped since R2; `tenants/delete` names the company in its body, so the permission is checked in that company, not in the active one) |
 | users | new: members, invitations, roles, scopes, `access_audit` | view: members and roles; administer: invite, remove, grant, role editor, scopes |
 | audit_log | new: `access_audit` | view, export |
 | contacts | `customers/*` (customers and suppliers), `address/select_list`, `peppol/verify_customer` | std; `print` view; `verify_customer` update |
@@ -465,9 +465,10 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 |---|---|---|
 | R0 (built 17 Dec 2026) | ADR "role-based access control" (0016); `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes (and the 10 of `manager`) in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
 | R1 (built 17 Dec 2026) | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
-| R2 | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
+| R2 (built 17 Dec 2026) | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
 | R3 | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
 | R4a | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
+| R4c | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): a separate step after R4a, not built in R2. TOTP exists (`manager/auth`); the login refuses such a user without it, with a way to set it up | medium |
 | R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
@@ -492,9 +493,9 @@ every member holds every permission, and the only would-be refusals logged
 (`access would be refused`, level warn, with route template, method,
 permission, user) are a request without login or a company permission
 without an active company. From R1 report mode also logs the refusals of the
-roles, before R2 enforces them. The layer runs inside `require_feature` on
-the four report modules; R2 may move it outside, so a refusal comes before
-the pack check.
+roles; R2 enforces them and removes report mode. The layer ran inside
+`require_feature` on the four report modules; R2 moved it outside, so a
+refusal comes before the pack check.
 
 ### R1 as built (17 Dec 2026)
 
@@ -505,7 +506,7 @@ the pack check.
 | The nine standard roles (the eight of the table plus lid (overgang)) | `backend/src/access/roles.rs` |
 | At start, per company after its migrations, and when a company is created: standard roles written from the code (logged as `role_created`, `role_changed`), then each active member who never had a role gets the role of his `user_tenants.role` (`role_granted`, actor `migration`); members missing from the company's `users` table are copied from the main database. Each standard role and each member runs in a savepoint: one that fails (an e-mail address of another user in the company database, a custom role holding a standard key) does not stop the others. The outcome is stored in `access_setup` (complete, problems) and logged once per start; R2 refuses the users of an incomplete company with a clear message. A failure when a company is created is logged, not returned: the company exists, and the next start sets it up | `backend/src/access/repository.rs`, `common/database.rs`, `manager/tenants/service.rs` |
 | `obvia_cli access grant-instance-admin <email>`, `revoke-instance-admin`, `list-instance-admins`, `recover --tenant <id> --email <member>` (only when no active member is bedrijfsbeheerder). The commands do not migrate: with a pending migration they refuse. The e-mail address must match exactly, or be the only one that matches without case. The OS user is recorded as the operator, the actor is `cli`; the instance audit is written before the company grant commits | `backend/src/bin/obvia_cli.rs` |
-| Report mode by role: a module permission is checked against the user's roles in the company database; a would-be refusal is logged with reason "no role with the permission"; a company that is not set up, or whose roles cannot be read, is logged once per company every ten minutes, not per request; nothing is refused | `backend/src/access/layer.rs` |
+| Report mode by role (replaced by enforcement in R2): a module permission is checked against the user's roles in the company database; a would-be refusal is logged with reason "no role with the permission"; a company that is not set up, or whose roles cannot be read, is logged once per company every ten minutes, not per request; nothing is refused | `backend/src/access/layer.rs` |
 | Tests: role table against the catalogue and the decisions; the log of report mode; on a scratch database the migration, idempotence, no lockout, an e-mail clash and a taken standard key (the others still set up, the company marked incomplete, healed on the next run), the database guards and report mode by role; on copies of the main database and of a real company the same, plus the systeembeheerder flag and recovery | `roles.rs`, `tests.rs`, `db_tests.rs` |
 
 Active member: the `user_tenants` row and the user not deleted, the row
@@ -517,13 +518,42 @@ from the migration (and may since have lost it), is left alone. Not built
 in R1: `user_scopes` (R5) and `invitations` (R4a). Handler tests use an
 access repository that grants everything, so they are unchanged.
 
-Order: R0, R1, R2, R3, R4a, R4b; then R5, R6, R7 in any order. R0 can be
+### R2 as built (17 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| Deny by default: every route with a permission runs the check before the handler; without it 403 with `{"message", "permission"}` (message translated, ADR 0003), and the handler never runs. Without login 401, without an active company 403 | `backend/src/access/layer.rs`, `check.rs` |
+| Per request: the membership in the main database (active member: row and user not deleted, row `active`, user not `suspended`, `disabled` or `locked`), then one query in the company database for the roles' permissions and the `access_setup` state. On success `Access { user, tenant, granted, scopes }`, the `Permission` and the `Checker` go into the request | `check.rs` `check_in`, `repository.rs` `MembershipRepository`, `AccessRepository::check` |
+| A company not set up (`access_setup` missing or incomplete): the setup runs again for that company, at most once a minute, then the check is repeated; still incomplete: 403 "the company's permissions are not set up; contact the administrator", logged once per company every ten minutes. Membership or roles that cannot be read: 503, fail closed | `check.rs` |
+| Refusals for a missing permission, a non-member or a company not set up go to `access_audit` (`denied`, actor the user; detail: method, route template, permission, reason). At most one entry per company, user, method and route per minute; the next entry says how many were suppressed. No IP, body or query string. The foreign key on `actor_user_id` is dropped, so a refusal of a user missing from the company's `users` table is still written | `check.rs` `audit_refusal`, the R1 tenant migration |
+| `require_owner` on onboarding replaced by company.administer on the route. Company delete: `Permission::InNamedCompany(Company, Administer)`, checked in the company named in the body, with the same membership and role check; the creator rule is removed from the repository (decision 18). The systeembeheerder has no company access without membership (decision 14); deleting a company as systeembeheerder comes with R7 | `countries/onboarding.rs`, `manager/tenants/handler.rs`, `repository.rs` |
+| Derived routes: posting a comment and the activity feed need view on the module of the record (`resource_type`, e.g. `tasks` gives work.view, unknown types are refused); deleting a comment needs that view plus being its author or users.administer | `tenant/comments`, `tenant/activity_feed`, `check.rs` `module_of_resource` |
+| On the four report modules (VAT returns, VAT listings, 281.50, annual accounts) `require_feature` now runs per route inside the permission layer: a refusal comes before the pack check | their `routes.rs` |
+| Screens: a 403 shows the server's message in an error toast (or the translated 403 text without one), the screen stays; hiding menus and buttons is R3 | `frontend/src/lib/api/messages.ts` (unchanged), tests in `messages.test.ts`, `customers/Edit.test.tsx` |
+| Tests: a member without roles gets 403 on all 206 module routes; every standard role against every route, and a sample per role; the bedrijfsbeheerder keeps everything, lid (overgang) loses exactly onboarding POST and `/confirm`, company delete, owner profile and invoicing settings update; cross-tenant (another company active, delete by name of a company where the user is not a member or only lid, a user who left); a company not set up, retried once; audit throttling; unreadable access gives 503. On a scratch database and on copies of the four dev companies the same check against the real tables | `access/enforce_tests.rs`, `db_tests.rs` |
+
+222 routes with a permission: 206 module pairs, 1 in the named company,
+3 member, 8 self-service, 1 instance, 3 derived. Escalation through roles
+cannot be tested yet: no route grants a role or changes a member until R4a
+(the users module has no route); its tests come with R4a.
+Two queries per request, no cache (open question 1); measure before adding
+one.
+
+Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable
 route by route.
 
-`land-nl`: if it merges before R2, its two checks keep comparing the string
-until R2 replaces them; if after, the branch takes the new permissions when
-it is rebased. Either way the migration maps `'accountant'`.
+`land-nl`: R2 merges first, so the branch switches when it is rebased on
+it. Both permissions exist in the catalogue and the externe accountant holds
+both. The switch, in `land-nl`:
+
+| Where | Today (string check) | After R2 |
+|---|---|---|
+| `countries/routes.rs`, `PUT /api/countries/small_business` (KOR) | `matches!(role, Some("owner" \| "accountant"))` in `countries/handler.rs` `put_small_business` | `.route_layer(permission(&module, Module::VatReturns, Action::Administer))` on the PUT; the GET gets `requires(&module, Permission::Member)` (it is read by the pack view); the role check and its 403 text are removed from the handler |
+| `tenant/audit_file/routes.rs`, `GET /api/audit_file/xaf` (XAF) | `require_owner_or_accountant` in `tenant/audit_file/service.rs` | `.route_layer(permission(&module, Module::AccountingReports, Action::Export))` on the route, and `require_feature` moved from the router to the route, before the permission layer (as in `vat_returns/routes.rs`); the function and its call are removed |
+| tests | the handler tests per role (`owner`, `accountant`) | the role tests use the standard roles; the route test and `testing/permissions.txt` pick up the two routes (rewrite with `OBVIA_UPDATE_PERMISSIONS=1`) |
+
+The migration maps `'accountant'` to the externe accountant either way.
 
 ## Open questions
 

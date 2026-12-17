@@ -542,6 +542,11 @@ pub mod tests {
         {
             Ok(Arc::new(crate::access::repository::AllowAll))
         }
+        fn membership_repo(
+            &self,
+        ) -> Arc<dyn crate::access::repository::MembershipRepository + Send + Sync> {
+            Arc::new(crate::access::repository::AllowAll)
+        }
     }
 
     mock!(

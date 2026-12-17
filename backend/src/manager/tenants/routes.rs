@@ -18,7 +18,7 @@
  */
 
 use super::handler;
-use crate::access::{Action, Module, Permission, permission, requires};
+use crate::access::{Action, Module, Permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -32,30 +32,34 @@ pub fn routes<A: AppStateInterface>(tenants_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/create",
-                post(handler::create::<A>).route_layer(requires(Permission::Instance)),
+                post(handler::create::<A>)
+                    .route_layer(requires(&tenants_module, Permission::Instance)),
             )
             .route(
                 "/get",
-                get(handler::get::<A>).route_layer(requires(Permission::SelfService)),
+                get(handler::get::<A>)
+                    .route_layer(requires(&tenants_module, Permission::SelfService)),
             )
             .route(
                 "/get_resolved",
-                get(handler::get_resolved::<A>).route_layer(requires(Permission::SelfService)),
+                get(handler::get_resolved::<A>)
+                    .route_layer(requires(&tenants_module, Permission::SelfService)),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(requires(Permission::SelfService)),
+                get(handler::list::<A>)
+                    .route_layer(requires(&tenants_module, Permission::SelfService)),
             )
             .route(
                 "/activate",
-                post(handler::activate::<A>).route_layer(requires(Permission::SelfService)),
+                post(handler::activate::<A>)
+                    .route_layer(requires(&tenants_module, Permission::SelfService)),
             )
             .route(
                 "/delete",
-                post(handler::delete::<A>).route_layer(permission(
+                post(handler::delete::<A>).route_layer(requires(
                     &tenants_module,
-                    Module::Company,
-                    Action::Administer,
+                    Permission::InNamedCompany(Module::Company, Action::Administer),
                 )),
             )
             .layer(from_fn_with_state(tenants_module.clone(), require_auth))
