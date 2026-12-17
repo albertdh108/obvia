@@ -1,0 +1,273 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Role-based access control: the permission catalogue and the permission
+//! every route declares. Design in `docs/access-control.md`, decision in
+//! ADR 0016.
+//!
+//! Step R0: the catalogue (which module has which actions) and one declared
+//! permission per route, checked in report mode by [`layer`]. Roles, their
+//! tables and enforcement come in R1 and R2.
+
+pub mod layer;
+#[cfg(test)]
+mod tests;
+
+pub use layer::{PermissionLayer, permission, requires};
+
+use std::fmt;
+
+/// A functional area of the application. A role holds actions per module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Module {
+    Company,
+    Users,
+    AuditLog,
+    Contacts,
+    Products,
+    Taxes,
+    Quotes,
+    SalesInvoices,
+    PurchaseInvoices,
+    Peppol,
+    Bank,
+    JournalEntries,
+    Accounts,
+    Journals,
+    FiscalYears,
+    OpeningBalances,
+    AccountingReports,
+    VatReturns,
+    VatListings,
+    Fiches28150,
+    AnnualAccounts,
+    YearEnd,
+    Warehouses,
+    Stock,
+    Work,
+}
+
+impl Module {
+    /// The key stored in `role_permissions.module` and shown in
+    /// `module:action` strings.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Module::Company => "company",
+            Module::Users => "users",
+            Module::AuditLog => "audit_log",
+            Module::Contacts => "contacts",
+            Module::Products => "products",
+            Module::Taxes => "taxes",
+            Module::Quotes => "quotes",
+            Module::SalesInvoices => "sales_invoices",
+            Module::PurchaseInvoices => "purchase_invoices",
+            Module::Peppol => "peppol",
+            Module::Bank => "bank",
+            Module::JournalEntries => "journal_entries",
+            Module::Accounts => "accounts",
+            Module::Journals => "journals",
+            Module::FiscalYears => "fiscal_years",
+            Module::OpeningBalances => "opening_balances",
+            Module::AccountingReports => "accounting_reports",
+            Module::VatReturns => "vat_returns",
+            Module::VatListings => "vat_listings",
+            Module::Fiches28150 => "fiches_28150",
+            Module::AnnualAccounts => "annual_accounts",
+            Module::YearEnd => "year_end",
+            Module::Warehouses => "warehouses",
+            Module::Stock => "stock",
+            Module::Work => "work",
+        }
+    }
+}
+
+/// What a user does in a module. The meaning of each is in
+/// `docs/access-control.md`, "Actions".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Action {
+    /// Read records, lists, select lists, a PDF of one record.
+    View,
+    /// Make a draft or a new record.
+    Create,
+    /// Change a draft or a record that may still change.
+    Update,
+    /// Delete a draft or an unused record.
+    Delete,
+    /// Approve a document before it is final (segregation of duties).
+    Approve,
+    /// Make final and book: gives a number and an entry.
+    Post,
+    /// Take data out for reading or audit.
+    Export,
+    /// Produce or submit the official file of a declaration.
+    File,
+    /// Close a period or a year.
+    Close,
+    /// Settings of the module.
+    Administer,
+}
+
+impl Action {
+    pub const fn key(self) -> &'static str {
+        match self {
+            Action::View => "view",
+            Action::Create => "create",
+            Action::Update => "update",
+            Action::Delete => "delete",
+            Action::Approve => "approve",
+            Action::Post => "post",
+            Action::Export => "export",
+            Action::File => "file",
+            Action::Close => "close",
+            Action::Administer => "administer",
+        }
+    }
+}
+
+use Action::{Administer, Approve, Close, Create, Delete, Export, File, Post, Update, View};
+
+/// The pairs that exist; a role can hold no other. A new module adds its
+/// enum value, its line here and its routes.
+pub const CATALOGUE: &[(Module, &[Action])] = &[
+    (Module::Company, &[View, Administer]),
+    (Module::Users, &[View, Administer]),
+    (Module::AuditLog, &[View, Export]),
+    (Module::Contacts, &[View, Create, Update, Delete, Export]),
+    (Module::Products, &[View, Create, Update, Delete, Export]),
+    (Module::Taxes, &[View, Create, Update, Delete, Export]),
+    (
+        Module::Quotes,
+        &[View, Create, Update, Delete, Post, Export],
+    ),
+    (
+        Module::SalesInvoices,
+        &[View, Create, Update, Delete, Approve, Post, Export],
+    ),
+    (
+        Module::PurchaseInvoices,
+        &[View, Create, Update, Delete, Approve, Post, Export],
+    ),
+    (Module::Peppol, &[View, Administer]),
+    (
+        Module::Bank,
+        &[View, Create, Update, Delete, Approve, Post, Export],
+    ),
+    (
+        Module::JournalEntries,
+        &[View, Create, Update, Delete, Post, Export],
+    ),
+    (
+        Module::Accounts,
+        &[View, Create, Update, Delete, Export, Administer],
+    ),
+    (
+        Module::Journals,
+        &[View, Create, Update, Delete, Export, Administer],
+    ),
+    (Module::FiscalYears, &[View, Create, Update, Delete]),
+    (
+        Module::OpeningBalances,
+        &[View, Create, Update, Delete, Post, Export],
+    ),
+    (Module::AccountingReports, &[View, Export]),
+    (
+        Module::VatReturns,
+        &[
+            View, Create, Update, Delete, Close, File, Export, Administer,
+        ],
+    ),
+    (Module::VatListings, &[View, File, Export]),
+    (Module::Fiches28150, &[View, Update, File]),
+    (
+        Module::AnnualAccounts,
+        &[View, Update, Delete, File, Export],
+    ),
+    (Module::YearEnd, &[View, Close]),
+    (Module::Warehouses, &[View, Create, Update, Delete]),
+    (Module::Stock, &[View, Create, Update, Delete, Export]),
+    (Module::Work, &[View, Create, Update, Delete]),
+];
+
+/// Modules in the catalogue whose routes come in a later step (R4: members,
+/// roles, audit log). Every other module has at least one route.
+pub const MODULES_WITHOUT_ROUTES_YET: &[Module] = &[Module::Users, Module::AuditLog];
+
+/// Whether the pair is in [`CATALOGUE`].
+pub fn in_catalogue(module: Module, action: Action) -> bool {
+    CATALOGUE
+        .iter()
+        .any(|(m, actions)| *m == module && actions.contains(&action))
+}
+
+/// What a route needs. Every route of the API declares exactly one, except
+/// the [`PUBLIC_ROUTES`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Permission {
+    /// An action in a module of the active company, granted through roles.
+    Grant(Module, Action),
+    /// Any member of the active company: country data the screens need.
+    Member,
+    /// The user's own account and the companies he belongs to.
+    SelfService,
+    /// An instance action (creating a company): the systeembeheerder, or any
+    /// user while the instance allows self-service companies (decision 16).
+    Instance,
+    /// Comments and the activity feed: decided by the module of the record
+    /// they belong to, in the handler (R2). Needs an active company.
+    Derived,
+}
+
+impl Permission {
+    /// Whether the permission is about the active company.
+    pub const fn needs_company(self) -> bool {
+        matches!(
+            self,
+            Permission::Grant(..) | Permission::Member | Permission::Derived
+        )
+    }
+}
+
+impl fmt::Display for Permission {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Permission::Grant(module, action) => {
+                write!(f, "{}:{}", module.key(), action.key())
+            }
+            Permission::Member => f.write_str("member"),
+            Permission::SelfService => f.write_str("self"),
+            Permission::Instance => f.write_str("instance"),
+            Permission::Derived => f.write_str("derived"),
+        }
+    }
+}
+
+/// Routes without a permission and without `require_auth`: register, log
+/// in, e-mail verification, new password, token refresh and log out. The
+/// API docs (`/api/swagger-ui`, `/api/api-docs`) are outside the API
+/// router. Method and path as in the OpenAPI document.
+pub const PUBLIC_ROUTES: &[(&str, &str)] = &[
+    ("post", "/api/auth/register"),
+    ("post", "/api/auth/login"),
+    ("get", "/api/auth/verify_email"),
+    ("post", "/api/auth/resend_email_verification"),
+    ("post", "/api/auth/forgotten_password"),
+    ("post", "/api/auth/new_password"),
+    ("post", "/api/auth/t/refresh"),
+    ("post", "/api/auth/t/logout"),
+];

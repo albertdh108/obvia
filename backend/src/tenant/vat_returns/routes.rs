@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
@@ -30,15 +31,47 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/vat_returns",
         Router::new()
-            .route("/list", get(handler::list::<A>))
-            .route("/get", get(handler::get::<A>))
-            .route("/create", post(handler::create::<A>))
-            .route("/update", put(handler::update::<A>))
-            .route("/close", post(handler::close::<A>))
-            .route("/lines", get(handler::lines::<A>))
-            .route("/without_grids", get(handler::without_grids::<A>))
-            .route("/xml", get(handler::xml::<A>))
-            .route("/delete", delete(handler::delete::<A>))
+            .route(
+                "/list",
+                get(handler::list::<A>).route_layer(permission(Module::VatReturns, Action::View)),
+            )
+            .route(
+                "/get",
+                get(handler::get::<A>).route_layer(permission(Module::VatReturns, Action::View)),
+            )
+            .route(
+                "/create",
+                post(handler::create::<A>)
+                    .route_layer(permission(Module::VatReturns, Action::Create)),
+            )
+            .route(
+                "/update",
+                put(handler::update::<A>)
+                    .route_layer(permission(Module::VatReturns, Action::Update)),
+            )
+            .route(
+                "/close",
+                post(handler::close::<A>)
+                    .route_layer(permission(Module::VatReturns, Action::Close)),
+            )
+            .route(
+                "/lines",
+                get(handler::lines::<A>).route_layer(permission(Module::VatReturns, Action::View)),
+            )
+            .route(
+                "/without_grids",
+                get(handler::without_grids::<A>)
+                    .route_layer(permission(Module::VatReturns, Action::View)),
+            )
+            .route(
+                "/xml",
+                get(handler::xml::<A>).route_layer(permission(Module::VatReturns, Action::File)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(permission(Module::VatReturns, Action::Delete)),
+            )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("vat_returns")),
                 require_feature::<A>,

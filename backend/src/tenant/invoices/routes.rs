@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,15 +30,50 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/invoices",
         Router::new()
-            .route("/get", get(handler::get::<A>))
-            .route("/list", get(handler::list::<A>))
-            .route("/create", post(handler::create::<A>))
-            .route("/update", put(handler::update::<A>))
-            .route("/delete", delete(handler::delete::<A>))
-            .route("/finalize", post(handler::finalize::<A>))
-            .route("/credit", post(handler::credit::<A>))
-            .route("/print", get(handler::print::<A>))
-            .route("/send", post(handler::send::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>).route_layer(permission(Module::SalesInvoices, Action::View)),
+            )
+            .route(
+                "/list",
+                get(handler::list::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::View)),
+            )
+            .route(
+                "/create",
+                post(handler::create::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Create)),
+            )
+            .route(
+                "/update",
+                put(handler::update::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Update)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Delete)),
+            )
+            .route(
+                "/finalize",
+                post(handler::finalize::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Post)),
+            )
+            .route(
+                "/credit",
+                post(handler::credit::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Create)),
+            )
+            .route(
+                "/print",
+                get(handler::print::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::View)),
+            )
+            .route(
+                "/send",
+                post(handler::send::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Post)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

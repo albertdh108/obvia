@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,8 +30,16 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/accounting_reports",
         Router::new()
-            .route("/trial_balance", get(handler::trial_balance::<A>))
-            .route("/general_ledger", get(handler::general_ledger::<A>))
+            .route(
+                "/trial_balance",
+                get(handler::trial_balance::<A>)
+                    .route_layer(permission(Module::AccountingReports, Action::View)),
+            )
+            .route(
+                "/general_ledger",
+                get(handler::general_ledger::<A>)
+                    .route_layer(permission(Module::AccountingReports, Action::View)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

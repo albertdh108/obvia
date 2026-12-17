@@ -18,12 +18,13 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::{get, post, put};
+use axum::routing::{delete, get, post, put};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
@@ -32,16 +33,42 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/company",
-                get(handler::company::<A>).put(handler::save_company::<A>),
+                get(handler::company::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::View))
+                    .merge(
+                        put(handler::save_company::<A>)
+                            .route_layer(permission(Module::AnnualAccounts, Action::Update)),
+                    ),
             )
-            .route("/get", get(handler::get::<A>))
-            .route("/save", put(handler::save::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::View)),
+            )
+            .route(
+                "/save",
+                put(handler::save::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::Update)),
+            )
             .route(
                 "/previous_filing",
-                post(handler::previous_filing::<A>).delete(handler::remove_previous_filing::<A>),
+                post(handler::previous_filing::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::Update))
+                    .merge(
+                        delete(handler::remove_previous_filing::<A>)
+                            .route_layer(permission(Module::AnnualAccounts, Action::Delete)),
+                    ),
             )
-            .route("/xbrl", get(handler::xbrl::<A>))
-            .route("/pdf", get(handler::pdf::<A>))
+            .route(
+                "/xbrl",
+                get(handler::xbrl::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::File)),
+            )
+            .route(
+                "/pdf",
+                get(handler::pdf::<A>)
+                    .route_layer(permission(Module::AnnualAccounts, Action::Export)),
+            )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("annual_accounts")),
                 require_feature::<A>,

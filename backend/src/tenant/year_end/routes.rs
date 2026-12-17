@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,9 +30,18 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/year_end",
         Router::new()
-            .route("/preview", get(handler::preview::<A>))
-            .route("/simulate", post(handler::simulate::<A>))
-            .route("/close", post(handler::close::<A>))
+            .route(
+                "/preview",
+                get(handler::preview::<A>).route_layer(permission(Module::YearEnd, Action::View)),
+            )
+            .route(
+                "/simulate",
+                post(handler::simulate::<A>).route_layer(permission(Module::YearEnd, Action::View)),
+            )
+            .route(
+                "/close",
+                post(handler::close::<A>).route_layer(permission(Module::YearEnd, Action::Close)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

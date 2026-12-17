@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,13 +30,41 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/journal_entries",
         Router::new()
-            .route("/get", get(handler::get::<A>))
-            .route("/list", get(handler::list::<A>))
-            .route("/create", post(handler::create::<A>))
-            .route("/update", put(handler::update::<A>))
-            .route("/delete", delete(handler::delete::<A>))
-            .route("/post", post(handler::post::<A>))
-            .route("/reverse", post(handler::reverse::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::View)),
+            )
+            .route(
+                "/list",
+                get(handler::list::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::View)),
+            )
+            .route(
+                "/create",
+                post(handler::create::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::Create)),
+            )
+            .route(
+                "/update",
+                put(handler::update::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::Update)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::Delete)),
+            )
+            .route(
+                "/post",
+                post(handler::post::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::Post)),
+            )
+            .route(
+                "/reverse",
+                post(handler::reverse::<A>)
+                    .route_layer(permission(Module::JournalEntries, Action::Post)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

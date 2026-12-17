@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
@@ -30,10 +31,25 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/vat_listings",
         Router::new()
-            .route("/clients", get(handler::clients::<A>))
-            .route("/clients_xml", get(handler::clients_xml::<A>))
-            .route("/intra", get(handler::intra::<A>))
-            .route("/intra_xml", get(handler::intra_xml::<A>))
+            .route(
+                "/clients",
+                get(handler::clients::<A>)
+                    .route_layer(permission(Module::VatListings, Action::View)),
+            )
+            .route(
+                "/clients_xml",
+                get(handler::clients_xml::<A>)
+                    .route_layer(permission(Module::VatListings, Action::File)),
+            )
+            .route(
+                "/intra",
+                get(handler::intra::<A>).route_layer(permission(Module::VatListings, Action::View)),
+            )
+            .route(
+                "/intra_xml",
+                get(handler::intra_xml::<A>)
+                    .route_layer(permission(Module::VatListings, Action::File)),
+            )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("vat_listings")),
                 require_feature::<A>,

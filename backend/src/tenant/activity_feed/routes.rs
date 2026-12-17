@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use super::handler;
+use crate::access::{Permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::middleware::from_fn_with_state;
@@ -29,7 +30,10 @@ pub fn routes<A: AppStateInterface>(activity_feed_module: Arc<A>) -> Router {
     Router::new().nest(
         "/activity_feed",
         Router::new()
-            .route("/list", get(handler::list::<A>))
+            .route(
+                "/list",
+                get(handler::list::<A>).route_layer(requires(Permission::Derived)),
+            )
             .layer(from_fn_with_state(
                 activity_feed_module.clone(),
                 require_auth,

@@ -18,6 +18,7 @@
  */
 
 #![forbid(unsafe_code)]
+pub mod access;
 pub mod common;
 pub mod countries;
 pub mod manager;

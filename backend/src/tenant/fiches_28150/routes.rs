@@ -18,12 +18,13 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use std::sync::Arc;
 
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
@@ -32,11 +33,27 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/beneficiary",
-                get(handler::beneficiary::<A>).put(handler::save_beneficiary::<A>),
+                get(handler::beneficiary::<A>)
+                    .route_layer(permission(Module::Fiches28150, Action::View))
+                    .merge(
+                        put(handler::save_beneficiary::<A>)
+                            .route_layer(permission(Module::Fiches28150, Action::Update)),
+                    ),
             )
-            .route("/beneficiary/check", post(handler::check_beneficiary::<A>))
-            .route("/report", get(handler::report::<A>))
-            .route("/jsonl", get(handler::jsonl::<A>))
+            .route(
+                "/beneficiary/check",
+                post(handler::check_beneficiary::<A>)
+                    .route_layer(permission(Module::Fiches28150, Action::Update)),
+            )
+            .route(
+                "/report",
+                get(handler::report::<A>)
+                    .route_layer(permission(Module::Fiches28150, Action::View)),
+            )
+            .route(
+                "/jsonl",
+                get(handler::jsonl::<A>).route_layer(permission(Module::Fiches28150, Action::File)),
+            )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("fiches_28150")),
                 require_feature::<A>,

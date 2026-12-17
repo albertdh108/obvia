@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,15 +30,46 @@ pub fn routes<A: AppStateInterface>(customers_module: Arc<A>) -> Router {
     Router::new().nest(
         "/customers",
         Router::new()
-            .route("/get", get(handler::get::<A>))
-            .route("/get_resolved", get(handler::get_resolved::<A>))
-            .route("/get_full", get(handler::get_full::<A>))
-            .route("/list", get(handler::list::<A>))
-            .route("/select_list", get(handler::select_list::<A>))
-            .route("/create", post(handler::create::<A>))
-            .route("/update", put(handler::update::<A>))
-            .route("/delete", delete(handler::delete::<A>))
-            .route("/print", get(handler::print::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>).route_layer(permission(Module::Contacts, Action::View)),
+            )
+            .route(
+                "/get_resolved",
+                get(handler::get_resolved::<A>)
+                    .route_layer(permission(Module::Contacts, Action::View)),
+            )
+            .route(
+                "/get_full",
+                get(handler::get_full::<A>).route_layer(permission(Module::Contacts, Action::View)),
+            )
+            .route(
+                "/list",
+                get(handler::list::<A>).route_layer(permission(Module::Contacts, Action::View)),
+            )
+            .route(
+                "/select_list",
+                get(handler::select_list::<A>)
+                    .route_layer(permission(Module::Contacts, Action::View)),
+            )
+            .route(
+                "/create",
+                post(handler::create::<A>)
+                    .route_layer(permission(Module::Contacts, Action::Create)),
+            )
+            .route(
+                "/update",
+                put(handler::update::<A>).route_layer(permission(Module::Contacts, Action::Update)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(permission(Module::Contacts, Action::Delete)),
+            )
+            .route(
+                "/print",
+                get(handler::print::<A>).route_layer(permission(Module::Contacts, Action::View)),
+            )
             .layer(from_fn_with_state(customers_module.clone(), require_auth))
             .with_state(customers_module),
     )

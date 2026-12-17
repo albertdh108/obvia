@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::CODA;
 use crate::countries::middleware::{Feature, require_feature};
@@ -32,8 +33,14 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/bank_statements",
         Router::new()
-            .route("/get", get(handler::get::<A>))
-            .route("/list", get(handler::list::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>).route_layer(permission(Module::Bank, Action::View)),
+            )
+            .route(
+                "/list",
+                get(handler::list::<A>).route_layer(permission(Module::Bank, Action::View)),
+            )
             .route(
                 "/import",
                 // 5 MB file plus the rest of the form.
@@ -42,17 +49,36 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     .layer(from_fn_with_state(
                         (module.clone(), Feature::BankFormat(CODA)),
                         require_feature::<A>,
-                    )),
+                    ))
+                    .route_layer(permission(Module::Bank, Action::Create)),
             )
-            .route("/delete", delete(handler::delete::<A>))
-            .route("/post", post(handler::post::<A>))
-            .route("/lines/allocate", post(handler::allocate::<A>))
-            .route("/lines/unallocate", post(handler::unallocate::<A>))
+            .route(
+                "/delete",
+                delete(handler::delete::<A>).route_layer(permission(Module::Bank, Action::Delete)),
+            )
+            .route(
+                "/post",
+                post(handler::post::<A>).route_layer(permission(Module::Bank, Action::Post)),
+            )
+            .route(
+                "/lines/allocate",
+                post(handler::allocate::<A>).route_layer(permission(Module::Bank, Action::Update)),
+            )
+            .route(
+                "/lines/unallocate",
+                post(handler::unallocate::<A>)
+                    .route_layer(permission(Module::Bank, Action::Update)),
+            )
             .route(
                 "/lines/accept_suggestion",
-                post(handler::accept_suggestion::<A>),
+                post(handler::accept_suggestion::<A>)
+                    .route_layer(permission(Module::Bank, Action::Update)),
             )
-            .route("/open_documents", get(handler::open_documents::<A>))
+            .route(
+                "/open_documents",
+                get(handler::open_documents::<A>)
+                    .route_layer(permission(Module::Bank, Action::View)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

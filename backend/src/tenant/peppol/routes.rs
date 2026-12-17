@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,15 +30,50 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/peppol",
         Router::new()
-            .route("/status", get(handler::status::<A>))
-            .route("/register_company", post(handler::register_company::<A>))
-            .route("/verify_customer", post(handler::verify_customer::<A>))
-            .route("/send", post(handler::send::<A>))
-            .route("/refresh", post(handler::refresh::<A>))
-            .route("/fetch", post(handler::fetch::<A>))
-            .route("/inbox", get(handler::inbox::<A>))
-            .route("/retry_import", post(handler::retry_import::<A>))
-            .route("/xml", get(handler::xml::<A>))
+            .route(
+                "/status",
+                get(handler::status::<A>).route_layer(permission(Module::Peppol, Action::View)),
+            )
+            .route(
+                "/register_company",
+                post(handler::register_company::<A>)
+                    .route_layer(permission(Module::Peppol, Action::Administer)),
+            )
+            .route(
+                "/verify_customer",
+                post(handler::verify_customer::<A>)
+                    .route_layer(permission(Module::Contacts, Action::Update)),
+            )
+            .route(
+                "/send",
+                post(handler::send::<A>)
+                    .route_layer(permission(Module::SalesInvoices, Action::Post)),
+            )
+            .route(
+                "/refresh",
+                post(handler::refresh::<A>)
+                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+            )
+            .route(
+                "/fetch",
+                post(handler::fetch::<A>)
+                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+            )
+            .route(
+                "/inbox",
+                get(handler::inbox::<A>)
+                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+            )
+            .route(
+                "/retry_import",
+                post(handler::retry_import::<A>)
+                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+            )
+            .route(
+                "/xml",
+                get(handler::xml::<A>)
+                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

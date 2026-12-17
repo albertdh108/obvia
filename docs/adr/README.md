@@ -28,6 +28,7 @@ their dates are the dates in the design documents and commits they come from.
 | [0013](0013-odoo-as-functional-reference-only.md) | Odoo Community and OCA as functional reference only | 10 Dec 2026 | accepted |
 | [0014](0014-official-schemas-and-derived-data.md) | Official schemas out of git, derived data in with a source note | 11 Dec 2026 | accepted |
 | [0015](0015-vat-period-lock.md) | VAT periods locked after closing | 10 Dec 2026 | accepted |
+| [0016](0016-role-based-access-control.md) | Role-based access control, deny by default in the server | 17 Dec 2026 | accepted |
 
 ## Template
 

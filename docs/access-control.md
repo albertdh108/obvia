@@ -3,8 +3,8 @@
 Design of role-based access control inside a company and on the instance.
 It closes backlog item 5 of `risks-and-roadmap.md` ("Roles inside a
 company") and risk 3 of `architecture.md` ("No authorisation inside a
-company"). No code yet: this document is for the owner's decisions at the
-end.
+company"). The owner approved the 20 decisions at the end on 17 Dec 2026
+(ADR 0016). Step R0 is built (below, "Steps").
 
 Principles:
 
@@ -122,8 +122,10 @@ pub enum Action { View, Create, Update, Delete, Approve, Post, Export, File, Clo
 /// The pairs that exist; a role can hold no other.
 pub const CATALOGUE: &[(Module, &[Action])] = &[ ... ];
 
-pub struct Permission(pub Module, pub Action);
+pub enum Permission { Grant(Module, Action), Member, SelfService, Instance, Derived }
 ```
+
+Built in R0: `backend/src/access/mod.rs` (25 modules).
 
 The catalogue (which module has which actions) is code, the roles are data.
 `role_permissions` stores `module` and `action` as text; the server refuses
@@ -159,7 +161,7 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 
 | Module | Routes | Mapping |
 |---|---|---|
-| company | `owner_profile/*`, `invoicing_settings/*`, `onboarding` (GET, POST, `/confirm`), `tenants/delete` | view: `get_full`, `invoicing_settings/get`, onboarding GET; administer: `owner_profile/update`, `invoicing_settings/update`, onboarding POST and `/confirm` (today `require_owner`), company delete (and still the creator, decision 18) |
+| company | `owner_profile/*`, `invoicing_settings/*`, `onboarding` (GET, POST, `/confirm`), `tenants/delete` | view: `get_full`, `invoicing_settings/get`, onboarding GET; administer: `owner_profile/update`, `invoicing_settings/update`, onboarding POST and `/confirm` (today `require_owner`), company delete (decision 18: the creator rule is dropped in R2; `tenants/delete` names the company in its body, so R2 checks the permission in that company, not in the active one) |
 | users | new: members, invitations, roles, scopes, `access_audit` | view: members and roles; administer: invite, remove, grant, role editor, scopes |
 | audit_log | new: `access_audit` | view, export |
 | contacts | `customers/*` (customers and suppliers), `address/select_list`, `peppol/verify_customer` | std; `print` view; `verify_customer` update |
@@ -459,7 +461,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 
 | Step | Content | Size |
 |---|---|---|
-| R0 | ADR "role-based access control"; `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
+| R0 (built 17 Dec 2026) | ADR "role-based access control" (0016); `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes (and the 10 of `manager`) in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
 | R1 | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
 | R2 | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
 | R3 | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
@@ -469,6 +471,27 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
 | R7 | Systeembeheerder screens: companies, users, self-service setting, recovery visible | small |
 | later | payment authorisation and IBAN confirmation (with pain.001); MCP tools on the same checks; scopes per legal entity, department, project when those exist; roles for production and projects when those modules exist | |
+
+### R0 as built (17 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| Catalogue, `Permission`, `PUBLIC_ROUTES` | `backend/src/access/mod.rs` |
+| Layer `permission(module, action)` and `requires(permission)`, a `route_layer` on every method route | `backend/src/access/layer.rs`, every `routes.rs` |
+| Route test: every OpenAPI operation that is not public is probed through the full router and must answer with its declared permission, from the catalogue; every catalogue module except users and audit_log (R4) has a route | `backend/src/access/tests.rs` |
+| Source test: method routes in all `routes.rs` = OpenAPI operations | same |
+| Table of route and permission | `backend/testing/permissions.txt` (222 routes; rewrite with `OBVIA_UPDATE_PERMISSIONS=1 cargo test --lib access::`) |
+
+230 method routes: 8 public, 222 with a permission (207 module pairs,
+3 member, 8 self-service, 1 instance, 3 derived; 10 of them in `manager`).
+Report mode reads only the token: the roles do not exist until R1, so
+every member holds every permission, and the only would-be refusals logged
+(`access would be refused`, level warn, with route template, method,
+permission, user) are a request without login or a company permission
+without an active company. From R1 report mode also logs the refusals of the
+roles, before R2 enforces them. The layer runs inside `require_feature` on
+the four report modules; R2 may move it outside, so a refusal comes before
+the pack check.
 
 Order: R0, R1, R2, R3, R4a, R4b; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable
@@ -493,7 +516,9 @@ it is rebased. Either way the migration maps `'accountant'`.
 
 ## Decisions for the owner
 
-| Nr | Question | Recommendation |
+All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016).
+
+| Nr | Question | Recommendation (approved 17 Dec 2026) |
 |---|---|---|
 | 1 | Existing `'member'` rows: which role? | A transitional role "lid (overgang)" with everything except user and company administration: today's rights exactly, nobody locked out; the bedrijfsbeheerder is reminded to assign real roles |
 | 2 | Does the bedrijfsbeheerder hold every permission, also of modules added later? | Yes (`all_permissions`), only for that role |

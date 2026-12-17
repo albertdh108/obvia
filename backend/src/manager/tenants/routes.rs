@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, Permission, permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,12 +30,31 @@ pub fn routes<A: AppStateInterface>(tenants_module: Arc<A>) -> Router {
     Router::new().nest(
         "/tenants",
         Router::new()
-            .route("/create", post(handler::create::<A>))
-            .route("/get", get(handler::get::<A>))
-            .route("/get_resolved", get(handler::get_resolved::<A>))
-            .route("/list", get(handler::list::<A>))
-            .route("/activate", post(handler::activate::<A>))
-            .route("/delete", post(handler::delete::<A>))
+            .route(
+                "/create",
+                post(handler::create::<A>).route_layer(requires(Permission::Instance)),
+            )
+            .route(
+                "/get",
+                get(handler::get::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/get_resolved",
+                get(handler::get_resolved::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/list",
+                get(handler::list::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/activate",
+                post(handler::activate::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/delete",
+                post(handler::delete::<A>)
+                    .route_layer(permission(Module::Company, Action::Administer)),
+            )
             .layer(from_fn_with_state(tenants_module.clone(), require_auth))
             .with_state(tenants_module),
     )

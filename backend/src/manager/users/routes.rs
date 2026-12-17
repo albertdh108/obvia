@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::middleware::from_fn_with_state;
@@ -31,10 +32,22 @@ pub fn routes<A: AppStateInterface>(users_module: Arc<A>) -> Router {
     Router::new().nest(
         "/users",
         Router::new()
-            .route("/get_claims", get(handler::get_claims::<A>))
-            .route("/otp/enable", get(handler::otp_enable::<A>))
-            .route("/otp/verify", post(handler::otp_verify::<A>))
-            .route("/otp/disable", post(handler::otp_disable::<A>))
+            .route(
+                "/get_claims",
+                get(handler::get_claims::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/otp/enable",
+                get(handler::otp_enable::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/otp/verify",
+                post(handler::otp_verify::<A>).route_layer(requires(Permission::SelfService)),
+            )
+            .route(
+                "/otp/disable",
+                post(handler::otp_disable::<A>).route_layer(requires(Permission::SelfService)),
+            )
             .layer(from_fn_with_state(users_module.clone(), require_auth))
             .with_state(users_module),
     )

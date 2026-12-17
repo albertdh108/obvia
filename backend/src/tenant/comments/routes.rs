@@ -20,6 +20,7 @@
 use std::sync::Arc;
 
 use super::handler;
+use crate::access::{Permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::middleware::from_fn_with_state;
@@ -29,8 +30,14 @@ pub fn routes<A: AppStateInterface>(comments_module: Arc<A>) -> Router {
     Router::new().nest(
         "/comments",
         Router::new()
-            .route("/post", post(handler::post::<A>))
-            .route("/delete", delete(handler::delete::<A>))
+            .route(
+                "/post",
+                post(handler::post::<A>).route_layer(requires(Permission::Derived)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>).route_layer(requires(Permission::Derived)),
+            )
             .layer(from_fn_with_state(comments_module.clone(), require_auth))
             .with_state(comments_module),
     )

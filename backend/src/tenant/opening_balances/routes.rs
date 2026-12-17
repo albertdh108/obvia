@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -30,16 +31,37 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/opening_balances",
         Router::new()
-            .route("/get", get(handler::get::<A>))
-            .route("/save", put(handler::save::<A>))
+            .route(
+                "/get",
+                get(handler::get::<A>)
+                    .route_layer(permission(Module::OpeningBalances, Action::View)),
+            )
+            .route(
+                "/save",
+                put(handler::save::<A>)
+                    .route_layer(permission(Module::OpeningBalances, Action::Update)),
+            )
             .route(
                 "/import",
                 post(handler::import::<A>)
-                    .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024)),
+                    .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 64 * 1024))
+                    .route_layer(permission(Module::OpeningBalances, Action::Create)),
             )
-            .route("/post", post(handler::post::<A>))
-            .route("/delete", delete(handler::delete::<A>))
-            .route("/open_items", get(handler::open_items::<A>))
+            .route(
+                "/post",
+                post(handler::post::<A>)
+                    .route_layer(permission(Module::OpeningBalances, Action::Post)),
+            )
+            .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(permission(Module::OpeningBalances, Action::Delete)),
+            )
+            .route(
+                "/open_items",
+                get(handler::open_items::<A>)
+                    .route_layer(permission(Module::OpeningBalances, Action::View)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

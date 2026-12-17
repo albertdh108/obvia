@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, Permission, permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -29,17 +30,35 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     let onboarding = Router::new()
         .route(
             "/",
-            get(super::onboarding::get_status::<A>).post(super::onboarding::install::<A>),
+            get(super::onboarding::get_status::<A>)
+                .route_layer(permission(Module::Company, Action::View))
+                .merge(
+                    post(super::onboarding::install::<A>)
+                        .route_layer(permission(Module::Company, Action::Administer)),
+                ),
         )
-        .route("/confirm", post(super::onboarding::confirm::<A>))
+        .route(
+            "/confirm",
+            post(super::onboarding::confirm::<A>)
+                .route_layer(permission(Module::Company, Action::Administer)),
+        )
         .layer(from_fn_with_state(module.clone(), require_auth))
         .with_state(module.clone());
     Router::new().nest("/onboarding", onboarding).nest(
         "/countries",
         Router::new()
-            .route("/legal_mentions", get(handler::get_legal_mentions::<A>))
-            .route("/company", get(handler::get_company::<A>))
-            .route("/", get(handler::get_countries::<A>))
+            .route(
+                "/legal_mentions",
+                get(handler::get_legal_mentions::<A>).route_layer(requires(Permission::Member)),
+            )
+            .route(
+                "/company",
+                get(handler::get_company::<A>).route_layer(requires(Permission::Member)),
+            )
+            .route(
+                "/",
+                get(handler::get_countries::<A>).route_layer(requires(Permission::Member)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )
