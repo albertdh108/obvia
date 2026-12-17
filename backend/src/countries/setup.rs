@@ -61,6 +61,12 @@ pub struct Setup {
     pub accounts: BTreeMap<String, String>,
     /// The account of the bank journal made with the IBAN.
     pub bank_account: Option<String>,
+    /// Manual VAT grids of the return (typed in, not from documents) to the
+    /// account the settlement entry books them on (the Netherlands: 1d
+    /// privégebruik on 1515). A typed-in VAT grid the settlement books
+    /// needs one.
+    #[serde(default)]
+    pub manual_vat_accounts: BTreeMap<String, String>,
     pub source: Source,
 }
 
@@ -119,6 +125,18 @@ pub static NL: LazyLock<Setup> = LazyLock::new(|| {
         include_str!("../../../countries/nl/setup.json"),
     )
 });
+/// The setup file of a country, also of a pack not yet offered (its
+/// account choices hold for a company already on it, e.g. the accounts of
+/// the typed-in VAT grids).
+pub fn of_country(country: &str) -> Option<&'static Setup> {
+    match country {
+        "BE" => Some(&BE),
+        "HU" => Some(&HU),
+        "NL" => Some(&NL),
+        _ => None,
+    }
+}
+
 pub static BE_RATES: LazyLock<DatedList<VatRate>> = LazyLock::new(|| {
     parse_rates(
         "be/vat_rates.json",
@@ -251,11 +269,17 @@ mod tests {
                     .iter()
                     .map(|a| a["code"].as_str().unwrap().to_string())
                     .collect();
-                for code in setup.accounts.values().chain(setup.bank_account.iter()) {
+                for code in setup
+                    .accounts
+                    .values()
+                    .chain(setup.bank_account.iter())
+                    .chain(setup.manual_vat_accounts.values())
+                {
                     assert!(codes.contains(code), "{code} not in {name}");
                 }
             } else {
                 assert!(setup.accounts.is_empty() && setup.bank_account.is_none());
+                assert!(setup.manual_vat_accounts.is_empty());
             }
             let rates = pack.vat_rates(on);
             assert!(!rates.is_empty(), "{}", pack.country());

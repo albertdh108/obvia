@@ -58,20 +58,168 @@ impl SmallBusinessExemption {
     }
 }
 
-/// The company's setting.
-#[derive(
-    Clone, Debug, Default, PartialEq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema,
-)]
+/// A period the exemption applied, from its first day to its last
+/// (`None`: it still applies).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct Period {
+    pub start_date: NaiveDate,
+    pub end_date: Option<NaiveDate>,
+}
+
+impl Period {
+    pub fn covers(&self, date: NaiveDate) -> bool {
+        self.start_date <= date && self.end_date.is_none_or(|end| date <= end)
+    }
+}
+
+/// The company's exemption: the periods it applied (history), and the last
+/// one. Turning it off ends the open period; it does not change the past.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct Setting {
+    /// The last period is still open.
     pub enabled: bool,
-    /// The first day the exemption applies.
+    /// The first day of the last period.
     pub start_date: Option<NaiveDate>,
+    /// The last day of the last period, once it ended.
+    pub end_date: Option<NaiveDate>,
+    /// All periods, oldest first.
+    pub periods: Vec<Period>,
 }
 
 impl Setting {
-    /// Whether the exemption applies to a document of `date`.
+    pub fn of(periods: Vec<Period>) -> Self {
+        let last = periods.last();
+        Setting {
+            enabled: last.is_some_and(|p| p.end_date.is_none()),
+            start_date: last.map(|p| p.start_date),
+            end_date: last.and_then(|p| p.end_date),
+            periods,
+        }
+    }
+
+    /// Open from `start`.
+    pub fn open_from(start: NaiveDate) -> Self {
+        Self::of(vec![Period {
+            start_date: start,
+            end_date: None,
+        }])
+    }
+
+    /// Whether the exemption applies to a document of `date`: a period
+    /// covers it.
     pub fn applies_on(&self, date: NaiveDate) -> bool {
-        self.enabled && self.start_date.is_some_and(|start| start <= date)
+        self.periods.iter().any(|p| p.covers(date))
+    }
+
+    fn open(&self) -> Option<&Period> {
+        self.periods.last().filter(|p| p.end_date.is_none())
+    }
+}
+
+/// Turning the exemption on from `start_date`, or off with `end_date` as
+/// its last day (default: yesterday, or the day of the last document under
+/// the exemption when that is later).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, utoipa::ToSchema)]
+pub struct Switch {
+    pub enabled: bool,
+    pub start_date: Option<NaiveDate>,
+    #[serde(default)]
+    pub end_date: Option<NaiveDate>,
+}
+
+/// What the books say when the exemption is switched.
+#[derive(Clone, Debug, Default)]
+pub struct SwitchFacts {
+    pub today: NaiveDate,
+    pub setting: Setting,
+    /// The limit of the pack on the start day; `None`: no exemption.
+    pub limit: Option<BigDecimal>,
+    /// The domestic turnover of the start day's year.
+    pub turnover: BigDecimal,
+    /// The last day of the last closed VAT return.
+    pub last_closed_return: Option<NaiveDate>,
+    /// The date of the last final sales document with VAT.
+    pub last_vat_document: Option<NaiveDate>,
+    /// The first and the last final sales document under the exemption
+    /// since the start of the open period.
+    pub exempt_in_open: Option<(NaiveDate, NaiveDate)>,
+}
+
+/// What a switch does to the periods.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SwitchPlan {
+    Unchanged,
+    /// A new open period from this day.
+    Open(NaiveDate),
+    /// The open period starts on another day.
+    MoveStart(NaiveDate),
+    /// The open period ends on this day.
+    Close(NaiveDate),
+    /// The open period never applied to a document and starts after its
+    /// end: it goes.
+    Drop,
+    Refused(&'static str),
+}
+
+/// The rules of turning the exemption on or off (Wet OB art. 25a). On: not
+/// from a day a closed VAT return or a final document with VAT already
+/// covers, not over an earlier period, and not when the year's turnover is
+/// already at the limit. The request must reach the Belastingdienst four
+/// weeks before the start of the return period (art. 25a lid 5); that is
+/// the owner's to do, the screen says so. Off: not before the last
+/// document issued under the exemption.
+pub fn plan(switch: &Switch, facts: &SwitchFacts) -> SwitchPlan {
+    let open = facts.setting.open();
+    if !switch.enabled {
+        let Some(open) = open else {
+            return SwitchPlan::Unchanged;
+        };
+        let last_exempt = facts.exempt_in_open.map(|(_, last)| last);
+        let yesterday = facts.today.pred_opt().unwrap_or(facts.today);
+        let end = switch
+            .end_date
+            .unwrap_or_else(|| last_exempt.map_or(yesterday, |last| last.max(yesterday)));
+        if last_exempt.is_some_and(|last| end < last) {
+            return SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT);
+        }
+        if end < open.start_date {
+            return SwitchPlan::Drop;
+        }
+        return SwitchPlan::Close(end);
+    }
+    let Some(start) = switch.start_date else {
+        return SwitchPlan::Refused(START_DATE_REQUIRED);
+    };
+    let Some(limit) = &facts.limit else {
+        return SwitchPlan::Refused(NO_EXEMPTION_IN_PACK);
+    };
+    if open.is_some_and(|p| p.start_date == start) {
+        return SwitchPlan::Unchanged;
+    }
+    if facts.last_closed_return.is_some_and(|end| start <= end) {
+        return SwitchPlan::Refused(START_IN_CLOSED_RETURN);
+    }
+    if facts.last_vat_document.is_some_and(|date| start <= date) {
+        return SwitchPlan::Refused(START_BEFORE_VAT_DOCUMENT);
+    }
+    let previous = facts
+        .setting
+        .periods
+        .iter()
+        .filter_map(|p| p.end_date)
+        .max();
+    if previous.is_some_and(|end| start <= end) {
+        return SwitchPlan::Refused(START_IN_EARLIER_PERIOD);
+    }
+    if &facts.turnover >= limit {
+        return SwitchPlan::Refused(LIMIT_ALREADY_REACHED);
+    }
+    match open {
+        Some(_) if facts.exempt_in_open.is_some_and(|(first, _)| start > first) => {
+            SwitchPlan::Refused(START_AFTER_EXEMPT_DOCUMENT)
+        }
+        Some(_) => SwitchPlan::MoveStart(start),
+        None => SwitchPlan::Open(start),
     }
 }
 
@@ -89,6 +237,13 @@ pub enum Check {
     LimitCrossed,
 }
 
+/// The VAT categories a line may have under the exemption: exempt (E), and
+/// the supplies whose place is abroad or whose VAT the customer owes:
+/// reverse charge (AE), intra-community (K) and export (G). The KOR only
+/// exempts domestic supplies; these stay as they are. To be checked with
+/// the accountant (D10).
+pub const CATEGORIES_UNDER_EXEMPTION: [&str; 4] = ["E", "AE", "K", "G"];
+
 /// The facts of a sales document for [`check`].
 pub struct DocumentFacts<'a> {
     pub date: NaiveDate,
@@ -98,6 +253,9 @@ pub struct DocumentFacts<'a> {
     pub categories: &'a [String],
     pub total_vat: &'a BigDecimal,
     pub net: &'a BigDecimal,
+    /// The customer is in the company's country (or has none): only then
+    /// does the net count towards the limit, as in [`turnover_on`].
+    pub domestic: bool,
     /// The domestic turnover of the year before this document.
     pub turnover_before: &'a BigDecimal,
 }
@@ -114,10 +272,18 @@ pub fn check(
     if !setting.applies_on(facts.date) {
         return Check::NotApplicable;
     }
-    if !facts.total_vat.is_zero() || facts.categories.iter().any(|c| c != "E") {
+    if !facts.total_vat.is_zero()
+        || facts
+            .categories
+            .iter()
+            .any(|c| !CATEGORIES_UNDER_EXEMPTION.contains(&c.as_str()))
+    {
         return Check::VatOnDocument;
     }
-    if !facts.credit_note && facts.turnover_before + facts.net > scheme.value.limit() {
+    if !facts.credit_note
+        && facts.domestic
+        && facts.turnover_before + facts.net > scheme.value.limit()
+    {
         return Check::LimitCrossed;
     }
     Check::Exempt(scheme.value.mention_in(facts.language))
@@ -142,8 +308,12 @@ pub const NO_VAT_RETURN: &str =
     "Kisvállalkozói mentesség (KOR) alatt nincs áfabevallás: kapcsolja ki a mentességet";
 
 /// The draft sales document `id` at finalize, for the company's `pack`:
-/// its lines' VAT categories, the setting and the year's domestic turnover
-/// before it, then [`check`].
+/// its lines' VAT categories, its customer's country, the setting and the
+/// year's domestic turnover before it, then [`check`]. A credit note
+/// follows the invoice it credits: one issued with VAT (before the
+/// exemption, or without its mention) is corrected with VAT. Called with
+/// the document counter locked, so two documents cannot both pass the
+/// limit.
 pub async fn check_document(
     conn: &mut PgConnection,
     pack: &dyn crate::countries::CountryPack,
@@ -157,6 +327,25 @@ pub async fn check_document(
     if !setting.applies_on(totals.date) {
         return Ok(Check::NotApplicable);
     }
+    let (country, credited): (Option<String>, Option<(NaiveDate, bool)>) = {
+        let row: (Option<String>, Option<NaiveDate>, Option<bool>) = sqlx::query_as(
+            "SELECT a.country_code, o.invoice_date, o.seller ? 'small_business_exemption'
+             FROM invoices i
+             JOIN customers c ON c.id = i.customer_id
+             LEFT JOIN address a ON a.id = c.billing_address
+             LEFT JOIN invoices o ON o.id = i.credited_invoice_id
+             WHERE i.id = $1",
+        )
+        .bind(id)
+        .fetch_one(&mut *conn)
+        .await?;
+        (row.0, row.1.map(|date| (date, row.2.unwrap_or(false))))
+    };
+    if let Some((date, mention)) = credited
+        && !(mention && setting.applies_on(date))
+    {
+        return Ok(Check::NotApplicable);
+    }
     let categories: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT t.tax_category FROM invoice_lines l JOIN taxes t ON t.id = l.tax_id
          WHERE l.invoice_id = $1",
@@ -166,6 +355,10 @@ pub async fn check_document(
     .await?;
     let turnover_before =
         turnover_on(&mut *conn, year_of(totals.date), pack.country(), Some(id)).await?;
+    let domestic = country
+        .as_deref()
+        .map(str::trim)
+        .is_none_or(|c| c.is_empty() || c.eq_ignore_ascii_case(pack.country()));
     Ok(check(
         Some(scheme),
         &setting,
@@ -176,6 +369,7 @@ pub async fn check_document(
             categories: &categories,
             total_vat: totals.total_vat,
             net: totals.net,
+            domestic,
             turnover_before: &turnover_before,
         },
     ))
@@ -196,26 +390,104 @@ pub const LIMIT_CROSSED: &str = "Ez a számla átlépi a kisvállalkozói mentes
 pub const START_DATE_REQUIRED: &str = "Adja meg a mentesség kezdőnapját";
 pub const NO_EXEMPTION_IN_PACK: &str = "A cég országában nincs kisvállalkozói mentesség";
 
-/// The company's setting (off when never set).
+pub const START_IN_CLOSED_RETURN: &str =
+    "A kezdőnapra már lezárt áfabevallás vonatkozik: a mentesség egy későbbi napon kezdődhet";
+pub const START_BEFORE_VAT_DOCUMENT: &str =
+    "A kezdőnap után már van áfás végleges számla: a mentesség csak utána kezdődhet";
+pub const START_IN_EARLIER_PERIOD: &str = "A kezdőnap egy korábbi mentességi időszakba esik";
+pub const LIMIT_ALREADY_REACHED: &str =
+    "Az év belföldi forgalma már elérte a kisvállalkozói mentesség határát";
+pub const START_AFTER_EXEMPT_DOCUMENT: &str =
+    "Már van számla a mentesség alatt a régi kezdőnap után: a kezdőnap nem kerülhet utána";
+pub const END_BEFORE_EXEMPT_DOCUMENT: &str =
+    "A mentesség utolsó napja nem lehet az utolsó mentes számla előtt";
+
+/// The company's periods (off when never set).
 pub async fn setting_on(conn: &mut PgConnection) -> RepositoryResult<Setting> {
-    Ok(sqlx::query_as::<_, Setting>(
-        "SELECT enabled, start_date FROM small_business_exemption WHERE id",
-    )
-    .fetch_optional(&mut *conn)
-    .await?
-    .unwrap_or_default())
+    Ok(Setting::of(
+        sqlx::query_as::<_, Period>(
+            "SELECT start_date, end_date FROM small_business_periods ORDER BY start_date",
+        )
+        .fetch_all(&mut *conn)
+        .await?,
+    ))
 }
 
-pub async fn save_setting(conn: &mut PgConnection, setting: &Setting) -> RepositoryResult<()> {
-    sqlx::query(
-        "INSERT INTO small_business_exemption (id, enabled, start_date) VALUES (true, $1, $2)
-         ON CONFLICT (id) DO UPDATE SET enabled = $1, start_date = $2, updated_at = now()",
+/// Gathers the [`SwitchFacts`], applies the [`plan`] and saves it.
+/// `pack` gives the limit; the periods are locked while deciding.
+pub async fn switch(
+    conn: &mut PgConnection,
+    pack: &dyn crate::countries::CountryPack,
+    switch: &Switch,
+    today: NaiveDate,
+) -> RepositoryResult<SwitchPlan> {
+    sqlx::query("LOCK TABLE small_business_periods IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *conn)
+        .await?;
+    let setting = setting_on(&mut *conn).await?;
+    let start = switch.start_date.unwrap_or(today);
+    let open_start = setting.open().map(|p| p.start_date);
+    let last_closed_return: Option<NaiveDate> =
+        sqlx::query_scalar("SELECT max(period_end) FROM vat_returns WHERE status = 'closed'")
+            .fetch_one(&mut *conn)
+            .await?;
+    let last_vat_document: Option<NaiveDate> = sqlx::query_scalar(
+        "SELECT max(invoice_date) FROM invoices WHERE status = 'final' AND total_vat <> 0",
     )
-    .bind(setting.enabled)
-    .bind(setting.start_date)
-    .execute(&mut *conn)
+    .fetch_one(&mut *conn)
     .await?;
-    Ok(())
+    let exempt_in_open: Option<(Option<NaiveDate>, Option<NaiveDate>)> = match open_start {
+        Some(open) => Some(
+            sqlx::query_as(
+                "SELECT min(invoice_date), max(invoice_date) FROM invoices
+                 WHERE status = 'final' AND seller ? 'small_business_exemption'
+                   AND invoice_date >= $1",
+            )
+            .bind(open)
+            .fetch_one(&mut *conn)
+            .await?,
+        ),
+        None => None,
+    };
+    let facts = SwitchFacts {
+        today,
+        limit: pack
+            .small_business_exemption(start.max(today))
+            .map(|s| s.value.limit()),
+        turnover: turnover_on(&mut *conn, year_of(start), pack.country(), None).await?,
+        last_closed_return,
+        last_vat_document,
+        exempt_in_open: exempt_in_open.and_then(|(first, last)| first.zip(last)),
+        setting,
+    };
+    let plan = plan(switch, &facts);
+    let statement = match &plan {
+        SwitchPlan::Open(start) => Some(
+            sqlx::query("INSERT INTO small_business_periods (start_date) VALUES ($1)").bind(*start),
+        ),
+        SwitchPlan::MoveStart(start) => Some(
+            sqlx::query(
+                "UPDATE small_business_periods SET start_date = $1, updated_at = now()
+                 WHERE end_date IS NULL",
+            )
+            .bind(*start),
+        ),
+        SwitchPlan::Close(end) => Some(
+            sqlx::query(
+                "UPDATE small_business_periods SET end_date = $1, updated_at = now()
+                 WHERE end_date IS NULL",
+            )
+            .bind(*end),
+        ),
+        SwitchPlan::Drop => Some(sqlx::query(
+            "DELETE FROM small_business_periods WHERE end_date IS NULL",
+        )),
+        SwitchPlan::Unchanged | SwitchPlan::Refused(_) => None,
+    };
+    if let Some(statement) = statement {
+        statement.execute(&mut *conn).await?;
+    }
+    Ok(plan)
 }
 
 /// The domestic turnover of a calendar year: the net of the final invoices
@@ -315,10 +587,7 @@ mod tests {
     }
 
     fn on() -> Setting {
-        Setting {
-            enabled: true,
-            start_date: Some(date("2027-01-01")),
-        }
+        Setting::open_from(date("2027-01-01"))
     }
 
     #[test]
@@ -333,6 +602,7 @@ mod tests {
             categories,
             total_vat: vat,
             net,
+            domestic: true,
             turnover_before: before,
         };
         let s = scheme();
@@ -360,6 +630,186 @@ mod tests {
         assert_eq!(check_with(&on(), &f), Check::LimitCrossed);
         let f = facts(&exempt, &zero, &hundred, &more, true, "2027-03-01");
         assert_eq!(check_with(&on(), &f), Check::Exempt("KOR".into()));
+    }
+
+    #[test]
+    fn supplies_abroad_stay_out_of_the_limit() {
+        let zero = d("0");
+        let hundred = d("100");
+        let more = d("19900.01");
+        let s = scheme();
+        for category in ["AE", "K", "G"] {
+            let categories = vec!["E".to_string(), category.to_string()];
+            let mut facts = DocumentFacts {
+                date: date("2027-03-01"),
+                language: "nl",
+                credit_note: false,
+                categories: &categories,
+                total_vat: &zero,
+                net: &hundred,
+                domestic: false,
+                turnover_before: &more,
+            };
+            // A customer abroad: its net does not count.
+            assert_eq!(check(Some(&s), &on(), &facts), Check::Exempt("KOR".into()));
+            // A domestic one: it does.
+            facts.domestic = true;
+            assert_eq!(check(Some(&s), &on(), &facts), Check::LimitCrossed);
+        }
+        let reduced = vec!["S".to_string()];
+        let facts = DocumentFacts {
+            date: date("2027-03-01"),
+            language: "nl",
+            credit_note: false,
+            categories: &reduced,
+            total_vat: &zero,
+            net: &hundred,
+            domestic: false,
+            turnover_before: &zero,
+        };
+        assert_eq!(check(Some(&s), &on(), &facts), Check::VatOnDocument);
+    }
+
+    #[test]
+    fn periods_keep_the_history() {
+        let setting = Setting::of(vec![
+            Period {
+                start_date: date("2027-01-01"),
+                end_date: Some(date("2027-06-30")),
+            },
+            Period {
+                start_date: date("2028-01-01"),
+                end_date: None,
+            },
+        ]);
+        assert!(setting.enabled);
+        assert_eq!(setting.start_date, Some(date("2028-01-01")));
+        assert!(!setting.applies_on(date("2026-12-31")));
+        assert!(setting.applies_on(date("2027-06-30")));
+        assert!(!setting.applies_on(date("2027-07-01")));
+        assert!(setting.applies_on(date("2030-01-01")));
+        let ended = Setting::of(setting.periods[..1].to_vec());
+        assert!(!ended.enabled);
+        assert_eq!(ended.end_date, Some(date("2027-06-30")));
+        // An invoice of May 2027 stays under the exemption after it ended.
+        assert!(ended.applies_on(date("2027-05-01")));
+    }
+
+    #[test]
+    fn the_switch_follows_the_rules() {
+        let on_from = |start: &str| Switch {
+            enabled: true,
+            start_date: Some(date(start)),
+            end_date: None,
+        };
+        let off = |end: Option<&str>| Switch {
+            enabled: false,
+            start_date: None,
+            end_date: end.map(date),
+        };
+        let facts = SwitchFacts {
+            today: date("2027-05-10"),
+            limit: Some(d("20000")),
+            turnover: d("5000"),
+            ..SwitchFacts::default()
+        };
+        assert_eq!(
+            plan(&on_from("2027-07-01"), &facts),
+            SwitchPlan::Open(date("2027-07-01"))
+        );
+        let no_start = Switch {
+            enabled: true,
+            ..Switch::default()
+        };
+        assert_eq!(
+            plan(&no_start, &facts),
+            SwitchPlan::Refused(START_DATE_REQUIRED)
+        );
+        let no_scheme = SwitchFacts {
+            limit: None,
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&on_from("2027-07-01"), &no_scheme),
+            SwitchPlan::Refused(NO_EXEMPTION_IN_PACK)
+        );
+        // Not in a closed return, not before a document with VAT.
+        let closed = SwitchFacts {
+            last_closed_return: Some(date("2027-06-30")),
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&on_from("2027-06-01"), &closed),
+            SwitchPlan::Refused(START_IN_CLOSED_RETURN)
+        );
+        let vat = SwitchFacts {
+            last_vat_document: Some(date("2027-07-01")),
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&on_from("2027-07-01"), &vat),
+            SwitchPlan::Refused(START_BEFORE_VAT_DOCUMENT)
+        );
+        // Not when the year's turnover is at the limit.
+        let full = SwitchFacts {
+            turnover: d("20000"),
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&on_from("2027-07-01"), &full),
+            SwitchPlan::Refused(LIMIT_ALREADY_REACHED)
+        );
+        // Not over an earlier period.
+        let earlier = SwitchFacts {
+            setting: Setting::of(vec![Period {
+                start_date: date("2027-01-01"),
+                end_date: Some(date("2027-03-31")),
+            }]),
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&on_from("2027-03-01"), &earlier),
+            SwitchPlan::Refused(START_IN_EARLIER_PERIOD)
+        );
+        // Off: nothing open, nothing to do.
+        assert_eq!(plan(&off(None), &facts), SwitchPlan::Unchanged);
+        // Off: yesterday by default, or the last exempt document.
+        let open = SwitchFacts {
+            setting: Setting::open_from(date("2027-01-01")),
+            ..facts.clone()
+        };
+        assert_eq!(
+            plan(&off(None), &open),
+            SwitchPlan::Close(date("2027-05-09"))
+        );
+        let issued = SwitchFacts {
+            exempt_in_open: Some((date("2027-02-01"), date("2027-05-10"))),
+            ..open.clone()
+        };
+        assert_eq!(
+            plan(&off(None), &issued),
+            SwitchPlan::Close(date("2027-05-10"))
+        );
+        assert_eq!(
+            plan(&off(Some("2027-04-30")), &issued),
+            SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT)
+        );
+        // A period that never applied goes.
+        let future = SwitchFacts {
+            setting: Setting::open_from(date("2027-07-01")),
+            ..facts.clone()
+        };
+        assert_eq!(plan(&off(None), &future), SwitchPlan::Drop);
+        // The start of the open period moves, not past an exempt document.
+        assert_eq!(plan(&on_from("2027-01-01"), &issued), SwitchPlan::Unchanged);
+        assert_eq!(
+            plan(&on_from("2027-03-01"), &issued),
+            SwitchPlan::Refused(START_AFTER_EXEMPT_DOCUMENT)
+        );
+        assert_eq!(
+            plan(&on_from("2026-12-01"), &issued),
+            SwitchPlan::MoveStart(date("2026-12-01"))
+        );
     }
 
     #[test]
@@ -411,14 +861,29 @@ mod tests {
         .unwrap();
         let mut conn = pool.acquire().await.unwrap();
 
-        // Off until saved; on needs a start date (the table checks it too).
+        // Off until switched on; on needs a start date.
         assert_eq!(setting_on(&mut conn).await.unwrap(), Setting::default());
-        let no_start = Setting {
+        let nl = &crate::countries::nl::Netherlands;
+        let today = date("2026-12-01");
+        let mut tx = pool.begin().await.unwrap();
+        let no_start = Switch {
             enabled: true,
-            start_date: None,
+            ..Switch::default()
         };
-        assert!(save_setting(&mut conn, &no_start).await.is_err());
-        save_setting(&mut conn, &on()).await.unwrap();
+        assert_eq!(
+            switch(&mut tx, nl, &no_start, today).await.unwrap(),
+            SwitchPlan::Refused(START_DATE_REQUIRED)
+        );
+        let start = Switch {
+            enabled: true,
+            start_date: Some(date("2027-01-01")),
+            end_date: None,
+        };
+        assert_eq!(
+            switch(&mut tx, nl, &start, today).await.unwrap(),
+            SwitchPlan::Open(date("2027-01-01"))
+        );
+        tx.commit().await.unwrap();
         assert_eq!(setting_on(&mut conn).await.unwrap(), on());
 
         // A final invoice of 19,900 (its customer has no address: domestic).
@@ -442,7 +907,6 @@ mod tests {
             d("0.00")
         );
 
-        let nl = &crate::countries::nl::Netherlands;
         let totals = |vat, net| DocumentTotals {
             date: date("2027-03-01"),
             language: "nl",

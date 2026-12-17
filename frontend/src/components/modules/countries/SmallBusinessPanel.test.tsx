@@ -78,7 +78,47 @@ describe("small business exemption (KOR)", () => {
             expect(mocks.dispatch).toHaveBeenCalledWith({
                 kind: "save",
                 payload: {
-                    setting: { enabled: true, start_date: "2027-01-01" },
+                    setting: {
+                        enabled: true,
+                        start_date: "2027-01-01",
+                        end_date: null,
+                    },
+                },
+            }),
+        );
+    });
+
+    it("turns the exemption off with its last day and lists the periods", async () => {
+        answer({
+            ...KOR,
+            enabled: true,
+            start_date: "2027-07-01",
+            periods: [
+                { start_date: "2026-01-01", end_date: "2026-06-30" },
+                { start_date: "2027-07-01", end_date: null },
+            ],
+        });
+        render(<SmallBusinessPanel />);
+        const periods = await screen.findByTestId("small-business-periods");
+        expect(periods).toHaveTextContent("2026-01-01");
+        expect(periods).toHaveTextContent("2026-06-30");
+        expect(periods).toHaveTextContent("2027-07-01");
+        // The last day is asked only when the exemption is turned off.
+        expect(screen.queryByLabelText("A mentesség utolsó napja")).toBeNull();
+        fireEvent.click(screen.getByRole("checkbox"));
+        fireEvent.change(screen.getByLabelText("A mentesség utolsó napja"), {
+            target: { value: "2027-09-30" },
+        });
+        fireEvent.click(screen.getByRole("button"));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "save",
+                payload: {
+                    setting: {
+                        enabled: false,
+                        start_date: "2027-07-01",
+                        end_date: "2027-09-30",
+                    },
                 },
             }),
         );

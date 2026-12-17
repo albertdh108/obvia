@@ -149,7 +149,12 @@ pub fn build(books: &KvkBooks, rules: &Rules, choices: &Choices, lang: Lang) -> 
     let previous_class = previous
         .as_ref()
         .map(|f| class_of(rules.previous_limits.0, rules.previous_limits.1, f));
-    let (class, reason) = decide(this_class, previous_class, first_year);
+    let (class, reason) = decide(
+        this_class,
+        previous_class,
+        first_year,
+        books.previous_is_first,
+    );
     let previous_date = (!first_year).then(|| books.year.start_date - Days::new(1));
     let year_view = |date, f: &YearFigures, limits: (&Thresholds, &Thresholds)| SizeYear {
         balance_date: date,
@@ -264,6 +269,7 @@ pub(crate) mod tests {
             ],
             previous_accounts: vec![row("8000", Some("WOmzNopOlh"), "0", "-2000")],
             has_history: true,
+            previous_is_first: false,
             company: "Test BV".into(),
             kvk_number: Some("12345678".into()),
         }

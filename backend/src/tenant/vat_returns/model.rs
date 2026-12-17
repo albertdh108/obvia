@@ -82,6 +82,9 @@ pub struct VatReturnView {
     pub filing: String,
     /// The grids typed in on this form.
     pub manual_codes: Vec<String>,
+    /// The typed-in grids may be negative: a pack whose credit notes lower
+    /// the grids (the Netherlands: corrections in 1c, 1d and 3c).
+    pub signed_manual: bool,
     /// The form in its order, with its labels; empty for Belgium (the
     /// screen has its own).
     pub layout: Vec<crate::tenant::vat_return::pack::FormSection>,

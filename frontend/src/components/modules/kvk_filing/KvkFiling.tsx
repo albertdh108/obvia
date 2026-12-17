@@ -52,6 +52,7 @@ const CLASSES = ["micro", "small", "larger"] as const;
 const REASONS = [
     "two_years",
     "first_year",
+    "first_balance_date",
     "no_previous_year",
     "classes_differ",
     "employees_missing",

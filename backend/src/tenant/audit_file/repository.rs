@@ -57,6 +57,10 @@ pub enum XafOutcome {
     YearNotFound,
     /// The period does not lie within the fiscal year.
     PeriodOutside,
+    /// Results of earlier years to carry to equity, and no account for
+    /// them (the carried-forward account of the settings, or one with an
+    /// RGS code of BEivOre).
+    NoResultAccount,
 }
 
 #[cfg_attr(test, automock)]
@@ -402,21 +406,61 @@ pub async fn audit_file_on(
         });
     }
 
-    let opening = sqlx::query_as::<_, (String, BigDecimal)>(
-        "SELECT a.code, sum(l.debit - l.credit)::NUMERIC(15, 2)
+    // The opening balance of the period: balance sheet accounts with all
+    // they had before it (or an opening balance from earlier software),
+    // result accounts only with what this fiscal year had before it. The
+    // results of earlier years go to equity, on the result line.
+    let rows = sqlx::query_as::<_, (String, Option<String>, BigDecimal, BigDecimal)>(
+        "SELECT a.code, a.reference_code,
+             coalesce(sum(l.debit - l.credit) FILTER (WHERE e.entry_date >= $3), 0)
+                 ::NUMERIC(15, 2),
+             coalesce(sum(l.debit - l.credit) FILTER (WHERE e.entry_date < $3), 0)
+                 ::NUMERIC(15, 2)
          FROM accounting_entry_lines l
          JOIN accounting_entries e ON e.id = l.entry_id
          JOIN accounting_accounts a ON a.id = l.account_id
          WHERE e.status = 'posted' AND e.entry_date <= $2
            AND e.kind IS DISTINCT FROM 'opening'
            AND (e.entry_date < $1 OR e.kind = 'opening_balance')
-         GROUP BY a.code
+         GROUP BY a.code, a.reference_code
          ORDER BY a.code",
     )
     .bind(from)
     .bind(to)
+    .bind(year.start_date)
     .fetch_all(&mut *conn)
     .await?;
+    let mut opening: Vec<(String, BigDecimal)> = Vec::new();
+    let mut earlier_results = BigDecimal::zero();
+    for (code, rgs, this_year, before) in rows {
+        if is_balance(&code, rgs.as_deref()) {
+            opening.push((code, this_year + before));
+        } else {
+            opening.push((code, this_year));
+            earlier_results += before;
+        }
+    }
+    if !earlier_results.is_zero() {
+        let account: Option<String> = sqlx::query_scalar(
+            "SELECT coalesce(
+                 (SELECT a.code FROM invoicing_settings s
+                  JOIN accounting_accounts a ON a.id = s.carried_forward_account_id LIMIT 1),
+                 (SELECT code FROM accounting_accounts WHERE reference_code LIKE 'BEivOre%'
+                  ORDER BY code LIMIT 1))",
+        )
+        .fetch_one(&mut *conn)
+        .await?;
+        let Some(account) = account else {
+            return Ok(XafOutcome::NoResultAccount);
+        };
+        match opening.iter_mut().find(|(code, _)| *code == account) {
+            Some((_, amount)) => *amount += &earlier_results,
+            None => {
+                opening.push((account, earlier_results));
+                opening.sort_by(|a, b| a.0.cmp(&b.0));
+            }
+        }
+    }
 
     let journals = sqlx::query_as::<_, JournalRow>(
         "SELECT j.id, j.code, j.name, j.journal_type, a.code AS account

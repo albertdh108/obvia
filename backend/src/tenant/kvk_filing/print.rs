@@ -37,7 +37,9 @@ pub const REASON_TWO_YEARS: &str = "Két egymást követő mérlegfordulónapon 
 pub const REASON_FIRST_YEAR: &str =
     "Első üzleti év: az első mérlegfordulónap dönt (BW 2:398, 1. bek.)";
 pub const REASON_NO_PREVIOUS: &str = "Az előző év nincs az Obviában: erősítse meg";
-pub const REASON_DIFFER: &str = "A két év eltér: a kategória csak két egymást követő mérlegfordulónap után változik, erősítse meg a korábbi évek alapján";
+pub const REASON_FIRST_DATE: &str =
+    "Második üzleti év: még az első mérlegfordulónap dönt (BW 2:398, 1. bek.)";
+pub const REASON_DIFFER: &str = "A két év eltér: a kategória csak két egymást követő mérlegfordulónap után változik, ezért az előző évi marad; erősítse meg a korábbi évek alapján";
 pub const REASON_EMPLOYEES: &str = "Adja meg az átlagos létszámot a kategóriához";
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -114,6 +116,7 @@ pub fn print(view: &KvkFilingView, lang: Lang) -> PrintKvk {
         reason: tr(match view.size.reason {
             ClassReason::TwoYears => REASON_TWO_YEARS,
             ClassReason::FirstYear => REASON_FIRST_YEAR,
+            ClassReason::FirstBalanceDate => REASON_FIRST_DATE,
             ClassReason::NoPreviousYear => REASON_NO_PREVIOUS,
             ClassReason::ClassesDiffer => REASON_DIFFER,
             ClassReason::EmployeesMissing => REASON_EMPLOYEES,

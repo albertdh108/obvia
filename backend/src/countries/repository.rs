@@ -22,7 +22,7 @@
 
 use crate::common::error::RepositoryResult;
 use crate::countries::onboarding::{Install, InstallOutcome, OnboardingState};
-use crate::countries::small_business::{self as sb, Setting};
+use crate::countries::small_business::{self as sb, Setting, Switch, SwitchPlan};
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 #[cfg(test)]
@@ -56,8 +56,14 @@ pub trait CountriesRepository: Send + Sync {
     ) -> RepositoryResult<(Setting, BigDecimal)>;
     /// The small business exemption setting (off when never set).
     async fn small_business_setting(&self) -> RepositoryResult<Setting>;
-    /// Save the small business exemption setting.
-    async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()>;
+    /// Turn the small business exemption on or off for a company in
+    /// `country` (its pack gives the limit): the periods change by the
+    /// rules of [`sb::plan`], in one transaction.
+    async fn switch_small_business(
+        &self,
+        switch: Switch,
+        country: Option<String>,
+    ) -> RepositoryResult<SwitchPlan>;
 }
 
 #[async_trait]
@@ -78,9 +84,16 @@ impl CountriesRepository for PgPool {
         sb::setting_on(&mut conn).await
     }
 
-    async fn save_small_business(&self, setting: Setting) -> RepositoryResult<()> {
-        let mut conn = self.acquire().await?;
-        sb::save_setting(&mut conn, &setting).await
+    async fn switch_small_business(
+        &self,
+        switch: Switch,
+        country: Option<String>,
+    ) -> RepositoryResult<SwitchPlan> {
+        let pack = crate::countries::pack_of(country.as_deref());
+        let mut tx = self.begin().await?;
+        let plan = sb::switch(&mut tx, pack, &switch, crate::countries::eu::today()).await?;
+        tx.commit().await?;
+        Ok(plan)
     }
 
     async fn company_country(&self) -> RepositoryResult<Option<String>> {

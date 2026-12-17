@@ -89,11 +89,49 @@ pub struct Check {
     pub right: Vec<String>,
 }
 
+/// Accounts that change sides by their balance (RJ 115/BW2 art. 364 and
+/// 375: an asset with a credit balance is a debt and the other way): each
+/// account apart, or the `net` balance of the group (the VAT accounts
+/// together). A debit balance goes to `debit_to`, a credit balance to
+/// `credit_to`; without one, the account stays on its own line. Each year
+/// apart.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Reclassify {
+    pub rgs: Vec<String>,
+    #[serde(default)]
+    pub net: bool,
+    #[serde(default)]
+    pub debit_to: Option<String>,
+    #[serde(default)]
+    pub credit_to: Option<String>,
+    pub note: String,
+}
+
+impl Reclassify {
+    fn matches(&self, rgs: Option<&str>) -> bool {
+        rgs.is_some_and(|rgs| self.rgs.iter().any(|p| rgs.starts_with(p.as_str())))
+    }
+
+    /// The line of a balance (debit positive), when it moves.
+    fn target(&self, amount: &BigDecimal) -> Option<&str> {
+        if amount > &BigDecimal::zero() {
+            self.debit_to.as_deref()
+        } else if amount < &BigDecimal::zero() {
+            self.credit_to.as_deref()
+        } else {
+            None
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Model {
     pub law: String,
     pub lines: Vec<LineDef>,
+    #[serde(default)]
+    pub reclassify: Vec<Reclassify>,
     /// The lines whose sum is the value of the assets (art. 395a lid 1 a).
     pub assets: Vec<String>,
     /// The balance sheet balances when both sides are equal.
@@ -134,6 +172,20 @@ impl Layout {
             {
                 if !seen.contains(&id.as_str()) {
                     return Err(format!("{name}: unknown line {id}"));
+                }
+            }
+            for rule in &model.reclassify {
+                for id in rule.debit_to.iter().chain(&rule.credit_to) {
+                    let item = model
+                        .lines
+                        .iter()
+                        .any(|l| l.id == *id && l.kind == Kind::Item);
+                    if !item {
+                        return Err(format!("{name}: reclassify to {id}, not an item line"));
+                    }
+                }
+                if rule.net && (rule.debit_to.is_none() || rule.credit_to.is_none()) {
+                    return Err(format!("{name}: a net group needs both sides"));
                 }
             }
             if model.lines.iter().filter(|l| l.result).count() != 1 {
@@ -224,18 +276,39 @@ pub fn compute(layout: &Layout, model: &Model, accounts: &[AccountBalance]) -> C
     let mut amounts: BTreeMap<String, (BigDecimal, BigDecimal)> = BTreeMap::new();
     let mut result = zero();
     let mut unmapped = Vec::new();
+    // A balance (debit positive) on a line, in the column of the year.
+    let mut add = |id: &str, previous: bool, amount: &BigDecimal| {
+        let credit = model.lines.iter().any(|l| l.id == id && l.credit);
+        let signed = if credit { -amount } else { amount.clone() };
+        let entry = amounts.entry(id.to_string()).or_insert_with(zero);
+        if previous {
+            entry.1 += signed;
+        } else {
+            entry.0 += signed;
+        }
+    };
+    // The net groups first: their accounts are summed, then placed.
+    let mut groups: Vec<(BigDecimal, BigDecimal)> =
+        model.reclassify.iter().map(|_| zero()).collect();
     for account in accounts {
         if layout.is_result(account.rgs.as_deref(), &account.code) {
             result.0 -= &account.current;
             result.1 -= &account.previous;
             continue;
         }
-        match account.rgs.as_deref().and_then(|rgs| line_of(model, rgs)) {
+        let rgs = account.rgs.as_deref();
+        let rule = model.reclassify.iter().position(|r| r.matches(rgs));
+        if let Some(index) = rule.filter(|i| model.reclassify[*i].net) {
+            groups[index].0 += &account.current;
+            groups[index].1 += &account.previous;
+            continue;
+        }
+        match rgs.and_then(|rgs| line_of(model, rgs)) {
             Some(line) => {
-                let sign = if line.credit { -1 } else { 1 };
-                let entry = amounts.entry(line.id.clone()).or_insert_with(zero);
-                entry.0 += &account.current * BigDecimal::from(sign);
-                entry.1 += &account.previous * BigDecimal::from(sign);
+                for (previous, amount) in [(false, &account.current), (true, &account.previous)] {
+                    let moved = rule.and_then(|i| model.reclassify[i].target(amount));
+                    add(moved.unwrap_or(&line.id), previous, amount);
+                }
             }
             None if !account.current.is_zero() || !account.previous.is_zero() => {
                 unmapped.push(Unmapped {
@@ -245,6 +318,13 @@ pub fn compute(layout: &Layout, model: &Model, accounts: &[AccountBalance]) -> C
                 })
             }
             None => {}
+        }
+    }
+    for (rule, (current, previous)) in model.reclassify.iter().zip(&groups) {
+        for (in_previous, amount) in [(false, current), (true, previous)] {
+            if let Some(id) = rule.target(amount) {
+                add(id, in_previous, amount);
+            }
         }
     }
     for line in &model.lines {
@@ -362,10 +442,15 @@ pub enum ClassReason {
     TwoYears,
     /// The first fiscal year: its balance date decides (art. 398 lid 1).
     FirstYear,
+    /// The second fiscal year, its balance date of another class than the
+    /// first: the first balance date still decides (art. 398 lid 1), the
+    /// class changes only after two balance dates in a row.
+    FirstBalanceDate,
     /// No figures of the previous year in Obvia: confirm.
     NoPreviousYear,
     /// The two balance dates differ: the class changes only after two
-    /// balance dates in a row, so earlier years decide; confirm.
+    /// balance dates in a row, so the previous year's class stays; confirm
+    /// it (earlier years decide what that class was).
     ClassesDiffer,
     /// The average number of employees decides: enter it.
     EmployeesMissing,
@@ -373,27 +458,43 @@ pub enum ClassReason {
 
 impl ClassReason {
     pub fn confirmed(self) -> bool {
-        matches!(self, ClassReason::TwoYears | ClassReason::FirstYear)
+        matches!(
+            self,
+            ClassReason::TwoYears | ClassReason::FirstYear | ClassReason::FirstBalanceDate
+        )
     }
 }
 
 /// The class of this year from this year's class and the previous year's
 /// (`None` outside: no previous year in the books; `Some(None)`: not
-/// decided by the figures known).
+/// decided by the figures known). `previous_first`: the previous year was
+/// the company's first. A class changes only when two balance dates in a
+/// row are of another class (BW2 art. 395a lid 1, 396 lid 1); until then
+/// the previous class stays.
 pub fn decide(
     current: Option<SizeClass>,
     previous: Option<Option<SizeClass>>,
     first_year: bool,
+    previous_first: bool,
 ) -> (Option<SizeClass>, ClassReason) {
-    let Some(current) = current else {
-        return (None, ClassReason::EmployeesMissing);
-    };
-    match previous {
-        _ if first_year => (Some(current), ClassReason::FirstYear),
-        None => (Some(current), ClassReason::NoPreviousYear),
-        Some(None) => (Some(current), ClassReason::EmployeesMissing),
-        Some(Some(previous)) if previous == current => (Some(current), ClassReason::TwoYears),
-        Some(Some(previous)) => (Some(current.max(previous)), ClassReason::ClassesDiffer),
+    if first_year {
+        return match current {
+            Some(current) => (Some(current), ClassReason::FirstYear),
+            None => (None, ClassReason::EmployeesMissing),
+        };
+    }
+    match (current, previous) {
+        (Some(current), None) => (Some(current), ClassReason::NoPreviousYear),
+        (Some(current), Some(Some(previous))) if previous == current => {
+            (Some(current), ClassReason::TwoYears)
+        }
+        // One balance date of another class: the previous class stays,
+        // the first balance date's in the second year.
+        (_, Some(Some(previous))) if previous_first => {
+            (Some(previous), ClassReason::FirstBalanceDate)
+        }
+        (Some(_), Some(Some(previous))) => (Some(previous), ClassReason::ClassesDiffer),
+        (None, _) | (Some(_), Some(None)) => (None, ClassReason::EmployeesMissing),
     }
 }
 
@@ -541,29 +642,77 @@ pub(crate) mod tests {
     fn test_decide() {
         use SizeClass::*;
         assert_eq!(
-            decide(Some(Micro), Some(Some(Micro)), false),
+            decide(Some(Micro), Some(Some(Micro)), false, false),
             (Some(Micro), ClassReason::TwoYears)
         );
         assert_eq!(
-            decide(Some(Micro), None, true),
+            decide(Some(Micro), None, true, false),
             (Some(Micro), ClassReason::FirstYear)
         );
         assert_eq!(
-            decide(Some(Micro), None, false),
+            decide(Some(Micro), None, false, false),
             (Some(Micro), ClassReason::NoPreviousYear)
         );
+        // Another class on one balance date: the previous class stays.
         assert_eq!(
-            decide(Some(Micro), Some(Some(Small)), false),
+            decide(Some(Micro), Some(Some(Small)), false, false),
             (Some(Small), ClassReason::ClassesDiffer)
         );
         assert_eq!(
-            decide(Some(Small), Some(None), false),
-            (Some(Small), ClassReason::EmployeesMissing)
+            decide(Some(Small), Some(Some(Micro)), false, false),
+            (Some(Micro), ClassReason::ClassesDiffer)
+        );
+        // The second year: the first balance date still decides, also when
+        // a figure of this year is missing.
+        assert_eq!(
+            decide(Some(Small), Some(Some(Micro)), false, true),
+            (Some(Micro), ClassReason::FirstBalanceDate)
         );
         assert_eq!(
-            decide(None, Some(Some(Micro)), false),
+            decide(None, Some(Some(Micro)), false, true),
+            (Some(Micro), ClassReason::FirstBalanceDate)
+        );
+        assert_eq!(
+            decide(Some(Small), Some(Some(Small)), false, true),
+            (Some(Small), ClassReason::TwoYears)
+        );
+        assert_eq!(
+            decide(Some(Small), Some(None), false, false),
+            (None, ClassReason::EmployeesMissing)
+        );
+        assert_eq!(
+            decide(None, Some(Some(Micro)), false, false),
             (None, ClassReason::EmployeesMissing)
         );
         assert!(ClassReason::FirstYear.confirmed() && !ClassReason::ClassesDiffer.confirmed());
+        assert!(ClassReason::FirstBalanceDate.confirmed());
+    }
+
+    #[test]
+    fn test_sides_by_balance() {
+        let layout = layout();
+        let mut books = books();
+        // The bank in credit this year; a credit card in credit last year.
+        books[1] = account("1010", Some("BLimBanRba"), "-300", "8000");
+        books.push(account("1070", Some("BLimKruCra"), "0", "-40"));
+        // VAT: 210 to pay, 500 to deduct, 100 settled on 1550: a net
+        // debit of 390 this year; last year nothing.
+        books.push(account("1540", Some("BSchBepBoo"), "500", "0"));
+        books.push(account("1550", Some("BSchBepBaf"), "100", "0"));
+        // Balance the books again (equity takes the difference).
+        books[3] = account("0500", Some("BEivGokGea"), "-3300", "-17960");
+        let c = compute(&layout, &layout.models["small"], &books);
+        assert_eq!(amount(&c, "B.IV"), ("0.00".into(), "8000.00".into()));
+        assert_eq!(amount(&c, "B.II"), ("1600.00".into(), "0.00".into()));
+        // Debts: the bank 300 this year, the credit card 40 last year.
+        assert_eq!(amount(&c, "C"), ("300.00".into(), "40.00".into()));
+        assert!(c.difference.0.is_zero(), "{:?}", c.difference);
+        assert!(c.difference.1.is_zero(), "{:?}", c.difference);
+        // The assets: without the bank in credit, with the VAT receivable.
+        assert_eq!(c.assets, (d("11600"), d("18000")));
+        let micro = compute(&layout, &layout.models["micro"], &books);
+        assert_eq!(amount(&micro, "VLA"), ("1600.00".into(), "8000.00".into()));
+        assert_eq!(amount(&micro, "S1"), ("300.00".into(), "40.00".into()));
+        assert!(micro.difference.0.is_zero() && micro.difference.1.is_zero());
     }
 }

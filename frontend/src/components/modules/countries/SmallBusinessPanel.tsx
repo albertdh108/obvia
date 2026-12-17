@@ -51,6 +51,7 @@ export default function SmallBusinessPanel() {
     const [status, setStatus] = React.useState<SmallBusiness | null>(null);
     const [enabled, setEnabled] = React.useState(false);
     const [startDate, setStartDate] = React.useState("");
+    const [endDate, setEndDate] = React.useState("");
     const [errors, setErrors] = React.useState<SmallBusinessErrors | null>(
         null,
     );
@@ -60,6 +61,7 @@ export default function SmallBusinessPanel() {
         setStatus(data);
         setEnabled(data.enabled);
         setStartDate(data.start_date ?? "");
+        setEndDate("");
     };
 
     useEffect(() => {
@@ -84,7 +86,11 @@ export default function SmallBusinessPanel() {
         setBusy(true);
         const result = await dispatch(
             saveSmallBusiness({
-                setting: { enabled, start_date: startDate || null },
+                setting: {
+                    enabled,
+                    start_date: startDate || null,
+                    end_date: endDate || null,
+                },
             }),
         ).unwrap();
         setBusy(false);
@@ -131,8 +137,53 @@ export default function SmallBusinessPanel() {
                         aria-invalid={!!errors?.start_date}
                     />
                     <FieldErrorV2 error={errors?.start_date} />
+                    <FieldDescription>
+                        {t("small_business.notice")}
+                    </FieldDescription>
                 </Field>
+                {status.enabled && !enabled && (
+                    <Field data-invalid={!!errors?.end_date}>
+                        <FieldLabel htmlFor="small_business_end_date">
+                            {t("small_business.end_date")}
+                        </FieldLabel>
+                        <Input
+                            id="small_business_end_date"
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => {
+                                setEndDate(e.target.value);
+                                setErrors(null);
+                            }}
+                            aria-invalid={!!errors?.end_date}
+                        />
+                        <FieldErrorV2 error={errors?.end_date} />
+                        <FieldDescription>
+                            {t("small_business.end_date_hint")}
+                        </FieldDescription>
+                    </Field>
+                )}
             </FieldGroup>
+            {(status.periods ?? []).length > 0 && (
+                <div className="space-y-1 text-sm">
+                    <div className="font-medium">
+                        {t("small_business.periods")}
+                    </div>
+                    <ul data-testid="small-business-periods">
+                        {(status.periods ?? []).map((p) => (
+                            <li key={p.start_date}>
+                                {p.end_date
+                                    ? t("small_business.period_closed", {
+                                          start: p.start_date,
+                                          end: p.end_date,
+                                      })
+                                    : t("small_business.period_open", {
+                                          start: p.start_date,
+                                      })}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             <dl
                 className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm"
                 data-testid="small-business-turnover"

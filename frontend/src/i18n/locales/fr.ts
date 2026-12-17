@@ -467,6 +467,13 @@ export const fr: Translation = {
         remaining: "Reste jusqu'au plafond",
         limit_reached:
             "Le chiffre d'affaires a atteint le plafond du régime. Désactivez le régime et facturez avec TVA.",
+        notice: "Demandez le régime à la Belastingdienst au moins quatre semaines avant le début de la période de déclaration à partir de laquelle il doit s’appliquer (Wet OB art. 25a, al. 5).",
+        end_date: "Dernier jour du régime",
+        end_date_hint:
+            "Vide : hier, ou le jour de la dernière facture sous le régime. Les factures émises sous le régime restent telles quelles.",
+        periods: "Périodes du régime",
+        period_open: "à partir du {{start}}",
+        period_closed: "du {{start}} au {{end}}",
         mention_to_verify:
             "La mention sur la facture doit encore être vérifiée par le comptable.",
     },
@@ -1363,10 +1370,12 @@ export const fr: Translation = {
                 "Identique à deux dates de bilan consécutives (BW 2:395a et 396, al. 1).",
             first_year:
                 "Premier exercice : la première date de bilan décide (BW 2:398, al. 1).",
+            first_balance_date:
+                "Deuxième exercice : la première date de bilan décide encore (BW 2:398, al. 1).",
             no_previous_year:
                 "L’exercice précédent n’est pas dans Obvia : confirmez la catégorie d’après les comptes annuels précédents.",
             classes_differ:
-                "Les deux dates de bilan diffèrent : la catégorie ne change qu’après deux dates de bilan consécutives. Confirmez-la d’après les exercices antérieurs.",
+                "Les deux dates de bilan diffèrent : la catégorie ne change qu’après deux dates de bilan consécutives, celle de l’exercice précédent reste donc. Confirmez-la d’après les exercices antérieurs.",
             employees_missing: "L’effectif moyen décide : saisissez-le.",
         },
         balance_date: "Date du bilan",

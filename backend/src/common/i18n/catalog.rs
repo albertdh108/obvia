@@ -24,6 +24,60 @@ use super::Entry;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry {
+        hu: "A kezdőnapra már lezárt áfabevallás vonatkozik: a mentesség egy későbbi napon kezdődhet",
+        en: "A closed VAT return already covers the start date: the scheme can start on a later day",
+        nl: "Een afgesloten btw-aangifte omvat de begindatum al: de regeling kan pas later ingaan",
+        fr: "Une déclaration TVA clôturée couvre déjà la date de début : le régime peut commencer plus tard",
+    },
+    Entry {
+        hu: "A kezdőnap után már van áfás végleges számla: a mentesség csak utána kezdődhet",
+        en: "There is a final invoice with VAT on or after the start date: the scheme can only start after it",
+        nl: "Er is al een definitieve factuur met btw op of na de begindatum: de regeling kan pas daarna ingaan",
+        fr: "Il existe une facture définitive avec TVA à la date de début ou après : le régime ne peut commencer qu’ensuite",
+    },
+    Entry {
+        hu: "A kezdőnap egy korábbi mentességi időszakba esik",
+        en: "The start date falls in an earlier period of the scheme",
+        nl: "De begindatum valt in een eerdere periode van de regeling",
+        fr: "La date de début tombe dans une période antérieure du régime",
+    },
+    Entry {
+        hu: "Az év belföldi forgalma már elérte a kisvállalkozói mentesség határát",
+        en: "The domestic turnover of the year has already reached the limit of the scheme",
+        nl: "De binnenlandse omzet van het jaar heeft de grens van de regeling al bereikt",
+        fr: "Le chiffre d’affaires national de l’année a déjà atteint le plafond du régime",
+    },
+    Entry {
+        hu: "Már van számla a mentesség alatt a régi kezdőnap után: a kezdőnap nem kerülhet utána",
+        en: "An invoice was already issued under the scheme after the old start date: the start date cannot move past it",
+        nl: "Er is al een factuur onder de regeling na de oude begindatum: de begindatum kan niet later komen",
+        fr: "Une facture a déjà été émise sous le régime après l’ancienne date de début : celle-ci ne peut pas passer après",
+    },
+    Entry {
+        hu: "A mentesség utolsó napja nem lehet az utolsó mentes számla előtt",
+        en: "The last day of the scheme cannot be before the last invoice under the scheme",
+        nl: "De laatste dag van de regeling kan niet voor de laatste factuur onder de regeling liggen",
+        fr: "Le dernier jour du régime ne peut pas précéder la dernière facture émise sous le régime",
+    },
+    Entry {
+        hu: "A beírt áfarovat könyveléséhez hiányzik a számla a számlatükörből (Hollandia: 1c 1510, 1d 1515)",
+        en: "The account to book a typed-in VAT box on is missing from the chart (the Netherlands: 1c 1510, 1d 1515)",
+        nl: "De rekening om een ingevulde btw-rubriek op te boeken ontbreekt in het rekeningschema (1c 1510, 1d 1515)",
+        fr: "Le compte pour comptabiliser une case TVA saisie manque au plan comptable (Pays-Bas : 1c 1510, 1d 1515)",
+    },
+    Entry {
+        hu: "Adjon meg egy összeget legfeljebb két tizedessel (javításnál negatívat is)",
+        en: "Enter an amount with at most two decimals (negative for a correction)",
+        nl: "Vul een bedrag in met ten hoogste twee decimalen (negatief bij een correctie)",
+        fr: "Saisissez un montant avec au plus deux décimales (négatif pour une correction)",
+    },
+    Entry {
+        hu: "A korábbi évek eredményéhez nincs számla: állítsa be az eredménytartalék (áthozott eredmény) számláját (Beállítások / Számlázás)",
+        en: "There is no account for the result of earlier years: set the carried-forward result account (Settings / Invoicing)",
+        nl: "Er is geen rekening voor het resultaat van eerdere jaren: stel de rekening overgedragen resultaat in (Instellingen / Facturatie)",
+        fr: "Il n’y a pas de compte pour le résultat des exercices antérieurs : configurez le compte du résultat reporté (Paramètres / Facturation)",
+    },
+    Entry {
         hu: "Erre az üzleti évre nincs mérlegséma",
         en: "There is no balance sheet layout for this fiscal year",
         nl: "Er is geen balansindeling voor dit boekjaar",
@@ -84,10 +138,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "L’exercice précédent n’est pas dans Obvia : veuillez confirmer",
     },
     Entry {
-        hu: "A két év eltér: a kategória csak két egymást követő mérlegfordulónap után változik, erősítse meg a korábbi évek alapján",
-        en: "The two years differ: the class only changes after two consecutive balance dates, so confirm it from the earlier years",
-        nl: "De twee jaren verschillen: de klasse verandert pas na twee opeenvolgende balansdata, bevestig ze aan de hand van de eerdere jaren",
-        fr: "Les deux exercices diffèrent : la catégorie ne change qu’après deux dates de bilan consécutives, confirmez-la d’après les exercices antérieurs",
+        hu: "Második üzleti év: még az első mérlegfordulónap dönt (BW 2:398, 1. bek.)",
+        en: "Second fiscal year: the first balance date still decides (BW 2:398 para. 1)",
+        nl: "Tweede boekjaar: de eerste balansdatum beslist nog (BW 2:398 lid 1)",
+        fr: "Deuxième exercice : la première date de bilan décide encore (BW 2:398, al. 1)",
+    },
+    Entry {
+        hu: "A két év eltér: a kategória csak két egymást követő mérlegfordulónap után változik, ezért az előző évi marad; erősítse meg a korábbi évek alapján",
+        en: "The two years differ: the class only changes after two consecutive balance dates, so last year's class stays; confirm it from the earlier years",
+        nl: "De twee jaren verschillen: de klasse verandert pas na twee opeenvolgende balansdata, dus die van vorig jaar blijft; bevestig ze aan de hand van de eerdere jaren",
+        fr: "Les deux exercices diffèrent : la catégorie ne change qu’après deux dates de bilan consécutives, celle de l’exercice précédent reste donc ; confirmez-la d’après les exercices antérieurs",
     },
     Entry {
         hu: "Adja meg az átlagos létszámot a kategóriához",

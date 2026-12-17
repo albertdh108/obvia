@@ -32,6 +32,8 @@ pub const DATE_INVALID: &str = "Hibás dátum";
 pub const ID_INVALID: &str = "Hibás uuid!";
 pub const VERSION_INVALID: &str = "Hibás időbélyeg";
 pub const AMOUNT_INVALID: &str = "Adjon meg egy nem negatív összeget legfeljebb két tizedessel";
+pub const SIGNED_AMOUNT_INVALID: &str =
+    "Adjon meg egy összeget legfeljebb két tizedessel (javításnál negatívat is)";
 pub const GRID_INVALID: &str = "Ismeretlen rovat";
 pub const YEAR_INVALID: &str = "Hibás év";
 
@@ -116,14 +118,23 @@ pub fn parse_version(text: &str) -> Result<DateTime<Utc>, &'static str> {
 /// A grid amount: empty, or zero or more with at most two decimals (a comma
 /// is read as the decimal mark).
 pub fn parse_grid_amount(text: &str) -> Result<Option<BigDecimal>, &'static str> {
+    match parse_signed_grid_amount(text) {
+        Ok(Some(value)) if value < BigDecimal::zero() => Err(AMOUNT_INVALID),
+        Ok(value) => Ok(value),
+        Err(_) => Err(AMOUNT_INVALID),
+    }
+}
+
+/// A grid amount that may be negative (a correction, in a pack whose
+/// credit notes lower the grids): at most two decimals.
+pub fn parse_signed_grid_amount(text: &str) -> Result<Option<BigDecimal>, &'static str> {
     let text = text.trim().replace(',', ".");
     if text.is_empty() {
         return Ok(None);
     }
-    let value = BigDecimal::from_str(&text).map_err(|_| AMOUNT_INVALID)?;
-    if value < BigDecimal::zero() || value.fractional_digit_count() > 2 || value > 99_999_999_999i64
-    {
-        return Err(AMOUNT_INVALID);
+    let value = BigDecimal::from_str(&text).map_err(|_| SIGNED_AMOUNT_INVALID)?;
+    if value.fractional_digit_count() > 2 || value.abs() > 99_999_999_999i64 {
+        return Err(SIGNED_AMOUNT_INVALID);
     }
     Ok(if value.is_zero() { None } else { Some(value) })
 }
@@ -137,7 +148,9 @@ pub struct ManualGrids {
 }
 
 impl ManualGrids {
-    pub fn parse(input: &UpdateInput) -> Result<ManualGrids, Value> {
+    /// `signed`: the pack takes negative grids (see
+    /// `VatReturnView::signed_manual`).
+    pub fn parse(input: &UpdateInput, signed: bool) -> Result<ManualGrids, Value> {
         let mut errors = Map::new();
         let id = parse_id(&input.id)
             .map_err(|e| errors.insert("id".into(), e.into()))
@@ -165,7 +178,12 @@ impl ManualGrids {
             if errors.contains_key(&field) {
                 continue;
             }
-            match parse_grid_amount(text) {
+            let parsed = if signed {
+                parse_signed_grid_amount(text)
+            } else {
+                parse_grid_amount(text)
+            };
+            match parsed {
                 Ok(Some(value)) => {
                     grids.insert(grid.to_string(), amount(&value));
                 }
@@ -214,13 +232,13 @@ mod tests {
             grid_91: "x".into(),
             grids: BTreeMap::new(),
         };
-        let errors = ManualGrids::parse(&input).unwrap_err();
+        let errors = ManualGrids::parse(&input, false).unwrap_err();
         assert_eq!(errors["grid_91"], AMOUNT_INVALID);
         let input = UpdateInput {
             grid_91: "".into(),
             ..input
         };
-        let parsed = ManualGrids::parse(&input).unwrap();
+        let parsed = ManualGrids::parse(&input, false).unwrap();
         assert_eq!(parsed.grids.get("61").map(String::as_str), Some("10.00"));
         assert_eq!(parsed.grids.len(), 1);
     }
@@ -239,14 +257,45 @@ mod tests {
             .into(),
             ..UpdateInput::default()
         };
-        let errors = ManualGrids::parse(&input).unwrap_err();
+        let errors = ManualGrids::parse(&input, false).unwrap_err();
         assert_eq!(errors["grid_bad code"], GRID_INVALID);
         assert_eq!(errors["grid_3c_omzet"], AMOUNT_INVALID);
+        // A pack with negative credit notes takes corrections.
+        let errors = ManualGrids::parse(&input, true).unwrap_err();
+        assert!(errors.get("grid_3c_omzet").is_none());
+        let signed = UpdateInput {
+            grids: [
+                ("1d_btw".to_string(), "-12,50".to_string()),
+                ("3c_omzet".to_string(), "-1".to_string()),
+                ("1c_btw".to_string(), "-1.234".to_string()),
+            ]
+            .into(),
+            ..input.clone()
+        };
+        let errors = ManualGrids::parse(&signed, true).unwrap_err();
+        assert_eq!(errors["grid_1c_btw"], SIGNED_AMOUNT_INVALID);
+        let signed = UpdateInput {
+            grids: [
+                ("1d_btw".to_string(), "-12,50".to_string()),
+                ("3c_omzet".to_string(), "-1".to_string()),
+            ]
+            .into(),
+            ..input.clone()
+        };
+        let parsed = ManualGrids::parse(&signed, true).unwrap();
+        assert_eq!(
+            parsed.grids,
+            [
+                ("1d_btw".to_string(), "-12.50".to_string()),
+                ("3c_omzet".to_string(), "-1.00".to_string())
+            ]
+            .into()
+        );
         let input = UpdateInput {
             grids: [("1d_btw".to_string(), "12,50".to_string())].into(),
             ..input
         };
-        let parsed = ManualGrids::parse(&input).unwrap();
+        let parsed = ManualGrids::parse(&input, false).unwrap();
         assert_eq!(
             parsed.grids,
             [("1d_btw".to_string(), "12.50".to_string())].into()

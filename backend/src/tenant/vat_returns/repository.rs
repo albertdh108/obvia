@@ -25,7 +25,7 @@ use crate::tenant::journal_entries::dto::user_input::{
 };
 use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{insert_lines, number_and_post};
-use crate::tenant::vat_return::pack::{Filing, Pack, ReturnTotals};
+use crate::tenant::vat_return::pack::{CreditNotes, Filing, Pack, ReturnTotals};
 use crate::tenant::vat_return::period::{
     declarant_on, file_period, grid_sums, period_end, period_start_of,
 };
@@ -78,6 +78,9 @@ pub enum CloseOutcome {
     /// The company is under the small business exemption (the Dutch KOR).
     SmallBusiness,
     SettlementAccounts,
+    /// A typed-in VAT grid the settlement books has no account (the pack's
+    /// `manual_vat_accounts`, by code, is missing from the chart).
+    ManualGridAccount(String),
     NoJournal,
     NoFiscalYear,
     /// Posted sales or purchase entries of the period have no grids (a tax
@@ -155,11 +158,54 @@ fn text_map(grids: &BTreeMap<String, BigDecimal>) -> BTreeMap<String, String> {
     grids.iter().map(|(k, v)| (k.clone(), amount(v))).collect()
 }
 
+/// A typed-in VAT grid the settlement entry books (not one of
+/// `not_booked`): its account (the pack's `manual_vat_accounts`, found by
+/// code; `None`: missing) and whether it is due (else deductible).
+struct ManualBooking {
+    code: String,
+    account: Option<Uuid>,
+    due: bool,
+}
+
+async fn manual_bookings_on(
+    conn: &mut PgConnection,
+    pack: &Pack,
+) -> RepositoryResult<Vec<ManualBooking>> {
+    let accounts = crate::countries::setup::of_country(&pack.country)
+        .map(|s| s.manual_vat_accounts.clone())
+        .unwrap_or_default();
+    let mut bookings = Vec::new();
+    for code in &pack.form.manual {
+        let due = pack.form.due.contains(code);
+        if pack.form.not_booked.contains(code) || !(due || pack.form.deductible.contains(code)) {
+            continue;
+        }
+        let account = match accounts.get(code) {
+            Some(account_code) => {
+                sqlx::query_scalar("SELECT id FROM accounting_accounts WHERE code = $1")
+                    .bind(account_code)
+                    .fetch_optional(&mut *conn)
+                    .await?
+            }
+            None => None,
+        };
+        bookings.push(ManualBooking {
+            code: code.clone(),
+            account,
+            due,
+        });
+    }
+    Ok(bookings)
+}
+
 /// The VAT accounts the settlement entry clears: the accounts of the tax
-/// rates and the VAT accounts of the settings, not the settlement accounts.
+/// rates and the VAT accounts of the settings, not the settlement accounts
+/// and not the accounts of typed-in grids (`manual`: booked with the
+/// amount of the grid).
 async fn vat_accounts_on(
     conn: &mut PgConnection,
     settings: &InvoicingSettings,
+    manual: &[Uuid],
 ) -> RepositoryResult<Vec<Uuid>> {
     let mut accounts: Vec<Uuid> =
         sqlx::query_scalar("SELECT DISTINCT account_id FROM taxes WHERE account_id IS NOT NULL")
@@ -170,6 +216,7 @@ async fn vat_accounts_on(
     accounts.retain(|a| {
         Some(*a) != settings.vat_settlement_payable_account_id
             && Some(*a) != settings.vat_settlement_recoverable_account_id
+            && !manual.contains(a)
     });
     accounts.sort();
     accounts.dedup();
@@ -177,14 +224,21 @@ async fn vat_accounts_on(
 }
 
 /// What the books say is owed for the period: the credit balance of the
-/// VAT accounts up to the period end (negative: to recover), leaving out
-/// the return's own settlement entry.
+/// VAT accounts, those of the typed-in grids included, up to the period end
+/// (negative: to recover), leaving out the return's own settlement entry.
 async fn ledger_due_on(
     conn: &mut PgConnection,
+    pack: &Pack,
     row: &VatReturnRow,
 ) -> RepositoryResult<BigDecimal> {
     let settings = settings_on(conn).await?;
-    let accounts = vat_accounts_on(conn, &settings).await?;
+    let manual: Vec<Uuid> = manual_bookings_on(conn, pack)
+        .await?
+        .iter()
+        .filter_map(|b| b.account)
+        .collect();
+    let mut accounts = vat_accounts_on(conn, &settings, &manual).await?;
+    accounts.extend(manual);
     let net: Option<BigDecimal> = sqlx::query_scalar(
         "SELECT sum(l.credit - l.debit) FROM accounting_entry_lines l
          JOIN accounting_entries e ON e.id = l.entry_id
@@ -253,7 +307,7 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
     };
     let return_due = (&totals.due - not_booked(&pack.form.due))
         - (&totals.deductible - not_booked(&pack.form.deductible));
-    let ledger_due = ledger_due_on(conn, &row).await?;
+    let ledger_due = ledger_due_on(conn, pack, &row).await?;
     let entries_without_grids = count_without_grids(conn, &row).await?;
     let grid = |code: &str| {
         totals
@@ -281,6 +335,7 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
         }
         .to_string(),
         manual_codes: pack.form.manual.clone(),
+        signed_manual: pack.credit_notes == CreditNotes::Negative,
         layout: pack.form.layout.clone(),
         whole_euros: pack.whole_euros(&totals).map(|w| WholeEurosView {
             grids: w
@@ -568,8 +623,32 @@ impl VatReturnsRepository for PgPool {
         // end of the period move to the VAT current account. Balances run
         // over the years, so the opening entries of the year-end closing
         // (which repeat them) are left out.
-        let vat_accounts = vat_accounts_on(&mut tx, &settings).await?;
-        let balances: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
+        // The typed-in VAT grids (the Netherlands: 1c, 1d) are booked with
+        // their amount on their own account: what was booked there clears,
+        // what was not stays as a balance (and as a difference on screen).
+        let manual = decimal_map(&row.manual_grids);
+        let bookings = manual_bookings_on(&mut tx, pack).await?;
+        let mut typed: Vec<(Uuid, BigDecimal)> = Vec::new();
+        for booking in &bookings {
+            let Some(amount) = manual.get(&booking.code).filter(|a| !a.is_zero()) else {
+                continue;
+            };
+            let Some(account) = booking.account else {
+                return Ok(CloseOutcome::ManualGridAccount(booking.code.clone()));
+            };
+            // As a balance to clear: VAT due is a credit balance.
+            typed.push((
+                account,
+                if booking.due {
+                    -amount.clone()
+                } else {
+                    amount.clone()
+                },
+            ));
+        }
+        let manual_accounts: Vec<Uuid> = bookings.iter().filter_map(|b| b.account).collect();
+        let vat_accounts = vat_accounts_on(&mut tx, &settings, &manual_accounts).await?;
+        let mut balances: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
             "SELECT l.account_id, sum(l.debit - l.credit) FROM accounting_entry_lines l
              JOIN accounting_entries e ON e.id = l.entry_id
              WHERE e.status = 'posted' AND e.entry_date <= $1 AND l.account_id = ANY($2)
@@ -581,6 +660,7 @@ impl VatReturnsRepository for PgPool {
         .bind(&vat_accounts)
         .fetch_all(&mut *tx)
         .await?;
+        balances.extend(typed);
         let mut settlement_entry_id: Option<Uuid> = None;
         if !balances.is_empty() {
             let zero = BigDecimal::zero();

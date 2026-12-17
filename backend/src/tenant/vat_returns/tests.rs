@@ -288,6 +288,34 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Turns the small business exemption of the Dutch pack on or off as if
+/// on `today`.
+pub(crate) async fn kor_switch(
+    pool: &PgPool,
+    switch: crate::countries::small_business::Switch,
+    today: &str,
+) -> crate::countries::small_business::SwitchPlan {
+    let mut tx = pool.begin().await.unwrap();
+    let plan = crate::countries::small_business::switch(
+        &mut tx,
+        &crate::countries::nl::Netherlands,
+        &switch,
+        today.parse().unwrap(),
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    plan
+}
+
+pub(crate) fn kor_on(start: &str) -> crate::countries::small_business::Switch {
+    crate::countries::small_business::Switch {
+        enabled: true,
+        start_date: Some(start.parse().unwrap()),
+        end_date: None,
+    }
+}
+
 async fn close_return(pool: &PgPool, id: Uuid) -> CloseOutcome {
     let at = VatReturnsRepository::get(pool, id)
         .await
@@ -828,7 +856,10 @@ async fn ob_aangifte_on_a_database() {
 }
 
 async fn nl_vat_return(url: String) {
-    use crate::countries::small_business::{Setting, save_setting};
+    use crate::countries::small_business::{
+        END_BEFORE_EXEMPT_DOCUMENT, START_BEFORE_VAT_DOCUMENT, START_IN_CLOSED_RETURN, Switch,
+        SwitchPlan, setting_on,
+    };
     let pool = PgPool::connect(&url).await.unwrap();
     sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
     let mut conn = pool.acquire().await.unwrap();
@@ -1026,6 +1057,10 @@ async fn nl_vat_return(url: String) {
     assert_eq!(whole.grids["1d_btw"], "10");
     assert_eq!((whole.due.as_str(), whole.balance.as_str()), ("269", "111"));
     assert_eq!(view.total_due, "112.25");
+    // Not booked yet: the books are 10.25 short, and it shows.
+    assert_eq!(view.return_balance, "112.25");
+    assert_eq!(view.balance_difference, "-10.25");
+    assert!(view.signed_manual);
 
     // The drill-down of a form grid finds the invoice and the credit note.
     let lines = VatReturnsRepository::lines(&pool, id, "1a_omzet".into())
@@ -1065,6 +1100,21 @@ async fn nl_vat_return(url: String) {
     let first = text.find("1a").unwrap();
     assert!(first < text.find("5b").unwrap());
 
+    // Closing books 1d on 1515 btw privégebruik: without that account in
+    // the chart the return does not close.
+    assert_eq!(
+        close_return(&pool, id).await,
+        CloseOutcome::ManualGridAccount("1d_btw".into())
+    );
+    sqlx::query(
+        "INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a151', '1515', 'Btw privégebruik', $1::uuid)",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+
     // Closing: no file, the settlement on 1550, the period locked.
     assert_eq!(close_return(&pool, id).await, CloseOutcome::Closed);
     let (xml, settlement): (Option<String>, Option<Uuid>) =
@@ -1084,7 +1134,19 @@ async fn nl_vat_return(url: String) {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(afdracht, ("0.00".to_string(), "102.00".to_string()));
+    // The typed-in 1d is owed too: 1550 takes 112.25, 1515 the debit of
+    // 10.25 (cleared once the private use is booked there).
+    assert_eq!(afdracht, ("0.00".to_string(), "112.25".to_string()));
+    let privé: (String, String) = sqlx::query_as(
+        "SELECT sum(l.debit)::text, sum(l.credit)::text FROM accounting_entry_lines l
+         JOIN accounting_accounts a ON a.id = l.account_id
+         WHERE l.entry_id = $1 AND a.code = '1515'",
+    )
+    .bind(settlement)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(privé, ("10.25".to_string(), "0.00".to_string()));
     let locked: Option<chrono::NaiveDate> =
         sqlx::query_scalar("SELECT vat_locked_until FROM invoicing_settings")
             .fetch_one(&pool)
@@ -1093,26 +1155,171 @@ async fn nl_vat_return(url: String) {
     assert_eq!(locked.map(|d| d.to_string()).as_deref(), Some("2027-03-31"));
     let closed = VatReturnsRepository::get(&pool, id).await.unwrap();
     assert_eq!(closed.whole_euros.unwrap().balance, "111");
+    // The private use itself was never booked on 1515: still visible.
+    assert_eq!(closed.balance_difference, "-10.25");
     assert!(matches!(
         VatReturnsRepository::xml(&pool, id).await.unwrap(),
         XmlOutcome::Xml(crate::tenant::vat_return::xml::XmlError::NoFiling)
     ));
 
-    // Under the KOR: no return.
-    save_setting(
-        &mut conn,
-        &Setting {
-            enabled: true,
-            start_date: Some("2027-04-01".parse().unwrap()),
-        },
-    )
-    .await
-    .unwrap();
+    // The KOR: not from a day of the closed return, not before a document
+    // with VAT (the credit note of 1 March), then from 1 April.
     assert_eq!(
+        kor_switch(&pool, kor_on("2027-03-15"), "2027-03-01").await,
+        SwitchPlan::Refused(START_IN_CLOSED_RETURN)
+    );
+    let late = sales_draft(&pool, 6, 1, "2027-04-02", TAX_21, "10.00").await;
+    assert_eq!(
+        finalize_sale(&pool, late).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    assert_eq!(
+        kor_switch(&pool, kor_on("2027-04-01"), "2027-03-01").await,
+        SwitchPlan::Refused(START_BEFORE_VAT_DOCUMENT)
+    );
+    assert_eq!(
+        kor_switch(&pool, kor_on("2027-04-03"), "2027-03-01").await,
+        SwitchPlan::Open("2027-04-03".parse().unwrap())
+    );
+    // The second quarter starts before the KOR (the invoice of 2 April
+    // has VAT): it still has a return. Under the KOR from its first day a
+    // quarter has none (opgaaf_icp_on_a_database checks the listing).
+    assert!(matches!(
         VatReturnsRepository::create(&pool, None, Uuid::parse_str(USER).unwrap())
             .await
             .unwrap(),
-        CreateOutcome::SmallBusiness
+        CreateOutcome::Created(_)
+    ));
+
+    // A credit note of an invoice with VAT from before the KOR corrects
+    // that VAT; it carries no KOR mention.
+    let credit = credit_draft(&pool, false, 2, low, "2027-04-10", "20.00").await;
+    assert_eq!(
+        finalize_sale(&pool, credit).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    let (seller, vat): (serde_json::Value, String) =
+        sqlx::query_as("SELECT seller, total_vat::text FROM invoices WHERE id = $1")
+            .bind(credit)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(seller.get("small_business_exemption").is_none());
+    assert_eq!(vat, "1.80");
+    // A new invoice with VAT is refused; an exempt one has the mention.
+    let taxed = sales_draft(&pool, 7, 1, "2027-04-11", TAX_21, "10.00").await;
+    assert_eq!(
+        finalize_sale(&pool, taxed).await.unwrap(),
+        FinalizeOutcome::VatUnderExemption
+    );
+    sqlx::query(
+        "INSERT INTO taxes (id, rate, description, country_code, tax_category, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000000e0', 0, 'Vrijgesteld (KOR)', 'NL', 'E', $1::uuid)",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let exempt = sales_draft(
+        &pool,
+        8,
+        1,
+        "2027-04-12",
+        "00000000-0000-0000-0000-0000000000e0",
+        "50.00",
+    )
+    .await;
+    assert_eq!(
+        finalize_sale(&pool, exempt).await.unwrap(),
+        FinalizeOutcome::Finalized
+    );
+    let (seller,): (serde_json::Value,) =
+        sqlx::query_as("SELECT seller FROM invoices WHERE id = $1")
+            .bind(exempt)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(seller["small_business_exemption"].is_string());
+
+    // A purchase under the KOR: its VAT is cost, nothing on 1540, no 5b.
+    let bought = purchase_draft(&pool, 3, 3, "2027-04-15", false, ACC_4000, "100.00").await;
+    finalize_purchase(&pool, bought).await;
+    let booked: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT a.code, l.debit::text, l.credit::text FROM purchase_invoices p
+         JOIN accounting_entry_lines l ON l.entry_id = p.journal_entry_id
+         JOIN accounting_accounts a ON a.id = l.account_id
+         WHERE p.id = $1 ORDER BY a.code",
+    )
+    .bind(bought)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        booked,
+        [
+            ("1600".to_string(), "0.00".to_string(), "121.00".to_string()),
+            ("4000".to_string(), "121.00".to_string(), "0.00".to_string()),
+        ]
+    );
+    let grids: Vec<(String,)> = sqlx::query_as(
+        "SELECT g.grid FROM purchase_invoices p
+         JOIN accounting_entry_lines l ON l.entry_id = p.journal_entry_id
+         JOIN accounting_line_vat_grids g ON g.line_id = l.id
+         WHERE p.id = $1 AND g.grid LIKE '5b%'",
+    )
+    .bind(bought)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(grids.is_empty(), "{grids:?}");
+
+    // Off: not before the last exempt invoice; then history stays.
+    let off = |end: &str| Switch {
+        enabled: false,
+        start_date: None,
+        end_date: Some(end.parse().unwrap()),
+    };
+    assert_eq!(
+        kor_switch(&pool, off("2027-04-11"), "2027-05-01").await,
+        SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT)
+    );
+    assert_eq!(
+        kor_switch(&pool, off("2027-04-30"), "2027-05-01").await,
+        SwitchPlan::Close("2027-04-30".parse().unwrap())
+    );
+    let setting = setting_on(&mut conn).await.unwrap();
+    assert!(!setting.enabled);
+    assert!(setting.applies_on("2027-04-15".parse().unwrap()));
+    assert!(!setting.applies_on("2027-05-01".parse().unwrap()));
+    // The purchase of April keeps its grids as booked when they are
+    // recomputed after the KOR ended.
+    let entry: Uuid =
+        sqlx::query_scalar("SELECT journal_entry_id FROM purchase_invoices WHERE id = $1")
+            .bind(bought)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(
+        crate::tenant::vat_return::record::regrade(&mut conn, entry)
+            .await
+            .unwrap()
+    );
+    let grids: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM purchase_invoices p
+         JOIN accounting_entry_lines l ON l.entry_id = p.journal_entry_id
+         JOIN accounting_line_vat_grids g ON g.line_id = l.id
+         WHERE p.id = $1 AND g.grid LIKE '5b%'",
+    )
+    .bind(bought)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(grids, 0);
+    // From May: VAT again.
+    let after = sales_draft(&pool, 9, 1, "2027-05-03", TAX_21, "10.00").await;
+    assert_eq!(
+        finalize_sale(&pool, after).await.unwrap(),
+        FinalizeOutcome::Finalized
     );
 }
 
@@ -1134,7 +1341,6 @@ async fn opgaaf_icp_on_a_database() {
 }
 
 async fn nl_icp(url: String) {
-    use crate::countries::small_business::{Setting, save_setting};
     use crate::tenant::vat_listings::icp::{
         IcpOutcome, IcpPeriod, NO_ICP, PERIOD_SHAPE, QUARTER_NOT_ALLOWED, TWO_MONTHS, print_icp,
     };
@@ -1318,16 +1524,12 @@ INSERT INTO customers (id, name, status, customer_type, billing_address, is_cust
     }
 
     // Under the KOR: no listing (art. 37a lid 1).
-    let mut conn = pool.acquire().await.unwrap();
-    save_setting(
-        &mut conn,
-        &Setting {
-            enabled: true,
-            start_date: Some("2027-10-01".parse().unwrap()),
-        },
-    )
-    .await
-    .unwrap();
+    // (The turnover of this test is over the limit, so the switch would
+    // refuse: the period is written directly.)
+    sqlx::query("INSERT INTO small_business_periods (start_date) VALUES ('2027-10-01')")
+        .execute(&pool)
+        .await
+        .unwrap();
     assert_eq!(
         icp("2027-10-01", "2027-10-31").await,
         IcpOutcome::Refused(NO_ICP)
@@ -1500,6 +1702,64 @@ async fn nl_camt053(url: String) {
             "100.00".to_string()
         )]
     );
+
+    // Two statements of one day without a sequence number: each the next
+    // number of the journal, and read again they are known by their id.
+    let unnumbered = v02(&format!(
+        "{}{}",
+        statement(
+            "S20270303A",
+            "",
+            "1010.00",
+            &payment(
+                "10.00",
+                "CRDT",
+                "Klant BV",
+                CUSTOMER_IBAN,
+                "<Ustrd>Een</Ustrd>"
+            ),
+        ),
+        statement(
+            "S20270303B",
+            "",
+            "1020.00",
+            &payment(
+                "20.00",
+                "CRDT",
+                "Klant BV",
+                CUSTOMER_IBAN,
+                "<Ustrd>Twee</Ustrd>"
+            ),
+        ),
+    ))
+    .replace("<ElctrncSeqNb></ElctrncSeqNb>", "")
+    .replace("2027-03-01", "2027-03-03");
+    let outcome = BankStatementsRepository::import(
+        &pool,
+        "rabo.xml".into(),
+        parse(unnumbered.as_bytes()).unwrap(),
+        sub,
+    )
+    .await
+    .unwrap();
+    let ImportOutcome::Imported(result) = outcome else {
+        panic!("{outcome:?}");
+    };
+    let numbers: Vec<&str> = result
+        .statements
+        .iter()
+        .map(|s| s.display_number.as_str())
+        .collect();
+    assert_eq!(numbers, ["BNK/2027/043", "BNK/2027/044"]);
+    let outcome = BankStatementsRepository::import(
+        &pool,
+        "rabo.xml".into(),
+        parse(unnumbered.as_bytes()).unwrap(),
+        sub,
+    )
+    .await
+    .unwrap();
+    assert_eq!(outcome, ImportOutcome::Duplicate("BNK/2027/043".into()));
 }
 
 /// The XAF 4.0 audit file of the Dutch company: master data, the opening
@@ -1788,6 +2048,55 @@ async fn nl_xaf(url: String) {
             .await
             .unwrap(),
         XafOutcome::YearNotFound
+    );
+
+    // The next year, 2027 not closed: its result accounts start at zero,
+    // their 2027 total (a loss of 70) opens on the result line in equity.
+    sqlx::query(
+        "INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000f2028', '2028', '2028-01-01', '2028-12-31',
+                 $1::uuid)",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let mut next = request(None, None);
+    next.fiscal_year_id = Uuid::parse_str("00000000-0000-0000-0000-0000000f2028").unwrap();
+    assert_eq!(
+        AuditFileRepository::audit_file(&pool, next.clone())
+            .await
+            .unwrap(),
+        XafOutcome::NoResultAccount
+    );
+    sqlx::query(
+        "INSERT INTO accounting_accounts (id, code, name, reference_code, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a055', '0550', 'Onverdeelde winst', 'BEivOreOvw',
+           $1::uuid)",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let XafOutcome::File(file) = AuditFileRepository::audit_file(&pool, next).await.unwrap() else {
+        panic!("no file for 2028");
+    };
+    balanced(&file);
+    let opening: Vec<(&str, String)> = file
+        .opening
+        .iter()
+        .map(|(code, amount)| (code.as_str(), amount.with_scale(2).to_string()))
+        .collect();
+    assert_eq!(
+        opening,
+        [
+            ("0500", "-50.00".to_string()),
+            ("0550", "70.00".to_string()),
+            ("1300", "207.30".to_string()),
+            ("1500", "-27.30".to_string()),
+            ("1540", "42.00".to_string()),
+            ("1600", "-242.00".to_string()),
+        ]
     );
 }
 

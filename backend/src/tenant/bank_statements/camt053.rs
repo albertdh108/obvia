@@ -388,24 +388,33 @@ fn entry_lines(entry: Node, statement_id: &str) -> Result<Vec<FileLine>, CamtErr
     )])
 }
 
-/// The number of the statement in its year. The electronic sequence number
-/// (else the legal one): ING counts from 1 each year; Rabobank writes the
-/// year and the number of the book date, e.g. 26001, of which the last three
-/// digits are taken when the first two are the year. Without either, the
-/// day of the year of the closing balance.
-fn sequence(statement: Node, closing: NaiveDate) -> i32 {
+/// The year and the number of the statement in it. The electronic sequence
+/// number (else the legal one): ING counts from 1 each year; Rabobank writes
+/// the year and the number of the book date, e.g. 26001, of which the last
+/// three digits are taken when the first two are the year of the closing
+/// balance or the year before (a statement of 31 December closing on the
+/// first day of the next year keeps its own year). Without either, 0: the
+/// import gives the next number of the journal (two statements of one day
+/// must not share a number), and the same statement is recognised by its
+/// `Stmt/Id`.
+fn sequence(statement: Node, closing: NaiveDate) -> (i32, i32) {
     let number = text(statement, &["ElctrncSeqNb"])
         .or_else(|| text(statement, &["LglSeqNb"]))
         .and_then(|n| BigDecimal::from_str(&n).ok())
         .and_then(|n| n.to_string().parse::<i64>().ok())
         .filter(|n| *n > 0);
-    let year = i64::from(closing.year() % 100);
+    let year = closing.year();
+    let yy = i64::from(year.rem_euclid(100));
+    let before = (yy + 99) % 100;
     match number {
-        Some(n) if (10_001..=99_999).contains(&n) && n / 1000 == year && n % 1000 > 0 => {
-            (n % 1000) as i32
+        Some(n) if (10_001..=99_999).contains(&n) && n % 1000 > 0 && n / 1000 == yy => {
+            (year, (n % 1000) as i32)
         }
-        Some(n) => i32::try_from(n).unwrap_or(i32::MAX),
-        None => closing.ordinal() as i32,
+        Some(n) if (10_001..=99_999).contains(&n) && n % 1000 > 0 && n / 1000 == before => {
+            (year - 1, (n % 1000) as i32)
+        }
+        Some(n) => (year, i32::try_from(n).unwrap_or(i32::MAX)),
+        None => (year, 0),
     }
 }
 
@@ -453,9 +462,10 @@ fn statement_of(node: Node) -> Result<FileStatement, CamtError> {
     if &old_balance + &booked != new_balance {
         return Err(CamtError::Balance(id));
     }
+    let (year, sequence) = sequence(node, new_balance_date);
     Ok(FileStatement {
-        sequence: sequence(node, new_balance_date),
-        year: new_balance_date.year(),
+        sequence,
+        year,
         bank_id: Some(id),
         account,
         currency,
@@ -781,11 +791,36 @@ pub mod tests {
     }
 
     #[test]
-    fn numbers_a_statement_without_sequence_by_its_day() {
+    fn leaves_a_statement_without_sequence_to_the_import() {
         let file =
             v02(&statement("S4", "", "1000.00", "")).replace("<ElctrncSeqNb></ElctrncSeqNb>", "");
         let s = &parse(file.as_bytes()).unwrap()[0];
-        assert_eq!((s.year, s.sequence), (2027, 60));
+        assert_eq!((s.year, s.sequence), (2027, 0));
+        assert_eq!(s.bank_id.as_deref(), Some("S4"));
+    }
+
+    #[test]
+    fn the_rabobank_number_at_the_turn_of_the_year() {
+        let file = |number: &str, closing: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8"?><Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt>
+<GrpHdr><MsgId>M</MsgId><CreDtTm>2027-01-02T06:00:00</CreDtTm></GrpHdr>
+<Stmt><Id>R{number}</Id><ElctrncSeqNb>{number}</ElctrncSeqNb>
+<Acct><Id><IBAN>NL39RABO0300065264</IBAN></Id><Ccy>EUR</Ccy></Acct>{}{}</Stmt></BkToCstmrStmt></Document>"#,
+                balance("OPBD", "0.00", "CRDT", "2026-12-31"),
+                balance("CLBD", "0.00", "CRDT", closing),
+            )
+        };
+        let read = |number: &str, closing: &str| {
+            let s = &parse(file(number, closing).as_bytes()).unwrap()[0];
+            (s.year, s.sequence)
+        };
+        // The statement of 31 December closing on 1 January stays in 2026.
+        assert_eq!(read("26365", "2027-01-01"), (2026, 365));
+        assert_eq!(read("27001", "2027-01-01"), (2027, 1));
+        assert_eq!(read("99365", "2100-01-01"), (2099, 365));
+        // A plain sequence (ING) is kept as it is.
+        assert_eq!(read("41", "2027-01-01"), (2027, 41));
     }
 
     #[test]

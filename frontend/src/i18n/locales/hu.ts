@@ -468,6 +468,13 @@ export const hu = {
         remaining: "Hátralévő a határig",
         limit_reached:
             "Az árbevétel elérte a mentesség határát. Kapcsolja ki a mentességet, és számlázzon áfával.",
+        notice: "A mentességet legalább négy héttel annak a bevallási időszaknak a kezdete előtt kell kérni a Belastingdienstnél, amelytől alkalmazni kívánja (Wet OB 25a. cikk 5. bek.).",
+        end_date: "A mentesség utolsó napja",
+        end_date_hint:
+            "Üresen: tegnap, vagy a mentesség alatti utolsó számla napja. A mentesség alatt kiállított számlák változatlanok maradnak.",
+        periods: "A mentesség időszakai",
+        period_open: "{{start}}-tól",
+        period_closed: "{{start}} és {{end}} között",
         mention_to_verify:
             "A számlán szereplő szöveget a könyvelőnek még ellenőriznie kell.",
     },
@@ -1359,10 +1366,12 @@ export const hu = {
                 "Két egymást követő mérlegfordulónapon ugyanaz (BW 2:395a és 396, 1. bek.).",
             first_year:
                 "Első üzleti év: az első mérlegfordulónap dönt (BW 2:398, 1. bek.).",
+            first_balance_date:
+                "Második üzleti év: még az első mérlegfordulónap dönt (BW 2:398, 1. bek.).",
             no_previous_year:
                 "Az előző üzleti év nincs az Obviában: erősítse meg a kategóriát az előző beszámoló alapján.",
             classes_differ:
-                "A két mérlegfordulónap eltér: a kategória csak két egymást követő mérlegfordulónap után változik. Erősítse meg a korábbi évek alapján.",
+                "A két mérlegfordulónap eltér: a kategória csak két egymást követő mérlegfordulónap után változik, ezért az előző évi marad. Erősítse meg a korábbi évek alapján.",
             employees_missing: "Az átlagos létszám dönt: adja meg.",
         },
         balance_date: "Mérlegfordulónap",
