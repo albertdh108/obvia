@@ -863,3 +863,172 @@ fn throttles_forget_old_keys() {
     assert_eq!(throttle.len(), 2, "a pruned, held and b kept");
     assert_eq!(throttle.pass("held".into()), Some(1));
 }
+
+/// The requests the main screens of a role make (traced from the frontend
+/// services, 17 Dec 2026). `?list=` of a select list is part of the check.
+type Screen = &'static [(&'static str, &'static str)];
+
+const COMMON: Screen = &[
+    ("GET", "/api/countries/company"),
+    ("GET", "/api/onboarding"),
+    ("GET", "/api/invoicing_settings/get"),
+];
+const DOCUMENT_OPTIONS: &[(&str, &str)] = &[
+    ("GET", "/api/customers/select_list"),
+    ("GET", "/api/inventory/select_list?list=products"),
+    ("GET", "/api/tasks/select_list?list=services"),
+    ("GET", "/api/taxes/list"),
+    ("GET", "/api/customers/get"),
+    ("GET", "/api/products/get"),
+    ("GET", "/api/services/get"),
+    // The finalize dialog with the Peppol option.
+    ("GET", "/api/peppol/status"),
+    ("POST", "/api/peppol/verify_customer"),
+];
+const SALES_INVOICE_FORM: &[(&str, &str)] = &[
+    ("GET", "/api/invoices/list"),
+    ("GET", "/api/invoices/get"),
+    ("POST", "/api/invoices/create"),
+    ("PUT", "/api/invoices/update"),
+    ("POST", "/api/invoices/finalize"),
+    ("GET", "/api/invoices/print"),
+    ("POST", "/api/invoices/send"),
+    ("POST", "/api/peppol/send"),
+    ("POST", "/api/peppol/refresh"),
+    ("GET", "/api/peppol/xml"),
+];
+const QUOTE_FORM: &[(&str, &str)] = &[
+    ("GET", "/api/quotes/list"),
+    ("GET", "/api/quotes/get"),
+    ("POST", "/api/quotes/create"),
+    ("PUT", "/api/quotes/update"),
+    ("POST", "/api/quotes/issue"),
+    ("GET", "/api/quotes/print"),
+    ("POST", "/api/quotes/send"),
+    ("POST", "/api/quotes/set_status"),
+    ("POST", "/api/quotes/to_invoice"),
+];
+const PURCHASE_FORM: &[(&str, &str)] = &[
+    ("GET", "/api/purchase_invoices/list"),
+    ("GET", "/api/purchase_invoices/get"),
+    ("POST", "/api/purchase_invoices/create"),
+    ("PUT", "/api/purchase_invoices/update"),
+    ("GET", "/api/taxes/list"),
+    ("GET", "/api/customers/select_list"),
+    ("GET", "/api/customers/get_full"),
+    ("GET", "/api/accounts/select_list"),
+    ("GET", "/api/peppol/inbox"),
+];
+const CONTACT_FORM: &[(&str, &str)] = &[
+    ("GET", "/api/customers/list"),
+    ("GET", "/api/customers/get_full"),
+    ("POST", "/api/customers/create"),
+    ("PUT", "/api/customers/update"),
+    ("GET", "/api/accounts/select_list"),
+];
+const WORK_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/tasks/list"),
+    ("GET", "/api/tasks/select_list?list=worksheets"),
+    ("GET", "/api/tasks/select_list?list=services"),
+    ("GET", "/api/tasks/select_list?list=taxes"),
+    ("GET", "/api/tasks/select_list?list=currencies"),
+    ("GET", "/api/worksheets/list"),
+    ("GET", "/api/worksheets/select_list?list=customers"),
+    (
+        "GET",
+        "/api/handover_and_acceptance/select_list?list=customers",
+    ),
+];
+const STOCK_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/inventory/list"),
+    ("GET", "/api/warehouses/list"),
+    ("GET", "/api/products/list"),
+    ("GET", "/api/inventory_movements/list"),
+    ("GET", "/api/inventory_movements/get"),
+    ("POST", "/api/inventory_movements/create"),
+    ("PUT", "/api/inventory_movements/update"),
+    ("GET", "/api/inventory_movements/select_list?list=inventory"),
+    ("GET", "/api/inventory_movements/select_list?list=taxes"),
+    (
+        "GET",
+        "/api/inventory_movements/select_list?list=worksheets",
+    ),
+    ("GET", "/api/inventory_reservations/list"),
+    ("POST", "/api/inventory_reservations/create"),
+    ("PUT", "/api/inventory_reservations/update"),
+    (
+        "GET",
+        "/api/inventory_reservations/select_list?list=inventory",
+    ),
+];
+const BOOKKEEPING_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/journal_entries/list"),
+    ("GET", "/api/bank_statements/list"),
+    ("POST", "/api/purchase_invoices/finalize"),
+];
+
+/// Per standard role, every request of its main screens is permitted: the
+/// forms work without a refusal (owner, 17 Dec 2026). Finalizing a purchase
+/// invoice is not among the aankoper's (drafts only, by design).
+#[tokio::test]
+async fn the_main_screens_of_every_role_are_permitted() {
+    let routes = routes().await;
+    let screens: &[(&str, &[Screen])] = &[
+        (
+            "verkoper",
+            &[
+                COMMON,
+                DOCUMENT_OPTIONS,
+                SALES_INVOICE_FORM,
+                QUOTE_FORM,
+                CONTACT_FORM,
+                WORK_SCREENS,
+            ],
+        ),
+        ("aankoper", &[COMMON, PURCHASE_FORM, CONTACT_FORM]),
+        ("magazijnmedewerker", &[COMMON, STOCK_SCREENS]),
+        (
+            "boekhouder",
+            &[
+                COMMON,
+                DOCUMENT_OPTIONS,
+                SALES_INVOICE_FORM,
+                PURCHASE_FORM,
+                BOOKKEEPING_SCREENS,
+            ],
+        ),
+    ];
+    let mut checked = 0;
+    for (key, lists) in screens {
+        let granted = role(key);
+        for (method, uri) in lists.iter().flat_map(|list| list.iter()) {
+            let (path, query) = uri.split_once('?').unwrap_or((uri, ""));
+            let declared = routes
+                .iter()
+                .find(|(m, p, _)| m.eq_ignore_ascii_case(method) && p == path)
+                .map(|(_, _, permission)| *permission)
+                .unwrap_or_else(|| panic!("no route {method} {path}"));
+            let needed = match declared {
+                // The UBL of a sent invoice.
+                Permission::Derived if path == "/api/peppol/xml" => {
+                    vec![Permission::Grant(Module::SalesInvoices, Action::View)]
+                }
+                Permission::Grant(..) => vec![declared],
+                Permission::Member | Permission::SelfService => Vec::new(),
+                other => panic!("{method} {path}: {other} not expected on a screen"),
+            };
+            let list = query.strip_prefix("list=");
+            for permission in needed
+                .into_iter()
+                .chain(list.and_then(select_list_permission))
+            {
+                assert!(
+                    granted.allows(permission),
+                    "{key}: {method} {uri} needs {permission}"
+                );
+            }
+            checked += 1;
+        }
+    }
+    assert!(checked > 80, "{checked}");
+}

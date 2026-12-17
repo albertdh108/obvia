@@ -225,7 +225,7 @@ catalogue. Empty = none.
 
 | Module | bedrijfs-beheerder | financieel directeur | boekhouder | verkoper | aankoper | magazijn-medewerker | auditor | externe accountant |
 |---|---|---|---|---|---|---|---|---|
-| company | all | V | V | | | | V | V |
+| company | all | V | V | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
 | users | all | V | | | | | V | |
 | audit_log | all | V E | | | | | V E | V E |
 | contacts | all | V C U | V C U | V C U | V C U | V | V E | V E |
@@ -234,7 +234,7 @@ catalogue. Empty = none.
 | quotes | all | V | V | V C U D P | | | V E | V E |
 | sales_invoices | all | V A E | V C U D P E | V C U D P | | | V E | V E |
 | purchase_invoices | all | V A P E | V C U D P E | | V C U D | | V E | V E |
-| peppol | all | V | V | | | | V | V |
+| peppol | all | V | V | V (decision 21) | | | V | V |
 | bank | all | V C U D P A E | V C U D P E | | | | V E | V E |
 | journal_entries | all | V C U D P E | V C U D P E | | | | V E | V E |
 | accounts | all | V C U D | V C U D | V | V | | V E | V E |
@@ -250,7 +250,7 @@ catalogue. Empty = none.
 | warehouses | all | V | V | V | V | V | V | |
 | stock | all | V | V | V | V | V C U D | V E | |
 | stock_reservations | all | V | V | V C U D | V | V C U D | V E | |
-| work | all | V | | V C U D (decision 20) | | V | V | |
+| work | all | V | V (decision 21) | V C U D (decision 20) | | V | V | |
 
 Notes:
 
@@ -275,6 +275,16 @@ Notes:
   `land-nl`.
 - **lid (overgang)**: only for the migration (below); not offered for new
   users.
+- Decision 21 (owner, 17 Dec 2026): the forms need a few reads outside the
+  role's own modules. Company view for verkoper, aankoper and
+  magazijnmedewerker (the invoicing settings of the document forms, the
+  onboarding state); work view for the boekhouder (the services list of the
+  invoice form, `tasks/select_list?list=services`; products view he had);
+  peppol view for the verkoper (the Peppol option when finalizing). Sending
+  over Peppol is `peppol/send`, sales_invoices.post, which the verkoper
+  holds (decision 8). The test `the_main_screens_of_every_role_are_permitted`
+  checks, per role, every request of its main screens (traced from the
+  frontend) against the role, with the `?list=` of the select lists.
 - No roles for production or projects: those modules do not exist. Adding
   one is a module in the catalogue plus, if needed, a standard role in the
   code.
@@ -591,7 +601,7 @@ The migration maps `'accountant'` to the externe accountant either way.
 
 ## Decisions for the owner
 
-All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016).
+All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21 added and approved the same day.
 
 | Nr | Question | Recommendation (approved 17 Dec 2026) |
 |---|---|---|
@@ -615,3 +625,4 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016).
 | 18 | Deleting a company: bedrijfsbeheerder, or only its creator as today? | company.administer and the systeembeheerder; drop the creator rule, which locks the company once the creator leaves |
 | 19 | Order R0-R7 as above, R0-R3 before any company gets a second user? | Yes |
 | 20 | Tasks, worksheets and handover (upstream "work" modules): verkoper edits, magazijnmedewerker reads? | Yes; adapt when the owner uses these modules |
+| 21 | The reads the forms need outside a role's modules (17 Dec 2026, after the R2 review) | Approved by the owner, 17 Dec 2026: company.view for verkoper, aankoper, magazijnmedewerker; work.view for boekhouder; peppol.view for verkoper (see the notes under the role table) |

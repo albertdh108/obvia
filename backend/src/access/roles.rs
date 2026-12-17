@@ -123,6 +123,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V]),
+            // The services list of the invoice form (owner, 17 Dec 2026).
+            (Work, &[V]),
         ]),
     },
     StandardRole {
@@ -130,11 +132,15 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         name: "Verkoper",
         description: "Klanten, offertes en verkoopfacturen tot definitief en verzonden",
         grants: Grants::Only(&[
+            // Company view: the invoicing settings of the forms; Peppol view:
+            // finalizing with Peppol (owner, 17 Dec 2026).
+            (Company, &[V]),
             (Contacts, &[V, C, U]),
             (Products, &[V]),
             (Taxes, &[V]),
             (Quotes, &[V, C, U, D, P]),
             (SalesInvoices, &[V, C, U, D, P]),
+            (Peppol, &[V]),
             (Accounts, &[V]),
             (Journals, &[V]),
             (Warehouses, &[V]),
@@ -148,6 +154,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         name: "Aankoper",
         description: "Leveranciers, producten en aankoopfacturen als ontwerp",
         grants: Grants::Only(&[
+            (Company, &[V]),
             (Contacts, &[V, C, U]),
             (Products, &[V, C, U]),
             (Taxes, &[V]),
@@ -164,6 +171,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         name: "Magazijnmedewerker",
         description: "Voorraadbewegingen en reservaties",
         grants: Grants::Only(&[
+            (Company, &[V]),
             (Contacts, &[V]),
             (Products, &[V]),
             (Warehouses, &[V]),
