@@ -39,6 +39,7 @@ use uuid::Uuid;
 pub const REPORT: &str = "xaf";
 pub const OWNER_OR_ACCOUNTANT: &str = "Ezt csak a cég tulajdonosa vagy könyvelője teheti meg";
 pub const PERIOD_OUTSIDE: &str = "Az időszak nem esik az üzleti évbe";
+pub const NO_RESULT_ACCOUNT: &str = "A korábbi évek eredményéhez nincs számla: állítsa be az eredménytartalék (áthozott eredmény) számláját (Beállítások / Számlázás)";
 
 /// `?fiscal_year_id=&period_start=&period_end=`; without a period the
 /// whole fiscal year.
@@ -155,6 +156,7 @@ where
             XafOutcome::PeriodOutside => Err(AccountingServiceError::Fields(
                 json!({"period_start": PERIOD_OUTSIDE}),
             )),
+            XafOutcome::NoResultAccount => Err(AccountingServiceError::Rule(NO_RESULT_ACCOUNT)),
         }
     }
 }

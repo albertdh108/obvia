@@ -51,6 +51,9 @@ pub struct KvkBooks {
     /// Entries before the start or an opening balance: not the first
     /// fiscal year of the company.
     pub has_history: bool,
+    /// The previous fiscal year is in Obvia and was the company's first
+    /// (nothing before it, no opening balance from earlier software).
+    pub previous_is_first: bool,
     pub company: String,
     pub kvk_number: Option<String>,
 }
@@ -134,6 +137,22 @@ pub async fn books_on(
     .bind(year.start_date)
     .fetch_one(&mut *conn)
     .await?;
+    let previous_is_first = match &previous_year {
+        Some(previous) => {
+            let (earlier,): (bool,) = sqlx::query_as(
+                "SELECT EXISTS (SELECT 1 FROM accounting_entries
+                                WHERE status = 'posted'
+                                  AND (entry_date < $1
+                                       OR (kind = 'opening_balance' AND entry_date < $2)))",
+            )
+            .bind(previous.start_date)
+            .bind(year.start_date)
+            .fetch_one(&mut *conn)
+            .await?;
+            !earlier
+        }
+        None => false,
+    };
     let (company, kvk_number): (String, Option<String>) = sqlx::query_as(
         "SELECT name, nullif(trim(registration_number), '') FROM owner_profile
          ORDER BY created_at LIMIT 1",
@@ -143,6 +162,7 @@ pub async fn books_on(
     .unwrap_or_default();
     Ok(Some(KvkBooks {
         has_history: history || previous_year.is_some(),
+        previous_is_first,
         year,
         previous_year,
         accounts,

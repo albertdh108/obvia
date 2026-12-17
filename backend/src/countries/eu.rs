@@ -271,7 +271,9 @@ pub fn rf_valid(text: &str) -> bool {
         .filter(|c| !c.is_whitespace())
         .collect::<String>()
         .to_uppercase();
-    compact.len() >= 5
+    // Byte slices below: anything not ASCII is no reference.
+    compact.is_ascii()
+        && compact.len() >= 5
         && compact.len() <= 25
         && compact.starts_with("RF")
         && compact[2..4].bytes().all(|b| b.is_ascii_digit())
@@ -450,6 +452,10 @@ mod tests {
         assert!(rf_valid("rf18539007547034"));
         assert!(!rf_valid("RF19539007547034"));
         assert!(!rf_valid("RF18"));
+        // Not ASCII: false, no panic on a cut inside a character.
+        assert!(!rf_valid("RF1é…"));
+        assert!(!rf_valid("RFé1234"));
+        assert!(!rf_valid("RF18 5390 0754 703é"));
         for reference in ["1", "ABC", "2027000001", "A1B2C3D4E5F6G7H8I9J0K"] {
             let rf = rf_reference(reference).unwrap();
             assert!(rf_valid(&rf), "{rf}");

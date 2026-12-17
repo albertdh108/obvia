@@ -41,6 +41,7 @@ pub const NOT_LAST: &str = "Csak az utolsó bevallás törölhető";
 pub const EARLIER_OPEN: &str = "Előbb a korábbi bevallásokat kell lezárni";
 pub const SETTLEMENT_ACCOUNTS: &str =
     "Állítsa be az áfa elszámolási számlákat (Beállítások / Számlázás)";
+pub const MANUAL_GRID_ACCOUNT: &str = "A beírt áfarovat könyveléséhez hiányzik a számla a számlatükörből (Hollandia: 1c 1510, 1d 1515)";
 pub const NO_JOURNAL: &str = "Nincs aktív vegyes napló az áfa elszámolásához";
 pub const NO_FISCAL_YEAR: &str = "Az időszak végére nincs nyitott üzleti év";
 pub const ENTRIES_WITHOUT_GRIDS: &str = "Az időszak egyes számláinak nincsenek áfarovatai (az adókulcs nem szerepel a bevallásban); javítsa az adókulcsot, majd zárja le újra";
@@ -133,9 +134,18 @@ where
 
     async fn update(&self, input: &UpdateInput) -> AccountingServiceResult<VatReturnView> {
         let tenant = self.active_tenant()?;
-        let parsed = ManualGrids::parse(input).map_err(AccountingServiceError::Fields)?;
         let repo = self.module().vat_returns_repo(tenant)?;
-        let current = repo.get(parsed.id).await?;
+        // Negative grids only where the pack takes them: the return first.
+        let current = match crate::tenant::vat_returns::dto::parse_id(&input.id) {
+            Ok(id) => Some(repo.get(id).await?),
+            Err(_) => None,
+        };
+        let signed = current.as_ref().is_some_and(|c| c.signed_manual);
+        let parsed = ManualGrids::parse(input, signed).map_err(AccountingServiceError::Fields)?;
+        let current = match current {
+            Some(current) => current,
+            None => repo.get(parsed.id).await?,
+        };
         if let Some(code) = parsed
             .grids
             .keys()
@@ -177,6 +187,7 @@ where
                 Err(rule(crate::countries::small_business::NO_VAT_RETURN))
             }
             CloseOutcome::SettlementAccounts => Err(rule(SETTLEMENT_ACCOUNTS)),
+            CloseOutcome::ManualGridAccount(_) => Err(rule(MANUAL_GRID_ACCOUNT)),
             CloseOutcome::NoJournal => Err(rule(NO_JOURNAL)),
             CloseOutcome::NoFiscalYear => Err(rule(NO_FISCAL_YEAR)),
             CloseOutcome::EntriesWithoutGrids(_) => Err(rule(ENTRIES_WITHOUT_GRIDS)),

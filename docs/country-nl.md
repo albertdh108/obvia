@@ -703,11 +703,34 @@ Built:
 | Data | `countries/nl/size_classes.json` (dated limits micro and small, by the start of the fiscal year); `countries/nl/balance_sheet_nl.json` (versioned in `versions.json`, key `balance_sheet`): the lines of both layouts, the RGS prefixes per line (longest prefix wins), totals, the check and the asset lines |
 | Mapping | balance accounts by their RGS code: BIva, BMva, BFva, BVrd, BVor, BEff, BLim, BSch, BLas, BVrz, BEiv (BEivGok, BEivAgi, BEivOre on their own lines in model C, the other BEiv codes under overige reserves); accounts with a W code, or without a code in classes 4-9, are the result, put under equity (onverdeelde winst) |
 | Check | micro: total assets = total liabilities; small: E = F + G + equity; a balance account on no line is listed and the balance sheet is not "balanced" |
-| Size class | assets (all asset lines), net turnover (WOmz in the year), average employees typed in (not in the books); the class of this and the previous balance date; "two years" or "first year" (art. 398) confirmed, otherwise the screen asks to confirm: previous year not in Obvia, the two dates differ (the larger class proposed), or the number of employees decides |
+| Size class | assets (all asset lines), net turnover (WOmz in the year), average employees typed in (not in the books); the class of this and the previous balance date; "two years", "first year" and, in the second year, "the first balance date still decides" (art. 398 lid 1) confirmed, otherwise the screen asks to confirm: previous year not in Obvia, the two dates differ (the previous year's class stays until two balance dates in a row are of another class), or the number of employees decides |
 | Route | `GET /api/kvk_filing/view` and `/pdf` (`fiscal_year_id`, `model` micro or small, `employees`, `previous_employees`), report key `kvk_filing`, NL only, kept under the KOR |
 | Screen | "KvK-deponering (balans)" (`/kvk-deponering`): fiscal year, layout, employees, the size class with the figures and limits, the balance sheet with the Dutch names, the check, the notes skeleton for small, PDF |
 | Tests | layout, mapping and size class unit tests; the view and PDF payload; handler tests; `kvk_filing_on_a_database` (two fiscal years, micro and small, first year, the PDF in Dutch) |
-| Open | the RGS mapping per line is Obvia's, for the accountant (D10); sign-based reclassification (a bank account in overdraft, a VAT receivable on a BSch code) is not done; herwaarderingsreserve and wettelijke reserves have no account in the chart; the micro statement of art. 395a lid 3 (no accruals) and the NV data of lid 4 are not produced; the profit and loss account is not filed by micro and small and is not built; the portal fields were not compared one by one with the KvK portal (no account); the 2016 start of the old amounts is to verify |
+| Open | the RGS mapping per line is Obvia's, for the accountant (D10); herwaarderingsreserve and wettelijke reserves have no account in the chart; the micro statement of art. 395a lid 3 (no accruals) and the NV data of lid 4 are not produced; the profit and loss account is not filed by micro and small and is not built; the portal fields were not compared one by one with the KvK portal (no account); the 2016 start of the old amounts is to verify |
+
+### Review fixes (17 Dec 2026)
+
+The review of D2-D9 found twelve problems; all fixed on `land-nl`.
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | KOR: a credit note of an invoice with VAT from before the KOR could not be finalized | the credited invoice decides: issued without the KOR mention (or before the KOR), the credit note corrects its VAT |
+| 2 | VAT typed into 1c and 1d was never booked; 1550 took less than the return | `setup.json` `manual_vat_accounts` (1c on 1510, 1d on 1515): the settlement books the typed amount on that account; what was not booked there stays as a difference on screen and a balance on the account; without the account the return does not close |
+| 3 | XAF opening balance carried result accounts of earlier years | result accounts open with this fiscal year only; the results of earlier years go to equity (the carried-forward account of the settings, else the first BEivOre account; neither: refused) |
+| 4 | KvK: a bank in overdraft stayed an asset, a VAT receivable a debt | `reclassify` rules per model in `balance_sheet_nl.json`: BLim in credit to the short-term debts; the VAT accounts netted, a net debit to the receivables; each year apart, before the totals and the assets of the size class |
+| 5 | KOR limit counted the net of foreign customers; AE, K and G lines refused | only domestic (or no country) customers count, as `turnover_on`; E, AE, K and G allowed |
+| 6 | KOR switch open to everyone and to any date | owner or accountant only; not from a day of a closed return or on or before a final invoice with VAT, not over an earlier period, not when the year's turnover is at the limit; the screen names the four-week notice of art. 25a lid 5 (the owner's to do) |
+| 7 | Turning the KOR off rewrote history | table `small_business_periods` (migration 20261222090000, replaces `small_business_exemption`): start and optional end, the date of a document decides; off ends the open period (default yesterday, or the last KOR invoice), not before the last KOR invoice; under the KOR purchase VAT is cost, no 5b |
+| 8 | `rf_valid` panicked on non-ASCII text | false unless ASCII |
+| 9 | Two finalizes at once could both pass the KOR limit | the check runs after the counter lock |
+| 10 | Size class: the larger of two different years | art. 398 lid 1: the second year keeps the first balance date's class; later the previous class stays until two balance dates in a row differ, with the confirmation |
+| 11 | Typed-in grids refused negative corrections | signed amounts in a pack with negative credit notes (`signed_manual` in the view); Belgium unchanged |
+| 12 | camt.053 without a sequence numbered by the day (could collide); Rabobank yy wrong at the turn of the year | without a sequence the import gives the next number of the journal and recognises the statement by `Stmt/Id`; a Rabobank number of the year before the closing date keeps its own year |
+
+For the accountant (D10): AE, K and G sales under the KOR (place of supply
+abroad, outside the Dutch turnover) are allowed as above; 1c and 1d booked
+on 1510 and 1515; the reclassification rules and the VAT codes netted.
 
 ## Steps
 
@@ -767,6 +790,18 @@ PDF `templates/kvk_filing_view.typ`, `PdfTemplates::KvkFilingView`), the
 data files `countries/nl/size_classes.json` and `balance_sheet_nl.json`,
 the report key `kvk_filing`; `GET /api/kvk_filing/view` and `/pdf`; the
 screen `kvk_filing/KvkFiling.tsx`.
+Review fixes: table `small_business_periods` (migration 20261222090000,
+drops `small_business_exemption`), `small_business::{Period, Switch,
+SwitchPlan, plan, switch}`, the role check and the body `Switch` (with
+`end_date`) of `PUT /api/countries/small_business`, the KOR check after the
+counter lock, purchase VAT as cost under the KOR
+(`purchase_invoices::repository::vat_lines_on`); `Setup.manual_vat_accounts`
+and `setup::of_country`, the settlement booking of typed-in VAT grids
+(`CloseOutcome::ManualGridAccount`), `VatReturnView.signed_manual` and
+`parse_signed_grid_amount`; `XafOutcome::NoResultAccount`; `rf_valid` on
+non-ASCII; `FileStatement.sequence` 0 (numbered at import) and the
+Rabobank year rule; `KvkBooks.previous_is_first`,
+`ClassReason::FirstBalanceDate` and the `reclassify` rules of the layout.
 
 | Step | Content | Size |
 |---|---|---|

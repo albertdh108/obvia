@@ -164,6 +164,16 @@ export const smallBusinessSchema = z.looseObject({
     available: z.boolean(),
     enabled: z.boolean(),
     start_date: z.string().nullish(),
+    end_date: z.string().nullish(),
+    /** The periods the scheme applied, oldest first (open: no end). */
+    periods: z
+        .array(
+            z.looseObject({
+                start_date: z.string(),
+                end_date: z.string().nullish(),
+            }),
+        )
+        .nullish(),
     year: z.number(),
     limit: z.string().nullish(),
     turnover: z.string(),
@@ -176,6 +186,7 @@ export const isSmallBusinessResponse = schemaGuard(
 );
 export const smallBusinessErrorsSchema = z.looseObject({
     start_date: z.string().nullish(),
+    end_date: z.string().nullish(),
 });
 export type SmallBusinessErrors = z.infer<typeof smallBusinessErrorsSchema>;
 export const isSmallBusinessErrors = schemaGuard(smallBusinessErrorsSchema);

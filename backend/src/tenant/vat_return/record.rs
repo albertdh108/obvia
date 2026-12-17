@@ -22,7 +22,7 @@
 //! return existed.
 
 use crate::common::error::{RepositoryError, RepositoryResult};
-use crate::tenant::purchase_invoices::repository::{lines_on, totals_of};
+use crate::tenant::purchase_invoices::repository::{totals_of, vat_lines_on};
 use crate::tenant::sales::model::document_totals;
 use crate::tenant::sales::repository::{LineTable, get_lines};
 use crate::tenant::vat_return::pack::{
@@ -181,7 +181,7 @@ async fn purchase_grids(
     let party = party_country(vat_number.as_deref(), country.as_deref());
     let region = region(&pack.country, party.as_deref(), invoice_date);
 
-    let lines = lines_on(conn, id).await?;
+    let lines = vat_lines_on(conn, id, invoice_date).await?;
     let totals = totals_of(&lines, reverse_charge);
     let accounts: Vec<Uuid> = lines.iter().map(|l| l.expense_account_id).collect();
     let codes: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>(

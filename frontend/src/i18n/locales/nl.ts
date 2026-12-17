@@ -693,6 +693,13 @@ export const nl: Translation = {
         remaining: "Nog tot de grens",
         limit_reached:
             "De omzet heeft de grens van de regeling bereikt. Zet de regeling uit en factureer met btw.",
+        notice: "Meld u minstens vier weken voor het begin van het aangiftetijdvak waarin de regeling moet ingaan aan bij de Belastingdienst (Wet OB art. 25a lid 5).",
+        end_date: "Laatste dag van de regeling",
+        end_date_hint:
+            "Leeg: gisteren, of de dag van de laatste factuur onder de regeling. Facturen onder de regeling blijven zoals ze zijn.",
+        periods: "Periodes van de regeling",
+        period_open: "vanaf {{start}}",
+        period_closed: "van {{start}} tot en met {{end}}",
         mention_to_verify:
             "De vermelding op de factuur is nog na te kijken door de boekhouder.",
     },
@@ -1646,10 +1653,12 @@ export const nl: Translation = {
                 "Gelijk op twee opeenvolgende balansdata (BW 2:395a en 396, lid 1).",
             first_year:
                 "Eerste boekjaar: de eerste balansdatum beslist (BW 2:398 lid 1).",
+            first_balance_date:
+                "Tweede boekjaar: de eerste balansdatum beslist nog (BW 2:398 lid 1).",
             no_previous_year:
                 "Het vorige boekjaar staat niet in Obvia: bevestig de klasse aan de hand van de vorige jaarrekening.",
             classes_differ:
-                "De twee balansdata verschillen: de klasse verandert pas na twee opeenvolgende balansdata. Bevestig ze aan de hand van de eerdere jaren.",
+                "De twee balansdata verschillen: de klasse verandert pas na twee opeenvolgende balansdata, dus die van vorig jaar blijft. Bevestig ze aan de hand van de eerdere jaren.",
             employees_missing:
                 "Het gemiddeld aantal werknemers beslist: vul het in.",
         },

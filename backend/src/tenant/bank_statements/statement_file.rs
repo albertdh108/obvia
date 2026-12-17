@@ -35,7 +35,8 @@ pub struct FileStatement {
     /// Number of the statement within its year, starting at 1. CODA: the
     /// coded statement number (record 1, positions 126-128; the paper number
     /// at positions 3-5 when a bank leaves it at zero). camt.053: the
-    /// electronic sequence number, see `camt053`.
+    /// electronic sequence number, see `camt053`; 0 when the file has none:
+    /// the import gives the next number of the journal (CODA never has 0).
     pub sequence: i32,
     /// Year the sequence belongs to. CODA: of the creation date of the file
     /// (record 0, positions 6-11); camt.053: of the closing balance date.

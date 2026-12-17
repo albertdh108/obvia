@@ -148,7 +148,11 @@ export function smallBusiness(token: string | null, signal?: AbortSignal) {
 
 /** Turn the small business exemption on (from a date) or off. */
 export function saveSmallBusiness(
-    setting: { enabled: boolean; start_date: string | null },
+    setting: {
+        enabled: boolean;
+        start_date: string | null;
+        end_date?: string | null;
+    },
     token: string | null,
     signal?: AbortSignal,
 ) {

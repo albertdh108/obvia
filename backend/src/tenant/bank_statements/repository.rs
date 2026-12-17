@@ -1044,11 +1044,26 @@ impl BankStatementsRepository for PgPool {
 
         let locked = crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let mut created = Vec::new();
-        for (statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
+        for (mut statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
             if statement.lines.is_empty() {
                 continue;
             }
             let year = statement.year;
+            // A camt.053 statement without a number takes the next one of
+            // the journal; its Stmt/Id tells a second import of it apart
+            // (below), and a posted statement of a later day keeps it out.
+            let numbered = statement.sequence > 0;
+            if !numbered {
+                let (next,): (i32,) = sqlx::query_as(
+                    "SELECT coalesce(max(sequence), 0) + 1 FROM bank_statements
+                     WHERE journal_id = $1 AND year = $2",
+                )
+                .bind(journal_id)
+                .bind(year)
+                .fetch_one(&mut *tx)
+                .await?;
+                statement.sequence = next;
+            }
             let number = format!("{journal_code}/{year}/{:03}", statement.sequence);
             let exists: Option<(Uuid,)> = sqlx::query_as(
                 "SELECT id FROM bank_statements WHERE journal_id = $1 AND year = $2 AND sequence = $3",
@@ -1086,7 +1101,20 @@ impl BankStatementsRepository for PgPool {
             .bind(statement.sequence)
             .fetch_optional(&mut *tx)
             .await?;
-            if later_posted.is_some() {
+            let later_day: Option<(Uuid,)> = if numbered {
+                None
+            } else {
+                sqlx::query_as(
+                    "SELECT id FROM bank_statements
+                     WHERE journal_id = $1 AND status = 'posted' AND new_balance_date > $2
+                     LIMIT 1",
+                )
+                .bind(journal_id)
+                .bind(statement.new_balance_date)
+                .fetch_optional(&mut *tx)
+                .await?
+            };
+            if later_posted.is_some() || later_day.is_some() {
                 return Ok(ImportOutcome::OlderThanPosted(number));
             }
             // Nothing is stored with a movement in a closed VAT period

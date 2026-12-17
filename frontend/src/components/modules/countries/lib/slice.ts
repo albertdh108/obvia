@@ -53,7 +53,13 @@ export const smallBusiness = createApiThunk(
 export const saveSmallBusiness = createApiThunk(
     "countries/saveSmallBusiness",
     (
-        args: { setting: { enabled: boolean; start_date: string | null } },
+        args: {
+            setting: {
+                enabled: boolean;
+                start_date: string | null;
+                end_date?: string | null;
+            };
+        },
         token,
         signal,
     ) => api.saveSmallBusiness(args.setting, token, signal),

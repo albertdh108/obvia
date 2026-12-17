@@ -138,6 +138,20 @@
           ]
         }
       ],
+      "reclassify": [
+        {
+          "rgs": ["BLim"],
+          "credit_to": "S1",
+          "note": "A bank, cash or credit card account in credit is a debt due within one year (BW2 art. 375 lid 1; RJ 115: no netting of assets and debts)."
+        },
+        {
+          "rgs": ["BSchBepBla", "BSchBepBlv", "BSchBepBlo", "BSchBepBop", "BSchBepBlw", "BSchBepBlb", "BSchBepBlu", "BSchBepBoo", "BSchBepBaf", "BSchBepBtw", "BVorVbkTvo", "BVorVbkEob"],
+          "net": true,
+          "debit_to": "VLA",
+          "credit_to": "S1",
+          "note": "The VAT accounts (of the Obvia NL chart) netted with each other: a net debit position is a receivable, a net credit position a debt to the Belastingdienst."
+        }
+      ],
       "assets": [
         "TA"
       ],
@@ -473,6 +487,20 @@
             "H.V",
             "H.VI"
           ]
+        }
+      ],
+      "reclassify": [
+        {
+          "rgs": ["BLim"],
+          "credit_to": "C",
+          "note": "A bank, cash or credit card account in credit is a debt due within one year (BW2 art. 375 lid 1; RJ 115: no netting of assets and debts)."
+        },
+        {
+          "rgs": ["BSchBepBla", "BSchBepBlv", "BSchBepBlo", "BSchBepBop", "BSchBepBlw", "BSchBepBlb", "BSchBepBlu", "BSchBepBoo", "BSchBepBaf", "BSchBepBtw", "BVorVbkTvo", "BVorVbkEob"],
+          "net": true,
+          "debit_to": "B.II",
+          "credit_to": "C",
+          "note": "The VAT accounts (of the Obvia NL chart) netted with each other: a net debit position is a receivable, a net credit position a debt to the Belastingdienst."
         }
       ],
       "assets": [

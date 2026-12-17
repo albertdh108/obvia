@@ -387,12 +387,13 @@ pub async fn get_small_business<A: AppStateInterface>(
 #[utoipa::path(
     put, path = "/api/countries/small_business", tag = "Accounting",
     summary = "Turn the small business exemption (KOR) on or off",
-    request_body = small_business::Setting,
+    request_body = small_business::Switch,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Saved; the exemption of the company", body = small_business::Status),
         (status = 401, description = "Authentication required"),
-        (status = 422, description = "No start date, or no exemption in the company's pack")
+        (status = 403, description = "Only the owner or the accountant"),
+        (status = 422, description = "No start date, no exemption in the company's pack, or against the rules of the switch")
     )
 )]
 #[instrument(name = "obvia::countries::handler::save_small_business", skip_all)]
@@ -400,29 +401,35 @@ pub async fn put_small_business<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    ValidJson(setting): ValidJson<small_business::Setting>,
+    ValidJson(switch): ValidJson<small_business::Switch>,
 ) -> HandlerResult {
     let status = async {
         let tenant_id = claims
             .active_tenant()
             .ok_or(AccountingServiceError::Unauthorized)?;
-        let repo = app_state.countries_repo(tenant_id)?;
-        if setting.enabled {
-            let Some(start) = setting.start_date else {
-                return Err(AccountingServiceError::Fields(
-                    json!({ "start_date": small_business::START_DATE_REQUIRED }),
-                ));
-            };
-            let country = repo.company_country().await?;
-            let pack = crate::countries::pack_of(country.as_deref());
-            let on = start.max(crate::countries::eu::today());
-            if pack.small_business_exemption(on).is_none() {
-                return Err(AccountingServiceError::Rule(
-                    small_business::NO_EXEMPTION_IN_PACK,
-                ));
-            }
+        // The exemption changes the VAT of every document: only the owner
+        // or the accountant switches it.
+        let role = app_state
+            .tenants_repo()
+            .user_role(claims.sub(), tenant_id)
+            .await?;
+        if !matches!(role.as_deref(), Some("owner" | "accountant")) {
+            return Err(AccountingServiceError::Forbidden(
+                crate::tenant::audit_file::service::OWNER_OR_ACCOUNTANT,
+            ));
         }
-        repo.save_small_business(setting).await?;
+        if switch.enabled && switch.start_date.is_none() {
+            return Err(AccountingServiceError::Fields(
+                json!({ "start_date": small_business::START_DATE_REQUIRED }),
+            ));
+        }
+        let repo = app_state.countries_repo(tenant_id)?;
+        let country = repo.company_country().await?;
+        if let small_business::SwitchPlan::Refused(message) =
+            repo.switch_small_business(switch, country).await?
+        {
+            return Err(AccountingServiceError::Rule(message));
+        }
         small_business_status(app_state.as_ref(), &claims, None).await
     }
     .await;
@@ -512,15 +519,33 @@ mod tests {
             .returning(|| Ok(Some("BE".to_string())));
         repo.expect_small_business()
             .returning(|_, _| Ok((small_business::Setting::default(), BigDecimal::from(1234))));
-        // Only turning it off reaches the database: Belgium has no KOR.
-        repo.expect_save_small_business()
-            .withf(|s| !s.enabled)
-            .times(1)
-            .returning(|_| Ok(()));
+        // The repository applies the rules: Belgium has no KOR.
+        repo.expect_switch_small_business()
+            .times(2)
+            .returning(|switch, country| {
+                assert_eq!(country.as_deref(), Some("BE"));
+                Ok(if switch.enabled {
+                    small_business::SwitchPlan::Refused(small_business::NO_EXEMPTION_IN_PACK)
+                } else {
+                    small_business::SwitchPlan::Unchanged
+                })
+            });
         let repo = Arc::new(repo);
         state
             .expect_countries_repo()
             .returning(move |_| Ok(repo.clone()));
+        // The first switch comes from a member, the others from the owner.
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let mut tenants = crate::manager::tenants::repository::MockTenantsRepository::new();
+        tenants.expect_user_role().returning(move |_, _| {
+            let first = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            Ok(Some(if first { "member" } else { "owner" }.to_string()))
+        });
+        let tenants: Arc<dyn crate::manager::tenants::repository::TenantsRepository + Send + Sync> =
+            Arc::new(tenants);
+        state
+            .expect_tenants_repo()
+            .returning(move || tenants.clone());
         let app = Router::new().nest("/api", crate::countries::routes::routes(Arc::new(state)));
         let token = generate_valid_jwt(None, Some(uuid::Uuid::now_v7()));
         let call = |method: &str, body: Option<serde_json::Value>| {
@@ -546,6 +571,14 @@ mod tests {
         assert_eq!(body["data"]["year"], 2027);
         assert_eq!(body["data"]["turnover"], "1234.00");
         assert!(body["data"]["limit"].is_null());
+
+        let response = call(
+            "PUT",
+            Some(json!({ "enabled": true, "start_date": "2027-01-01" })),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
         let response = call("PUT", Some(json!({ "enabled": true, "start_date": null })))
             .await
@@ -695,10 +728,7 @@ mod tests {
         crate::countries::WITH_UNFINISHED.sync_scope(true, || {
             let nl = company_pack_view(Some("NL".into()));
             assert_eq!(nl.reports, ["vat_returns", "icp", "xaf", "kvk_filing"]);
-            let kor = small_business::Setting {
-                enabled: true,
-                start_date: Some("2020-01-01".parse().unwrap()),
-            };
+            let kor = small_business::Setting::open_from("2020-01-01".parse().unwrap());
             let nl = company_pack_view_with(Some("NL".into()), &kor);
             // The books, and so the audit file and the filing, stay.
             assert_eq!(nl.reports, ["xaf", "kvk_filing"]);

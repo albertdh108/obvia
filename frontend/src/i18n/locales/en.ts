@@ -692,6 +692,13 @@ export const en: Translation = {
         remaining: "Left until the limit",
         limit_reached:
             "The turnover has reached the limit of the scheme. Turn the scheme off and invoice with VAT.",
+        notice: "Ask the Belastingdienst for the scheme at least four weeks before the start of the return period it is to apply from (Wet OB art. 25a para. 5).",
+        end_date: "Last day of the scheme",
+        end_date_hint:
+            "Empty: yesterday, or the day of the last invoice under the scheme. Invoices issued under the scheme stay as they are.",
+        periods: "Periods of the scheme",
+        period_open: "from {{start}}",
+        period_closed: "from {{start}} to {{end}}",
         mention_to_verify:
             "The mention on the invoice is still to be checked by the accountant.",
     },
@@ -1637,10 +1644,12 @@ export const en: Translation = {
                 "The same on two consecutive balance dates (BW 2:395a and 396, para. 1).",
             first_year:
                 "First fiscal year: the first balance date decides (BW 2:398 para. 1).",
+            first_balance_date:
+                "Second fiscal year: the first balance date still decides (BW 2:398 para. 1).",
             no_previous_year:
                 "The previous fiscal year is not in Obvia: confirm the class from the previous annual accounts.",
             classes_differ:
-                "The two balance dates differ: the class only changes after two consecutive balance dates. Confirm it from the earlier years.",
+                "The two balance dates differ: the class only changes after two consecutive balance dates, so last year's class stays. Confirm it from the earlier years.",
             employees_missing:
                 "The average number of employees decides: enter it.",
         },

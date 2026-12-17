@@ -201,6 +201,24 @@ pub(crate) fn totals_of(lines: &[PurchaseLine], reverse_charge: bool) -> Purchas
     purchase_totals(&amounts(lines), reverse_charge)
 }
 
+/// The lines of a purchase document of `date` as far as its VAT goes:
+/// under the small business exemption (the Dutch KOR) nothing is deducted,
+/// the VAT is cost (and no deductible VAT reaches the return).
+pub(crate) async fn vat_lines_on(
+    conn: &mut PgConnection,
+    id: Uuid,
+    date: NaiveDate,
+) -> RepositoryResult<Vec<PurchaseLine>> {
+    let mut lines = lines_on(conn, id).await?;
+    let pack = crate::countries::pack_for(conn).await?;
+    if crate::countries::small_business::applies(conn, pack, date).await? {
+        for line in &mut lines {
+            line.deductible_percent = BigDecimal::zero();
+        }
+    }
+    Ok(lines)
+}
+
 async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<PurchaseInvoiceFull> {
     let mut invoice = sqlx::query_as::<_, PurchaseInvoiceResolved>(AssertSqlSafe(format!(
         "SELECT * FROM ({}) d WHERE d.id = $1",
@@ -214,7 +232,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Purchase
             .bind(id)
             .fetch_one(&mut *conn)
             .await?;
-    let lines = lines_on(conn, id).await?;
+    let lines = vat_lines_on(conn, id, invoice.invoice_date).await?;
     let attachments = sqlx::query_as::<_, AttachmentInfo>(
         "SELECT id, purchase_invoice_id, file_name, content_type, size, sha256, created_at
          FROM purchase_invoice_attachments WHERE purchase_invoice_id = $1 ORDER BY created_at, id",
@@ -451,7 +469,7 @@ impl PurchaseInvoicesRepository for PgPool {
             return Ok(FinalizeOutcome::Changed);
         }
         let credit_note = head.kind == "credit_note";
-        let lines = lines_on(&mut tx, id).await?;
+        let lines = vat_lines_on(&mut tx, id, head.invoice_date).await?;
         if lines.is_empty() {
             return Ok(FinalizeOutcome::NoLines);
         }
