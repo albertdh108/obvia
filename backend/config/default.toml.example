@@ -58,3 +58,8 @@ default_notification_email = "default_notification_email"
 # secret = "api_key_secret"
 # base_url = "https://app.recommand.eu"
 # playground = true
+
+# Optional: settings of the whole instance (docs/access-control.md, decision
+# 16). Without this section any registered user may create a company.
+# [instance]
+# allow_self_service_company_creation = false # only a systeembeheerder

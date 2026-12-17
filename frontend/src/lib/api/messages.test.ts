@@ -21,7 +21,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n, { DEFAULT_LANGUAGE } from "@/i18n";
 import { apiRequest } from "@/lib/api/request";
 import { getErrorMessage } from "@/lib/api/messages";
-import { notifyApiError } from "@/lib/api/notifyApiErrors";
+import {
+    notifyApiError,
+    notifyUnlessRefused,
+    resetShownErrors,
+} from "@/lib/api/notifyApiErrors";
 import { toast } from "@/components/ui/toast-lib";
 
 const anything = (_: unknown): _ is unknown => true;
@@ -29,11 +33,13 @@ const anything = (_: unknown): _ is unknown => true;
 function refuse(body: unknown) {
     vi.stubGlobal(
         "fetch",
-        vi.fn().mockResolvedValue(
-            new Response(body === undefined ? "" : JSON.stringify(body), {
-                status: 403,
-                headers: { "Content-Type": "application/json" },
-            }),
+        vi.fn().mockImplementation(() =>
+            Promise.resolve(
+                new Response(body === undefined ? "" : JSON.stringify(body), {
+                    status: 403,
+                    headers: { "Content-Type": "application/json" },
+                }),
+            ),
         ),
     );
 }
@@ -42,6 +48,7 @@ describe("a refused request (403)", () => {
     afterEach(async () => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+        resetShownErrors();
         await i18n.changeLanguage(DEFAULT_LANGUAGE);
     });
 
@@ -92,5 +99,31 @@ describe("a refused request (403)", () => {
             type: "error",
             description: "Geen toegang",
         });
+    });
+
+    it("shows the same message once when several requests are refused at once", async () => {
+        refuse({ error: { message: "Geen toegang" } });
+        const add = vi.spyOn(toast, "add");
+
+        for (let i = 0; i < 3; i++) {
+            const result = await apiRequest("/api/customers/list", {
+                guard: anything,
+            });
+            expect(notifyApiError(result)).toBe(true);
+        }
+
+        expect(add).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays silent for an optional part of a screen", async () => {
+        refuse({ error: { message: "Geen toegang" } });
+        const add = vi.spyOn(toast, "add");
+
+        const result = await apiRequest("/api/fiches_28150/beneficiary", {
+            guard: anything,
+        });
+
+        expect(notifyUnlessRefused(result)).toBe(true);
+        expect(add).not.toHaveBeenCalled();
     });
 });

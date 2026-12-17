@@ -472,7 +472,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
-| R7 | Systeembeheerder screens: companies, users, self-service setting, recovery visible | small |
+| R7 | Systeembeheerder screens: companies, users, the self-service setting shown (the setting itself is in the config since R2), recovery visible | small |
 | later | payment authorisation and IBAN confirmation (with pain.001); MCP tools on the same checks; scopes per legal entity, department, project when those exist; roles for production and projects when those modules exist | |
 
 ### R0 as built (17 Dec 2026)
@@ -530,14 +530,35 @@ access repository that grants everything, so they are unchanged.
 | Derived routes: posting a comment and the activity feed need view on the module of the record (`resource_type`, e.g. `tasks` gives work.view, unknown types are refused); deleting a comment needs that view plus being its author or users.administer | `tenant/comments`, `tenant/activity_feed`, `check.rs` `module_of_resource` |
 | On the four report modules (VAT returns, VAT listings, 281.50, annual accounts) `require_feature` now runs per route inside the permission layer: a refusal comes before the pack check | their `routes.rs` |
 | Screens: a 403 shows the server's message in an error toast (or the translated 403 text without one), the screen stays; hiding menus and buttons is R3 | `frontend/src/lib/api/messages.ts` (unchanged), tests in `messages.test.ts`, `customers/Edit.test.tsx` |
-| Tests: a member without roles gets 403 on all 206 module routes; every standard role against every route, and a sample per role; the bedrijfsbeheerder keeps everything, lid (overgang) loses exactly onboarding POST and `/confirm`, company delete, owner profile and invoicing settings update; cross-tenant (another company active, delete by name of a company where the user is not a member or only lid, a user who left); a company not set up, retried once; audit throttling; unreadable access gives 503. On a scratch database and on copies of the four dev companies the same check against the real tables | `access/enforce_tests.rs`, `db_tests.rs` |
+| Tests: a member without roles gets 403 on every module route (206, 205 after the review); every standard role against every route, and a sample per role; the bedrijfsbeheerder keeps everything, lid (overgang) loses exactly onboarding POST and `/confirm`, company delete, owner profile and invoicing settings update; cross-tenant (another company active, delete by name of a company where the user is not a member or only lid, a user who left); a company not set up, retried once; audit throttling; unreadable access gives 503. On a scratch database and on copies of the four dev companies the same check against the real tables | `access/enforce_tests.rs`, `db_tests.rs` |
 
 222 routes with a permission: 206 module pairs, 1 in the named company,
-3 member, 8 self-service, 1 instance, 3 derived. Escalation through roles
+3 member, 8 self-service, 1 instance, 3 derived (after the review: 205
+and 4). Escalation through roles
 cannot be tested yet: no route grants a role or changes a member until R4a
 (the users module has no route); its tests come with R4a.
 Two queries per request, no cache (open question 1); measure before adding
 one.
+
+R2 review (17 Dec 2026):
+
+| Change | Where |
+|---|---|
+| Peppol: the UBL download (`GET /api/peppol/xml`) is derived: view on sales invoices for a sent document, on purchase invoices for a received one. `POST /api/peppol/refresh` handles only sent documents (transmission and state) and needs sales_invoices.update | `tenant/peppol/routes.rs`, `handler.rs` |
+| Decision 16 built: `[instance] allow_self_service_company_creation` in the config, default true. Off: `tenants/create` (permission `instance`) only for a systeembeheerder (`users.is_instance_admin`); the others get 403 with permission `instance`. The LPI server sets it to false | `common/config/instance_config.rs`, `check.rs`, `config/default.toml.example`, `README.md` |
+| Self-service and instance routes read the user's state per request: a deleted, suspended, disabled or locked user gets 403 "user account not active". Activating a company checks the membership (active row, active user, company not deleted). A deleted company in the token or the request gives 403 "this company no longer exists", not 503 | `check.rs`, `repository.rs` (`company_exists`, `user_state`), `manager/tenants/handler.rs` |
+| Select lists of another module's records need view on that module, per `?list=` value: `worksheets` work, `customers` contacts, `services` and `products` products, `warehouses` warehouses, `inventory` stock. Reference lists (taxes, currencies, countries, units, makes and models) need nothing more | `check.rs` `select_list_permission`, the `select_list` handlers of inventory, inventory_movements, inventory_reservations, worksheets, tasks, handover_and_acceptance |
+| Refusals inside handlers (company delete by name, comments, activity feed, Peppol UBL, select lists, activation) are logged and audited like those of the layer, with the same throttle: the layer puts a `Gate` (checker, method, route template) in the request | `check.rs` `Gate` |
+| The throttle maps (setup retry, company log, audit) are pruned at most once per window; a key with held-back refusals is kept up to 60 windows, so its count still reaches the audit log | `check.rs` `Throttle` |
+| Screens: the same error message within 3 seconds is shown once (a screen with several refused requests gets one toast); the onboarding state of a company that refuses it (403) is not asked again on every page; the 281.50 data on the customer screen is optional and stays silent on 403 | `lib/api/notifyApiErrors.ts`, `countries/lib/use_onboarding.ts`, `customers/Edit.tsx`, `fiches_28150/BeneficiaryRows.tsx` |
+
+The R1 migrations were edited in place in R2 (the foreign key on
+`access_audit.actor_user_id`): acceptable because `rechten` is not merged
+and no real database has them, only scratch databases and copies. From the
+merge on, every change is a new migration. The R2 review changed no
+migration, so the copies used for the browser test keep working.
+
+205 module routes, 4 derived (`peppol/xml` added).
 
 Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

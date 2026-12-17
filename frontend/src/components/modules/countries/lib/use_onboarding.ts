@@ -21,12 +21,16 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useAuth } from "@/hooks/use_auth";
 import { useAppDispatch } from "@/store/hooks";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { isRefused } from "@/lib/api/notifyApiErrors";
 import { onboardingStatus } from "./slice";
 import type { OnboardingStatus } from "./schemas";
 
 // One copy for the whole app, fetched once per company.
 let cache: { tenant: string; status: OnboardingStatus } | null = null;
 let loading: string | null = null;
+// The company whose state the user may not read (403): not asked again on
+// every page; the app then works as before.
+let refused: string | null = null;
 const subscribers = new Set<() => void>();
 
 function subscribe(listener: () => void) {
@@ -40,6 +44,7 @@ function subscribe(listener: () => void) {
 export function onboardingChanged() {
     cache = null;
     loading = null;
+    refused = null;
     subscribers.forEach((listener) => listener());
 }
 
@@ -57,18 +62,20 @@ export function useOnboarding(): OnboardingStatus | null {
     useEffect(() => {
         if (!ready || tenant === null) return;
         if (snapshot?.tenant === tenant || loading === tenant) return;
+        if (refused === tenant) return;
         loading = tenant;
         dispatch(onboardingStatus({ silent: true }))
             .unwrap()
-            .then((result) =>
+            .then((result) => {
+                if (isRefused(result) && loading === tenant) refused = tenant;
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
                         if (loading !== tenant) return;
                         cache = { tenant, status: data };
                         subscribers.forEach((listener) => listener());
                     },
-                }),
-            )
+                });
+            })
             .catch(() => undefined)
             .finally(() => {
                 if (loading === tenant) loading = null;

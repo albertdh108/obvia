@@ -251,7 +251,7 @@ describe("customer editor mode", () => {
         );
         expect(mocks.dispatch).toHaveBeenCalledWith({
             kind: "get_fiche",
-            payload: { customer_id: "customer-id", full: true },
+            payload: { customer_id: "customer-id", full: true, silent: true },
         });
         // A wrong check digit is refused here: nothing is saved.
         fireEvent.change(number, { target: { value: "12345678901" } });

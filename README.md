@@ -250,6 +250,12 @@ default_from_name = "default_from_name"                     # Default from displ
 default_notification_email = "default_notification_email"   # Default admin notification email
 ```
 
+#### Instance (optional)
+```toml
+[instance]
+allow_self_service_company_creation = true  # false: only a systeembeheerder creates companies (default true)
+```
+
 **Important**: Always change the `jwt_secret` to a strong, random value in production environments.
 
 ### Frontend Environment Variables

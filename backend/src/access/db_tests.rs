@@ -286,6 +286,7 @@ async fn access_on_a_database() {
     let checker = Checker {
         members: Arc::new(Everyone),
         company: Arc::new(move |_| Ok(repo.clone())),
+        self_service_companies: true,
     };
     let tenant = Uuid::now_v7();
     let close = Permission::Grant(Module::VatReturns, Action::Close);
@@ -403,6 +404,12 @@ async fn access_on_copies_of_a_company() {
                 .await
                 .unwrap()
         );
+        assert!(
+            super::repository::MembershipRepository::user_state(&main, *owner)
+                .await
+                .unwrap()
+                .active
+        );
     }
     assert!(
         !super::repository::MembershipRepository::is_active_member(
@@ -412,6 +419,22 @@ async fn access_on_copies_of_a_company() {
         )
         .await
         .unwrap()
+    );
+    assert!(
+        super::repository::MembershipRepository::company_exists(&main, tenant_id)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !super::repository::MembershipRepository::company_exists(&main, Uuid::now_v7())
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        super::repository::MembershipRepository::user_state(&main, Uuid::now_v7())
+            .await
+            .unwrap(),
+        super::repository::UserState::default()
     );
     assert!(
         !company

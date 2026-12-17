@@ -18,7 +18,7 @@
  */
 
 use super::handler;
-use crate::access::{Action, Module, permission};
+use crate::access::{Action, Module, Permission, permission, requires};
 use crate::common::AppStateInterface;
 use crate::manager::auth::middleware::require_auth;
 use axum::Router;
@@ -64,10 +64,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             )
             .route(
                 "/refresh",
+                // Only sent documents: their transmission and state.
                 post(handler::refresh::<A>).route_layer(permission(
                     &module,
-                    Module::PurchaseInvoices,
-                    Action::Create,
+                    Module::SalesInvoices,
+                    Action::Update,
                 )),
             )
             .route(
@@ -96,11 +97,8 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             )
             .route(
                 "/xml",
-                get(handler::xml::<A>).route_layer(permission(
-                    &module,
-                    Module::PurchaseInvoices,
-                    Action::View,
-                )),
+                // View on sales or purchase invoices, after the document.
+                get(handler::xml::<A>).route_layer(requires(&module, Permission::Derived)),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

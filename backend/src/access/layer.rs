@@ -27,7 +27,7 @@
 //! 403 (or 401, 503) and its handler never runs; an allowed one carries
 //! its [`super::check::Access`] to the handler.
 
-use super::check::{Checker, Refusal, audit_refusal, check};
+use super::check::{Checker, Gate, check, refused};
 use super::repository::{AccessRepository, AccessRepositoryProvider};
 use super::{Action, Module, Permission};
 use crate::common::error::RepositoryResult;
@@ -145,13 +145,19 @@ where
                 Ok(access) => {
                     request.extensions_mut().insert(permission);
                     request.extensions_mut().insert(access);
-                    request.extensions_mut().insert(checker);
+                    request.extensions_mut().insert(checker.clone());
+                    request.extensions_mut().insert(Gate {
+                        checker,
+                        method,
+                        route,
+                    });
                     inner.call(request).await
                 }
                 Err(refusal) => {
                     refused(
                         &checker,
-                        claims.as_ref(),
+                        claims.as_ref().map(Claims::sub),
+                        claims.as_ref().and_then(Claims::active_tenant),
                         &method,
                         &route,
                         permission,
@@ -162,36 +168,6 @@ where
                 }
             }
         })
-    }
-}
-
-/// Logs a refusal and writes it, throttled, to the company's audit log.
-async fn refused(
-    checker: &Checker,
-    claims: Option<&Claims>,
-    method: &str,
-    route: &str,
-    permission: Permission,
-    refusal: &Refusal,
-) {
-    let user = claims.map(Claims::sub);
-    let tenant = claims.and_then(Claims::active_tenant);
-    tracing::info!(
-        %permission,
-        method,
-        route,
-        ?user,
-        ?tenant,
-        reason = refusal.reason(),
-        "access refused"
-    );
-    if let (Some(user), Some(tenant)) = (user, tenant)
-        && matches!(
-            refusal,
-            Refusal::Missing(_) | Refusal::NotAMember | Refusal::NotSetUp
-        )
-    {
-        audit_refusal(checker, tenant, user, method, route, permission, refusal).await;
     }
 }
 

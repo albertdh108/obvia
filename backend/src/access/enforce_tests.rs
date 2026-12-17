@@ -22,10 +22,11 @@
 //! requests and every standard role against every route.
 
 use super::check::{
-    Checker, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP, Refusal, TestChecker, check_in,
+    COMPANY_GONE, Checker, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP, Refusal, TestChecker, Throttle,
+    USER_INACTIVE, check, check_in, select_list_permission,
 };
 use super::repository::{
-    AccessRepository, CompanyMembers, MembershipRepository, PrepareReport, SetupState,
+    AccessRepository, CompanyMembers, MembershipRepository, PrepareReport, SetupState, UserState,
 };
 use super::roles::{BEDRIJFSBEHEERDER, Granted, LID_OVERGANG, STANDARD_ROLES, standard_role};
 use super::tests::{app, declared, operations};
@@ -130,6 +131,7 @@ fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
     Checker {
         members: Arc::new(Members(memberships.iter().copied().collect(), false)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
+        self_service_companies: true,
     }
 }
 
@@ -224,7 +226,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 206);
+    assert_eq!(refused, 205);
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -500,6 +502,7 @@ async fn unreadable_access_fails_closed() {
     let checker = Checker {
         members: Arc::new(Members(HashSet::new(), true)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
+        self_service_companies: true,
     };
     let refusal = check_in(
         &checker,
@@ -511,4 +514,352 @@ async fn unreadable_access_fails_closed() {
     .unwrap_err();
     assert!(matches!(refusal, Refusal::Unavailable(_)));
     assert_eq!(refusal.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// The main database with deleted companies, inactive users and
+/// systeembeheerders.
+#[derive(Default)]
+struct World {
+    members: HashSet<(Uuid, Uuid)>,
+    gone: HashSet<Uuid>,
+    inactive: HashSet<Uuid>,
+    admins: HashSet<Uuid>,
+}
+
+#[async_trait]
+impl MembershipRepository for World {
+    async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(self.members.contains(&(user_id, tenant_id))
+            && !self.gone.contains(&tenant_id)
+            && !self.inactive.contains(&user_id))
+    }
+    async fn company_members(&self, _tenant_id: Uuid) -> RepositoryResult<CompanyMembers> {
+        Ok(CompanyMembers {
+            created_by: Uuid::nil(),
+            members: Vec::new(),
+        })
+    }
+    async fn company_exists(&self, tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(!self.gone.contains(&tenant_id))
+    }
+    async fn user_state(&self, user_id: Uuid) -> RepositoryResult<UserState> {
+        Ok(UserState {
+            active: !self.inactive.contains(&user_id),
+            instance_admin: self.admins.contains(&user_id),
+        })
+    }
+}
+
+fn in_world(company: Arc<CompanyDb>, world: World, self_service_companies: bool) -> Checker {
+    Checker {
+        members: Arc::new(world),
+        company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
+        self_service_companies,
+    }
+}
+
+fn claims(user: Uuid, tenant: Option<Uuid>) -> crate::manager::auth::dto::claims::Claims {
+    let config = crate::common::config::tests::test_app_config_builder()
+        .build()
+        .unwrap();
+    crate::manager::auth::dto::claims::Claims::from_token(
+        &generate_valid_jwt(Some(user), tenant),
+        config.auth().jwt_secret().as_bytes(),
+        config.auth().jwt_issuer(),
+        &format!("{}-api", config.auth().jwt_audience()),
+    )
+    .unwrap()
+}
+
+fn grant(pairs: &[(&str, &str)]) -> Granted {
+    Granted {
+        all: false,
+        pairs: pairs
+            .iter()
+            .map(|(m, a)| (m.to_string(), a.to_string()))
+            .collect(),
+    }
+}
+
+/// Decision 16: with self-service off only a systeembeheerder creates a
+/// company; an inactive user gets nothing outside a company either.
+#[tokio::test]
+async fn company_creation_follows_the_instance_setting() {
+    let (user, admin, blocked) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let world = || World {
+        admins: [admin].into(),
+        inactive: [blocked].into(),
+        ..Default::default()
+    };
+    let company = CompanyDb::new(Granted::default());
+    let closed = in_world(company.clone(), world(), false);
+    let open = in_world(company.clone(), world(), true);
+    let instance = Permission::Instance;
+    assert_eq!(
+        check(&closed, Some(&claims(user, None)), instance).await,
+        Err(Refusal::Missing(instance))
+    );
+    assert!(
+        check(&closed, Some(&claims(admin, None)), instance)
+            .await
+            .is_ok()
+    );
+    assert!(
+        check(&open, Some(&claims(user, None)), instance)
+            .await
+            .is_ok()
+    );
+    for permission in [instance, Permission::SelfService] {
+        assert_eq!(
+            check(&open, Some(&claims(blocked, None)), permission).await,
+            Err(Refusal::UserInactive)
+        );
+    }
+    let (status, body) = send(
+        &app(),
+        closed,
+        "POST",
+        "/api/tenants/create",
+        user,
+        None,
+        Some(serde_json::json!({"name": "X"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["permission"], "instance");
+    let (status, body) = send(
+        &app(),
+        open,
+        "GET",
+        "/api/tenants/list",
+        blocked,
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["message"], USER_INACTIVE);
+}
+
+/// A deleted company in the token: 403 with a message, not 503; activating
+/// a company needs an active membership of a company that exists.
+#[tokio::test]
+async fn deleted_companies_and_activation() {
+    let app = app();
+    let (user, a, b) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let world = || World {
+        members: [(user, a), (user, b)].into(),
+        gone: [b].into(),
+        ..Default::default()
+    };
+    let company = CompanyDb::new(role(BEDRIJFSBEHEERDER));
+    let (status, body) = send(
+        &app,
+        in_world(company.clone(), world(), true),
+        "GET",
+        "/api/customers/list",
+        user,
+        Some(b),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["message"], COMPANY_GONE);
+    for (tenant, message) in [(b, COMPANY_GONE), (Uuid::now_v7(), NOT_A_MEMBER)] {
+        let (status, body) = send(
+            &app,
+            in_world(company.clone(), world(), true),
+            "POST",
+            "/api/tenants/activate",
+            user,
+            Some(a),
+            Some(serde_json::json!({"uuid": tenant})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["error"]["message"], message);
+    }
+}
+
+/// A select list of another module's records needs view on that module;
+/// reference lists need nothing more.
+#[tokio::test]
+async fn select_lists_need_view_on_the_records_they_show() {
+    let app = app();
+    let cases = [
+        (
+            "stock_reservations",
+            "inventory_reservations",
+            "worksheets",
+            "work:view",
+        ),
+        ("stock", "inventory_movements", "worksheets", "work:view"),
+        ("work", "worksheets", "customers", "contacts:view"),
+        (
+            "work",
+            "handover_and_acceptance",
+            "customers",
+            "contacts:view",
+        ),
+        ("work", "tasks", "services", "products:view"),
+        ("stock", "inventory", "products", "products:view"),
+        ("stock", "inventory", "warehouses", "warehouses:view"),
+    ];
+    for (module, route, list, needed) in cases {
+        // A new user each time: the audit throttle is per user and route.
+        let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+        let company = CompanyDb::new(grant(&[(module, "view")]));
+        let (status, body) = send(
+            &app,
+            checker(company.clone(), &[(user, tenant)]),
+            "GET",
+            &format!("/api/{route}/select_list?list={list}"),
+            user,
+            Some(tenant),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{route} {list}");
+        assert_eq!(body["error"]["permission"], needed, "{route} {list}");
+        // Audited like a refusal of the layer, with the route template.
+        let denied = company.denied.lock().unwrap().clone();
+        assert_eq!(denied.len(), 1, "{denied:?}");
+        assert_eq!(denied[0]["route"], format!("/api/{route}/select_list"));
+    }
+    for list in [
+        "taxes",
+        "currencies",
+        "units_of_measure",
+        "item_makes",
+        "countries",
+    ] {
+        assert_eq!(select_list_permission(list), None, "{list}");
+    }
+}
+
+/// Refusals inside handlers are audited too: company delete by name and
+/// the derived routes.
+#[tokio::test]
+async fn refusals_in_handlers_are_audited() {
+    let app = app();
+    let (user, a, b) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let company = CompanyDb::new(role(LID_OVERGANG));
+    let (status, _) = send(
+        &app,
+        checker(company.clone(), &[(user, a), (user, b)]),
+        "POST",
+        "/api/tenants/delete",
+        user,
+        Some(a),
+        Some(serde_json::json!({"uuid": b})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let company_b = CompanyDb::new(role("aankoper"));
+    let (status, _) = send(
+        &app,
+        checker(company_b.clone(), &[(user, b)]),
+        "GET",
+        &format!(
+            "/api/activity_feed/list?resource_type=tasks&resource_id={}",
+            Uuid::now_v7()
+        ),
+        user,
+        Some(b),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let denied = company.denied.lock().unwrap().clone();
+    assert_eq!(denied.len(), 1, "{denied:?}");
+    assert_eq!(denied[0]["route"], "/api/tenants/delete");
+    assert_eq!(
+        denied[0]["permission"],
+        "company:administer in the named company"
+    );
+    let denied = company_b.denied.lock().unwrap().clone();
+    assert_eq!(denied.len(), 1, "{denied:?}");
+    assert_eq!(denied[0]["route"], "/api/activity_feed/list");
+    assert_eq!(denied[0]["permission"], "work:view");
+}
+
+/// The UBL of a Peppol document needs view on sales invoices when it was
+/// sent, on purchase invoices when it was received.
+#[tokio::test]
+async fn peppol_xml_needs_view_on_the_module_of_the_document() {
+    use crate::tenant::peppol::model::PeppolDocument;
+    use crate::tenant::peppol::repository::MockPeppolRepository;
+    let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    for (direction, role_key, allowed) in [
+        ("out", "aankoper", false),
+        ("in", "verkoper", false),
+        ("in", "aankoper", true),
+        ("out", "verkoper", true),
+    ] {
+        let mut state = crate::common::tests::MockAppState::new();
+        state.expect_config().return_const(
+            crate::common::config::tests::test_app_config_builder()
+                .build()
+                .unwrap(),
+        );
+        let document = PeppolDocument {
+            id: Uuid::now_v7(),
+            direction: direction.into(),
+            document_type: "invoice".into(),
+            invoice_id: None,
+            purchase_invoice_id: None,
+            provider: "local".into(),
+            provider_document_id: None,
+            counterparty_id: None,
+            status: "sent".into(),
+            errors: serde_json::json!([]),
+            import_error: None,
+            xml: "<Invoice/>".into(),
+            created_at: *crate::common::TEST_TIME,
+        };
+        let id = document.id;
+        state.expect_peppol_repo().returning(move |_| {
+            let mut repo = MockPeppolRepository::new();
+            let document = document.clone();
+            repo.expect_get()
+                .returning(move |_| Ok(Some(document.clone())));
+            Ok(Arc::new(repo))
+        });
+        let app = Router::new().nest("/api", crate::common::init::api_routes(Arc::new(state)));
+        let (status, body) = send(
+            &app,
+            checker(CompanyDb::new(role(role_key)), &[(user, tenant)]),
+            "GET",
+            &format!("/api/peppol/xml?id={id}"),
+            user,
+            Some(tenant),
+            None,
+        )
+        .await;
+        if allowed {
+            assert_eq!(status, StatusCode::OK, "{direction} {role_key}: {body}");
+        } else {
+            assert_eq!(status, StatusCode::FORBIDDEN, "{direction} {role_key}");
+            let needed = if direction == "out" {
+                "sales_invoices:view"
+            } else {
+                "purchase_invoices:view"
+            };
+            assert_eq!(body["error"]["permission"], needed);
+        }
+    }
+}
+
+/// The throttle maps are pruned: a key whose window passed goes, one with
+/// held-back refusals stays a while so its count is reported.
+#[test]
+fn throttles_forget_old_keys() {
+    let throttle = Throttle::new(std::time::Duration::from_millis(20));
+    assert_eq!(throttle.pass("a".into()), Some(0));
+    assert_eq!(throttle.pass("held".into()), Some(0));
+    assert_eq!(throttle.pass("held".into()), None);
+    std::thread::sleep(std::time::Duration::from_millis(40));
+    assert_eq!(throttle.pass("b".into()), Some(0));
+    assert_eq!(throttle.len(), 2, "a pruned, held and b kept");
+    assert_eq!(throttle.pass("held".into()), Some(1));
 }

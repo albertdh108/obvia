@@ -4110,6 +4110,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Vous n’êtes pas membre de cette entreprise",
     },
     Entry {
+        hu: "Ez a cég már nem létezik",
+        en: "This company no longer exists",
+        nl: "Dit bedrijf bestaat niet meer",
+        fr: "Cette entreprise n’existe plus",
+    },
+    Entry {
+        hu: "A felhasználói fiók nem aktív",
+        en: "Your user account is not active",
+        nl: "Uw gebruikersaccount is niet actief",
+        fr: "Votre compte utilisateur n’est pas actif",
+    },
+    Entry {
         hu: "Nincs kiválasztott cég",
         en: "No company selected",
         nl: "Er is geen bedrijf gekozen",

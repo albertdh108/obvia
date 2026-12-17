@@ -47,12 +47,12 @@ pub async fn post<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     UserInput(user_input, _): UserInput<CommentUserInput, CommentUserInputHelper>,
 ) -> HandlerResult {
     // A comment needs view on the module of its record.
     let resource = map_handler_err(user_input.commentable_type.as_str(), app_state.clone()).await?;
-    crate::access::check::require_view_of(&checker, &claims, resource).await?;
+    gate.require_view_of(&claims, resource).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.post(&user_input).await, app_state.clone()).await?;
     Ok(map_handler_err(
@@ -82,7 +82,7 @@ pub async fn delete<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<UuidParam>,
 ) -> HandlerResult {
     // View on the module of its record, and its author or users.administer.
@@ -100,21 +100,18 @@ pub async fn delete<A: AppStateInterface>(
         )
         .await?;
         if let Some((resource, author)) = meta {
-            let access =
-                crate::access::check::require_view_of(&checker, &claims, &resource).await?;
+            let access = gate.require_view_of(&claims, &resource).await?;
             if author != Some(claims.sub())
                 && !access.allows(
                     crate::access::Module::Users,
                     crate::access::Action::Administer,
                 )
             {
-                return Err(crate::access::check::Refusal::Missing(
-                    crate::access::Permission::Grant(
-                        crate::access::Module::Users,
-                        crate::access::Action::Administer,
-                    ),
-                )
-                .into());
+                let needed = crate::access::Permission::Grant(
+                    crate::access::Module::Users,
+                    crate::access::Action::Administer,
+                );
+                return Err(gate.refuse(&claims, needed).await.into());
             }
         }
     }

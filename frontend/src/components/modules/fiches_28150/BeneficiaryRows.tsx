@@ -24,6 +24,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useAppDispatch } from "@/store/hooks.ts";
 import type { Beneficiary } from "./lib/schemas";
 import { getBeneficiary } from "./lib/slice";
+import { notifyUnlessRefused } from "@/lib/api/notifyApiErrors";
 
 /**
  * The 281.50 rows of a supplier's page: the flag and, masked, the national
@@ -39,14 +40,18 @@ export default function BeneficiaryRows({
     const [data, setData] = React.useState<Beneficiary | null>(null);
 
     useEffect(() => {
-        const request = dispatch(getBeneficiary({ customer_id: customerId }));
+        // Optional rows: without the permission they stay hidden, silently.
+        const request = dispatch(
+            getBeneficiary({ customer_id: customerId, silent: true }),
+        );
         request
             .unwrap()
-            .then((result) =>
+            .then((result) => {
+                notifyUnlessRefused(result);
                 handleApiResult(result, {
                     onSuccess: ({ data }) => setData(data),
-                }),
-            )
+                });
+            })
             .catch(() => undefined);
         return () => request.abort();
     }, [dispatch, customerId]);

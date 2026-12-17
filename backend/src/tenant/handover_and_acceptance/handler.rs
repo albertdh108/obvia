@@ -135,8 +135,12 @@ pub async fn select_list<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: extractors::ClientContext,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<HashMap<String, String>>,
 ) -> HandlerResult {
+    // A list of another module's records needs view on that module.
+    gate.check_select_list(&claims, payload.get("list").map(String::as_str))
+        .await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let list_type = payload.get("list").map(|v| v.as_str());
     let list_param = payload.get("param").map(|v| v.as_str());

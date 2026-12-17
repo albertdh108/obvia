@@ -22,17 +22,50 @@ import { getErrorMessage } from "@/lib/api/messages";
 import { toast } from "@/components/ui/toast-lib";
 import i18n from "@/i18n";
 
+// The same message within this window is shown once: a screen that makes
+// several refused requests at once gets one toast, not one per request.
+const REPEAT_WINDOW_MS = 3000;
+const shown = new Map<string, number>();
+
+/** Test only: forget the messages shown. */
+export function resetShownErrors() {
+    shown.clear();
+}
+
 /** Shows an error toast for any non-success result. Returns true if the result failed. */
 export function notifyApiError(result: ApiResult<unknown, unknown>): boolean {
     if (result.kind === "success") return false;
     const message = getErrorMessage(result);
     if (message !== null) {
         // null = aborted, stay silent
-        toast.add({
-            type: "error",
-            title: i18n.t("common.error_title"),
-            description: message,
-        });
+        const now = Date.now();
+        for (const [text, at] of shown) {
+            if (now - at >= REPEAT_WINDOW_MS) shown.delete(text);
+        }
+        if (!shown.has(message)) {
+            shown.set(message, now);
+            toast.add({
+                type: "error",
+                title: i18n.t("common.error_title"),
+                description: message,
+            });
+        }
     }
     return true;
+}
+
+/** Whether the server refused the request for a missing permission. */
+export function isRefused(result: ApiResult<unknown, unknown>): boolean {
+    return result.kind === "http_error" && result.status === 403;
+}
+
+/**
+ * For an optional part of a screen: a refusal (403) stays silent, any other
+ * error is shown. Call the thunk with `silent: true`.
+ */
+export function notifyUnlessRefused(
+    result: ApiResult<unknown, unknown>,
+): boolean {
+    if (isRefused(result)) return true;
+    return notifyApiError(result);
 }

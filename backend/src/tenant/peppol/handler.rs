@@ -245,14 +245,41 @@ pub async fn xml<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<PeppolIdInput>,
 ) -> HandlerResult {
-    let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = async {
-        let id = parse_id("id", &payload.id)?;
-        service.xml(id).await
+    let id = map_handler_err(parse_id("id", &payload.id), app_state.clone()).await?;
+    // A sent document is a sales invoice, a received one a purchase invoice:
+    // view on the module of the document.
+    if let Some(tenant) = claims.active_tenant() {
+        let direction = map_handler_err(
+            async {
+                Ok(app_state
+                    .peppol_repo(tenant)?
+                    .get(id)
+                    .await?
+                    .map(|document| document.direction))
+            }
+            .await
+            .map_err(crate::tenant::accounting_error::AccountingServiceError::Repository),
+            app_state.clone(),
+        )
+        .await?;
+        if let Some(direction) = direction {
+            let module = if direction == "out" {
+                crate::access::Module::SalesInvoices
+            } else {
+                crate::access::Module::PurchaseInvoices
+            };
+            gate.check(
+                &claims,
+                crate::access::Permission::Grant(module, crate::access::Action::View),
+            )
+            .await?;
+        }
     }
-    .await;
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = service.xml(id).await;
     let (xml, name) = map_handler_err(result, app_state).await?;
     let mut headers = HeaderMap::new();
     headers.insert(

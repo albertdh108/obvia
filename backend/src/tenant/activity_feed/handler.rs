@@ -49,13 +49,13 @@ pub async fn list<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    axum::Extension(checker): axum::Extension<crate::access::check::Checker>,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<ActivityFeedRawQuery>,
 ) -> HandlerResult {
     // The feed of a record needs view on its module.
     let resource_type = map_handler_err(payload.resource_type(), app_state.clone()).await?;
     let resource = map_handler_err(resource_type.as_str(), app_state.clone()).await?;
-    crate::access::check::require_view_of(&checker, &claims, resource).await?;
+    gate.require_view_of(&claims, resource).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let resource_query = map_handler_err(
         ResourceQuery::<Empty, Empty>::from_str(payload.q()),

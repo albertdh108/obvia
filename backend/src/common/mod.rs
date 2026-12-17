@@ -492,6 +492,9 @@ where
     P: PoolManager + Send + Sync + 'static,
     T: Send + Sync + 'static,
 {
+    fn self_service_companies(&self) -> bool {
+        self.config.instance().allow_self_service_company_creation
+    }
 }
 
 impl<P, T> AppStateInterface for AppState<P, T>

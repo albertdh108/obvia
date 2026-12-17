@@ -55,6 +55,7 @@ import {
     defaultAddress,
 } from "@/components/modules/address/lib/utils";
 import { handleApiResult } from "@/lib/api/handleApiResult";
+import { notifyUnlessRefused } from "@/lib/api/notifyApiErrors";
 import { toast } from "@/components/ui/toast-lib";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES } from "@/components/modules/sales/lib/schemas";
@@ -300,16 +301,19 @@ export default function Edit({
 
     useEffect(() => {
         if (typeof id !== "string" || !ficheEnabled) return;
-        dispatch(getBeneficiary({ customer_id: id, full: true }))
+        // The 281.50 data is optional here: without the permission it stays
+        // hidden, without an error message.
+        dispatch(getBeneficiary({ customer_id: id, full: true, silent: true }))
             .unwrap()
-            .then((result) =>
+            .then((result) => {
+                notifyUnlessRefused(result);
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
                         setBeneficiary(beneficiaryFromApi(data));
                         setWasBeneficiary(data.is_beneficiary);
                     },
-                }),
-            )
+                });
+            })
             .catch(() => undefined);
     }, [dispatch, id, ficheEnabled]);
 

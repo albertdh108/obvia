@@ -85,7 +85,7 @@ GET    /api/opening_balances/open_items opening_balances:view
 GET    /api/owner_profile/get_full company:view
 GET    /api/peppol/inbox purchase_invoices:view
 GET    /api/peppol/status peppol:view
-GET    /api/peppol/xml purchase_invoices:view
+GET    /api/peppol/xml derived
 GET    /api/products/get products:view
 GET    /api/products/get_resolved products:view
 GET    /api/products/list products:view
@@ -166,7 +166,7 @@ POST   /api/onboarding/confirm company:administer
 POST   /api/opening_balances/import opening_balances:create
 POST   /api/opening_balances/post opening_balances:post
 POST   /api/peppol/fetch purchase_invoices:create
-POST   /api/peppol/refresh purchase_invoices:create
+POST   /api/peppol/refresh sales_invoices:update
 POST   /api/peppol/register_company peppol:administer
 POST   /api/peppol/retry_import purchase_invoices:create
 POST   /api/peppol/send sales_invoices:post

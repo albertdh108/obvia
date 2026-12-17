@@ -111,6 +111,26 @@ pub trait MembershipRepository: Send + Sync {
     async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool>;
     /// The active members and the creator, to set the roles up again.
     async fn company_members(&self, tenant_id: Uuid) -> RepositoryResult<CompanyMembers>;
+    /// Whether the company exists and is not deleted; read only after a
+    /// refusal, for its message.
+    async fn company_exists(&self, _tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(true)
+    }
+    /// The user's own state, for the routes outside a company.
+    async fn user_state(&self, _user_id: Uuid) -> RepositoryResult<UserState> {
+        Ok(UserState {
+            active: true,
+            instance_admin: false,
+        })
+    }
+}
+
+/// A user's state in the main database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct UserState {
+    /// Exists, not deleted, not `suspended`, `disabled` or `locked`.
+    pub active: bool,
+    pub instance_admin: bool,
 }
 
 #[async_trait]
@@ -118,7 +138,9 @@ impl MembershipRepository for PgPool {
     async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool> {
         let sql = format!(
             "SELECT EXISTS (SELECT 1 FROM user_tenants ut JOIN users u ON u.id = ut.user_id
-                            WHERE ut.user_id = $1 AND ut.tenant_id = $2 AND {ACTIVE_MEMBER})"
+                            JOIN tenants t ON t.id = ut.tenant_id
+                            WHERE ut.user_id = $1 AND ut.tenant_id = $2 AND {ACTIVE_MEMBER}
+                              AND t.deleted_at IS NULL)"
         );
         Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
             .bind(user_id)
@@ -135,6 +157,30 @@ impl MembershipRepository for PgPool {
             created_by,
             members: members(self, tenant_id).await?,
         })
+    }
+    async fn company_exists(&self, tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM tenants WHERE id = $1 AND deleted_at IS NULL)",
+        )
+        .bind(tenant_id)
+        .fetch_one(self)
+        .await?)
+    }
+    async fn user_state(&self, user_id: Uuid) -> RepositoryResult<UserState> {
+        let row: Option<(bool, bool)> = sqlx::query_as(
+            "SELECT deleted_at IS NULL AND status NOT IN ('suspended', 'disabled', 'locked'),
+                    is_instance_admin
+             FROM users WHERE id = $1",
+        )
+        .bind(user_id)
+        .fetch_optional(self)
+        .await?;
+        Ok(
+            row.map_or(UserState::default(), |(active, instance_admin)| UserState {
+                active,
+                instance_admin,
+            }),
+        )
     }
 }
 
@@ -191,6 +237,10 @@ pub trait AccessRepositoryProvider: PoolManager {
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn AccessRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
+    }
+    /// Whether any user may create a company (decision 16).
+    fn self_service_companies(&self) -> bool {
+        true
     }
     fn membership_repo(&self) -> Arc<dyn MembershipRepository + Send + Sync> {
         self.get_main_pool()

@@ -49,6 +49,8 @@ pub const NO_COMPANY: &str = "Nincs kiválasztott cég";
 pub const NOT_SET_UP: &str =
     "A cég jogosultságai nincsenek beállítva; forduljon a rendszergazdához";
 pub const UNAVAILABLE: &str = "A jogosultságok most nem ellenőrizhetők, próbálja újra később";
+pub const COMPANY_GONE: &str = "Ez a cég már nem létezik";
+pub const USER_INACTIVE: &str = "A felhasználói fiók nem aktív";
 
 /// Where the checks read: the main database (membership) and the company
 /// database (roles).
@@ -56,6 +58,9 @@ pub const UNAVAILABLE: &str = "A jogosultságok most nem ellenőrizhetők, prób
 pub struct Checker {
     pub members: Arc<dyn MembershipRepository + Send + Sync>,
     pub company: AccessSource,
+    /// Whether any user may create a company (decision 16); off: only a
+    /// systeembeheerder.
+    pub self_service_companies: bool,
 }
 
 impl std::fmt::Debug for Checker {
@@ -70,6 +75,7 @@ impl Checker {
         Checker {
             members: state.membership_repo(),
             company: Arc::new(move |tenant_id| source.access_repo(tenant_id)),
+            self_service_companies: state.self_service_companies(),
         }
     }
 }
@@ -97,6 +103,10 @@ pub enum Refusal {
     NotLoggedIn,
     NoCompany,
     NotAMember,
+    /// The company in the token or the request is deleted.
+    CompanyGone,
+    /// The user is deleted, suspended, disabled or locked.
+    UserInactive,
     NotSetUp,
     Missing(Permission),
     /// A record outside the user's scope: 404, so its existence does not
@@ -121,6 +131,8 @@ impl Refusal {
             Refusal::NotLoggedIn => "Hozzáférés megtagadva!",
             Refusal::NoCompany => NO_COMPANY,
             Refusal::NotAMember => NOT_A_MEMBER,
+            Refusal::CompanyGone => COMPANY_GONE,
+            Refusal::UserInactive => USER_INACTIVE,
             Refusal::NotSetUp => NOT_SET_UP,
             Refusal::Missing(_) => NO_PERMISSION,
             Refusal::OutOfScope => "A keresett elem nem található",
@@ -134,6 +146,8 @@ impl Refusal {
             Refusal::NotLoggedIn => "not_logged_in",
             Refusal::NoCompany => "no_company",
             Refusal::NotAMember => "not_a_member",
+            Refusal::CompanyGone => "company_gone",
+            Refusal::UserInactive => "user_inactive",
             Refusal::NotSetUp => "not_set_up",
             Refusal::Missing(_) => "missing_permission",
             Refusal::OutOfScope => "out_of_scope",
@@ -157,29 +171,81 @@ impl From<Refusal> for AppError {
     }
 }
 
-/// True the first time for a key, then again after `every`.
-fn once_per(map: &Mutex<HashMap<String, Instant>>, key: String, every: Duration) -> bool {
-    let mut seen = map.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let now = Instant::now();
-    match seen.get(&key) {
-        Some(at) if now.duration_since(*at) < every => false,
-        _ => {
-            seen.insert(key, now);
-            true
+/// Lets a key pass once per window and counts what it held back. The keys
+/// whose window has passed are pruned at most once per window, so the map
+/// does not grow with every user and route ever seen; a key with held-back
+/// refusals is kept for up to 60 windows, so its count is not lost at once.
+pub(super) struct Throttle {
+    every: Duration,
+    state: Mutex<ThrottleState>,
+}
+
+struct ThrottleState {
+    seen: HashMap<String, (Instant, u64)>,
+    pruned: Instant,
+}
+
+impl Throttle {
+    pub(super) fn new(every: Duration) -> Self {
+        Throttle {
+            every,
+            state: Mutex::new(ThrottleState {
+                seen: HashMap::new(),
+                pruned: Instant::now(),
+            }),
         }
+    }
+
+    /// `Some(held back since the last pass)` when the key passes now.
+    pub(super) fn pass(&self, key: String) -> Option<u64> {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let now = Instant::now();
+        let every = self.every;
+        if now.duration_since(state.pruned) >= every {
+            state.seen.retain(|_, (at, held)| {
+                let age = now.duration_since(*at);
+                age < every || (*held > 0 && age < every * 60)
+            });
+            state.pruned = now;
+        }
+        match state.seen.get_mut(&key) {
+            Some((at, held)) if now.duration_since(*at) < every => {
+                *held += 1;
+                None
+            }
+            Some((at, held)) => {
+                let before = *held;
+                *at = now;
+                *held = 0;
+                Some(before)
+            }
+            None => {
+                state.seen.insert(key, (now, 0));
+                Some(0)
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn len(&self) -> usize {
+        self.state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .seen
+            .len()
     }
 }
 
-static SETUP_RETRIES: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
-static LOGGED: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Default::default);
+static SETUP_RETRIES: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(60)));
+static LOGGED: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(600)));
+static AUDITED: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(60)));
 
 /// Logs a problem of a whole company once every ten minutes.
 pub fn log_company_problem(tenant: Uuid, kind: &str, message: &str) {
-    if once_per(
-        &LOGGED,
-        format!("{tenant}:{kind}"),
-        Duration::from_secs(600),
-    ) {
+    if LOGGED.pass(format!("{tenant}:{kind}")).is_some() {
         tracing::error!(%tenant, kind, "{message} (logged once every ten minutes)");
     }
 }
@@ -192,7 +258,26 @@ pub async fn check(
 ) -> Result<Access, Refusal> {
     let claims = claims.ok_or(Refusal::NotLoggedIn)?;
     match permission {
+        // Outside a company: the user's own state, read per request; the
+        // named company is checked by the handler (`Gate::check_in`).
         Permission::SelfService | Permission::Instance | Permission::InNamedCompany(..) => {
+            let state = checker
+                .members
+                .user_state(claims.sub())
+                .await
+                .map_err(|e| {
+                    tracing::error!("user state not read: {e}");
+                    Refusal::Unavailable(e.to_string())
+                })?;
+            if !state.active {
+                return Err(Refusal::UserInactive);
+            }
+            if permission == Permission::Instance
+                && !checker.self_service_companies
+                && !state.instance_admin
+            {
+                return Err(Refusal::Missing(permission));
+            }
             Ok(Access {
                 user: claims.sub(),
                 tenant: None,
@@ -204,6 +289,36 @@ pub async fn check(
             let tenant = claims.active_tenant().ok_or(Refusal::NoCompany)?;
             check_in(checker, claims.sub(), tenant, permission).await
         }
+    }
+}
+
+/// Only the membership: an active member of a company that is not deleted.
+pub async fn check_member(checker: &Checker, user: Uuid, tenant: Uuid) -> Result<(), Refusal> {
+    let unavailable = |e: crate::common::error::RepositoryError| {
+        log_company_problem(
+            tenant,
+            "unavailable",
+            &format!("membership not checked: {e}"),
+        );
+        Refusal::Unavailable(e.to_string())
+    };
+    if checker
+        .members
+        .is_active_member(user, tenant)
+        .await
+        .map_err(unavailable)?
+    {
+        return Ok(());
+    }
+    if checker
+        .members
+        .company_exists(tenant)
+        .await
+        .map_err(unavailable)?
+    {
+        Err(Refusal::NotAMember)
+    } else {
+        Err(Refusal::CompanyGone)
     }
 }
 
@@ -219,18 +334,11 @@ pub async fn check_in(
         log_company_problem(tenant, "unavailable", &format!("access not checked: {e}"));
         Refusal::Unavailable(e.to_string())
     };
-    if !checker
-        .members
-        .is_active_member(user, tenant)
-        .await
-        .map_err(unavailable)?
-    {
-        return Err(Refusal::NotAMember);
-    }
+    check_member(checker, user, tenant).await?;
     let repo = (checker.company)(tenant).map_err(unavailable)?;
     let (mut granted, mut complete) = repo.check(user).await.map_err(unavailable)?;
     if complete != Some(true) {
-        if once_per(&SETUP_RETRIES, tenant.to_string(), Duration::from_secs(60)) {
+        if SETUP_RETRIES.pass(tenant.to_string()).is_some() {
             let members = checker
                 .members
                 .company_members(tenant)
@@ -320,24 +428,8 @@ pub async fn audit_refusal(
     permission: Permission,
     refusal: &Refusal,
 ) {
-    static WINDOWS: LazyLock<Mutex<HashMap<String, (Instant, u64)>>> =
-        LazyLock::new(Default::default);
-    let key = format!("{tenant}:{user}:{method}:{route}");
-    let suppressed = {
-        let mut windows = WINDOWS
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let now = Instant::now();
-        let entry = windows
-            .entry(key)
-            .or_insert((now - Duration::from_secs(61), 0));
-        if now.duration_since(entry.0) < Duration::from_secs(60) {
-            entry.1 += 1;
-            return;
-        }
-        let suppressed = entry.1;
-        *entry = (now, 0);
-        suppressed
+    let Some(suppressed) = AUDITED.pass(format!("{tenant}:{user}:{method}:{route}")) else {
+        return;
     };
     let detail = json!({
         "route": route,
@@ -359,6 +451,176 @@ pub async fn audit_refusal(
     }
 }
 
+/// Logs a refusal and writes it, throttled, to the company's audit log
+/// when it concerns a company the user asked for (not for a missing login,
+/// a deleted company or an unreadable database).
+pub async fn refused(
+    checker: &Checker,
+    user: Option<Uuid>,
+    tenant: Option<Uuid>,
+    method: &str,
+    route: &str,
+    permission: Permission,
+    refusal: &Refusal,
+) {
+    tracing::info!(
+        %permission,
+        method,
+        route,
+        ?user,
+        ?tenant,
+        reason = refusal.reason(),
+        "access refused"
+    );
+    if let (Some(user), Some(tenant)) = (user, tenant)
+        && matches!(
+            refusal,
+            Refusal::Missing(_) | Refusal::NotAMember | Refusal::NotSetUp
+        )
+    {
+        audit_refusal(checker, tenant, user, method, route, permission, refusal).await;
+    }
+}
+
+/// The checks a handler makes itself, after the route's permission: put in
+/// the request by the permission layer, with the route, so a refusal here
+/// is logged and audited like one of the layer.
+#[derive(Clone, Debug)]
+pub struct Gate {
+    pub checker: Checker,
+    pub method: String,
+    pub route: String,
+}
+
+impl Gate {
+    /// `permission` in a given company (company delete names one).
+    pub async fn check_in(
+        &self,
+        user: Uuid,
+        tenant: Uuid,
+        permission: Permission,
+    ) -> Result<Access, Refusal> {
+        let result = check_in(&self.checker, user, tenant, permission).await;
+        self.audit(Some(user), Some(tenant), permission, result)
+            .await
+    }
+
+    /// Only the membership of a given company (activating it).
+    pub async fn check_member(&self, user: Uuid, tenant: Uuid) -> Result<(), Refusal> {
+        let result = check_member(&self.checker, user, tenant).await;
+        if let Err(refusal) = &result {
+            refused(
+                &self.checker,
+                Some(user),
+                Some(tenant),
+                &self.method,
+                &self.route,
+                Permission::Member,
+                refusal,
+            )
+            .await;
+        }
+        result
+    }
+
+    /// `permission` in the active company.
+    pub async fn check(&self, claims: &Claims, permission: Permission) -> Result<Access, Refusal> {
+        let result = check(&self.checker, Some(claims), permission).await;
+        self.audit(
+            Some(claims.sub()),
+            claims.active_tenant(),
+            permission,
+            result,
+        )
+        .await
+    }
+
+    /// View on the module whose records a select list shows.
+    pub async fn check_select_list(
+        &self,
+        claims: &Claims,
+        list: Option<&str>,
+    ) -> Result<(), Refusal> {
+        match list.and_then(select_list_permission) {
+            Some(permission) => self.check(claims, permission).await.map(|_| ()),
+            None => Ok(()),
+        }
+    }
+
+    /// View on the module of a record (`commentable_type`, `resource_type`).
+    pub async fn require_view_of(
+        &self,
+        claims: &Claims,
+        resource: &str,
+    ) -> Result<Access, Refusal> {
+        self.check(claims, view_of(resource)).await
+    }
+
+    /// A refusal the handler decides itself (e.g. not the author), logged
+    /// and audited like the others.
+    pub async fn refuse(&self, claims: &Claims, permission: Permission) -> Refusal {
+        let refusal = Refusal::Missing(permission);
+        refused(
+            &self.checker,
+            Some(claims.sub()),
+            claims.active_tenant(),
+            &self.method,
+            &self.route,
+            permission,
+            &refusal,
+        )
+        .await;
+        refusal
+    }
+
+    async fn audit(
+        &self,
+        user: Option<Uuid>,
+        tenant: Option<Uuid>,
+        permission: Permission,
+        result: Result<Access, Refusal>,
+    ) -> Result<Access, Refusal> {
+        if let Err(refusal) = &result {
+            refused(
+                &self.checker,
+                user,
+                tenant,
+                &self.method,
+                &self.route,
+                permission,
+                refusal,
+            )
+            .await;
+        }
+        result
+    }
+}
+
+/// The extra permission a select list of another module's records needs
+/// (`?list=` of the `select_list` routes): the list shows those records.
+/// Reference lists (taxes, currencies, countries, units, makes) need none.
+pub fn select_list_permission(list: &str) -> Option<Permission> {
+    let module = match list {
+        "worksheets" => Module::Work,
+        "customers" => Module::Contacts,
+        "services" | "products" => Module::Products,
+        "warehouses" => Module::Warehouses,
+        "inventory" => Module::Stock,
+        _ => return None,
+    };
+    Some(Permission::Grant(module, Action::View))
+}
+
+/// The permission to see a record of a type (`commentable_type`,
+/// `resource_type`); an unknown type needs only membership (its input check
+/// refuses it).
+pub fn view_of(resource: &str) -> Permission {
+    match module_of_resource(resource) {
+        Some(module) => Permission::Grant(module, Action::View),
+        None => Permission::Member,
+    }
+}
+
 /// For the comments and the activity feed: view on the module of the
 /// record (`commentable_type`, `resource_type`) in the active company.
 pub async fn require_view_of(
@@ -366,12 +628,7 @@ pub async fn require_view_of(
     claims: &Claims,
     resource: &str,
 ) -> Result<Access, Refusal> {
-    let permission = match module_of_resource(resource) {
-        Some(module) => Permission::Grant(module, Action::View),
-        // An unknown type is refused by the input check; only membership.
-        None => Permission::Member,
-    };
-    check(checker, Some(claims), permission).await
+    check(checker, Some(claims), view_of(resource)).await
 }
 
 /// Test only: a checker that a test puts in the request; the permission

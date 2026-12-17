@@ -36,6 +36,7 @@ import Register from "./Register";
 import ForgottenPassword from "./ForgottenPassword";
 import EmailVerification from "./EmailVerification";
 import { toast } from "@/components/ui/toast-lib";
+import { resetShownErrors } from "@/lib/api/notifyApiErrors";
 import { registerUserRequest } from "./lib/slice";
 
 const json = (body: unknown, status = 200) =>
@@ -84,6 +85,7 @@ describe("auth screens", () => {
         cleanup();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+        resetShownErrors();
     });
 
     it("shows the OTP input when login requires MFA", async () => {
