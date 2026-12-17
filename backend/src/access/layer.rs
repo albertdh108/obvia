@@ -20,39 +20,72 @@
 //! The layer every route declares its permission with:
 //!
 //! ```ignore
-//! .route("/post", post(handler::post::<A>).route_layer(permission(JournalEntries, Post)))
+//! .route("/post", post(handler::post::<A>).route_layer(permission(&module, JournalEntries, Post)))
 //! ```
 //!
-//! Report mode (step R0): the layer checks the request and writes a refusal
-//! it would make to the server log, then always runs the handler. Nothing
-//! is refused until R2. Until the roles exist (R1) every member of a company
-//! holds every permission, so the only would-be refusal is a company
-//! permission without an active company.
+//! Report mode (steps R0 and R1): the layer checks the request and writes a
+//! refusal it would make to the server log, then always runs the handler.
+//! Nothing is refused until R2. Since R1 a module permission is checked
+//! against the user's roles in the company database.
 
+use super::repository::{AccessRepository, AccessRepositoryProvider};
 use super::{Action, Module, Permission};
+use crate::common::error::RepositoryResult;
 use crate::manager::auth::dto::claims::Claims;
 use axum::extract::{MatchedPath, Request};
 use axum::response::Response;
 use std::convert::Infallible;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 use tower::{Layer, Service};
+use uuid::Uuid;
+
+/// The access repository of a company, taken from the application state.
+pub type AccessSource =
+    Arc<dyn Fn(Uuid) -> RepositoryResult<Arc<dyn AccessRepository + Send + Sync>> + Send + Sync>;
 
 /// The layer for an action in a module.
-pub fn permission(module: Module, action: Action) -> PermissionLayer {
-    PermissionLayer(Permission::Grant(module, action))
+pub fn permission<A: AccessRepositoryProvider + Send + Sync + 'static>(
+    state: &Arc<A>,
+    module: Module,
+    action: Action,
+) -> PermissionLayer {
+    let state = state.clone();
+    PermissionLayer {
+        permission: Permission::Grant(module, action),
+        access: Some(Arc::new(move |tenant_id| state.access_repo(tenant_id))),
+    }
 }
 
 /// The layer for any other permission (member, self-service, instance,
-/// derived).
+/// derived); these need no roles.
 pub fn requires(permission: Permission) -> PermissionLayer {
-    PermissionLayer(permission)
+    PermissionLayer {
+        permission,
+        access: None,
+    }
+}
+
+/// Test only: the layer with a given access repository.
+#[cfg(test)]
+pub fn with_access(
+    permission: Permission,
+    access: Arc<dyn AccessRepository + Send + Sync>,
+) -> PermissionLayer {
+    PermissionLayer {
+        permission,
+        access: Some(Arc::new(move |_| Ok(access.clone()))),
+    }
 }
 
 /// Declares the permission of a route; see the module documentation.
-#[derive(Debug, Clone, Copy)]
-pub struct PermissionLayer(Permission);
+#[derive(Clone)]
+pub struct PermissionLayer {
+    permission: Permission,
+    access: Option<AccessSource>,
+}
 
 impl<S> Layer<S> for PermissionLayer {
     type Service = PermissionService<S>;
@@ -60,20 +93,22 @@ impl<S> Layer<S> for PermissionLayer {
     fn layer(&self, inner: S) -> Self::Service {
         PermissionService {
             inner,
-            permission: self.0,
+            permission: self.permission,
+            access: self.access.clone(),
         }
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct PermissionService<S> {
     inner: S,
     permission: Permission,
+    access: Option<AccessSource>,
 }
 
 impl<S> Service<Request> for PermissionService<S>
 where
-    S: Service<Request, Response = Response, Error = Infallible>,
+    S: Service<Request, Response = Response, Error = Infallible> + Clone + Send + 'static,
     S::Future: Send + 'static,
 {
     type Response = Response;
@@ -89,13 +124,32 @@ where
         if request.extensions().get::<Probe>().is_some() {
             return Box::pin(std::future::ready(Ok(probe_response(self.permission))));
         }
-        report(&request, self.permission);
-        request.extensions_mut().insert(self.permission);
-        Box::pin(self.inner.call(request))
+        // The clone is not ready; keep the ready service for this request.
+        let clone = self.inner.clone();
+        let mut inner = std::mem::replace(&mut self.inner, clone);
+        let (permission, access) = (self.permission, self.access.clone());
+        let claims = request.extensions().get::<Claims>().cloned();
+        let method = request.method().clone();
+        let route = request
+            .extensions()
+            .get::<MatchedPath>()
+            .map_or_else(String::new, |path| path.as_str().to_string());
+        Box::pin(async move {
+            report(
+                claims.as_ref(),
+                &method,
+                &route,
+                permission,
+                access.as_ref(),
+            )
+            .await;
+            request.extensions_mut().insert(permission);
+            inner.call(request).await
+        })
     }
 }
 
-/// Why the request would be refused, if it would.
+/// Why the request would be refused before its roles are read, if it would.
 pub fn would_refuse(claims: Option<&Claims>, permission: Permission) -> Option<&'static str> {
     let Some(claims) = claims else {
         return Some("not logged in");
@@ -106,24 +160,60 @@ pub fn would_refuse(claims: Option<&Claims>, permission: Permission) -> Option<&
     None
 }
 
+/// Why the request would be refused, reading the user's roles for a module
+/// permission. `Err` when the roles cannot be read.
+pub async fn decide(
+    claims: Option<&Claims>,
+    permission: Permission,
+    access: Option<&AccessSource>,
+) -> Result<Option<&'static str>, String> {
+    if let Some(reason) = would_refuse(claims, permission) {
+        return Ok(Some(reason));
+    }
+    let (Some(claims), Some(access), Permission::Grant(..)) = (claims, access, permission) else {
+        return Ok(None);
+    };
+    let Some(tenant_id) = claims.active_tenant() else {
+        return Ok(None);
+    };
+    let granted = access(tenant_id)
+        .map_err(|e| e.to_string())?
+        .granted(claims.sub())
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok((!granted.allows(permission)).then_some("no role with the permission"))
+}
+
 /// Report mode: log the refusal the server would make. The route template
 /// only, never the query string or the body (decision 13).
-fn report(request: &Request, permission: Permission) {
-    let claims = request.extensions().get::<Claims>();
-    if let Some(reason) = would_refuse(claims, permission) {
-        let route = request
-            .extensions()
-            .get::<MatchedPath>()
-            .map_or("", MatchedPath::as_str);
-        tracing::warn!(
+async fn report(
+    claims: Option<&Claims>,
+    method: &axum::http::Method,
+    route: &str,
+    permission: Permission,
+    access: Option<&AccessSource>,
+) {
+    match decide(claims, permission, access).await {
+        Ok(None) => {}
+        Ok(Some(reason)) => tracing::warn!(
             mode = "report",
             %permission,
-            method = %request.method(),
+            %method,
             route,
             user = ?claims.map(Claims::sub),
+            tenant = ?claims.and_then(Claims::active_tenant),
             reason,
             "access would be refused"
-        );
+        ),
+        Err(error) => tracing::warn!(
+            mode = "report",
+            %permission,
+            %method,
+            route,
+            user = ?claims.map(Claims::sub),
+            error,
+            "access not checked: the roles could not be read"
+        ),
     }
 }
 

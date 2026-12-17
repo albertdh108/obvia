@@ -477,12 +477,20 @@ where
 
 pub trait AppStateInterface:
     ConfigProvider<Cfg = AppConfig>
+    + crate::access::repository::AccessRepositoryProvider
     + MailTransporter
     + DatabaseMigrator
     + PoolManager
     + ManagerRepositoryProvider
     + TenantRepositoryProvider
     + 'static
+{
+}
+
+impl<P, T> crate::access::repository::AccessRepositoryProvider for AppState<P, T>
+where
+    P: PoolManager + Send + Sync + 'static,
+    T: Send + Sync + 'static,
 {
 }
 
@@ -523,6 +531,18 @@ pub mod tests {
     use super::*;
     use error::RepositoryError;
     use mockall::mock;
+
+    /// Handler tests run as a user with every permission (report mode logs
+    /// nothing); the access tests use their own state.
+    impl crate::access::repository::AccessRepositoryProvider for MockAppState {
+        fn access_repo(
+            &self,
+            _tenant_id: Uuid,
+        ) -> RepositoryResult<Arc<dyn crate::access::repository::AccessRepository + Send + Sync>>
+        {
+            Ok(Arc::new(crate::access::repository::AllowAll))
+        }
+    }
 
     mock!(
         pub AppState {}

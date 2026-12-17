@@ -33,55 +33,86 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/finalize",
-                post(handler::finalize::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Post)),
+                post(handler::finalize::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Post,
+                )),
             )
             .route(
                 "/credit",
-                post(handler::credit::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+                post(handler::credit::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Create,
+                )),
             )
             .route(
                 "/attachments/upload",
                 // 10 MB file plus the rest of the form.
                 post(handler::upload_attachment::<A>)
                     .layer(DefaultBodyLimit::max(10 * 1024 * 1024 + 64 * 1024))
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Update)),
+                    .route_layer(permission(
+                        &module,
+                        Module::PurchaseInvoices,
+                        Action::Update,
+                    )),
             )
             .route(
                 "/attachments/get",
-                get(handler::get_attachment::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+                get(handler::get_attachment::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::View,
+                )),
             )
             .route(
                 "/attachments/delete",
-                delete(handler::delete_attachment::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Update)),
+                delete(handler::delete_attachment::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Update,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

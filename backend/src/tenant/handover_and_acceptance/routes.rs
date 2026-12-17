@@ -32,31 +32,59 @@ pub fn routes<A: AppStateInterface>(handover_and_acceptance_module: Arc<A>) -> R
         Router::new()
             .route(
                 "/get_full",
-                get(handler::get_full::<A>).route_layer(permission(Module::Work, Action::View)),
+                get(handler::get_full::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(permission(Module::Work, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::View,
+                )),
             )
             .route(
                 "/select_list",
-                get(handler::select_list::<A>).route_layer(permission(Module::Work, Action::View)),
+                get(handler::select_list::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>).route_layer(permission(Module::Work, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>).route_layer(permission(Module::Work, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>).route_layer(permission(Module::Work, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/print",
-                get(handler::print::<A>).route_layer(permission(Module::Work, Action::View)),
+                get(handler::print::<A>).route_layer(permission(
+                    &handover_and_acceptance_module,
+                    Module::Work,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(
                 handover_and_acceptance_module.clone(),

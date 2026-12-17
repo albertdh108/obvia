@@ -1,0 +1,403 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The standard roles, shipped by Obvia and the same in every company
+//! (`docs/access-control.md`, "Standard company roles"). The server writes
+//! them into each company database at start; a company adapts one by
+//! copying it to a custom role.
+
+use super::{Action, CATALOGUE, Module, Permission};
+use std::collections::BTreeSet;
+
+use Action::{
+    Administer as AD, Approve as A, Close as CL, Create as C, Delete as D, Export as E, File as F,
+    Post as P, Update as U, View as V,
+};
+use Module::*;
+
+/// What a standard role holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Grants {
+    /// Every pair of the catalogue, also of modules added later
+    /// (bedrijfsbeheerder only).
+    All,
+    /// Every pair except these (lid (overgang): today's rights of a member).
+    AllExcept(&'static [(Module, Action)]),
+    /// These actions per module.
+    Only(&'static [(Module, &'static [Action])]),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct StandardRole {
+    pub key: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub grants: Grants,
+}
+
+pub const BEDRIJFSBEHEERDER: &str = "bedrijfsbeheerder";
+pub const LID_OVERGANG: &str = "lid_overgang";
+pub const EXTERNE_ACCOUNTANT: &str = "externe_accountant";
+
+pub const STANDARD_ROLES: &[StandardRole] = &[
+    StandardRole {
+        key: BEDRIJFSBEHEERDER,
+        name: "Bedrijfsbeheerder",
+        description: "Alle rechten in het bedrijf, ook gebruikers en rollen",
+        grants: Grants::All,
+    },
+    StandardRole {
+        key: "financieel_directeur",
+        name: "Financieel directeur",
+        description: "Alle financiële taken, ook afsluiten en goedkeuren; geen gebruikersbeheer",
+        grants: Grants::Only(&[
+            (Company, &[V]),
+            (Users, &[V]),
+            (AuditLog, &[V, E]),
+            (Contacts, &[V, C, U]),
+            (Products, &[V]),
+            (Taxes, &[V, C, U]),
+            (Quotes, &[V]),
+            (SalesInvoices, &[V, A, E]),
+            (PurchaseInvoices, &[V, A, P, E]),
+            (Peppol, &[V]),
+            (Bank, &[V, C, U, D, P, A, E]),
+            (JournalEntries, &[V, C, U, D, P, E]),
+            (Accounts, &[V, C, U, D]),
+            (Journals, &[V, C, U, AD]),
+            (FiscalYears, &[V, C, U, D]),
+            (OpeningBalances, &[V, C, U, D, P]),
+            (AccountingReports, &[V, E]),
+            (VatReturns, &[V, C, U, D, CL, F, E, AD]),
+            (VatListings, &[V, F, E]),
+            (Fiches28150, &[V, U, F]),
+            (AnnualAccounts, &[V, U, D, F, E]),
+            (YearEnd, &[V, CL]),
+            (Warehouses, &[V]),
+            (Stock, &[V]),
+            (StockReservations, &[V]),
+            (Work, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: "boekhouder",
+        name: "Boekhouder",
+        description: "Dagelijkse boekhouding; bereidt de btw-aangifte voor, sluit niet af",
+        grants: Grants::Only(&[
+            (Company, &[V]),
+            (Contacts, &[V, C, U]),
+            (Products, &[V]),
+            (Taxes, &[V, C, U]),
+            (Quotes, &[V]),
+            (SalesInvoices, &[V, C, U, D, P, E]),
+            (PurchaseInvoices, &[V, C, U, D, P, E]),
+            (Peppol, &[V]),
+            (Bank, &[V, C, U, D, P, E]),
+            (JournalEntries, &[V, C, U, D, P, E]),
+            (Accounts, &[V, C, U, D]),
+            (Journals, &[V]),
+            (FiscalYears, &[V]),
+            (OpeningBalances, &[V, C, U, D, P]),
+            (AccountingReports, &[V, E]),
+            (VatReturns, &[V, C, U, E]),
+            (VatListings, &[V, E]),
+            (Fiches28150, &[V, U]),
+            (AnnualAccounts, &[V]),
+            (YearEnd, &[V]),
+            (Warehouses, &[V]),
+            (Stock, &[V]),
+            (StockReservations, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: "verkoper",
+        name: "Verkoper",
+        description: "Klanten, offertes en verkoopfacturen tot definitief en verzonden",
+        grants: Grants::Only(&[
+            (Contacts, &[V, C, U]),
+            (Products, &[V]),
+            (Taxes, &[V]),
+            (Quotes, &[V, C, U, D, P]),
+            (SalesInvoices, &[V, C, U, D, P]),
+            (Accounts, &[V]),
+            (Journals, &[V]),
+            (Warehouses, &[V]),
+            (Stock, &[V]),
+            (StockReservations, &[V, C, U, D]),
+            (Work, &[V, C, U, D]),
+        ]),
+    },
+    StandardRole {
+        key: "aankoper",
+        name: "Aankoper",
+        description: "Leveranciers, producten en aankoopfacturen als ontwerp",
+        grants: Grants::Only(&[
+            (Contacts, &[V, C, U]),
+            (Products, &[V, C, U]),
+            (Taxes, &[V]),
+            (PurchaseInvoices, &[V, C, U, D]),
+            (Accounts, &[V]),
+            (Journals, &[V]),
+            (Warehouses, &[V]),
+            (Stock, &[V]),
+            (StockReservations, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: "magazijnmedewerker",
+        name: "Magazijnmedewerker",
+        description: "Voorraadbewegingen en reservaties",
+        grants: Grants::Only(&[
+            (Contacts, &[V]),
+            (Products, &[V]),
+            (Warehouses, &[V]),
+            (Stock, &[V, C, U, D]),
+            (StockReservations, &[V, C, U, D]),
+            (Work, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: "auditor",
+        name: "Auditor",
+        description: "Alles lezen en exporteren; geen aangiftebestanden",
+        grants: Grants::Only(&[
+            (Company, &[V]),
+            (Users, &[V]),
+            (AuditLog, &[V, E]),
+            (Contacts, &[V, E]),
+            (Products, &[V, E]),
+            (Taxes, &[V, E]),
+            (Quotes, &[V, E]),
+            (SalesInvoices, &[V, E]),
+            (PurchaseInvoices, &[V, E]),
+            (Peppol, &[V]),
+            (Bank, &[V, E]),
+            (JournalEntries, &[V, E]),
+            (Accounts, &[V, E]),
+            (Journals, &[V, E]),
+            (FiscalYears, &[V]),
+            (OpeningBalances, &[V, E]),
+            (AccountingReports, &[V, E]),
+            (VatReturns, &[V, E]),
+            (VatListings, &[V, E]),
+            (Fiches28150, &[V]),
+            (AnnualAccounts, &[V, E]),
+            (YearEnd, &[V]),
+            (Warehouses, &[V]),
+            (Stock, &[V, E]),
+            (StockReservations, &[V, E]),
+            (Work, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: EXTERNE_ACCOUNTANT,
+        name: "Externe accountant",
+        description: "Lezen en exporteren; btw-aangiften, listings, fiches 281.50 en jaarrekening",
+        grants: Grants::Only(&[
+            (Company, &[V]),
+            (AuditLog, &[V, E]),
+            (Contacts, &[V, E]),
+            (Products, &[V, E]),
+            (Taxes, &[V, E]),
+            (Quotes, &[V, E]),
+            (SalesInvoices, &[V, E]),
+            (PurchaseInvoices, &[V, E]),
+            (Peppol, &[V]),
+            (Bank, &[V, E]),
+            (JournalEntries, &[V, E]),
+            (Accounts, &[V, E]),
+            (Journals, &[V, E]),
+            (FiscalYears, &[V]),
+            (OpeningBalances, &[V, E]),
+            (AccountingReports, &[V, E]),
+            (VatReturns, &[V, C, U, D, CL, F, E, AD]),
+            (VatListings, &[V, F, E]),
+            (Fiches28150, &[V, U, F]),
+            (AnnualAccounts, &[V, U, D, F, E]),
+            (YearEnd, &[V]),
+        ]),
+    },
+    StandardRole {
+        key: LID_OVERGANG,
+        name: "Lid (overgang)",
+        description: "Overgangsrol voor bestaande leden: alles behalve gebruikers- en bedrijfsbeheer",
+        grants: Grants::AllExcept(&[(Users, AD), (Company, AD)]),
+    },
+];
+
+/// The standard role with this key.
+pub fn standard_role(key: &str) -> Option<&'static StandardRole> {
+    STANDARD_ROLES.iter().find(|role| role.key == key)
+}
+
+impl StandardRole {
+    pub fn all_permissions(&self) -> bool {
+        self.grants == Grants::All
+    }
+
+    /// The pairs written to `role_permissions`; none for
+    /// [`Grants::All`], which `roles.all_permissions` covers.
+    pub fn pairs(&self) -> BTreeSet<(Module, Action)> {
+        match self.grants {
+            Grants::All => BTreeSet::new(),
+            Grants::AllExcept(except) => catalogue_pairs()
+                .filter(|pair| !except.contains(pair))
+                .collect(),
+            Grants::Only(grants) => grants
+                .iter()
+                .flat_map(|(module, actions)| actions.iter().map(move |a| (*module, *a)))
+                .collect(),
+        }
+    }
+}
+
+/// Every pair of the catalogue.
+pub fn catalogue_pairs() -> impl Iterator<Item = (Module, Action)> {
+    CATALOGUE
+        .iter()
+        .flat_map(|(module, actions)| actions.iter().map(move |a| (*module, *a)))
+}
+
+/// What `user_tenants.role` maps to (docs/access-control.md, "Migration of
+/// existing companies"); `None` for an unknown value, which gets
+/// lid (overgang) and a warning.
+pub fn role_for_membership(role: &str) -> Option<&'static str> {
+    match role {
+        "owner" => Some(BEDRIJFSBEHEERDER),
+        "member" => Some(LID_OVERGANG),
+        "accountant" => Some(EXTERNE_ACCOUNTANT),
+        _ => None,
+    }
+}
+
+/// The permissions of a user in a company: the sum of his roles.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Granted {
+    pub all: bool,
+    pub pairs: BTreeSet<(String, String)>,
+}
+
+impl Granted {
+    pub fn allows(&self, permission: Permission) -> bool {
+        match permission {
+            Permission::Grant(module, action) => {
+                self.all
+                    || self
+                        .pairs
+                        .contains(&(module.key().to_string(), action.key().to_string()))
+            }
+            _ => true,
+        }
+    }
+
+    pub fn everything() -> Self {
+        Granted {
+            all: true,
+            pairs: BTreeSet::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::in_catalogue;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn standard_roles_hold_only_catalogue_pairs() {
+        for role in STANDARD_ROLES {
+            for (module, action) in role.pairs() {
+                assert!(
+                    in_catalogue(module, action),
+                    "{}: {}:{}",
+                    role.key,
+                    module.key(),
+                    action.key()
+                );
+            }
+            if let Grants::Only(grants) = role.grants {
+                let modules: BTreeSet<_> = grants.iter().map(|(m, _)| m).collect();
+                assert_eq!(
+                    modules.len(),
+                    grants.len(),
+                    "{} lists a module twice",
+                    role.key
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_bedrijfsbeheerder_has_all_permissions() {
+        let all: Vec<_> = STANDARD_ROLES
+            .iter()
+            .filter(|role| role.all_permissions())
+            .map(|role| role.key)
+            .collect();
+        assert_eq!(all, [BEDRIJFSBEHEERDER]);
+        let keys: BTreeSet<_> = STANDARD_ROLES.iter().map(|role| role.key).collect();
+        assert_eq!(keys.len(), STANDARD_ROLES.len());
+        assert_eq!(keys.len(), 9);
+    }
+
+    #[test]
+    fn lid_overgang_is_everything_but_user_and_company_administration() {
+        let lid = standard_role(LID_OVERGANG).unwrap().pairs();
+        assert_eq!(lid.len(), catalogue_pairs().count() - 2);
+        assert!(!lid.contains(&(Users, AD)));
+        assert!(!lid.contains(&(Company, AD)));
+        assert!(lid.contains(&(VatReturns, CL)));
+    }
+
+    #[test]
+    fn memberships_map_to_roles() {
+        assert_eq!(role_for_membership("owner"), Some(BEDRIJFSBEHEERDER));
+        assert_eq!(role_for_membership("member"), Some(LID_OVERGANG));
+        assert_eq!(role_for_membership("accountant"), Some(EXTERNE_ACCOUNTANT));
+        assert_eq!(role_for_membership("boss"), None);
+    }
+
+    #[test]
+    fn decisions_in_the_role_table() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        // Decision 9: the boekhouder prepares the VAT return, does not close it.
+        assert!(!pairs("boekhouder").contains(&(VatReturns, CL)));
+        assert!(pairs("financieel_directeur").contains(&(VatReturns, CL)));
+        assert!(pairs(EXTERNE_ACCOUNTANT).contains(&(VatReturns, CL)));
+        // Decision 6: the auditor exports but files nothing.
+        assert!(pairs("auditor").iter().all(|(_, a)| matches!(a, V | E)));
+        // Decision 8: the verkoper makes sales invoices final.
+        assert!(pairs("verkoper").contains(&(SalesInvoices, P)));
+        // The verkoper reserves stock but moves none.
+        assert!(pairs("verkoper").contains(&(StockReservations, C)));
+        assert!(!pairs("verkoper").contains(&(Stock, C)));
+    }
+
+    #[test]
+    fn granted_adds_up_and_all_covers_everything() {
+        let mut granted = Granted::default();
+        let close = Permission::Grant(VatReturns, CL);
+        assert!(!granted.allows(close));
+        granted.pairs.insert(("vat_returns".into(), "close".into()));
+        assert!(granted.allows(close));
+        assert!(Granted::everything().allows(Permission::Grant(Users, AD)));
+        assert!(Granted::default().allows(Permission::SelfService));
+    }
+}

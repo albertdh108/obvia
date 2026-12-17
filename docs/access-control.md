@@ -4,7 +4,7 @@ Design of role-based access control inside a company and on the instance.
 It closes backlog item 5 of `risks-and-roadmap.md` ("Roles inside a
 company") and risk 3 of `architecture.md` ("No authorisation inside a
 company"). The owner approved the 20 decisions at the end on 17 Dec 2026
-(ADR 0016). Step R0 is built (below, "Steps").
+(ADR 0016). Steps R0 and R1 are built (below, "Steps").
 
 Principles:
 
@@ -125,7 +125,7 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[ ... ];
 pub enum Permission { Grant(Module, Action), Member, SelfService, Instance, Derived }
 ```
 
-Built in R0: `backend/src/access/mod.rs` (25 modules).
+Built in R0: `backend/src/access/mod.rs` (26 modules since R1).
 
 The catalogue (which module has which actions) is code, the roles are data.
 `role_permissions` stores `module` and `action` as text; the server refuses
@@ -184,7 +184,8 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 | annual_accounts | `annual_accounts/*`, `kvk_filing/*` (`land-nl`) | `company` GET, `get`, `kvk_filing/view` view; `company` PUT, `save`, `previous_filing` POST update and DELETE delete; `xbrl`, `kvk_filing/pdf` file; `pdf` export |
 | year_end | `year_end/*` | `preview`, `simulate` view; `close` close |
 | warehouses | `warehouses/*` | std |
-| stock | `inventory/*`, `inventory_movements/*`, `inventory_reservations/*` | std, scoped per warehouse |
+| stock | `inventory/*`, `inventory_movements/*` | std, scoped per warehouse |
+| stock_reservations | `inventory_reservations/*` | std, scoped per warehouse; a module of its own since R1, so the verkoper can reserve without moving stock |
 | work | `tasks/*`, `worksheets/*`, `handover_and_acceptance/*` | std |
 | (derived) | `comments/post`, `comments/delete`, `activity_feed/list` | not a module of their own: a comment needs view on the module of the record it belongs to (delete: also its author, or users.administer); the activity feed lists only events of modules the user may view |
 | (member) | `countries/`, `countries/legal_mentions`, `countries/company` | any member of the active company: country data the screens need (menu, forms); declared as `Permission::Member`, not left empty |
@@ -247,7 +248,8 @@ catalogue. Empty = none.
 | annual_accounts | all | V U D F E | V | | | | V E | V U D F E (decision 7) |
 | year_end | all | V Cl | V | | | | V | V |
 | warehouses | all | V | V | V | V | V | V | |
-| stock | all | V | V | V C U D (reservations) | V | V C U D | V E | |
+| stock | all | V | V | V | V | V C U D | V E | |
+| stock_reservations | all | V | V | V C U D | V | V C U D | V E | |
 | work | all | V | | V C U D (decision 20) | | V | V | |
 
 Notes:
@@ -462,7 +464,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | Step | Content | Size |
 |---|---|---|
 | R0 (built 17 Dec 2026) | ADR "role-based access control" (0016); `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes (and the 10 of `manager`) in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
-| R1 | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
+| R1 (built 17 Dec 2026) | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
 | R2 | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
 | R3 | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
 | R4a | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
@@ -493,6 +495,23 @@ without an active company. From R1 report mode also logs the refusals of the
 roles, before R2 enforces them. The layer runs inside `require_feature` on
 the four report modules; R2 may move it outside, so a refusal comes before
 the pack check.
+
+### R1 as built (17 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| `roles`, `role_permissions`, `user_roles`, `access_audit` (append-only: UPDATE, DELETE and TRUNCATE refused) in the company database; a standard role and its permissions change only in the server's own transaction (`obvia.access_sync`) | `migrations/tenant/20261217110000_access_control.up.sql` |
+| `users.is_instance_admin` and `instance_audit` (append-only) in the main database | `migrations/main/20261217110000_instance_admin.up.sql` |
+| The nine standard roles (the eight of the table plus lid (overgang)) | `backend/src/access/roles.rs` |
+| At start, per company after its migrations, and when a company is created: standard roles written from the code (logged as `role_created`, `role_changed`), then each member who never had a role gets the role of his `user_tenants.role` (`role_granted`, actor `migration`); members missing from the company's `users` table are copied from the main database | `backend/src/access/repository.rs`, `common/database.rs`, `manager/tenants/service.rs` |
+| `obvia_cli access grant-instance-admin <email>`, `revoke-instance-admin`, `list-instance-admins`, `recover --tenant <id> --email <member>` (only when the company has no bedrijfsbeheerder left) | `backend/src/bin/obvia_cli.rs` |
+| Report mode by role: a module permission is checked against the user's roles in the company database; a would-be refusal is logged with reason "no role with the permission"; nothing is refused | `backend/src/access/layer.rs` |
+| Tests: role table against the catalogue and the decisions; the log of report mode; on a scratch database the migration, idempotence, no lockout, the database guards and report mode by role; on copies of the main database and of a real company the same, plus the systeembeheerder flag and recovery | `roles.rs`, `tests.rs`, `db_tests.rs` |
+
+Idempotence: a member is migrated once. Who has a role, or once got one
+from the migration (and may since have lost it), is left alone. Not built
+in R1: `user_scopes` (R5) and `invitations` (R4a). Handler tests use an
+access repository that grants everything, so they are unchanged.
 
 Order: R0, R1, R2, R3, R4a, R4b; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

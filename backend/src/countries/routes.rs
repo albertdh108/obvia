@@ -34,16 +34,22 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 .route(
                     "/",
                     get(super::onboarding::get_status::<A>)
-                        .route_layer(permission(Module::Company, Action::View))
+                        .route_layer(permission(&module, Module::Company, Action::View))
                         .merge(
-                            post(super::onboarding::install::<A>)
-                                .route_layer(permission(Module::Company, Action::Administer)),
+                            post(super::onboarding::install::<A>).route_layer(permission(
+                                &module,
+                                Module::Company,
+                                Action::Administer,
+                            )),
                         ),
                 )
                 .route(
                     "/confirm",
-                    post(super::onboarding::confirm::<A>)
-                        .route_layer(permission(Module::Company, Action::Administer)),
+                    post(super::onboarding::confirm::<A>).route_layer(permission(
+                        &module,
+                        Module::Company,
+                        Action::Administer,
+                    )),
                 )
                 .layer(from_fn_with_state(module.clone(), require_auth))
                 .with_state(module.clone()),

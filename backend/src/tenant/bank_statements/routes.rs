@@ -35,11 +35,15 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>).route_layer(permission(Module::Bank, Action::View)),
+                get(handler::get::<A>).route_layer(permission(&module, Module::Bank, Action::View)),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(permission(Module::Bank, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::View,
+                )),
             )
             .route(
                 "/import",
@@ -50,34 +54,55 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         (module.clone(), Feature::BankFormat(CODA)),
                         require_feature::<A>,
                     ))
-                    .route_layer(permission(Module::Bank, Action::Create)),
+                    .route_layer(permission(&module, Module::Bank, Action::Create)),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>).route_layer(permission(Module::Bank, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/post",
-                post(handler::post::<A>).route_layer(permission(Module::Bank, Action::Post)),
+                post(handler::post::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::Post,
+                )),
             )
             .route(
                 "/lines/allocate",
-                post(handler::allocate::<A>).route_layer(permission(Module::Bank, Action::Update)),
+                post(handler::allocate::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::Update,
+                )),
             )
             .route(
                 "/lines/unallocate",
-                post(handler::unallocate::<A>)
-                    .route_layer(permission(Module::Bank, Action::Update)),
+                post(handler::unallocate::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::Update,
+                )),
             )
             .route(
                 "/lines/accept_suggestion",
-                post(handler::accept_suggestion::<A>)
-                    .route_layer(permission(Module::Bank, Action::Update)),
+                post(handler::accept_suggestion::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::Update,
+                )),
             )
             .route(
                 "/open_documents",
-                get(handler::open_documents::<A>)
-                    .route_layer(permission(Module::Bank, Action::View)),
+                get(handler::open_documents::<A>).route_layer(permission(
+                    &module,
+                    Module::Bank,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

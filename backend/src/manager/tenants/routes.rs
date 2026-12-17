@@ -52,8 +52,11 @@ pub fn routes<A: AppStateInterface>(tenants_module: Arc<A>) -> Router {
             )
             .route(
                 "/delete",
-                post(handler::delete::<A>)
-                    .route_layer(permission(Module::Company, Action::Administer)),
+                post(handler::delete::<A>).route_layer(permission(
+                    &tenants_module,
+                    Module::Company,
+                    Action::Administer,
+                )),
             )
             .layer(from_fn_with_state(tenants_module.clone(), require_auth))
             .with_state(tenants_module),

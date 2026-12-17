@@ -34,40 +34,56 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route(
                 "/company",
                 get(handler::company::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::View))
-                    .merge(
-                        put(handler::save_company::<A>)
-                            .route_layer(permission(Module::AnnualAccounts, Action::Update)),
-                    ),
+                    .route_layer(permission(&module, Module::AnnualAccounts, Action::View))
+                    .merge(put(handler::save_company::<A>).route_layer(permission(
+                        &module,
+                        Module::AnnualAccounts,
+                        Action::Update,
+                    ))),
             )
             .route(
                 "/get",
-                get(handler::get::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::AnnualAccounts,
+                    Action::View,
+                )),
             )
             .route(
                 "/save",
-                put(handler::save::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::Update)),
+                put(handler::save::<A>).route_layer(permission(
+                    &module,
+                    Module::AnnualAccounts,
+                    Action::Update,
+                )),
             )
             .route(
                 "/previous_filing",
                 post(handler::previous_filing::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::Update))
+                    .route_layer(permission(&module, Module::AnnualAccounts, Action::Update))
                     .merge(
-                        delete(handler::remove_previous_filing::<A>)
-                            .route_layer(permission(Module::AnnualAccounts, Action::Delete)),
+                        delete(handler::remove_previous_filing::<A>).route_layer(permission(
+                            &module,
+                            Module::AnnualAccounts,
+                            Action::Delete,
+                        )),
                     ),
             )
             .route(
                 "/xbrl",
-                get(handler::xbrl::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::File)),
+                get(handler::xbrl::<A>).route_layer(permission(
+                    &module,
+                    Module::AnnualAccounts,
+                    Action::File,
+                )),
             )
             .route(
                 "/pdf",
-                get(handler::pdf::<A>)
-                    .route_layer(permission(Module::AnnualAccounts, Action::Export)),
+                get(handler::pdf::<A>).route_layer(permission(
+                    &module,
+                    Module::AnnualAccounts,
+                    Action::Export,
+                )),
             )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("annual_accounts")),

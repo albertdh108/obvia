@@ -34,25 +34,36 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             .route(
                 "/beneficiary",
                 get(handler::beneficiary::<A>)
-                    .route_layer(permission(Module::Fiches28150, Action::View))
-                    .merge(
-                        put(handler::save_beneficiary::<A>)
-                            .route_layer(permission(Module::Fiches28150, Action::Update)),
-                    ),
+                    .route_layer(permission(&module, Module::Fiches28150, Action::View))
+                    .merge(put(handler::save_beneficiary::<A>).route_layer(permission(
+                        &module,
+                        Module::Fiches28150,
+                        Action::Update,
+                    ))),
             )
             .route(
                 "/beneficiary/check",
-                post(handler::check_beneficiary::<A>)
-                    .route_layer(permission(Module::Fiches28150, Action::Update)),
+                post(handler::check_beneficiary::<A>).route_layer(permission(
+                    &module,
+                    Module::Fiches28150,
+                    Action::Update,
+                )),
             )
             .route(
                 "/report",
-                get(handler::report::<A>)
-                    .route_layer(permission(Module::Fiches28150, Action::View)),
+                get(handler::report::<A>).route_layer(permission(
+                    &module,
+                    Module::Fiches28150,
+                    Action::View,
+                )),
             )
             .route(
                 "/jsonl",
-                get(handler::jsonl::<A>).route_layer(permission(Module::Fiches28150, Action::File)),
+                get(handler::jsonl::<A>).route_layer(permission(
+                    &module,
+                    Module::Fiches28150,
+                    Action::File,
+                )),
             )
             .layer(from_fn_with_state(
                 (module.clone(), Feature::Report("fiches_28150")),

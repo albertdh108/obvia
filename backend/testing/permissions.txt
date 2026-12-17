@@ -7,7 +7,7 @@ DELETE /api/fiscal_years/delete fiscal_years:delete
 DELETE /api/handover_and_acceptance/delete work:delete
 DELETE /api/inventory/delete stock:delete
 DELETE /api/inventory_movements/delete stock:delete
-DELETE /api/inventory_reservations/delete stock:delete
+DELETE /api/inventory_reservations/delete stock_reservations:delete
 DELETE /api/invoices/delete sales_invoices:delete
 DELETE /api/journal_entries/delete journal_entries:delete
 DELETE /api/journals/delete journals:delete
@@ -65,11 +65,11 @@ GET    /api/inventory_movements/get_resolved stock:view
 GET    /api/inventory_movements/list stock:view
 GET    /api/inventory_movements/print stock:view
 GET    /api/inventory_movements/select_list stock:view
-GET    /api/inventory_reservations/get stock:view
-GET    /api/inventory_reservations/get_resolved stock:view
-GET    /api/inventory_reservations/list stock:view
-GET    /api/inventory_reservations/print stock:view
-GET    /api/inventory_reservations/select_list stock:view
+GET    /api/inventory_reservations/get stock_reservations:view
+GET    /api/inventory_reservations/get_resolved stock_reservations:view
+GET    /api/inventory_reservations/list stock_reservations:view
+GET    /api/inventory_reservations/print stock_reservations:view
+GET    /api/inventory_reservations/select_list stock_reservations:view
 GET    /api/invoices/get sales_invoices:view
 GET    /api/invoices/list sales_invoices:view
 GET    /api/invoices/print sales_invoices:view
@@ -151,7 +151,7 @@ POST   /api/fiscal_years/create fiscal_years:create
 POST   /api/handover_and_acceptance/create work:create
 POST   /api/inventory/create stock:create
 POST   /api/inventory_movements/create stock:create
-POST   /api/inventory_reservations/create stock:create
+POST   /api/inventory_reservations/create stock_reservations:create
 POST   /api/invoices/create sales_invoices:create
 POST   /api/invoices/credit sales_invoices:create
 POST   /api/invoices/finalize sales_invoices:post
@@ -204,7 +204,7 @@ PUT    /api/fiscal_years/update fiscal_years:update
 PUT    /api/handover_and_acceptance/update work:update
 PUT    /api/inventory/update stock:update
 PUT    /api/inventory_movements/update stock:update
-PUT    /api/inventory_reservations/update stock:update
+PUT    /api/inventory_reservations/update stock_reservations:update
 PUT    /api/invoices/update sales_invoices:update
 PUT    /api/invoicing_settings/update company:administer
 PUT    /api/journal_entries/update journal_entries:update

@@ -32,13 +32,19 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/trial_balance",
-                get(handler::trial_balance::<A>)
-                    .route_layer(permission(Module::AccountingReports, Action::View)),
+                get(handler::trial_balance::<A>).route_layer(permission(
+                    &module,
+                    Module::AccountingReports,
+                    Action::View,
+                )),
             )
             .route(
                 "/general_ledger",
-                get(handler::general_ledger::<A>)
-                    .route_layer(permission(Module::AccountingReports, Action::View)),
+                get(handler::general_ledger::<A>).route_layer(permission(
+                    &module,
+                    Module::AccountingReports,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

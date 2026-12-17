@@ -195,7 +195,7 @@ fn catalogue_lists_each_module_once_and_each_action_once() {
         assert_eq!(unique.len(), actions.len(), "{}", module.key());
         assert!(!actions.is_empty(), "{}", module.key());
     }
-    assert_eq!(modules.len(), 25);
+    assert_eq!(modules.len(), 26);
     for module in MODULES_WITHOUT_ROUTES_YET {
         assert!(modules.contains(module.key()));
     }
@@ -270,4 +270,116 @@ async fn report_mode_runs_the_handler() {
     );
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     assert!(response.extensions().get::<Permission>().is_none());
+}
+
+/// A company database where the user holds exactly these roles' rights.
+struct Fixed(crate::access::roles::Granted);
+
+#[async_trait::async_trait]
+impl crate::access::repository::AccessRepository for Fixed {
+    async fn granted(
+        &self,
+        _user_id: Uuid,
+    ) -> crate::common::error::RepositoryResult<crate::access::roles::Granted> {
+        Ok(self.0.clone())
+    }
+    async fn prepare(
+        &self,
+        _company: &crate::access::repository::CompanyMembers,
+    ) -> crate::common::error::RepositoryResult<crate::access::repository::PrepareReport> {
+        Ok(Default::default())
+    }
+}
+
+/// The log lines written while `f` runs.
+#[derive(Clone, Default)]
+struct Captured(Arc<std::sync::Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Report mode by role: a boekhouder (no vat_returns:close) closing a VAT
+/// period is logged as a would-be refusal with route, permission, user and
+/// reason, and still reaches the handler; a role with the permission logs
+/// nothing.
+#[tokio::test]
+async fn report_mode_logs_a_role_without_the_permission() {
+    use crate::access::layer::with_access;
+    use crate::access::roles::{Granted, standard_role};
+    use axum::routing::post;
+
+    let boekhouder = Granted {
+        all: false,
+        pairs: standard_role("boekhouder")
+            .unwrap()
+            .pairs()
+            .into_iter()
+            .map(|(m, a)| (m.key().to_string(), a.key().to_string()))
+            .collect(),
+    };
+    let close = Permission::Grant(Module::VatReturns, Action::Close);
+    let user = Uuid::now_v7();
+    let run = |granted: Granted| async move {
+        let captured = Captured::default();
+        let writer = captured.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(move || writer.clone())
+            .with_ansi(false)
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let app = Router::new().route(
+            "/api/vat_returns/close",
+            post(|| async { "closed" }).route_layer(with_access(close, Arc::new(Fixed(granted)))),
+        );
+        let mut request = Request::builder()
+            .method("POST")
+            .uri("/api/vat_returns/close?period=secret")
+            .body(Body::empty())
+            .unwrap();
+        let token = generate_valid_jwt(Some(user), Some(Uuid::now_v7()));
+        let config = test_app_config_builder().build().unwrap();
+        let auth = config.auth();
+        request.extensions_mut().insert(
+            Claims::from_token(
+                &token,
+                auth.jwt_secret().as_bytes(),
+                auth.jwt_issuer(),
+                &format!("{}-api", auth.jwt_audience()),
+            )
+            .unwrap(),
+        );
+        let response = app.oneshot(request).await.unwrap();
+        let status = response.status();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+        (status, body, log)
+    };
+
+    let (status, body, log) = run(boekhouder).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(&body[..], b"closed");
+    assert!(log.contains("access would be refused"), "{log}");
+    assert!(log.contains("WARN"), "{log}");
+    assert!(log.contains("permission=vat_returns:close"), "{log}");
+    assert!(log.contains("route=\"/api/vat_returns/close\""), "{log}");
+    assert!(log.contains(&format!("user=Some({user})")), "{log}");
+    assert!(
+        log.contains("reason=\"no role with the permission\""),
+        "{log}"
+    );
+    assert!(!log.contains("secret"), "query string in the log: {log}");
+    assert_eq!(log.lines().count(), 1, "{log}");
+
+    let (status, _, log) = run(Granted::everything()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(log.is_empty(), "{log}");
 }

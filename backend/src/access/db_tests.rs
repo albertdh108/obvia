@@ -1,0 +1,435 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! The roles on a real database (step R1 of `docs/access-control.md`).
+//!
+//! On a scratch company database with all tenant migrations and nothing
+//! else (never a real tenant); it commits, so recreate it before a rerun:
+//!
+//!   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch_access \
+//!     cargo test access_on_a_database -- --ignored
+//!
+//! On copies of a real company and of the main database (never the
+//! originals): the migrations of this branch are applied to the copies,
+//! extra members are added to the copy of the main database, then the
+//! company is prepared twice:
+//!
+//!   OBVIA_TEST_MAIN_DATABASE_URL=postgres://.../copy_of_main \
+//!   OBVIA_TEST_COMPANY_DATABASE_URL=postgres://.../copy_of_tenant \
+//!   OBVIA_TEST_TENANT_ID=<tenant id> \
+//!     cargo test access_on_copies_of_a_company -- --ignored
+
+use super::layer::{AccessSource, decide};
+use super::repository::tests::member;
+use super::repository::{
+    AccessRepository, CompanyMembers, FlagOutcome, PrepareReport, RecoveryOutcome, members,
+    prepare_company, recover, set_instance_admin,
+};
+use super::roles::{
+    BEDRIJFSBEHEERDER, EXTERNE_ACCOUNTANT, LID_OVERGANG, STANDARD_ROLES, catalogue_pairs,
+};
+use super::{Action, Module, Permission};
+use crate::common::config::tests::test_app_config_builder;
+use crate::common::handler::tests::generate_valid_jwt;
+use crate::manager::auth::dto::claims::Claims;
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+use uuid::Uuid;
+
+async fn count(pool: &PgPool, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(pool).await.unwrap()
+}
+
+fn claims(user: Uuid) -> Claims {
+    let token = generate_valid_jwt(Some(user), Some(Uuid::now_v7()));
+    let config = test_app_config_builder().build().unwrap();
+    let auth = config.auth();
+    Claims::from_token(
+        &token,
+        auth.jwt_secret().as_bytes(),
+        auth.jwt_issuer(),
+        &format!("{}-api", auth.jwt_audience()),
+    )
+    .unwrap()
+}
+
+/// Every catalogue pair is allowed: nobody is locked out.
+async fn holds_everything(pool: &PgPool, user: Uuid) {
+    let granted = pool.granted(user).await.unwrap();
+    assert!(granted.all, "{user} is no bedrijfsbeheerder");
+    for (module, action) in catalogue_pairs() {
+        assert!(granted.allows(Permission::Grant(module, action)));
+    }
+}
+
+/// The standard roles in the database are those of the code.
+async fn standard_roles_match_the_code(pool: &PgPool) {
+    for role in STANDARD_ROLES {
+        let (id, all): (Uuid, bool) =
+            sqlx::query_as("SELECT id, all_permissions FROM roles WHERE key = $1 AND standard")
+                .bind(role.key)
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(all, role.all_permissions(), "{}", role.key);
+        let stored: BTreeSet<(String, String)> =
+            sqlx::query_as("SELECT module, action FROM role_permissions WHERE role_id = $1")
+                .bind(id)
+                .fetch_all(pool)
+                .await
+                .unwrap()
+                .into_iter()
+                .collect();
+        let code: BTreeSet<(String, String)> = role
+            .pairs()
+            .into_iter()
+            .map(|(m, a)| (m.key().to_string(), a.key().to_string()))
+            .collect();
+        assert_eq!(stored, code, "{}", role.key);
+    }
+}
+
+async fn changes_are_refused(pool: &PgPool) {
+    for sql in [
+        "UPDATE roles SET name = 'x' WHERE key = 'boekhouder'",
+        "DELETE FROM roles WHERE key = 'auditor'",
+        "INSERT INTO role_permissions (role_id, module, action)
+         SELECT id, 'vat_returns', 'close' FROM roles WHERE key = 'boekhouder'",
+        "DELETE FROM role_permissions
+         WHERE role_id = (SELECT id FROM roles WHERE key = 'verkoper')",
+        "INSERT INTO roles (key, name, standard) VALUES ('fake', 'Fake', true)",
+        "UPDATE access_audit SET event = 'denied'",
+        "DELETE FROM access_audit",
+        "TRUNCATE access_audit",
+    ] {
+        assert!(sqlx::query(sql).execute(pool).await.is_err(), "{sql}");
+    }
+    // A custom role may change.
+    sqlx::query("INSERT INTO roles (key, name) VALUES ('eigen_rol', 'Eigen rol')")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO role_permissions (role_id, module, action)
+         SELECT id, 'quotes', 'view' FROM roles WHERE key = 'eigen_rol'",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query("DELETE FROM roles WHERE key = 'eigen_rol'")
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore]
+async fn access_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        panic!("set OBVIA_TEST_DATABASE_URL to a scratch company database");
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    let (owner, plain, accountant, odd) = (
+        member("owner"),
+        member("member"),
+        member("accountant"),
+        member("boss"),
+    );
+    let company = CompanyMembers {
+        created_by: owner.user_id,
+        members: vec![
+            owner.clone(),
+            plain.clone(),
+            accountant.clone(),
+            odd.clone(),
+        ],
+    };
+
+    let report = pool.prepare(&company).await.unwrap();
+    assert_eq!(report.roles_created, STANDARD_ROLES.len());
+    assert_eq!(report.roles_changed, 0);
+    assert_eq!(
+        report.grants,
+        vec![
+            (owner.user_id, BEDRIJFSBEHEERDER),
+            (plain.user_id, LID_OVERGANG),
+            (accountant.user_id, EXTERNE_ACCOUNTANT),
+            (odd.user_id, LID_OVERGANG),
+        ]
+    );
+    assert_eq!(report.warnings.len(), 1, "{:?}", report.warnings);
+    standard_roles_match_the_code(&pool).await;
+
+    // No lockout: the owner holds everything; a member everything but user
+    // and company administration; the accountant what his role has.
+    holds_everything(&pool, owner.user_id).await;
+    let lid = pool.granted(plain.user_id).await.unwrap();
+    assert!(!lid.allows(Permission::Grant(Module::Users, Action::Administer)));
+    assert!(!lid.allows(Permission::Grant(Module::Company, Action::Administer)));
+    assert!(lid.allows(Permission::Grant(Module::VatReturns, Action::Close)));
+    let accountant_granted = pool.granted(accountant.user_id).await.unwrap();
+    assert!(accountant_granted.allows(Permission::Grant(Module::VatReturns, Action::Close)));
+    assert!(!accountant_granted.allows(Permission::Grant(Module::JournalEntries, Action::Post)));
+    // The members were copied into the company's users table.
+    assert_eq!(count(&pool, "SELECT count(*) FROM users").await, 4);
+    let audit = count(&pool, "SELECT count(*) FROM access_audit").await;
+    assert_eq!(audit, STANDARD_ROLES.len() as i64 + 4);
+
+    // Idempotent: a second run changes nothing.
+    let user_roles = count(&pool, "SELECT count(*) FROM user_roles").await;
+    let again = pool.prepare(&company).await.unwrap();
+    assert_eq!(again, PrepareReport::default());
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM access_audit").await,
+        audit
+    );
+    assert_eq!(
+        count(&pool, "SELECT count(*) FROM user_roles").await,
+        user_roles
+    );
+
+    // A member whose role was taken away does not get it back.
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1")
+        .bind(plain.user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(pool.prepare(&company).await.unwrap().grants.is_empty());
+
+    // A standard role changed in the database is put back from the code.
+    sqlx::raw_sql(
+        "BEGIN; SET LOCAL obvia.access_sync = 'on';
+         DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE key = 'verkoper')
+            AND module = 'quotes' AND action = 'post';
+         COMMIT;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let repaired = pool.prepare(&company).await.unwrap();
+    assert_eq!(repaired.roles_changed, 1);
+    standard_roles_match_the_code(&pool).await;
+
+    changes_are_refused(&pool).await;
+
+    // Report mode by role: a boekhouder has no vat_returns:close.
+    let boekhouder = member("member");
+    sqlx::query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')")
+        .bind(boekhouder.user_id)
+        .bind(&boekhouder.email)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO user_roles (user_id, role_id)
+         SELECT $1, id FROM roles WHERE key = 'boekhouder'",
+    )
+    .bind(boekhouder.user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let repo: Arc<dyn AccessRepository + Send + Sync> = Arc::new(pool.clone());
+    let access: AccessSource = Arc::new(move |_| Ok(repo.clone()));
+    let claims_of = claims(boekhouder.user_id);
+    assert_eq!(
+        decide(
+            Some(&claims_of),
+            Permission::Grant(Module::VatReturns, Action::Close),
+            Some(&access)
+        )
+        .await,
+        Ok(Some("no role with the permission"))
+    );
+    assert_eq!(
+        decide(
+            Some(&claims_of),
+            Permission::Grant(Module::VatReturns, Action::Update),
+            Some(&access)
+        )
+        .await,
+        Ok(None)
+    );
+    // A user without any role would be refused everything.
+    assert_eq!(
+        decide(
+            Some(&claims(Uuid::now_v7())),
+            Permission::Grant(Module::Quotes, Action::View),
+            Some(&access)
+        )
+        .await,
+        Ok(Some("no role with the permission"))
+    );
+}
+
+#[tokio::test]
+#[ignore]
+async fn access_on_copies_of_a_company() {
+    let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("set {name}"));
+    let main = PgPool::connect(&var("OBVIA_TEST_MAIN_DATABASE_URL"))
+        .await
+        .unwrap();
+    let company = PgPool::connect(&var("OBVIA_TEST_COMPANY_DATABASE_URL"))
+        .await
+        .unwrap();
+    let tenant_id: Uuid = var("OBVIA_TEST_TENANT_ID").parse().unwrap();
+    for name in ["main", "company"] {
+        let database: String = sqlx::query_scalar("SELECT current_database()")
+            .fetch_one(if name == "main" { &main } else { &company })
+            .await
+            .unwrap();
+        assert!(
+            database.contains("scratch"),
+            "{name} is not a scratch copy: {database}"
+        );
+    }
+    let mut migrator = sqlx::migrate!("./migrations/main");
+    migrator.set_ignore_missing(true);
+    migrator.run(&main).await.unwrap();
+    let mut migrator = sqlx::migrate!("./migrations/tenant");
+    migrator.set_ignore_missing(true);
+    migrator.run(&company).await.unwrap();
+
+    // The real members, plus a member and an accountant added to the copy.
+    let owners: Vec<Uuid> = members(&main, tenant_id)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|m| m.role == "owner")
+        .map(|m| m.user_id)
+        .collect();
+    assert!(!owners.is_empty());
+    let mut added = Vec::new();
+    for role in ["member", "accountant"] {
+        let extra = member(role);
+        sqlx::query(
+            "INSERT INTO users (id, email, password_hash, status) VALUES ($1, $2, 'x', 'active')",
+        )
+        .bind(extra.user_id)
+        .bind(&extra.email)
+        .execute(&main)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO user_tenants (user_id, tenant_id, status, role)
+             VALUES ($1, $2, 'active', $3)",
+        )
+        .bind(extra.user_id)
+        .bind(tenant_id)
+        .bind(role)
+        .execute(&main)
+        .await
+        .unwrap();
+        added.push(extra);
+    }
+
+    let report = prepare_company(&main, &company, tenant_id).await.unwrap();
+    assert_eq!(report.roles_created, STANDARD_ROLES.len());
+    assert_eq!(report.grants.len(), owners.len() + 2, "{report:?}");
+    assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+    standard_roles_match_the_code(&company).await;
+    for owner in &owners {
+        holds_everything(&company, *owner).await;
+    }
+    assert!(
+        !company
+            .granted(added[0].user_id)
+            .await
+            .unwrap()
+            .allows(Permission::Grant(Module::Users, Action::Administer))
+    );
+    assert!(
+        company
+            .granted(added[1].user_id)
+            .await
+            .unwrap()
+            .allows(Permission::Grant(Module::VatReturns, Action::Close))
+    );
+
+    // Idempotent.
+    let audit = count(&company, "SELECT count(*) FROM access_audit").await;
+    assert_eq!(
+        prepare_company(&main, &company, tenant_id).await.unwrap(),
+        PrepareReport::default()
+    );
+    assert_eq!(
+        count(&company, "SELECT count(*) FROM access_audit").await,
+        audit
+    );
+
+    // The systeembeheerder flag.
+    let email = &added[0].email;
+    assert_eq!(
+        set_instance_admin(&main, email, true).await.unwrap(),
+        FlagOutcome::Changed
+    );
+    assert_eq!(
+        set_instance_admin(&main, email, true).await.unwrap(),
+        FlagOutcome::Unchanged
+    );
+    assert_eq!(
+        set_instance_admin(&main, "nobody@example.invalid", true)
+            .await
+            .unwrap(),
+        FlagOutcome::UnknownUser
+    );
+    assert_eq!(
+        set_instance_admin(&main, email, false).await.unwrap(),
+        FlagOutcome::Changed
+    );
+
+    // Recovery only when no bedrijfsbeheerder is left.
+    assert!(matches!(
+        recover(&main, &company, tenant_id, email).await.unwrap(),
+        RecoveryOutcome::HasAdmins(_)
+    ));
+    assert_eq!(
+        recover(&main, &company, tenant_id, "nobody@example.invalid")
+            .await
+            .unwrap(),
+        RecoveryOutcome::NotAMember
+    );
+    sqlx::query(
+        "DELETE FROM user_roles WHERE role_id = (SELECT id FROM roles WHERE key = 'bedrijfsbeheerder')",
+    )
+    .execute(&company)
+    .await
+    .unwrap();
+    assert_eq!(
+        recover(&main, &company, tenant_id, email).await.unwrap(),
+        RecoveryOutcome::Granted
+    );
+    holds_everything(&company, added[0].user_id).await;
+    assert_eq!(
+        count(
+            &company,
+            "SELECT count(*) FROM access_audit WHERE event = 'recovery_grant'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(count(&main, "SELECT count(*) FROM instance_audit").await, 3);
+    assert!(
+        sqlx::query("DELETE FROM instance_audit")
+            .execute(&main)
+            .await
+            .is_err()
+    );
+}

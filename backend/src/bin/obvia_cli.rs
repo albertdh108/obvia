@@ -51,6 +51,32 @@ enum CliCommands {
         #[command(subcommand)]
         command: DevCommands,
     },
+    /// Access control: the systeembeheerder and recovery
+    /// (docs/access-control.md)
+    Access {
+        #[command(subcommand)]
+        command: AccessCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum AccessCommands {
+    /// Make a registered user systeembeheerder of the instance
+    GrantInstanceAdmin { email: String },
+    /// Take the systeembeheerder flag away
+    RevokeInstanceAdmin { email: String },
+    /// List the systeembeheerders
+    ListInstanceAdmins,
+    /// Break glass: make a member bedrijfsbeheerder of a company that has
+    /// none left (logged in the company and in the instance audit)
+    Recover {
+        /// The company (tenant id)
+        #[arg(long)]
+        tenant: Uuid,
+        /// E-mail address of a member of that company
+        #[arg(long)]
+        email: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -133,6 +159,47 @@ async fn gen_pdf_test_snapshot(module: &Modules, folder: &str) -> anyhow::Result
     }
 }
 
+async fn access(command: &AccessCommands) -> anyhow::Result<()> {
+    use obvia::access::repository::{
+        FlagOutcome, RecoveryOutcome, instance_admins, recover, set_instance_admin,
+    };
+    use obvia::common::database::PoolManager;
+    let app_state = init_default_app_state(AppConfig::from_env()?).await?;
+    let main = app_state.pool_manager().get_main_pool();
+    let flag = |outcome: FlagOutcome, email: &str| match outcome {
+        FlagOutcome::Changed => println!("{email}: changed"),
+        FlagOutcome::Unchanged => println!("{email}: already so, nothing changed"),
+        FlagOutcome::UnknownUser => println!("{email}: no such user"),
+    };
+    match command {
+        AccessCommands::GrantInstanceAdmin { email } => {
+            flag(set_instance_admin(&main, email, true).await?, email)
+        }
+        AccessCommands::RevokeInstanceAdmin { email } => {
+            flag(set_instance_admin(&main, email, false).await?, email)
+        }
+        AccessCommands::ListInstanceAdmins => {
+            for email in instance_admins(&main).await? {
+                println!("{email}");
+            }
+        }
+        AccessCommands::Recover { tenant, email } => {
+            let company = app_state.pool_manager().get_tenant_pool(*tenant)?;
+            match recover(&main, &company, *tenant, email).await? {
+                RecoveryOutcome::Granted => println!("{email} is now bedrijfsbeheerder"),
+                RecoveryOutcome::HasAdmins(admins) => println!(
+                    "nothing changed: the company still has bedrijfsbeheerders: {}",
+                    admins.join(", ")
+                ),
+                RecoveryOutcome::NotAMember => {
+                    println!("nothing changed: {email} is not a member of {tenant}")
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -143,6 +210,7 @@ async fn main() -> anyhow::Result<()> {
                 gen_pdf_test_snapshot(module, folder).await?;
             }
         },
+        CliCommands::Access { command } => access(command).await?,
     }
     Ok(())
 }

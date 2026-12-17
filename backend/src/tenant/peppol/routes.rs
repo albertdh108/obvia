@@ -32,47 +32,75 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/status",
-                get(handler::status::<A>).route_layer(permission(Module::Peppol, Action::View)),
+                get(handler::status::<A>).route_layer(permission(
+                    &module,
+                    Module::Peppol,
+                    Action::View,
+                )),
             )
             .route(
                 "/register_company",
-                post(handler::register_company::<A>)
-                    .route_layer(permission(Module::Peppol, Action::Administer)),
+                post(handler::register_company::<A>).route_layer(permission(
+                    &module,
+                    Module::Peppol,
+                    Action::Administer,
+                )),
             )
             .route(
                 "/verify_customer",
-                post(handler::verify_customer::<A>)
-                    .route_layer(permission(Module::Contacts, Action::Update)),
+                post(handler::verify_customer::<A>).route_layer(permission(
+                    &module,
+                    Module::Contacts,
+                    Action::Update,
+                )),
             )
             .route(
                 "/send",
-                post(handler::send::<A>)
-                    .route_layer(permission(Module::SalesInvoices, Action::Post)),
+                post(handler::send::<A>).route_layer(permission(
+                    &module,
+                    Module::SalesInvoices,
+                    Action::Post,
+                )),
             )
             .route(
                 "/refresh",
-                post(handler::refresh::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+                post(handler::refresh::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Create,
+                )),
             )
             .route(
                 "/fetch",
-                post(handler::fetch::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+                post(handler::fetch::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Create,
+                )),
             )
             .route(
                 "/inbox",
-                get(handler::inbox::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+                get(handler::inbox::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::View,
+                )),
             )
             .route(
                 "/retry_import",
-                post(handler::retry_import::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::Create)),
+                post(handler::retry_import::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::Create,
+                )),
             )
             .route(
                 "/xml",
-                get(handler::xml::<A>)
-                    .route_layer(permission(Module::PurchaseInvoices, Action::View)),
+                get(handler::xml::<A>).route_layer(permission(
+                    &module,
+                    Module::PurchaseInvoices,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

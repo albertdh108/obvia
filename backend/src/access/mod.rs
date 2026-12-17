@@ -22,10 +22,15 @@
 //! ADR 0016.
 //!
 //! Step R0: the catalogue (which module has which actions) and one declared
-//! permission per route, checked in report mode by [`layer`]. Roles, their
-//! tables and enforcement come in R1 and R2.
+//! permission per route. Step R1: the standard roles ([`roles`]), their
+//! tables in the company database ([`repository`]) and report mode by role
+//! ([`layer`]). Enforcement comes in R2.
 
+#[cfg(test)]
+mod db_tests;
 pub mod layer;
+pub mod repository;
+pub mod roles;
 #[cfg(test)]
 mod route_source;
 #[cfg(test)]
@@ -62,6 +67,7 @@ pub enum Module {
     YearEnd,
     Warehouses,
     Stock,
+    StockReservations,
     Work,
 }
 
@@ -94,6 +100,7 @@ impl Module {
             Module::YearEnd => "year_end",
             Module::Warehouses => "warehouses",
             Module::Stock => "stock",
+            Module::StockReservations => "stock_reservations",
             Module::Work => "work",
         }
     }
@@ -203,6 +210,10 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (Module::YearEnd, &[View, Close]),
     (Module::Warehouses, &[View, Create, Update, Delete]),
     (Module::Stock, &[View, Create, Update, Delete, Export]),
+    (
+        Module::StockReservations,
+        &[View, Create, Update, Delete, Export],
+    ),
     (Module::Work, &[View, Create, Update, Delete]),
 ];
 

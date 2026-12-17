@@ -29,8 +29,11 @@ pub fn routes<A: AppStateInterface>(address_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/select_list",
-                get(handler::select_list::<A>)
-                    .route_layer(permission(Module::Contacts, Action::View)),
+                get(handler::select_list::<A>).route_layer(permission(
+                    &address_module,
+                    Module::Contacts,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(address_module.clone(), require_auth))
             .with_state(address_module),

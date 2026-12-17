@@ -32,35 +32,59 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>).route_layer(permission(Module::Accounts, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(permission(Module::Accounts, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>)
-                    .route_layer(permission(Module::Accounts, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>).route_layer(permission(Module::Accounts, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>)
-                    .route_layer(permission(Module::Accounts, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/select_list",
-                get(handler::select_list::<A>)
-                    .route_layer(permission(Module::Accounts, Action::View)),
+                get(handler::select_list::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::View,
+                )),
             )
             .route(
                 "/load_template",
-                post(handler::load_template::<A>)
-                    .route_layer(permission(Module::Accounts, Action::Administer)),
+                post(handler::load_template::<A>).route_layer(permission(
+                    &module,
+                    Module::Accounts,
+                    Action::Administer,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

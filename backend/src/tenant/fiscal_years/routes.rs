@@ -32,31 +32,51 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>).route_layer(permission(Module::FiscalYears, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(permission(Module::FiscalYears, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>)
-                    .route_layer(permission(Module::FiscalYears, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>)
-                    .route_layer(permission(Module::FiscalYears, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>)
-                    .route_layer(permission(Module::FiscalYears, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/select_list",
-                get(handler::select_list::<A>)
-                    .route_layer(permission(Module::FiscalYears, Action::View)),
+                get(handler::select_list::<A>).route_layer(permission(
+                    &module,
+                    Module::FiscalYears,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

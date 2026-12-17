@@ -32,15 +32,27 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/preview",
-                get(handler::preview::<A>).route_layer(permission(Module::YearEnd, Action::View)),
+                get(handler::preview::<A>).route_layer(permission(
+                    &module,
+                    Module::YearEnd,
+                    Action::View,
+                )),
             )
             .route(
                 "/simulate",
-                post(handler::simulate::<A>).route_layer(permission(Module::YearEnd, Action::View)),
+                post(handler::simulate::<A>).route_layer(permission(
+                    &module,
+                    Module::YearEnd,
+                    Action::View,
+                )),
             )
             .route(
                 "/close",
-                post(handler::close::<A>).route_layer(permission(Module::YearEnd, Action::Close)),
+                post(handler::close::<A>).route_layer(permission(
+                    &module,
+                    Module::YearEnd,
+                    Action::Close,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

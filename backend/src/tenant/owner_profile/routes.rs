@@ -32,12 +32,19 @@ pub fn routes<A: AppStateInterface>(owner_profile_module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get_full",
-                get(handler::get_full::<A>).route_layer(permission(Module::Company, Action::View)),
+                get(handler::get_full::<A>).route_layer(permission(
+                    &owner_profile_module,
+                    Module::Company,
+                    Action::View,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>)
-                    .route_layer(permission(Module::Company, Action::Administer)),
+                put(handler::update::<A>).route_layer(permission(
+                    &owner_profile_module,
+                    Module::Company,
+                    Action::Administer,
+                )),
             )
             .layer(from_fn_with_state(
                 owner_profile_module.clone(),

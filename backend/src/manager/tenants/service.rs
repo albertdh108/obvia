@@ -149,9 +149,29 @@ where
             .get_by_uuid(self.claims()?.sub())
             .await?;
 
+        let member = crate::access::repository::Member {
+            user_id: manager_user.id,
+            role: "owner".into(),
+            email: manager_user.email.clone(),
+            first_name: manager_user.first_name.clone(),
+            last_name: manager_user.last_name.clone(),
+            phone: manager_user.phone.clone(),
+            status: manager_user.status.clone(),
+            locale: manager_user.locale.clone(),
+            email_verified_at: manager_user.email_verified_at,
+        };
         self.module()
             .tenant_users_repo(tenant.id)?
             .insert_from_manager(manager_user.into())
+            .await?;
+
+        // The creator becomes bedrijfsbeheerder (docs/access-control.md).
+        self.module()
+            .access_repo(tenant.id)?
+            .prepare(&crate::access::repository::CompanyMembers {
+                created_by: member.user_id,
+                members: vec![member],
+            })
             .await?;
 
         Ok(tenant)

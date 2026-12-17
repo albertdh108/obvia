@@ -32,38 +32,59 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/post",
-                post(handler::post::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::Post)),
+                post(handler::post::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::Post,
+                )),
             )
             .route(
                 "/reverse",
-                post(handler::reverse::<A>)
-                    .route_layer(permission(Module::JournalEntries, Action::Post)),
+                post(handler::reverse::<A>).route_layer(permission(
+                    &module,
+                    Module::JournalEntries,
+                    Action::Post,
+                )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

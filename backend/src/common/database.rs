@@ -29,7 +29,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
-use tracing::{error, info};
+use tracing::{error, info, warn};
 use uuid::Uuid;
 
 #[cfg_attr(test, automock)]
@@ -164,6 +164,31 @@ impl DatabaseMigrator for PgPoolManager {
                         Ok(0) => {}
                         Ok(n) => info!("VAT grids filled in for {n} entries: {}", tenant.id),
                         Err(e) => error!("VAT grids not filled in for {}: {e}", tenant.id),
+                    }
+                    // Standard roles and the roles of members who have
+                    // none yet (docs/access-control.md, R1); a no-op once done.
+                    match crate::access::repository::prepare_company(
+                        &self.get_main_pool(),
+                        &pool,
+                        tenant.id,
+                    )
+                    .await
+                    {
+                        Ok(report) => {
+                            if report.changed() {
+                                info!(
+                                    "Roles prepared for {}: {} created, {} changed, {} granted",
+                                    tenant.id,
+                                    report.roles_created,
+                                    report.roles_changed,
+                                    report.grants.len()
+                                );
+                            }
+                            for warning in report.warnings {
+                                warn!("Roles of {}: {warning}", tenant.id);
+                            }
+                        }
+                        Err(e) => error!("Roles not prepared for {}: {e}", tenant.id),
                     }
                 }
                 Err(e) => error!("Tenant database migration failed: {}", e),

@@ -32,36 +32,67 @@ pub fn routes<A: AppStateInterface>(inventory_reservations_module: Arc<A>) -> Ro
         Router::new()
             .route(
                 "/get",
-                get(handler::get::<A>).route_layer(permission(Module::Stock, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::View,
+                )),
             )
             .route(
                 "/get_resolved",
-                get(handler::get_resolved::<A>)
-                    .route_layer(permission(Module::Stock, Action::View)),
+                get(handler::get_resolved::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::View,
+                )),
             )
             .route(
                 "/list",
-                get(handler::list::<A>).route_layer(permission(Module::Stock, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::View,
+                )),
             )
             .route(
                 "/select_list",
-                get(handler::select_list::<A>).route_layer(permission(Module::Stock, Action::View)),
+                get(handler::select_list::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
-                post(handler::create::<A>).route_layer(permission(Module::Stock, Action::Create)),
+                post(handler::create::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::Create,
+                )),
             )
             .route(
                 "/update",
-                put(handler::update::<A>).route_layer(permission(Module::Stock, Action::Update)),
+                put(handler::update::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::Update,
+                )),
             )
             .route(
                 "/delete",
-                delete(handler::delete::<A>).route_layer(permission(Module::Stock, Action::Delete)),
+                delete(handler::delete::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::Delete,
+                )),
             )
             .route(
                 "/print",
-                get(handler::print::<A>).route_layer(permission(Module::Stock, Action::View)),
+                get(handler::print::<A>).route_layer(permission(
+                    &inventory_reservations_module,
+                    Module::StockReservations,
+                    Action::View,
+                )),
             )
             .layer(from_fn_with_state(
                 inventory_reservations_module.clone(),
