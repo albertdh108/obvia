@@ -81,6 +81,7 @@ import {
 } from "@/components/modules/bank_statements/PaymentStatus";
 import { openDocumentPdf } from "./print";
 import { SendDialog } from "./SendDialog";
+import { Can } from "@/components/modules/access/Can";
 
 type Document = Quote | Invoice;
 
@@ -587,82 +588,135 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                             </Button>
                         ) : null}
                         {peppolPending ? (
-                            <Button
-                                variant="outline"
-                                onClick={() => void handleRefreshPeppol()}
-                            >
-                                {t("peppol.refresh")}
-                            </Button>
+                            <Can module="sales_invoices" action="update">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => void handleRefreshPeppol()}
+                                >
+                                    {t("peppol.refresh")}
+                                </Button>
+                            </Can>
                         ) : null}
                         {peppolSendable ? (
-                            <Button
-                                variant="outline"
-                                onClick={() => void handleSendPeppol()}
-                            >
-                                {t("peppol.send")}
-                            </Button>
+                            <Can module="sales_invoices" action="post">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => void handleSendPeppol()}
+                                >
+                                    {t("peppol.send")}
+                                </Button>
+                            </Can>
                         ) : null}
                         {showSend ? (
-                            <Button
-                                variant="outline"
-                                onClick={() => {
-                                    void openSend();
-                                }}
+                            <Can
+                                module={
+                                    kind === "quote"
+                                        ? "quotes"
+                                        : "sales_invoices"
+                                }
+                                action="post"
                             >
-                                {t("sales.send")}
-                            </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        void openSend();
+                                    }}
+                                >
+                                    {t("sales.send")}
+                                </Button>
+                            </Can>
                         ) : null}
                         {draft ? (
                             <>
-                                <Button
-                                    variant="outline"
-                                    onClick={handleDelete}
+                                <Can
+                                    module={
+                                        kind === "quote"
+                                            ? "quotes"
+                                            : "sales_invoices"
+                                    }
+                                    action="delete"
                                 >
-                                    {t("common.delete")}
-                                </Button>
-                                <Button variant="outline" asChild>
-                                    <Link to={`${route}/modositas/${data.id}`}>
-                                        {t("common.edit")}
-                                    </Link>
-                                </Button>
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleDelete}
+                                    >
+                                        {t("common.delete")}
+                                    </Button>
+                                </Can>
+                                <Can
+                                    module={
+                                        kind === "quote"
+                                            ? "quotes"
+                                            : "sales_invoices"
+                                    }
+                                    action="update"
+                                >
+                                    <Button variant="outline" asChild>
+                                        <Link
+                                            to={`${route}/modositas/${data.id}`}
+                                        >
+                                            {t("common.edit")}
+                                        </Link>
+                                    </Button>
+                                </Can>
                             </>
                         ) : null}
                         {quote && quote.status === "issued" ? (
                             <>
-                                <Button
-                                    variant="outline"
-                                    onClick={() => handleStatus("rejected")}
-                                >
-                                    {t("quotes.reject")}
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    onClick={() => handleStatus("accepted")}
-                                >
-                                    {t("quotes.accept")}
-                                </Button>
+                                <Can module="quotes" action="update">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => handleStatus("rejected")}
+                                    >
+                                        {t("quotes.reject")}
+                                    </Button>
+                                </Can>
+                                <Can module="quotes" action="update">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => handleStatus("accepted")}
+                                    >
+                                        {t("quotes.accept")}
+                                    </Button>
+                                </Can>
                             </>
                         ) : null}
                         {quote &&
                         (quote.status === "issued" ||
                             quote.status === "accepted") ? (
-                            <Button onClick={handleToInvoice}>
-                                {t("quotes.to_invoice")}
-                            </Button>
+                            <Can module="sales_invoices" action="create">
+                                <Button onClick={handleToInvoice}>
+                                    {t("quotes.to_invoice")}
+                                </Button>
+                            </Can>
                         ) : null}
                         {invoice &&
                         invoice.status === "final" &&
                         invoice.kind === "invoice" ? (
-                            <Button variant="outline" onClick={handleCredit}>
-                                {t("invoices.credit")}
-                            </Button>
+                            <Can module="sales_invoices" action="create">
+                                <Button
+                                    variant="outline"
+                                    onClick={handleCredit}
+                                >
+                                    {t("invoices.credit")}
+                                </Button>
+                            </Can>
                         ) : null}
                         {finalizable ? (
-                            <Button onClick={() => setConfirm(true)}>
-                                {kind === "quote"
-                                    ? t("quotes.issue")
-                                    : t("invoices.finalize")}
-                            </Button>
+                            <Can
+                                module={
+                                    kind === "quote"
+                                        ? "quotes"
+                                        : "sales_invoices"
+                                }
+                                action="post"
+                            >
+                                <Button onClick={() => setConfirm(true)}>
+                                    {kind === "quote"
+                                        ? t("quotes.issue")
+                                        : t("invoices.finalize")}
+                                </Button>
+                            </Can>
                         ) : null}
                     </div>
                 </CardContent>

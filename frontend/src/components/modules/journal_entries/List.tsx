@@ -70,6 +70,7 @@ import { select_list as selectJournals } from "@/components/modules/journals/lib
 import { deleteItem, list } from "./lib/slice";
 import type { EntrySummary } from "./lib/schemas";
 import { EntryStatus } from "./EntryStatus";
+import { Can } from "@/components/modules/access/Can";
 
 const FILTER_FIELDS = [
     "journal_id",
@@ -255,15 +256,17 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
-                    >
-                        <Link to="/konyveles/letrehozas">
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                    <Can module="journal_entries" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to="/konyveles/letrehozas">
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -321,28 +324,40 @@ export default function List() {
                                                 </Link>
                                                 {draft ? (
                                                     <>
-                                                        <Link
-                                                            to={`/konyveles/modositas/${item.id}`}
+                                                        <Can
+                                                            module="journal_entries"
+                                                            action="update"
                                                         >
-                                                            <DropdownMenuItem>
-                                                                <Pencil />{" "}
+                                                            <Link
+                                                                to={`/konyveles/modositas/${item.id}`}
+                                                            >
+                                                                <DropdownMenuItem>
+                                                                    <Pencil />{" "}
+                                                                    {t(
+                                                                        "common.edit",
+                                                                    )}
+                                                                </DropdownMenuItem>
+                                                            </Link>
+                                                        </Can>
+                                                        <DropdownMenuSeparator />
+                                                        <Can
+                                                            module="journal_entries"
+                                                            action="delete"
+                                                        >
+                                                            <DropdownMenuItem
+                                                                className="cursor-pointer"
+                                                                onClick={() =>
+                                                                    handleDelete(
+                                                                        item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash />{" "}
                                                                 {t(
-                                                                    "common.edit",
+                                                                    "common.delete",
                                                                 )}
                                                             </DropdownMenuItem>
-                                                        </Link>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="cursor-pointer"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    item.id,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Trash />{" "}
-                                                            {t("common.delete")}
-                                                        </DropdownMenuItem>
+                                                        </Can>
                                                     </>
                                                 ) : null}
                                             </DropdownMenuContent>

@@ -43,3 +43,15 @@ vi.mock(
         useCompanyPack: () => null,
     }),
 );
+// The permissions of the screens: every test user may do everything, as
+// before R3; the access tests unmock this.
+vi.mock(
+    "@/components/modules/access/lib/use_access",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@/components/modules/access/lib/use_access")
+        >()),
+        useAccess: () => ({ status: "ready", data: null, can: () => true }),
+        useCan: () => true,
+    }),
+);

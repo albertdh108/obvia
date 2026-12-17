@@ -68,6 +68,7 @@ import {
 import { manualToApi, periodLabel, saveBlob } from "./lib/helpers";
 import { GridLinesDialog } from "./GridLinesDialog";
 import { ReturnStatus } from "./ReturnStatus";
+import { Can } from "@/components/modules/access/Can";
 
 type ManualForm = Record<ManualGrid, string>;
 
@@ -257,36 +258,44 @@ export default function View() {
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <ButtonGroup orientation="responsive" className="ml-auto">
-                        <Button
-                            variant="outline"
-                            onClick={() => void handleDownload()}
-                        >
-                            {t("vat.download_xml")} <Download />
-                        </Button>
+                        <Can module="vat_returns" action="file">
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleDownload()}
+                            >
+                                {t("vat.download_xml")} <Download />
+                            </Button>
+                        </Can>
                         {draft ? (
                             <>
-                                <Button
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() => void handleSave()}
-                                >
-                                    {t("vat.save_manual")} <Save />
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    style={{ color: "green" }}
-                                    disabled={busy}
-                                    onClick={() => setConfirm(true)}
-                                >
-                                    {t("vat.close")} <Lock color="green" />
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() => void handleDelete()}
-                                >
-                                    {t("common.delete")} <Trash />
-                                </Button>
+                                <Can module="vat_returns" action="update">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => void handleSave()}
+                                    >
+                                        {t("vat.save_manual")} <Save />
+                                    </Button>
+                                </Can>
+                                <Can module="vat_returns" action="close">
+                                    <Button
+                                        variant="outline"
+                                        style={{ color: "green" }}
+                                        disabled={busy}
+                                        onClick={() => setConfirm(true)}
+                                    >
+                                        {t("vat.close")} <Lock color="green" />
+                                    </Button>
+                                </Can>
+                                <Can module="vat_returns" action="delete">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => void handleDelete()}
+                                    >
+                                        {t("common.delete")} <Trash />
+                                    </Button>
+                                </Can>
                             </>
                         ) : null}
                     </ButtonGroup>

@@ -402,6 +402,12 @@ export const nl: Translation = {
                 "Maak in enkele minuten je account en de database van je bedrijf aan.",
         },
     },
+    access: {
+        no_access_title: "Geen toegang",
+        no_access_text:
+            "U hebt geen recht om deze pagina te openen. Vraag de beheerder van het bedrijf om toegang.",
+        back: "Naar het overzicht",
+    },
     errors: {
         status: {
             "400": "Ongeldige aanvraag. Controleer de ingevulde gegevens.",

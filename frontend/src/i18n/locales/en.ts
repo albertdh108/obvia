@@ -402,6 +402,12 @@ export const en: Translation = {
                 "Create your account and your company's database in a few minutes.",
         },
     },
+    access: {
+        no_access_title: "No access",
+        no_access_text:
+            "You are not allowed to open this page. Ask the administrator of the company for access.",
+        back: "Back to the dashboard",
+    },
     errors: {
         status: {
             "400": "Invalid request. Please check the data you entered.",

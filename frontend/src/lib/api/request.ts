@@ -163,9 +163,35 @@ export async function apiRequest<T, E = never>(
             : { kind: "invalid_response", status: response.status };
     }
 
+    if (response.status === 403) notifyRefusal(data);
     return {
         kind: "http_error",
         status: response.status,
         body: isApiErrorBody(data, formErrorGuard) ? data : undefined,
     };
+}
+
+type RefusalListener = (permission: string | undefined) => void;
+const refusalListeners = new Set<RefusalListener>();
+
+/**
+ * Called with the missing permission of every 403 (`error.permission`), so
+ * the cached permissions of the screens are read again when the server
+ * disagrees with them. Returns the function that removes the listener.
+ */
+export function onRefusal(listener: RefusalListener): () => void {
+    refusalListeners.add(listener);
+    return () => {
+        refusalListeners.delete(listener);
+    };
+}
+
+function notifyRefusal(data: unknown) {
+    const error =
+        typeof data === "object" && data !== null
+            ? (data as { error?: { permission?: unknown } }).error
+            : undefined;
+    const permission =
+        typeof error?.permission === "string" ? error.permission : undefined;
+    refusalListeners.forEach((listener) => listener(permission));
 }

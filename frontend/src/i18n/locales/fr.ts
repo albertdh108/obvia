@@ -403,6 +403,12 @@ export const fr: Translation = {
                 "Créez votre compte et la base de données de votre entreprise en quelques minutes.",
         },
     },
+    access: {
+        no_access_title: "Pas d’accès",
+        no_access_text:
+            "Vous n’avez pas le droit d’ouvrir cette page. Demandez l’accès à l’administrateur de l’entreprise.",
+        back: "Vers le tableau de bord",
+    },
     errors: {
         status: {
             "400": "Requête invalide. Vérifiez les données saisies.",

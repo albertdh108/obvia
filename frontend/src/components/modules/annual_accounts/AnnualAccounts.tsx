@@ -61,6 +61,7 @@ import {
     saveAccount,
     uploadPreviousFiling,
 } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 const MODELS = ["m87-f", "m81-f", "m07-f", "m01-f"] as const;
 const PARTS = [
@@ -499,34 +500,44 @@ export default function AnnualAccounts() {
                                 </p>
                             ) : null}
                             <div className="flex flex-wrap gap-3">
-                                <Button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void handleSave()}
-                                >
-                                    {t("annual_accounts.save")}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => void handleDownload("pdf")}
-                                >
-                                    {t("annual_accounts.download_pdf")}{" "}
-                                    <Download />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    disabled={
-                                        errorCount > 0 ||
-                                        !data.saved ||
-                                        modelChanged
-                                    }
-                                    onClick={() => void handleDownload("xbrl")}
-                                >
-                                    {t("annual_accounts.download_xbrl")}{" "}
-                                    <Download />
-                                </Button>
+                                <Can module="annual_accounts" action="update">
+                                    <Button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void handleSave()}
+                                    >
+                                        {t("annual_accounts.save")}
+                                    </Button>
+                                </Can>
+                                <Can module="annual_accounts" action="export">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            void handleDownload("pdf")
+                                        }
+                                    >
+                                        {t("annual_accounts.download_pdf")}{" "}
+                                        <Download />
+                                    </Button>
+                                </Can>
+                                <Can module="annual_accounts" action="file">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        disabled={
+                                            errorCount > 0 ||
+                                            !data.saved ||
+                                            modelChanged
+                                        }
+                                        onClick={() =>
+                                            void handleDownload("xbrl")
+                                        }
+                                    >
+                                        {t("annual_accounts.download_xbrl")}{" "}
+                                        <Download />
+                                    </Button>
+                                </Can>
                             </div>
                             {errorCount > 0 || !data.saved || modelChanged ? (
                                 <p className="text-xs text-muted-foreground">
@@ -612,32 +623,44 @@ export default function AnnualAccounts() {
                                                     void handleUpload(file);
                                             }}
                                         />
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            disabled={
-                                                busy ||
-                                                (data.saved && modelChanged)
-                                            }
-                                            onClick={() =>
-                                                fileInput.current?.click()
-                                            }
+                                        <Can
+                                            module="annual_accounts"
+                                            action="update"
                                         >
-                                            {t("annual_accounts.upload_filing")}{" "}
-                                            <Upload />
-                                        </Button>
-                                        {data.previous_filing_name ? (
                                             <Button
                                                 type="button"
                                                 variant="outline"
+                                                disabled={
+                                                    busy ||
+                                                    (data.saved && modelChanged)
+                                                }
                                                 onClick={() =>
-                                                    void handleRemove()
+                                                    fileInput.current?.click()
                                                 }
                                             >
                                                 {t(
-                                                    "annual_accounts.remove_filing",
-                                                )}
+                                                    "annual_accounts.upload_filing",
+                                                )}{" "}
+                                                <Upload />
                                             </Button>
+                                        </Can>
+                                        {data.previous_filing_name ? (
+                                            <Can
+                                                module="annual_accounts"
+                                                action="delete"
+                                            >
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        void handleRemove()
+                                                    }
+                                                >
+                                                    {t(
+                                                        "annual_accounts.remove_filing",
+                                                    )}
+                                                </Button>
+                                            </Can>
                                         ) : null}
                                     </div>
                                 )}

@@ -41,10 +41,95 @@ import {
 } from "@/components/ui/card.tsx";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
+import type React from "react";
+import type { Translation } from "@/i18n/locales/hu";
+import { canOpen, useAccess } from "@/components/modules/access/lib/use_access";
+
+/** The shortcuts; each shows only when its page may be opened. */
+const SHORTCUTS: {
+    url: string;
+    icon: React.ReactNode;
+    title: `nav.${keyof Translation["nav"]}`;
+    company: boolean;
+}[] = [
+    {
+        url: "/adatbazis/lista",
+        icon: <Database />,
+        title: "nav.database",
+        company: false,
+    },
+    {
+        url: "/vevo/lista",
+        icon: <UsersRound />,
+        title: "nav.customers",
+        company: true,
+    },
+    {
+        url: "/raktar/lista",
+        icon: <Warehouse />,
+        title: "nav.warehouses",
+        company: true,
+    },
+    {
+        url: "/ado/lista",
+        icon: <HandCoins />,
+        title: "nav.taxes",
+        company: true,
+    },
+    {
+        url: "/termek/lista",
+        icon: <Package />,
+        title: "nav.products",
+        company: true,
+    },
+    {
+        url: "/raktarkeszlet/lista",
+        icon: <Boxes />,
+        title: "nav.stock",
+        company: true,
+    },
+    {
+        url: "/szolgaltatas/lista",
+        icon: <HandPlatter />,
+        title: "nav.services",
+        company: true,
+    },
+    {
+        url: "/feladat/lista",
+        icon: <ListTodo />,
+        title: "nav.tasks",
+        company: true,
+    },
+    {
+        url: "/munkalap/lista",
+        icon: <NotebookText />,
+        title: "nav.worksheets",
+        company: true,
+    },
+    {
+        url: "/arajanlat/lista",
+        icon: <FileText />,
+        title: "nav.quotes",
+        company: true,
+    },
+    {
+        url: "/szamla/lista",
+        icon: <Receipt />,
+        title: "nav.invoices",
+        company: true,
+    },
+    {
+        url: "/konyveles/lista",
+        icon: <BookOpen />,
+        title: "nav.accounting",
+        company: true,
+    },
+];
 
 export default function Dashboard() {
     const { t } = useTranslation();
     const { hasActiveDatabase } = useAuth();
+    const access = useAccess();
 
     const navigate = useNavigate();
     return (
@@ -53,101 +138,19 @@ export default function Dashboard() {
                 <CardTitle>{t("nav.dashboard")}</CardTitle>
             </CardHeader>
             <CardContent className="text-center">
-                <Button
-                    onClick={() => navigate("/adatbazis/lista")}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <Database /> {t("nav.database")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/vevo/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <UsersRound /> {t("nav.customers")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/raktar/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <Warehouse /> {t("nav.warehouses")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/ado/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <HandCoins /> {t("nav.taxes")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/termek/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <Package /> {t("nav.products")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/raktarkeszlet/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <Boxes /> {t("nav.stock")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/szolgaltatas/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <HandPlatter /> {t("nav.services")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/feladat/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <ListTodo /> {t("nav.tasks")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/munkalap/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <NotebookText /> {t("nav.worksheets")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/arajanlat/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <FileText /> {t("nav.quotes")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/szamla/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <Receipt /> {t("nav.invoices")}
-                </Button>
-                <Button
-                    onClick={() => navigate("/konyveles/lista")}
-                    disabled={!hasActiveDatabase}
-                    variant={"outline"}
-                    className="p-8 mb-5 w-full"
-                >
-                    <BookOpen /> {t("nav.accounting")}
-                </Button>
+                {SHORTCUTS.filter(({ url }) => canOpen(access, url)).map(
+                    ({ url, icon, title, company }) => (
+                        <Button
+                            key={url}
+                            onClick={() => navigate(url)}
+                            disabled={company && !hasActiveDatabase}
+                            variant={"outline"}
+                            className="p-8 mb-5 w-full"
+                        >
+                            {icon} {t(title)}
+                        </Button>
+                    ),
+                )}
             </CardContent>
         </Card>
     );

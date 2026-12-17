@@ -86,6 +86,7 @@ import {
 import { KindBadge } from "./DocumentStatus";
 import { DOCUMENT_ROUTE, taxTitle } from "./document_helpers";
 import { useDocumentOptions, withMissing } from "./use_document_options";
+import { Can } from "@/components/modules/access/Can";
 
 interface Header {
     customer_id: string;
@@ -1061,15 +1062,24 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                             >
                                 {t("common.save")}
                             </Button>
-                            <Button
-                                type="button"
-                                disabled={!canFinalize}
-                                onClick={() => setConfirm(true)}
+                            <Can
+                                module={
+                                    kind === "quote"
+                                        ? "quotes"
+                                        : "sales_invoices"
+                                }
+                                action="post"
                             >
-                                {kind === "quote"
-                                    ? t("quotes.issue")
-                                    : t("sales.save_and_finalize")}
-                            </Button>
+                                <Button
+                                    type="button"
+                                    disabled={!canFinalize}
+                                    onClick={() => setConfirm(true)}
+                                >
+                                    {kind === "quote"
+                                        ? t("quotes.issue")
+                                        : t("sales.save_and_finalize")}
+                                </Button>
+                            </Can>
                         </div>
                     </form>
                 </CardContent>

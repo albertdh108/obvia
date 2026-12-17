@@ -56,6 +56,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
 import { companyChanged } from "@/components/modules/countries/lib/use_company_pack";
 import { onboardingChanged } from "@/components/modules/countries/lib/use_onboarding";
+import { Can } from "@/components/modules/access/Can";
 
 export default function OwnerProfile() {
     const { t } = useTranslation();
@@ -468,7 +469,9 @@ export default function OwnerProfile() {
                 />
                 <Field orientation="horizontal">
                     <div className="text-right mt-8 w-full">
-                        <Button type="submit">{t("common.save")}</Button>
+                        <Can module="company" action="administer">
+                            <Button type="submit">{t("common.save")}</Button>
+                        </Can>
                     </div>
                 </Field>
             </form>

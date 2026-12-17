@@ -48,6 +48,7 @@ import type {
 } from "./lib/schemas";
 import { jsonlPath } from "./lib/service";
 import { downloadJsonl, report } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 const BOXES = ["2060", "2061", "2062", "2063"] as const;
 
@@ -321,14 +322,17 @@ export default function Report({ today = new Date() }: { today?: Date }) {
                                     />
                                     <FieldErrorV2 error={errors?.phone} />
                                 </div>
-                                <Button
-                                    type="button"
-                                    className="ml-auto self-end"
-                                    disabled={!data.can_download}
-                                    onClick={() => void handleDownload()}
-                                >
-                                    {t("fiches_28150.download")} <Download />
-                                </Button>
+                                <Can module="fiches_28150" action="file">
+                                    <Button
+                                        type="button"
+                                        className="ml-auto self-end"
+                                        disabled={!data.can_download}
+                                        onClick={() => void handleDownload()}
+                                    >
+                                        {t("fiches_28150.download")}{" "}
+                                        <Download />
+                                    </Button>
+                                </Can>
                             </div>
                             <p className="text-xs text-muted-foreground">
                                 {t("fiches_28150.download_hint")}

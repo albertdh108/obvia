@@ -352,7 +352,7 @@ recorded as such where it writes.
 - `GET /api/access` (member of the active company): roles, permissions as
   `module:action` strings, scopes. Read after activating a company and after
   a 403.
-- Redux slice `access`, hook `useCan(module, action)`.
+- One cache for the app (`access/lib/use_access.ts`, like the company pack), hook `useCan(module, action)`.
 - Sidebar items get a `permission` key, filtered like `report`. Buttons
   (new, final, close, export, file) are hidden without the permission. A
   route the user may not open shows "no access" instead of an empty list.
@@ -476,7 +476,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R0 (built 17 Dec 2026) | ADR "role-based access control" (0016); `Module`, `Action`, catalogue; `permission(...)` declared on all 212 routes (and the 10 of `manager`) in **report mode** (checks and writes the would-be refusal to the server log, refuses nothing); the route matrix and the permission table tests (the matrix asserts "declared" in this step) | medium |
 | R1 (built 17 Dec 2026) | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
 | R2 (built 17 Dec 2026) | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
-| R3 | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
+| R3 (built 17 Dec 2026) | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
 | R4a | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
 | R4c | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): a separate step after R4a, not built in R2. TOTP exists (`manager/auth`); the login refuses such a user without it, with a way to set it up | medium |
 | R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
@@ -569,6 +569,23 @@ merge on, every change is a new migration. The R2 review changed no
 migration, so the copies used for the browser test keep working.
 
 205 module routes, 4 derived (`peppol/xml` added).
+
+### R3 as built (17 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| `GET /api/access` (self-service): the active company, `all`, the permissions as `module:action` (with `all`, every pair of the catalogue), the role keys, `instance_admin` and `can_create_company` (decision 16). With an active company the same checks as every request (membership, setup, roles; refused 403, unreadable 503, audited); without one, no permissions | `backend/src/access/handler.rs`, `routes.rs`; `AccessRepository::role_keys` |
+| The one map from pages to permissions: per first path segment the module, view on a list or detail page, create on `letrehozas`, update on `modositas`; the year close and the opening balance under `uzleti-ev` have their own module. The menu, the page guard and the dashboard read it; a test fails when a menu item or a page of `App.tsx` is missing from it | `frontend/src/components/modules/access/lib/permissions.ts` |
+| `useAccess`, `useCan(module, action)`: read once per company and cached; read again after a company switch, and after a 403 whose permission the cache says the user holds (`onRefusal` in `lib/api/request.ts`). While loading nothing that needs a permission shows; when the permissions cannot be read, everything shows and the server decides | `access/lib/use_access.ts` |
+| Menu: an item shows only when its page may be opened; a section without items disappears. Dashboard: only the shortcuts the user may open (it calls no API) | `components/navigation.tsx`, `app-sidebar.tsx`, `dashboard/Dashboard.tsx` |
+| A page opened by its URL without the permission shows "no access" (nl, en, fr, hu), not an empty list with an error | `access/AccessGate.tsx`, in `PrivateRoute` of `App.tsx` |
+| Buttons hidden with `<Can module action>`: new, edit, delete, post/finalize/issue, send, Peppol send and refresh, credit, quote to invoice, accept/reject, file (XML, XBRL, JSONL), export (PDF of the annual account), close (VAT return, year), import (CODA, opening balance), bank matching, attachments, the company settings (owner profile and invoicing settings need company.view to show and company.administer to save). On invoices, quotes, purchase invoices (the aankoper sees no "finalize"), journal entries, bank statements, VAT returns and listings, 281.50, annual accounts, year end, opening balances, contacts, products, services, stock, reservations, warehouses, taxes, accounts, journals, fiscal years, tasks, worksheets, handover, Peppol inbox, settings | the `List`, `View` and form components |
+| Tests: `/api/access` per role, without company, not a member, unreadable (backend); `useCan`, the cache and its invalidation, the map, the menu filter, the page guard, the purchase invoice buttons per role (vitest) | `enforce_tests.rs`; `access/**/*.test.ts*`, `purchases/View.test.tsx` |
+
+Not in R3: the company list shows "new company" to everyone (the server
+refuses it with decision 16 off; the screens read `can_create_company` only
+with an active company). Component tests run with every permission (a
+mock in `src/test/setup.ts`), as before R3; the access tests unmock it.
 
 Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

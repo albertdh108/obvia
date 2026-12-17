@@ -31,11 +31,13 @@ pub mod check;
 mod db_tests;
 #[cfg(test)]
 mod enforce_tests;
+pub mod handler;
 pub mod layer;
 pub mod repository;
 pub mod roles;
 #[cfg(test)]
 mod route_source;
+pub mod routes;
 #[cfg(test)]
 mod tests;
 

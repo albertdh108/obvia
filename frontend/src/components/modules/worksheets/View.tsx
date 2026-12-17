@@ -45,6 +45,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import Status from "@/components/modules/worksheets/Status";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 export default function View() {
     const { t } = useTranslation();
@@ -187,20 +188,26 @@ export default function View() {
                                 orientation="responsive"
                                 className="mt-5"
                             >
-                                <Button variant="outline" asChild>
-                                    <Link
-                                        to={`/munkalap/${data.id}/feladat/letrehozas`}
-                                    >
-                                        <Plus /> {t("worksheets.add_labour")}
-                                    </Link>
-                                </Button>
-                                <Button variant="outline" asChild>
-                                    <Link
-                                        to={`/munkalap/${data.id}/raktarkeszlet-mozgas/letrehozas`}
-                                    >
-                                        <Plus /> {t("worksheets.add_material")}
-                                    </Link>
-                                </Button>
+                                <Can module="work" action="create">
+                                    <Button variant="outline" asChild>
+                                        <Link
+                                            to={`/munkalap/${data.id}/feladat/letrehozas`}
+                                        >
+                                            <Plus />{" "}
+                                            {t("worksheets.add_labour")}
+                                        </Link>
+                                    </Button>
+                                </Can>
+                                <Can module="stock" action="create">
+                                    <Button variant="outline" asChild>
+                                        <Link
+                                            to={`/munkalap/${data.id}/raktarkeszlet-mozgas/letrehozas`}
+                                        >
+                                            <Plus />{" "}
+                                            {t("worksheets.add_material")}
+                                        </Link>
+                                    </Button>
+                                </Can>
                             </ButtonGroup>{" "}
                             <div className="mt-8">
                                 <Button

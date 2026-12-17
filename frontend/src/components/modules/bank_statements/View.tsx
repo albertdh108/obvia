@@ -69,6 +69,7 @@ import {
     lineRest,
     statementNumber,
 } from "./lib/helpers";
+import { Can } from "@/components/modules/access/Can";
 
 function allocationLink(allocation: Allocation): string | null {
     if (allocation.invoice_id)
@@ -344,23 +345,28 @@ export default function View() {
                                                             {canUndo(
                                                                 allocation,
                                                             ) ? (
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="size-6"
-                                                                    onClick={() => {
-                                                                        void handleUnallocate(
-                                                                            allocation,
-                                                                        );
-                                                                    }}
+                                                                <Can
+                                                                    module="bank"
+                                                                    action="update"
                                                                 >
-                                                                    <X />
-                                                                    <span className="sr-only">
-                                                                        {t(
-                                                                            "bank.unmatch",
-                                                                        )}
-                                                                    </span>
-                                                                </Button>
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="size-6"
+                                                                        onClick={() => {
+                                                                            void handleUnallocate(
+                                                                                allocation,
+                                                                            );
+                                                                        }}
+                                                                    >
+                                                                        <X />
+                                                                        <span className="sr-only">
+                                                                            {t(
+                                                                                "bank.unmatch",
+                                                                            )}
+                                                                        </span>
+                                                                    </Button>
+                                                                </Can>
                                                             ) : null}
                                                         </div>
                                                     );
@@ -390,21 +396,26 @@ export default function View() {
                                                                           suggestion.amount,
                                                                       )}
                                                                   </span>
-                                                                  <Button
-                                                                      variant="link"
-                                                                      className="h-auto p-0"
-                                                                      onClick={() => {
-                                                                          void handleAccept(
-                                                                              line,
-                                                                              index,
-                                                                              suggestion,
-                                                                          );
-                                                                      }}
+                                                                  <Can
+                                                                      module="bank"
+                                                                      action="update"
                                                                   >
-                                                                      {t(
-                                                                          "bank.accept",
-                                                                      )}
-                                                                  </Button>
+                                                                      <Button
+                                                                          variant="link"
+                                                                          className="h-auto p-0"
+                                                                          onClick={() => {
+                                                                              void handleAccept(
+                                                                                  line,
+                                                                                  index,
+                                                                                  suggestion,
+                                                                              );
+                                                                          }}
+                                                                      >
+                                                                          {t(
+                                                                              "bank.accept",
+                                                                          )}
+                                                                      </Button>
+                                                                  </Can>
                                                               </div>
                                                           );
                                                       },
@@ -413,15 +424,20 @@ export default function View() {
                                         </TableCell>
                                         <TableCell className="text-right">
                                             {rest !== 0 ? (
-                                                <Button
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setMatching(line)
-                                                    }
+                                                <Can
+                                                    module="bank"
+                                                    action="update"
                                                 >
-                                                    {t("bank.match")}
-                                                </Button>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setMatching(line)
+                                                        }
+                                                    >
+                                                        {t("bank.match")}
+                                                    </Button>
+                                                </Can>
                                             ) : null}
                                         </TableCell>
                                     </TableRow>
@@ -435,15 +451,19 @@ export default function View() {
                         </Button>
                         {draft ? (
                             <>
-                                <Button
-                                    variant="outline"
-                                    onClick={handleDelete}
-                                >
-                                    {t("common.delete")}
-                                </Button>
-                                <Button onClick={() => setConfirm(true)}>
-                                    {t("bank.post")}
-                                </Button>
+                                <Can module="bank" action="delete">
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleDelete}
+                                    >
+                                        {t("common.delete")}
+                                    </Button>
+                                </Can>
+                                <Can module="bank" action="post">
+                                    <Button onClick={() => setConfirm(true)}>
+                                        {t("bank.post")}
+                                    </Button>
+                                </Can>
                             </>
                         ) : null}
                     </div>

@@ -75,6 +75,7 @@ import {
 } from "@/lib/utils.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 export default function List() {
     const { t } = useTranslation();
@@ -184,15 +185,17 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
-                    >
-                        <Link to="/atadas-atvetel/letrehozas">
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                    <Can module="work" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to="/atadas-atvetel/letrehozas">
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
 
                 <Table>
@@ -254,14 +257,16 @@ export default function List() {
                                                     {t("common.details")}
                                                 </DropdownMenuItem>
                                             </Link>
-                                            <Link
-                                                to={`/atadas-atvetel/modositas/${item.id}`}
-                                            >
-                                                <DropdownMenuItem>
-                                                    <Pencil />{" "}
-                                                    {t("common.edit")}
-                                                </DropdownMenuItem>
-                                            </Link>
+                                            <Can module="work" action="update">
+                                                <Link
+                                                    to={`/atadas-atvetel/modositas/${item.id}`}
+                                                >
+                                                    <DropdownMenuItem>
+                                                        <Pencil />{" "}
+                                                        {t("common.edit")}
+                                                    </DropdownMenuItem>
+                                                </Link>
+                                            </Can>
                                             <DropdownMenuItem
                                                 className="cursor-pointer"
                                                 onClick={() =>
@@ -271,14 +276,17 @@ export default function List() {
                                                 <Printer /> {t("common.print")}
                                             </DropdownMenuItem>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                className="cursor-pointer"
-                                                onClick={() =>
-                                                    handleDelete(item.id)
-                                                }
-                                            >
-                                                <Trash /> {t("common.delete")}
-                                            </DropdownMenuItem>
+                                            <Can module="work" action="delete">
+                                                <DropdownMenuItem
+                                                    className="cursor-pointer"
+                                                    onClick={() =>
+                                                        handleDelete(item.id)
+                                                    }
+                                                >
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
+                                                </DropdownMenuItem>
+                                            </Can>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

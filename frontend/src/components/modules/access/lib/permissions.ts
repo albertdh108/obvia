@@ -1,0 +1,152 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The one map from screens to permissions (docs/access-control.md, R3).
+ * The server checks every request; the screens only hide what would be
+ * refused. Keep the module and action keys equal to the server's catalogue
+ * (`backend/src/access/mod.rs`).
+ */
+
+export const MODULES = [
+    "company",
+    "users",
+    "audit_log",
+    "contacts",
+    "products",
+    "taxes",
+    "quotes",
+    "sales_invoices",
+    "purchase_invoices",
+    "peppol",
+    "bank",
+    "journal_entries",
+    "accounts",
+    "journals",
+    "fiscal_years",
+    "opening_balances",
+    "accounting_reports",
+    "vat_returns",
+    "vat_listings",
+    "fiches_28150",
+    "annual_accounts",
+    "year_end",
+    "warehouses",
+    "stock",
+    "stock_reservations",
+    "work",
+] as const;
+
+export type AccessModule = (typeof MODULES)[number];
+
+export type AccessAction =
+    | "view"
+    | "create"
+    | "update"
+    | "delete"
+    | "approve"
+    | "post"
+    | "export"
+    | "file"
+    | "close"
+    | "administer";
+
+export interface Permission {
+    module: AccessModule;
+    action: AccessAction;
+}
+
+export function permissionKey({ module, action }: Permission): string {
+    return `${module}:${action}`;
+}
+
+/**
+ * Per first path segment, the module whose view a page needs; `null`: no
+ * company permission (public pages, the dashboard, the company list, the
+ * user's own settings). A page missing here fails the test in
+ * `permissions.test.ts`.
+ */
+export const PAGE_MODULES: Record<string, AccessModule | null> = {
+    "": null,
+    bejelentkezes: null,
+    regisztracio: null,
+    email_megerosites: null,
+    elfelejtett_jelszo: null,
+    vezerlopult: null,
+    adatbazis: null,
+    felhasznalo: null,
+    "elso-inditas": null,
+    vevo: "contacts",
+    beszallito: "contacts",
+    termek: "products",
+    szolgaltatas: "products",
+    ado: "taxes",
+    raktar: "warehouses",
+    raktarkeszlet: "stock",
+    "raktarkeszlet-mozgas": "stock",
+    "raktarkeszlet-foglalas": "stock_reservations",
+    feladat: "work",
+    munkalap: "work",
+    "atadas-atvetel": "work",
+    arajanlat: "quotes",
+    szamla: "sales_invoices",
+    "bejovo-szamla": "purchase_invoices",
+    "peppol-postafiok": "purchase_invoices",
+    konyveles: "journal_entries",
+    bankkivonat: "bank",
+    "fokonyvi-szamla": "accounts",
+    naplo: "journals",
+    "uzleti-ev": "fiscal_years",
+    "fokonyvi-kivonat": "accounting_reports",
+    "fokonyvi-karton": "accounting_reports",
+    "afa-bevallas": "vat_returns",
+    "afa-lista": "vat_listings",
+    "fiche-28150": "fiches_28150",
+    "eves-beszamolo": "annual_accounts",
+};
+
+/** Pages under a segment that belong to another module. */
+const SUB_PAGE_MODULES: Record<string, AccessModule> = {
+    "uzleti-ev/zaras": "year_end",
+    "uzleti-ev/nyitomerleg": "opening_balances",
+};
+
+/**
+ * The permission to open a page: view of its module, create on a
+ * `letrehozas` page, update on a `modositas` page. `null`: none needed;
+ * `undefined`: the page is not in the map.
+ */
+export function pagePermission(path: string): Permission | null | undefined {
+    const [first = "", second = ""] = path
+        .split(/[?#]/)[0]
+        .split("/")
+        .filter((segment) => segment.length > 0);
+    const sub = SUB_PAGE_MODULES[`${first}/${second}`];
+    if (sub !== undefined) return { module: sub, action: "view" };
+    if (!(first in PAGE_MODULES)) return undefined;
+    const module = PAGE_MODULES[first];
+    if (module === null) return null;
+    const action: AccessAction =
+        second === "letrehozas"
+            ? "create"
+            : second === "modositas"
+              ? "update"
+              : "view";
+    return { module, action };
+}

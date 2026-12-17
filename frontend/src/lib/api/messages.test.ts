@@ -19,7 +19,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import i18n, { DEFAULT_LANGUAGE } from "@/i18n";
-import { apiRequest } from "@/lib/api/request";
+import { apiRequest, onRefusal } from "@/lib/api/request";
 import { getErrorMessage } from "@/lib/api/messages";
 import {
     notifyApiError,
@@ -125,5 +125,18 @@ describe("a refused request (403)", () => {
 
         expect(notifyUnlessRefused(result)).toBe(true);
         expect(add).not.toHaveBeenCalled();
+    });
+
+    it("tells the listeners which permission was missing", async () => {
+        refuse({ error: { message: "Geen toegang", permission: "bank:post" } });
+        const listener = vi.fn();
+        const stop = onRefusal(listener);
+
+        await apiRequest("/api/bank_statements/post", { guard: anything });
+        stop();
+        await apiRequest("/api/bank_statements/post", { guard: anything });
+
+        expect(listener).toHaveBeenCalledTimes(1);
+        expect(listener).toHaveBeenCalledWith("bank:post");
     });
 });

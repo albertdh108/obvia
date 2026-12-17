@@ -58,6 +58,7 @@ import { VAT_RETURN_ROUTE } from "./lib/route";
 import { gridAmount } from "./lib/grids";
 import { periodLabel } from "./lib/helpers";
 import { ReturnStatus } from "./ReturnStatus";
+import { Can } from "@/components/modules/access/Can";
 
 /** The VAT returns, one per period. */
 export default function List() {
@@ -135,14 +136,16 @@ export default function List() {
             </CardHeader>
             <CardContent>
                 <ButtonGroup orientation="responsive" className="ml-auto mb-5">
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void handleCreate()}
-                    >
-                        {t("vat.new_return")} <Plus color="green" />
-                    </Button>
+                    <Can module="vat_returns" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void handleCreate()}
+                        >
+                            {t("vat.new_return")} <Plus color="green" />
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -202,17 +205,24 @@ export default function List() {
                                                 {item.status === "draft" ? (
                                                     <>
                                                         <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="cursor-pointer"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    item.id,
-                                                                )
-                                                            }
+                                                        <Can
+                                                            module="vat_returns"
+                                                            action="delete"
                                                         >
-                                                            <Trash />{" "}
-                                                            {t("common.delete")}
-                                                        </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                className="cursor-pointer"
+                                                                onClick={() =>
+                                                                    handleDelete(
+                                                                        item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash />{" "}
+                                                                {t(
+                                                                    "common.delete",
+                                                                )}
+                                                            </DropdownMenuItem>
+                                                        </Can>
                                                     </>
                                                 ) : null}
                                             </DropdownMenuContent>

@@ -94,6 +94,7 @@ import type {
 } from "./lib/schemas";
 import { finalize, get, save } from "./lib/slice";
 import { PURCHASE_ROUTE } from "./lib/route";
+import { Can } from "@/components/modules/access/Can";
 
 interface Header {
     supplier_id: string;
@@ -994,13 +995,15 @@ export default function Edit() {
                             >
                                 {t("common.save")}
                             </Button>
-                            <Button
-                                type="button"
-                                disabled={!canFinalize}
-                                onClick={() => setConfirm(true)}
-                            >
-                                {t("sales.save_and_finalize")}
-                            </Button>
+                            <Can module="purchase_invoices" action="post">
+                                <Button
+                                    type="button"
+                                    disabled={!canFinalize}
+                                    onClick={() => setConfirm(true)}
+                                >
+                                    {t("sales.save_and_finalize")}
+                                </Button>
+                            </Can>
                         </div>
                     </form>
                 </CardContent>

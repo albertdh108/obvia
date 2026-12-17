@@ -55,6 +55,7 @@ import { useAppDispatch } from "@/store/hooks.ts";
 import { create_defaults, deleteItem, list } from "./lib/slice";
 import type { Journal } from "./lib/schemas";
 import { journalTypeLabel } from "./journal_type";
+import { Can } from "@/components/modules/access/Can";
 
 export default function List() {
     const { t } = useTranslation();
@@ -129,18 +130,25 @@ export default function List() {
             </CardHeader>
             <CardContent>
                 <ButtonGroup orientation="responsive" className="ml-auto mb-5">
-                    <Button variant="outline" onClick={handleCreateDefaults}>
-                        {t("journals.create_defaults")} <BookPlus />
-                    </Button>
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
-                    >
-                        <Link to="/naplo/letrehozas">
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                    <Can module="journals" action="create">
+                        <Button
+                            variant="outline"
+                            onClick={handleCreateDefaults}
+                        >
+                            {t("journals.create_defaults")} <BookPlus />
+                        </Button>
+                    </Can>
+                    <Can module="journals" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to="/naplo/letrehozas">
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -190,23 +198,34 @@ export default function List() {
                                             <DropdownMenuLabel>
                                                 {t("common.actions")}
                                             </DropdownMenuLabel>
-                                            <Link
-                                                to={`/naplo/modositas/${item.id}`}
+                                            <Can
+                                                module="journals"
+                                                action="update"
                                             >
-                                                <DropdownMenuItem>
-                                                    <Pencil />{" "}
-                                                    {t("common.edit")}
-                                                </DropdownMenuItem>
-                                            </Link>
+                                                <Link
+                                                    to={`/naplo/modositas/${item.id}`}
+                                                >
+                                                    <DropdownMenuItem>
+                                                        <Pencil />{" "}
+                                                        {t("common.edit")}
+                                                    </DropdownMenuItem>
+                                                </Link>
+                                            </Can>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                className="cursor-pointer"
-                                                onClick={() =>
-                                                    handleDelete(item.id)
-                                                }
+                                            <Can
+                                                module="journals"
+                                                action="delete"
                                             >
-                                                <Trash /> {t("common.delete")}
-                                            </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    className="cursor-pointer"
+                                                    onClick={() =>
+                                                        handleDelete(item.id)
+                                                    }
+                                                >
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
+                                                </DropdownMenuItem>
+                                            </Can>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

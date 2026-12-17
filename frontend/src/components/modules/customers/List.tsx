@@ -77,6 +77,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 /** The contact list; with `role="supplier"` only the suppliers. */
 export default function List({ role }: { role?: "supplier" } = {}) {
@@ -220,21 +221,23 @@ export default function List({ role }: { role?: "supplier" } = {}) {
                                 </div>
                             </PopoverContent>
                         </Popover>
-                        <Button
-                            style={{ color: "green" }}
-                            variant="outline"
-                            asChild
-                        >
-                            <Link
-                                to={
-                                    role === "supplier"
-                                        ? "/vevo/letrehozas?role=supplier"
-                                        : "/vevo/letrehozas"
-                                }
+                        <Can module="contacts" action="create">
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                asChild
                             >
-                                {t("common.new")} <Plus color="green" />
-                            </Link>
-                        </Button>
+                                <Link
+                                    to={
+                                        role === "supplier"
+                                            ? "/vevo/letrehozas?role=supplier"
+                                            : "/vevo/letrehozas"
+                                    }
+                                >
+                                    {t("common.new")} <Plus color="green" />
+                                </Link>
+                            </Button>
+                        </Can>
                     </ButtonGroup>
                     <Table>
                         <TableHeader>
@@ -321,14 +324,19 @@ export default function List({ role }: { role?: "supplier" } = {}) {
                                                         {t("common.details")}
                                                     </DropdownMenuItem>
                                                 </Link>
-                                                <Link
-                                                    to={`/vevo/modositas/${item.id}`}
+                                                <Can
+                                                    module="contacts"
+                                                    action="update"
                                                 >
-                                                    <DropdownMenuItem>
-                                                        <Pencil />{" "}
-                                                        {t("common.edit")}
-                                                    </DropdownMenuItem>
-                                                </Link>
+                                                    <Link
+                                                        to={`/vevo/modositas/${item.id}`}
+                                                    >
+                                                        <DropdownMenuItem>
+                                                            <Pencil />{" "}
+                                                            {t("common.edit")}
+                                                        </DropdownMenuItem>
+                                                    </Link>
+                                                </Can>
                                                 <DropdownMenuItem
                                                     className={"cursor-pointer"}
                                                     onClick={() =>
@@ -339,15 +347,24 @@ export default function List({ role }: { role?: "supplier" } = {}) {
                                                     {t("common.print")}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className={"cursor-pointer"}
-                                                    onClick={() =>
-                                                        handleDelete(item.id)
-                                                    }
+                                                <Can
+                                                    module="contacts"
+                                                    action="delete"
                                                 >
-                                                    <Trash />{" "}
-                                                    {t("common.delete")}
-                                                </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        className={
+                                                            "cursor-pointer"
+                                                        }
+                                                        onClick={() =>
+                                                            handleDelete(
+                                                                item.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash />{" "}
+                                                        {t("common.delete")}
+                                                    </DropdownMenuItem>
+                                                </Can>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>

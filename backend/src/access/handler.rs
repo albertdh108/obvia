@@ -1,0 +1,123 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! `GET /api/access`: what the user may do, for the screens (R3). The
+//! screens hide what is not allowed; the server still checks every request.
+
+use super::check::{Gate, Refusal};
+use super::roles::catalogue_pairs;
+use super::{Action, Module, Permission};
+use crate::common::AppStateInterface;
+use crate::common::dto::{EmptyType, SuccessResponseBuilder};
+use crate::common::extractors::ClientContext;
+use crate::common::handler::{HandlerResult, map_handler_err};
+use crate::manager::auth::middleware::AuthenticatedUser;
+use axum::Extension;
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::response::IntoResponse;
+use serde::Serialize;
+use std::sync::Arc;
+use tracing::instrument;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+/// The user's permissions in the active company.
+#[derive(Debug, Serialize, ToSchema, PartialEq, Eq)]
+pub struct AccessView {
+    /// The active company; `None`: no company, no permissions.
+    pub tenant: Option<Uuid>,
+    /// Every permission, also of modules added later (bedrijfsbeheerder).
+    pub all: bool,
+    /// `module:action`, e.g. `sales_invoices:post`; with `all`, every pair
+    /// of the catalogue.
+    pub permissions: Vec<String>,
+    /// The keys of the user's roles.
+    pub roles: Vec<String>,
+    pub instance_admin: bool,
+    /// Whether the user may create a company (decision 16).
+    pub can_create_company: bool,
+}
+
+fn pair(module: Module, action: Action) -> String {
+    format!("{}:{}", module.key(), action.key())
+}
+
+#[utoipa::path(
+    get, path = "/api/access", tag = "Access",
+    summary = "The user's permissions in the active company",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Permissions", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, AccessView>),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "Not a member of the active company, or the user is not active"),
+        (status = 503, description = "The permissions cannot be read")
+    )
+)]
+#[instrument(name = "obvia::access::handler::get", skip(app_state))]
+pub async fn get<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Extension(gate): Extension<Gate>,
+) -> HandlerResult {
+    let unavailable =
+        |e: crate::common::error::RepositoryError| Refusal::Unavailable(e.to_string());
+    let state = gate
+        .checker
+        .members
+        .user_state(claims.sub())
+        .await
+        .map_err(unavailable)?;
+    let mut view = AccessView {
+        tenant: claims.active_tenant(),
+        all: false,
+        permissions: Vec::new(),
+        roles: Vec::new(),
+        instance_admin: state.instance_admin,
+        can_create_company: gate.checker.self_service_companies || state.instance_admin,
+    };
+    if let Some(tenant) = claims.active_tenant() {
+        // The same checks as every company request: membership, setup,
+        // roles; fails closed.
+        let access = gate.check(&claims, Permission::Member).await?;
+        view.all = access.granted.all;
+        view.permissions = if access.granted.all {
+            catalogue_pairs().map(|(m, a)| pair(m, a)).collect()
+        } else {
+            access
+                .granted
+                .pairs
+                .iter()
+                .map(|(m, a)| format!("{m}:{a}"))
+                .collect()
+        };
+        let repo = (gate.checker.company)(tenant).map_err(unavailable)?;
+        view.roles = repo.role_keys(claims.sub()).await.map_err(unavailable)?;
+    }
+    Ok(map_handler_err(
+        SuccessResponseBuilder::<EmptyType, _>::new()
+            .status_code(StatusCode::OK)
+            .data(view)
+            .build(),
+        app_state,
+    )
+    .await?
+    .into_response())
+}

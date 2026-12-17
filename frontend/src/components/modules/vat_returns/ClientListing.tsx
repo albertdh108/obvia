@@ -42,6 +42,7 @@ import type { ClientListingRow } from "./lib/schemas";
 import { clientListing, download } from "./lib/slice";
 import { xmlPath } from "./lib/service";
 import { saveBlob } from "./lib/helpers";
+import { Can } from "@/components/modules/access/Can";
 
 const text = (value: string | number | null | undefined) =>
     value == null ? null : String(value);
@@ -113,15 +114,17 @@ export default function ClientListing({
                     <Button type="submit" variant="outline">
                         {t("vat.show")}
                     </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="ml-auto"
-                        disabled={rows.length === 0}
-                        onClick={() => void handleDownload()}
-                    >
-                        {t("vat.download_xml")} <Download />
-                    </Button>
+                    <Can module="vat_listings" action="file">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="ml-auto"
+                            disabled={rows.length === 0}
+                            onClick={() => void handleDownload()}
+                        >
+                            {t("vat.download_xml")} <Download />
+                        </Button>
+                    </Can>
                 </form>
                 {rows.length === 0 ? (
                     <p className="text-sm">{t("vat.no_rows")}</p>

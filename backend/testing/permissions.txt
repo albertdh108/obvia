@@ -22,6 +22,7 @@ DELETE /api/taxes/delete taxes:delete
 DELETE /api/vat_returns/delete vat_returns:delete
 DELETE /api/warehouses/delete warehouses:delete
 DELETE /api/worksheets/delete work:delete
+GET    /api/access self
 GET    /api/accounting_reports/general_ledger accounting_reports:view
 GET    /api/accounting_reports/trial_balance accounting_reports:view
 GET    /api/accounts/get accounts:view

@@ -75,6 +75,8 @@ import {
     removeAttachment,
     uploadAttachment,
 } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
+import { useCan } from "@/components/modules/access/lib/use_access";
 
 /** The largest attachment the server accepts. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -96,7 +98,9 @@ function Attachments({
     const dispatch = useAppDispatch();
     const input = React.useRef<HTMLInputElement>(null);
     const [busy, setBusy] = React.useState(false);
-    const draft = invoice.status === "draft";
+    // Attachments change only on a draft, with update on purchase invoices.
+    const canUpdate = useCan("purchase_invoices", "update");
+    const draft = invoice.status === "draft" && canUpdate;
     const attachments = invoice.attachments ?? [];
 
     const open = async (attachment: Attachment) => {
@@ -174,18 +178,20 @@ function Attachments({
                                 <FileText /> {attachment.file_name}
                             </Button>
                             {draft ? (
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    onClick={() => {
-                                        void handleRemove(attachment);
-                                    }}
-                                >
-                                    <Trash />
-                                    <span className="sr-only">
-                                        {t("purchases.attachment_remove")}
-                                    </span>
-                                </Button>
+                                <Can module="purchase_invoices" action="update">
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => {
+                                            void handleRemove(attachment);
+                                        }}
+                                    >
+                                        <Trash />
+                                        <span className="sr-only">
+                                            {t("purchases.attachment_remove")}
+                                        </span>
+                                    </Button>
+                                </Can>
                             ) : null}
                         </li>
                     ))}
@@ -204,13 +210,15 @@ function Attachments({
                             void upload(e.target.files);
                         }}
                     />
-                    <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => input.current?.click()}
-                    >
-                        <Upload /> {t("purchases.attachment_upload")}
-                    </Button>
+                    <Can module="purchase_invoices" action="update">
+                        <Button
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => input.current?.click()}
+                        >
+                            <Upload /> {t("purchases.attachment_upload")}
+                        </Button>
+                    </Can>
                     <span className="text-sm text-muted-foreground">
                         {t("purchases.attachment_hint")}
                     </span>
@@ -617,31 +625,39 @@ export default function View() {
                         </Button>
                         {draft ? (
                             <>
-                                <Button
-                                    variant="outline"
-                                    onClick={handleDelete}
-                                >
-                                    {t("common.delete")}
-                                </Button>
-                                <Button variant="outline" asChild>
-                                    <Link
-                                        to={`${PURCHASE_ROUTE}/modositas/${data.id}`}
+                                <Can module="purchase_invoices" action="delete">
+                                    <Button
+                                        variant="outline"
+                                        onClick={handleDelete}
                                     >
-                                        {t("common.edit")}
-                                    </Link>
-                                </Button>
-                                <Button onClick={() => setConfirm(true)}>
-                                    {t("invoices.finalize")}
-                                </Button>
+                                        {t("common.delete")}
+                                    </Button>
+                                </Can>
+                                <Can module="purchase_invoices" action="update">
+                                    <Button variant="outline" asChild>
+                                        <Link
+                                            to={`${PURCHASE_ROUTE}/modositas/${data.id}`}
+                                        >
+                                            {t("common.edit")}
+                                        </Link>
+                                    </Button>
+                                </Can>
+                                <Can module="purchase_invoices" action="post">
+                                    <Button onClick={() => setConfirm(true)}>
+                                        {t("invoices.finalize")}
+                                    </Button>
+                                </Can>
                             </>
                         ) : null}
                         {data.status === "final" && data.kind === "invoice" ? (
-                            <Button
-                                variant="outline"
-                                onClick={() => setCreditOpen(true)}
-                            >
-                                {t("invoices.credit")}
-                            </Button>
+                            <Can module="purchase_invoices" action="create">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setCreditOpen(true)}
+                                >
+                                    {t("invoices.credit")}
+                                </Button>
+                            </Can>
                         ) : null}
                     </div>
                 </CardContent>

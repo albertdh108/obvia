@@ -75,6 +75,7 @@ import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { deleteItem, list, load_template } from "./lib/slice";
 import type { Account } from "./lib/schemas";
+import { Can } from "@/components/modules/access/Can";
 
 export default function List() {
     const { t } = useTranslation();
@@ -223,19 +224,26 @@ export default function List() {
                         </PopoverContent>
                     </Popover>
                     {marTemplate ? (
-                        <Button variant="outline" onClick={handleLoadTemplate}>
-                            {t("accounts.load_template")} <Upload />
-                        </Button>
+                        <Can module="accounts" action="create">
+                            <Button
+                                variant="outline"
+                                onClick={handleLoadTemplate}
+                            >
+                                {t("accounts.load_template")} <Upload />
+                            </Button>
+                        </Can>
                     ) : null}
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
-                    >
-                        <Link to="/fokonyvi-szamla/letrehozas">
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                    <Can module="accounts" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to="/fokonyvi-szamla/letrehozas">
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -294,23 +302,34 @@ export default function List() {
                                                     {t("common.details")}
                                                 </DropdownMenuItem>
                                             </Link>
-                                            <Link
-                                                to={`/fokonyvi-szamla/modositas/${item.id}`}
+                                            <Can
+                                                module="accounts"
+                                                action="update"
                                             >
-                                                <DropdownMenuItem>
-                                                    <Pencil />{" "}
-                                                    {t("common.edit")}
-                                                </DropdownMenuItem>
-                                            </Link>
+                                                <Link
+                                                    to={`/fokonyvi-szamla/modositas/${item.id}`}
+                                                >
+                                                    <DropdownMenuItem>
+                                                        <Pencil />{" "}
+                                                        {t("common.edit")}
+                                                    </DropdownMenuItem>
+                                                </Link>
+                                            </Can>
                                             <DropdownMenuSeparator />
-                                            <DropdownMenuItem
-                                                className="cursor-pointer"
-                                                onClick={() =>
-                                                    handleDelete(item.id)
-                                                }
+                                            <Can
+                                                module="accounts"
+                                                action="delete"
                                             >
-                                                <Trash /> {t("common.delete")}
-                                            </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    className="cursor-pointer"
+                                                    onClick={() =>
+                                                        handleDelete(item.id)
+                                                    }
+                                                >
+                                                    <Trash />{" "}
+                                                    {t("common.delete")}
+                                                </DropdownMenuItem>
+                                            </Can>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </TableCell>

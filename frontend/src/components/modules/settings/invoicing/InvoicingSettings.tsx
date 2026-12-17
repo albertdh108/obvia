@@ -49,6 +49,7 @@ import {
     VAT_PERIODS,
 } from "@/components/modules/sales/lib/schemas";
 import { formatDate } from "@/components/modules/accounting_shared/format";
+import { Can } from "@/components/modules/access/Can";
 
 interface FormState {
     payment_days: string;
@@ -537,9 +538,11 @@ export default function InvoicingSettings() {
                     </FieldDescription>
                 </FieldGroup>
             </FieldSet>
-            <Button type="submit" disabled={busy}>
-                {t("common.save")}
-            </Button>
+            <Can module="company" action="administer">
+                <Button type="submit" disabled={busy}>
+                    {t("common.save")}
+                </Button>
+            </Can>
         </form>
     );
 }

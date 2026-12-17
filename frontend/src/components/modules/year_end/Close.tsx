@@ -66,6 +66,7 @@ import type {
 import { close, preview, simulate } from "./lib/slice";
 import { entryRoute } from "./lib/route";
 import { PreviewLines } from "./PreviewLines";
+import { Can } from "@/components/modules/access/Can";
 
 const SIMULATE_DELAY_MS = 400;
 
@@ -466,14 +467,16 @@ export default function Close() {
 
                     {open && !closed ? (
                         <div className="flex justify-end">
-                            <Button
-                                style={{ color: "green" }}
-                                variant="outline"
-                                disabled={!canClose}
-                                onClick={() => setConfirm(true)}
-                            >
-                                {t("year_end.close")} <Lock color="green" />
-                            </Button>
+                            <Can module="year_end" action="close">
+                                <Button
+                                    style={{ color: "green" }}
+                                    variant="outline"
+                                    disabled={!canClose}
+                                    onClick={() => setConfirm(true)}
+                                >
+                                    {t("year_end.close")} <Lock color="green" />
+                                </Button>
+                            </Can>
                         </div>
                     ) : null}
                 </CardContent>

@@ -38,6 +38,7 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::manager::auth::handler::forgotten_password,
         crate::manager::auth::handler::new_password,
         crate::manager::users::handler::get_claims,
+        crate::access::handler::get,
         crate::manager::users::handler::otp_enable,
         crate::manager::users::handler::otp_verify,
         crate::manager::users::handler::otp_disable,
@@ -422,10 +423,11 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 226);
+        assert_eq!(paths.len(), 227);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 4),
+            ("/api/access", 1),
             ("/api/tenants/", 6),
             ("/api/accounts/", 7),
             ("/api/fiscal_years/", 6),

@@ -40,6 +40,7 @@ import type {
 } from "./lib/schemas";
 import type { OfficerInput } from "./lib/service";
 import { getCompany, saveCompany } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 const OFFICER_FIELDS = [
     "street",
@@ -409,23 +410,27 @@ export default function Company({ onSaved }: { onSaved: () => void }) {
                         );
                     })}
                     <FieldErrorV2 error={errors?.officers} />
+                    <Can module="annual_accounts" action="update">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                                setOfficers((list) => [...list, emptyOfficer()])
+                            }
+                        >
+                            <Plus /> {t("annual_accounts.add_officer")}
+                        </Button>
+                    </Can>
+                </div>
+                <Can module="annual_accounts" action="update">
                     <Button
                         type="button"
-                        variant="outline"
-                        onClick={() =>
-                            setOfficers((list) => [...list, emptyOfficer()])
-                        }
+                        disabled={saving}
+                        onClick={() => void handleSave()}
                     >
-                        <Plus /> {t("annual_accounts.add_officer")}
+                        {t("annual_accounts.save_company")}
                     </Button>
-                </div>
-                <Button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleSave()}
-                >
-                    {t("annual_accounts.save_company")}
-                </Button>
+                </Can>
             </CardContent>
         </Card>
     );

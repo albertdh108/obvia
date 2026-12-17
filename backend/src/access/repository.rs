@@ -101,6 +101,10 @@ pub trait AccessRepository: Send + Sync {
     /// Appends a `denied` entry to `access_audit`.
     async fn record_denied(&self, user_id: Uuid, detail: serde_json::Value)
     -> RepositoryResult<()>;
+    /// The keys of the user's roles, for the screens (`GET /api/access`).
+    async fn role_keys(&self, _user_id: Uuid) -> RepositoryResult<Vec<String>> {
+        Ok(Vec::new())
+    }
 }
 
 /// Membership in the main database, read per request (R2).
@@ -249,6 +253,15 @@ pub trait AccessRepositoryProvider: PoolManager {
 
 #[async_trait]
 impl AccessRepository for PgPool {
+    async fn role_keys(&self, user_id: Uuid) -> RepositoryResult<Vec<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT r.key FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+             WHERE ur.user_id = $1 ORDER BY r.key",
+        )
+        .bind(user_id)
+        .fetch_all(self)
+        .await?)
+    }
     async fn check(&self, user_id: Uuid) -> RepositoryResult<(Granted, Option<bool>)> {
         let (complete, all, pairs): (Option<bool>, bool, Vec<String>) = sqlx::query_as(
             "SELECT (SELECT complete FROM access_setup),

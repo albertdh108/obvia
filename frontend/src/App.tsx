@@ -21,6 +21,7 @@ import React, { Suspense, lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { useOnboarding } from "@/components/modules/countries/lib/use_onboarding";
 import { Layout } from "@/components/layout/Layout";
+import { AccessGate } from "@/components/modules/access/AccessGate";
 import type { RootState } from "./store";
 import { useAppSelector } from "./store/hooks";
 import { Toaster } from "@/components/ui/toast";
@@ -399,7 +400,9 @@ function OnboardingGate({ children }: { children: React.JSX.Element }) {
 function PrivateRoute({ children }: { children: React.JSX.Element }) {
     const user = useAppSelector((state: RootState) => state.auth.login.user);
     return user ? (
-        <OnboardingGate>{children}</OnboardingGate>
+        <OnboardingGate>
+            <AccessGate>{children}</AccessGate>
+        </OnboardingGate>
     ) : (
         <Navigate to="/bejelentkezes" replace />
     );

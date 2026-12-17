@@ -59,6 +59,7 @@ import {
 import { deleteItem, get, post, reverse } from "./lib/slice";
 import type { Entry } from "./lib/schemas";
 import { EntryStatus } from "./EntryStatus";
+import { Can } from "@/components/modules/access/Can";
 
 type Dialog = "post" | "reverse" | null;
 
@@ -301,40 +302,54 @@ export default function View() {
                         <div className="flex gap-3">
                             {draft ? (
                                 <>
-                                    <Button
-                                        variant="outline"
-                                        onClick={handleDelete}
+                                    <Can
+                                        module="journal_entries"
+                                        action="delete"
                                     >
-                                        {t("common.delete")}
-                                    </Button>
-                                    <Button variant="outline" asChild>
-                                        <Link
-                                            to={`/konyveles/modositas/${data.id}`}
+                                        <Button
+                                            variant="outline"
+                                            onClick={handleDelete}
                                         >
-                                            {t("common.edit")}
-                                        </Link>
-                                    </Button>
-                                    <Button
-                                        onClick={() => setDialog("post")}
-                                        disabled={
-                                            data.total_debit !==
-                                                data.total_credit ||
-                                            data.lines.length < 2
-                                        }
+                                            {t("common.delete")}
+                                        </Button>
+                                    </Can>
+                                    <Can
+                                        module="journal_entries"
+                                        action="update"
                                     >
-                                        {t("journal_entries.post")}
-                                    </Button>
+                                        <Button variant="outline" asChild>
+                                            <Link
+                                                to={`/konyveles/modositas/${data.id}`}
+                                            >
+                                                {t("common.edit")}
+                                            </Link>
+                                        </Button>
+                                    </Can>
+                                    <Can module="journal_entries" action="post">
+                                        <Button
+                                            onClick={() => setDialog("post")}
+                                            disabled={
+                                                data.total_debit !==
+                                                    data.total_credit ||
+                                                data.lines.length < 2
+                                            }
+                                        >
+                                            {t("journal_entries.post")}
+                                        </Button>
+                                    </Can>
                                 </>
                             ) : data.reversed_by_id ? null : (
-                                <Button
-                                    variant="outline"
-                                    onClick={() => {
-                                        setReverseDate(today());
-                                        setDialog("reverse");
-                                    }}
-                                >
-                                    {t("journal_entries.reverse")}
-                                </Button>
+                                <Can module="journal_entries" action="post">
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => {
+                                            setReverseDate(today());
+                                            setDialog("reverse");
+                                        }}
+                                    >
+                                        {t("journal_entries.reverse")}
+                                    </Button>
+                                </Can>
                             )}
                         </div>
                     </div>

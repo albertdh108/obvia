@@ -42,6 +42,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { useAppDispatch } from "@/store/hooks.ts";
 import type { InboxItem } from "./lib/schemas";
 import { fetchPeppol, peppolInbox, retryImport } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 /**
  * Received Peppol documents that could not become a draft purchase invoice
@@ -90,13 +91,15 @@ export default function PeppolInbox() {
             </CardHeader>
             <CardContent className="space-y-4">
                 <div className="flex justify-end">
-                    <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void fetchNow()}
-                    >
-                        {t("peppol.fetch")}
-                    </Button>
+                    <Can module="purchase_invoices" action="create">
+                        <Button
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void fetchNow()}
+                        >
+                            {t("peppol.fetch")}
+                        </Button>
+                    </Can>
                 </div>
                 {items !== null && items.length === 0 ? (
                     <p
@@ -144,14 +147,21 @@ export default function PeppolInbox() {
                                         {item.reason ?? ""}
                                     </TableCell>
                                     <TableCell className="text-right">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            disabled={busy}
-                                            onClick={() => void retry(item.id)}
+                                        <Can
+                                            module="purchase_invoices"
+                                            action="create"
                                         >
-                                            {t("peppol.retry")}
-                                        </Button>
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={busy}
+                                                onClick={() =>
+                                                    void retry(item.id)
+                                                }
+                                            >
+                                                {t("peppol.retry")}
+                                            </Button>
+                                        </Can>
                                     </TableCell>
                                 </TableRow>
                             ))}

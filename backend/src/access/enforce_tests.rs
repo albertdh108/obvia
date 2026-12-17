@@ -1032,3 +1032,88 @@ async fn the_main_screens_of_every_role_are_permitted() {
     }
     assert!(checked > 80, "{checked}");
 }
+
+/// `GET /api/access`: the screens read the user's permissions in the
+/// active company, with the same checks as every request (fails closed).
+#[tokio::test]
+async fn the_screens_read_the_permissions_of_the_active_company() {
+    let app = app();
+    let (user, admin, tenant) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let world = || World {
+        members: [(user, tenant), (admin, tenant)].into(),
+        admins: [admin].into(),
+        ..Default::default()
+    };
+    let get = |checker: Checker, who: Uuid, tenant: Option<Uuid>| {
+        let app = app.clone();
+        async move { send(&app, checker, "GET", "/api/access", who, tenant, None).await }
+    };
+
+    let (status, body) = get(
+        in_world(CompanyDb::new(role("verkoper")), world(), false),
+        user,
+        Some(tenant),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let data = &body["data"];
+    assert_eq!(data["tenant"], tenant.to_string());
+    assert_eq!(data["all"], false);
+    let permissions: Vec<&str> = data["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_str().unwrap())
+        .collect();
+    assert!(permissions.contains(&"sales_invoices:post"));
+    assert!(permissions.contains(&"company:view"));
+    assert!(!permissions.contains(&"vat_returns:close"));
+    assert_eq!(data["instance_admin"], false);
+    assert_eq!(data["can_create_company"], false);
+
+    // The bedrijfsbeheerder: every pair of the catalogue.
+    let (_, body) = get(
+        in_world(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world(), false),
+        admin,
+        Some(tenant),
+    )
+    .await;
+    assert_eq!(body["data"]["all"], true);
+    assert_eq!(
+        body["data"]["permissions"].as_array().unwrap().len(),
+        super::roles::catalogue_pairs().count()
+    );
+    assert_eq!(body["data"]["instance_admin"], true);
+    assert_eq!(body["data"]["can_create_company"], true);
+
+    // No active company: no permissions, no refusal.
+    let (status, body) = get(
+        in_world(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world(), true),
+        user,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["data"]["permissions"], serde_json::json!([]));
+    assert_eq!(body["data"]["can_create_company"], true);
+
+    // Not a member of the company in the token: refused.
+    let (status, body) = get(
+        in_world(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world(), true),
+        user,
+        Some(Uuid::now_v7()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["message"], NOT_A_MEMBER);
+
+    // The membership cannot be read: refused, not an empty list.
+    let company = CompanyDb::new(role(BEDRIJFSBEHEERDER));
+    let down = Checker {
+        members: Arc::new(Members(HashSet::new(), true)),
+        company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
+        self_service_companies: true,
+    };
+    let (status, _) = get(down, user, Some(tenant)).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}

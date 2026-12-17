@@ -42,6 +42,7 @@ import { formatDateLocal, formatNumber } from "@/lib/utils.ts";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 export default function View() {
     const { t } = useTranslation();
@@ -230,11 +231,15 @@ export default function View() {
                         </TableBody>
                     </Table>
                     <ButtonGroup orientation="responsive" className="mt-5">
-                        <Button variant="outline" asChild>
-                            <Link to={`/atadas-atvetel/modositas/${data.id}`}>
-                                <Plus /> {t("common.edit")}
-                            </Link>
-                        </Button>
+                        <Can module="work" action="update">
+                            <Button variant="outline" asChild>
+                                <Link
+                                    to={`/atadas-atvetel/modositas/${data.id}`}
+                                >
+                                    <Plus /> {t("common.edit")}
+                                </Link>
+                            </Button>
+                        </Can>
                     </ButtonGroup>
                     <div className="mt-8">
                         <Button variant="outline" onClick={() => navigate(-1)}>

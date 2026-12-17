@@ -89,6 +89,7 @@ import {
     PeppolStatusBadge,
 } from "@/components/modules/peppol/PeppolStatus";
 import { openDocumentPdf } from "./print";
+import { Can } from "@/components/modules/access/Can";
 
 type Summary = QuoteSummary | InvoiceSummary;
 
@@ -311,15 +312,20 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
+                    <Can
+                        module={kind === "quote" ? "quotes" : "sales_invoices"}
+                        action="create"
                     >
-                        <Link to={`${route}/letrehozas`}>
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to={`${route}/letrehozas`}>
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -414,28 +420,48 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                                                 </DropdownMenuItem>
                                                 {draft ? (
                                                     <>
-                                                        <Link
-                                                            to={`${route}/modositas/${item.id}`}
+                                                        <Can
+                                                            module={
+                                                                kind === "quote"
+                                                                    ? "quotes"
+                                                                    : "sales_invoices"
+                                                            }
+                                                            action="update"
                                                         >
-                                                            <DropdownMenuItem>
-                                                                <Pencil />{" "}
+                                                            <Link
+                                                                to={`${route}/modositas/${item.id}`}
+                                                            >
+                                                                <DropdownMenuItem>
+                                                                    <Pencil />{" "}
+                                                                    {t(
+                                                                        "common.edit",
+                                                                    )}
+                                                                </DropdownMenuItem>
+                                                            </Link>
+                                                        </Can>
+                                                        <DropdownMenuSeparator />
+                                                        <Can
+                                                            module={
+                                                                kind === "quote"
+                                                                    ? "quotes"
+                                                                    : "sales_invoices"
+                                                            }
+                                                            action="delete"
+                                                        >
+                                                            <DropdownMenuItem
+                                                                className="cursor-pointer"
+                                                                onClick={() =>
+                                                                    handleDelete(
+                                                                        item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash />{" "}
                                                                 {t(
-                                                                    "common.edit",
+                                                                    "common.delete",
                                                                 )}
                                                             </DropdownMenuItem>
-                                                        </Link>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="cursor-pointer"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    item.id,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Trash />{" "}
-                                                            {t("common.delete")}
-                                                        </DropdownMenuItem>
+                                                        </Can>
                                                     </>
                                                 ) : null}
                                             </DropdownMenuContent>

@@ -78,6 +78,7 @@ import {
 import type { PurchaseInvoiceSummary } from "./lib/schemas";
 import { list, remove } from "./lib/slice";
 import { PURCHASE_ROUTE } from "./lib/route";
+import { Can } from "@/components/modules/access/Can";
 
 const STATUSES = ["draft", "final"] as const;
 const KIND_FILTERS = ["all", "invoice", "credit_note"] as const;
@@ -252,15 +253,17 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
-                    <Button
-                        style={{ color: "green" }}
-                        variant="outline"
-                        asChild
-                    >
-                        <Link to={`${PURCHASE_ROUTE}/letrehozas`}>
-                            {t("common.new")} <Plus color="green" />
-                        </Link>
-                    </Button>
+                    <Can module="purchase_invoices" action="create">
+                        <Button
+                            style={{ color: "green" }}
+                            variant="outline"
+                            asChild
+                        >
+                            <Link to={`${PURCHASE_ROUTE}/letrehozas`}>
+                                {t("common.new")} <Plus color="green" />
+                            </Link>
+                        </Button>
+                    </Can>
                 </ButtonGroup>
                 <Table>
                     <TableHeader>
@@ -325,28 +328,40 @@ export default function List() {
                                                 </Link>
                                                 {item.status === "draft" ? (
                                                     <>
-                                                        <Link
-                                                            to={`${PURCHASE_ROUTE}/modositas/${item.id}`}
+                                                        <Can
+                                                            module="purchase_invoices"
+                                                            action="update"
                                                         >
-                                                            <DropdownMenuItem>
-                                                                <Pencil />{" "}
+                                                            <Link
+                                                                to={`${PURCHASE_ROUTE}/modositas/${item.id}`}
+                                                            >
+                                                                <DropdownMenuItem>
+                                                                    <Pencil />{" "}
+                                                                    {t(
+                                                                        "common.edit",
+                                                                    )}
+                                                                </DropdownMenuItem>
+                                                            </Link>
+                                                        </Can>
+                                                        <DropdownMenuSeparator />
+                                                        <Can
+                                                            module="purchase_invoices"
+                                                            action="delete"
+                                                        >
+                                                            <DropdownMenuItem
+                                                                className="cursor-pointer"
+                                                                onClick={() =>
+                                                                    handleDelete(
+                                                                        item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash />{" "}
                                                                 {t(
-                                                                    "common.edit",
+                                                                    "common.delete",
                                                                 )}
                                                             </DropdownMenuItem>
-                                                        </Link>
-                                                        <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="cursor-pointer"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    item.id,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Trash />{" "}
-                                                            {t("common.delete")}
-                                                        </DropdownMenuItem>
+                                                        </Can>
                                                     </>
                                                 ) : null}
                                             </DropdownMenuContent>

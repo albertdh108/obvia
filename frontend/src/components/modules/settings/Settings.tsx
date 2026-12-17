@@ -33,6 +33,7 @@ import {
     AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 export default function Settings() {
     const { t } = useTranslation();
@@ -44,14 +45,16 @@ export default function Settings() {
                 </CardHeader>
                 <CardContent>
                     <Accordion type="single" collapsible>
-                        <AccordionItem value="item-1">
-                            <AccordionTrigger>
-                                {t("settings.own_data")}
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                <OwnerProfile />
-                            </AccordionContent>
-                        </AccordionItem>
+                        <Can module="company" action="view">
+                            <AccordionItem value="item-1">
+                                <AccordionTrigger>
+                                    {t("settings.own_data")}
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <OwnerProfile />
+                                </AccordionContent>
+                            </AccordionItem>
+                        </Can>
                         <AccordionItem value="item-2">
                             <AccordionTrigger>
                                 {t("settings.two_factor")}
@@ -60,14 +63,16 @@ export default function Settings() {
                                 <MfaSettings />
                             </AccordionContent>
                         </AccordionItem>
-                        <AccordionItem value="item-3">
-                            <AccordionTrigger>
-                                {t("invoicing_settings.title")}
-                            </AccordionTrigger>
-                            <AccordionContent>
-                                <InvoicingSettings />
-                            </AccordionContent>
-                        </AccordionItem>
+                        <Can module="company" action="view">
+                            <AccordionItem value="item-3">
+                                <AccordionTrigger>
+                                    {t("invoicing_settings.title")}
+                                </AccordionTrigger>
+                                <AccordionContent>
+                                    <InvoicingSettings />
+                                </AccordionContent>
+                            </AccordionItem>
+                        </Can>
                     </Accordion>
                 </CardContent>
             </Card>

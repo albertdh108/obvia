@@ -65,6 +65,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useTranslation } from "react-i18next";
+import { Can } from "@/components/modules/access/Can";
 
 export default function InventoryReservationsList() {
     const { t } = useTranslation();
@@ -153,17 +154,19 @@ export default function InventoryReservationsList() {
                         orientation="responsive"
                         className="ml-auto mb-5"
                     >
-                        <Button
-                            style={{ color: "green" }}
-                            variant="outline"
-                            asChild
-                        >
-                            <Link
-                                to={`/raktarkeszlet-foglalas/letrehozas/${routeInventoryId}`}
+                        <Can module="stock_reservations" action="create">
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                asChild
                             >
-                                {t("common.new")} <Plus color="green" />
-                            </Link>
-                        </Button>
+                                <Link
+                                    to={`/raktarkeszlet-foglalas/letrehozas/${routeInventoryId}`}
+                                >
+                                    {t("common.new")} <Plus color="green" />
+                                </Link>
+                            </Button>
+                        </Can>
                     </ButtonGroup>
                     <Table>
                         <TableHeader>
@@ -264,15 +267,24 @@ export default function InventoryReservationsList() {
                                                     {t("common.print")}
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem
-                                                    className={"cursor-pointer"}
-                                                    onClick={() =>
-                                                        handleDelete(item.id)
-                                                    }
+                                                <Can
+                                                    module="stock_reservations"
+                                                    action="delete"
                                                 >
-                                                    <Trash />{" "}
-                                                    {t("common.delete")}
-                                                </DropdownMenuItem>
+                                                    <DropdownMenuItem
+                                                        className={
+                                                            "cursor-pointer"
+                                                        }
+                                                        onClick={() =>
+                                                            handleDelete(
+                                                                item.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash />{" "}
+                                                        {t("common.delete")}
+                                                    </DropdownMenuItem>
+                                                </Can>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>

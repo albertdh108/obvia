@@ -74,6 +74,7 @@ import { importCoda, list, remove } from "./lib/slice";
 import { BANK_ROUTE } from "./lib/route";
 import { StatementStatus } from "./StatementStatus";
 import { statementNumber } from "./lib/helpers";
+import { Can } from "@/components/modules/access/Can";
 
 const STATUSES = ["draft", "posted"] as const;
 
@@ -237,14 +238,17 @@ export default function List() {
                                     void upload(e.target.files);
                                 }}
                             />
-                            <Button
-                                style={{ color: "green" }}
-                                variant="outline"
-                                disabled={busy}
-                                onClick={() => input.current?.click()}
-                            >
-                                {t("bank.import_coda")} <Upload color="green" />
-                            </Button>
+                            <Can module="bank" action="create">
+                                <Button
+                                    style={{ color: "green" }}
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => input.current?.click()}
+                                >
+                                    {t("bank.import_coda")}{" "}
+                                    <Upload color="green" />
+                                </Button>
+                            </Can>
                         </>
                     ) : null}
                 </ButtonGroup>
@@ -308,17 +312,24 @@ export default function List() {
                                                 {item.status === "draft" ? (
                                                     <>
                                                         <DropdownMenuSeparator />
-                                                        <DropdownMenuItem
-                                                            className="cursor-pointer"
-                                                            onClick={() =>
-                                                                handleDelete(
-                                                                    item.id,
-                                                                )
-                                                            }
+                                                        <Can
+                                                            module="bank"
+                                                            action="delete"
                                                         >
-                                                            <Trash />{" "}
-                                                            {t("common.delete")}
-                                                        </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                className="cursor-pointer"
+                                                                onClick={() =>
+                                                                    handleDelete(
+                                                                        item.id,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <Trash />{" "}
+                                                                {t(
+                                                                    "common.delete",
+                                                                )}
+                                                            </DropdownMenuItem>
+                                                        </Can>
                                                     </>
                                                 ) : null}
                                             </DropdownMenuContent>

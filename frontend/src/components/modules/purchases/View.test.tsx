@@ -33,7 +33,21 @@ const mocks = vi.hoisted(() => ({
     navigate: vi.fn(),
     toast: vi.fn(),
     invoice: null as unknown,
+    // The user's permissions; null: everything.
+    permissions: null as string[] | null,
 }));
+
+vi.mock(
+    "@/components/modules/access/lib/use_access",
+    async (importOriginal) => ({
+        ...(await importOriginal<
+            typeof import("@/components/modules/access/lib/use_access")
+        >()),
+        useCan: (module: string, action: string) =>
+            mocks.permissions === null ||
+            mocks.permissions.includes(`${module}:${action}`),
+    }),
+);
 
 vi.mock("react-router", () => ({
     useNavigate: () => mocks.navigate,
@@ -148,6 +162,7 @@ const calls = (kind: string) =>
 
 describe("purchase invoice view", () => {
     beforeEach(() => {
+        mocks.permissions = null;
         mocks.dispatch.mockReset();
         mocks.navigate.mockReset();
         mocks.toast.mockReset();
@@ -293,5 +308,37 @@ describe("purchase invoice view", () => {
         fireEvent.change(input, { target: { files: [big] } });
         await waitFor(() => expect(mocks.toast).toHaveBeenCalled());
         expect(calls("upload")).toHaveLength(0);
+    });
+
+    it("shows the aankoper no finalize, only what his role allows", async () => {
+        mocks.invoice = invoice({ status: "draft", journal_entry_id: null });
+        mocks.permissions = [
+            "purchase_invoices:view",
+            "purchase_invoices:create",
+            "purchase_invoices:update",
+            "purchase_invoices:delete",
+        ];
+        render(<View />);
+        expect(await screen.findByText("AAN/2027/00004")).toBeInTheDocument();
+        expect(screen.getByText("Szerkesztés")).toBeInTheDocument();
+        expect(
+            screen.getByRole("button", { name: "Törlés" }),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Véglegesítés" }),
+        ).not.toBeInTheDocument();
+    });
+
+    it("shows a reader no buttons that change the invoice", async () => {
+        mocks.invoice = invoice({ status: "draft", journal_entry_id: null });
+        mocks.permissions = ["purchase_invoices:view"];
+        render(<View />);
+        expect(await screen.findByText("AAN/2027/00004")).toBeInTheDocument();
+        for (const name of ["Szerkesztés", "Törlés", "Véglegesítés"]) {
+            expect(screen.queryByText(name)).not.toBeInTheDocument();
+        }
+        expect(
+            screen.queryByTestId("attachment-input"),
+        ).not.toBeInTheDocument();
     });
 });

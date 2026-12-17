@@ -65,6 +65,7 @@ import {
 } from "@/components/modules/year_end/lib/route";
 import { deleteItem, list } from "./lib/slice";
 import type { FiscalYear } from "./lib/schemas";
+import { Can } from "@/components/modules/access/Can";
 
 export default function List() {
     const { t } = useTranslation();
@@ -126,15 +127,17 @@ export default function List() {
                         orientation="responsive"
                         className="ml-auto mb-5"
                     >
-                        <Button
-                            style={{ color: "green" }}
-                            variant="outline"
-                            asChild
-                        >
-                            <Link to="/uzleti-ev/letrehozas">
-                                {t("common.new")} <Plus color="green" />
-                            </Link>
-                        </Button>
+                        <Can module="fiscal_years" action="create">
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                asChild
+                            >
+                                <Link to="/uzleti-ev/letrehozas">
+                                    {t("common.new")} <Plus color="green" />
+                                </Link>
+                            </Button>
+                        </Can>
                     </ButtonGroup>
                     <Table>
                         <TableHeader>
@@ -191,16 +194,21 @@ export default function List() {
                                                     </DropdownMenuLabel>
                                                     {open ? (
                                                         <>
-                                                            <Link
-                                                                to={`/uzleti-ev/modositas/${item.id}`}
+                                                            <Can
+                                                                module="fiscal_years"
+                                                                action="update"
                                                             >
-                                                                <DropdownMenuItem>
-                                                                    <Pencil />{" "}
-                                                                    {t(
-                                                                        "common.edit",
-                                                                    )}
-                                                                </DropdownMenuItem>
-                                                            </Link>
+                                                                <Link
+                                                                    to={`/uzleti-ev/modositas/${item.id}`}
+                                                                >
+                                                                    <DropdownMenuItem>
+                                                                        <Pencil />{" "}
+                                                                        {t(
+                                                                            "common.edit",
+                                                                        )}
+                                                                    </DropdownMenuItem>
+                                                                </Link>
+                                                            </Can>
                                                             <Link
                                                                 to={yearEndRoute(
                                                                     item.id,

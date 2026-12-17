@@ -262,6 +262,11 @@ async fn access_on_a_database() {
     .execute(&pool)
     .await
     .unwrap();
+    // The role keys for the screens (R3).
+    assert_eq!(
+        pool.role_keys(boekhouder.user_id).await.unwrap(),
+        vec!["boekhouder".to_string()]
+    );
     // Enforcement on the real tables: a boekhouder may update a VAT return,
     // not close it; a user without any role gets nothing; refusals are
     // written to access_audit.

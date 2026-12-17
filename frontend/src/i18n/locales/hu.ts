@@ -404,6 +404,12 @@ export const hu = {
                 "Hozd létre a fiókodat és a szervezeted adatbázisát néhány perc alatt.",
         },
     },
+    access: {
+        no_access_title: "Nincs hozzáférés",
+        no_access_text:
+            "Nincs jogosultsága megnyitni ezt az oldalt. Kérjen hozzáférést a cég adminisztrátorától.",
+        back: "Vissza a vezérlőpultra",
+    },
     errors: {
         status: {
             "400": "Hibás kérés. Kérlek, ellenőrizd a megadott adatokat!",

@@ -91,6 +91,7 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::manager::auth::routes::routes(app_state.clone()))
         .merge(crate::countries::routes::routes(app_state.clone()))
         .merge(crate::manager::users::routes::routes(app_state.clone()))
+        .merge(crate::access::routes::routes(app_state.clone()))
         .merge(crate::manager::tenants::routes::routes(app_state.clone()))
         .merge(crate::tenant::accounts::routes::routes(app_state.clone()))
         .merge(crate::tenant::fiscal_years::routes::routes(

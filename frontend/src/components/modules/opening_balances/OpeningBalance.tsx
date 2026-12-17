@@ -77,6 +77,7 @@ import type {
     OpeningErrors,
 } from "./lib/schemas";
 import { get, importCsv, post, remove, save } from "./lib/slice";
+import { Can } from "@/components/modules/access/Can";
 
 type Confirm = "post" | "delete" | null;
 
@@ -340,13 +341,17 @@ export default function OpeningBalance() {
                                 {t("opening_balance.hint")}
                             </p>
                             <ButtonGroup orientation="responsive">
-                                <Button
-                                    variant="outline"
-                                    disabled={busy}
-                                    onClick={() => fileInput.current?.click()}
-                                >
-                                    {t("opening_balance.import")} <Upload />
-                                </Button>
+                                <Can module="opening_balances" action="create">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() =>
+                                            fileInput.current?.click()
+                                        }
+                                    >
+                                        {t("opening_balance.import")} <Upload />
+                                    </Button>
+                                </Can>
                                 <Button
                                     variant="outline"
                                     disabled={busy}
@@ -744,43 +749,49 @@ export default function OpeningBalance() {
                     {editable ? (
                         <div className="flex flex-wrap justify-end gap-2">
                             {data.status === "draft" ? (
+                                <Can module="opening_balances" action="delete">
+                                    <Button
+                                        variant="outline"
+                                        disabled={busy}
+                                        onClick={() => setConfirm("delete")}
+                                    >
+                                        {t("common.delete")} <Trash />
+                                    </Button>
+                                </Can>
+                            ) : null}
+                            <Can module="opening_balances" action="update">
                                 <Button
                                     variant="outline"
-                                    disabled={busy}
-                                    onClick={() => setConfirm("delete")}
+                                    disabled={busy || hasProblems}
+                                    onClick={() =>
+                                        handleSave().catch(() => undefined)
+                                    }
                                 >
-                                    {t("common.delete")} <Trash />
+                                    {t("opening_balance.save")} <Save />
                                 </Button>
-                            ) : null}
-                            <Button
-                                variant="outline"
-                                disabled={busy || hasProblems}
-                                onClick={() =>
-                                    handleSave().catch(() => undefined)
-                                }
-                            >
-                                {t("opening_balance.save")} <Save />
-                            </Button>
-                            <Button
-                                style={{ color: "green" }}
-                                variant="outline"
-                                disabled={
-                                    busy ||
-                                    dirty ||
-                                    data.status !== "draft" ||
-                                    sum.difference !== 0 ||
-                                    filled.length === 0
-                                }
-                                title={
-                                    dirty
-                                        ? t("opening_balance.save_first")
-                                        : undefined
-                                }
-                                onClick={() => setConfirm("post")}
-                            >
-                                {t("opening_balance.post")}{" "}
-                                <Lock color="green" />
-                            </Button>
+                            </Can>
+                            <Can module="opening_balances" action="post">
+                                <Button
+                                    style={{ color: "green" }}
+                                    variant="outline"
+                                    disabled={
+                                        busy ||
+                                        dirty ||
+                                        data.status !== "draft" ||
+                                        sum.difference !== 0 ||
+                                        filled.length === 0
+                                    }
+                                    title={
+                                        dirty
+                                            ? t("opening_balance.save_first")
+                                            : undefined
+                                    }
+                                    onClick={() => setConfirm("post")}
+                                >
+                                    {t("opening_balance.post")}{" "}
+                                    <Lock color="green" />
+                                </Button>
+                            </Can>
                         </div>
                     ) : null}
                 </CardContent>
