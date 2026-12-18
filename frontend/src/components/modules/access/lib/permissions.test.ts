@@ -178,4 +178,26 @@ describe("the menu", () => {
             "click",
         ]);
     });
+
+    it("shows users and roles by users.view and the access log by audit_log.view", () => {
+        const section = navigation(t, "/", () => undefined).navMain.find(
+            (s) => s.title === "nav.users_and_roles",
+        );
+        expect(section).toBeDefined();
+        if (section === undefined) return;
+        const urls = (permissions: string[]) =>
+            visibleItems(section, context(permissions)).map((i) => i.url);
+        expect(urls(["users:view"])).toEqual([
+            "/tagok",
+            "/meghivok",
+            "/szerepkorok",
+        ]);
+        expect(urls(["audit_log:view"])).toEqual(["/hozzaferesi-naplo"]);
+        expect(urls(["contacts:view"])).toEqual([]);
+        expect(pagePermission("/meghivas#abc")).toBeNull();
+        expect(pagePermission("/hozzaferesi-naplo")).toEqual({
+            module: "audit_log",
+            action: "view",
+        });
+    });
 });

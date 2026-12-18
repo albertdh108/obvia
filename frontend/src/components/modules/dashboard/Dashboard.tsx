@@ -44,6 +44,7 @@ import { useTranslation } from "react-i18next";
 import type React from "react";
 import type { Translation } from "@/i18n/locales/hu";
 import { canOpen, useAccess } from "@/components/modules/access/lib/use_access";
+import { DashboardTransitionNotice } from "@/components/modules/access/admin/TransitionNotice";
 
 /** The shortcuts; each shows only when its page may be opened. */
 const SHORTCUTS: {
@@ -138,6 +139,7 @@ export default function Dashboard() {
                 <CardTitle>{t("nav.dashboard")}</CardTitle>
             </CardHeader>
             <CardContent className="text-center">
+                <DashboardTransitionNotice />
                 {SHORTCUTS.filter(({ url }) => canOpen(access, url)).map(
                     ({ url, icon, title, company }) => (
                         <Button

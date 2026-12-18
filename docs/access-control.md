@@ -360,8 +360,9 @@ recorded as such where it writes.
 - The screens never decide alone: a hidden button whose route is called
   anyway gets 403 from the server.
 
-New screens (R4): members (list, invite, remove, roles, scopes), roles
-(standard read-only, custom editable as a grid), audit log.
+New screens (R4b, built): members (list, roles, suspend, remove),
+invitations, roles (standard read-only, custom editable as a grid), audit
+log; scopes come with R5.
 
 ## Scopes
 
@@ -412,7 +413,7 @@ workflow.
 The migration runs at server start after the company migrations, per
 company, writes one `access_audit` entry per grant (actor "migration"), and
 does nothing on a second run. The bedrijfsbeheerder sees a notice while
-members still hold lid (overgang) (not built yet: R4b). In practice only owners exist today
+members still hold lid (overgang) (on the dashboard and the members page, since R4b). In practice only owners exist today
 (no code adds a member), so the transitional role is a safety net.
 
 `user_tenants.role` keeps being written (`'owner'` for the creator,
@@ -480,7 +481,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R3 (built 17 Dec 2026) | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
 | R4a (built 18 Dec 2026) | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
 | R4c | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): a separate step after R4a, not built in R2. TOTP exists (`manager/auth`); the login refuses such a user without it, with a way to set it up | medium |
-| R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
+| R4b (built 18 Dec 2026) | Screens: members, invitations and the invitation page, roles grid, audit log, notice for lid (overgang). Scopes come with R5, conflict warnings with R6 | large |
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
 | R7 | Systeembeheerder screens: companies, users, the self-service setting shown (the setting itself is in the config since R2), recovery visible | small |
@@ -613,6 +614,23 @@ For R5 (scopes): the escalation check must also compare scopes (a user
 grants or changes only scopes he holds himself, and changes only members
 whose scopes are within his), and `remove_member` must delete the member's
 `user_scopes` with his roles.
+
+### R4b as built (18 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| Menu: section "Gebruikers en rollen" with Leden (`/tagok`), Uitnodigingen (`/meghivok`), Rollen (`/szerepkorok`) by users.view and Toegangslogboek (`/hozzaferesi-naplo`) by audit_log.view, through the one page map; buttons that change something are inside `<Can>` (users.administer, audit_log.export) | `navigation.tsx`, `access/lib/permissions.ts`, `App.tsx` |
+| Members: name, address, roles, status, since; change roles (checkboxes), suspend and remove after a confirmation, reactivate. The guards are explained before the server is asked: the own row ("you cannot change your own roles"), a member with permissions the user lacks (escalation), the last active bedrijfsbeheerder (no suspend or remove). A role the user may not give cannot be ticked; lid (overgang) is offered only to who holds it. Any refusal of the server is shown above the list in the user's language | `access/admin/Members.tsx`, `RoleChoice.tsx`, `access/lib/admin.ts` |
+| Invitations: invite an address with roles; the open invitations with roles, open or expired, expiry, times sent; resend and revoke | `access/admin/Invitations.tsx` |
+| Invitation page `/meghivas#<token>` (public): reads the token from the fragment, shows company, address and expiry (preview); logged in with the invited address: accept; logged in with another address: log out first; not logged in: register (first and last name, password) or log in, and the login comes back to the page (the path passes in the history state, only a path of the app). An invalid, used, revoked or expired link shows one message | `access/admin/InvitationLanding.tsx`, `auth/lib/next_page.ts`, `auth/Login.tsx` |
+| Roles: standard and custom roles with holders; the permissions as a grid of areas and actions in words (nl, en, fr, hu; no keys); standard roles read only ("copy to adapt"); new from scratch or as a copy (the copy keeps only the permissions the user holds); edit and delete custom roles after a confirmation; a permission the user does not hold cannot be ticked. The grid is read from the bedrijfsbeheerder's permissions, so it follows the server's catalogue | `access/admin/Roles.tsx` |
+| Audit log: entries in words (event, by, concerns, role, the refused or changed permissions), filter by event and (with users.view) by member, pages of 50; CSV export of a period (both dates required, at most a year); a cut-off file is said with the number of entries | `access/admin/AuditLog.tsx` |
+| Notice for lid (overgang): who administers users sees, on the dashboard and the members page, how many members still hold it, with a link to the members | `access/admin/TransitionNotice.tsx`, `dashboard/Dashboard.tsx` |
+| Tests (vitest): each screen, the guard texts and the server's refusals, the states of the invitation page, the labels in four languages, the grid, the menu mapping of users.view and audit_log.view | `access/admin/*.test.tsx`, `access/lib/admin.test.ts`, `access/lib/permissions.test.ts` |
+
+Not in R4b: scopes per user (R5) and conflict warnings of segregation of
+duties (R6). The screens were tested with vitest, not yet in a browser
+against a server.
 
 Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

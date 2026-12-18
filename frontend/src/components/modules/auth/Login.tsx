@@ -21,7 +21,8 @@ import React, { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks.ts";
 import type { RootState } from "@/store";
 import { Button, FieldErrorV2, Input } from "@/components/ui";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
+import { nextPage } from "./lib/next_page";
 import { useAuth } from "@/hooks/use_auth";
 import { loginUser } from "@/components/modules/auth/lib/slice.ts";
 import { Card, CardContent } from "@/components/ui/card.tsx";
@@ -61,15 +62,16 @@ export default function Login() {
             previous ? { ...previous, [field]: null } : null,
         );
     const navigate = useNavigate();
+    const location = useLocation();
     const { login, isLoggedIn } = useAuth();
     const dispatch = useAppDispatch();
     const loading = status === "loading";
 
     useEffect(() => {
         if (isLoggedIn) {
-            navigate("/vezerlopult");
+            navigate(nextPage(location.state));
         }
-    }, [isLoggedIn, navigate]);
+    }, [isLoggedIn, navigate, location.state]);
 
     const handleSubmit = (
         e: React.SubmitEvent | null,

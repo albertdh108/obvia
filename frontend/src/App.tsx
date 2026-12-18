@@ -189,6 +189,18 @@ const GeneralLedger = lazy(
     () => import("@/components/modules/accounting_reports/GeneralLedger"),
 );
 
+const Members = lazy(() => import("@/components/modules/access/admin/Members"));
+const Invitations = lazy(
+    () => import("@/components/modules/access/admin/Invitations"),
+);
+const Roles = lazy(() => import("@/components/modules/access/admin/Roles"));
+const AuditLog = lazy(
+    () => import("@/components/modules/access/admin/AuditLog"),
+);
+const InvitationLanding = lazy(
+    () => import("@/components/modules/access/admin/InvitationLanding"),
+);
+
 type RouteComponent = React.ComponentType<object>;
 
 interface RouteConfig {
@@ -237,7 +249,14 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: false,
     },
 
+    // The invitation link: the token is in the fragment (#), public.
+    { path: "/meghivas", element: InvitationLanding, isPrivate: false },
+
     { path: "/felhasznalo/beallitasok", element: Settings, isPrivate: true },
+    { path: "/tagok", element: Members, isPrivate: true },
+    { path: "/meghivok", element: Invitations, isPrivate: true },
+    { path: "/szerepkorok", element: Roles, isPrivate: true },
+    { path: "/hozzaferesi-naplo", element: AuditLog, isPrivate: true },
     { path: "/vezerlopult", element: Dashboard, isPrivate: true },
     { path: ONBOARDING_PATH, element: Onboarding, isPrivate: true },
 
