@@ -28,7 +28,6 @@ use crate::tenant::vat_returns::model::{GridLine, VatReturnView, XmlFile};
 use crate::tenant::vat_returns::repository::{
     CloseOutcome, CreateOutcome, DeleteOutcome, UpdateOutcome, XmlOutcome,
 };
-use chrono::Datelike;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -44,8 +43,6 @@ pub const SETTLEMENT_ACCOUNTS: &str =
     "Állítsa be az áfa elszámolási számlákat (Beállítások / Számlázás)";
 pub const NO_JOURNAL: &str = "Nincs aktív vegyes napló az áfa elszámolásához";
 pub const NO_FISCAL_YEAR: &str = "Az időszak végére nincs nyitott üzleti év";
-pub const GRID_91_ONLY_DECEMBER: &str =
-    "A 91-es rovat csak a decemberi vagy a 4. negyedéves bevallásban tölthető ki";
 pub const ENTRIES_WITHOUT_GRIDS: &str = "Az időszak egyes számláinak nincsenek áfarovatai (az adókulcs nem szerepel a bevallásban); javítsa az adókulcsot, majd zárja le újra";
 pub const DELETED: &str = "Az áfabevallás törölve";
 
@@ -86,6 +83,7 @@ pub fn xml_result(outcome: XmlOutcome) -> AccountingServiceResult<XmlFile> {
         XmlOutcome::File(file) => Ok(file),
         XmlOutcome::NoPack => Err(AccountingServiceError::Rule(NO_PACK)),
         XmlOutcome::Xml(e) => Err(AccountingServiceError::Rule(e.message())),
+        XmlOutcome::Invalid(problems) => Err(AccountingServiceError::Messages(problems)),
     }
 }
 
@@ -127,10 +125,6 @@ where
         let tenant = self.active_tenant()?;
         let parsed = ManualGrids::parse(input).map_err(AccountingServiceError::Fields)?;
         let repo = self.module().vat_returns_repo(tenant)?;
-        let current = repo.get(parsed.id).await?;
-        if parsed.grids.contains_key("91") && current.period_end.month() != 12 {
-            return Err(field("grid_91", GRID_91_ONLY_DECEMBER));
-        }
         match repo
             .update_manual(parsed.id, parsed.updated_at, parsed.grids)
             .await?

@@ -1428,7 +1428,7 @@ export const nl: Translation = {
         saved: "De vakken zijn opgeslagen.",
         deleted: "De aangifte is verwijderd.",
         manual_hint:
-            "Vakken 61, 62 en 91 vul je zelf in zolang de aangifte een ontwerp is.",
+            "Vakken 61 en 62 vul je zelf in zolang de aangifte een ontwerp is. Vak 91 (het decembervoorschot) is afgeschaft sinds 2021.",
         grid: "Vak",
         amount: "Bedrag",
         lines_title: "Vak {{grid}}: de boekingen",
@@ -1453,7 +1453,7 @@ export const nl: Translation = {
             due: "IV. Verschuldigde belastingen",
             deductible: "V. Aftrekbare belastingen",
             balance: "VI. Saldo",
-            advance: "VII. Voorschot",
+            advance: "VII. Voorschot (afgeschaft sinds 2021)",
         },
         grids: {
             g00: "Handelingen onder een bijzondere regeling",
@@ -1505,6 +1505,8 @@ export const nl: Translation = {
             S: "S: dienst",
         },
         no_rows: "Geen klanten in deze listing.",
+        client_listing_invalid:
+            "Ongeldig Belgisch btw-nummer (controlegetal): de listing kan pas worden ingediend als deze klanten zijn verbeterd.",
         client_listing_hint:
             "Klanten met een Belgisch btw-nummer en minstens 250 euro omzet in het jaar.",
     },

@@ -58,8 +58,6 @@ pub struct UpdateInput {
     pub grid_61: String,
     #[serde(default, deserialize_with = "text")]
     pub grid_62: String,
-    #[serde(default, deserialize_with = "text")]
-    pub grid_91: String,
 }
 
 /// `POST /close`.
@@ -137,7 +135,6 @@ impl ManualGrids {
         for (field, grid, text) in [
             ("grid_61", "61", &input.grid_61),
             ("grid_62", "62", &input.grid_62),
-            ("grid_91", "91", &input.grid_91),
         ] {
             match parse_grid_amount(text) {
                 Ok(Some(value)) => {
@@ -184,17 +181,28 @@ mod tests {
             id: Uuid::nil().to_string(),
             updated_at: "2027-01-01T10:00:00.123456Z".into(),
             grid_61: "10".into(),
-            grid_62: "".into(),
-            grid_91: "x".into(),
+            grid_62: "x".into(),
         };
         let errors = ManualGrids::parse(&input).unwrap_err();
-        assert_eq!(errors["grid_91"], AMOUNT_INVALID);
+        assert_eq!(errors["grid_62"], AMOUNT_INVALID);
         let input = UpdateInput {
-            grid_91: "".into(),
+            grid_62: "".into(),
             ..input
         };
         let parsed = ManualGrids::parse(&input).unwrap();
         assert_eq!(parsed.grids.get("61").map(String::as_str), Some("10.00"));
         assert_eq!(parsed.grids.len(), 1);
+    }
+
+    /// Grid 91 is abolished: a value sent for it is not taken.
+    #[test]
+    fn grid_91_is_not_taken() {
+        let input: UpdateInput = serde_json::from_value(serde_json::json!({
+            "id": Uuid::nil().to_string(),
+            "updated_at": "2027-01-01T10:00:00Z",
+            "grid_91": "500",
+        }))
+        .unwrap();
+        assert!(ManualGrids::parse(&input).unwrap().grids.is_empty());
     }
 }

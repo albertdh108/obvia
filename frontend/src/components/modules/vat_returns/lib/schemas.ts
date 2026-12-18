@@ -69,6 +69,8 @@ export const clientListingRowSchema = z.looseObject({
     vat_number: nullableString,
     turnover: amount,
     vat: amount,
+    /** A Belgian VAT number that is not valid: shown, XML refused. */
+    invalid: z.boolean().optional(),
 });
 
 export const intraListingRowSchema = z.looseObject({
@@ -83,7 +85,6 @@ export const intraListingRowSchema = z.looseObject({
 export const vatReturnErrorSchema = z.looseObject({
     grid_61: nullableString,
     grid_62: nullableString,
-    grid_91: nullableString,
     manual_grids: z.unknown().optional(),
 });
 

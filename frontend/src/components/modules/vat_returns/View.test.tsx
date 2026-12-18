@@ -130,12 +130,27 @@ describe("vat return view", () => {
         mocks.vatReturn = vatReturn({});
         render(<View />);
         const sections = await screen.findAllByTestId("grid-section");
-        expect(sections).toHaveLength(6);
+        // Grid 91 (abolished) only on an older return that has it.
+        expect(sections).toHaveLength(5);
+        expect(screen.queryByTestId("grid-91")).toBeNull();
         expect(sections[0]).toHaveTextContent("II. Kimenő ügyletek");
         const grid03 = screen.getByTestId("grid-03");
         expect(grid03).toHaveTextContent("21%-os ügyletek");
         expect(grid03).toHaveTextContent(/1\s?000,00/);
         expect(screen.getByTestId("grid-71")).toHaveTextContent("117,50");
+    });
+
+    it("shows grid 91 on an older return that has it, without lines", async () => {
+        mocks.vatReturn = vatReturn({
+            grids: { "03": "1000.00", "91": "99.00" },
+        });
+        render(<View />);
+        const sections = await screen.findAllByTestId("grid-section");
+        expect(sections).toHaveLength(6);
+        const grid91 = screen.getByTestId("grid-91");
+        expect(grid91).toHaveTextContent("99,00");
+        expect(within(grid91).queryByRole("button")).toBeNull();
+        expect(screen.queryByLabelText("Rovat 91")).toBeNull();
     });
 
     it("opens the lines behind a grid", async () => {
@@ -170,7 +185,6 @@ describe("vat return view", () => {
                 updated_at: "v1",
                 grid_61: "12.50",
                 grid_62: "3.20",
-                grid_91: "",
             },
         });
     });

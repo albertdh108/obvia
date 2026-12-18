@@ -30,7 +30,8 @@ are relied on.
 |---|---|---|
 | `versions.json` | which file applies from which date: chart of accounts, VAT return grids, NBB taxonomy | its own entries |
 | `chart_mar.json` | minimum chart of accounts (479 accounts, nl and fr) | `versions.json`, key `mar` |
-| `vat_return_grids.json` | grids of the periodic VAT return (form 625), sources per rule in `docs/vat-return.md` | `versions.json`, key `form_625` |
+| `vat_return_grids.json` | grids of the periodic VAT return (form 625) from October 2021, sources per rule in `docs/vat-return.md` | `versions.json`, key `form_625` |
+| `vat_return_grids_2010.json` | the same grids before October 2021, with grid 91 (December advance, abolished) | `versions.json`, key `form_625` |
 | `annual_accounts/26.0.15/` | NBB models m87-f, m81-f, m07-f, m01-f and `lists.json`, derived from the CBSO taxonomy 26.0.15 (source: National Bank of Belgium; regenerate with `backend/testing/nbb/taxonomy.py`), and `mapping.json` (MAR accounts to rubrics, by hand) | `versions.json`, key `cbso_taxonomy` |
 | `fiche_28150.json` | threshold (250 euro) and boxes 2060-2063 | entries |
 | `legal_mentions.json` | mention per VAT category on invoices, in nl, fr, en, hu; served by `GET /api/countries/legal_mentions?country=BE&date=` | entries |

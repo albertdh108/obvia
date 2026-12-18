@@ -26,7 +26,7 @@ Written for Obvia from the official texts; listed so their basis is known.
 
 | Material | Path | Based on | Sources |
 |---|---|---|---|
-| Belgian VAT return grids per category and rate | `countries/be/vat_return_grids.json` | VAT return form 625 and its instructions (FPS Finance) | `docs/vat-return.md`, "As built" |
+| Belgian VAT return grids per category and rate | `countries/be/vat_return_grids.json`, `countries/be/vat_return_grids_2010.json` | VAT return form 625 and its instructions (FPS Finance) | `docs/vat-return.md`, "As built" |
 | Mapping of MAR accounts to annual-account rubrics | `countries/be/annual_accounts/26.0.15/mapping.json` | the NBB models and the MAR | `docs/year-end.md`, section 9d |
 | Code values of standards used for interoperability (EN 16931 VAT categories UNCL5305, VATEX exemption codes, Peppol EAS schemes, ISO 3166 countries, ISO 4217 currencies, CODA record layout) | in the code and migrations | the standards concerned | code values only; no specification text is copied |
 

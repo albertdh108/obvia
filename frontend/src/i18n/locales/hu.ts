@@ -1427,7 +1427,7 @@ export const hu = {
         saved: "A rovatok mentve.",
         deleted: "A bevallás törölve.",
         manual_hint:
-            "A 61., 62. és 91. rovatot kézzel kell kitölteni, amíg a bevallás piszkozat.",
+            "A 61. és 62. rovatot kézzel kell kitölteni, amíg a bevallás piszkozat. A 91. rovat (decemberi előleg) 2021 óta megszűnt.",
         grid: "Rovat",
         amount: "Összeg",
         lines_title: "{{grid}}. rovat: a könyvelések",
@@ -1452,7 +1452,7 @@ export const hu = {
             due: "IV. Fizetendő adó",
             deductible: "V. Levonható adó",
             balance: "VI. Egyenleg",
-            advance: "VII. Előleg",
+            advance: "VII. Előleg (2021 óta megszűnt)",
         },
         grids: {
             g00: "Különleges szabályozás alá eső ügyletek",
@@ -1504,6 +1504,8 @@ export const hu = {
             S: "S: szolgáltatás",
         },
         no_rows: "Ebben a listában nincs vevő.",
+        client_listing_invalid:
+            "Érvénytelen belga adószám (ellenőrző szám): a lista csak e vevők javítása után adható be.",
         client_listing_hint:
             "Belga adószámmal rendelkező vevők legalább 250 euró éves forgalommal.",
     },

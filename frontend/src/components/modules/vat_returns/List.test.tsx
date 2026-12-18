@@ -126,7 +126,7 @@ describe("listings", () => {
             {
                 customer_id: "c-2",
                 name: "Klant bv",
-                vat_number: "BE0987654321",
+                vat_number: "BE0987654394",
                 turnover: "500.00",
                 vat: "105.00",
             },
@@ -137,6 +137,37 @@ describe("listings", () => {
         expect(screen.getByTestId("total-turnover")).toHaveTextContent(
             /1\s?500,00/,
         );
+    });
+
+    it("show customers with an invalid Belgian number apart and block the XML", async () => {
+        mocks.responses["clients"] = [
+            {
+                customer_id: "c-1",
+                name: "Klant nv",
+                vat_number: "BE0123456749",
+                turnover: "1000.00",
+                vat: "210.00",
+                invalid: false,
+            },
+            {
+                customer_id: "c-2",
+                name: "Oud nummer",
+                vat_number: "BE0987654321",
+                turnover: "400.00",
+                vat: "84.00",
+                invalid: true,
+            },
+        ];
+        render(<ClientListing today={new Date(2027, 1, 10)} />);
+        expect(await screen.findAllByTestId("listing-row")).toHaveLength(1);
+        const warning = screen.getByTestId("listing-invalid");
+        expect(warning).toHaveTextContent("Oud nummer");
+        expect(warning).toHaveTextContent("BE0987654321");
+        expect(warning).toHaveTextContent(/400,00/);
+        expect(screen.getByTestId("total-turnover")).toHaveTextContent(
+            /1\s?000,00/,
+        );
+        expect(screen.getByRole("button", { name: /XML/ })).toBeDisabled();
     });
 
     it("show the intra-Community listing of the last quarter", async () => {

@@ -26,7 +26,11 @@ accounting core (`docs/accounting.md`).
 4. **Later** (see `docs/open-points.md`): co-contractor in construction
    (grids 45/87 domestic), import with ET 14000 licence (grid 57), margin
    schemes (grid 00 special regimes).
-5. **Advance payment** of December (grid 91) typed in by hand on the return.
+5. **Advance payment** of December (grid 91): abolished (law of 2 April
+   2021; FPS Finance, Intervat archive, notice of 11 January 2022). Not a
+   grid of the returns from October 2021 (the pack version
+   `vat_return_grids.json`); the returns before keep it
+   (`vat_return_grids_2010.json`), so a stored amount stays visible.
 6. **XML files** for upload in Intervat by the user; no direct link yet.
 
 ## Grids as data
@@ -109,8 +113,8 @@ periodieke btw-aangifte") and listed with its source in the "As built" part.
 
 - XX = 54 + 55 + 56 + 57 + 61 + 63; YY = 59 + 62 + 64.
 - XX > YY: grid 71 = XX − YY; otherwise grid 72 = YY − XX.
-- Grids 61, 62 (corrections) and 91 (December advance) are typed in on the
-  return; all others are computed and read-only.
+- Grids 61 and 62 (corrections) are typed in on the return; all others are
+  computed and read-only. Grid 91 is no longer taken (see above).
 
 ### Supply kind
 
@@ -129,7 +133,7 @@ CREATE TABLE vat_returns (
     status           varchar(20) NOT NULL DEFAULT 'draft'
                      CHECK (status IN ('draft', 'closed')),
     grids            jsonb NOT NULL DEFAULT '{}',   -- frozen at closing
-    manual_grids     jsonb NOT NULL DEFAULT '{}',   -- 61, 62, 91
+    manual_grids     jsonb NOT NULL DEFAULT '{}',   -- 61, 62 (91 before October 2021)
     settlement_entry_id uuid REFERENCES accounting_entries (id),
     xml              text,                           -- frozen at closing
     closed_at, closed_by_id, created_by_id, created_at, updated_at,
@@ -163,14 +167,31 @@ ALTER TABLE invoicing_settings
 ## Listings
 
 - **Client listing** (annual, due by 31 March): every customer with a Belgian
-  VAT number and a turnover excl. VAT of at least 250 euro in the calendar
+  VAT number and a turnover excl. VAT of more than 250 euro in the calendar
   year (sales grids 00–03, 45, 47 minus credit notes, per customer), with its
   VAT amount. XML `ClientListingConsignment`; "nihil" when empty is not
   needed (nothing is filed then).
+  - A Belgian number (prefix BE, or no prefix with a Belgian or no address)
+    is read with `countries::be::kbo::from_vat_number` (an old 9-digit
+    number gets its leading 0) and must pass the check number (97 − the
+    first eight digits modulo 97, `kbo::valid`). One that does not is not
+    left out: the customer is listed apart with `invalid`, its turnover and
+    VAT, the screen shows it, and the XML is refused naming the customer
+    and the number until it is corrected (issue #6). Numbers of other
+    countries and parties without a number stay off the listing.
+  - The declarant's own number is checked the same way
+    (`xml::be_vat_digits`).
 - **Intra-Community listing** (per period of the return): per EU customer
   VAT number and code L, T or S, the net of grids 46 (L, T) and 44 (S) minus
   credit notes 48. XML `IntraConsignment`. Corrections of earlier periods
   are out of scope (later).
+  - The number is never cut or changed (only GR is written EL). Before the
+    XML each one is checked (`vat_listings::repository::intra_number`): the
+    prefix a member state other than Belgium on the first day of the period
+    (EL, and XI for Northern Ireland, as the XSD `MSCountryCodeExclBE`), the
+    format of that state (`countries::eu::vat_number_format_ok`), at most 12
+    characters after the prefix (XSD). A number that fails, or a missing
+    one, refuses the XML with a message per customer (name and number).
 - Both read from the stored grid amounts and the customer recorded on the
   entry line (`customer_id`).
 
@@ -191,10 +212,13 @@ All input fields text.
   grid 71/72; "Nieuwe aangifte" for the next open period.
 - **Return view**: the grids grouped as on the official form (operations,
   incoming operations, VAT due, deductible VAT, balance), each clickable to
-  its lines; fields for 61, 62, 91 while draft; "XML downloaden";
+  its lines; fields for 61 and 62 while draft (grid 91 only shown on an
+  older return that has it); "XML downloaden";
   "Afsluiten" with a confirmation that names the lock date.
 - **Listings**: "Klantenlisting" (year) and "Intracommunautaire opgave"
-  (period) with a table and "XML downloaden".
+  (period) with a table and "XML downloaden"; on the client listing the
+  customers with an invalid Belgian number are shown apart (not in the
+  total) and the download is off until they are corrected.
 - **Settings**: VAT period and the two settlement accounts.
 - **Tax rate form**: supply kind for K and AE.
 - Clear error when an action hits a locked period.
@@ -263,8 +287,10 @@ scratch database validated too.
   keep their frozen grids).
 - **Non-deductible VAT** is reported in the base grid (81/82/83), as the
   form says, not left out.
-- **Grid 91** is not in the current XSD (NewTVA-in_v0_9 of 2023-12-31): it
-  is kept on the return (December / Q4 only) but not written to the XML.
+- **Grid 91** is abolished (December advance; law of 2 April 2021): not a
+  grid of the returns from October 2021 and not taken any more; older
+  returns keep and show a stored amount. It was never in the current XSD
+  (NewTVA-in_v0_9 of 2023-12-31) nor written to the XML (issue #6).
 - **Client listing threshold**: more than 250 euro (form 725: "meer dan
   250,00 euro"), not "at least".
 - **Triangular** (`supply_kind = triangular`) only for category K.
@@ -319,13 +345,13 @@ scratch database validated too.
 | GET `/api/vat_returns/list` | | list of returns (fields as `get`) |
 | GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
 | POST `/api/vat_returns/create` | `{period_start: ""}` (empty: next period) | the return (201) |
-| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62, grid_91}` text | the return; 409 when `updated_at` differs |
+| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62}` text | the return; 409 when `updated_at` differs |
 | POST `/api/vat_returns/close` | `{id, updated_at}` | the closed return |
 | GET `/api/vat_returns/lines?id=&grid=` | grid "03", "46", ... | `entry_id, entry_display_number, entry_date, document_kind (invoice, credit_note, purchase_invoice, purchase_credit_note), document_id, document_display_number, contact_name, amount` |
 | GET `/api/vat_returns/without_grids?id=` | | as `lines`, amount "0.00": the posted documents of the period without grids |
 | GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed) |
 | DELETE `/api/vat_returns/delete?uuid=` | | message |
-| GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat` |
+| GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat, invalid` |
 | GET `/api/vat_listings/clients_xml?year=` | | XML file |
 | GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount` |
 | GET `/api/vat_listings/intra_xml?period_start=&period_end=` | whole month or quarter | XML file |
@@ -347,7 +373,14 @@ scratch database validated too.
   reversals (document and settlement), frozen customer copy on the
   listing, credit note of an earlier-year invoice on the client listing,
   late purchase invoice and credit note (booked 1 April), a period with
-  only a purchase credit note, late purchase without fiscal year.
+  only a purchase credit note, late purchase without fiscal year; since
+  issue #6: a Belgian number with a wrong check number listed apart and its
+  XML refused, an intra-Community number too long for the XSD refused, not
+  cut.
+- Issue #6 also: the check number (0123456749 and 1123456770 valid,
+  0123456748, 1123456749, 2123456749 not), intra-Community numbers per
+  prefix and format (NL123456789B019 and …B018 refused, NL123456789B01
+  kept), grid 91 per period (kept before October 2021, not after).
 
 ### Open questions (for the accountant)
 

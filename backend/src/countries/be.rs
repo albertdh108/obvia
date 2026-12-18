@@ -37,7 +37,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
-const FILES: [(&str, &str); 10] = [
+const FILES: [(&str, &str); 11] = [
     (
         "chart_mar.json",
         include_str!("../../../countries/be/chart_mar.json"),
@@ -45,6 +45,10 @@ const FILES: [(&str, &str); 10] = [
     (
         "vat_return_grids.json",
         include_str!("../../../countries/be/vat_return_grids.json"),
+    ),
+    (
+        "vat_return_grids_2010.json",
+        include_str!("../../../countries/be/vat_return_grids_2010.json"),
     ),
     (
         "annual_accounts/26.0.15/m87-f.json",

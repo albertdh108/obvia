@@ -18,7 +18,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { GRID_SECTIONS, gridAmount, hasLines, isManualGrid } from "./grids";
+import {
+    GRID_SECTIONS,
+    gridAmount,
+    hasLines,
+    isAbolishedGrid,
+    isManualGrid,
+} from "./grids";
 import { documentLink, manualToApi, previousQuarter } from "./helpers";
 
 describe("grids", () => {
@@ -40,7 +46,10 @@ describe("grids", () => {
         expect(hasLines("03")).toBe(true);
         expect(hasLines("61")).toBe(false);
         expect(hasLines("71")).toBe(false);
-        expect(isManualGrid("91")).toBe(true);
+        // Grid 91 is abolished: not typed in, no lines.
+        expect(isManualGrid("91")).toBe(false);
+        expect(isAbolishedGrid("91")).toBe(true);
+        expect(hasLines("91")).toBe(false);
         expect(isManualGrid("59")).toBe(false);
     });
 

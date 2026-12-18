@@ -3258,12 +3258,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Aucun exercice ouvert à la fin de la période",
     },
     Entry {
-        hu: "A 91-es rovat csak a decemberi vagy a 4. negyedéves bevallásban tölthető ki",
-        en: "Grid 91 can only be filled in on the return of December or the fourth quarter",
-        nl: "Rooster 91 kan alleen worden ingevuld in de aangifte van december of het vierde kwartaal",
-        fr: "La grille 91 ne peut être remplie que dans la déclaration de décembre ou du quatrième trimestre",
-    },
-    Entry {
         hu: "Az áfabevallás törölve",
         en: "The VAT return was deleted",
         nl: "De btw-aangifte is verwijderd",
@@ -3384,10 +3378,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "La période doit être un mois ou un trimestre complet",
     },
     Entry {
-        hu: "Egy ügyfélnek a listán nincs adószáma",
-        en: "A customer on the listing has no VAT number",
-        nl: "Een klant op de opgave heeft geen btw-nummer",
-        fr: "Un client du relevé n’a pas de numéro de TVA",
+        hu: "Egy ügyfélnek a listán nincs vagy hibás az adószáma",
+        en: "A customer on the listing has no or an invalid VAT number",
+        nl: "Een klant op de opgave heeft geen of een ongeldig btw-nummer",
+        fr: "Un client du relevé n’a pas de numéro de TVA ou un numéro non valable",
+    },
+    Entry {
+        hu: "Az ügyfél adószáma nem érvényes belga adószám (ellenőrző szám); javítsa, mielőtt a listát beadja: {0}",
+        en: "The customer's VAT number is not a valid Belgian VAT number (check digits); correct it before filing the listing: {0}",
+        nl: "Het btw-nummer van de klant is geen geldig Belgisch btw-nummer (controlegetal); verbeter het voor u de listing indient: {0}",
+        fr: "Le numéro de TVA du client n’est pas un numéro de TVA belge valable (chiffres de contrôle) ; corrigez-le avant de déposer le listing : {0}",
+    },
+    Entry {
+        hu: "Az ügyfél adószáma nem érvényes közösségi adószám (egy másik tagállam előtagja és formátuma); javítsa, mielőtt a listát beadja: {0}",
+        en: "The customer's VAT number is not a valid VAT number of another member state (prefix and format); correct it before filing the listing: {0}",
+        nl: "Het btw-nummer van de klant is geen geldig btw-nummer van een andere lidstaat (prefix en opbouw); verbeter het voor u de opgave indient: {0}",
+        fr: "Le numéro de TVA du client n’est pas un numéro de TVA valable d’un autre État membre (préfixe et format) ; corrigez-le avant de déposer le relevé : {0}",
+    },
+    Entry {
+        hu: "Az ügyfélnek nincs adószáma; adja meg, mielőtt a listát beadja: {0}",
+        en: "The customer has no VAT number; enter it before filing the listing: {0}",
+        nl: "De klant heeft geen btw-nummer; vul het in voor u de opgave indient: {0}",
+        fr: "Le client n’a pas de numéro de TVA ; saisissez-le avant de déposer le relevé : {0}",
     },
     Entry {
         hu: "Ez a dátum egy lezárt áfaidőszakba esik; javítsa egy későbbi bevallásban",

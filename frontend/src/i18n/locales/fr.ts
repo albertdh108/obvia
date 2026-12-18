@@ -1431,7 +1431,7 @@ export const fr: Translation = {
         saved: "Les grilles ont été enregistrées.",
         deleted: "La déclaration a été supprimée.",
         manual_hint:
-            "Les grilles 61, 62 et 91 se remplissent à la main tant que la déclaration est un brouillon.",
+            "Les grilles 61 et 62 se remplissent à la main tant que la déclaration est un brouillon. La grille 91 (acompte de décembre) est supprimée depuis 2021.",
         grid: "Grille",
         amount: "Montant",
         lines_title: "Grille {{grid}} : les écritures",
@@ -1456,7 +1456,7 @@ export const fr: Translation = {
             due: "IV. Taxes dues",
             deductible: "V. Taxes déductibles",
             balance: "VI. Solde",
-            advance: "VII. Acompte",
+            advance: "VII. Acompte (supprimé depuis 2021)",
         },
         grids: {
             g00: "Opérations soumises à un régime particulier",
@@ -1508,6 +1508,8 @@ export const fr: Translation = {
             S: "S : service",
         },
         no_rows: "Aucun client dans ce listing.",
+        client_listing_invalid:
+            "Numéro de TVA belge non valable (chiffres de contrôle) : le listing ne peut être déposé qu’après correction de ces clients.",
         client_listing_hint:
             "Clients avec un numéro de TVA belge et au moins 250 euros de chiffre d'affaires dans l'année.",
     },

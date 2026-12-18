@@ -5,6 +5,8 @@ new section starts.
 
 | Since | Point | When |
 |---|---|---|
+| 18 Dec 2026 | Run the Intervat XSD check (`test_xml_validates_against_the_official_xsds`) in CI. The XSDs of the FPS Finance cannot go into the repository: they are published (Intervat technical documentation) without a licence that allows redistribution (`backend/testing/xsd/README.md`, `THIRD_PARTY_NOTICES.md`). Ask the FPS Finance for permission, or have CI download them from financien.belgium.be at run time (network in CI, the URLs can change) | issue #6, when the licence is settled |
+| 18 Dec 2026 | Client listing: a final sales document keeps its copy of the customer's VAT number, so a Belgian number with a wrong check number that blocks the XML (issue #6) can only be fixed by a credit note and a new invoice. Possibly: take the customer's current number when it is a valid Belgian number, shown as a correction (accountant to confirm) | when it occurs |
 | 18 Dec 2026 | Password reset (`/elfelejtett_jelszo/<id>`) and e-mail verification (`/email_megerosites/<id>`) links carry their token in the path, like the invitation link did before R4a. `Referrer-Policy: no-referrer` (API header and `index.html` meta tag) already keeps it out of the referrer; move the token to the fragment (backend link, frontend route) | with R4b or the next auth work |
 | 10 Dec 2026 | VAT: co-contractor in construction (grids 45/87), import with ET 14000 (grid 57), margin schemes | after section 8 |
 | 10 Dec 2026 | Direct filing in Intervat instead of uploading the XML | after section 8 |

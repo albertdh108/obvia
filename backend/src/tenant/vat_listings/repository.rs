@@ -18,13 +18,13 @@
  */
 
 use crate::common::error::RepositoryResult;
+use crate::common::i18n::tr_format;
+use crate::countries::{be::kbo, eu};
 use crate::tenant::vat_listings::model::{ClientListingRow, IntraListingRow};
 use crate::tenant::vat_return::pack::{Filing, Pack};
 use crate::tenant::vat_return::period::{declarant_on, file_period};
 use crate::tenant::vat_return::record::pack_on;
-use crate::tenant::vat_return::xml::{
-    self, IntraClient, ListedClient, XmlError, amount, be_vat_digits,
-};
+use crate::tenant::vat_return::xml::{self, IntraClient, ListedClient, XmlError, amount};
 use crate::tenant::vat_returns::model::XmlFile;
 use crate::tenant::vat_returns::repository::XmlOutcome;
 use async_trait::async_trait;
@@ -93,10 +93,55 @@ async fn sales_grids(
     .await?)
 }
 
+pub const BE_VAT_INVALID: &str = "Az ügyfél adószáma nem érvényes belga adószám (ellenőrző szám); javítsa, mielőtt a listát beadja: {0}";
+pub const EU_VAT_INVALID: &str = "Az ügyfél adószáma nem érvényes közösségi adószám (egy másik tagállam előtagja és formátuma); javítsa, mielőtt a listát beadja: {0}";
+pub const VAT_MISSING: &str = "Az ügyfélnek nincs adószáma; adja meg, mielőtt a listát beadja: {0}";
+
+/// A VAT number on a sales document, for the client listing.
+#[derive(Debug, PartialEq)]
+enum BelgianNumber {
+    /// A valid Belgian number: its 10 digits (an old 9-digit number gets
+    /// its leading 0).
+    Valid(String),
+    /// Belgian (BE prefix, or no prefix with a Belgian or no address) but
+    /// not valid: shown, not left out.
+    Invalid,
+    /// None, or of another country: not on the listing.
+    Other,
+}
+
+fn belgian_number(vat_number: Option<&str>, country: Option<&str>) -> BelgianNumber {
+    let compact: String = vat_number
+        .unwrap_or_default()
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .collect::<String>()
+        .to_uppercase();
+    if compact.is_empty() {
+        return BelgianNumber::Other;
+    }
+    let letters = compact
+        .get(..2)
+        .filter(|p| p.chars().all(|c| c.is_ascii_alphabetic()));
+    let belgian = match letters {
+        Some(prefix) => prefix == "BE",
+        None => country.is_none_or(|c| c.trim().eq_ignore_ascii_case("BE")),
+    };
+    if !belgian {
+        return BelgianNumber::Other;
+    }
+    match kbo::from_vat_number(Some(&compact)) {
+        Some(digits) if kbo::valid(&digits) => BelgianNumber::Valid(digits),
+        _ => BelgianNumber::Invalid,
+    }
+}
+
 /// The client listing of a calendar year: customers with a Belgian VAT
 /// number and a turnover of more than the threshold (250 euro), and every
 /// customer with a credit note of an invoice of an earlier year, whatever
 /// the amount (form 725 instructions, footnote 11). One row per VAT number.
+/// A Belgian number that is not valid is not left out: the customer is
+/// listed with `invalid` (one row per customer), so the XML can be refused.
 pub async fn clients_on(
     conn: &mut PgConnection,
     pack: &Pack,
@@ -116,19 +161,34 @@ pub async fn clients_on(
         turnover: BigDecimal,
         vat: BigDecimal,
         always: bool,
+        /// The number as typed, when not valid.
+        invalid: Option<String>,
     }
     // Latest document first: its name is the one listed.
     let mut per: BTreeMap<String, Client> = BTreeMap::new();
     for row in sales_grids(conn, start, end).await? {
-        let Some(digits) = row.vat_number.as_deref().and_then(be_vat_digits) else {
-            continue;
+        let (key, invalid) = match belgian_number(row.vat_number.as_deref(), row.country.as_deref())
+        {
+            BelgianNumber::Valid(digits) => (format!("BE{digits}"), None),
+            BelgianNumber::Invalid => (
+                format!("#{}", row.customer_id),
+                Some(
+                    row.vat_number
+                        .clone()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string(),
+                ),
+            ),
+            BelgianNumber::Other => continue,
         };
-        let client = per.entry(format!("BE{digits}")).or_insert_with(|| Client {
+        let client = per.entry(key).or_insert_with(|| Client {
             customer_id: row.customer_id,
             name: row.name.clone(),
             turnover: BigDecimal::zero(),
             vat: BigDecimal::zero(),
             always: false,
+            invalid,
         });
         if in_list(&form.client_listing_base, &row.grid) {
             client.turnover += &row.amount;
@@ -149,7 +209,8 @@ pub async fn clients_on(
         .map(|(vat_number, c)| ClientListingRow {
             customer_id: c.customer_id,
             name: c.name,
-            vat_number,
+            invalid: c.invalid.is_some(),
+            vat_number: c.invalid.unwrap_or(vat_number),
             turnover: amount(&c.turnover),
             vat: amount(&c.vat),
         })
@@ -230,6 +291,30 @@ pub fn intra_vat_number(vat_number: Option<&str>, address_country: Option<&str>)
     format!("{prefix}{rest}")
 }
 
+/// A number of the intra-Community listing (as `intra_vat_number` gives
+/// it) split into its country letters and the rest, unchanged: a member
+/// state other than Belgium on `on` (EL for Greece, XI for Northern
+/// Ireland; XSD `MSCountryCodeExclBE`), the format of that state, at most
+/// 12 characters after the letters. Never cut or changed (issue #6).
+pub fn intra_number(vat_number: &str, on: NaiveDate) -> Result<(String, String), &'static str> {
+    if vat_number.is_empty() {
+        return Err(VAT_MISSING);
+    }
+    let (Some(prefix), Some(rest)) = (vat_number.get(..2), vat_number.get(2..)) else {
+        return Err(EU_VAT_INVALID);
+    };
+    let ok = prefix != "BE"
+        && eu::is_eu_vat_prefix(prefix, on)
+        && eu::vat_number_format_ok(vat_number, on)
+        && !rest.is_empty()
+        && rest.chars().count() <= 12;
+    if ok {
+        Ok((prefix.to_string(), rest.to_string()))
+    } else {
+        Err(EU_VAT_INVALID)
+    }
+}
+
 /// The first day of a year: the grids of the year's listing.
 pub fn year_start(year: i32) -> NaiveDate {
     NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or_default()
@@ -259,6 +344,14 @@ impl VatListingsRepository for PgPool {
             return Ok(XmlOutcome::NoPack);
         }
         let rows = clients_on(&mut conn, pack, year).await?;
+        let problems: Vec<String> = rows
+            .iter()
+            .filter(|r| r.invalid)
+            .map(|r| tr_format(BE_VAT_INVALID, format!("{} ({})", r.name, r.vat_number)))
+            .collect();
+        if !problems.is_empty() {
+            return Ok(XmlOutcome::Invalid(problems));
+        }
         let clients: Vec<ListedClient> = rows
             .iter()
             .map(|r| ListedClient {
@@ -303,17 +396,23 @@ impl VatListingsRepository for PgPool {
         };
         let rows = intra_on(&mut conn, pack, start, end).await?;
         let mut clients = Vec::with_capacity(rows.len());
+        let mut problems = Vec::new();
         for r in &rows {
-            let letters: String = r.vat_number.chars().take(2).collect();
-            if r.vat_number.len() < 3 || !letters.chars().all(|c| c.is_ascii_uppercase()) {
-                return Ok(XmlOutcome::Xml(XmlError::ClientVat));
+            match intra_number(&r.vat_number, start) {
+                Ok((country, vat_number)) => clients.push(IntraClient {
+                    country,
+                    vat_number,
+                    code: r.code.clone(),
+                    amount: decimal(&r.amount),
+                }),
+                Err(message) => {
+                    problems.push(tr_format(message, format!("{} ({})", r.name, r.vat_number)))
+                }
             }
-            clients.push(IntraClient {
-                country: letters,
-                vat_number: r.vat_number[2..].to_string(),
-                code: r.code.clone(),
-                amount: decimal(&r.amount),
-            });
+        }
+        if !problems.is_empty() {
+            problems.dedup();
+            return Ok(XmlOutcome::Invalid(problems));
         }
         let declarant = declarant_on(&mut conn).await?;
         let name = match period {
@@ -333,6 +432,74 @@ impl VatListingsRepository for PgPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn day() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2027, 1, 1).unwrap()
+    }
+
+    /// Issue #6: two numbers that differ only after the 12th character were
+    /// cut to the same one; now both are refused, and a valid number is
+    /// kept as it is.
+    #[test]
+    fn intra_numbers_are_checked_not_cut() {
+        for wrong in ["NL123456789B019", "NL123456789B018"] {
+            assert_eq!(intra_number(wrong, day()), Err(EU_VAT_INVALID), "{wrong}");
+        }
+        assert_eq!(
+            intra_number("NL123456789B01", day()),
+            Ok(("NL".into(), "123456789B01".into()))
+        );
+        assert_eq!(
+            intra_number("FR12345678901", day()),
+            Ok(("FR".into(), "12345678901".into()))
+        );
+        assert_eq!(
+            intra_number(&intra_vat_number(Some("GR 123456789"), None), day()),
+            Ok(("EL".into(), "123456789".into()))
+        );
+        // Not another member state: Belgium, the ISO code of Greece, the
+        // United Kingdom, an unknown prefix.
+        for wrong in [
+            "BE0123456749",
+            "GR123456789",
+            "GB123456789",
+            "QQ123456789",
+            "NL",
+            "N",
+        ] {
+            assert_eq!(intra_number(wrong, day()), Err(EU_VAT_INVALID), "{wrong}");
+        }
+        // The format of the state: too short, letters where digits go.
+        for wrong in ["DE12345678", "FR1234567890", "ATU1234567"] {
+            assert_eq!(intra_number(wrong, day()), Err(EU_VAT_INVALID), "{wrong}");
+        }
+        assert_eq!(intra_number("", day()), Err(VAT_MISSING));
+    }
+
+    #[test]
+    fn belgian_numbers_of_the_client_listing() {
+        use BelgianNumber::*;
+        assert_eq!(
+            belgian_number(Some("BE 0123.456.749"), None),
+            Valid("0123456749".into())
+        );
+        // An old 9-digit number gets its leading 0.
+        assert_eq!(
+            belgian_number(Some("BE123456749"), Some("BE")),
+            Valid("0123456749".into())
+        );
+        assert_eq!(
+            belgian_number(Some("1123456770"), Some("BE")),
+            Valid("1123456770".into())
+        );
+        assert_eq!(belgian_number(Some("BE0123456748"), None), Invalid);
+        assert_eq!(belgian_number(Some("1123456749"), None), Invalid);
+        assert_eq!(belgian_number(Some("BE 12345"), None), Invalid);
+        assert_eq!(belgian_number(Some("NL123456789B01"), Some("BE")), Other);
+        assert_eq!(belgian_number(Some("123456789"), Some("NL")), Other);
+        assert_eq!(belgian_number(Some(""), Some("BE")), Other);
+        assert_eq!(belgian_number(None, Some("BE")), Other);
+    }
 
     #[test]
     fn test_intra_vat_number() {

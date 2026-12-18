@@ -14,12 +14,22 @@
   "vat_return": [
     {
       "key": "form_625",
-      "file": "vat_return_grids.json",
+      "file": "vat_return_grids_2010.json",
       "valid_from": "2010-01-01",
       "source": {
         "law": "Periodic VAT return, form 625 (KB nr. 1 art. 18); Intervat XSD NewTVA-in_v0_9 (2023-12-31)",
         "url": "https://finances.belgium.be/fr/E-services/Intervat",
-        "note": "Rules per grid with their sources: docs/vat-return.md, As built. valid_from: the grid layout with grids 44 and 88 for intra-Community services, in use since the VAT package of 1 January 2010 (to verify); later changes to single grids are not recorded as versions. The grid codes of the XML follow the XSD NewTVA-in_v0_9 (2023-12-31)."
+        "note": "Rules per grid with their sources: docs/vat-return.md, As built. valid_from: the grid layout with grids 44 and 88 for intra-Community services, in use since the VAT package of 1 January 2010 (to verify); later changes to single grids are not recorded as versions, except grid 91 (next version). The grid codes of the XML follow the XSD NewTVA-in_v0_9 (2023-12-31)."
+      }
+    },
+    {
+      "key": "form_625",
+      "file": "vat_return_grids.json",
+      "valid_from": "2021-10-01",
+      "source": {
+        "law": "Law of 2 April 2021 (abolition of the December VAT advance, KB nr. 1 art. 19); FPS Finance, Intervat archive, notice of 11 January 2022 on grid 91",
+        "url": "https://financien.belgium.be/nl/E-services/Intervat/archief",
+        "note": "Grid 91 (the advance paid in December) is no longer a grid of the return: the first returns without it are December 2021 and the fourth quarter of 2021, so this version starts with the periods of October 2021 (a monthly return of October or November never had grid 91). Older returns keep their grid 91 with the previous version. Dates to verify against the notice."
       }
     }
   ],

@@ -93,6 +93,9 @@ pub enum XmlOutcome {
     File(XmlFile),
     NoPack,
     Xml(XmlError),
+    /// The data of named customers must be corrected first (messages
+    /// already translated).
+    Invalid(Vec<String>),
 }
 
 #[cfg_attr(test, automock)]

@@ -95,7 +95,6 @@ describe("vat returns service", () => {
                 updated_at: "v1",
                 grid_61: "12.50",
                 grid_62: "",
-                grid_91: "",
             },
             "token",
         );
@@ -107,8 +106,7 @@ describe("vat returns service", () => {
             updated_at: "v1",
             grid_61: "12.50",
             grid_62: "",
-            grid_91: "",
-            manual_grids: { "61": "12.50", "62": "", "91": "" },
+            manual_grids: { "61": "12.50", "62": "" },
         });
     });
 

@@ -21,6 +21,7 @@ import React, { useCallback, useEffect } from "react";
 import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Label } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Card,
     CardContent,
@@ -82,8 +83,12 @@ export default function ClientListing({
             saveBlob(result.data, `klantenlisting-${shown}.xml`);
     };
 
+    // A Belgian number that is not valid: shown apart, not in the totals;
+    // the XML is refused until it is corrected.
+    const invalid = rows.filter((row) => row.invalid === true);
+    const listed = rows.filter((row) => row.invalid !== true);
     const sum = (pick: (row: ClientListingRow) => string | null) =>
-        rows.reduce((total, row) => total + apiToCents(pick(row)), 0);
+        listed.reduce((total, row) => total + apiToCents(pick(row)), 0);
 
     return (
         <Card>
@@ -119,13 +124,34 @@ export default function ClientListing({
                             type="button"
                             variant="outline"
                             className="ml-auto"
-                            disabled={rows.length === 0}
+                            disabled={rows.length === 0 || invalid.length > 0}
                             onClick={() => void handleDownload()}
                         >
                             {t("vat.download_xml")} <Download />
                         </Button>
                     </Can>
                 </form>
+                {invalid.length > 0 ? (
+                    <Alert variant="destructive" data-testid="listing-invalid">
+                        <AlertDescription>
+                            <p>{t("vat.client_listing_invalid")}</p>
+                            <ul className="mt-2 list-disc pl-5">
+                                {invalid.map((row, index) => (
+                                    <li key={row.customer_id ?? index}>
+                                        {row.name ?? ""}:{" "}
+                                        <span className="font-mono">
+                                            {row.vat_number ?? ""}
+                                        </span>{" "}
+                                        ({t("vat.turnover")}{" "}
+                                        {formatAmount(text(row.turnover))},{" "}
+                                        {t("vat.vat_amount")}{" "}
+                                        {formatAmount(text(row.vat))})
+                                    </li>
+                                ))}
+                            </ul>
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
                 {rows.length === 0 ? (
                     <p className="text-sm">{t("vat.no_rows")}</p>
                 ) : (
@@ -143,7 +169,7 @@ export default function ClientListing({
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {rows.map((row, index) => (
+                            {listed.map((row, index) => (
                                 <TableRow
                                     key={row.customer_id ?? index}
                                     data-testid="listing-row"

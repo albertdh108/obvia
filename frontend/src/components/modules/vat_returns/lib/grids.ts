@@ -36,11 +36,22 @@ export const GRID_SECTIONS = [
     { key: "advance", grids: ["91"] },
 ] as const;
 
+/**
+ * Abolished grids: shown only on an older return that has an amount in
+ * them (grid 91, the December advance, up to September 2021): the server
+ * counts it in `grids` only for those periods.
+ */
+export const ABOLISHED_GRIDS = ["91"] as const;
+
+export function isAbolishedGrid(code: string): boolean {
+    return (ABOLISHED_GRIDS as readonly string[]).includes(code);
+}
+
 export type GridSection = (typeof GRID_SECTIONS)[number]["key"];
 export type GridCode = (typeof GRID_SECTIONS)[number]["grids"][number];
 
 /** Entered by hand while the return is draft; they have no lines. */
-export const MANUAL_GRIDS = ["61", "62", "91"] as const;
+export const MANUAL_GRIDS = ["61", "62"] as const;
 export type ManualGrid = (typeof MANUAL_GRIDS)[number];
 
 export function isManualGrid(code: string): code is ManualGrid {
@@ -49,7 +60,12 @@ export function isManualGrid(code: string): code is ManualGrid {
 
 /** The balance grids are computed from the others and have no lines. */
 export function hasLines(code: GridCode): boolean {
-    return !isManualGrid(code) && code !== "71" && code !== "72";
+    return (
+        !isManualGrid(code) &&
+        !isAbolishedGrid(code) &&
+        code !== "71" &&
+        code !== "72"
+    );
 }
 
 type GridValue = string | number | null | undefined;

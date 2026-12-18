@@ -61,7 +61,8 @@ pub enum XmlError {
     Empty,
     /// Not a whole month or quarter.
     Period,
-    /// A customer on the intra-Community listing has no VAT number.
+    /// A customer on the intra-Community listing has no VAT number, or
+    /// one longer than the XSD takes.
     ClientVat,
     /// The company's pack files no Intervat XML.
     NoFiling,
@@ -81,32 +82,18 @@ impl XmlError {
             }
             XmlError::Empty => "A listán nincs ügyfél; nincs mit beadni",
             XmlError::Period => "Az időszak egy teljes hónap vagy negyedév kell legyen",
-            XmlError::ClientVat => "Egy ügyfélnek a listán nincs adószáma",
+            XmlError::ClientVat => "Egy ügyfélnek a listán nincs vagy hibás az adószáma",
             XmlError::NoFiling => "A cég országcsomagja nem készít Intervat XML-fájlt",
             XmlError::GridCode => "Egy rovatkód nem rovatszám; az XML nem készíthető el",
         }
     }
 }
 
-/// The 10 digits of a Belgian VAT number ("BE 0123.456.789" -> "0123456789").
+/// The 10 digits of a Belgian VAT number ("BE 0123.456.789" -> "0123456789"),
+/// with a valid check number (modulo 97, `countries::be::kbo`).
 pub fn be_vat_digits(text: &str) -> Option<String> {
-    let digits: String = text
-        .trim()
-        .trim_start_matches(|c: char| c.eq_ignore_ascii_case(&'b') || c.eq_ignore_ascii_case(&'e'))
-        .chars()
-        .filter(|c| c.is_ascii_digit())
-        .collect();
-    let valid = digits.len() == 10
-        && matches!(digits.as_bytes()[0], b'0' | b'1')
-        && text
-            .trim()
-            .chars()
-            .filter(|c| c.is_ascii_alphabetic())
-            .collect::<String>()
-            .to_uppercase()
-            .trim_start_matches("BE")
-            .is_empty();
-    valid.then_some(digits)
+    use crate::countries::be::kbo;
+    kbo::from_text(text).filter(|digits| kbo::valid(digits))
 }
 
 pub fn escape(text: &str) -> String {
@@ -299,6 +286,14 @@ pub fn intra_listing(
     if clients.is_empty() {
         return Err(XmlError::Empty);
     }
+    // Never cut a number to fit (issue #6): the XSD takes at most 12
+    // characters after the country letters; the caller checks the format.
+    if clients
+        .iter()
+        .any(|c| c.vat_number.is_empty() || c.vat_number.chars().count() > 12)
+    {
+        return Err(XmlError::ClientVat);
+    }
     let sum: BigDecimal = clients.iter().map(|c| c.amount.clone()).sum();
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = write!(
@@ -321,7 +316,7 @@ pub fn intra_listing(
              <Code>{}</Code><Amount>{}</Amount></IntraClient>",
             i + 1,
             escape(&client.country),
-            escape(&cut(&client.vat_number, 12)),
+            escape(&client.vat_number),
             escape(&client.code),
             amount(&client.amount)
         );
@@ -389,10 +384,24 @@ pub mod tests {
             be_vat_digits("BE 0123.456.749").as_deref(),
             Some("0123456749")
         );
-        assert_eq!(be_vat_digits("1123456749").as_deref(), Some("1123456749"));
+        // The check number: 97 - (first eight digits mod 97) (issue #6).
+        for (number, valid) in [
+            ("0123456749", true),
+            ("0123456748", false),
+            ("1123456749", false),
+            ("1123456770", true),
+            ("2123456749", false),
+            ("123456789", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                be_vat_digits(number).as_deref(),
+                valid.then_some(number),
+                "{number}"
+            );
+        }
         assert_eq!(be_vat_digits("NL123456789B01"), None);
         assert_eq!(be_vat_digits("BE 2123456749"), None);
-        assert_eq!(be_vat_digits(""), None);
     }
 
     #[test]

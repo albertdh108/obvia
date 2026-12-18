@@ -61,6 +61,7 @@ import {
     gridAmount,
     gridText,
     hasLines,
+    isAbolishedGrid,
     isManualGrid,
     type ManualGrid,
     MANUAL_GRIDS,
@@ -131,7 +132,6 @@ export default function View() {
                     updated_at: data.updated_at ?? "",
                     grid_61: manualToApi(form["61"]),
                     grid_62: manualToApi(form["62"]),
-                    grid_91: manualToApi(form["91"]),
                 },
             }),
         ).unwrap();
@@ -345,45 +345,58 @@ export default function View() {
                             {t("vat.manual_hint")}
                         </p>
                     ) : null}
-                    {GRID_SECTIONS.map((section) => (
-                        <section key={section.key} data-testid="grid-section">
-                            <h3 className="mb-2 font-semibold">
-                                {t(`vat.sections.${section.key}`)}
-                            </h3>
-                            <Table>
-                                <TableBody>
-                                    {section.grids.map((code) => (
-                                        <TableRow
-                                            key={code}
-                                            data-testid={`grid-${code}`}
-                                        >
-                                            <TableCell className="w-16 font-mono">
-                                                {hasLines(code) ? (
-                                                    <button
-                                                        type="button"
-                                                        className="underline"
-                                                        onClick={() =>
-                                                            setGrid(code)
-                                                        }
-                                                    >
-                                                        {code}
-                                                    </button>
-                                                ) : (
-                                                    code
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {t(`vat.grids.g${code}`)}
-                                            </TableCell>
-                                            <TableCell className="w-48 text-right">
-                                                {amountCell(code)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </section>
-                    ))}
+                    {GRID_SECTIONS.map((section) => ({
+                        ...section,
+                        // An abolished grid only where an older return has it.
+                        grids: section.grids.filter(
+                            (code) =>
+                                !isAbolishedGrid(code) ||
+                                gridAmount(data, code) !== "",
+                        ),
+                    }))
+                        .filter((section) => section.grids.length > 0)
+                        .map((section) => (
+                            <section
+                                key={section.key}
+                                data-testid="grid-section"
+                            >
+                                <h3 className="mb-2 font-semibold">
+                                    {t(`vat.sections.${section.key}`)}
+                                </h3>
+                                <Table>
+                                    <TableBody>
+                                        {section.grids.map((code) => (
+                                            <TableRow
+                                                key={code}
+                                                data-testid={`grid-${code}`}
+                                            >
+                                                <TableCell className="w-16 font-mono">
+                                                    {hasLines(code) ? (
+                                                        <button
+                                                            type="button"
+                                                            className="underline"
+                                                            onClick={() =>
+                                                                setGrid(code)
+                                                            }
+                                                        >
+                                                            {code}
+                                                        </button>
+                                                    ) : (
+                                                        code
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {t(`vat.grids.g${code}`)}
+                                                </TableCell>
+                                                <TableCell className="w-48 text-right">
+                                                    {amountCell(code)}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </section>
+                        ))}
                 </CardContent>
             </Card>
         </>

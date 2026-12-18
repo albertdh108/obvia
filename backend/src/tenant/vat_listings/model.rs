@@ -25,11 +25,15 @@ use uuid::Uuid;
 pub struct ClientListingRow {
     pub customer_id: Uuid,
     pub name: String,
-    /// "BE" and 10 digits.
+    /// "BE" and 10 digits; as typed when `invalid`.
     pub vat_number: String,
     /// Turnover excluding VAT, net of credit notes.
     pub turnover: String,
     pub vat: String,
+    /// A Belgian VAT number that is not valid (check digits): the customer
+    /// is not left out but shown, and the XML is refused until it is
+    /// corrected.
+    pub invalid: bool,
 }
 
 /// A customer and code on the intra-Community listing.

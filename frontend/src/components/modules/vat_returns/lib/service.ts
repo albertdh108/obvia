@@ -78,7 +78,6 @@ export interface ManualGridsInput {
     updated_at: string;
     grid_61: string;
     grid_62: string;
-    grid_91: string;
 }
 
 export function update(
@@ -97,7 +96,6 @@ export function update(
             manual_grids: {
                 "61": input.grid_61,
                 "62": input.grid_62,
-                "91": input.grid_91,
             },
         },
     });

@@ -1422,7 +1422,7 @@ export const en: Translation = {
         saved: "The grids have been saved.",
         deleted: "The return has been deleted.",
         manual_hint:
-            "Grids 61, 62 and 91 are entered by hand while the return is a draft.",
+            "Grids 61 and 62 are entered by hand while the return is a draft. Grid 91 (the December advance) is abolished since 2021.",
         grid: "Grid",
         amount: "Amount",
         lines_title: "Grid {{grid}}: the entries",
@@ -1447,7 +1447,7 @@ export const en: Translation = {
             due: "IV. VAT due",
             deductible: "V. Deductible VAT",
             balance: "VI. Balance",
-            advance: "VII. Advance",
+            advance: "VII. Advance (abolished since 2021)",
         },
         grids: {
             g00: "Transactions under a special scheme",
@@ -1499,6 +1499,8 @@ export const en: Translation = {
             S: "S: service",
         },
         no_rows: "No customers in this listing.",
+        client_listing_invalid:
+            "Invalid Belgian VAT number (check digits): the listing can only be filed once these customers are corrected.",
         client_listing_hint:
             "Customers with a Belgian VAT number and at least 250 euro turnover in the year.",
     },

@@ -895,19 +895,13 @@ mod tests {
             ("46L", "5.00"),
             ("46T", "5.00"),
         ]);
-        let manual = grids(&[
-            ("61", "10.00"),
-            ("62", "0"),
-            ("91", "99.00"),
-            ("12", "1.00"),
-        ]);
+        let manual = grids(&[("61", "10.00"), ("62", "0"), ("12", "1.00")]);
         let t = be_test_pack().totals(&computed, &manual);
         assert_eq!(t.due, d("220.00"));
         assert_eq!(t.deductible, d("50.00"));
         assert_eq!(t.grids.get("71"), Some(&d("170.00")));
         assert_eq!(t.grids.get("72"), None);
         assert_eq!(t.grids.get("46"), Some(&d("10.00")));
-        assert_eq!(t.grids.get("91"), Some(&d("99.00")));
         assert_eq!(t.grids.get("12"), None);
         let t = be_test_pack().totals(&grids(&[("59", "30.00")]), &Grids::new());
         assert_eq!(t.grids.get("72"), Some(&d("30.00")));
@@ -1006,6 +1000,37 @@ mod tests {
         let mut pack = negative_pack();
         pack.sales[0].credit_vat = Some("1aB".into());
         assert!(pack.validate().is_err());
+    }
+
+    /// Grid 91 (the December advance) is abolished (issue #6): not a grid of
+    /// the returns from the fourth quarter of 2021; an older return keeps
+    /// it, so a stored amount stays visible.
+    #[test]
+    fn grid_91_only_in_returns_before_its_abolition() {
+        let day = |y, m| NaiveDate::from_ymd_opt(y, m, 1).unwrap();
+        let manual = grids(&[("61", "10.00"), ("91", "99.00")]);
+        for (start, kept) in [
+            (day(2020, 12), true),
+            (day(2021, 7), true),
+            (day(2021, 10), false),
+            (day(2021, 12), false),
+            (day(2025, 10), false),
+            (day(2025, 12), false),
+            (day(2026, 10), false),
+            (day(2026, 12), false),
+        ] {
+            let pack = crate::countries::be::vat_return_pack(start).unwrap();
+            assert_eq!(
+                pack.form.manual.contains(&"91".to_string()),
+                kept,
+                "{start}"
+            );
+            let totals = pack.totals(&Grids::new(), &manual);
+            assert_eq!(totals.grids.contains_key("91"), kept, "{start}");
+            assert_eq!(totals.grids.get("61"), Some(&d("10.00")), "{start}");
+            // Never in the XML (not in the XSD of 2023).
+            assert!(!pack.form.xml_grids.contains(&"91".to_string()), "{start}");
+        }
     }
 
     fn be_test_pack_json() -> serde_json::Value {

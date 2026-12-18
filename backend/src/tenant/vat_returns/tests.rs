@@ -80,11 +80,11 @@ UPDATE invoicing_settings SET
  vat_settlement_payable_account_id = '00000000-0000-0000-0000-00000000a452',
  vat_settlement_recoverable_account_id = '00000000-0000-0000-0000-00000000a412';
 INSERT INTO customers (id, name, status, customer_type, vat_number, is_customer, is_supplier, created_by_id) VALUES
- ('00000000-0000-0000-0000-0000000c0001', 'Klant BE', 'active', 'company', 'BE0987654321', true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0001', 'Klant BE', 'active', 'company', 'BE0987654394', true, false, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0002', 'Client FR', 'active', 'company', 'FR12345678901', true, false, '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000c0003', 'Leverancier BE', 'active', 'company', 'BE0111222333', false, true, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0003', 'Leverancier BE', 'active', 'company', 'BE0111222376', false, true, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0004', 'Lieferant DE', 'active', 'company', 'DE123456789', false, true, '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000c0005', 'Kleine klant', 'active', 'company', 'BE0222333444', true, false, '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-0000000c0005', 'Kleine klant', 'active', 'company', 'BE0222333403', true, false, '00000000-0000-0000-0000-000000000001');
 INSERT INTO taxes (id, rate, description, country_code, tax_category, created_by_id) VALUES
  ('00000000-0000-0000-0000-000000000021', 21, 'Btw 21%', 'BE', 'S', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000007', 0, 'Btw 0% S (unknown to the pack)', 'BE', 'S', '00000000-0000-0000-0000-000000000001');
@@ -546,7 +546,7 @@ async fn vat_return_on_a_database() {
             clients[0].turnover.as_str(),
             clients[0].vat.as_str()
         ),
-        ("BE0987654321", "1050.00", "210.00")
+        ("BE0987654394", "1050.00", "210.00")
     );
     let XmlOutcome::File(file) = VatReturnsRepository::xml(&pool, id).await.unwrap() else {
         panic!("no xml");
@@ -560,7 +560,7 @@ async fn vat_return_on_a_database() {
     // Customer data changed after the documents: the listings keep the
     // copies on the documents.
     sqlx::query(
-        "UPDATE customers SET name = 'Nieuwe naam', vat_number = 'BE0555666777' WHERE id = $1",
+        "UPDATE customers SET name = 'Nieuwe naam', vat_number = 'BE0555666775' WHERE id = $1",
     )
     .bind(Uuid::from_u128(0xc0001))
     .execute(&pool)
@@ -572,7 +572,7 @@ async fn vat_return_on_a_database() {
         .unwrap();
     assert_eq!(
         (clients[0].name.as_str(), clients[0].vat_number.as_str()),
-        ("Klant BE", "BE0987654321")
+        ("Klant BE", "BE0987654394")
     );
 
     assert_eq!(close_return(&pool, id).await, CloseOutcome::Closed);
@@ -691,8 +691,8 @@ async fn vat_return_on_a_database() {
     assert_eq!(
         small,
         vec![
-            ("BE0222333444", "-10.00", "-2.10"),
-            ("BE0987654321", "1050.00", "210.00")
+            ("BE0222333403", "-10.00", "-2.10"),
+            ("BE0987654394", "1050.00", "210.00")
         ]
     );
 
@@ -748,6 +748,75 @@ async fn vat_return_on_a_database() {
         XmlOutcome::File(_)
     ));
     assert_eq!(close_return(&pool, q3).await, CloseOutcome::Closed);
+
+    // Issue #6: a Belgian number with a wrong check number is not left out
+    // of the client listing but shown, and its XML refused; an
+    // intra-Community number is not cut to fit but refused.
+    sqlx::query(
+        "INSERT INTO customers (id, name, status, customer_type, vat_number, is_customer, is_supplier, created_by_id) VALUES
+         ('00000000-0000-0000-0000-0000000c0006', 'Oud nummer', 'active', 'company', 'BE0987654321', true, false, $1::uuid),
+         ('00000000-0000-0000-0000-0000000c0007', 'Klant NL', 'active', 'company', 'NL123456789B019', true, false, $1::uuid)",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let wrong_be = sales_draft(&pool, 50, 6, "2027-10-05", TAX_21, "400.00").await;
+    let wrong_nl = sales_draft(&pool, 51, 7, "2027-10-06", TAX_K, "300.00").await;
+    for id in [wrong_be, wrong_nl] {
+        assert_eq!(
+            finalize_sale(&pool, id).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+    }
+    let clients = VatListingsRepository::clients(&pool, 2027)
+        .await
+        .unwrap()
+        .unwrap();
+    let wrong: Vec<(&str, &str, &str, bool)> = clients
+        .iter()
+        .filter(|c| c.invalid)
+        .map(|c| {
+            (
+                c.name.as_str(),
+                c.vat_number.as_str(),
+                c.turnover.as_str(),
+                c.invalid,
+            )
+        })
+        .collect();
+    assert_eq!(wrong, vec![("Oud nummer", "BE0987654321", "400.00", true)]);
+    match VatListingsRepository::clients_xml(&pool, 2027)
+        .await
+        .unwrap()
+    {
+        XmlOutcome::Invalid(problems) => {
+            assert_eq!(problems.len(), 1);
+            assert!(
+                problems[0].contains("Oud nummer (BE0987654321)"),
+                "{problems:?}"
+            );
+        }
+        other => panic!("not refused: {other:?}"),
+    }
+    let (q4_start, q4_end) = ("2027-10-01".parse().unwrap(), "2027-12-31".parse().unwrap());
+    let intra = VatListingsRepository::intra(&pool, q4_start, q4_end)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(intra[0].vat_number, "NL123456789B019");
+    match VatListingsRepository::intra_xml(&pool, q4_start, q4_end)
+        .await
+        .unwrap()
+    {
+        XmlOutcome::Invalid(problems) => {
+            assert!(
+                problems[0].contains("Klant NL (NL123456789B019)"),
+                "{problems:?}"
+            );
+        }
+        other => panic!("not refused: {other:?}"),
+    }
 
     // A late purchase whose first open day has no fiscal year is refused.
     sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2027-12-31'")
