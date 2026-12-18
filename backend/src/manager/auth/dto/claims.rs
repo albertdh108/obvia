@@ -100,6 +100,11 @@ pub struct Claims {
     /// before R4c) reads as false.
     #[serde(default)]
     mfa: bool,
+    /// The setup counter of the second factor (`users.mfa_epoch`) when it
+    /// was passed; turning it on, off or resetting it raises the counter,
+    /// and a token with an older one no longer passes.
+    #[serde(default)]
+    mfa_epoch: i32,
 }
 
 impl Claims {
@@ -147,6 +152,7 @@ impl Claims {
             family_id,
             active_tenant,
             mfa: false,
+            mfa_epoch: 0,
         }
     }
 
@@ -159,6 +165,24 @@ impl Claims {
     /// Whether the login of this token passed the second factor.
     pub fn mfa(&self) -> bool {
         self.mfa
+    }
+
+    /// The same claims, with the setup counter the second factor was
+    /// passed at.
+    pub fn with_mfa_epoch(mut self, epoch: i32) -> Self {
+        self.mfa_epoch = epoch;
+        self
+    }
+
+    /// The setup counter the second factor was passed at.
+    pub fn mfa_epoch(&self) -> i32 {
+        self.mfa_epoch
+    }
+
+    /// The passed second factor, as given to a new token: its setup
+    /// counter, or none.
+    pub fn passed_epoch(&self) -> Option<i32> {
+        self.mfa.then_some(self.mfa_epoch)
     }
 
     /// Attempts to create an instance of the struct by decoding and validating a JWT.
@@ -382,7 +406,11 @@ mod tests {
         )
         .unwrap();
         assert!(!claims.mfa());
-        assert!(claims.clone().with_mfa(true).mfa());
+        assert_eq!(claims.mfa_epoch(), 0);
+        assert_eq!(claims.passed_epoch(), None);
+        let passed = claims.clone().with_mfa(true).with_mfa_epoch(3);
+        assert!(passed.mfa());
+        assert_eq!(passed.passed_epoch(), Some(3));
     }
 
     #[test]

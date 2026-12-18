@@ -22,6 +22,7 @@ import * as api from "./service";
 
 // The screens pass `silent` and show a refusal next to what was refused.
 type Code = { code: string };
+type Password = { password: string };
 
 export const twoFactorStatus = createApiThunk(
     "two_factor/status",
@@ -29,11 +30,13 @@ export const twoFactorStatus = createApiThunk(
 );
 export const twoFactorStart = createApiThunk(
     "two_factor/setup",
-    (_args: object, token, signal) => api.startSetup(token, signal),
+    (args: Password, token, signal) =>
+        api.startSetup(args.password, token, signal),
 );
 export const twoFactorConfirm = createApiThunk(
     "two_factor/confirm",
-    (args: Code, token, signal) => api.confirmSetup(args.code, token, signal),
+    (args: Code & Password, token, signal) =>
+        api.confirmSetup(args.code, args.password, token, signal),
 );
 export const twoFactorRenewCodes = createApiThunk(
     "two_factor/recovery_codes",

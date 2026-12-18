@@ -4158,6 +4158,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "La vérification en deux étapes ne peut pas être désactivée tant que votre rôle l'exige",
     },
     Entry {
+        hu: "Hibás jelszó",
+        en: "Incorrect password",
+        nl: "Onjuist wachtwoord",
+        fr: "Mot de passe incorrect",
+    },
+    Entry {
         hu: "A kétlépcsős azonosító titok nem olvasható; forduljon a rendszergazdához",
         en: "The two-factor authentication secret cannot be read; contact the system administrator",
         nl: "Het geheim van de tweestapsverificatie is onleesbaar; neem contact op met de systeembeheerder",

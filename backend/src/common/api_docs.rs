@@ -541,8 +541,7 @@ mod tests {
                 } else if method == "put"
                     || (method == "post"
                         && path != "/api/auth/t/refresh"
-                        && path != "/api/auth/t/logout"
-                        && path != "/api/users/two_factor/setup")
+                        && path != "/api/auth/t/logout")
                     || path == "/api/auth/resend_email_verification"
                 {
                     assert!(

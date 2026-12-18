@@ -145,6 +145,8 @@ pub struct UserState {
     pub two_factor_on: bool,
     /// Since when a role requires the second factor (R4c).
     pub two_factor_required_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// The setup counter of the second factor (`mfa_epoch`).
+    pub two_factor_epoch: i32,
 }
 
 #[async_trait]
@@ -181,12 +183,12 @@ impl MembershipRepository for PgPool {
         .await?)
     }
     async fn user_state(&self, user_id: Uuid) -> RepositoryResult<UserState> {
-        type Row = (bool, bool, bool, Option<chrono::DateTime<chrono::Utc>>);
+        type Row = (bool, bool, bool, Option<chrono::DateTime<chrono::Utc>>, i32);
         let row: Option<Row> = sqlx::query_as(
             "SELECT deleted_at IS NULL AND status NOT IN ('suspended', 'disabled', 'locked'),
                     is_instance_admin,
                     is_mfa_enabled AND (mfa_secret_enc IS NOT NULL OR mfa_secret IS NOT NULL),
-                    mfa_required_at
+                    mfa_required_at, mfa_epoch
              FROM users WHERE id = $1",
         )
         .bind(user_id)
@@ -194,11 +196,14 @@ impl MembershipRepository for PgPool {
         .await?;
         Ok(row.map_or(
             UserState::default(),
-            |(active, instance_admin, two_factor_on, two_factor_required_at)| UserState {
-                active,
-                instance_admin,
-                two_factor_on,
-                two_factor_required_at,
+            |(active, instance_admin, two_factor_on, two_factor_required_at, two_factor_epoch)| {
+                UserState {
+                    active,
+                    instance_admin,
+                    two_factor_on,
+                    two_factor_required_at,
+                    two_factor_epoch,
+                }
             },
         ))
     }
@@ -914,7 +919,7 @@ pub async fn reset_two_factor(
     sqlx::query(
         "UPDATE users SET is_mfa_enabled = false, mfa_secret = NULL, mfa_secret_enc = NULL,
                 mfa_pending_secret_enc = NULL, mfa_last_step = NULL, mfa_failures = 0,
-                mfa_locked_until = NULL
+                mfa_locked_until = NULL, mfa_epoch = mfa_epoch + 1
          WHERE id = $1",
     )
     .bind(user_id)

@@ -891,6 +891,7 @@ export const fr: Translation = {
             "La vérification en deux étapes est activée, mais cette connexion ne l'a pas utilisée. Reconnectez-vous avec le code de votre application.",
         login_again: "Me reconnecter",
         logout: "Se déconnecter",
+        password: "Votre mot de passe, pour confirmer",
         start: "Commencer la configuration",
         step_scan:
             "Scannez le code QR avec une application d'authentification (par exemple Google Authenticator, Microsoft Authenticator ou Aegis).",

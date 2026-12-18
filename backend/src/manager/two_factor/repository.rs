@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use crate::common::error::RepositoryResult;
 
-use super::{LOCK_MINUTES, MAX_FAILURES};
+use super::LOCK_MINUTES;
 
 /// A user's second factor as stored.
 #[derive(Debug, Clone, Default, PartialEq, Eq, FromRow)]
@@ -47,6 +47,25 @@ pub struct TwoFactorRow {
     pub instance_admin: bool,
     /// Recovery codes not used yet.
     pub recovery_left: i64,
+    /// The setup counter (`mfa_epoch`), carried by the token's claim.
+    pub epoch: i32,
+}
+
+impl TwoFactorRow {
+    /// On, with a secret: `is_mfa_enabled` without one counts as not set
+    /// up (it can be set up again).
+    pub fn is_on(&self) -> bool {
+        self.enabled && (self.secret_enc.is_some() || self.plain_secret.is_some())
+    }
+}
+
+/// An attempt at the second factor, counted before it is checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Attempt {
+    /// The number of this attempt since the last success or lock.
+    Counted(i32),
+    /// Locked until then; not counted.
+    Locked(Option<DateTime<Utc>>),
 }
 
 #[cfg_attr(test, automock)]
@@ -59,13 +78,15 @@ pub trait TwoFactorRepository: Send + Sync {
     /// A new secret being set up (replaces an earlier one not confirmed).
     async fn set_pending(&self, user_id: Uuid, sealed: Vec<u8>) -> RepositoryResult<()>;
     /// Turns the pending secret on, with the step of its confirming code
-    /// and new recovery codes; false when there is no pending secret or the
-    /// second factor is already on.
+    /// and new recovery codes, and raises the setup counter; false when the
+    /// pending secret is not `expected` (another setup started meanwhile)
+    /// or the second factor is already on.
     async fn enable(
         &self,
         user_id: Uuid,
         step: i64,
         code_hashes: Vec<Vec<u8>>,
+        expected: Vec<u8>,
     ) -> RepositoryResult<bool>;
     /// Replaces the recovery codes.
     async fn replace_recovery_codes(
@@ -79,10 +100,15 @@ pub trait TwoFactorRepository: Send + Sync {
     /// Uses a recovery code once. Resets the failures. False: unknown or
     /// used.
     async fn use_recovery_code(&self, user_id: Uuid, code_hash: Vec<u8>) -> RepositoryResult<bool>;
-    /// Counts a wrong code; at `MAX_FAILURES` in a row the second factor is
-    /// locked for `LOCK_MINUTES`. True: it is locked now.
-    async fn record_failure(&self, user_id: Uuid) -> RepositoryResult<bool>;
-    /// Turns the second factor off and removes its secret and codes.
+    /// Counts an attempt before it is checked, in one statement (parallel
+    /// attempts each get their own number); not while locked. A success
+    /// resets the count (`accept_step`, `use_recovery_code`, `enable`).
+    async fn begin_attempt(&self, user_id: Uuid) -> RepositoryResult<Attempt>;
+    /// Locks the second factor for `LOCK_MINUTES` and resets the count;
+    /// false when it is already locked (another attempt locked it).
+    async fn lock(&self, user_id: Uuid) -> RepositoryResult<bool>;
+    /// Turns the second factor off, removes its secret and codes and raises
+    /// the setup counter.
     async fn disable(&self, user_id: Uuid) -> RepositoryResult<()>;
     /// Records that a role requires the second factor (the grace period
     /// starts at the first time).
@@ -102,6 +128,7 @@ impl TwoFactorRepository for PgPool {
                     u.mfa_secret_enc AS secret_enc, u.mfa_pending_secret_enc AS pending_enc,
                     u.mfa_failures AS failures, u.mfa_locked_until AS locked_until,
                     u.mfa_required_at AS required_at, u.is_instance_admin AS instance_admin,
+                    u.mfa_epoch AS epoch,
                     (SELECT count(*) FROM mfa_recovery_codes c
                      WHERE c.user_id = u.id AND c.used_at IS NULL) AS recovery_left
              FROM users u WHERE u.id = $1 AND u.deleted_at IS NULL",
@@ -134,16 +161,19 @@ impl TwoFactorRepository for PgPool {
         user_id: Uuid,
         step: i64,
         code_hashes: Vec<Vec<u8>>,
+        expected: Vec<u8>,
     ) -> RepositoryResult<bool> {
         let mut tx = self.begin().await?;
         let done = sqlx::query(
             "UPDATE users SET is_mfa_enabled = true, mfa_secret_enc = mfa_pending_secret_enc,
                     mfa_pending_secret_enc = NULL, mfa_secret = NULL, mfa_last_step = $2,
-                    mfa_failures = 0, mfa_locked_until = NULL
-             WHERE id = $1 AND NOT is_mfa_enabled AND mfa_pending_secret_enc IS NOT NULL",
+                    mfa_failures = 0, mfa_locked_until = NULL, mfa_epoch = mfa_epoch + 1
+             WHERE id = $1 AND mfa_pending_secret_enc = $3
+               AND NOT (is_mfa_enabled AND (mfa_secret_enc IS NOT NULL OR mfa_secret IS NOT NULL))",
         )
         .bind(user_id)
         .bind(step)
+        .bind(expected)
         .execute(&mut *tx)
         .await?
         .rows_affected()
@@ -202,30 +232,45 @@ impl TwoFactorRepository for PgPool {
         Ok(used)
     }
 
-    async fn record_failure(&self, user_id: Uuid) -> RepositoryResult<bool> {
-        let locked: Option<bool> = sqlx::query_scalar(
-            "UPDATE users SET
-                    mfa_failures = CASE WHEN mfa_failures + 1 >= $2 THEN 0
-                                        ELSE mfa_failures + 1 END,
-                    mfa_locked_until = CASE WHEN mfa_failures + 1 >= $2
-                                            THEN now() + make_interval(mins => $3)
-                                            ELSE mfa_locked_until END
-             WHERE id = $1
-             RETURNING coalesce(mfa_locked_until > now(), false)",
+    async fn begin_attempt(&self, user_id: Uuid) -> RepositoryResult<Attempt> {
+        let counted: Option<i32> = sqlx::query_scalar(
+            "UPDATE users SET mfa_failures = mfa_failures + 1
+             WHERE id = $1 AND (mfa_locked_until IS NULL OR mfa_locked_until <= now())
+             RETURNING mfa_failures",
         )
         .bind(user_id)
-        .bind(MAX_FAILURES)
-        .bind(LOCK_MINUTES)
         .fetch_optional(self)
         .await?;
-        Ok(locked.unwrap_or(false))
+        if let Some(number) = counted {
+            return Ok(Attempt::Counted(number));
+        }
+        let until: Option<Option<DateTime<Utc>>> =
+            sqlx::query_scalar("SELECT mfa_locked_until FROM users WHERE id = $1")
+                .bind(user_id)
+                .fetch_optional(self)
+                .await?;
+        Ok(Attempt::Locked(until.flatten()))
+    }
+
+    async fn lock(&self, user_id: Uuid) -> RepositoryResult<bool> {
+        let done = sqlx::query(
+            "UPDATE users SET mfa_failures = 0,
+                    mfa_locked_until = now() + make_interval(mins => $2)
+             WHERE id = $1 AND (mfa_locked_until IS NULL OR mfa_locked_until <= now())",
+        )
+        .bind(user_id)
+        .bind(LOCK_MINUTES)
+        .execute(self)
+        .await?;
+        Ok(done.rows_affected() == 1)
     }
 
     async fn disable(&self, user_id: Uuid) -> RepositoryResult<()> {
         let mut tx = self.begin().await?;
         sqlx::query(
             "UPDATE users SET is_mfa_enabled = false, mfa_secret = NULL, mfa_secret_enc = NULL,
-                    mfa_pending_secret_enc = NULL, mfa_failures = 0, mfa_locked_until = NULL
+                    mfa_pending_secret_enc = NULL, mfa_failures = 0, mfa_locked_until = NULL,
+                    mfa_epoch = mfa_epoch + 1
              WHERE id = $1",
         )
         .bind(user_id)

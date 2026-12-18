@@ -889,6 +889,7 @@ export const hu = {
             "A kétlépcsős azonosítás be van kapcsolva, de ez a bejelentkezés még nélküle történt. Jelentkezz be újra az alkalmazás kódjával.",
         login_again: "Újra bejelentkezem",
         logout: "Kijelentkezés",
+        password: "A jelszavad a megerősítéshez",
         start: "Beállítás indítása",
         step_scan:
             "Olvasd be a QR-kódot egy hitelesítő alkalmazással (például Google Authenticator, Microsoft Authenticator vagy Aegis).",

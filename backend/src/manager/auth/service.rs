@@ -21,10 +21,10 @@ use super::dto::{claims::Claims, login::UserPublic};
 use crate::common::AppStateInterface;
 use crate::common::i18n::tr;
 use crate::manager::auth::dto::register::{ForgottenPasswordRequest, NewPasswordRequest};
-use crate::manager::two_factor::TwoFactorKey;
 use crate::manager::two_factor::service::{
     self as two_factor_service, Factor, Passed, TwoFactorError,
 };
+use crate::manager::two_factor::{LOCK_MINUTES, TwoFactorKey};
 use crate::{common::error::RepositoryError, manager::auth::model::ForgottenPassword};
 use crate::{
     common::service::{BaseService, BaseServiceError},
@@ -321,8 +321,16 @@ where
 
         // The second factor (R4c): a code of the app or a recovery code,
         // each used once; five wrong entries lock it for 15 minutes.
-        let mut second_factor = false;
-        if user.is_mfa_enabled() {
+        // `is_mfa_enabled` without a secret counts as not set up.
+        let mut second_factor: Option<i32> = None;
+        let two_factor_on = user.is_mfa_enabled()
+            && self
+                .module()
+                .two_factor_repo()
+                .row(user.id)
+                .await?
+                .is_some_and(|row| row.is_on());
+        if two_factor_on {
             let factor = match (&payload.otp, &payload.recovery_code) {
                 (Some(code), _) if !code.trim().is_empty() => Factor::Code(code),
                 (_, Some(code)) if !code.trim().is_empty() => Factor::Recovery(code),
@@ -330,7 +338,7 @@ where
             };
             let key = TwoFactorKey::from_config(self.module().config().auth())
                 .map_err(AuthServiceError::Token)?;
-            let outcome = two_factor_service::verify(
+            let outcome = two_factor_service::verify_with_epoch(
                 &*self.module().two_factor_repo(),
                 &key,
                 user.id,
@@ -339,8 +347,8 @@ where
             )
             .await;
             match outcome {
-                Ok(passed) => {
-                    second_factor = true;
+                Ok((passed, epoch)) => {
+                    second_factor = Some(epoch);
                     if let Passed::Recovery { left } = passed {
                         self.module()
                             .auth_repo()
@@ -375,9 +383,34 @@ where
                             })),
                         )
                         .await?;
+                    if matches!(e, TwoFactorError::LockedNow) {
+                        tracing::warn!(
+                            user = %user.id,
+                            ip = %client_context.ip,
+                            "two-factor locked after too many wrong entries"
+                        );
+                        self.module()
+                            .auth_repo()
+                            .insert_account_event_log(
+                                Some(user.id),
+                                Some(payload.email.clone()),
+                                AccountEventType::AccountLocked,
+                                AccountEventStatus::Success,
+                                Some(client_context.ip),
+                                client_context.user_agent.clone(),
+                                Some(json!({
+                                    "reason": "two_factor",
+                                    "minutes": LOCK_MINUTES,
+                                })),
+                            )
+                            .await?;
+                    }
                     return Err(match e {
                         TwoFactorError::Locked(minutes) => {
                             AuthServiceError::TooManyAttempts(minutes)
+                        }
+                        TwoFactorError::LockedNow => {
+                            AuthServiceError::TooManyAttempts(i64::from(LOCK_MINUTES))
                         }
                         TwoFactorError::Invalid | TwoFactorError::NotOn => {
                             AuthServiceError::MfaInvalid
@@ -867,7 +900,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             None,
-            current_refresh_token_claims.mfa(),
+            current_refresh_token_claims.passed_epoch(),
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -899,7 +932,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             current_refresh_token_claims.family_id(),
-            current_refresh_token_claims.mfa(),
+            current_refresh_token_claims.passed_epoch(),
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -1376,6 +1409,9 @@ where
                     return Err(e.into());
                 }
             };
+            // A new password ends every session: the refresh tokens and the
+            // passed second factor of the earlier tokens.
+            self.module().auth_repo().end_sessions(user.id).await?;
             match self
                 .module()
                 .auth_repo()
@@ -1453,7 +1489,7 @@ pub fn gen_refresh_cookie(
         .build())
 }
 
-async fn rate_limit_by_event_status<T>(
+pub(crate) async fn rate_limit_by_event_status<T>(
     attempt_interval_mins: i64,
     max_attempts: i64,
     auth_module: &T,
@@ -1599,7 +1635,7 @@ fn gen_jwt(
     active_tenant_id: Option<Uuid>,
     encoding_key: &[u8],
     family_id: Option<Uuid>,
-    mfa: bool,
+    mfa: Option<i32>,
 ) -> AuthServiceResult<(String, Claims)> {
     let now = Utc::now().timestamp() as usize;
     let nbf = now;
@@ -1617,7 +1653,8 @@ fn gen_jwt(
         family_id,
         active_tenant_id,
     )
-    .with_mfa(mfa);
+    .with_mfa(mfa.is_some())
+    .with_mfa_epoch(mfa.unwrap_or(0));
 
     Ok((
         encode(

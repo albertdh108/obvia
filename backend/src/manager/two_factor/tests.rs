@@ -20,7 +20,7 @@
 //! The second factor: the crypto, the codes and the service steps on a
 //! repository in memory (the SQL runs in `access::admin_db_tests`).
 
-use super::repository::{TwoFactorRepository, TwoFactorRow};
+use super::repository::{Attempt, TwoFactorRepository, TwoFactorRow};
 use super::service::{self, Factor, Passed, TwoFactorError};
 use super::*;
 use crate::common::config::auth_config::tests::test_auth_config_builder;
@@ -186,15 +186,18 @@ impl TwoFactorRepository for Memory {
         _user_id: Uuid,
         step: i64,
         hashes: Vec<Vec<u8>>,
+        expected: Vec<u8>,
     ) -> RepositoryResult<bool> {
         let mut row = self.row.lock().unwrap();
-        if row.enabled || row.pending_enc.is_none() {
+        if row.is_on() || row.pending_enc.as_ref() != Some(&expected) {
             return Ok(false);
         }
         row.enabled = true;
         row.secret_enc = row.pending_enc.take();
+        row.plain_secret = None;
         row.failures = 0;
         row.locked_until = None;
+        row.epoch += 1;
         *self.last_step.lock().unwrap() = Some(step);
         *self.codes.lock().unwrap() = hashes.into_iter().map(|h| (h, false)).collect();
         Ok(true)
@@ -231,16 +234,26 @@ impl TwoFactorRepository for Memory {
             _ => Ok(false),
         }
     }
-    async fn record_failure(&self, _user_id: Uuid) -> RepositoryResult<bool> {
+    async fn begin_attempt(&self, _user_id: Uuid) -> RepositoryResult<Attempt> {
         let now = *self.now.lock().unwrap();
         let mut row = self.row.lock().unwrap();
-        if row.failures + 1 >= MAX_FAILURES {
-            row.failures = 0;
-            row.locked_until = Some(now + Duration::minutes(i64::from(LOCK_MINUTES)));
-        } else {
-            row.failures += 1;
+        if let Some(until) = row.locked_until
+            && until > now
+        {
+            return Ok(Attempt::Locked(Some(until)));
         }
-        Ok(row.locked_until.is_some_and(|until| until > now))
+        row.failures += 1;
+        Ok(Attempt::Counted(row.failures))
+    }
+    async fn lock(&self, _user_id: Uuid) -> RepositoryResult<bool> {
+        let now = *self.now.lock().unwrap();
+        let mut row = self.row.lock().unwrap();
+        if row.locked_until.is_some_and(|until| until > now) {
+            return Ok(false);
+        }
+        row.failures = 0;
+        row.locked_until = Some(now + Duration::minutes(i64::from(LOCK_MINUTES)));
+        Ok(true)
     }
     async fn disable(&self, _user_id: Uuid) -> RepositoryResult<()> {
         let mut row = self.row.lock().unwrap();
@@ -248,6 +261,9 @@ impl TwoFactorRepository for Memory {
         row.secret_enc = None;
         row.pending_enc = None;
         row.plain_secret = None;
+        row.failures = 0;
+        row.locked_until = None;
+        row.epoch += 1;
         self.codes.lock().unwrap().clear();
         Ok(())
     }
@@ -387,7 +403,7 @@ async fn five_wrong_codes_lock_the_second_factor() {
     }
     assert!(matches!(
         service::verify(&memory, &key, user, Factor::Code("000000"), later).await,
-        Err(TwoFactorError::Locked(15))
+        Err(TwoFactorError::LockedNow)
     ));
     // Locked: the right code and a recovery code are refused too.
     let right = service::code_now(&secret, later);
@@ -539,4 +555,452 @@ async fn a_secret_under_another_key_is_reported_not_guessed() {
         service::verify(&memory, &key(), user, Factor::Code("123456"), now).await,
         Err(TwoFactorError::Unreadable)
     ));
+}
+
+/// A repository that counts the checks of a recovery code and gives way
+/// at each step, so parallel attempts interleave.
+pub(crate) struct Counting<'a> {
+    pub inner: &'a (dyn TwoFactorRepository + Sync),
+    pub checks: std::sync::atomic::AtomicUsize,
+}
+
+impl<'a> Counting<'a> {
+    pub(crate) fn new(inner: &'a (dyn TwoFactorRepository + Sync)) -> Self {
+        Counting {
+            inner,
+            checks: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+    pub(crate) fn checks(&self) -> usize {
+        self.checks.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl TwoFactorRepository for Counting<'_> {
+    async fn row(&self, user_id: Uuid) -> RepositoryResult<Option<TwoFactorRow>> {
+        tokio::task::yield_now().await;
+        self.inner.row(user_id).await
+    }
+    async fn store_secret(&self, user_id: Uuid, sealed: Vec<u8>) -> RepositoryResult<()> {
+        self.inner.store_secret(user_id, sealed).await
+    }
+    async fn set_pending(&self, user_id: Uuid, sealed: Vec<u8>) -> RepositoryResult<()> {
+        self.inner.set_pending(user_id, sealed).await
+    }
+    async fn enable(
+        &self,
+        user_id: Uuid,
+        step: i64,
+        hashes: Vec<Vec<u8>>,
+        expected: Vec<u8>,
+    ) -> RepositoryResult<bool> {
+        self.inner.enable(user_id, step, hashes, expected).await
+    }
+    async fn replace_recovery_codes(
+        &self,
+        user_id: Uuid,
+        hashes: Vec<Vec<u8>>,
+    ) -> RepositoryResult<()> {
+        self.inner.replace_recovery_codes(user_id, hashes).await
+    }
+    async fn accept_step(&self, user_id: Uuid, step: i64) -> RepositoryResult<bool> {
+        self.inner.accept_step(user_id, step).await
+    }
+    async fn use_recovery_code(&self, user_id: Uuid, hash: Vec<u8>) -> RepositoryResult<bool> {
+        self.checks
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        tokio::task::yield_now().await;
+        self.inner.use_recovery_code(user_id, hash).await
+    }
+    async fn begin_attempt(&self, user_id: Uuid) -> RepositoryResult<Attempt> {
+        tokio::task::yield_now().await;
+        let attempt = self.inner.begin_attempt(user_id).await;
+        tokio::task::yield_now().await;
+        attempt
+    }
+    async fn lock(&self, user_id: Uuid) -> RepositoryResult<bool> {
+        self.inner.lock(user_id).await
+    }
+    async fn disable(&self, user_id: Uuid) -> RepositoryResult<()> {
+        self.inner.disable(user_id).await
+    }
+    async fn mark_required(&self, user_id: Uuid) -> RepositoryResult<()> {
+        self.inner.mark_required(user_id).await
+    }
+    async fn clear_required(&self, user_id: Uuid) -> RepositoryResult<()> {
+        self.inner.clear_required(user_id).await
+    }
+    async fn active_companies(&self, user_id: Uuid) -> RepositoryResult<Vec<Uuid>> {
+        self.inner.active_companies(user_id).await
+    }
+}
+
+/// 50 wrong recovery codes at once: at most `MAX_FAILURES` are checked,
+/// the lock is reported once, the rest are refused unchecked.
+pub(crate) async fn fifty_at_once(
+    repo: &(dyn TwoFactorRepository + Sync),
+    key: &TwoFactorKey,
+    user: Uuid,
+) {
+    let counting = Counting::new(repo);
+    let now = Utc::now();
+    let attempts = (0..50).map(|i| {
+        let wrong = format!("AAAA-BBBB-{i:04}");
+        let counting = &counting;
+        async move { service::verify(counting, key, user, Factor::Recovery(&wrong), now).await }
+    });
+    let results = futures_util::future::join_all(attempts).await;
+    let (mut invalid, mut locked_now, mut locked) = (0, 0, 0);
+    for result in results {
+        match result {
+            Err(TwoFactorError::Invalid) => invalid += 1,
+            Err(TwoFactorError::LockedNow) => locked_now += 1,
+            Err(TwoFactorError::Locked(_)) => locked += 1,
+            other => panic!("unexpected {other:?}"),
+        }
+    }
+    assert!(
+        counting.checks() <= MAX_FAILURES as usize,
+        "{} checks",
+        counting.checks()
+    );
+    assert_eq!(locked_now, 1, "the lock is reported once");
+    assert_eq!(invalid + locked_now + locked, 50);
+    assert!(invalid < MAX_FAILURES);
+}
+
+#[tokio::test]
+async fn fifty_wrong_codes_at_once_are_checked_at_most_five_times() {
+    let key = key();
+    let user = Uuid::now_v7();
+    let now = Utc::now();
+    let memory = Memory::new(now);
+    set_up(&memory, &key, user, now).await;
+    fifty_at_once(&memory, &key, user).await;
+    assert!(memory.row.lock().unwrap().locked_until.is_some());
+}
+
+/// A setup started again between reading the pending secret and turning
+/// it on: the code of the first secret does not turn the second one on.
+#[tokio::test]
+async fn confirm_turns_on_only_the_secret_it_checked() {
+    let key = key();
+    let user = Uuid::now_v7();
+    let now = at(1_800_000_000);
+    let memory = Memory::new(now);
+    let first = service::begin_setup(&memory, &key, user).await.unwrap();
+    let first_secret = Secret::try_from_base32(&first.secret)
+        .unwrap()
+        .as_ref()
+        .to_vec();
+    let checked = memory.row.lock().unwrap().pending_enc.clone().unwrap();
+    service::begin_setup(&memory, &key, user).await.unwrap();
+    assert!(
+        !memory.enable(user, 1, Vec::new(), checked).await.unwrap(),
+        "another pending secret"
+    );
+    assert!(!memory.row.lock().unwrap().enabled);
+    // Through the service: the first secret's code is not the pending one.
+    assert!(matches!(
+        service::confirm_setup(
+            &memory,
+            &key,
+            user,
+            &service::code_now(&first_secret, now),
+            now
+        )
+        .await,
+        Err(TwoFactorError::Invalid)
+    ));
+    assert!(!memory.row.lock().unwrap().enabled);
+}
+
+/// `is_mfa_enabled` without a secret (upstream data) counts as not set up.
+#[tokio::test]
+async fn on_without_a_secret_can_be_set_up() {
+    let key = key();
+    let user = Uuid::now_v7();
+    let now = at(1_800_000_000);
+    let memory = Memory::new(now);
+    memory.row.lock().unwrap().enabled = true;
+    assert!(matches!(
+        service::verify(&memory, &key, user, Factor::Code("123456"), now).await,
+        Err(TwoFactorError::NotOn)
+    ));
+    set_up(&memory, &key, user, now).await;
+    assert!(memory.row.lock().unwrap().is_on());
+}
+
+/// Turning on and off raises the setup counter, and a pass reports it.
+#[tokio::test]
+async fn the_setup_counter_goes_up_on_and_off() {
+    let key = key();
+    let user = Uuid::now_v7();
+    let now = at(1_800_000_000);
+    let memory = Memory::new(now);
+    let (secret, _) = set_up(&memory, &key, user, now).await;
+    assert_eq!(memory.row.lock().unwrap().epoch, 1);
+    let later = now + Duration::seconds(30);
+    let (_, epoch) = service::verify_with_epoch(
+        &memory,
+        &key,
+        user,
+        Factor::Code(&service::code_now(&secret, later)),
+        later,
+    )
+    .await
+    .unwrap();
+    assert_eq!(epoch, 1);
+    let latest = later + Duration::seconds(30);
+    service::disable(
+        &memory,
+        &key,
+        user,
+        &service::code_now(&secret, latest),
+        false,
+        latest,
+    )
+    .await
+    .unwrap();
+    assert_eq!(memory.row.lock().unwrap().epoch, 2);
+    set_up(&memory, &key, user, latest).await;
+    assert_eq!(memory.row.lock().unwrap().epoch, 3);
+}
+
+#[test]
+fn the_password_is_checked_with_argon2() {
+    let hash = crate::manager::auth::service::generate_password_hash(b"correct horse").unwrap();
+    assert!(service::check_password(&hash, "correct horse").is_ok());
+    assert!(matches!(
+        service::check_password(&hash, "wrong"),
+        Err(TwoFactorError::WrongPassword)
+    ));
+}
+
+/// The routes: the password before a setup and its confirmation, the
+/// limit per address, the lock logged once.
+mod routes {
+    use super::*;
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::extractors::{ClientContext, ValidJson};
+    use crate::common::handler::tests::extract_json_response;
+    use crate::common::tests::MockAppState;
+    use crate::manager::auth::dto::claims::Claims;
+    use crate::manager::auth::middleware::AuthenticatedUser;
+    use crate::manager::auth::model::{AccountEventLogEntry, AccountEventStatus, AccountEventType};
+    use crate::manager::auth::repository::MockAuthRepository;
+    use crate::manager::two_factor::handler::{self, CodeRequest, ConfirmRequest, PasswordRequest};
+    use crate::manager::users::model::User;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use axum::response::IntoResponse;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    type Events = Arc<Mutex<Vec<(AccountEventType, AccountEventStatus)>>>;
+
+    struct World {
+        user: Uuid,
+        memory: Arc<Memory>,
+        events: Events,
+        /// Failures from the address in the last hour.
+        failures: Arc<AtomicI64>,
+        state: Arc<MockAppState>,
+    }
+
+    fn world() -> World {
+        let user = Uuid::now_v7();
+        let memory = Arc::new(Memory::new(Utc::now()));
+        let events: Events = Arc::default();
+        let failures = Arc::new(AtomicI64::new(0));
+        let mut repo = MockAuthRepository::new();
+        let hash = crate::manager::auth::service::generate_password_hash(b"correct horse").unwrap();
+        repo.expect_get_user_by_id().returning(move |id| {
+            Ok(User {
+                id,
+                email: "owner@example.com".into(),
+                password_hash: hash.clone(),
+                first_name: None,
+                last_name: None,
+                phone: None,
+                status: "active".into(),
+                last_login_at: None,
+                profile_picture_url: None,
+                locale: "hu-HU".into(),
+                invited_by: None,
+                email_verified_at: Some(Utc::now()),
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+                deleted_at: None,
+                is_mfa_enabled: false,
+                mfa_secret: None,
+                timezone: "Europe/Budapest".into(),
+            })
+        });
+        repo.expect_account_event_log_ip_and_event_status_count()
+            .returning({
+                let failures = failures.clone();
+                move |_, _, _| Ok(failures.load(Ordering::SeqCst))
+            });
+        repo.expect_insert_account_event_log().returning({
+            let events = events.clone();
+            move |user_id, identifier, event_type, status, _, user_agent, metadata| {
+                events
+                    .lock()
+                    .unwrap()
+                    .push((event_type.clone(), status.clone()));
+                Ok(AccountEventLogEntry {
+                    id: Uuid::now_v7(),
+                    user_id,
+                    identifier,
+                    event_type,
+                    status,
+                    ip_address: None,
+                    user_agent,
+                    metadata,
+                    created_at: Utc::now(),
+                })
+            }
+        });
+        let repo = Arc::new(repo);
+        let mut state = MockAppState::new();
+        state.expect_auth_repo().returning(move || repo.clone());
+        state.expect_two_factor_repo().returning({
+            let memory = memory.clone();
+            move || memory.clone()
+        });
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        World {
+            user,
+            memory,
+            events,
+            failures,
+            state: Arc::new(state),
+        }
+    }
+
+    impl World {
+        fn claims(&self) -> AuthenticatedUser {
+            let config = test_app_config_builder().build().unwrap();
+            AuthenticatedUser(
+                Claims::from_token(
+                    &crate::common::handler::tests::generate_valid_jwt(Some(self.user), None),
+                    config.auth().jwt_secret().as_bytes(),
+                    config.auth().jwt_issuer(),
+                    &format!("{}-api", config.auth().jwt_audience()),
+                )
+                .unwrap(),
+            )
+        }
+        fn client(&self) -> ClientContext {
+            ClientContext {
+                ip: "192.0.2.7".parse().unwrap(),
+                user_agent: None,
+            }
+        }
+        async fn setup(&self, password: &str) -> (StatusCode, serde_json::Value) {
+            let response = handler::setup(
+                self.claims(),
+                State(self.state.clone()),
+                self.client(),
+                ValidJson(PasswordRequest {
+                    password: password.into(),
+                }),
+            )
+            .await
+            .into_response();
+            (response.status(), extract_json_response(response).await)
+        }
+        async fn confirm(&self, code: &str, password: &str) -> StatusCode {
+            handler::confirm(
+                self.claims(),
+                State(self.state.clone()),
+                self.client(),
+                ValidJson(ConfirmRequest {
+                    code: code.into(),
+                    password: password.into(),
+                }),
+            )
+            .await
+            .into_response()
+            .status()
+        }
+        fn count(&self, event: AccountEventType, status: AccountEventStatus) -> usize {
+            self.events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|e| **e == (event.clone(), status.clone()))
+                .count()
+        }
+    }
+
+    #[tokio::test]
+    async fn setup_and_confirm_need_the_password() {
+        let world = world();
+        let (status, _) = world.setup("wrong").await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(world.memory.row.lock().unwrap().pending_enc.is_none());
+        assert_eq!(
+            world.count(AccountEventType::MfaEnable, AccountEventStatus::Failure),
+            1
+        );
+        let (status, body) = world.setup("correct horse").await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let secret = Secret::try_from_base32(body["data"]["secret"].as_str().unwrap())
+            .unwrap()
+            .as_ref()
+            .to_vec();
+        let code = service::code_now(&secret, Utc::now());
+        assert_eq!(
+            world.confirm(&code, "wrong").await,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert!(!world.memory.row.lock().unwrap().enabled);
+        assert_eq!(world.confirm(&code, "correct horse").await, StatusCode::OK);
+        assert!(world.memory.row.lock().unwrap().is_on());
+    }
+
+    #[tokio::test]
+    async fn too_many_failures_from_an_address_are_refused() {
+        let world = world();
+        world.failures.store(10, Ordering::SeqCst);
+        let (status, _) = world.setup("correct horse").await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+        assert!(world.memory.row.lock().unwrap().pending_enc.is_none());
+        let response = handler::disable(
+            world.claims(),
+            State(world.state.clone()),
+            world.client(),
+            ValidJson(CodeRequest {
+                code: "123456".into(),
+            }),
+        )
+        .await
+        .into_response();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn the_lock_is_logged_once() {
+        let world = world();
+        let (_, body) = world.setup("correct horse").await;
+        assert!(body["data"]["secret"].is_string(), "{body}");
+        for attempt in 1..=MAX_FAILURES + 2 {
+            let status = world.confirm("000000", "correct horse").await;
+            let expected = if attempt < MAX_FAILURES {
+                StatusCode::UNPROCESSABLE_ENTITY
+            } else {
+                StatusCode::TOO_MANY_REQUESTS
+            };
+            assert_eq!(status, expected, "attempt {attempt}");
+        }
+        assert_eq!(
+            world.count(AccountEventType::AccountLocked, AccountEventStatus::Success),
+            1
+        );
+    }
 }

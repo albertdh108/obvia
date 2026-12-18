@@ -20,7 +20,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { QRCodeSVG } from "qrcode.react";
-import { Button } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { useRunner } from "@/components/modules/access/lib/admin_run";
@@ -32,8 +32,10 @@ import { CodeInput } from "./CodeInput";
 import { RecoveryCodes } from "./RecoveryCodes";
 
 /**
- * Setting the second factor up: a new secret as a QR code and as a key to
- * type, confirmed with a code of the app; then the recovery codes, once.
+ * Setting the second factor up: the password first (asked once, sent with
+ * the setup and its confirmation), then a new secret as a QR code and as a
+ * key to type, confirmed with a code of the app; then the recovery codes,
+ * once.
  */
 export function TwoFactorSetup({
     doneLabel,
@@ -45,26 +47,33 @@ export function TwoFactorSetup({
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const { busy, problem, run } = useRunner();
+    const [password, setPassword] = useState("");
     const [secret, setSecret] = useState<Secret | null>(null);
     const [code, setCode] = useState("");
     const [codes, setCodes] = useState<string[] | null>(null);
 
-    const start = () =>
+    const start = (e: React.SubmitEvent) => {
+        e.preventDefault();
         void run(
-            () => dispatch(twoFactorStart({ silent: true })).unwrap(),
+            () => dispatch(twoFactorStart({ password, silent: true })).unwrap(),
             (data) => {
                 setSecret(data.data);
                 setCode("");
             },
         );
+    };
 
     const confirm = (e: React.SubmitEvent) => {
         e.preventDefault();
         void run(
-            () => dispatch(twoFactorConfirm({ code, silent: true })).unwrap(),
+            () =>
+                dispatch(
+                    twoFactorConfirm({ code, password, silent: true }),
+                ).unwrap(),
             (data) => {
                 setCodes(data.data.recovery_codes);
                 setSecret(null);
+                setPassword("");
             },
         ).then((ok) => {
             if (!ok) setCode("");
@@ -82,12 +91,24 @@ export function TwoFactorSetup({
     }
     if (secret === null) {
         return (
-            <div className="space-y-4">
+            <form className="space-y-4" onSubmit={start}>
                 <Problem message={problem} />
-                <Button onClick={start} disabled={busy}>
+                <Field>
+                    <FieldLabel htmlFor="two-factor-password">
+                        {t("two_factor.password")}
+                    </FieldLabel>
+                    <Input
+                        id="two-factor-password"
+                        type="password"
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                    />
+                </Field>
+                <Button type="submit" disabled={busy || password === ""}>
                     {t("two_factor.start")}
                 </Button>
-            </div>
+            </form>
         );
     }
     return (

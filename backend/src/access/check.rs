@@ -483,7 +483,9 @@ pub fn two_factor_at(
         return Ok(());
     }
     if state.two_factor_on {
-        return if claims.mfa() {
+        // Passed at this login, with the current setup: a token from before
+        // the second factor was turned off, on again or reset does not pass.
+        return if claims.mfa() && claims.mfa_epoch() == state.two_factor_epoch {
             Ok(())
         } else {
             Err(Refusal::TwoFactorLogin)

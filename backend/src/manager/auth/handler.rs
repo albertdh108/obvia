@@ -666,7 +666,8 @@ mod tests {
                 &format!("{}-api", config.auth().jwt_audience()),
             )
             .unwrap()
-            .mfa()
+            .passed_epoch()
+            .is_some_and(|epoch| epoch == 1)
         };
 
         // No code: asked for one.
@@ -706,10 +707,20 @@ mod tests {
             login_with(&user, memory.clone(), events.clone(), None, Some(&codes[0])).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-        // Brute force: the lock answers before any code is checked.
+        // Brute force: the lock answers before any code is checked, and is
+        // logged once.
         for _ in 0..crate::manager::two_factor::MAX_FAILURES {
             login_with(&user, memory.clone(), events.clone(), Some("000000"), None).await;
         }
+        let locked = |events: &std::sync::Mutex<Vec<(AccountEventType, AccountEventStatus)>>| {
+            events
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(event, _)| *event == AccountEventType::AccountLocked)
+                .count()
+        };
+        assert_eq!(locked(&events), 1);
         let next = code_at_step(&secret, step + 1).unwrap();
         let (status, body) =
             login_with(&user, memory.clone(), events.clone(), Some(&next), None).await;
@@ -722,10 +733,20 @@ mod tests {
             "{body}"
         );
 
+        assert_eq!(locked(&events), 1, "not logged again");
+
         // Without the second factor: a token without the claim.
         user.is_mfa_enabled = false;
-        let (status, body) = login_with(&user, memory, events, None, None).await;
+        let (status, body) = login_with(&user, memory.clone(), events.clone(), None, None).await;
         assert_eq!(status, StatusCode::OK);
+        assert!(!token_mfa(&body));
+
+        // On without a secret (upstream data): not set up, in without a code.
+        user.is_mfa_enabled = true;
+        let empty = Arc::new(Memory::new(Utc::now()));
+        empty.row.lock().unwrap().enabled = true;
+        let (status, body) = login_with(&user, empty, events, None, None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
         assert!(!token_mfa(&body));
     }
 
@@ -1664,6 +1685,11 @@ mod tests {
                         .is_ok()
             })
             .returning(|user| Ok(user.clone()));
+        // The new password ends every session (R4c review, L4).
+        repo.expect_end_sessions()
+            .times(1)
+            .with(eq(user_id))
+            .returning(|_| Ok(()));
         repo.expect_invalidate_forgotten_password()
             .times(1)
             .with(eq(token))
@@ -1850,6 +1876,7 @@ mod tests {
             )
             .unwrap()
             .with_mfa(mfa)
+            .with_mfa_epoch(4)
             .to_token(config.auth().jwt_secret().as_bytes())
             .unwrap()
         };
@@ -2008,6 +2035,8 @@ mod tests {
         )
         .unwrap();
         assert_eq!(claims.mfa(), mfa);
+        // The setup counter goes along with the passed second factor.
+        assert_eq!(claims.passed_epoch(), mfa.then_some(4));
         let user = UserPublic::from(user);
         let expected_body = json!({
             "meta": null,

@@ -887,6 +887,7 @@ export const nl: Translation = {
             "Tweestapsverificatie staat aan, maar deze aanmelding gebruikte ze niet. Meld u opnieuw aan met de code van uw app.",
         login_again: "Opnieuw aanmelden",
         logout: "Afmelden",
+        password: "Uw wachtwoord, ter bevestiging",
         start: "Instellen",
         step_scan:
             "Scan de QR-code met een authenticator-app (bijvoorbeeld Google Authenticator, Microsoft Authenticator of Aegis).",

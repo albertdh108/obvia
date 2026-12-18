@@ -108,7 +108,9 @@ pub async fn get<A: AppStateInterface>(
         can_create_company: gate.checker.self_service_companies || state.instance_admin,
         two_factor: TwoFactorView {
             on: state.two_factor_on,
-            passed: state.two_factor_on && claims.mfa(),
+            passed: state.two_factor_on
+                && claims.mfa()
+                && claims.mfa_epoch() == state.two_factor_epoch,
             needed: None,
         },
     };

@@ -1266,6 +1266,18 @@ fn token(user: Uuid, tenant: Option<Uuid>, mfa: bool) -> String {
         .unwrap()
 }
 
+/// A token whose login passed the second factor at this setup counter.
+fn token_at(user: Uuid, tenant: Option<Uuid>, epoch: i32) -> String {
+    let config = crate::common::config::tests::test_app_config_builder()
+        .build()
+        .unwrap();
+    claims(user, tenant)
+        .with_mfa(true)
+        .with_mfa_epoch(epoch)
+        .to_token(config.auth().jwt_secret().as_bytes())
+        .unwrap()
+}
+
 const QUOTES: &str = "/api/quotes/list";
 
 /// A bedrijfsbeheerder without the second factor: every company route is
@@ -1451,6 +1463,39 @@ async fn only_a_token_of_a_login_with_the_second_factor_passes() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["data"]["two_factor"]["needed"], Value::Null, "{body}");
+    // Turned off and on again (or reset, or a new password): the setup
+    // counter moved, and the token of the earlier login stops.
+    world.states.lock().unwrap().insert(
+        owner,
+        UserState {
+            two_factor_epoch: 1,
+            ..on
+        },
+    );
+    let (status, body) = send_token(
+        &app,
+        checker.clone(),
+        "GET",
+        QUOTES,
+        &token(owner, Some(tenant), true),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "two_factor_login_required");
+    // A new login passes at the new counter.
+    let (status, body) = send_token(
+        &app,
+        checker.clone(),
+        "GET",
+        "/api/access",
+        &token_at(owner, Some(tenant), 1),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["two_factor"]["passed"], true, "{body}");
+    world.states.lock().unwrap().insert(owner, on);
     // Reset by the command line: the same token stops at once.
     world.states.lock().unwrap().insert(
         owner,

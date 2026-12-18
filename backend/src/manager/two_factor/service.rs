@@ -28,9 +28,10 @@ use thiserror::Error;
 use tracing::Level;
 use uuid::Uuid;
 
-use super::repository::{TwoFactorRepository, TwoFactorRow};
+use super::repository::{Attempt, TwoFactorRepository, TwoFactorRow};
 use super::{
-    LOCK_MINUTES, TwoFactorKey, base32, matching_step, new_recovery_codes, new_secret, otpauth_uri,
+    LOCK_MINUTES, MAX_FAILURES, TwoFactorKey, base32, matching_step, new_recovery_codes,
+    new_secret, otpauth_uri,
 };
 use crate::common::error::RepositoryError;
 use crate::common::error::v2::{AppError, AppErrorVisibility};
@@ -42,6 +43,7 @@ pub const ALREADY_ON: &str = "A kétlépcsős azonosítás már be van kapcsolva
 pub const NO_PENDING: &str = "Nincs folyamatban lévő beállítás; kezdje újra";
 pub const STILL_REQUIRED: &str =
     "A kétlépcsős azonosítás nem kapcsolható ki, amíg a szerepköre megköveteli";
+pub const WRONG_PASSWORD: &str = "Hibás jelszó";
 pub const UNREADABLE: &str =
     "A kétlépcsős azonosító titok nem olvasható; forduljon a rendszergazdához";
 
@@ -52,6 +54,11 @@ pub enum TwoFactorError {
     /// Locked for this many minutes.
     #[error("locked for {0} minutes")]
     Locked(i64),
+    /// This attempt locked it (for `LOCK_MINUTES`): to be logged.
+    #[error("locked now")]
+    LockedNow,
+    #[error("{}", WRONG_PASSWORD)]
+    WrongPassword,
     #[error("{}", NOT_ON)]
     NotOn,
     #[error("{}", ALREADY_ON)]
@@ -84,6 +91,13 @@ impl From<TwoFactorError> for AppError {
             TwoFactorError::Invalid => {
                 user_facing(StatusCode::UNPROCESSABLE_ENTITY, INVALID_CODE.into())
             }
+            TwoFactorError::WrongPassword => {
+                user_facing(StatusCode::UNPROCESSABLE_ENTITY, WRONG_PASSWORD.into())
+            }
+            TwoFactorError::LockedNow => user_facing(
+                StatusCode::TOO_MANY_REQUESTS,
+                LOCKED.replace("{0}", &LOCK_MINUTES.to_string()),
+            ),
             TwoFactorError::Locked(minutes) => user_facing(
                 StatusCode::TOO_MANY_REQUESTS,
                 LOCKED.replace("{0}", &minutes.to_string()),
@@ -173,12 +187,39 @@ async fn secret_of(
     Ok(secret)
 }
 
-/// Counts a wrong entry and returns its error.
-async fn failed(repo: &dyn TwoFactorRepository, user: Uuid) -> TwoFactorError {
-    match repo.record_failure(user).await {
-        Ok(true) => TwoFactorError::Locked(i64::from(LOCK_MINUTES)),
-        Ok(false) => TwoFactorError::Invalid,
+/// Counts the attempt before it is checked: parallel attempts each get
+/// their own number, and only the first `MAX_FAILURES` since the last
+/// success are checked. Past that, or while locked, refused unchecked.
+async fn count_attempt(
+    repo: &dyn TwoFactorRepository,
+    user: Uuid,
+    now: DateTime<Utc>,
+) -> TwoFactorResult<i32> {
+    match repo.begin_attempt(user).await? {
+        Attempt::Counted(number) if number > MAX_FAILURES => Err(lock(repo, user).await),
+        Attempt::Counted(number) => Ok(number),
+        Attempt::Locked(until) => Err(TwoFactorError::Locked(
+            until.map_or(i64::from(LOCK_MINUTES), |until| minutes_left(until, now)),
+        )),
+    }
+}
+
+/// Locks the second factor; `LockedNow` for the attempt that locked it.
+async fn lock(repo: &dyn TwoFactorRepository, user: Uuid) -> TwoFactorError {
+    match repo.lock(user).await {
+        Ok(true) => TwoFactorError::LockedNow,
+        Ok(false) => TwoFactorError::Locked(i64::from(LOCK_MINUTES)),
         Err(e) => e.into(),
+    }
+}
+
+/// The error of a wrong entry, attempt `number`: the last one allowed
+/// locks the second factor.
+async fn failed(repo: &dyn TwoFactorRepository, user: Uuid, number: i32) -> TwoFactorError {
+    if number >= MAX_FAILURES {
+        lock(repo, user).await
+    } else {
+        TwoFactorError::Invalid
     }
 }
 
@@ -192,21 +233,31 @@ pub async fn verify(
     factor: Factor<'_>,
     now: DateTime<Utc>,
 ) -> TwoFactorResult<Passed> {
+    verify_with_epoch(repo, key, user, factor, now)
+        .await
+        .map(|(passed, _)| passed)
+}
+
+/// `verify`, with the setup counter the factor was passed at (for the
+/// token's claim).
+pub async fn verify_with_epoch(
+    repo: &dyn TwoFactorRepository,
+    key: &TwoFactorKey,
+    user: Uuid,
+    factor: Factor<'_>,
+    now: DateTime<Utc>,
+) -> TwoFactorResult<(Passed, i32)> {
     let row = row_of(repo, user).await?;
-    if !row.enabled {
+    if !row.is_on() {
         return Err(TwoFactorError::NotOn);
     }
-    if let Some(until) = row.locked_until
-        && until > now
-    {
-        return Err(TwoFactorError::Locked(minutes_left(until, now)));
-    }
-    match factor {
+    let number = count_attempt(repo, user, now).await?;
+    let passed = match factor {
         Factor::Code(code) => {
             let secret = secret_of(repo, key, user, &row).await?;
             match matching_step(&secret, code, unix(now)) {
-                Some(step) if repo.accept_step(user, step_i64(step)).await? => Ok(Passed::Code),
-                _ => Err(failed(repo, user).await),
+                Some(step) if repo.accept_step(user, step_i64(step)).await? => Passed::Code,
+                _ => return Err(failed(repo, user, number).await),
             }
         }
         Factor::Recovery(code) => {
@@ -214,14 +265,25 @@ pub async fn verify(
                 .use_recovery_code(user, key.code_hash(user, code))
                 .await?
             {
-                Ok(Passed::Recovery {
+                Passed::Recovery {
                     left: (row.recovery_left - 1).max(0),
-                })
+                }
             } else {
-                Err(failed(repo, user).await)
+                return Err(failed(repo, user, number).await);
             }
         }
-    }
+    };
+    Ok((passed, row.epoch))
+}
+
+/// Checks the password of the user before a change of the second factor.
+pub fn check_password(password_hash: &str, password: &str) -> TwoFactorResult<()> {
+    use argon2::{Argon2, PasswordHash, PasswordVerifier};
+    let parsed = PasswordHash::new(password_hash)
+        .map_err(|e| TwoFactorError::Internal(format!("password hash: {e}")))?;
+    Argon2::default()
+        .verify_password(password.as_bytes(), &parsed)
+        .map_err(|_| TwoFactorError::WrongPassword)
 }
 
 fn step_i64(step: u64) -> i64 {
@@ -236,7 +298,7 @@ pub async fn begin_setup(
     user: Uuid,
 ) -> TwoFactorResult<Setup> {
     let row = row_of(repo, user).await?;
-    if row.enabled {
+    if row.is_on() {
         return Err(TwoFactorError::AlreadyOn);
     }
     let secret = new_secret();
@@ -258,22 +320,20 @@ pub async fn confirm_setup(
     now: DateTime<Utc>,
 ) -> TwoFactorResult<Vec<String>> {
     let row = row_of(repo, user).await?;
-    if row.enabled {
+    if row.is_on() {
         return Err(TwoFactorError::AlreadyOn);
     }
-    if let Some(until) = row.locked_until
-        && until > now
-    {
-        return Err(TwoFactorError::Locked(minutes_left(until, now)));
-    }
-    let sealed = row.pending_enc.as_ref().ok_or(TwoFactorError::NoPending)?;
-    let secret = key.open(user, sealed).ok_or(TwoFactorError::NoPending)?;
+    let sealed = row.pending_enc.clone().ok_or(TwoFactorError::NoPending)?;
+    let secret = key.open(user, &sealed).ok_or(TwoFactorError::NoPending)?;
+    let number = count_attempt(repo, user, now).await?;
     let Some(step) = matching_step(&secret, code, unix(now)) else {
-        return Err(failed(repo, user).await);
+        return Err(failed(repo, user, number).await);
     };
     let codes = new_recovery_codes();
     let hashes = codes.iter().map(|c| key.code_hash(user, c)).collect();
-    if !repo.enable(user, step_i64(step), hashes).await? {
+    // Only the secret checked here: a setup started meanwhile is not
+    // turned on by this code.
+    if !repo.enable(user, step_i64(step), hashes, sealed).await? {
         return Err(TwoFactorError::NoPending);
     }
     Ok(codes)

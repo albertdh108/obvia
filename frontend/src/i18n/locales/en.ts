@@ -884,6 +884,7 @@ export const en: Translation = {
             "Two-factor authentication is on, but this login did not use it. Log in again with the code of your app.",
         login_again: "Log in again",
         logout: "Log out",
+        password: "Your password, to confirm",
         start: "Start the setup",
         step_scan:
             "Scan the QR code with an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis).",

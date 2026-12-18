@@ -1128,9 +1128,18 @@ async fn two_factor_on_databases() {
         Err(Refusal::TwoFactorLogin)
     );
     assert!(
-        check(&checker, Some(&claims_of(owner, Some(a), true)), quotes)
-            .await
-            .is_ok()
+        check(
+            &checker,
+            Some(&claims_of(owner, Some(a), true).with_mfa_epoch(1)),
+            quotes
+        )
+        .await
+        .is_ok()
+    );
+    // Passed at another setup (before it was turned off and on): refused.
+    assert_eq!(
+        check(&checker, Some(&claims_of(owner, Some(a), true)), quotes).await,
+        Err(Refusal::TwoFactorLogin)
     );
 
     // --- A code once (the confirming step is used), a recovery code once.
@@ -1187,7 +1196,7 @@ async fn two_factor_on_databases() {
     }
     assert!(matches!(
         service::verify(repo, &key, owner, Factor::Code("000000"), later).await,
-        Err(TwoFactorError::Locked(_))
+        Err(TwoFactorError::LockedNow)
     ));
     let much_later = later + chrono::Duration::seconds(60);
     assert!(matches!(
@@ -1242,8 +1251,24 @@ async fn two_factor_on_databases() {
     .await
     .unwrap();
     assert_eq!(operator["operator"], "tester");
+    let epoch_of = |user: Uuid| {
+        let main = main.clone();
+        async move {
+            sqlx::query_scalar::<_, i32>("SELECT mfa_epoch FROM users WHERE id = $1")
+                .bind(user)
+                .fetch_one(&main)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(epoch_of(owner).await, 2, "on, then reset");
     assert_eq!(
-        check(&checker, Some(&claims_of(owner, Some(a), true)), quotes).await,
+        check(
+            &checker,
+            Some(&claims_of(owner, Some(a), true).with_mfa_epoch(1)),
+            quotes
+        )
+        .await,
         Err(Refusal::TwoFactorSetup)
     );
     assert_eq!(
@@ -1281,6 +1306,94 @@ async fn two_factor_on_databases() {
             .unwrap();
     assert_eq!(plain, None);
     assert_eq!(key.open(old, &sealed.unwrap()), Some(old_secret));
+
+    // --- Confirm turns on only the secret it checked (a setup started
+    // again meanwhile is not turned on); off raises the counter. --------
+    let (second, _) = user(&main, "second2fa").await;
+    service::begin_setup(repo, &key, second).await.unwrap();
+    let checked: Vec<u8> =
+        sqlx::query_scalar("SELECT mfa_pending_secret_enc FROM users WHERE id = $1")
+            .bind(second)
+            .fetch_one(&main)
+            .await
+            .unwrap();
+    let again = service::begin_setup(repo, &key, second).await.unwrap();
+    assert!(!repo.enable(second, 1, Vec::new(), checked).await.unwrap());
+    assert!(!repo.row(second).await.unwrap().unwrap().is_on());
+    let again = totp_rs::Secret::try_from_base32(&again.secret)
+        .unwrap()
+        .as_ref()
+        .to_vec();
+    service::confirm_setup(
+        repo,
+        &key,
+        second,
+        &code_at_step(&again, step).unwrap(),
+        now,
+    )
+    .await
+    .unwrap();
+    assert_eq!(epoch_of(second).await, 1);
+    repo.disable(second).await.unwrap();
+    assert_eq!(epoch_of(second).await, 2);
+
+    // `is_mfa_enabled` without a secret: not on, can be set up.
+    sqlx::query("UPDATE users SET is_mfa_enabled = true WHERE id = $1")
+        .bind(second)
+        .execute(&main)
+        .await
+        .unwrap();
+    assert!(!repo.row(second).await.unwrap().unwrap().is_on());
+    let third = service::begin_setup(repo, &key, second).await.unwrap();
+    let third = totp_rs::Secret::try_from_base32(&third.secret)
+        .unwrap()
+        .as_ref()
+        .to_vec();
+    service::confirm_setup(
+        repo,
+        &key,
+        second,
+        &code_at_step(&third, step).unwrap(),
+        now,
+    )
+    .await
+    .unwrap();
+    assert!(repo.row(second).await.unwrap().unwrap().is_on());
+
+    // --- 50 wrong codes at once: at most five checked, one lock. ---------
+    crate::manager::two_factor::tests::fifty_at_once(&main, &key, second).await;
+    let locked: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT mfa_locked_until FROM users WHERE id = $1")
+            .bind(second)
+            .fetch_one(&main)
+            .await
+            .unwrap();
+    assert!(locked.is_some_and(|until| until > chrono::Utc::now()));
+
+    // --- A password reset ends the sessions and raises the counter. -----
+    sqlx::query(
+        "INSERT INTO refresh_tokens (user_id, family_id, jti, iat, exp)
+         VALUES ($1, $2, $3, now(), now() + interval '1 hour')",
+    )
+    .bind(second)
+    .bind(Uuid::now_v7())
+    .bind(Uuid::now_v7())
+    .execute(&main)
+    .await
+    .unwrap();
+    let before = epoch_of(second).await;
+    crate::manager::auth::repository::AuthRepository::end_sessions(&main, second)
+        .await
+        .unwrap();
+    assert_eq!(epoch_of(second).await, before + 1);
+    let open: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM refresh_tokens WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(second)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(open, 0);
 
     // --- A new systeembeheerder: recorded at the grant. -----------------
     let (sys, sys_email) = user(&main, "sys2fa").await;

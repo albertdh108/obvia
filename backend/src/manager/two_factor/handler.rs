@@ -30,6 +30,7 @@ use crate::common::extractors::{ClientContext, ValidJson};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::manager::auth::model::{AccountEventStatus, AccountEventType};
+use crate::manager::auth::service::{AuthServiceError, rate_limit_by_event_status};
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
@@ -75,6 +76,101 @@ pub struct RecoveryCodes {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct CodeRequest {
     pub code: String,
+}
+
+/// The user's password, before a new secret is made.
+#[derive(Deserialize, ToSchema)]
+pub struct PasswordRequest {
+    pub password: String,
+}
+
+/// A code of the new secret, with the user's password.
+#[derive(Deserialize, ToSchema)]
+pub struct ConfirmRequest {
+    pub code: String,
+    pub password: String,
+}
+
+/// Failed attempts from one address: at most 10 an hour, as at login.
+const RATE_WINDOW_MINUTES: i64 = 60;
+const RATE_MAX_FAILURES: i64 = 10;
+
+/// Refuses when the address of the request had too many failures in the
+/// last hour (any account event, as at login).
+async fn rate_limit<A: AppStateInterface>(
+    app_state: &Arc<A>,
+    client: &ClientContext,
+    event: AccountEventType,
+) -> Result<(), TwoFactorError> {
+    match rate_limit_by_event_status(
+        RATE_WINDOW_MINUTES,
+        RATE_MAX_FAILURES,
+        &**app_state,
+        None,
+        client,
+        AccountEventStatus::Failure,
+        event,
+    )
+    .await
+    {
+        Ok(()) => Ok(()),
+        Err(AuthServiceError::TooManyAttempts(minutes)) => Err(TwoFactorError::Locked(minutes)),
+        Err(e) => Err(TwoFactorError::Internal(e.to_string())),
+    }
+}
+
+/// The user's password, checked before a change of the second factor.
+async fn check_password<A: AppStateInterface>(
+    app_state: &Arc<A>,
+    user: Uuid,
+    password: &str,
+) -> Result<(), TwoFactorError> {
+    let account = app_state
+        .auth_repo()
+        .get_user_by_id(user)
+        .await
+        .map_err(|_| TwoFactorError::UserGone)?;
+    service::check_password(&account.password_hash, password)
+}
+
+/// Logs the outcome of a step, and the lock when this attempt locked the
+/// second factor.
+async fn log_outcome<A: AppStateInterface, T>(
+    app_state: &Arc<A>,
+    user: Uuid,
+    client: &ClientContext,
+    event: AccountEventType,
+    result: &Result<T, TwoFactorError>,
+    metadata: serde_json::Value,
+) {
+    let status = if result.is_ok() {
+        AccountEventStatus::Success
+    } else {
+        AccountEventStatus::Failure
+    };
+    log_event(app_state, user, client, event, status, metadata).await;
+    if matches!(result, Err(TwoFactorError::LockedNow)) {
+        log_locked(app_state, user, client).await;
+    }
+}
+
+/// The second factor was locked by too many wrong entries: an
+/// `AccountLocked` event and a warning.
+pub async fn log_locked<A: AppStateInterface>(
+    app_state: &Arc<A>,
+    user: Uuid,
+    client: &ClientContext,
+) {
+    tracing::warn!(%user, ip = %client.ip, "two-factor locked after too many wrong entries");
+    log_event(
+        app_state,
+        user,
+        client,
+        AccountEventType::AccountLocked,
+        AccountEventStatus::Success,
+        json!({"reason": "two_factor", "minutes": super::LOCK_MINUTES}),
+    )
+    .await;
 }
 
 fn key_of<A: AppStateInterface>(app_state: &Arc<A>) -> Result<TwoFactorKey, TwoFactorError> {
@@ -170,7 +266,7 @@ pub async fn status<A: AppStateInterface>(
     let mut required = row.instance_admin || row.required_at.is_some();
     // A role that required it may be gone: look again, so a user who is no
     // bedrijfsbeheerder any more is not held at the setup.
-    if required && !row.instance_admin && !row.enabled {
+    if required && !row.instance_admin && !row.is_on() {
         required = map_handler_err(
             still_required(&app_state, user, false).await,
             app_state.clone(),
@@ -187,9 +283,9 @@ pub async fn status<A: AppStateInterface>(
         }
     }
     let view = TwoFactorStatus {
-        on: row.enabled,
+        on: row.is_on(),
         required,
-        passed: claims.mfa() && row.enabled,
+        passed: row.is_on() && claims.mfa() && claims.mfa_epoch() == row.epoch,
         recovery_codes_left: row.recovery_left,
     };
     Ok(map_handler_err(ok(view), app_state).await?.into_response())
@@ -197,23 +293,46 @@ pub async fn status<A: AppStateInterface>(
 
 #[utoipa::path(
     post, path = "/api/users/two_factor/setup", tag = "Users",
-    summary = "Start the setup of the second factor: a new secret",
+    summary = "Start the setup of the second factor: a new secret, after the password",
+    request_body = PasswordRequest,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "The secret, for the QR code and by hand", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, TwoFactorSetup>),
         (status = 401, description = "Authentication required"),
-        (status = 409, description = "The second factor is already on")
+        (status = 409, description = "The second factor is already on"),
+        (status = 422, description = "Wrong password"),
+        (status = 429, description = "Too many failures from this address")
     )
 )]
-#[instrument(name = "obvia::manager::two_factor::handler::setup", skip(app_state))]
+#[instrument(
+    name = "obvia::manager::two_factor::handler::setup",
+    skip(app_state, payload)
+)]
 pub async fn setup<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
+    client: ClientContext,
+    ValidJson(payload): ValidJson<PasswordRequest>,
 ) -> HandlerResult {
-    let result = match key_of(&app_state) {
-        Ok(key) => service::begin_setup(&*app_state.two_factor_repo(), &key, claims.sub()).await,
-        Err(e) => Err(e),
-    };
+    let user = claims.sub();
+    let result = async {
+        rate_limit(&app_state, &client, AccountEventType::MfaEnable).await?;
+        check_password(&app_state, user, &payload.password).await?;
+        let key = key_of(&app_state)?;
+        service::begin_setup(&*app_state.two_factor_repo(), &key, user).await
+    }
+    .await;
+    if result.is_err() {
+        log_outcome(
+            &app_state,
+            user,
+            &client,
+            AccountEventType::MfaEnable,
+            &result,
+            json!({"step": "setup"}),
+        )
+        .await;
+    }
     let setup = map_handler_err(result, app_state.clone()).await?;
     Ok(map_handler_err(
         ok(TwoFactorSetup {
@@ -228,15 +347,15 @@ pub async fn setup<A: AppStateInterface>(
 
 #[utoipa::path(
     post, path = "/api/users/two_factor/confirm", tag = "Users",
-    summary = "Confirm the new secret with a code: the second factor is on",
-    request_body = CodeRequest,
+    summary = "Confirm the new secret with a code and the password: the second factor is on",
+    request_body = ConfirmRequest,
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "The recovery codes, shown once", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, RecoveryCodes>),
         (status = 401, description = "Authentication required"),
         (status = 409, description = "No setup in progress, or already on"),
-        (status = 422, description = "Wrong code"),
-        (status = 429, description = "Too many wrong codes")
+        (status = 422, description = "Wrong code or password"),
+        (status = 429, description = "Too many wrong codes, or failures from this address")
     )
 )]
 #[instrument(
@@ -247,33 +366,29 @@ pub async fn confirm<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     client: ClientContext,
-    ValidJson(payload): ValidJson<CodeRequest>,
+    ValidJson(payload): ValidJson<ConfirmRequest>,
 ) -> HandlerResult {
     let user = claims.sub();
-    let result = match key_of(&app_state) {
-        Ok(key) => {
-            service::confirm_setup(
-                &*app_state.two_factor_repo(),
-                &key,
-                user,
-                &payload.code,
-                chrono::Utc::now(),
-            )
-            .await
-        }
-        Err(e) => Err(e),
-    };
-    let status = if result.is_ok() {
-        AccountEventStatus::Success
-    } else {
-        AccountEventStatus::Failure
-    };
-    log_event(
+    let result = async {
+        rate_limit(&app_state, &client, AccountEventType::MfaEnable).await?;
+        check_password(&app_state, user, &payload.password).await?;
+        let key = key_of(&app_state)?;
+        service::confirm_setup(
+            &*app_state.two_factor_repo(),
+            &key,
+            user,
+            &payload.code,
+            chrono::Utc::now(),
+        )
+        .await
+    }
+    .await;
+    log_outcome(
         &app_state,
         user,
         &client,
         AccountEventType::MfaEnable,
-        status,
+        &result,
         json!({"step": "confirm"}),
     )
     .await;
@@ -312,30 +427,25 @@ pub async fn recovery_codes<A: AppStateInterface>(
     ValidJson(payload): ValidJson<CodeRequest>,
 ) -> HandlerResult {
     let user = claims.sub();
-    let result = match key_of(&app_state) {
-        Ok(key) => {
-            service::renew_recovery_codes(
-                &*app_state.two_factor_repo(),
-                &key,
-                user,
-                &payload.code,
-                chrono::Utc::now(),
-            )
-            .await
-        }
-        Err(e) => Err(e),
-    };
-    let status = if result.is_ok() {
-        AccountEventStatus::Success
-    } else {
-        AccountEventStatus::Failure
-    };
-    log_event(
+    let result = async {
+        rate_limit(&app_state, &client, AccountEventType::MfaEnable).await?;
+        let key = key_of(&app_state)?;
+        service::renew_recovery_codes(
+            &*app_state.two_factor_repo(),
+            &key,
+            user,
+            &payload.code,
+            chrono::Utc::now(),
+        )
+        .await
+    }
+    .await;
+    log_outcome(
         &app_state,
         user,
         &client,
         AccountEventType::MfaEnable,
-        status,
+        &result,
         json!({"step": "recovery_codes"}),
     )
     .await;
@@ -376,6 +486,7 @@ pub async fn disable<A: AppStateInterface>(
     let user = claims.sub();
     let repo = app_state.two_factor_repo();
     let result = async {
+        rate_limit(&app_state, &client, AccountEventType::MfaDisable).await?;
         let key = key_of(&app_state)?;
         let row = repo.row(user).await?.ok_or(TwoFactorError::UserGone)?;
         let required = still_required(&app_state, user, row.instance_admin).await?;
@@ -393,17 +504,12 @@ pub async fn disable<A: AppStateInterface>(
         .await
     }
     .await;
-    let status = if result.is_ok() {
-        AccountEventStatus::Success
-    } else {
-        AccountEventStatus::Failure
-    };
-    log_event(
+    log_outcome(
         &app_state,
         user,
         &client,
         AccountEventType::MfaDisable,
-        status,
+        &result,
         json!({}),
     )
     .await;

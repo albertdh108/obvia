@@ -85,6 +85,9 @@ pub trait AuthRepository: Send + Sync {
     async fn get_refresh_token(&self, jti: Uuid) -> RepositoryResult<RefreshToken>;
     async fn consume_refresh_token(&self, jti: Uuid, new_jti: Uuid) -> RepositoryResult<()>;
     async fn revoke_refresh_tokens_by_user_id(&self, user_id: Uuid) -> RepositoryResult<()>;
+    /// After a password reset: every refresh token revoked, and the setup
+    /// counter of the second factor raised, so no earlier token passes it.
+    async fn end_sessions(&self, user_id: Uuid) -> RepositoryResult<()>;
     async fn revoke_refresh_tokens_by_family_id(&self, family_id: Uuid) -> RepositoryResult<()>;
     #[expect(clippy::too_many_arguments)]
     async fn insert_account_event_log(
@@ -377,6 +380,21 @@ impl AuthRepository for PgPool {
         .bind(user_id)
         .execute(self)
         .await?;
+        Ok(())
+    }
+    async fn end_sessions(&self, user_id: Uuid) -> RepositoryResult<()> {
+        let mut tx = self.begin().await?;
+        sqlx::query(
+            "UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query("UPDATE users SET mfa_epoch = mfa_epoch + 1 WHERE id = $1")
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
         Ok(())
     }
     async fn revoke_refresh_tokens_by_family_id(&self, family_id: Uuid) -> RepositoryResult<()> {

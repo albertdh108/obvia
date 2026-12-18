@@ -93,6 +93,12 @@ function typeCode(code: string) {
     fireEvent.change(input, { target: { value: code } });
 }
 
+function typePassword(password: string) {
+    fireEvent.change(screen.getByLabelText(t("two_factor.password")), {
+        target: { value: password },
+    });
+}
+
 beforeEach(() => {
     mocks.dispatch.mockReset();
     mocks.logout.mockReset();
@@ -165,8 +171,14 @@ describe("TwoFactorGate", () => {
         );
         expect(screen.queryByText("page")).toBeNull();
         expect(screen.getByTestId("two-factor-required")).toBeInTheDocument();
+        // The password first: without it, no start.
+        expect(screen.getByText(t("two_factor.start"))).toBeDisabled();
+        typePassword("correct horse");
         fireEvent.click(screen.getByText(t("two_factor.start")));
         await screen.findByTestId("two-factor-setup");
+        expect(calls("setup")[0].payload).toMatchObject({
+            password: "correct horse",
+        });
         expect(screen.getByTestId("setup-key")).toHaveTextContent(
             "JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP",
         );
@@ -174,7 +186,10 @@ describe("TwoFactorGate", () => {
         typeCode("123456");
         fireEvent.click(screen.getByText(t("two_factor.confirm")));
         await screen.findByTestId("recovery-codes");
-        expect(calls("confirm")[0].payload).toMatchObject({ code: "123456" });
+        expect(calls("confirm")[0].payload).toMatchObject({
+            code: "123456",
+            password: "correct horse",
+        });
         for (const code of CODES)
             expect(screen.getByText(code)).toBeInTheDocument();
         fireEvent.click(screen.getByText(t("two_factor.download")));
@@ -202,6 +217,7 @@ describe("TwoFactorGate", () => {
                 <div>page</div>
             </TwoFactorGate>,
         );
+        typePassword("correct horse");
         fireEvent.click(screen.getByText(t("two_factor.start")));
         await screen.findByTestId("two-factor-setup");
         typeCode("000000");

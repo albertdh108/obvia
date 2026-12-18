@@ -54,16 +54,23 @@ const BASE = "/api/users/two_factor";
 export const getStatus = (token: Token, signal?: AbortSignal) =>
     apiRequest(`${BASE}/status`, { token, signal, guard: guards.status });
 
-export const startSetup = (token: Token, signal?: AbortSignal) =>
+// The setup and its confirmation ask the user's password again.
+export const startSetup = (
+    password: string,
+    token: Token,
+    signal?: AbortSignal,
+) =>
     apiRequest(`${BASE}/setup`, {
         method: "POST",
         token,
         signal,
+        body: { password },
         guard: guards.setup,
     });
 
 export const confirmSetup = (
     code: string,
+    password: string,
     token: Token,
     signal?: AbortSignal,
 ) =>
@@ -71,7 +78,7 @@ export const confirmSetup = (
         method: "POST",
         token,
         signal,
-        body: { code },
+        body: { code, password },
         guard: guards.codes,
     });
 

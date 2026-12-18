@@ -46,17 +46,17 @@ describe("two-factor API", () => {
         ],
         [
             "setup",
-            () => api.startSetup("t"),
+            () => api.startSetup("pw", "t"),
             "/api/users/two_factor/setup",
             "POST",
-            undefined,
+            { password: "pw" },
         ],
         [
             "confirm",
-            () => api.confirmSetup("123456", "t"),
+            () => api.confirmSetup("123456", "pw", "t"),
             "/api/users/two_factor/confirm",
             "POST",
-            { code: "123456" },
+            { code: "123456", password: "pw" },
         ],
         [
             "codes",
@@ -86,24 +86,26 @@ describe("two-factor API", () => {
     it("checks the answers", async () => {
         const setup = { secret: "ABCD", uri: "otpauth://totp/x" };
         fetchMock.mockResolvedValueOnce(json({ data: setup }));
-        expect(await api.startSetup(null)).toEqual({
+        expect(await api.startSetup("pw", null)).toEqual({
             kind: "success",
             status: 200,
             data: { data: setup },
         });
         fetchMock.mockResolvedValueOnce(json({ data: { secret: 1 } }));
-        expect((await api.startSetup(null)).kind).toBe("invalid_response");
+        expect((await api.startSetup("pw", null)).kind).toBe(
+            "invalid_response",
+        );
         fetchMock.mockResolvedValueOnce(
             json({ data: { recovery_codes: ["AAAA-BBBB-CCCC"] } }),
         );
-        expect((await api.confirmSetup("1", null)).kind).toBe("success");
+        expect((await api.confirmSetup("1", "pw", null)).kind).toBe("success");
         fetchMock.mockResolvedValueOnce(
             json(
                 { error: { message: "Hibás kétlépcsős azonosító kód!" } },
                 422,
             ),
         );
-        expect(await api.confirmSetup("1", null)).toMatchObject({
+        expect(await api.confirmSetup("1", "pw", null)).toMatchObject({
             kind: "http_error",
             status: 422,
         });
