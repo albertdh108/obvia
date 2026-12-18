@@ -69,7 +69,8 @@ export default function Login() {
 
     useEffect(() => {
         if (isLoggedIn) {
-            navigate(nextPage(location.state));
+            const next = nextPage(location.state);
+            navigate(next.path, { state: next.state });
         }
     }, [isLoggedIn, navigate, location.state]);
 

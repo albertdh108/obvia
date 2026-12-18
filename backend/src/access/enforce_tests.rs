@@ -885,6 +885,17 @@ async fn responses_forbid_the_referrer() {
     assert_eq!(response.headers()["referrer-policy"], "no-referrer");
 }
 
+/// A refusal over the budget is not lost: it stays counted on its route
+/// and is reported with the next entry written there.
+#[test]
+fn a_refusal_over_budget_stays_counted() {
+    let throttle = Throttle::new(std::time::Duration::from_secs(60));
+    assert_eq!(throttle.pass_if("route".into(), || false), None);
+    assert_eq!(throttle.pass_if("route".into(), || false), None);
+    assert_eq!(throttle.pass_if("route".into(), || true), Some(2));
+    assert_eq!(throttle.pass_if("route".into(), || true), None, "throttled");
+}
+
 /// The per-user budget bounds the refusal entries over all routes: the
 /// throttle alone allows one per route and minute.
 #[test]

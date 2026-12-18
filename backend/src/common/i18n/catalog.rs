@@ -4152,6 +4152,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le membre est introuvable",
     },
     Entry {
+        hu: "Ön is rendelkezik ezzel a szerepkörrel; jogosultságot csak egy másik adminisztrátor vehet el belőle",
+        en: "You hold this role yourself; another administrator must take permissions out of it",
+        nl: "U hebt deze rol zelf; een andere beheerder moet ze aanpassen",
+        fr: "Vous détenez vous-même ce rôle ; un autre administrateur doit le modifier",
+    },
+    Entry {
+        hu: "Egy másik hozzáférési módosítás folyamatban van; próbálja újra néhány másodperc múlva",
+        en: "Another change of access is in progress; try again in a few seconds",
+        nl: "Een andere wijziging van de toegang is bezig; probeer het over enkele seconden opnieuw",
+        fr: "Une autre modification des accès est en cours ; réessayez dans quelques secondes",
+    },
+    Entry {
         hu: "A szerepkört olyan tag is birtokolja, akit nem módosíthat; jogosultság nem vehető el belőle",
         en: "A member you may not change also holds this role; no permission can be removed from it",
         nl: "Een lid dat u niet mag wijzigen heeft deze rol ook; er kan geen recht uit worden weggenomen",
@@ -4336,12 +4348,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The role was deleted",
         nl: "De rol is verwijderd",
         fr: "Le rôle a été supprimé",
-    },
-    Entry {
-        hu: "A meghívó elmentve, de az e-mail nem küldhető el; próbálja újra később az újraküldéssel",
-        en: "The invitation was saved, but the e-mail could not be sent; try again later with resend",
-        nl: "De uitnodiging is opgeslagen, maar de e-mail kon niet worden verstuurd; probeer later opnieuw met opnieuw versturen",
-        fr: "L’invitation a été enregistrée, mais l’e-mail n’a pas pu être envoyé ; réessayez plus tard avec le renvoi",
     },
     Entry {
         hu: "A cég adatbázisa most nem érhető el, próbálja újra később",

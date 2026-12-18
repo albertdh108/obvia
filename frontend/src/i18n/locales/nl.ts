@@ -419,6 +419,7 @@ export const nl: Translation = {
         cancel: "Annuleren",
         save: "Opslaan",
         loading: "Laden...",
+        load_failed: "Kon niet geladen worden; probeer het later opnieuw.",
         members: {
             title: "Leden van het bedrijf",
             name: "Naam",
@@ -475,6 +476,7 @@ export const nl: Translation = {
             email_required: "Geef het e-mailadres op",
         },
         roles: {
+            empty: "Geen rollen",
             title: "Rollen",
             standard: "Standaard",
             custom: "Eigen",
@@ -502,6 +504,8 @@ export const nl: Translation = {
             held: "{{count}} lid(en) hebben deze rol",
         },
         audit: {
+            taken_over: "Niet-bevestigd account overgenomen via de uitnodiging",
+            registered: "Nieuw account via de uitnodiging",
             title: "Toegangslogboek",
             event: "Gebeurtenis",
             user: "Gebruiker",
@@ -619,7 +623,7 @@ export const nl: Translation = {
             invitation_resent: "Uitnodiging opnieuw verstuurd",
             invitation_revoked: "Uitnodiging ingetrokken",
             recovery_grant: "Herstel (opdrachtregel)",
-            denied: "Aanvraag geweigerd",
+            denied: "Toegang geweigerd",
             sod_refused: "Geweigerd: functiescheiding",
         },
     },

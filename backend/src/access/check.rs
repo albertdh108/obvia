@@ -201,6 +201,13 @@ impl Throttle {
 
     /// `Some(held back since the last pass)` when the key passes now.
     pub(super) fn pass(&self, key: String) -> Option<u64> {
+        self.pass_if(key, || true)
+    }
+
+    /// As [`Throttle::pass`], but a key that would pass passes only when
+    /// `gate` agrees; otherwise it is counted as held back (its count is
+    /// kept for the next pass) and asks the gate again next time.
+    pub(super) fn pass_if(&self, key: String, gate: impl FnOnce() -> bool) -> Option<u64> {
         let mut state = self
             .state
             .lock()
@@ -220,12 +227,23 @@ impl Throttle {
                 None
             }
             Some((at, held)) => {
+                if !gate() {
+                    *held += 1;
+                    return None;
+                }
                 let before = *held;
                 *at = now;
                 *held = 0;
                 Some(before)
             }
             None => {
+                if !gate() {
+                    // Remembered as held back, and due at once.
+                    state
+                        .seen
+                        .insert(key, (now.checked_sub(every).unwrap_or(now), 1));
+                    return None;
+                }
                 state.seen.insert(key, (now, 0));
                 Some(0)
             }
@@ -486,13 +504,19 @@ pub async fn audit_refusal(
     permission: Permission,
     refusal: &Refusal,
 ) {
-    let Some(suppressed) = AUDITED.pass(format!("{tenant}:{user}:{method}:{route}")) else {
+    // The budget is asked only for a refusal the throttle would write, and
+    // one it refuses stays counted as held back on its route.
+    let mut over_budget = false;
+    let Some(suppressed) = AUDITED.pass_if(format!("{tenant}:{user}:{method}:{route}"), || {
+        let ok = DENIED_BUDGET.pass(format!("{tenant}:{user}"));
+        over_budget = !ok;
+        ok
+    }) else {
+        if over_budget {
+            tracing::warn!(%tenant, %user, route, "refusal not audited: per-user budget used");
+        }
         return;
     };
-    if !DENIED_BUDGET.pass(format!("{tenant}:{user}")) {
-        tracing::warn!(%tenant, %user, route, "refusal not audited: per-user budget used");
-        return;
-    }
     let detail = json!({
         "route": route,
         "method": method,

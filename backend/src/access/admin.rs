@@ -73,6 +73,9 @@ pub const WRONG_EMAIL: &str = "Ez a meghívó egy másik e-mail címre szól";
 pub const ALREADY_MEMBER: &str = "Ez a felhasználó már tagja a cégnek";
 pub const ACCOUNT_EXISTS: &str =
     "Ehhez az e-mail címhez már tartozik fiók; jelentkezzen be a meghívó elfogadásához";
+pub const BUSY: &str =
+    "Egy másik hozzáférési módosítás folyamatban van; próbálja újra néhány másodperc múlva";
+pub const HELD_BY_YOU: &str = "Ön is rendelkezik ezzel a szerepkörrel; jogosultságot csak egy másik adminisztrátor vehet el belőle";
 pub const HELD_BY_OTHERS: &str =
     "A szerepkört olyan tag is birtokolja, akit nem módosíthat; jogosultság nem vehető el belőle";
 pub const NOT_SUSPENDED: &str = "A tag nincs felfüggesztve";
@@ -83,12 +86,14 @@ pub const INVITATION_DAYS: i64 = 7;
 /// per company and hour.
 pub const INVITES_PER_USER_HOUR: i64 = 20;
 pub const INVITES_PER_COMPANY_HOUR: i64 = 50;
-/// Per day: e-mails of one invitation (the first and 3 resends), of one
-/// inviter across all companies, and to one address across all companies
-/// (beyond that the e-mail is held back, with the same answer).
+/// Per day: e-mails of one invitation (the first and 3 resends) and of one
+/// inviter across all companies (beyond: 429); to one address from one
+/// company, and to one address across all companies (beyond: the e-mail is
+/// held back, with the same answer and without changing the link).
 pub const SENDS_PER_INVITATION_DAY: i64 = 4;
 pub const SENDS_PER_USER_DAY: i64 = 50;
 pub const SENDS_PER_RECIPIENT_DAY: i64 = 5;
+pub const SENDS_PER_RECIPIENT_ALL_DAY: i64 = 20;
 
 /// Why a change is refused.
 #[derive(Debug)]
@@ -105,6 +110,8 @@ pub enum AdminError {
     TooMany,
     /// 410: the invitation token is unknown, used, revoked or expired.
     InvitationInvalid,
+    /// 503: another change of the company's access holds the lock.
+    Busy,
     Repository(RepositoryError),
 }
 
@@ -127,6 +134,7 @@ impl AdminError {
             AdminError::Invalid(_, m) => m,
             AdminError::TooMany => TOO_MANY,
             AdminError::InvitationInvalid => INVITATION_INVALID,
+            AdminError::Busy => BUSY,
             AdminError::Repository(_) => "Váratlan hiba történt a feldolgozás során",
         }
     }
@@ -233,74 +241,83 @@ pub fn role_key(key: Option<&str>, name: &str) -> AdminResult<String> {
 // Reading
 // ---------------------------------------------------------------------------
 
-/// The company's access lock (the key of the role setup at start and of the
-/// recovery command), held by a connection of its own for the whole change:
-/// until both databases are committed, so a waiting change reads the
-/// committed state of both. Dropped without [`AccessLock::release`] (an
-/// early return, an error), its connection is closed, which releases it.
-struct AccessLock(Option<PoolConnection<Postgres>>);
+/// How long a change waits for the company's access lock before it answers
+/// "busy, try again".
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
-impl AccessLock {
-    async fn take(db: &PgPool) -> AdminResult<Self> {
-        let mut conn = db.acquire().await?;
-        sqlx::query("SELECT pg_advisory_lock(hashtext('obvia.access'))")
-            .execute(&mut *conn)
-            .await?;
-        Ok(AccessLock(Some(conn)))
-    }
-
-    async fn release(mut self) {
-        if let Some(mut conn) = self.0.take() {
-            let unlocked = sqlx::query("SELECT pg_advisory_unlock(hashtext('obvia.access'))")
-                .execute(&mut *conn)
-                .await;
-            if unlocked.is_err() {
-                drop(conn.detach());
-            }
-        }
-    }
-}
-
-impl Drop for AccessLock {
-    fn drop(&mut self) {
-        if let Some(conn) = self.0.take() {
-            drop(conn.detach());
-        }
-    }
-}
-
-/// A change of the company: its transaction, under the access lock.
-struct Locked {
-    tx: Transaction<'static, Postgres>,
-    lock: AccessLock,
-}
+/// A change of the company: the company's access lock (the key of the role
+/// setup at start and of the recovery command) and the company transaction,
+/// both on one connection, held until both databases are committed
+/// ([`commit_both`]), so a waiting change reads the committed state of
+/// both.
+///
+/// The lock is a session lock, taken with `pg_try_advisory_lock` in a loop
+/// (never a server-side wait), and the connection is closed when it is
+/// dropped, never returned to the pool: a change cancelled anywhere (the
+/// request dropped while waiting or working, an error) rolls back and
+/// releases the lock with its connection, and no pooled connection is ever
+/// left holding it.
+pub(super) struct Locked(PoolConnection<Postgres>);
 
 impl std::ops::Deref for Locked {
     type Target = PgConnection;
     fn deref(&self) -> &PgConnection {
-        &self.tx
+        &self.0
     }
 }
 
 impl std::ops::DerefMut for Locked {
     fn deref_mut(&mut self) -> &mut PgConnection {
-        &mut self.tx
+        &mut self.0
     }
 }
 
 impl Locked {
-    async fn commit(self) -> AdminResult<()> {
-        self.tx.commit().await?;
-        self.lock.release().await;
+    /// Commits the company transaction and releases the lock.
+    pub(super) async fn commit(mut self) -> AdminResult<()> {
+        sqlx::query("COMMIT").execute(&mut *self.0).await?;
+        self.release().await;
         Ok(())
+    }
+
+    /// Commits the company transaction, keeping the lock.
+    async fn commit_keeping_lock(&mut self) -> AdminResult<()> {
+        sqlx::query("COMMIT").execute(&mut *self.0).await?;
+        Ok(())
+    }
+
+    /// Releases the lock now; the connection is closed in any case.
+    async fn release(mut self) {
+        let _ = sqlx::query("SELECT pg_advisory_unlock(hashtext('obvia.access'))")
+            .execute(&mut *self.0)
+            .await;
     }
 }
 
-/// Takes the lock, then begins the company transaction.
+/// Takes the lock (waiting at most [`LOCK_WAIT`]), then begins the company
+/// transaction on the same connection.
 async fn lock(db: &PgPool) -> AdminResult<Locked> {
-    let lock = AccessLock::take(db).await?;
-    let tx = db.begin().await?;
-    Ok(Locked { tx, lock })
+    lock_within(db, LOCK_WAIT).await
+}
+
+pub(super) async fn lock_within(db: &PgPool, wait: std::time::Duration) -> AdminResult<Locked> {
+    let mut conn = db.acquire().await?;
+    conn.close_on_drop();
+    let deadline = std::time::Instant::now() + wait;
+    loop {
+        let got: bool = sqlx::query_scalar("SELECT pg_try_advisory_lock(hashtext('obvia.access'))")
+            .fetch_one(&mut *conn)
+            .await?;
+        if got {
+            break;
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(AdminError::Busy);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    sqlx::query("BEGIN").execute(&mut *conn).await?;
+    Ok(Locked(conn))
 }
 
 /// The permissions of a user, read in the transaction.
@@ -726,12 +743,11 @@ async fn set_status(
 /// never live without its audit entry; should the main commit fail after
 /// the company's, the audit log records a change that did not happen
 /// (`docs/access-control.md`, "R4a security review").
-async fn commit_both(company: Locked, main: Transaction<'_, Postgres>) -> AdminResult<()> {
-    let Locked { tx, lock } = company;
-    tx.commit().await?;
+async fn commit_both(mut company: Locked, main: Transaction<'_, Postgres>) -> AdminResult<()> {
+    company.commit_keeping_lock().await?;
     let committed = main.commit().await;
     // Released only now: a waiting change sees both databases committed.
-    lock.release().await;
+    company.release().await;
     committed.map_err(|e| {
         tracing::error!("main database commit failed after the company's audit entry: {e}");
         AdminError::from(e)
@@ -952,7 +968,10 @@ pub async fn update_role(company: Company<'_>, actor: Uuid, input: &RoleChange) 
                 all: theirs.all,
                 pairs: theirs.pairs,
             };
-            if holder == actor || !holds(&granted, &all_of_theirs) {
+            if holder == actor {
+                return Err(AdminError::Forbidden(HELD_BY_YOU));
+            }
+            if !holds(&granted, &all_of_theirs) {
                 return Err(AdminError::Forbidden(HELD_BY_OTHERS));
             }
         }
@@ -1106,47 +1125,69 @@ pub struct Issued {
     pub token: String,
     pub expires_at: DateTime<Utc>,
     /// False when the recipient limit holds the e-mail back; the caller
-    /// answers the same, so the limit reveals nothing.
+    /// answers the same, so the limit reveals nothing. The token is then
+    /// empty: the invitation's link was not changed.
     pub deliver: bool,
 }
 
-/// Checks the daily limits across companies and records the e-mail;
-/// whether it may be delivered.
-async fn record_send(
+/// Checks the daily limits of invitation e-mails, in the main transaction
+/// and under a lock of its own (held until that transaction ends), so two
+/// concurrent sends cannot both pass the last free place. Too many for the
+/// invitation or the sender: [`AdminError::TooMany`]. The recipient limits
+/// (per company, and a safety cap across companies) only hold the e-mail
+/// back: the caller answers the same, so they reveal nothing, and the
+/// invitation's link is not changed.
+async fn send_allowed(
     main: &mut PgConnection,
-    invitation: Uuid,
+    tenant: Uuid,
+    invitation: Option<Uuid>,
     actor: Uuid,
     email: &str,
 ) -> AdminResult<bool> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('obvia.invitation_sends'))")
+        .execute(&mut *main)
+        .await?;
     let recipient = email.to_lowercase();
-    let (this_one, mine, theirs): (i64, i64, i64) = sqlx::query_as(
-        "SELECT count(*) FILTER (WHERE invitation_id = $1),
-                count(*) FILTER (WHERE sent_by = $2),
-                count(*) FILTER (WHERE recipient = $3 AND delivered)
-         FROM invitation_sends
-         WHERE sent_at > now() - interval '1 day'
-           AND (invitation_id = $1 OR sent_by = $2 OR recipient = $3)",
+    let (this_one, mine, here, everywhere): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE s.invitation_id = $1),
+                count(*) FILTER (WHERE s.sent_by = $2),
+                count(*) FILTER (WHERE s.recipient = $3 AND s.delivered AND i.tenant_id = $4),
+                count(*) FILTER (WHERE s.recipient = $3 AND s.delivered)
+         FROM invitation_sends s JOIN invitations i ON i.id = s.invitation_id
+         WHERE s.sent_at > now() - interval '1 day'
+           AND (s.invitation_id = $1 OR s.sent_by = $2 OR s.recipient = $3)",
     )
     .bind(invitation)
     .bind(actor)
     .bind(&recipient)
+    .bind(tenant)
     .fetch_one(&mut *main)
     .await?;
     if this_one >= SENDS_PER_INVITATION_DAY || mine >= SENDS_PER_USER_DAY {
         return Err(AdminError::TooMany);
     }
-    let deliver = theirs < SENDS_PER_RECIPIENT_DAY;
+    Ok(here < SENDS_PER_RECIPIENT_DAY && everywhere < SENDS_PER_RECIPIENT_ALL_DAY)
+}
+
+/// Records an invitation e-mail, sent or held back.
+async fn record_send(
+    main: &mut PgConnection,
+    invitation: Uuid,
+    actor: Uuid,
+    email: &str,
+    delivered: bool,
+) -> AdminResult<()> {
     sqlx::query(
         "INSERT INTO invitation_sends (invitation_id, sent_by, recipient, delivered)
          VALUES ($1, $2, $3, $4)",
     )
     .bind(invitation)
     .bind(actor)
-    .bind(&recipient)
-    .bind(deliver)
+    .bind(email.to_lowercase())
+    .bind(delivered)
     .execute(main)
     .await?;
-    Ok(deliver)
+    Ok(())
 }
 
 /// At most [`INVITES_PER_USER_HOUR`] invitations per user and
@@ -1220,35 +1261,64 @@ pub async fn invite(
     if member {
         return Err(AdminError::Conflict(ALREADY_MEMBER));
     }
-    let token = new_token();
     let expires_at = Utc::now() + Duration::days(INVITATION_DAYS);
     let ids: Vec<Uuid> = roles.iter().map(|r| r.id).collect();
     let mut main = company.main.begin().await?;
-    let replaced: Vec<Uuid> = sqlx::query_scalar(
-        "UPDATE invitations SET revoked_at = now(), revoked_by = $3
+    let open: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM invitations
          WHERE tenant_id = $1 AND lower(email) = lower($2)
            AND accepted_at IS NULL AND revoked_at IS NULL
-         RETURNING id",
+         FOR UPDATE",
     )
     .bind(company.tenant)
     .bind(email)
-    .bind(actor)
-    .fetch_all(&mut *main)
+    .fetch_optional(&mut *main)
     .await?;
-    let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO invitations (tenant_id, email, role_ids, token_hash, expires_at, invited_by)
-         VALUES ($1, $2, $3, sha256(convert_to($4, 'UTF8')), $5, $6)
-         RETURNING id",
-    )
-    .bind(company.tenant)
-    .bind(email)
-    .bind(&ids)
-    .bind(&token)
-    .bind(expires_at)
-    .bind(actor)
-    .fetch_one(&mut *main)
-    .await?;
-    let deliver = record_send(&mut main, id, actor, email).await?;
+    let deliver = send_allowed(&mut main, company.tenant, None, actor, email).await?;
+    let (id, token, replaced) = match (deliver, open) {
+        // Held back with an open invitation: that one gets the new roles
+        // and days, and its link keeps working.
+        (false, Some(open)) => {
+            sqlx::query(
+                "UPDATE invitations SET role_ids = $2, expires_at = $3, invited_by = $4,
+                                        sent_count = sent_count + 1, last_sent_at = now()
+                 WHERE id = $1",
+            )
+            .bind(open)
+            .bind(&ids)
+            .bind(expires_at)
+            .bind(actor)
+            .execute(&mut *main)
+            .await?;
+            (open, String::new(), Vec::new())
+        }
+        _ => {
+            let token = new_token();
+            let replaced: Vec<Uuid> = sqlx::query_scalar(
+                "UPDATE invitations SET revoked_at = now(), revoked_by = $2
+                 WHERE id = ANY($1) RETURNING id",
+            )
+            .bind(open.into_iter().collect::<Vec<_>>())
+            .bind(actor)
+            .fetch_all(&mut *main)
+            .await?;
+            let id: Uuid = sqlx::query_scalar(
+                "INSERT INTO invitations (tenant_id, email, role_ids, token_hash, expires_at, invited_by)
+                 VALUES ($1, $2, $3, sha256(convert_to($4, 'UTF8')), $5, $6)
+                 RETURNING id",
+            )
+            .bind(company.tenant)
+            .bind(email)
+            .bind(&ids)
+            .bind(&token)
+            .bind(expires_at)
+            .bind(actor)
+            .fetch_one(&mut *main)
+            .await?;
+            (id, token, replaced)
+        }
+    };
+    record_send(&mut main, id, actor, email, deliver).await?;
     for old in replaced {
         audit(
             &mut tx,
@@ -1299,26 +1369,32 @@ async fn open_invitation(
 }
 
 /// Sends an invitation again with a new token and 7 more days; the old
-/// link stops working.
+/// link stops working (unless the e-mail is held back, see
+/// [`send_allowed`]).
 pub async fn resend(company: Company<'_>, actor: Uuid, id: Uuid) -> AdminResult<Issued> {
     let mut tx = lock(company.db).await?;
     let mut main = company.main.begin().await?;
     let (email, role_ids) = open_invitation(&mut main, company, id).await?;
     rate_limit(&mut tx, actor).await?;
     invitable_roles(&mut tx, actor, &role_ids).await?;
-    let token = new_token();
+    let deliver = send_allowed(&mut main, company.tenant, Some(id), actor, &email).await?;
     let expires_at = Utc::now() + Duration::days(INVITATION_DAYS);
+    // A held-back e-mail does not change the link: the old one keeps
+    // working, with the same 7 more days.
+    let token = if deliver { new_token() } else { String::new() };
     sqlx::query(
-        "UPDATE invitations SET token_hash = sha256(convert_to($2, 'UTF8')), expires_at = $3,
-                                sent_count = sent_count + 1, last_sent_at = now()
+        "UPDATE invitations
+         SET token_hash = CASE WHEN $4 THEN sha256(convert_to($2, 'UTF8')) ELSE token_hash END,
+             expires_at = $3, sent_count = sent_count + 1, last_sent_at = now()
          WHERE id = $1",
     )
     .bind(id)
     .bind(&token)
     .bind(expires_at)
+    .bind(deliver)
     .execute(&mut *main)
     .await?;
-    let deliver = record_send(&mut main, id, actor, &email).await?;
+    record_send(&mut main, id, actor, &email, deliver).await?;
     audit(
         &mut tx,
         actor,
@@ -1536,10 +1612,13 @@ async fn joining_account(
             .await?;
             let (id, how) = match found {
                 None => {
-                    let id: Uuid = sqlx::query_scalar(
+                    // An account registered at the same moment: the same
+                    // answer as one found.
+                    let id: Option<Uuid> = sqlx::query_scalar(
                         "INSERT INTO users (id, email, password_hash, first_name, last_name,
                                             status, email_verified_at)
                          VALUES ($1, $2, $3, $4, $5, 'active', now())
+                         ON CONFLICT DO NOTHING
                          RETURNING id",
                     )
                     .bind(Uuid::now_v7())
@@ -1547,9 +1626,12 @@ async fn joining_account(
                     .bind(password_hash)
                     .bind(first_name)
                     .bind(last_name)
-                    .fetch_one(&mut *main)
+                    .fetch_optional(&mut *main)
                     .await?;
-                    (id, "registered")
+                    (
+                        id.ok_or(AdminError::Conflict(ACCOUNT_EXISTS))?,
+                        "registered",
+                    )
                 }
                 Some((id, status, None)) if status == "unchecked_email" => {
                     sqlx::query(
@@ -1569,6 +1651,16 @@ async fn joining_account(
                          WHERE user_id = $1 AND deleted_at IS NULL",
                     )
                     .bind(id)
+                    .execute(&mut *main)
+                    .await?;
+                    // In the account's own log, like a password change.
+                    sqlx::query(
+                        "INSERT INTO account_event_log (user_id, identifier, event_type, status, metadata)
+                         VALUES ($1, $2, 'password_change', 'success', $3)",
+                    )
+                    .bind(id)
+                    .bind(&valid.email)
+                    .bind(json!({"via": "invitation", "invitation_id": valid.id}))
                     .execute(&mut *main)
                     .await?;
                     (id, "taken_over")
@@ -1796,9 +1888,12 @@ pub struct AuditExport {
 
 impl AuditExport {
     /// From the first to the last day, both included.
+    /// The days are the user's (`tz`, from his login): a day starts at his
+    /// midnight.
     pub fn period(
         from: Option<chrono::NaiveDate>,
         to: Option<chrono::NaiveDate>,
+        tz: chrono_tz::Tz,
         event: Option<String>,
         user: Option<Uuid>,
     ) -> AdminResult<Self> {
@@ -1811,7 +1906,13 @@ impl AuditExport {
         if (to - from).num_days() >= EXPORT_MAX_DAYS {
             return Err(AdminError::Invalid("to", PERIOD_TOO_LONG));
         }
-        let start = |d: chrono::NaiveDate| d.and_time(chrono::NaiveTime::MIN).and_utc();
+        let start = |d: chrono::NaiveDate| {
+            let midnight = d.and_time(chrono::NaiveTime::MIN);
+            chrono::TimeZone::from_local_datetime(&tz, &midnight)
+                .earliest()
+                .map(|t| t.with_timezone(&Utc))
+                .unwrap_or_else(|| midnight.and_utc())
+        };
         Ok(AuditExport {
             from: start(from),
             until: start(to + Duration::days(1)),

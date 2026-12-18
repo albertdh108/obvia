@@ -62,6 +62,15 @@ pub trait AuthRepository: Send + Sync {
         &self,
         email_verification_id: Uuid,
     ) -> RepositoryResult<()>;
+    /// Uses an open, unexpired confirmation link and moves its account from
+    /// `unchecked_email` to `pending`, in one statement that changes only
+    /// the status (an account taken over by an invitation meanwhile keeps
+    /// its password and status; its links were closed). False: no such
+    /// link.
+    async fn confirm_email_verification(
+        &self,
+        email_verification_id: Uuid,
+    ) -> RepositoryResult<bool>;
     async fn insert_forgotten_password(&self, user_id: Uuid)
     -> RepositoryResult<ForgottenPassword>;
     async fn get_forgotten_password(
@@ -263,6 +272,26 @@ impl AuthRepository for PgPool {
             .execute(self)
             .await?;
         Ok(())
+    }
+    async fn confirm_email_verification(
+        &self,
+        email_verification_id: Uuid,
+    ) -> RepositoryResult<bool> {
+        let used: i64 = sqlx::query_scalar(
+            "WITH used AS (
+                 UPDATE email_verifications SET deleted_at = now()
+                 WHERE id = $1 AND valid_until > now() AND deleted_at IS NULL
+                 RETURNING user_id),
+             marked AS (
+                 UPDATE users SET status = 'pending'
+                 WHERE id IN (SELECT user_id FROM used) AND status = 'unchecked_email'
+                 RETURNING id)
+             SELECT count(*) FROM used",
+        )
+        .bind(email_verification_id)
+        .fetch_one(self)
+        .await?;
+        Ok(used > 0)
     }
     async fn insert_forgotten_password(
         &self,

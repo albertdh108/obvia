@@ -49,7 +49,7 @@ import {
     revokeInvitation,
 } from "../lib/admin_slice";
 import { formatDate, formatDateTime, useRunner } from "../lib/admin_run";
-import { Problem } from "./common";
+import { Problem, StatusRow, type LoadStatus } from "./common";
 import { RoleChoice } from "./RoleChoice";
 
 /** Invite by e-mail with roles; the open invitations, resend, revoke. */
@@ -58,6 +58,7 @@ export default function Invitations() {
     const dispatch = useAppDispatch();
     const access = useAccess();
     const [invitations, setInvitations] = useState<Invitation[]>([]);
+    const [status, setStatus] = useState<LoadStatus>("loading");
     const [roles, setRoles] = useState<Role[]>([]);
     const [email, setEmail] = useState("");
     const [chosen, setChosen] = useState<string[]>([]);
@@ -68,9 +69,12 @@ export default function Invitations() {
         dispatch(listInvitations({}))
             .unwrap()
             .then((result) => {
-                if (result.kind === "success") setInvitations(result.data.data);
+                if (result.kind === "success") {
+                    setInvitations(result.data.data);
+                    setStatus("ready");
+                } else if (result.kind !== "aborted") setStatus("failed");
             })
-            .catch(() => undefined);
+            .catch(() => setStatus("failed"));
         dispatch(listRoles({}))
             .unwrap()
             .then((result) => {
@@ -221,13 +225,12 @@ export default function Invitations() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {invitations.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={6}>
-                                    {t("access.invitations.empty")}
-                                </TableCell>
-                            </TableRow>
-                        )}
+                        <StatusRow
+                            status={status}
+                            count={invitations.length}
+                            columns={6}
+                            empty={t("access.invitations.empty")}
+                        />
                         {invitations.map((invitation) => (
                             <TableRow
                                 key={invitation.id}

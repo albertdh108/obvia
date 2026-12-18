@@ -132,6 +132,13 @@ describe("the audit detail", () => {
         detail,
     });
 
+    it("says how an account joined", () => {
+        expect(describeDetail(nl, entry({ account: "taken_over" }))).toBe(
+            "Niet-bevestigd account overgenomen via de uitnodiging",
+        );
+        expect(describeDetail(nl, entry({ account: "existing" }))).toBe("");
+    });
+
     it("names the refused permission and the changed ones", () => {
         expect(
             describeDetail(
@@ -164,11 +171,15 @@ describe("the invitation link", () => {
     });
 
     it("lets the login return only to a page of the app", () => {
-        expect(nextPage({ next: "/meghivas#abc" })).toBe("/meghivas#abc");
-        expect(nextPage({ next: "//evil.example.com" })).toBe("/vezerlopult");
-        expect(nextPage({ next: "https://evil.example.com" })).toBe(
-            "/vezerlopult",
+        const dashboard = { path: "/vezerlopult", state: null };
+        expect(
+            nextPage({ next: "/meghivas", nextState: { token: "abc" } }),
+        ).toEqual({ path: "/meghivas", state: { token: "abc" } });
+        expect(nextPage({ next: "//evil.example.com" })).toEqual(dashboard);
+        expect(nextPage({ next: "/\\evil.example.com" })).toEqual(dashboard);
+        expect(nextPage({ next: "https://evil.example.com" })).toEqual(
+            dashboard,
         );
-        expect(nextPage(null)).toBe("/vezerlopult");
+        expect(nextPage(null)).toEqual(dashboard);
     });
 });

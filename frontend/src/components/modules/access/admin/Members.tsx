@@ -57,7 +57,7 @@ import {
     suspendMember,
 } from "../lib/admin_slice";
 import { formatDate, useRunner } from "../lib/admin_run";
-import { Problem } from "./common";
+import { Problem, StatusRow, type LoadStatus } from "./common";
 import { RoleChoice } from "./RoleChoice";
 import { TransitionNotice } from "./TransitionNotice";
 
@@ -71,6 +71,7 @@ export default function Members() {
     const { claims } = useAuth();
     const actorId = claims?.sub ?? null;
     const [members, setMembers] = useState<Member[]>([]);
+    const [status, setStatus] = useState<LoadStatus>("loading");
     const [roles, setRoles] = useState<Role[]>([]);
     const [editing, setEditing] = useState<string | null>(null);
     const [chosen, setChosen] = useState<string[]>([]);
@@ -81,9 +82,12 @@ export default function Members() {
         dispatch(listMembers({}))
             .unwrap()
             .then((result) => {
-                if (result.kind === "success") setMembers(result.data.data);
+                if (result.kind === "success") {
+                    setMembers(result.data.data);
+                    setStatus("ready");
+                } else if (result.kind !== "aborted") setStatus("failed");
             })
-            .catch(() => undefined);
+            .catch(() => setStatus("failed"));
         dispatch(listRoles({}))
             .unwrap()
             .then((result) => {
@@ -217,13 +221,12 @@ export default function Members() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {members.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={6}>
-                                    {t("access.members.empty")}
-                                </TableCell>
-                            </TableRow>
-                        )}
+                        <StatusRow
+                            status={status}
+                            count={members.length}
+                            columns={6}
+                            empty={t("access.members.empty")}
+                        />
                         {members.map((member) => {
                             const refusal = changeRefusal(
                                 access.data,

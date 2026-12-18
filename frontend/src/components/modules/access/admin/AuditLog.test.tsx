@@ -279,4 +279,11 @@ describe("audit log", () => {
         expect(screen.queryByLabelText(t("access.audit.user"))).toBeNull();
         expect(calls("members")).toHaveLength(0);
     });
+
+    it("does not say 'no entries' after a failed read", async () => {
+        answer("audit", { kind: "http_error", status: 503 });
+        render(<AuditLog />);
+        expect(await screen.findByTestId("list-failed")).toBeInTheDocument();
+        expect(screen.queryByText(t("access.audit.empty"))).toBeNull();
+    });
 });

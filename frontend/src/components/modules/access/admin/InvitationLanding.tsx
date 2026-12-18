@@ -41,6 +41,14 @@ import { acceptInvitation } from "../lib/admin_slice";
 import { formatDateTime, useRunner } from "../lib/admin_run";
 import { Problem } from "./common";
 
+function stateToken(state: unknown): string {
+    const token =
+        typeof state === "object" && state !== null
+            ? (state as { token?: unknown }).token
+            : undefined;
+    return typeof token === "string" ? token : "";
+}
+
 type State =
     | { kind: "loading" }
     | { kind: "invalid" }
@@ -64,10 +72,21 @@ export default function InvitationLanding() {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { hash } = useLocation();
+    const location = useLocation();
     const { isLoggedIn, logout } = useAuth();
     const user = useAppSelector((state: RootState) => state.auth.login.user);
-    const token = invitationToken(hash);
+    // The token comes in the fragment of the e-mail link; it is moved at
+    // once into the history state, so it does not stay in the address bar
+    // (nor in a bookmark, a screenshot or the history list).
+    const fromLink = invitationToken(location.hash);
+    const token = fromLink !== "" ? fromLink : stateToken(location.state);
+    useEffect(() => {
+        if (fromLink !== "")
+            navigate(INVITATION_PATH, {
+                replace: true,
+                state: { token: fromLink },
+            });
+    }, [fromLink, navigate]);
     // What the page shows, for the token it was read for.
     const [loaded, setLoaded] = useState<{
         token: string;
@@ -124,8 +143,8 @@ export default function InvitationLanding() {
         );
     };
 
-    const login = (next: string) =>
-        navigate("/bejelentkezes", { state: { next } });
+    const login = (next: string, nextState: unknown = null) =>
+        navigate("/bejelentkezes", { state: { next, nextState } });
 
     const field = (name: keyof typeof EMPTY, type: string) => (
         <div className="space-y-1">
@@ -225,7 +244,7 @@ export default function InvitationLanding() {
                             <Button
                                 variant="outline"
                                 onClick={() =>
-                                    login(`${INVITATION_PATH}#${token}`)
+                                    login(INVITATION_PATH, { token })
                                 }
                                 data-testid="login"
                             >

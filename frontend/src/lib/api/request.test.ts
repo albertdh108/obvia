@@ -43,4 +43,45 @@ describe("apiRequest", () => {
         const init = fetchMock.mock.calls[0][1] as RequestInit;
         expect(init.headers).toMatchObject({ "Accept-Language": "nl-BE" });
     });
+
+    it("answers a file with its headers, and a refused file as JSON", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi
+                .fn()
+                .mockResolvedValueOnce(
+                    new Response("a,b\n", {
+                        headers: {
+                            "Content-Type": "text/csv",
+                            "x-obvia-rows": "7",
+                        },
+                    }),
+                )
+                .mockResolvedValueOnce(
+                    new Response(
+                        JSON.stringify({ error: { message: "no period" } }),
+                        {
+                            status: 422,
+                            headers: { "Content-Type": "application/json" },
+                        },
+                    ),
+                ),
+        );
+        const any = (_: unknown): _ is { blob: Blob; headers: Headers } => true;
+        const file = await apiRequest("/api/file", { guard: any, file: true });
+        expect(file.kind).toBe("success");
+        if (file.kind === "success") {
+            expect(await file.data.blob.text()).toBe("a,b\n");
+            expect(file.data.headers.get("x-obvia-rows")).toBe("7");
+        }
+        const refused = await apiRequest("/api/file", {
+            guard: any,
+            file: true,
+        });
+        expect(refused).toMatchObject({
+            kind: "http_error",
+            status: 422,
+            body: { error: { message: "no period" } },
+        });
+    });
 });

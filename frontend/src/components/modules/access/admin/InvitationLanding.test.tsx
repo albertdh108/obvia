@@ -32,6 +32,7 @@ import i18n from "@/i18n";
 
 const mocks = vi.hoisted(() => ({
     hash: "#tok_123",
+    state: null as unknown,
     loggedIn: false,
     email: null as string | null,
     navigate: vi.fn(),
@@ -43,7 +44,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("react-router", () => ({
-    useLocation: () => ({ hash: mocks.hash }),
+    useLocation: () => ({ hash: mocks.hash, state: mocks.state }),
     useNavigate: () => mocks.navigate,
     Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
         <a href={to}>{children}</a>
@@ -97,6 +98,7 @@ const PREVIEW = {
 
 beforeEach(() => {
     mocks.hash = "#tok_123";
+    mocks.state = null;
     mocks.loggedIn = false;
     mocks.email = null;
     mocks.navigate.mockReset();
@@ -118,6 +120,25 @@ describe("the invitation page", () => {
         render(<InvitationLanding />);
         expect(screen.getByTestId("invitation-invalid")).toBeInTheDocument();
         expect(mocks.preview).not.toHaveBeenCalled();
+    });
+
+    it("moves the token out of the address bar into the history state", async () => {
+        render(<InvitationLanding />);
+        expect(mocks.navigate).toHaveBeenCalledWith("/meghivas", {
+            replace: true,
+            state: { token: "tok_123" },
+        });
+        // After the move: the token is read from the state.
+        cleanup();
+        mocks.navigate.mockReset();
+        mocks.hash = "";
+        mocks.state = { token: "tok_state" };
+        render(<InvitationLanding />);
+        await screen.findByTestId("register-form");
+        expect(
+            mocks.preview.mock.calls[mocks.preview.mock.calls.length - 1][0],
+        ).toBe("tok_state");
+        expect(mocks.navigate).not.toHaveBeenCalled();
     });
 
     it("is invalid when the server refuses the token", async () => {
@@ -145,7 +166,7 @@ describe("the invitation page", () => {
         expect(screen.queryByTestId("accept")).toBeNull();
         fireEvent.click(screen.getByTestId("login"));
         expect(mocks.navigate).toHaveBeenCalledWith("/bejelentkezes", {
-            state: { next: "/meghivas#tok_123" },
+            state: { next: "/meghivas", nextState: { token: "tok_123" } },
         });
     });
 

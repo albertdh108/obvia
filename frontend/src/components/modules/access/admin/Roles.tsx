@@ -57,7 +57,7 @@ import {
     updateRole,
 } from "../lib/admin_slice";
 import { useRunner } from "../lib/admin_run";
-import { Problem } from "./common";
+import { Problem, StatusRow, type LoadStatus } from "./common";
 
 type Editor =
     | { mode: "view"; role: Role }
@@ -84,6 +84,7 @@ export default function Roles() {
     const dispatch = useAppDispatch();
     const access = useAccess();
     const [roles, setRoles] = useState<Role[]>([]);
+    const [status, setStatus] = useState<LoadStatus>("loading");
     const [editor, setEditor] = useState<Editor | null>(null);
     const [deleting, setDeleting] = useState<Role | null>(null);
     const [fields, setFields] = useState<FieldErrors>({});
@@ -93,9 +94,12 @@ export default function Roles() {
         dispatch(listRoles({}))
             .unwrap()
             .then((result) => {
-                if (result.kind === "success") setRoles(result.data.data);
+                if (result.kind === "success") {
+                    setRoles(result.data.data);
+                    setStatus("ready");
+                } else if (result.kind !== "aborted") setStatus("failed");
             })
-            .catch(() => undefined);
+            .catch(() => setStatus("failed"));
     }, [dispatch]);
 
     useEffect(() => {
@@ -280,6 +284,12 @@ export default function Roles() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
+                        <StatusRow
+                            status={status}
+                            count={roles.length}
+                            columns={4}
+                            empty={t("access.roles.empty")}
+                        />
                         {roles.map((role) => (
                             <TableRow key={role.id} data-testid="role-row">
                                 <TableCell>

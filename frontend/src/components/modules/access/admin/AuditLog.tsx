@@ -57,7 +57,7 @@ import {
     listRoles,
 } from "../lib/admin_slice";
 import { formatDateTime, useRunner } from "../lib/admin_run";
-import { Problem } from "./common";
+import { Problem, StatusRow, type LoadStatus } from "./common";
 
 const PAGE_SIZE = 50;
 const SELECT =
@@ -69,6 +69,7 @@ export default function AuditLog() {
     const dispatch = useAppDispatch();
     const seesUsers = useCan("users", "view");
     const [entries, setEntries] = useState<AuditEntry[]>([]);
+    const [status, setStatus] = useState<LoadStatus>("loading");
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
     const [event, setEvent] = useState("");
@@ -84,11 +85,16 @@ export default function AuditLog() {
         dispatch(listAudit({ event, user_id: user, page, limit: PAGE_SIZE }))
             .unwrap()
             .then((result) => {
-                if (result.kind !== "success") return;
+                if (result.kind === "aborted") return;
+                if (result.kind !== "success") {
+                    setStatus("failed");
+                    return;
+                }
                 setEntries(result.data.data);
                 setTotal(result.data.meta.total);
+                setStatus("ready");
             })
-            .catch(() => undefined);
+            .catch(() => setStatus("failed"));
     }, [dispatch, event, user, page]);
 
     useEffect(() => {
@@ -279,13 +285,12 @@ export default function AuditLog() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {entries.length === 0 && (
-                            <TableRow>
-                                <TableCell colSpan={6}>
-                                    {t("access.audit.empty")}
-                                </TableCell>
-                            </TableRow>
-                        )}
+                        <StatusRow
+                            status={status}
+                            count={entries.length}
+                            columns={6}
+                            empty={t("access.audit.empty")}
+                        />
                         {entries.map((entry) => (
                             <TableRow key={entry.id} data-testid="audit-row">
                                 <TableCell>

@@ -421,6 +421,7 @@ export const hu = {
         cancel: "Mégse",
         save: "Mentés",
         loading: "Betöltés...",
+        load_failed: "Nem sikerült betölteni; próbálja újra később.",
         members: {
             title: "A cég tagjai",
             name: "Név",
@@ -477,6 +478,7 @@ export const hu = {
             email_required: "Adja meg az e-mail-címet",
         },
         roles: {
+            empty: "Nincs szerepkör",
             title: "Szerepkörök",
             standard: "Alapértelmezett",
             custom: "Saját",
@@ -505,6 +507,8 @@ export const hu = {
             held: "{{count}} tag rendelkezik vele",
         },
         audit: {
+            taken_over: "Meglévő, meg nem erősített fiók átvéve a meghívóval",
+            registered: "Új fiók a meghívóval",
             title: "Hozzáférési napló",
             event: "Esemény",
             user: "Felhasználó",
@@ -621,7 +625,7 @@ export const hu = {
             invitation_resent: "Meghívó újraküldve",
             invitation_revoked: "Meghívó visszavonva",
             recovery_grant: "Helyreállítás (parancssor)",
-            denied: "Elutasított kérés",
+            denied: "Hozzáférés megtagadva",
             sod_refused: "Feladatkör-szétválasztás miatt elutasítva",
         },
     },

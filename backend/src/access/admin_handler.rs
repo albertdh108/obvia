@@ -62,8 +62,6 @@ pub const MEMBER_REACTIVATED: &str = "A tag újra aktív";
 pub const ROLES_SAVED: &str = "A szerepkörök mentve";
 pub const ROLE_SAVED: &str = "A szerepkör mentve";
 pub const ROLE_DELETED: &str = "A szerepkör törölve";
-pub const MAIL_FAILED: &str =
-    "A meghívó elmentve, de az e-mail nem küldhető el; próbálja újra később az újraküldéssel";
 pub const UNAVAILABLE: &str = "A cég adatbázisa most nem érhető el, próbálja újra később";
 
 impl From<AdminError> for AppError {
@@ -74,6 +72,7 @@ impl From<AdminError> for AppError {
             AdminError::Conflict(_) => (StatusCode::CONFLICT, Level::DEBUG),
             AdminError::Invalid(..) => (StatusCode::UNPROCESSABLE_ENTITY, Level::DEBUG),
             AdminError::TooMany => (StatusCode::TOO_MANY_REQUESTS, Level::INFO),
+            AdminError::Busy => (StatusCode::SERVICE_UNAVAILABLE, Level::WARN),
             AdminError::InvitationInvalid => (StatusCode::GONE, Level::DEBUG),
             AdminError::Repository(e) => {
                 return AppError::new(
@@ -485,29 +484,28 @@ fn one_line(text: &str) -> String {
         .to_string()
 }
 
-async fn mail_or_error<A: AppStateInterface>(
+/// Sends the invitation e-mail off the request path, in every case: the
+/// answer and its timing are the same whether the e-mail goes out or the
+/// recipient limit holds it back. A failed send is logged; the invitation
+/// stays and can be resent.
+fn mail_in_background<A: AppStateInterface>(
     app_state: &Arc<A>,
-    main: &PgPool,
+    main: Arc<PgPool>,
     tenant: Uuid,
     actor: Uuid,
-    issued: &Issued,
-) -> Result<(), AppError> {
-    if !issued.deliver {
-        // The recipient limit: the same answer, no e-mail.
-        tracing::info!(invitation = %issued.id, "invitation e-mail held back (recipient limit)");
-        return Ok(());
-    }
-    let (company_name, inviter) = mail_names(main, tenant, actor).await;
-    if let Err(e) = send_invitation(app_state, issued, &company_name, &inviter).await {
-        tracing::error!(invitation = %issued.id, "invitation e-mail not sent: {e}");
-        return Err(AppError::new(
-            Level::ERROR,
-            StatusCode::BAD_GATEWAY,
-            AppErrorVisibility::UserFacing,
-            json!({"message": MAIL_FAILED, "id": issued.id}),
-        ));
-    }
-    Ok(())
+    issued: Issued,
+) {
+    let app_state = app_state.clone();
+    tokio::spawn(async move {
+        if !issued.deliver {
+            tracing::info!(invitation = %issued.id, "invitation e-mail held back (recipient limit)");
+            return;
+        }
+        let (company_name, inviter) = mail_names(&main, tenant, actor).await;
+        if let Err(e) = send_invitation(&app_state, &issued, &company_name, &inviter).await {
+            tracing::error!(invitation = %issued.id, "invitation e-mail not sent: {e}");
+        }
+    });
 }
 
 #[utoipa::path(
@@ -522,8 +520,7 @@ async fn mail_or_error<A: AppStateInterface>(
         (status = 404, description = "Role not found"),
         (status = 409, description = "Already a member"),
         (status = 422, description = "Invalid address or no role"),
-        (status = 429, description = "Too many invitations"),
-        (status = 502, description = "Saved, but the e-mail could not be sent")
+        (status = 429, description = "Too many invitations")
     )
 )]
 #[instrument(name = "obvia::access::admin::invitation_create", skip(app_state))]
@@ -552,7 +549,13 @@ pub async fn invitation_create<A: AppStateInterface>(
         admin::invite(company, claims.sub(), &email, &input.role_ids).await,
     )
     .await?;
-    mail_or_error(&app_state, &main, tenant, claims.sub(), &issued).await?;
+    mail_in_background(
+        &app_state,
+        main.clone(),
+        tenant,
+        claims.sub(),
+        issued.clone(),
+    );
     ok(
         StatusCode::CREATED,
         Invited {
@@ -578,8 +581,7 @@ pub struct InvitationIdInput {
         (status = 401, description = "Authentication required"),
         (status = 403, description = "users.administer missing, or a role whose permissions the user does not hold"),
         (status = 404, description = "No open invitation of this company"),
-        (status = 429, description = "Too many invitations"),
-        (status = 502, description = "Saved, but the e-mail could not be sent")
+        (status = 429, description = "Too many invitations")
     )
 )]
 #[instrument(name = "obvia::access::admin::invitation_resend", skip(app_state))]
@@ -601,7 +603,13 @@ pub async fn invitation_resend<A: AppStateInterface>(
         admin::resend(company, claims.sub(), input.id).await,
     )
     .await?;
-    mail_or_error(&app_state, &main, tenant, claims.sub(), &issued).await?;
+    mail_in_background(
+        &app_state,
+        main.clone(),
+        tenant,
+        claims.sub(),
+        issued.clone(),
+    );
     ok(
         StatusCode::OK,
         Invited {
@@ -1117,7 +1125,8 @@ pub async fn audit_export<A: AppStateInterface>(
     Query(query): Query<AuditExportQuery>,
 ) -> HandlerResult {
     let tenant = active_tenant(&claims)?;
-    let export = admin::AuditExport::period(query.from, query.to, query.event, query.user_id)?;
+    let tz = claims.tz().unwrap_or(chrono_tz::UTC);
+    let export = admin::AuditExport::period(query.from, query.to, tz, query.event, query.user_id)?;
     let (_, db) = company_pools(&app_state, tenant)?;
     let total = run(&app_state, admin::audit_export_count(&db, &export).await).await?;
     let truncated = total > admin::EXPORT_MAX_ROWS;
@@ -1299,12 +1308,30 @@ mod tests {
             (day("2025-01-01"), day("2026-01-02")),
         ] {
             assert!(
-                admin::AuditExport::period(from, to, None, None).is_err(),
+                admin::AuditExport::period(from, to, chrono_tz::UTC, None, None).is_err(),
                 "{from:?} {to:?}"
             );
         }
-        let year =
-            admin::AuditExport::period(day("2026-01-01"), day("2026-12-31"), None, None).unwrap();
+        let year = admin::AuditExport::period(
+            day("2026-01-01"),
+            day("2026-12-31"),
+            chrono_tz::UTC,
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(year.until.to_rfc3339(), "2027-01-01T00:00:00+00:00");
+        // The user's days: in Brussels a day starts an hour before UTC in
+        // winter.
+        let brussels = admin::AuditExport::period(
+            day("2026-01-01"),
+            day("2026-12-31"),
+            chrono_tz::Europe::Brussels,
+            None,
+            None,
+        )
+        .unwrap();
+        assert_eq!(brussels.from.to_rfc3339(), "2025-12-31T23:00:00+00:00");
+        assert_eq!(brussels.until.to_rfc3339(), "2026-12-31T23:00:00+00:00");
     }
 }

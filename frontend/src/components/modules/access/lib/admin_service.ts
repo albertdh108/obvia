@@ -18,8 +18,7 @@
  */
 
 import { z } from "zod";
-import { currentLocale } from "@/i18n";
-import { apiRequest, isApiErrorBody } from "@/lib/api/request";
+import { type FileAnswer, apiRequest } from "@/lib/api/request";
 import {
     paginatedSuccessResponseSchema,
     schemaGuard,
@@ -348,48 +347,35 @@ export interface AuditCsv {
     rows: number;
 }
 
+const isFileAnswer = (value: unknown): value is FileAnswer =>
+    typeof value === "object" &&
+    value !== null &&
+    (value as FileAnswer).blob instanceof Blob;
+
 export async function exportAudit(
     args: AuditFilter & { from: string; to: string },
     token: Token,
     signal?: AbortSignal,
 ): Promise<ApiResult<AuditCsv, FieldErrors>> {
-    const path = `/api/audit_log/export?from=${q(args.from)}&to=${q(args.to)}${filterQuery(args)}`;
-    let response: Response;
-    try {
-        response = await fetch(path, {
-            method: "GET",
-            headers: {
-                "Accept-Language": currentLocale(),
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
+    const result = await apiRequest(
+        `/api/audit_log/export?from=${q(args.from)}&to=${q(args.to)}${filterQuery(args)}`,
+        {
+            token,
             signal,
-        });
-        if (response.ok) {
-            return {
-                kind: "success",
-                status: response.status,
-                data: {
-                    blob: await response.blob(),
-                    truncated:
-                        response.headers.get("x-obvia-truncated") === "true",
-                    rows: Number(response.headers.get("x-obvia-rows") ?? 0),
-                },
-            };
-        }
-    } catch {
-        return signal?.aborted
-            ? { kind: "aborted" }
-            : { kind: "network_error", offline: !navigator.onLine };
-    }
-    let body: unknown;
-    try {
-        body = await response.json();
-    } catch {
-        body = undefined;
-    }
+            file: true,
+            guard: isFileAnswer,
+            formErrorGuard: isFieldErrors,
+        },
+    );
+    if (result.kind !== "success") return result;
+    const { blob, headers } = result.data;
     return {
-        kind: "http_error",
-        status: response.status,
-        body: isApiErrorBody(body, isFieldErrors) ? body : undefined,
+        kind: "success",
+        status: result.status,
+        data: {
+            blob,
+            truncated: headers.get("x-obvia-truncated") === "true",
+            rows: Number(headers.get("x-obvia-rows") ?? 0),
+        },
     };
 }

@@ -1077,23 +1077,18 @@ where
     async fn verify_email(&self, token: &str) -> AuthServiceResult<()> {
         let parsed_token =
             Uuid::parse_str(token).map_err(|_| AuthServiceError::InvalidEmailValidationToken)?;
-        let email_verification = self
+        // One statement: the link is used once, and only the status of an
+        // unconfirmed account changes (never a full-row write, which could
+        // undo a concurrent takeover by an invitation).
+        let confirmed = self
             .module()
             .auth_repo()
-            .get_email_verification(parsed_token)
+            .confirm_email_verification(parsed_token)
             .await
             .map_err(|_| AuthServiceError::InvalidEmailValidationToken)?;
-        let mut user = self
-            .module()
-            .auth_repo()
-            .get_user_by_id(email_verification.user_id)
-            .await?;
-        user.status = String::from("pending");
-        self.module().auth_repo().update_user(&user).await?;
-        self.module()
-            .auth_repo()
-            .invalidate_email_verification(email_verification.id)
-            .await?;
+        if !confirmed {
+            return Err(AuthServiceError::InvalidEmailValidationToken);
+        }
         Ok(())
     }
     async fn resend_email_verification(

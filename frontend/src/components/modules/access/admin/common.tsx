@@ -17,7 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useTranslation } from "react-i18next";
 import { AlertCircle } from "lucide-react";
+import { TableCell, TableRow } from "@/components/ui/table.tsx";
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx";
 
 /** A refusal of the server or a guard, shown where it happened. */
@@ -28,5 +30,40 @@ export function Problem({ message }: { message: string | null }) {
             <AlertCircle />
             <AlertDescription>{message}</AlertDescription>
         </Alert>
+    );
+}
+
+export type LoadStatus = "loading" | "ready" | "failed";
+
+/**
+ * The row of a list that has no rows to show: loading, failed (the error
+ * itself is shown by the request), or really empty.
+ */
+export function StatusRow({
+    status,
+    count,
+    columns,
+    empty,
+}: {
+    status: LoadStatus;
+    count: number;
+    columns: number;
+    empty: string;
+}) {
+    const { t } = useTranslation();
+    if (status === "ready" && count > 0) return null;
+    if (status === "loading" && count > 0) return null;
+    const text =
+        status === "loading"
+            ? t("access.loading")
+            : status === "failed"
+              ? t("access.load_failed")
+              : empty;
+    return (
+        <TableRow>
+            <TableCell colSpan={columns} data-testid={`list-${status}`}>
+                {text}
+            </TableCell>
+        </TableRow>
     );
 }

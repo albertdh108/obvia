@@ -34,6 +34,14 @@ interface RequestOptions<T, E> {
     formErrorGuard?: Guard<E>; // omit for requests without form validation
     signal?: AbortSignal; // caller-controlled cancellation
     timeoutMs?: number;
+    /** A file answer: success data is `{ blob, headers }` (errors stay JSON). */
+    file?: boolean;
+}
+
+/** The data of a successful request with `file`. */
+export interface FileAnswer {
+    blob: Blob;
+    headers: Headers;
 }
 
 export function isApiErrorBody<E>(
@@ -112,6 +120,7 @@ export async function apiRequest<T, E = never>(
         formErrorGuard = noFields,
         signal,
         timeoutMs = globalRequestTimeout,
+        file = false,
     }: RequestOptions<T, E>,
 ): Promise<ApiResult<T, E>> {
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -152,7 +161,13 @@ export async function apiRequest<T, E = never>(
 
     let data: unknown;
     try {
-        data = await processResponse(response);
+        data =
+            file && response.ok
+                ? ({
+                      blob: await response.blob(),
+                      headers: response.headers,
+                  } satisfies FileAnswer)
+                : await processResponse(response);
     } catch (e) {
         return classifyTransportError(e, timeoutSignal);
     }

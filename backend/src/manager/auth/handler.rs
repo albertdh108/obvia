@@ -926,71 +926,11 @@ mod tests {
     #[tokio::test]
     async fn verify_email_success() {
         let token = Uuid::now_v7();
-        let user_id = Uuid::now_v7();
         let mut repo = MockAuthRepository::new();
-        repo.expect_get_email_verification()
+        repo.expect_confirm_email_verification()
             .times(1)
             .with(eq(token))
-            .returning(move |token| {
-                Ok(EmailVerification {
-                    id: token,
-                    user_id,
-                    valid_until: Utc::now() + Duration::days(1),
-                    created_at: Utc::now() - Duration::days(1),
-                    deleted_at: None,
-                })
-            });
-        let utc_now = Utc::now();
-        repo.expect_get_user_by_id().times(1).with(eq(user_id)).returning(move |_| {
-            Ok(User {
-                id: user_id,
-                email: "testuser@example.com".to_string(),
-                password_hash: "$argon2id$v=19$m=19456,t=2,p=1$MTIzNDU2Nzg$13WsVCFEv98dFpY+OIm6vHiQvmQ5nLhlxNKktlDvlvs".to_string(),
-                first_name: Some("Test".to_string()),
-                last_name: Some("User".to_string()),
-                phone: Some("+123456789".to_string()),
-                status: "unchecked_email".to_string(),
-                last_login_at: Some(utc_now),
-                profile_picture_url: None,
-                locale: "hu-HU".to_string(),
-                invited_by: None,
-                email_verified_at: Some(utc_now),
-                created_at: utc_now,
-                updated_at: utc_now,
-                deleted_at: None,
-                is_mfa_enabled: false,
-                mfa_secret: None,
-                timezone: "Europe/Budapest".to_string(),
-            })
-        });
-        repo.expect_update_user().times(1).with(eq(
-            User {
-                id: user_id,
-                email: "testuser@example.com".to_string(),
-                password_hash: "$argon2id$v=19$m=19456,t=2,p=1$MTIzNDU2Nzg$13WsVCFEv98dFpY+OIm6vHiQvmQ5nLhlxNKktlDvlvs".to_string(),
-                first_name: Some("Test".to_string()),
-                last_name: Some("User".to_string()),
-                phone: Some("+123456789".to_string()),
-                status: "pending".to_string(),
-                last_login_at: Some(utc_now),
-                profile_picture_url: None,
-                locale: "hu-HU".to_string(),
-                invited_by: None,
-                email_verified_at: Some(utc_now),
-                created_at: utc_now,
-                updated_at: utc_now,
-                deleted_at: None,
-                is_mfa_enabled: false,
-                mfa_secret: None,
-                timezone: "Europe/Budapest".to_string(),
-            }
-        )).returning(|user| {
-            Ok(user.clone())
-        });
-        repo.expect_invalidate_email_verification()
-            .times(1)
-            .with(eq(token))
-            .returning(|_| Ok(()));
+            .returning(|_| Ok(true));
 
         let test_config = test_app_config_builder().build().unwrap();
         let mut app_state = MockAppState::new();
@@ -1028,10 +968,50 @@ mod tests {
     async fn verify_email_failure() {
         let token = Uuid::now_v7();
         let mut repo = MockAuthRepository::new();
-        repo.expect_get_email_verification()
+        repo.expect_confirm_email_verification()
             .times(1)
             .with(eq(token))
             .returning(|_| Err(RepositoryError::Custom("something went wrong".to_string())));
+
+        let test_config = test_app_config_builder().build().unwrap();
+        let mut app_state = MockAppState::new();
+        let repo = Arc::new(repo);
+        app_state.expect_auth_repo().returning(move || repo.clone());
+        app_state.expect_config().return_const(test_config);
+
+        let request = Request::builder()
+            .header("Content-Type", "application/json")
+            .method("GET")
+            .uri(format!("/api/auth/verify_email?id={token}"))
+            .body("".to_string())
+            .unwrap();
+
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(auth::routes::routes(Arc::new(app_state))),
+        );
+
+        let response = app.oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+        let response_body = extract_json_response(response).await;
+        let expected_body = json!({
+            "error": {
+                "message": "Hibás e-mail megerősítő hivatkozás"
+            }
+        });
+
+        assert_eq!(response_body, expected_body);
+    }
+    #[tokio::test]
+    async fn verify_email_used_link() {
+        let token = Uuid::now_v7();
+        let mut repo = MockAuthRepository::new();
+        repo.expect_confirm_email_verification()
+            .times(1)
+            .with(eq(token))
+            .returning(|_| Ok(false));
 
         let test_config = test_app_config_builder().build().unwrap();
         let mut app_state = MockAppState::new();

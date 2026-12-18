@@ -150,6 +150,11 @@ export function Layout({ children }: { children: ReactNode }) {
         "/fokonyvi-kivonat": "nav.trial_balance",
         "/fokonyvi-karton": "nav.general_ledger",
         "/felhasznalo/beallitasok": "nav.settings",
+        "/tagok": "nav.members",
+        "/meghivok": "nav.invitations",
+        "/szerepkorok": "nav.roles",
+        "/hozzaferesi-naplo": "nav.audit_log",
+        "/meghivas": "access.landing.title",
         "/": "nav.home",
     } as const satisfies Record<string, ParseKeys>;
     const { pathname, search } = useLocation();

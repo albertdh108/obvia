@@ -17,19 +17,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/** Where the login goes, with the history state for that page. */
+export interface NextPage {
+    path: string;
+    state: unknown;
+}
+
 /**
  * Where the login goes: the page that sent the user here (the invitation
- * link passes `next` in the history state, never in the address), else the
- * dashboard. Only a path of this app.
+ * page passes `next` and its own state, e.g. the token, in the history
+ * state, never in the address), else the dashboard. Only a path of this
+ * app: one slash, no backslash (browsers read `/\host` as another site).
  */
-export function nextPage(state: unknown): string {
-    const next =
+export function nextPage(state: unknown): NextPage {
+    const given =
         typeof state === "object" && state !== null
-            ? (state as { next?: unknown }).next
-            : undefined;
+            ? (state as { next?: unknown; nextState?: unknown })
+            : {};
+    const next = given.next;
     return typeof next === "string" &&
         next.startsWith("/") &&
-        !next.startsWith("//")
-        ? next
-        : "/vezerlopult";
+        !next.startsWith("//") &&
+        !next.includes("\\")
+        ? { path: next, state: given.nextState ?? null }
+        : { path: "/vezerlopult", state: null };
 }

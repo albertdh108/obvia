@@ -31,9 +31,9 @@
 //! return the token; the handler sends it).
 
 use super::admin::{
-    self, ACCOUNT_EXISTS, ALREADY_MEMBER, AdminError, Company, ESCALATION, HELD_BY_OTHERS, Issued,
-    Joiner, KEY_TAKEN, LAST_ADMIN, NewRole, RESERVED_KEY, ROLE_IN_USE, RoleChange, SELF_CHANGE,
-    STANDARD_ROLE, WRONG_EMAIL,
+    self, ACCOUNT_EXISTS, ALREADY_MEMBER, AdminError, Company, ESCALATION, HELD_BY_OTHERS,
+    HELD_BY_YOU, Issued, Joiner, KEY_TAKEN, LAST_ADMIN, NewRole, RESERVED_KEY, ROLE_IN_USE,
+    RoleChange, SELF_CHANGE, STANDARD_ROLE, WRONG_EMAIL,
 };
 use super::check::{Checker, Refusal, check_in};
 use super::repository::{AccessRepository, prepare_company};
@@ -610,6 +610,38 @@ async fn admin_on_databases() {
     .await
     .unwrap();
     admin::update_role(c, owner, &narrower).await.unwrap();
+    // A role the user holds himself: another administrator must narrow it.
+    let own = admin::create_role(
+        c,
+        owner,
+        &NewRole {
+            name: "Eigen rol".into(),
+            permissions: vec!["vat_returns:view".into(), "users:view".into()],
+            ..NewRole::default()
+        },
+    )
+    .await
+    .unwrap();
+    admin::set_member_roles(c, owner, manager, &[beheer, own])
+        .await
+        .unwrap();
+    is(
+        admin::update_role(
+            c,
+            manager,
+            &RoleChange {
+                id: own,
+                name: "Eigen rol".into(),
+                description: String::new(),
+                permissions: vec!["vat_returns:view".into()],
+            },
+        )
+        .await,
+        HELD_BY_YOU,
+    );
+    admin::set_member_roles(c, owner, manager, &[beheer])
+        .await
+        .unwrap();
 
     // --- Suspension and removal take effect at once. --------------------
     admin::suspend_member(c, owner, joiner).await.unwrap();
@@ -828,6 +860,15 @@ async fn admin_on_databases() {
     .await
     .unwrap();
     assert_eq!(joined["account"], "taken_over");
+    let logged: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM account_event_log
+         WHERE user_id = $1 AND event_type = 'password_change' AND metadata->>'via' = 'invitation'",
+    )
+    .bind(squatter)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(logged, 1);
 
     // --- Mail limits: per invitation, per recipient. ---------------------
     let often = admin::invite(c, x, "often@example.com", &[verkoper])
@@ -842,16 +883,31 @@ async fn admin_on_databases() {
     ));
     // One address: after 5 e-mails today (from any company) the next is
     // held back, with the same answer.
-    let mut delivered = Vec::new();
+    let mut issued = Vec::new();
     for _ in 0..6 {
-        let issued = admin::invite(c, x, "popular@example.com", &[verkoper]).await;
-        delivered.push(issued.map(|i| i.deliver));
+        issued.push(
+            admin::invite(c, x, "popular@example.com", &[verkoper])
+                .await
+                .unwrap(),
+        );
     }
-    assert!(
-        delivered[..5].iter().all(|d| matches!(d, Ok(true))),
-        "{delivered:?}"
-    );
-    assert!(matches!(delivered[5], Ok(false)), "{delivered:?}");
+    let delivered: Vec<bool> = issued.iter().map(|i| i.deliver).collect();
+    assert_eq!(delivered, [true, true, true, true, true, false]);
+    // Held back: the open invitation is kept, with its link, and a held
+    // back resend does not change the link either.
+    let last_sent = &issued[4];
+    assert_eq!(issued[5].id, last_sent.id);
+    assert!(issued[5].token.is_empty());
+    assert!(admin::preview(c, &last_sent.token).await.is_ok());
+    let resent = admin::resend(c, x, last_sent.id).await.unwrap();
+    assert!(!resent.deliver && resent.token.is_empty());
+    assert!(admin::preview(c, &last_sent.token).await.is_ok());
+    // The limit counts per company: another company still reaches the
+    // address.
+    let elsewhere = admin::invite(in_b, x, "popular@example.com", &[verkoper])
+        .await
+        .unwrap();
+    assert!(elsewhere.deliver);
 
     // --- Rate limit on invitations. --------------------------------------
     let mut sent: Vec<Issued> = Vec::new();
@@ -868,4 +924,32 @@ async fn admin_on_databases() {
         admin::resend(c, x, sent[0].id).await,
         Err(AdminError::TooMany)
     ));
+
+    // --- The access lock: busy while held, and a cancelled waiter leaves
+    // nothing held (its connection is closed, never pooled). -----------
+    let wait = std::time::Duration::from_millis;
+    let holder = admin::lock_within(&db, wait(1000)).await.unwrap();
+    let waiter = tokio::spawn({
+        let db = db.clone();
+        async move { admin::lock_within(&db, wait(30_000)).await.map(|_| ()) }
+    });
+    tokio::time::sleep(wait(200)).await;
+    waiter.abort();
+    assert!(waiter.await.unwrap_err().is_cancelled());
+    assert!(matches!(
+        admin::lock_within(&db, wait(200)).await,
+        Err(AdminError::Busy)
+    ));
+    holder.commit().await.unwrap();
+    let again = admin::lock_within(&db, wait(500)).await.unwrap();
+    again.commit().await.unwrap();
+    tokio::time::sleep(wait(200)).await;
+    let held: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted
+           AND database = (SELECT oid FROM pg_database WHERE datname = current_database())",
+    )
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(held, 0, "an advisory lock is still held");
 }

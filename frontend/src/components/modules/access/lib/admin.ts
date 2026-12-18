@@ -256,6 +256,10 @@ export function describeDetail(t: TFunction, entry: AuditEntry): string {
             ...removed.map((label) => `- ${label}`),
         ].join("; ");
     }
+    // How an account joined through an invitation.
+    const account = text(detail.account);
+    if (account === "taken_over") return t("access.audit.taken_over");
+    if (account === "registered") return t("access.audit.registered");
     const name = text(detail.name) || text(detail.key);
     return name;
 }

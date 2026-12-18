@@ -419,6 +419,7 @@ export const en: Translation = {
         cancel: "Cancel",
         save: "Save",
         loading: "Loading...",
+        load_failed: "Could not load; try again later.",
         members: {
             title: "Members of the company",
             name: "Name",
@@ -475,6 +476,7 @@ export const en: Translation = {
             email_required: "Enter the email address",
         },
         roles: {
+            empty: "No roles",
             title: "Roles",
             standard: "Standard",
             custom: "Custom",
@@ -501,6 +503,8 @@ export const en: Translation = {
             held: "Held by {{count}} member(s)",
         },
         audit: {
+            taken_over: "Unconfirmed account taken over through the invitation",
+            registered: "New account through the invitation",
             title: "Access log",
             event: "Event",
             user: "User",
@@ -618,7 +622,7 @@ export const en: Translation = {
             invitation_resent: "Invitation sent again",
             invitation_revoked: "Invitation revoked",
             recovery_grant: "Recovery (command line)",
-            denied: "Request refused",
+            denied: "Access refused",
             sod_refused: "Refused: separation of duties",
         },
     },

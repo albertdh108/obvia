@@ -420,6 +420,7 @@ export const fr: Translation = {
         cancel: "Annuler",
         save: "Enregistrer",
         loading: "Chargement...",
+        load_failed: "Chargement impossible ; réessayez plus tard.",
         members: {
             title: "Membres de l'entreprise",
             name: "Nom",
@@ -476,6 +477,7 @@ export const fr: Translation = {
             email_required: "Indiquez l'adresse e-mail",
         },
         roles: {
+            empty: "Aucun rôle",
             title: "Rôles",
             standard: "Standard",
             custom: "Personnalisé",
@@ -504,6 +506,8 @@ export const fr: Translation = {
             held: "Détenu par {{count}} membre(s)",
         },
         audit: {
+            taken_over: "Compte non confirmé repris via l'invitation",
+            registered: "Nouveau compte via l'invitation",
             title: "Journal des accès",
             event: "Événement",
             user: "Utilisateur",
@@ -622,7 +626,7 @@ export const fr: Translation = {
             invitation_resent: "Invitation renvoyée",
             invitation_revoked: "Invitation révoquée",
             recovery_grant: "Récupération (ligne de commande)",
-            denied: "Requête refusée",
+            denied: "Accès refusé",
             sod_refused: "Refusé : séparation des tâches",
         },
     },

@@ -324,4 +324,22 @@ describe("members", () => {
         expect(screen.queryByRole("button")).toBeNull();
         expect(screen.queryByTestId("transition-notice")).toBeNull();
     });
+
+    it("says it is loading, or that loading failed, instead of no members", async () => {
+        mocks.dispatch.mockImplementation(() => ({
+            unwrap: () => new Promise(() => undefined),
+        }));
+        render(<Members />);
+        expect(screen.getByTestId("list-loading")).toBeInTheDocument();
+        expect(screen.queryByText(t("access.members.empty"))).toBeNull();
+        cleanup();
+        mocks.dispatch.mockImplementation(() => ({
+            unwrap: async () => ({ kind: "http_error", status: 500 }),
+        }));
+        render(<Members />);
+        expect(await screen.findByTestId("list-failed")).toHaveTextContent(
+            t("access.load_failed"),
+        );
+        expect(screen.queryByText(t("access.members.empty"))).toBeNull();
+    });
 });
