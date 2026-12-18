@@ -226,7 +226,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 205);
+    assert_eq!(refused, 220);
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -335,19 +335,26 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
     assert_eq!(
         lid_refused,
         [
+            "DELETE /api/members/delete",
+            "DELETE /api/roles/delete",
+            "POST /api/invitations/create",
+            "POST /api/invitations/resend",
+            "POST /api/invitations/revoke",
+            "POST /api/members/reactivate",
+            "POST /api/members/suspend",
             "POST /api/onboarding",
             "POST /api/onboarding/confirm",
+            "POST /api/roles/create",
             "POST /api/tenants/delete",
             "PUT /api/invoicing_settings/update",
+            "PUT /api/members/roles",
             "PUT /api/owner_profile/update",
+            "PUT /api/roles/update",
         ]
     );
-    // Escalation: no route grants roles yet; nobody but a holder of
-    // users:administer could reach one.
-    assert!(routes.iter().all(|(_, _, p)| !matches!(
-        p,
-        Permission::Grant(Module::Users, _) | Permission::InNamedCompany(Module::Users, _)
-    )));
+    // Escalation: the routes that grant roles or change members need
+    // users:administer, which no standard role but the bedrijfsbeheerder
+    // holds (the rules inside those routes: `admin.rs`, `db_tests.rs`).
     for standard in STANDARD_ROLES.iter().filter(|r| r.key != BEDRIJFSBEHEERDER) {
         assert!(
             !role(standard.key).allows(Permission::Grant(Module::Users, Action::Administer)),

@@ -1584,7 +1584,7 @@ fn gen_jwt(
     ))
 }
 
-fn generate_password_hash(password: &[u8]) -> AuthServiceResult<String> {
+pub(crate) fn generate_password_hash(password: &[u8]) -> AuthServiceResult<String> {
     Argon2::default()
         .hash_password(password)
         .map(|hash| hash.to_string())

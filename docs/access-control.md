@@ -343,7 +343,8 @@ recorded as such where it writes.
   custom roles only from permissions he holds (the bedrijfsbeheerder holds
   all).
 - The last bedrijfsbeheerder cannot be removed, lose the role or be blocked:
-  the change is refused in the same transaction (row lock on the role).
+  the change is refused in the same transaction (the company's access lock,
+  which every change of members and roles takes; built in R4a).
 - Removing a member deletes his `user_roles` and `user_scopes`, and his next
   request fails at step 2.
 
@@ -477,7 +478,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R1 (built 17 Dec 2026) | Tables in the main and company databases; standard roles written at start from the code; migration of `owner`, `member`, `accountant`; `is_instance_admin` and the server command for the first systeembeheerder and for recovery; `access_audit` with its trigger | medium |
 | R2 (built 17 Dec 2026) | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
 | R3 (built 17 Dec 2026) | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
-| R4a | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
+| R4a (built 18 Dec 2026) | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
 | R4c | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): a separate step after R4a, not built in R2. TOTP exists (`manager/auth`); the login refuses such a user without it, with a way to set it up | medium |
 | R4b | Screens: members, roles grid, scopes, audit log, conflict warnings, notice for lid (overgang) | large |
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
@@ -544,9 +545,8 @@ access repository that grants everything, so they are unchanged.
 
 222 routes with a permission: 206 module pairs, 1 in the named company,
 3 member, 8 self-service, 1 instance, 3 derived (after the review: 205
-and 4). Escalation through roles
-cannot be tested yet: no route grants a role or changes a member until R4a
-(the users module has no route); its tests come with R4a.
+and 4). Escalation through roles is tested since R4a (below); 239 routes
+with a permission since R4a (220 module pairs, 10 self-service).
 Two queries per request, no cache (open question 1); measure before adding
 one.
 
@@ -584,6 +584,28 @@ migration, so the copies used for the browser test keep working.
 
 Component tests run with every permission (a mock in `src/test/setup.ts`),
 as before R3; the access tests unmock it.
+
+### R4a as built (18 Dec 2026)
+
+| Piece | Where |
+|---|---|
+| Members: list (users.view); set roles, suspend, reactivate, remove (users.administer). Suspend sets `user_tenants.status = 'suspended'`, remove sets `deleted_at` and deletes the roles; the next request of that member is refused (membership checked per request). A member keeps at least one role | `backend/src/access/admin.rs`, `admin_handler.rs`, `routes.rs`; `/api/members/*` |
+| Invitations: create, list, resend, revoke (users.administer, list users.view); accept as the logged-in user (self-service); preview and register through the link (public, `PUBLIC_ROUTES`). The token: 256 random bits, in the e-mail link `/meghivas/<token>` only, stored as its SHA-256 hash, 7 days, used once. Resend gives a new token (the old link stops working) and 7 more days; a new invitation for the same address replaces the open one. Preview, register and accept answer the same 410 for an unknown, used, revoked or expired token, and for a deleted company | `admin.rs` (`invite`, `resend`, `revoke`, `accept`, `preview`), main migration `20261218100000_invitations` |
+| Accept: the account's address must be the invitation's (else 403), the inviter must still be an active member holding the roles (else 410); the membership row is created or, after a removal, restored; roles and membership audited. Register through the link: only when no account exists for the address (else 409 "log in to accept"); the account is active at once and its address counts as confirmed by the link | `admin.rs` `accept`, `register_invited` |
+| No enumeration: creating an invitation answers the same whether or not an account exists; only an address that is already a member of this company is refused (409; the member list shows it anyway). Rate limit: 20 invitations (new or resent) per user and 50 per company per hour, counted in `access_audit` (429) | `admin.rs` `invite`, `rate_limit` |
+| E-mail: the existing mail setup (`MailTransporter`); with `mail_enabled = false` (dev) it is logged as a dry run and not sent. Texts in the catalogue (nl, en, fr, hu). A failed send keeps the invitation and answers 502 "resend later" | `admin_handler.rs` `send_invitation` |
+| Custom roles: create (from scratch or as a copy of any role, plus extra permissions), change (name, description, permissions), delete; list with permissions and holders (users.view). Only catalogue pairs; the keys of the standard roles are reserved; standard roles cannot be changed or deleted (409, "copy it"); a role still held, or named in an open invitation, cannot be deleted (409) | `admin.rs`; `/api/roles/*` |
+| Escalation: nobody changes his own roles or membership, also not the bedrijfsbeheerder (403). A user grants, revokes, copies, changes, deletes or invites with only roles whose permissions he holds; he changes (roles, suspend, reactivate, remove) only members whose permissions he holds. Only who holds every permission gives a role with all of them: only the bedrijfsbeheerder grants bedrijfsbeheerder | `admin.rs` `holds`, `may_change_member` |
+| Last-admin guard: removing, suspending or taking the role from the last active bedrijfsbeheerder is refused (409). Every change of members, roles and invitations takes the company's access lock (the advisory lock of the role setup and the recovery command) and reads the admins and the actor's permissions under it, so two concurrent changes cannot leave the company without one. The lock is taken before any row of the main database (one lock order) | `admin.rs` `lock`, `active_admins` |
+| Audit: every change in `access_audit` with the actor, the subject, the role and old and new values (`member_blocked` and `member_unblocked` with `old`/`new`, `role_changed` with `added`, `removed` and the old and new name). New events `member_unblocked`, `invitation_resent`, `invitation_revoked` (tenant migration `20261218100000_access_audit_events`). Never a token, an e-mail address or an IP address. Audit log routes: `GET /api/audit_log/list` (audit_log.view, paged, by event or user) and `/export` (audit_log.export, CSV) | `admin.rs` `audit`, `audit_log`, `audit_csv` |
+| The role setup at start gives no role to a member who ever got or lost one (also by an invitation or an administrator), so a member whose roles were changed does not get lid (overgang) back | `repository.rs` `migrate_members` |
+| Tests: on a scratch main and company database: invitation of a new and an existing address, token stored as hash, replay, expiry, wrong address, revoked, resent, replaced; cross-tenant (accepting A's token with B's database, B resending or revoking A's invitation, a member of A reading B); escalation (custom role with users.administer but no VAT close: no role with close, no copy of bedrijfsbeheerder, no grant of bedrijfsbeheerder, no own roles, no change to the bedrijfsbeheerder); standard and reserved keys; delete of a held role; suspension and removal refused at once; the last-admin guard with two admins racing six rounds (fails without the lock) and with a just-suspended admin; audit entries without token or address; the rate limit. On copies of the four dev companies: invite, register, accept, suspend, remove. Unit: rules, keys, tokens, CSV, the e-mail, status codes; the route matrix and `permissions.txt` include the 18 routes | `access/admin_db_tests.rs`, `db_tests.rs`, `admin.rs`, `admin_handler.rs`, `enforce_tests.rs` |
+
+Decisions taken in R4a (to confirm): an account registered through an
+invitation is active at once (the regular registration waits for an
+e-mail confirmation and activation); revoking a role, or changing a member,
+needs his permissions too (else a user with users.administer could strip a
+bedrijfsbeheerder who is not the last); a member keeps at least one role.
 
 Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

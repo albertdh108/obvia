@@ -26,6 +26,10 @@
 //! tables in the company database ([`repository`]) and report mode by role
 //! ([`layer`]). Enforcement comes in R2.
 
+pub mod admin;
+#[cfg(test)]
+mod admin_db_tests;
+pub mod admin_handler;
 pub mod check;
 #[cfg(test)]
 mod db_tests;
@@ -222,9 +226,10 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (Module::Work, &[View, Create, Update, Delete]),
 ];
 
-/// Modules in the catalogue whose routes come in a later step (R4: members,
-/// roles, audit log). Every other module has at least one route.
-pub const MODULES_WITHOUT_ROUTES_YET: &[Module] = &[Module::Users, Module::AuditLog];
+/// Modules in the catalogue whose routes come in a later step; none since
+/// R4a (users and audit_log got theirs). Every other module has at least
+/// one route.
+pub const MODULES_WITHOUT_ROUTES_YET: &[Module] = &[];
 
 /// Whether the pair is in [`CATALOGUE`].
 pub fn in_catalogue(module: Module, action: Action) -> bool {
@@ -295,4 +300,7 @@ pub const PUBLIC_ROUTES: &[(&str, &str)] = &[
     ("post", "/api/auth/new_password"),
     ("post", "/api/auth/t/refresh"),
     ("post", "/api/auth/t/logout"),
+    // The invitation link (R4a): the token is the credential.
+    ("post", "/api/invitations/preview"),
+    ("post", "/api/invitations/register"),
 ];

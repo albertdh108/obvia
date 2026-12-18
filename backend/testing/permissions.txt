@@ -11,11 +11,13 @@ DELETE /api/inventory_reservations/delete stock_reservations:delete
 DELETE /api/invoices/delete sales_invoices:delete
 DELETE /api/journal_entries/delete journal_entries:delete
 DELETE /api/journals/delete journals:delete
+DELETE /api/members/delete users:administer
 DELETE /api/opening_balances/delete opening_balances:delete
 DELETE /api/products/delete products:delete
 DELETE /api/purchase_invoices/attachments/delete purchase_invoices:update
 DELETE /api/purchase_invoices/delete purchase_invoices:delete
 DELETE /api/quotes/delete quotes:delete
+DELETE /api/roles/delete users:administer
 DELETE /api/services/delete products:delete
 DELETE /api/tasks/delete work:delete
 DELETE /api/taxes/delete taxes:delete
@@ -34,6 +36,8 @@ GET    /api/annual_accounts/company annual_accounts:view
 GET    /api/annual_accounts/get annual_accounts:view
 GET    /api/annual_accounts/pdf annual_accounts:export
 GET    /api/annual_accounts/xbrl annual_accounts:file
+GET    /api/audit_log/export audit_log:export
+GET    /api/audit_log/list audit_log:view
 GET    /api/bank_statements/get bank:view
 GET    /api/bank_statements/list bank:view
 GET    /api/bank_statements/open_documents bank:view
@@ -71,6 +75,7 @@ GET    /api/inventory_reservations/get_resolved stock_reservations:view
 GET    /api/inventory_reservations/list stock_reservations:view
 GET    /api/inventory_reservations/print stock_reservations:view
 GET    /api/inventory_reservations/select_list stock_reservations:view
+GET    /api/invitations/list users:view
 GET    /api/invoices/get sales_invoices:view
 GET    /api/invoices/list sales_invoices:view
 GET    /api/invoices/print sales_invoices:view
@@ -80,6 +85,7 @@ GET    /api/journal_entries/list journal_entries:view
 GET    /api/journals/get journals:view
 GET    /api/journals/list journals:view
 GET    /api/journals/select_list journals:view
+GET    /api/members/list users:view
 GET    /api/onboarding company:view
 GET    /api/opening_balances/get opening_balances:view
 GET    /api/opening_balances/open_items opening_balances:view
@@ -98,6 +104,7 @@ GET    /api/purchase_invoices/list purchase_invoices:view
 GET    /api/quotes/get quotes:view
 GET    /api/quotes/list quotes:view
 GET    /api/quotes/print quotes:view
+GET    /api/roles/list users:view
 GET    /api/services/get products:view
 GET    /api/services/get_resolved products:view
 GET    /api/services/list products:view
@@ -153,6 +160,10 @@ POST   /api/handover_and_acceptance/create work:create
 POST   /api/inventory/create stock:create
 POST   /api/inventory_movements/create stock:create
 POST   /api/inventory_reservations/create stock_reservations:create
+POST   /api/invitations/accept self
+POST   /api/invitations/create users:administer
+POST   /api/invitations/resend users:administer
+POST   /api/invitations/revoke users:administer
 POST   /api/invoices/create sales_invoices:create
 POST   /api/invoices/credit sales_invoices:create
 POST   /api/invoices/finalize sales_invoices:post
@@ -162,6 +173,8 @@ POST   /api/journal_entries/post journal_entries:post
 POST   /api/journal_entries/reverse journal_entries:post
 POST   /api/journals/create journals:create
 POST   /api/journals/create_defaults journals:administer
+POST   /api/members/reactivate users:administer
+POST   /api/members/suspend users:administer
 POST   /api/onboarding company:administer
 POST   /api/onboarding/confirm company:administer
 POST   /api/opening_balances/import opening_balances:create
@@ -182,6 +195,7 @@ POST   /api/quotes/issue quotes:post
 POST   /api/quotes/send quotes:post
 POST   /api/quotes/set_status quotes:update
 POST   /api/quotes/to_invoice sales_invoices:create
+POST   /api/roles/create users:administer
 POST   /api/services/create products:create
 POST   /api/tasks/create work:create
 POST   /api/taxes/create taxes:create
@@ -210,11 +224,13 @@ PUT    /api/invoices/update sales_invoices:update
 PUT    /api/invoicing_settings/update company:administer
 PUT    /api/journal_entries/update journal_entries:update
 PUT    /api/journals/update journals:update
+PUT    /api/members/roles users:administer
 PUT    /api/opening_balances/save opening_balances:update
 PUT    /api/owner_profile/update company:administer
 PUT    /api/products/update products:update
 PUT    /api/purchase_invoices/update purchase_invoices:update
 PUT    /api/quotes/update quotes:update
+PUT    /api/roles/update users:administer
 PUT    /api/services/update products:update
 PUT    /api/tasks/update work:update
 PUT    /api/taxes/update taxes:update

@@ -467,6 +467,52 @@ async fn access_on_copies_of_a_company() {
         audit
     );
 
+    // R4a on the real company: an owner invites a new address, it
+    // registers through the link, is suspended and removed.
+    {
+        use super::admin;
+        let c = admin::Company {
+            tenant: tenant_id,
+            main: &main,
+            db: &company,
+        };
+        let boekhouder: Uuid = sqlx::query_scalar("SELECT id FROM roles WHERE key = 'boekhouder'")
+            .fetch_one(&company)
+            .await
+            .unwrap();
+        let address = format!("invited.{}@example.com", Uuid::now_v7().simple());
+        let issued = admin::invite(c, owners[0], &address, &[boekhouder])
+            .await
+            .unwrap();
+        let new_user = admin::register_invited(&main, &address, "Invited", "Test", "hash")
+            .await
+            .unwrap();
+        admin::accept(c, &issued.token, new_user).await.unwrap();
+        assert_eq!(company.role_keys(new_user).await.unwrap(), ["boekhouder"]);
+        assert!(
+            admin::list_members(c)
+                .await
+                .unwrap()
+                .iter()
+                .any(|m| m.user_id == new_user && m.status == "active")
+        );
+        admin::suspend_member(c, owners[0], new_user).await.unwrap();
+        assert!(
+            !super::repository::MembershipRepository::is_active_member(&main, new_user, tenant_id)
+                .await
+                .unwrap()
+        );
+        admin::remove_member(c, owners[0], new_user).await.unwrap();
+        assert!(company.role_keys(new_user).await.unwrap().is_empty());
+        assert!(
+            admin::audit_log(&company, Some("member_removed"), Some(new_user), 10, 0)
+                .await
+                .unwrap()
+                .1
+                == 1
+        );
+    }
+
     // The systeembeheerder flag.
     let email = &added[0].email;
     assert_eq!(

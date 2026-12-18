@@ -520,7 +520,7 @@ async fn insert_pairs(
 /// Copies the user into the company's `users` table when he is not there
 /// yet (only the creator of a company is copied today). `Err` with the
 /// reason when another user of the company has his e-mail address.
-async fn copy_user(
+pub(super) async fn copy_user(
     conn: &mut PgConnection,
     member: &Member,
 ) -> RepositoryResult<Result<(), String>> {
@@ -619,13 +619,15 @@ async fn migrate_members(
     report: &mut PrepareReport,
 ) -> RepositoryResult<()> {
     for member in &company.members {
-        // A member who has a role, or who got one from the migration before
-        // (and may since have lost it), is left alone.
+        // A member who has a role, or who ever got or lost one (from the
+        // migration, an invitation or an administrator, R4a), is left
+        // alone: a member whose roles were taken away gets none back here.
         let done: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM user_roles WHERE user_id = $1)
                  OR EXISTS (SELECT 1 FROM access_audit
-                            WHERE subject_user_id = $1 AND actor_kind = 'migration'
-                              AND event = 'role_granted')",
+                            WHERE subject_user_id = $1
+                              AND event IN ('role_granted', 'role_revoked', 'member_joined',
+                                            'recovery_grant'))",
         )
         .bind(member.user_id)
         .fetch_one(&mut *conn)
@@ -690,7 +692,7 @@ async fn migrate_members(
 /// The condition of an active membership (docs/access-control.md,
 /// "Enforcement", step 2): the row and the user not deleted, the row active,
 /// the user not blocked.
-const ACTIVE_MEMBER: &str = "ut.deleted_at IS NULL AND ut.status = 'active'
+pub(super) const ACTIVE_MEMBER: &str = "ut.deleted_at IS NULL AND ut.status = 'active'
      AND u.deleted_at IS NULL AND u.status NOT IN ('suspended', 'disabled', 'locked')";
 
 /// The active members of a company, from the main database.

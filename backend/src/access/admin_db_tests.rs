@@ -1,0 +1,726 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+//! Members, invitations and custom roles on real databases (step R4a).
+//!
+//! On a scratch main database and a scratch company database, each with all
+//! migrations and nothing else (never real ones); it commits, so recreate
+//! them before a rerun:
+//!
+//!   OBVIA_TEST_MAIN_DATABASE_URL=postgres://.../obvia_scratch_main \
+//!   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch_company \
+//!     cargo test admin_on_databases -- --ignored
+//!
+//! Addresses are `@example.com` only; no e-mail is sent (the functions
+//! return the token; the handler sends it).
+
+use super::admin::{
+    self, ACCOUNT_EXISTS, ALREADY_MEMBER, AdminError, Company, ESCALATION, Issued, KEY_TAKEN,
+    LAST_ADMIN, NewRole, RESERVED_KEY, ROLE_IN_USE, RoleChange, SELF_CHANGE, STANDARD_ROLE,
+    WRONG_EMAIL,
+};
+use super::check::{Checker, Refusal, check_in};
+use super::repository::{AccessRepository, prepare_company};
+use super::roles::BEDRIJFSBEHEERDER;
+use super::{Action, Module, Permission};
+use pretty_assertions::assert_eq;
+use sqlx::PgPool;
+use std::sync::Arc;
+use uuid::Uuid;
+
+async fn scratch(var: &str) -> PgPool {
+    let url = std::env::var(var).unwrap_or_else(|_| panic!("set {var} to a scratch database"));
+    let pool = PgPool::connect(&url).await.unwrap();
+    let name: String = sqlx::query_scalar("SELECT current_database()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(name.contains("scratch"), "not a scratch database: {name}");
+    pool
+}
+
+/// A user of the main database with an `@example.com` address.
+async fn user(main: &PgPool, name: &str) -> (Uuid, String) {
+    let id = Uuid::now_v7();
+    let email = format!("{name}.{}@example.com", id.simple());
+    sqlx::query(
+        "INSERT INTO users (id, email, password_hash, first_name, status)
+         VALUES ($1, $2, 'x', $3, 'active')",
+    )
+    .bind(id)
+    .bind(&email)
+    .bind(name)
+    .execute(main)
+    .await
+    .unwrap();
+    (id, email)
+}
+
+async fn tenant(main: &PgPool, name: &str, created_by: Uuid) -> Uuid {
+    let id = Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO tenants (id, name, is_self_hosted, db_host, db_port, db_name, db_user,
+                              db_password, db_max_pool_size, db_ssl_mode, created_by)
+         VALUES ($1, $2, false, 'localhost', 5432, 'none', 'none', 'none', 1, 'disable', $3)",
+    )
+    .bind(id)
+    .bind(name)
+    .bind(created_by)
+    .execute(main)
+    .await
+    .unwrap();
+    id
+}
+
+async fn join(main: &PgPool, user: Uuid, tenant: Uuid, role: &str) {
+    sqlx::query(
+        "INSERT INTO user_tenants (user_id, tenant_id, status, role) VALUES ($1, $2, 'active', $3)",
+    )
+    .bind(user)
+    .bind(tenant)
+    .bind(role)
+    .execute(main)
+    .await
+    .unwrap();
+}
+
+async fn role_id(db: &PgPool, key: &str) -> Uuid {
+    sqlx::query_scalar("SELECT id FROM roles WHERE key = $1")
+        .bind(key)
+        .fetch_one(db)
+        .await
+        .unwrap()
+}
+
+async fn keys(db: &PgPool, user: Uuid) -> Vec<String> {
+    db.role_keys(user).await.unwrap()
+}
+
+fn checker(main: &PgPool, db: &PgPool) -> Checker {
+    let repo: Arc<dyn AccessRepository + Send + Sync> = Arc::new(db.clone());
+    Checker {
+        members: Arc::new(main.clone()),
+        company: Arc::new(move |_| Ok(repo.clone())),
+        self_service_companies: true,
+    }
+}
+
+async fn audit_count(db: &PgPool, event: &str, subject: Option<Uuid>) -> i64 {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM access_audit
+         WHERE event = $1 AND ($2::uuid IS NULL OR subject_user_id = $2)",
+    )
+    .bind(event)
+    .bind(subject)
+    .fetch_one(db)
+    .await
+    .unwrap()
+}
+
+fn is<T: std::fmt::Debug>(result: Result<T, AdminError>, expected: &str) {
+    match result {
+        Err(e) => assert_eq!(e.message(), expected, "{e:?}"),
+        Ok(v) => panic!("expected {expected}, got {v:?}"),
+    }
+}
+
+fn invalid<T: std::fmt::Debug>(result: Result<T, AdminError>) {
+    assert!(
+        matches!(result, Err(AdminError::InvitationInvalid)),
+        "{result:?}"
+    );
+}
+
+/// Invites a new address and accepts it as a new account, as the
+/// registration through the link does.
+async fn invite_new(c: Company<'_>, actor: Uuid, name: &str, roles: &[Uuid]) -> Uuid {
+    let email = format!("{name}.{}@example.com", Uuid::now_v7().simple());
+    let issued = admin::invite(c, actor, &email, roles).await.unwrap();
+    let (tenant, address) = admin::invitation_for_registration(c.main, &issued.token)
+        .await
+        .unwrap();
+    assert_eq!((tenant, address.as_str()), (c.tenant, email.as_str()));
+    let user = admin::register_invited(c.main, &email, name, "Test", "hash")
+        .await
+        .unwrap();
+    admin::accept(c, &issued.token, user).await.unwrap();
+    user
+}
+
+#[tokio::test]
+#[ignore]
+async fn admin_on_databases() {
+    let main = scratch("OBVIA_TEST_MAIN_DATABASE_URL").await;
+    let db = scratch("OBVIA_TEST_DATABASE_URL").await;
+    let (owner, _) = user(&main, "owner").await;
+    let a = tenant(&main, "Bedrijf A", owner).await;
+    join(&main, owner, a, "owner").await;
+    prepare_company(&main, &db, a).await.unwrap();
+    let c = Company {
+        tenant: a,
+        main: &main,
+        db: &db,
+    };
+    let checker = checker(&main, &db);
+    let (admin_role, boekhouder, verkoper) = (
+        role_id(&db, BEDRIJFSBEHEERDER).await,
+        role_id(&db, "boekhouder").await,
+        role_id(&db, "verkoper").await,
+    );
+
+    // --- Invitation: a new address registers through the link. --------
+    let email = format!("nieuw.{}@example.com", Uuid::now_v7().simple());
+    let issued = admin::invite(c, owner, &email, &[boekhouder])
+        .await
+        .unwrap();
+    // The token is stored only as its hash; never in the audit log.
+    let plain: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM invitations WHERE token_hash = convert_to($1, 'UTF8')
+            OR email <> lower(email)",
+    )
+    .bind(&issued.token)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(plain, 0);
+    let listed = admin::list_invitations(c).await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].roles[0].key, "boekhouder");
+    let preview = admin::preview(&main, &issued.token).await.unwrap();
+    assert_eq!(
+        (preview.company_name.as_str(), preview.email.as_str()),
+        ("Bedrijf A", email.as_str())
+    );
+    // An existing account of another address cannot take it.
+    let (stranger, _) = user(&main, "stranger").await;
+    is(admin::accept(c, &issued.token, stranger).await, WRONG_EMAIL);
+    let new_user = admin::register_invited(&main, &email, "Nieuw", "Lid", "hash")
+        .await
+        .unwrap();
+    admin::accept(c, &issued.token, new_user).await.unwrap();
+    assert_eq!(keys(&db, new_user).await, ["boekhouder"]);
+    assert!(
+        check_in(
+            &checker,
+            new_user,
+            a,
+            Permission::Grant(Module::JournalEntries, Action::Post)
+        )
+        .await
+        .is_ok()
+    );
+    assert_eq!(audit_count(&db, "member_joined", Some(new_user)).await, 1);
+    assert_eq!(audit_count(&db, "role_granted", Some(new_user)).await, 1);
+    // Replay: used once.
+    invalid(admin::accept(c, &issued.token, new_user).await);
+    invalid(admin::preview(&main, &issued.token).await);
+    // A second registration with the same address is refused.
+    is(
+        admin::register_invited(&main, &email, "x", "y", "hash").await,
+        ACCOUNT_EXISTS,
+    );
+    // Inviting a member again is refused.
+    is(
+        admin::invite(c, owner, &email.to_uppercase(), &[boekhouder]).await,
+        ALREADY_MEMBER,
+    );
+
+    // --- No enumeration: an address with an account and one without get
+    // the same answer. ------------------------------------------------
+    let (existing, existing_email) = user(&main, "existing").await;
+    let with_account = admin::invite(c, owner, &existing_email, &[verkoper])
+        .await
+        .unwrap();
+    let without = admin::invite(c, owner, "nobody.x@example.com", &[verkoper])
+        .await
+        .unwrap();
+    for issued in [&with_account, &without] {
+        assert_eq!(issued.token.len(), 43);
+    }
+    // The existing account logs in and accepts; registering is refused.
+    is(
+        admin::invitation_for_registration(&main, &with_account.token).await,
+        ACCOUNT_EXISTS,
+    );
+    admin::accept(c, &with_account.token, existing)
+        .await
+        .unwrap();
+    assert_eq!(keys(&db, existing).await, ["verkoper"]);
+
+    // --- Expired, revoked, resent. ------------------------------------
+    let expired = admin::invite(c, owner, "expired@example.com", &[verkoper])
+        .await
+        .unwrap();
+    sqlx::query("UPDATE invitations SET expires_at = now() - interval '1 minute' WHERE id = $1")
+        .bind(expired.id)
+        .execute(&main)
+        .await
+        .unwrap();
+    invalid(admin::preview(&main, &expired.token).await);
+    invalid(admin::invitation_for_registration(&main, &expired.token).await);
+    // Resending gives a new link; the old one stops working.
+    let resent = admin::resend(c, owner, expired.id).await.unwrap();
+    assert_ne!(resent.token, expired.token);
+    invalid(admin::preview(&main, &expired.token).await);
+    assert!(admin::preview(&main, &resent.token).await.is_ok());
+    admin::revoke(c, owner, expired.id).await.unwrap();
+    invalid(admin::preview(&main, &resent.token).await);
+    assert!(matches!(
+        admin::resend(c, owner, expired.id).await,
+        Err(AdminError::NotFound(_))
+    ));
+    // A new invitation for the same address replaces the open one.
+    let first = admin::invite(c, owner, "twice@example.com", &[verkoper])
+        .await
+        .unwrap();
+    let second = admin::invite(c, owner, "TWICE@example.com", &[verkoper])
+        .await
+        .unwrap();
+    invalid(admin::preview(&main, &first.token).await);
+    assert!(admin::preview(&main, &second.token).await.is_ok());
+
+    // --- Cross-tenant: an invitation of A is not one of B. -------------
+    let (owner_b, _) = user(&main, "owner_b").await;
+    let b = tenant(&main, "Bedrijf B", owner_b).await;
+    join(&main, owner_b, b, "owner").await;
+    let in_b = Company {
+        tenant: b,
+        main: &main,
+        db: &db,
+    };
+    let (joiner, joiner_email) = user(&main, "joiner").await;
+    let to_a = admin::invite(c, owner, &joiner_email, &[verkoper])
+        .await
+        .unwrap();
+    // Accepting it "into B" (B's database opened) is refused.
+    invalid(admin::accept(in_b, &to_a.token, joiner).await);
+    // B cannot resend or revoke it.
+    for result in [
+        admin::resend(in_b, owner_b, to_a.id).await.map(|_| ()),
+        admin::revoke(in_b, owner_b, to_a.id).await,
+    ] {
+        assert!(matches!(result, Err(AdminError::NotFound(_))), "{result:?}");
+    }
+    assert_eq!(
+        admin::invitation_company(&main, &to_a.token).await.unwrap(),
+        a
+    );
+    admin::accept(c, &to_a.token, joiner).await.unwrap();
+    // Member of A reads nothing of B.
+    assert_eq!(
+        check_in(&checker, joiner, b, Permission::Member).await,
+        Err(Refusal::NotAMember)
+    );
+    assert!(
+        check_in(&checker, joiner, a, Permission::Member)
+            .await
+            .is_ok()
+    );
+    let b_members = admin::list_members(in_b).await.unwrap();
+    assert!(b_members.iter().all(|m| m.user_id == owner_b));
+
+    // --- Escalation. -----------------------------------------------------
+    // A custom role with user administration but no VAT close.
+    let beheer = admin::create_role(
+        c,
+        owner,
+        &NewRole {
+            name: "Personeelsbeheer".into(),
+            permissions: vec![
+                "users:view".into(),
+                "users:administer".into(),
+                "vat_returns:view".into(),
+            ],
+            ..NewRole::default()
+        },
+    )
+    .await
+    .unwrap();
+    let manager = invite_new(c, owner, "manager", &[beheer]).await;
+    let close = NewRole {
+        name: "Afsluiter".into(),
+        permissions: vec!["vat_returns:close".into()],
+        ..NewRole::default()
+    };
+    is(admin::create_role(c, manager, &close).await, ESCALATION);
+    is(
+        admin::create_role(
+            c,
+            manager,
+            &NewRole {
+                name: "Kopie".into(),
+                copy_from: Some(admin_role),
+                ..NewRole::default()
+            },
+        )
+        .await,
+        ESCALATION,
+    );
+    is(
+        admin::update_role(
+            c,
+            manager,
+            &RoleChange {
+                id: beheer,
+                name: "Personeelsbeheer".into(),
+                description: String::new(),
+                permissions: vec![
+                    "users:view".into(),
+                    "users:administer".into(),
+                    "vat_returns:close".into(),
+                ],
+            },
+        )
+        .await,
+        ESCALATION,
+    );
+    // He cannot grant bedrijfsbeheerder, nor a role he does not hold.
+    is(
+        admin::set_member_roles(c, manager, joiner, &[admin_role]).await,
+        ESCALATION,
+    );
+    is(
+        admin::invite(c, manager, "x1@example.com", &[boekhouder]).await,
+        ESCALATION,
+    );
+    // He changes neither his own roles nor the bedrijfsbeheerder.
+    is(
+        admin::set_member_roles(c, manager, manager, &[beheer, verkoper]).await,
+        SELF_CHANGE,
+    );
+    is(admin::suspend_member(c, manager, owner).await, ESCALATION);
+    is(admin::remove_member(c, manager, owner).await, ESCALATION);
+    // He may give what he holds himself.
+    let small = admin::create_role(
+        c,
+        manager,
+        &NewRole {
+            key: Some("alleen_btw_lezen".into()),
+            name: "Alleen btw lezen".into(),
+            permissions: vec!["vat_returns:view".into()],
+            ..NewRole::default()
+        },
+    )
+    .await
+    .unwrap();
+    admin::invite(c, manager, "x2@example.com", &[small])
+        .await
+        .unwrap();
+    // The bedrijfsbeheerder grants anything, also bedrijfsbeheerder.
+    admin::set_member_roles(c, owner, joiner, &[verkoper, admin_role])
+        .await
+        .unwrap();
+    assert_eq!(keys(&db, joiner).await, [BEDRIJFSBEHEERDER, "verkoper"]);
+    // Not even he changes his own roles.
+    is(
+        admin::set_member_roles(c, owner, owner, &[verkoper]).await,
+        SELF_CHANGE,
+    );
+    admin::set_member_roles(c, owner, joiner, &[verkoper])
+        .await
+        .unwrap();
+
+    // --- Custom roles: standard ones are fixed, keys reserved. -----------
+    let change = |id| RoleChange {
+        id,
+        name: "x".into(),
+        description: String::new(),
+        permissions: vec![],
+    };
+    is(
+        admin::update_role(c, owner, &change(boekhouder)).await,
+        STANDARD_ROLE,
+    );
+    is(
+        admin::delete_role(c, owner, boekhouder).await,
+        STANDARD_ROLE,
+    );
+    is(
+        admin::create_role(
+            c,
+            owner,
+            &NewRole {
+                key: Some("boekhouder".into()),
+                name: "Boekhouder 2".into(),
+                ..NewRole::default()
+            },
+        )
+        .await,
+        RESERVED_KEY,
+    );
+    is(
+        admin::create_role(
+            c,
+            owner,
+            &NewRole {
+                name: "Alleen btw lezen".into(),
+                ..NewRole::default()
+            },
+        )
+        .await,
+        KEY_TAKEN,
+    );
+    // A copy of a standard role, then changed.
+    let copy = admin::create_role(
+        c,
+        owner,
+        &NewRole {
+            name: "Boekhouder plus".into(),
+            copy_from: Some(boekhouder),
+            permissions: vec!["vat_returns:close".into()],
+            ..NewRole::default()
+        },
+    )
+    .await
+    .unwrap();
+    let roles = admin::list_roles(&db).await.unwrap();
+    let copied = roles.iter().find(|r| r.id == copy).unwrap();
+    assert!(!copied.standard);
+    assert!(
+        copied
+            .permissions
+            .contains(&"vat_returns:close".to_string())
+    );
+    assert!(
+        copied
+            .permissions
+            .contains(&"journal_entries:post".to_string())
+    );
+    // Held by a user, or in an open invitation: not deleted.
+    is(admin::delete_role(c, manager, small).await, ROLE_IN_USE);
+    // Changed by the bedrijfsbeheerder: then the manager no longer holds
+    // all of it and cannot change it back.
+    admin::update_role(
+        c,
+        owner,
+        &RoleChange {
+            id: small,
+            name: "Btw lezen en exporteren".into(),
+            description: "Lezen en exporteren".into(),
+            permissions: vec!["vat_returns:view".into(), "vat_returns:export".into()],
+        },
+    )
+    .await
+    .unwrap();
+    is(
+        admin::update_role(
+            c,
+            manager,
+            &RoleChange {
+                id: small,
+                name: "Btw lezen".into(),
+                description: String::new(),
+                permissions: vec!["vat_returns:view".into()],
+            },
+        )
+        .await,
+        ESCALATION,
+    );
+    let changed: serde_json::Value = sqlx::query_scalar(
+        "SELECT detail FROM access_audit WHERE event = 'role_changed' AND role_id = $1",
+    )
+    .bind(small)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(changed["added"], serde_json::json!(["vat_returns:export"]));
+    assert_eq!(changed["old"]["name"], "Alleen btw lezen");
+    assert_eq!(changed["new"]["name"], "Btw lezen en exporteren");
+    admin::set_member_roles(c, owner, joiner, &[copy])
+        .await
+        .unwrap();
+    is(admin::delete_role(c, owner, copy).await, ROLE_IN_USE);
+    admin::set_member_roles(c, owner, joiner, &[verkoper])
+        .await
+        .unwrap();
+    admin::delete_role(c, owner, copy).await.unwrap();
+    assert_eq!(audit_count(&db, "role_deleted", None).await, 1);
+
+    // --- Suspension and removal take effect at once. --------------------
+    admin::suspend_member(c, owner, joiner).await.unwrap();
+    assert_eq!(
+        check_in(&checker, joiner, a, Permission::Member).await,
+        Err(Refusal::NotAMember)
+    );
+    admin::reactivate_member(c, owner, joiner).await.unwrap();
+    assert!(
+        check_in(&checker, joiner, a, Permission::Member)
+            .await
+            .is_ok()
+    );
+    admin::remove_member(c, owner, joiner).await.unwrap();
+    assert_eq!(
+        check_in(&checker, joiner, a, Permission::Member).await,
+        Err(Refusal::NotAMember)
+    );
+    assert!(keys(&db, joiner).await.is_empty());
+    assert_eq!(audit_count(&db, "member_removed", Some(joiner)).await, 1);
+    // The role setup at start gives a removed or re-roled member nothing.
+    let report = prepare_company(&main, &db, a).await.unwrap();
+    assert!(report.grants.is_empty(), "{report:?}");
+    assert!(report.problems.is_empty(), "{report:?}");
+    // He can be invited again.
+    let again = admin::invite(c, owner, &joiner_email, &[verkoper])
+        .await
+        .unwrap();
+    admin::accept(c, &again.token, joiner).await.unwrap();
+    assert!(
+        check_in(&checker, joiner, a, Permission::Member)
+            .await
+            .is_ok()
+    );
+
+    // --- The last bedrijfsbeheerder. -------------------------------------
+    // Two admins, the owner leaves: then each tries to take the other's
+    // role at the same moment; the lock lets exactly one through.
+    let x = invite_new(c, owner, "admin_x", &[admin_role]).await;
+    let y = invite_new(c, owner, "admin_y", &[admin_role]).await;
+    admin::remove_member(c, x, owner).await.unwrap();
+    let mut guarded = 0;
+    for round in 0..6 {
+        let (cx, cy) = (c, c);
+        let demote = [verkoper];
+        let (rx, ry) = match round % 3 {
+            0 => tokio::join!(
+                admin::set_member_roles(cx, x, y, &demote),
+                admin::set_member_roles(cy, y, x, &demote),
+            ),
+            1 => tokio::join!(
+                admin::suspend_member(cx, x, y),
+                admin::suspend_member(cy, y, x),
+            ),
+            _ => tokio::join!(
+                admin::set_member_roles(cx, x, y, &demote),
+                admin::suspend_member(cy, y, x),
+            ),
+        };
+        let outcomes = [rx.is_ok(), ry.is_ok()];
+        assert_eq!(
+            outcomes.iter().filter(|ok| **ok).count(),
+            1,
+            "round {round}: {rx:?} {ry:?}"
+        );
+        // The loser is refused by the last-admin guard, or, when he lost
+        // his own role first, by the escalation rule (read under the lock).
+        for result in [rx, ry] {
+            if let Err(e) = result {
+                assert!(
+                    [LAST_ADMIN, ESCALATION].contains(&e.message()),
+                    "round {round}: {e:?}"
+                );
+                guarded += usize::from(e.message() == LAST_ADMIN);
+            }
+        }
+        let admins: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+             WHERE r.key = 'bedrijfsbeheerder' AND ur.user_id = ANY($1)",
+        )
+        .bind([x, y])
+        .fetch_one(&db)
+        .await
+        .unwrap();
+        let active: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT user_id FROM user_tenants
+             WHERE tenant_id = $1 AND user_id = ANY($2) AND status = 'active'",
+        )
+        .bind(a)
+        .bind([x, y])
+        .fetch_all(&main)
+        .await
+        .unwrap();
+        assert!(admins >= 1 && !active.is_empty(), "round {round}");
+        // Restore both as active admins for the next round.
+        let (winner, loser) =
+            if keys(&db, x).await.contains(&BEDRIJFSBEHEERDER.to_string()) && active.contains(&x) {
+                (x, y)
+            } else {
+                (y, x)
+            };
+        if !active.contains(&loser) {
+            admin::reactivate_member(c, winner, loser).await.unwrap();
+        }
+        admin::set_member_roles(c, winner, loser, &[admin_role])
+            .await
+            .unwrap();
+    }
+    assert!(guarded >= 2, "the guard refused {guarded} times");
+    // Without a race: an admin suspended a moment ago (his request was
+    // already past the permission check) cannot take the last one away.
+    admin::suspend_member(c, x, y).await.unwrap();
+    is(
+        admin::set_member_roles(c, y, x, &[verkoper]).await,
+        LAST_ADMIN,
+    );
+    is(admin::suspend_member(c, y, x).await, LAST_ADMIN);
+    is(admin::remove_member(c, y, x).await, LAST_ADMIN);
+    admin::reactivate_member(c, x, y).await.unwrap();
+
+    // --- The audit log: every change, never a token or an address. -----
+    let (entries, total) = admin::audit_log(&db, None, None, 1000, 0).await.unwrap();
+    assert_eq!(entries.len() as i64, total);
+    let text: String = entries.iter().map(|e| e.detail.to_string()).collect();
+    for token in [&issued.token, &with_account.token, &resent.token] {
+        assert!(!text.contains(token.as_str()));
+    }
+    assert!(!text.contains("example.com"));
+    for event in [
+        "member_invited",
+        "member_joined",
+        "role_granted",
+        "role_revoked",
+        "role_created",
+        "role_changed",
+        "role_deleted",
+        "member_blocked",
+        "member_unblocked",
+        "member_removed",
+        "invitation_resent",
+        "invitation_revoked",
+    ] {
+        assert!(entries.iter().any(|e| e.event == event), "no {event} entry");
+    }
+    assert!(
+        entries
+            .iter()
+            .filter(|e| e.event != "denied" && e.actor_kind == "user")
+            .all(|e| e.actor_user_id.is_some())
+    );
+    let blocked = entries
+        .iter()
+        .find(|e| e.event == "member_blocked")
+        .unwrap();
+    assert_eq!(blocked.detail["old"], "active");
+    assert_eq!(blocked.detail["new"], "suspended");
+
+    // --- Rate limit on invitations. --------------------------------------
+    let mut sent: Vec<Issued> = Vec::new();
+    let refused = loop {
+        let address = format!("burst{}@example.com", sent.len());
+        match admin::invite(c, x, &address, &[verkoper]).await {
+            Ok(issued) => sent.push(issued),
+            Err(e) => break e,
+        }
+        assert!(sent.len() <= 20, "no limit");
+    };
+    assert!(matches!(refused, AdminError::TooMany), "{refused:?}");
+    assert!(matches!(
+        admin::resend(c, x, sent[0].id).await,
+        Err(AdminError::TooMany)
+    ));
+}
