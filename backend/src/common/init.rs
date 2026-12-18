@@ -158,5 +158,16 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::warehouses::routes::routes(app_state.clone()))
         .merge(crate::tenant::worksheets::routes::routes(app_state.clone()))
         .layer(axum::middleware::from_fn(crate::common::i18n::middleware))
+        .layer(axum::middleware::map_response(no_referrer))
         .layer(TraceLayer::new_for_http())
+}
+
+/// No response of the API lets the browser send the page address on: the
+/// invitation link carries its token in the address.
+async fn no_referrer(mut response: axum::response::Response) -> axum::response::Response {
+    response.headers_mut().insert(
+        axum::http::header::REFERRER_POLICY,
+        axum::http::HeaderValue::from_static("no-referrer"),
+    );
+    response
 }

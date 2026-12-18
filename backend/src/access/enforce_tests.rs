@@ -22,8 +22,8 @@
 //! requests and every standard role against every route.
 
 use super::check::{
-    COMPANY_GONE, Checker, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP, Refusal, TestChecker, Throttle,
-    USER_INACTIVE, check, check_in, select_list_permission,
+    Budget, COMPANY_GONE, Checker, DENIED_PER_USER_MINUTE, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP,
+    Refusal, TestChecker, Throttle, USER_INACTIVE, check, check_in, select_list_permission,
 };
 use super::repository::{
     AccessRepository, CompanyMembers, MembershipRepository, PrepareReport, SetupState, UserState,
@@ -869,6 +869,38 @@ fn throttles_forget_old_keys() {
     assert_eq!(throttle.pass("b".into()), Some(0));
     assert_eq!(throttle.len(), 2, "a pruned, held and b kept");
     assert_eq!(throttle.pass("held".into()), Some(1));
+}
+
+/// Every API response, also a refusal, forbids the referrer.
+#[tokio::test]
+async fn responses_forbid_the_referrer() {
+    use tower::ServiceExt;
+    let request = axum::http::Request::builder()
+        .method("POST")
+        .uri("/api/invitations/preview")
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from("{}"))
+        .unwrap();
+    let response = app().oneshot(request).await.unwrap();
+    assert_eq!(response.headers()["referrer-policy"], "no-referrer");
+}
+
+/// The per-user budget bounds the refusal entries over all routes: the
+/// throttle alone allows one per route and minute.
+#[test]
+fn refusal_budget_bounds_a_user_per_window() {
+    assert_eq!(DENIED_PER_USER_MINUTE, 20);
+    let budget = Budget::new(3, std::time::Duration::from_millis(30));
+    for _ in 0..3 {
+        assert!(budget.pass("t:u".into()));
+    }
+    assert!(!budget.pass("t:u".into()), "fourth in the window refused");
+    assert!(
+        budget.pass("t:other".into()),
+        "another user has his own budget"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert!(budget.pass("t:u".into()), "a new window");
 }
 
 /// The requests the main screens of a role make (traced from the frontend

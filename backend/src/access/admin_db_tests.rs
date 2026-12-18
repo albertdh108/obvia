@@ -31,9 +31,9 @@
 //! return the token; the handler sends it).
 
 use super::admin::{
-    self, ACCOUNT_EXISTS, ALREADY_MEMBER, AdminError, Company, ESCALATION, Issued, KEY_TAKEN,
-    LAST_ADMIN, NewRole, RESERVED_KEY, ROLE_IN_USE, RoleChange, SELF_CHANGE, STANDARD_ROLE,
-    WRONG_EMAIL,
+    self, ACCOUNT_EXISTS, ALREADY_MEMBER, AdminError, Company, ESCALATION, HELD_BY_OTHERS, Issued,
+    Joiner, KEY_TAKEN, LAST_ADMIN, NewRole, RESERVED_KEY, ROLE_IN_USE, RoleChange, SELF_CHANGE,
+    STANDARD_ROLE, WRONG_EMAIL,
 };
 use super::check::{Checker, Refusal, check_in};
 use super::repository::{AccessRepository, prepare_company};
@@ -147,20 +147,29 @@ fn invalid<T: std::fmt::Debug>(result: Result<T, AdminError>) {
     );
 }
 
+/// A new account through the link.
+fn new_account(name: &str) -> Joiner<'_> {
+    Joiner::New {
+        first_name: name,
+        last_name: "Test",
+        password_hash: "hash",
+    }
+}
+
 /// Invites a new address and accepts it as a new account, as the
 /// registration through the link does.
 async fn invite_new(c: Company<'_>, actor: Uuid, name: &str, roles: &[Uuid]) -> Uuid {
     let email = format!("{name}.{}@example.com", Uuid::now_v7().simple());
     let issued = admin::invite(c, actor, &email, roles).await.unwrap();
-    let (tenant, address) = admin::invitation_for_registration(c.main, &issued.token)
+    assert_eq!(
+        admin::invitation_company(c.main, &issued.token)
+            .await
+            .unwrap(),
+        c.tenant
+    );
+    admin::accept(c, &issued.token, new_account(name))
         .await
-        .unwrap();
-    assert_eq!((tenant, address.as_str()), (c.tenant, email.as_str()));
-    let user = admin::register_invited(c.main, &email, name, "Test", "hash")
-        .await
-        .unwrap();
-    admin::accept(c, &issued.token, user).await.unwrap();
-    user
+        .unwrap()
 }
 
 #[tokio::test]
@@ -202,18 +211,27 @@ async fn admin_on_databases() {
     let listed = admin::list_invitations(c).await.unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].roles[0].key, "boekhouder");
-    let preview = admin::preview(&main, &issued.token).await.unwrap();
+    let preview = admin::preview(c, &issued.token).await.unwrap();
     assert_eq!(
         (preview.company_name.as_str(), preview.email.as_str()),
         ("Bedrijf A", email.as_str())
     );
     // An existing account of another address cannot take it.
     let (stranger, _) = user(&main, "stranger").await;
-    is(admin::accept(c, &issued.token, stranger).await, WRONG_EMAIL);
-    let new_user = admin::register_invited(&main, &email, "Nieuw", "Lid", "hash")
+    is(
+        admin::accept(c, &issued.token, Joiner::Existing(stranger)).await,
+        WRONG_EMAIL,
+    );
+    let new_user = admin::accept(c, &issued.token, new_account("Nieuw"))
         .await
         .unwrap();
-    admin::accept(c, &issued.token, new_user).await.unwrap();
+    let (status, verified): (String, bool) =
+        sqlx::query_as("SELECT status, email_verified_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(new_user)
+            .fetch_one(&main)
+            .await
+            .unwrap();
+    assert_eq!((status.as_str(), verified), ("active", true));
     assert_eq!(keys(&db, new_user).await, ["boekhouder"]);
     assert!(
         check_in(
@@ -228,13 +246,9 @@ async fn admin_on_databases() {
     assert_eq!(audit_count(&db, "member_joined", Some(new_user)).await, 1);
     assert_eq!(audit_count(&db, "role_granted", Some(new_user)).await, 1);
     // Replay: used once.
-    invalid(admin::accept(c, &issued.token, new_user).await);
-    invalid(admin::preview(&main, &issued.token).await);
-    // A second registration with the same address is refused.
-    is(
-        admin::register_invited(&main, &email, "x", "y", "hash").await,
-        ACCOUNT_EXISTS,
-    );
+    invalid(admin::accept(c, &issued.token, Joiner::Existing(new_user)).await);
+    invalid(admin::preview(c, &issued.token).await);
+
     // Inviting a member again is refused.
     is(
         admin::invite(c, owner, &email.to_uppercase(), &[boekhouder]).await,
@@ -255,10 +269,10 @@ async fn admin_on_databases() {
     }
     // The existing account logs in and accepts; registering is refused.
     is(
-        admin::invitation_for_registration(&main, &with_account.token).await,
+        admin::accept(c, &with_account.token, new_account("x")).await,
         ACCOUNT_EXISTS,
     );
-    admin::accept(c, &with_account.token, existing)
+    admin::accept(c, &with_account.token, Joiner::Existing(existing))
         .await
         .unwrap();
     assert_eq!(keys(&db, existing).await, ["verkoper"]);
@@ -272,15 +286,15 @@ async fn admin_on_databases() {
         .execute(&main)
         .await
         .unwrap();
-    invalid(admin::preview(&main, &expired.token).await);
-    invalid(admin::invitation_for_registration(&main, &expired.token).await);
+    invalid(admin::preview(c, &expired.token).await);
+    invalid(admin::accept(c, &expired.token, new_account("late")).await);
     // Resending gives a new link; the old one stops working.
     let resent = admin::resend(c, owner, expired.id).await.unwrap();
     assert_ne!(resent.token, expired.token);
-    invalid(admin::preview(&main, &expired.token).await);
-    assert!(admin::preview(&main, &resent.token).await.is_ok());
+    invalid(admin::preview(c, &expired.token).await);
+    assert!(admin::preview(c, &resent.token).await.is_ok());
     admin::revoke(c, owner, expired.id).await.unwrap();
-    invalid(admin::preview(&main, &resent.token).await);
+    invalid(admin::preview(c, &resent.token).await);
     assert!(matches!(
         admin::resend(c, owner, expired.id).await,
         Err(AdminError::NotFound(_))
@@ -292,8 +306,8 @@ async fn admin_on_databases() {
     let second = admin::invite(c, owner, "TWICE@example.com", &[verkoper])
         .await
         .unwrap();
-    invalid(admin::preview(&main, &first.token).await);
-    assert!(admin::preview(&main, &second.token).await.is_ok());
+    invalid(admin::preview(c, &first.token).await);
+    assert!(admin::preview(c, &second.token).await.is_ok());
 
     // --- Cross-tenant: an invitation of A is not one of B. -------------
     let (owner_b, _) = user(&main, "owner_b").await;
@@ -309,7 +323,7 @@ async fn admin_on_databases() {
         .await
         .unwrap();
     // Accepting it "into B" (B's database opened) is refused.
-    invalid(admin::accept(in_b, &to_a.token, joiner).await);
+    invalid(admin::accept(in_b, &to_a.token, Joiner::Existing(joiner)).await);
     // B cannot resend or revoke it.
     for result in [
         admin::resend(in_b, owner_b, to_a.id).await.map(|_| ()),
@@ -321,7 +335,9 @@ async fn admin_on_databases() {
         admin::invitation_company(&main, &to_a.token).await.unwrap(),
         a
     );
-    admin::accept(c, &to_a.token, joiner).await.unwrap();
+    admin::accept(c, &to_a.token, Joiner::Existing(joiner))
+        .await
+        .unwrap();
     // Member of A reads nothing of B.
     assert_eq!(
         check_in(&checker, joiner, b, Permission::Member).await,
@@ -552,6 +568,49 @@ async fn admin_on_databases() {
     admin::delete_role(c, owner, copy).await.unwrap();
     assert_eq!(audit_count(&db, "role_deleted", None).await, 1);
 
+    // Taking a permission out of a role held by a member the user may not
+    // change is refused; the bedrijfsbeheerder may.
+    let shared = admin::create_role(
+        c,
+        owner,
+        &NewRole {
+            name: "Btw lezen gedeeld".into(),
+            permissions: vec!["vat_returns:view".into(), "users:view".into()],
+            ..NewRole::default()
+        },
+    )
+    .await
+    .unwrap();
+    admin::set_member_roles(c, owner, existing, &[verkoper, shared])
+        .await
+        .unwrap();
+    let narrower = RoleChange {
+        id: shared,
+        name: "Btw lezen gedeeld".into(),
+        description: String::new(),
+        permissions: vec!["vat_returns:view".into()],
+    };
+    is(
+        admin::update_role(c, manager, &narrower).await,
+        HELD_BY_OTHERS,
+    );
+    // Adding is not taking: allowed.
+    admin::update_role(
+        c,
+        manager,
+        &RoleChange {
+            permissions: vec![
+                "vat_returns:view".into(),
+                "users:view".into(),
+                "users:administer".into(),
+            ],
+            ..narrower.clone()
+        },
+    )
+    .await
+    .unwrap();
+    admin::update_role(c, owner, &narrower).await.unwrap();
+
     // --- Suspension and removal take effect at once. --------------------
     admin::suspend_member(c, owner, joiner).await.unwrap();
     assert_eq!(
@@ -579,7 +638,9 @@ async fn admin_on_databases() {
     let again = admin::invite(c, owner, &joiner_email, &[verkoper])
         .await
         .unwrap();
-    admin::accept(c, &again.token, joiner).await.unwrap();
+    admin::accept(c, &again.token, Joiner::Existing(joiner))
+        .await
+        .unwrap();
     assert!(
         check_in(&checker, joiner, a, Permission::Member)
             .await
@@ -707,6 +768,90 @@ async fn admin_on_databases() {
         .unwrap();
     assert_eq!(blocked.detail["old"], "active");
     assert_eq!(blocked.detail["new"], "suspended");
+
+    // --- Inviter no longer active: the link is dead, nothing is created. -
+    let inviter = invite_new(c, x, "inviter", &[admin_role]).await;
+    let orphan = format!("orphan.{}@example.com", Uuid::now_v7().simple());
+    let dead = admin::invite(c, inviter, &orphan, &[verkoper])
+        .await
+        .unwrap();
+    admin::suspend_member(c, x, inviter).await.unwrap();
+    invalid(admin::preview(c, &dead.token).await);
+    invalid(admin::accept(c, &dead.token, new_account("orphan")).await);
+    let accounts: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE email = $1")
+        .bind(&orphan)
+        .fetch_one(&main)
+        .await
+        .unwrap();
+    assert_eq!(accounts, 0, "an orphaned account was created");
+    admin::reactivate_member(c, x, inviter).await.unwrap();
+    assert!(admin::preview(c, &dead.token).await.is_ok());
+
+    // --- An address registered but never confirmed is taken over. ------
+    let (squatter, squatted) = user(&main, "squatter").await;
+    sqlx::query("UPDATE users SET status = 'unchecked_email', password_hash = 'old' WHERE id = $1")
+        .bind(squatter)
+        .execute(&main)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO email_verifications (user_id, valid_until) VALUES ($1, now() + interval '1 day')",
+    )
+    .bind(squatter)
+    .execute(&main)
+    .await
+    .unwrap();
+    let take = admin::invite(c, x, &squatted, &[verkoper]).await.unwrap();
+    let taken = admin::accept(c, &take.token, new_account("Rightful"))
+        .await
+        .unwrap();
+    assert_eq!(taken, squatter);
+    let (status, hash, first, open_links): (String, String, String, i64) = sqlx::query_as(
+        "SELECT status, password_hash, first_name,
+                (SELECT count(*) FROM email_verifications
+                 WHERE user_id = u.id AND deleted_at IS NULL)
+         FROM users u WHERE id = $1",
+    )
+    .bind(squatter)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(
+        (status.as_str(), hash.as_str(), first.as_str(), open_links),
+        ("active", "hash", "Rightful", 0)
+    );
+    let joined: serde_json::Value = sqlx::query_scalar(
+        "SELECT detail FROM access_audit WHERE event = 'member_joined' AND subject_user_id = $1",
+    )
+    .bind(squatter)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    assert_eq!(joined["account"], "taken_over");
+
+    // --- Mail limits: per invitation, per recipient. ---------------------
+    let often = admin::invite(c, x, "often@example.com", &[verkoper])
+        .await
+        .unwrap();
+    for _ in 0..3 {
+        admin::resend(c, x, often.id).await.unwrap();
+    }
+    assert!(matches!(
+        admin::resend(c, x, often.id).await,
+        Err(AdminError::TooMany)
+    ));
+    // One address: after 5 e-mails today (from any company) the next is
+    // held back, with the same answer.
+    let mut delivered = Vec::new();
+    for _ in 0..6 {
+        let issued = admin::invite(c, x, "popular@example.com", &[verkoper]).await;
+        delivered.push(issued.map(|i| i.deliver));
+    }
+    assert!(
+        delivered[..5].iter().all(|d| matches!(d, Ok(true))),
+        "{delivered:?}"
+    );
+    assert!(matches!(delivered[5], Ok(false)), "{delivered:?}");
 
     // --- Rate limit on invitations. --------------------------------------
     let mut sent: Vec<Issued> = Vec::new();

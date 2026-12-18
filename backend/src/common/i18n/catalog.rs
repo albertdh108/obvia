@@ -4152,6 +4152,24 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le membre est introuvable",
     },
     Entry {
+        hu: "A szerepkört olyan tag is birtokolja, akit nem módosíthat; jogosultság nem vehető el belőle",
+        en: "A member you may not change also holds this role; no permission can be removed from it",
+        nl: "Een lid dat u niet mag wijzigen heeft deze rol ook; er kan geen recht uit worden weggenomen",
+        fr: "Un membre que vous ne pouvez pas modifier détient aussi ce rôle ; aucune autorisation ne peut en être retirée",
+    },
+    Entry {
+        hu: "Adja meg az időszakot (kezdő és záró dátum)",
+        en: "Enter the period (start and end date)",
+        nl: "Geef de periode op (begin- en einddatum)",
+        fr: "Indiquez la période (date de début et de fin)",
+    },
+    Entry {
+        hu: "Az időszak legfeljebb egy év lehet",
+        en: "The period can be at most one year",
+        nl: "De periode mag hoogstens een jaar zijn",
+        fr: "La période peut durer au maximum un an",
+    },
+    Entry {
         hu: "A szerepkör nem található",
         en: "The role was not found",
         nl: "De rol is niet gevonden",

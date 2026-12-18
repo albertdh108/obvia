@@ -5,6 +5,7 @@ new section starts.
 
 | Since | Point | When |
 |---|---|---|
+| 18 Dec 2026 | Password reset (`/elfelejtett_jelszo/<id>`) and e-mail verification (`/email_megerosites/<id>`) links carry their token in the path, like the invitation link did before R4a. `Referrer-Policy: no-referrer` (API header and `index.html` meta tag) already keeps it out of the referrer; move the token to the fragment (backend link, frontend route) | with R4b or the next auth work |
 | 10 Dec 2026 | VAT: co-contractor in construction (grids 45/87), import with ET 14000 (grid 57), margin schemes | after section 8 |
 | 10 Dec 2026 | Direct filing in Intervat instead of uploading the XML | after section 8 |
 | 10 Dec 2026 | Corrections of earlier periods in the intra-Community listing | after section 8 |

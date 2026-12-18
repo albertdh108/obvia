@@ -46,6 +46,7 @@ use chrono::{DateTime, Duration, Utc};
 use rand::RngExt;
 use serde::Serialize;
 use serde_json::json;
+use sqlx::pool::PoolConnection;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::{BTreeMap, BTreeSet};
 use uuid::Uuid;
@@ -72,6 +73,8 @@ pub const WRONG_EMAIL: &str = "Ez a meghívó egy másik e-mail címre szól";
 pub const ALREADY_MEMBER: &str = "Ez a felhasználó már tagja a cégnek";
 pub const ACCOUNT_EXISTS: &str =
     "Ehhez az e-mail címhez már tartozik fiók; jelentkezzen be a meghívó elfogadásához";
+pub const HELD_BY_OTHERS: &str =
+    "A szerepkört olyan tag is birtokolja, akit nem módosíthat; jogosultság nem vehető el belőle";
 pub const NOT_SUSPENDED: &str = "A tag nincs felfüggesztve";
 
 /// How long an invitation link is valid.
@@ -80,6 +83,12 @@ pub const INVITATION_DAYS: i64 = 7;
 /// per company and hour.
 pub const INVITES_PER_USER_HOUR: i64 = 20;
 pub const INVITES_PER_COMPANY_HOUR: i64 = 50;
+/// Per day: e-mails of one invitation (the first and 3 resends), of one
+/// inviter across all companies, and to one address across all companies
+/// (beyond that the e-mail is held back, with the same answer).
+pub const SENDS_PER_INVITATION_DAY: i64 = 4;
+pub const SENDS_PER_USER_DAY: i64 = 50;
+pub const SENDS_PER_RECIPIENT_DAY: i64 = 5;
 
 /// Why a change is refused.
 #[derive(Debug)]
@@ -224,14 +233,74 @@ pub fn role_key(key: Option<&str>, name: &str) -> AdminResult<String> {
 // Reading
 // ---------------------------------------------------------------------------
 
-/// The company's access lock: one change at a time (the same lock as the
-/// role setup at start and the recovery command).
-async fn lock(db: &PgPool) -> AdminResult<Transaction<'static, Postgres>> {
-    let mut tx = db.begin().await?;
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('obvia.access'))")
-        .execute(&mut *tx)
-        .await?;
-    Ok(tx)
+/// The company's access lock (the key of the role setup at start and of the
+/// recovery command), held by a connection of its own for the whole change:
+/// until both databases are committed, so a waiting change reads the
+/// committed state of both. Dropped without [`AccessLock::release`] (an
+/// early return, an error), its connection is closed, which releases it.
+struct AccessLock(Option<PoolConnection<Postgres>>);
+
+impl AccessLock {
+    async fn take(db: &PgPool) -> AdminResult<Self> {
+        let mut conn = db.acquire().await?;
+        sqlx::query("SELECT pg_advisory_lock(hashtext('obvia.access'))")
+            .execute(&mut *conn)
+            .await?;
+        Ok(AccessLock(Some(conn)))
+    }
+
+    async fn release(mut self) {
+        if let Some(mut conn) = self.0.take() {
+            let unlocked = sqlx::query("SELECT pg_advisory_unlock(hashtext('obvia.access'))")
+                .execute(&mut *conn)
+                .await;
+            if unlocked.is_err() {
+                drop(conn.detach());
+            }
+        }
+    }
+}
+
+impl Drop for AccessLock {
+    fn drop(&mut self) {
+        if let Some(conn) = self.0.take() {
+            drop(conn.detach());
+        }
+    }
+}
+
+/// A change of the company: its transaction, under the access lock.
+struct Locked {
+    tx: Transaction<'static, Postgres>,
+    lock: AccessLock,
+}
+
+impl std::ops::Deref for Locked {
+    type Target = PgConnection;
+    fn deref(&self) -> &PgConnection {
+        &self.tx
+    }
+}
+
+impl std::ops::DerefMut for Locked {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        &mut self.tx
+    }
+}
+
+impl Locked {
+    async fn commit(self) -> AdminResult<()> {
+        self.tx.commit().await?;
+        self.lock.release().await;
+        Ok(())
+    }
+}
+
+/// Takes the lock, then begins the company transaction.
+async fn lock(db: &PgPool) -> AdminResult<Locked> {
+    let lock = AccessLock::take(db).await?;
+    let tx = db.begin().await?;
+    Ok(Locked { tx, lock })
 }
 
 /// The permissions of a user, read in the transaction.
@@ -606,8 +675,9 @@ pub async fn suspend_member(company: Company<'_>, actor: Uuid, user: Uuid) -> Ad
         json!({"old": status, "new": "suspended"}),
     )
     .await?;
-    set_status(company, user, "suspended").await?;
-    tx.commit().await?;
+    let mut main = company.main.begin().await?;
+    set_status(company, &mut main, user, "suspended").await?;
+    commit_both(tx, main).await?;
     Ok(())
 }
 
@@ -627,12 +697,18 @@ pub async fn reactivate_member(company: Company<'_>, actor: Uuid, user: Uuid) ->
         json!({"old": status, "new": "active"}),
     )
     .await?;
-    set_status(company, user, "active").await?;
-    tx.commit().await?;
+    let mut main = company.main.begin().await?;
+    set_status(company, &mut main, user, "active").await?;
+    commit_both(tx, main).await?;
     Ok(())
 }
 
-async fn set_status(company: Company<'_>, user: Uuid, status: &str) -> AdminResult<()> {
+async fn set_status(
+    company: Company<'_>,
+    main: &mut PgConnection,
+    user: Uuid,
+    status: &str,
+) -> AdminResult<()> {
     sqlx::query(
         "UPDATE user_tenants SET status = $3
          WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL",
@@ -640,9 +716,26 @@ async fn set_status(company: Company<'_>, user: Uuid, status: &str) -> AdminResu
     .bind(company.tenant)
     .bind(user)
     .bind(status)
-    .execute(company.main)
+    .execute(main)
     .await?;
     Ok(())
+}
+
+/// Commits a change of both databases: the company first (its audit
+/// entry), then the main database (the change itself). A change is thus
+/// never live without its audit entry; should the main commit fail after
+/// the company's, the audit log records a change that did not happen
+/// (`docs/access-control.md`, "R4a security review").
+async fn commit_both(company: Locked, main: Transaction<'_, Postgres>) -> AdminResult<()> {
+    let Locked { tx, lock } = company;
+    tx.commit().await?;
+    let committed = main.commit().await;
+    // Released only now: a waiting change sees both databases committed.
+    lock.release().await;
+    committed.map_err(|e| {
+        tracing::error!("main database commit failed after the company's audit entry: {e}");
+        AdminError::from(e)
+    })
 }
 
 /// Removes a member: his roles go, and his next request is refused.
@@ -677,15 +770,16 @@ pub async fn remove_member(company: Company<'_>, actor: Uuid, user: Uuid) -> Adm
         json!({"old": status, "roles": roles.iter().map(|r| &r.key).collect::<Vec<_>>()}),
     )
     .await?;
+    let mut main = company.main.begin().await?;
     sqlx::query(
         "UPDATE user_tenants SET deleted_at = now()
          WHERE tenant_id = $1 AND user_id = $2 AND deleted_at IS NULL",
     )
     .bind(company.tenant)
     .bind(user)
-    .execute(company.main)
+    .execute(&mut *main)
     .await?;
-    tx.commit().await?;
+    commit_both(tx, main).await?;
     Ok(())
 }
 
@@ -843,6 +937,26 @@ pub async fn update_role(company: Company<'_>, actor: Uuid, input: &RoleChange) 
     if !renamed && added.is_empty() && removed.is_empty() {
         return Ok(());
     }
+    // Taking a permission out of a role takes it from every holder: only
+    // when the user may change each of them (not himself, and holding all
+    // their permissions), as for revoking a role.
+    if !removed.is_empty() {
+        let holders: Vec<Uuid> =
+            sqlx::query_scalar("SELECT user_id FROM user_roles WHERE role_id = $1")
+                .bind(role.id)
+                .fetch_all(&mut *tx)
+                .await?;
+        for holder in holders {
+            let theirs = granted_in(&mut tx, holder).await?;
+            let all_of_theirs = RoleGrants {
+                all: theirs.all,
+                pairs: theirs.pairs,
+            };
+            if holder == actor || !holds(&granted, &all_of_theirs) {
+                return Err(AdminError::Forbidden(HELD_BY_OTHERS));
+            }
+        }
+    }
     if renamed {
         sqlx::query("UPDATE roles SET name = $2, description = $3 WHERE id = $1")
             .bind(role.id)
@@ -991,6 +1105,48 @@ pub struct Issued {
     pub email: String,
     pub token: String,
     pub expires_at: DateTime<Utc>,
+    /// False when the recipient limit holds the e-mail back; the caller
+    /// answers the same, so the limit reveals nothing.
+    pub deliver: bool,
+}
+
+/// Checks the daily limits across companies and records the e-mail;
+/// whether it may be delivered.
+async fn record_send(
+    main: &mut PgConnection,
+    invitation: Uuid,
+    actor: Uuid,
+    email: &str,
+) -> AdminResult<bool> {
+    let recipient = email.to_lowercase();
+    let (this_one, mine, theirs): (i64, i64, i64) = sqlx::query_as(
+        "SELECT count(*) FILTER (WHERE invitation_id = $1),
+                count(*) FILTER (WHERE sent_by = $2),
+                count(*) FILTER (WHERE recipient = $3 AND delivered)
+         FROM invitation_sends
+         WHERE sent_at > now() - interval '1 day'
+           AND (invitation_id = $1 OR sent_by = $2 OR recipient = $3)",
+    )
+    .bind(invitation)
+    .bind(actor)
+    .bind(&recipient)
+    .fetch_one(&mut *main)
+    .await?;
+    if this_one >= SENDS_PER_INVITATION_DAY || mine >= SENDS_PER_USER_DAY {
+        return Err(AdminError::TooMany);
+    }
+    let deliver = theirs < SENDS_PER_RECIPIENT_DAY;
+    sqlx::query(
+        "INSERT INTO invitation_sends (invitation_id, sent_by, recipient, delivered)
+         VALUES ($1, $2, $3, $4)",
+    )
+    .bind(invitation)
+    .bind(actor)
+    .bind(&recipient)
+    .bind(deliver)
+    .execute(main)
+    .await?;
+    Ok(deliver)
 }
 
 /// At most [`INVITES_PER_USER_HOUR`] invitations per user and
@@ -1092,6 +1248,7 @@ pub async fn invite(
     .bind(actor)
     .fetch_one(&mut *main)
     .await?;
+    let deliver = record_send(&mut main, id, actor, email).await?;
     for old in replaced {
         audit(
             &mut tx,
@@ -1113,13 +1270,13 @@ pub async fn invite(
                "expires_at": expires_at}),
     )
     .await?;
-    main.commit().await?;
-    tx.commit().await?;
+    commit_both(tx, main).await?;
     Ok(Issued {
         id,
         email: email.to_string(),
         token,
         expires_at,
+        deliver,
     })
 }
 
@@ -1161,6 +1318,7 @@ pub async fn resend(company: Company<'_>, actor: Uuid, id: Uuid) -> AdminResult<
     .bind(expires_at)
     .execute(&mut *main)
     .await?;
+    let deliver = record_send(&mut main, id, actor, &email).await?;
     audit(
         &mut tx,
         actor,
@@ -1170,13 +1328,13 @@ pub async fn resend(company: Company<'_>, actor: Uuid, id: Uuid) -> AdminResult<
         json!({"invitation_id": id, "expires_at": expires_at}),
     )
     .await?;
-    main.commit().await?;
-    tx.commit().await?;
+    commit_both(tx, main).await?;
     Ok(Issued {
         id,
         email,
         token,
         expires_at,
+        deliver,
     })
 }
 
@@ -1204,8 +1362,7 @@ pub async fn revoke(company: Company<'_>, actor: Uuid, id: Uuid) -> AdminResult<
         json!({"invitation_id": id}),
     )
     .await?;
-    main.commit().await?;
-    tx.commit().await?;
+    commit_both(tx, main).await?;
     Ok(())
 }
 
@@ -1262,10 +1419,44 @@ async fn valid_invitation(main: &mut PgConnection, token: &str, lock: bool) -> A
     })
 }
 
-/// The company and address of a valid invitation (the link's page).
-pub async fn preview(main: &PgPool, token: &str) -> AdminResult<InvitationPreview> {
-    let mut conn = main.acquire().await?;
-    let valid = valid_invitation(&mut conn, token, false).await?;
+/// The inviter is still an active member holding the roles: else the
+/// invitation is no longer valid (the same answer as an unknown token).
+async fn still_offered(
+    company: Company<'_>,
+    db: &mut PgConnection,
+    main: &mut PgConnection,
+    valid: &Valid,
+) -> AdminResult<Vec<RoleView>> {
+    if valid.tenant != company.tenant {
+        // The token belongs to another company than the database opened.
+        return Err(AdminError::InvitationInvalid);
+    }
+    let sql = format!(
+        "SELECT EXISTS (SELECT 1 FROM user_tenants ut JOIN users u ON u.id = ut.user_id
+                        WHERE ut.tenant_id = $1 AND ut.user_id = $2 AND {ACTIVE_MEMBER})"
+    );
+    let inviter_active: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(company.tenant)
+        .bind(valid.invited_by)
+        .fetch_one(main)
+        .await?;
+    if !inviter_active {
+        return Err(AdminError::InvitationInvalid);
+    }
+    match invitable_roles(db, valid.invited_by, &valid.role_ids).await {
+        Ok(roles) => Ok(roles),
+        Err(AdminError::Repository(e)) => Err(AdminError::Repository(e)),
+        Err(_) => Err(AdminError::InvitationInvalid),
+    }
+}
+
+/// The company and address of a valid invitation (the link's page); the
+/// same checks as accepting it.
+pub async fn preview(company: Company<'_>, token: &str) -> AdminResult<InvitationPreview> {
+    let mut main = company.main.acquire().await?;
+    let valid = valid_invitation(&mut main, token, false).await?;
+    let mut db = company.db.acquire().await?;
+    still_offered(company, &mut db, &mut main, &valid).await?;
     Ok(InvitationPreview {
         company_name: valid.company_name,
         email: valid.email,
@@ -1280,50 +1471,143 @@ pub async fn invitation_company(main: &PgPool, token: &str) -> AdminResult<Uuid>
     Ok(valid_invitation(&mut conn, token, false).await?.tenant)
 }
 
-/// Accepts an invitation as `user` (logged in, or just registered through
-/// it): his e-mail address must be the invitation's. The invitation is used
-/// once; the membership and the roles are written, both audited. The
-/// inviter must still be an active member holding the roles, else the
-/// invitation is no longer valid.
-pub async fn accept(company: Company<'_>, token: &str, user: Uuid) -> AdminResult<()> {
+/// Who accepts an invitation.
+#[derive(Debug, Clone, Copy)]
+pub enum Joiner<'a> {
+    /// A logged-in user; his address must be the invitation's.
+    Existing(Uuid),
+    /// A new account for the invitation's address, registered through the
+    /// link (decision 23: active at once; the company administrator who
+    /// invited the address vouches for it, and the link proves the address).
+    /// An account of that address that never confirmed its address
+    /// (`unchecked_email`) is taken over: new password and names, address
+    /// confirmed, active. Any other account: log in and accept.
+    New {
+        first_name: &'a str,
+        last_name: &'a str,
+        password_hash: &'a str,
+    },
+}
+
+const ACCOUNT_COLUMNS: &str = "u.id AS user_id, 'member'::varchar AS role, u.email, u.first_name,
+    u.last_name, u.phone, u.status, u.locale, u.email_verified_at";
+
+/// An active account by id.
+async fn account_by_id(main: &mut PgConnection, id: Uuid) -> AdminResult<Option<Member>> {
+    let sql = format!(
+        "SELECT {ACCOUNT_COLUMNS} FROM users u
+         WHERE u.id = $1 AND u.deleted_at IS NULL
+           AND u.status NOT IN ('suspended', 'disabled', 'locked')"
+    );
+    Ok(sqlx::query_as::<_, Member>(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .fetch_optional(main)
+        .await?)
+}
+
+/// The account that joins, created or taken over for a new one, in the
+/// main transaction; and how (`existing`, `registered`, `taken_over`).
+async fn joining_account(
+    main: &mut PgConnection,
+    valid: &Valid,
+    joiner: Joiner<'_>,
+) -> AdminResult<(Member, &'static str)> {
+    match joiner {
+        Joiner::Existing(user) => {
+            let account = account_by_id(&mut *main, user)
+                .await?
+                .ok_or(AdminError::InvitationInvalid)?;
+            if account.email.to_lowercase() != valid.email.to_lowercase() {
+                return Err(AdminError::Forbidden(WRONG_EMAIL));
+            }
+            Ok((account, "existing"))
+        }
+        Joiner::New {
+            first_name,
+            last_name,
+            password_hash,
+        } => {
+            let found: Option<(Uuid, String, Option<DateTime<Utc>>)> = sqlx::query_as(
+                "SELECT id, status, deleted_at FROM users WHERE lower(email) = lower($1)
+                 FOR UPDATE",
+            )
+            .bind(&valid.email)
+            .fetch_optional(&mut *main)
+            .await?;
+            let (id, how) = match found {
+                None => {
+                    let id: Uuid = sqlx::query_scalar(
+                        "INSERT INTO users (id, email, password_hash, first_name, last_name,
+                                            status, email_verified_at)
+                         VALUES ($1, $2, $3, $4, $5, 'active', now())
+                         RETURNING id",
+                    )
+                    .bind(Uuid::now_v7())
+                    .bind(&valid.email)
+                    .bind(password_hash)
+                    .bind(first_name)
+                    .bind(last_name)
+                    .fetch_one(&mut *main)
+                    .await?;
+                    (id, "registered")
+                }
+                Some((id, status, None)) if status == "unchecked_email" => {
+                    sqlx::query(
+                        "UPDATE users SET password_hash = $2, first_name = $3, last_name = $4,
+                                          status = 'active', email_verified_at = now()
+                         WHERE id = $1",
+                    )
+                    .bind(id)
+                    .bind(password_hash)
+                    .bind(first_name)
+                    .bind(last_name)
+                    .execute(&mut *main)
+                    .await?;
+                    // Its pending confirmation links stop working.
+                    sqlx::query(
+                        "UPDATE email_verifications SET deleted_at = now()
+                         WHERE user_id = $1 AND deleted_at IS NULL",
+                    )
+                    .bind(id)
+                    .execute(&mut *main)
+                    .await?;
+                    (id, "taken_over")
+                }
+                Some(_) => return Err(AdminError::Conflict(ACCOUNT_EXISTS)),
+            };
+            let account = account_by_id(&mut *main, id)
+                .await?
+                .ok_or(AdminError::InvitationInvalid)?;
+            Ok((account, how))
+        }
+    }
+}
+
+/// Accepts an invitation as a logged-in user or as a new account (see
+/// [`Joiner`]). Every check runs before anything is written, and a new
+/// account is written in the same main transaction as the membership, so
+/// a refused invitation leaves no account. The invitation is used once;
+/// the membership, the roles and how the account joined are audited.
+/// Returns the user.
+pub async fn accept(company: Company<'_>, token: &str, joiner: Joiner<'_>) -> AdminResult<Uuid> {
     let mut tx = lock(company.db).await?;
     let mut main = company.main.begin().await?;
     let valid = valid_invitation(&mut main, token, true).await?;
-    if valid.tenant != company.tenant {
-        // The token belongs to another company than the database opened.
-        return Err(AdminError::InvitationInvalid);
-    }
-    let account: Option<Member> = sqlx::query_as(
-        "SELECT u.id AS user_id, 'member'::varchar AS role, u.email, u.first_name, u.last_name,
-                u.phone, u.status, u.locale, u.email_verified_at
-         FROM users u
-         WHERE u.id = $1 AND u.deleted_at IS NULL
-           AND u.status NOT IN ('suspended', 'disabled', 'locked')",
-    )
-    .bind(user)
-    .fetch_optional(&mut *main)
-    .await?;
-    let account = account.ok_or(AdminError::InvitationInvalid)?;
-    if account.email.to_lowercase() != valid.email.to_lowercase() {
-        return Err(AdminError::Forbidden(WRONG_EMAIL));
-    }
-    let sql = format!(
-        "SELECT EXISTS (SELECT 1 FROM user_tenants ut JOIN users u ON u.id = ut.user_id
-                        WHERE ut.tenant_id = $1 AND ut.user_id = $2 AND {ACTIVE_MEMBER})"
-    );
-    let inviter_active: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+    let roles = still_offered(company, &mut tx, &mut main, &valid).await?;
+    if let Joiner::Existing(user) = joiner {
+        let existing: Option<Option<DateTime<Utc>>> = sqlx::query_scalar(
+            "SELECT deleted_at FROM user_tenants WHERE tenant_id = $1 AND user_id = $2",
+        )
         .bind(company.tenant)
-        .bind(valid.invited_by)
-        .fetch_one(&mut *main)
+        .bind(user)
+        .fetch_optional(&mut *main)
         .await?;
-    if !inviter_active {
-        return Err(AdminError::InvitationInvalid);
+        if matches!(existing, Some(None)) {
+            return Err(AdminError::Conflict(ALREADY_MEMBER));
+        }
     }
-    let roles = match invitable_roles(&mut tx, valid.invited_by, &valid.role_ids).await {
-        Ok(roles) => roles,
-        Err(AdminError::Repository(e)) => return Err(AdminError::Repository(e)),
-        Err(_) => return Err(AdminError::InvitationInvalid),
-    };
+    let (account, how) = joining_account(&mut main, &valid, joiner).await?;
+    let user = account.user_id;
     let existing: Option<(Uuid, Option<DateTime<Utc>>)> = sqlx::query_as(
         "SELECT id, deleted_at FROM user_tenants WHERE tenant_id = $1 AND user_id = $2
          FOR UPDATE",
@@ -1371,7 +1655,7 @@ pub async fn accept(company: Company<'_>, token: &str, user: Uuid) -> AdminResul
         "member_joined",
         Some(user),
         None,
-        json!({"invitation_id": valid.id, "invited_by": valid.invited_by}),
+        json!({"invitation_id": valid.id, "invited_by": valid.invited_by, "account": how}),
     )
     .await?;
     for role in &roles {
@@ -1394,66 +1678,11 @@ pub async fn accept(company: Company<'_>, token: &str, user: Uuid) -> AdminResul
         )
         .await?;
     }
-    // The company first: should the main commit fail, the roles without a
-    // membership give no access, and the invitation stays open for a retry.
-    tx.commit().await?;
-    main.commit().await?;
-    Ok(())
-}
-
-/// Whether an account exists for the invitation's address (registering
-/// through the link is refused then: log in and accept). Only the holder
-/// of the token learns it, who received it at that address.
-pub async fn invitation_for_registration(
-    main: &PgPool,
-    token: &str,
-) -> AdminResult<(Uuid, String)> {
-    let mut conn = main.acquire().await?;
-    let valid = valid_invitation(&mut conn, token, false).await?;
-    let exists: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($1))")
-            .bind(&valid.email)
-            .fetch_one(&mut *conn)
-            .await?;
-    if exists {
-        return Err(AdminError::Conflict(ACCOUNT_EXISTS));
-    }
-    Ok((valid.tenant, valid.email))
-}
-
-/// Creates the account of an invited address: active at once, its e-mail
-/// address confirmed by the link it came through.
-pub async fn register_invited(
-    main: &PgPool,
-    email: &str,
-    first_name: &str,
-    last_name: &str,
-    password_hash: &str,
-) -> AdminResult<Uuid> {
-    let result = sqlx::query_scalar(
-        "INSERT INTO users (id, email, password_hash, first_name, last_name, status,
-                            email_verified_at)
-         VALUES ($1, $2, $3, $4, $5, 'active', now())
-         RETURNING id",
-    )
-    .bind(Uuid::now_v7())
-    .bind(email)
-    .bind(password_hash)
-    .bind(first_name)
-    .bind(last_name)
-    .fetch_one(main)
-    .await;
-    match result {
-        Ok(id) => Ok(id),
-        Err(e) => {
-            let e = RepositoryError::from(e);
-            if e.is_unique_violation() {
-                Err(AdminError::Conflict(ACCOUNT_EXISTS))
-            } else {
-                Err(e.into())
-            }
-        }
-    }
+    // The company first: should the main commit fail, no account, no
+    // membership; the roles without a membership give no access, and the
+    // invitation stays open for a retry.
+    commit_both(tx, main).await?;
+    Ok(user)
 }
 
 // ---------------------------------------------------------------------------
@@ -1508,6 +1737,16 @@ pub async fn audit_log(
 
 /// The audit log as CSV (RFC 4180), oldest first.
 pub fn audit_csv(entries: &[AuditEntry]) -> String {
+    let mut out = String::from(AUDIT_CSV_HEADER);
+    out.push_str(&audit_csv_rows(entries));
+    out
+}
+
+pub const AUDIT_CSV_HEADER: &str =
+    "at,actor_kind,actor_user_id,event,subject_user_id,role_id,detail\r\n";
+
+/// The rows of the CSV, without the header.
+pub fn audit_csv_rows(entries: &[AuditEntry]) -> String {
     fn field(text: &str) -> String {
         if text.contains([',', '"', '\n', '\r']) {
             format!("\"{}\"", text.replace('"', "\"\""))
@@ -1516,8 +1755,7 @@ pub fn audit_csv(entries: &[AuditEntry]) -> String {
         }
     }
     let id = |v: &Option<Uuid>| v.map(|u| u.to_string()).unwrap_or_default();
-    let mut out =
-        String::from("at,actor_kind,actor_user_id,event,subject_user_id,role_id,detail\r\n");
+    let mut out = String::new();
     for e in entries {
         out.push_str(
             &[
@@ -1537,6 +1775,93 @@ pub fn audit_csv(entries: &[AuditEntry]) -> String {
         out.push_str("\r\n");
     }
     out
+}
+
+/// The export of the audit log: a period of at most [`EXPORT_MAX_DAYS`]
+/// days and at most [`EXPORT_MAX_ROWS`] rows, oldest first.
+pub const EXPORT_MAX_DAYS: i64 = 366;
+pub const EXPORT_MAX_ROWS: i64 = 100_000;
+pub const PERIOD_REQUIRED: &str = "Adja meg az időszakot (kezdő és záró dátum)";
+pub const PERIOD_TOO_LONG: &str = "Az időszak legfeljebb egy év lehet";
+
+/// A period and filters of an export.
+#[derive(Debug, Clone)]
+pub struct AuditExport {
+    pub from: DateTime<Utc>,
+    /// Exclusive.
+    pub until: DateTime<Utc>,
+    pub event: Option<String>,
+    pub user: Option<Uuid>,
+}
+
+impl AuditExport {
+    /// From the first to the last day, both included.
+    pub fn period(
+        from: Option<chrono::NaiveDate>,
+        to: Option<chrono::NaiveDate>,
+        event: Option<String>,
+        user: Option<Uuid>,
+    ) -> AdminResult<Self> {
+        let (Some(from), Some(to)) = (from, to) else {
+            return Err(AdminError::Invalid("from", PERIOD_REQUIRED));
+        };
+        if to < from {
+            return Err(AdminError::Invalid("to", PERIOD_REQUIRED));
+        }
+        if (to - from).num_days() >= EXPORT_MAX_DAYS {
+            return Err(AdminError::Invalid("to", PERIOD_TOO_LONG));
+        }
+        let start = |d: chrono::NaiveDate| d.and_time(chrono::NaiveTime::MIN).and_utc();
+        Ok(AuditExport {
+            from: start(from),
+            until: start(to + Duration::days(1)),
+            event,
+            user,
+        })
+    }
+}
+
+const EXPORT_FILTER: &str = "at >= $1 AND at < $2
+    AND ($3::text IS NULL OR event = $3)
+    AND ($4::uuid IS NULL OR actor_user_id = $4 OR subject_user_id = $4)";
+
+/// How many entries the export covers (before the cap).
+pub async fn audit_export_count(db: &PgPool, export: &AuditExport) -> AdminResult<i64> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT count(*) FROM access_audit WHERE {EXPORT_FILTER}"
+    )))
+    .bind(export.from)
+    .bind(export.until)
+    .bind(&export.event)
+    .bind(export.user)
+    .fetch_one(db)
+    .await?)
+}
+
+/// The next entries of the export after `after` (time and id), oldest
+/// first.
+pub async fn audit_export_page(
+    db: &PgPool,
+    export: &AuditExport,
+    after: Option<(DateTime<Utc>, Uuid)>,
+    limit: i64,
+) -> AdminResult<Vec<AuditEntry>> {
+    Ok(sqlx::query_as::<_, AuditEntry>(sqlx::AssertSqlSafe(format!(
+        "SELECT id, at, actor_user_id, actor_kind, event, subject_user_id, role_id, detail
+         FROM access_audit
+         WHERE {EXPORT_FILTER}
+           AND ($5::timestamptz IS NULL OR (at, id) > ($5, $6))
+         ORDER BY at, id LIMIT $7"
+    )))
+    .bind(export.from)
+    .bind(export.until)
+    .bind(&export.event)
+    .bind(export.user)
+    .bind(after.map(|a| a.0))
+    .bind(after.map(|a| a.1))
+    .bind(limit)
+    .fetch_all(db)
+    .await?)
 }
 
 #[cfg(test)]

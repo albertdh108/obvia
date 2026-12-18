@@ -387,16 +387,23 @@ async fn send_invitation<A: AppStateInterface>(
     inviter: &str,
 ) -> Result<(), String> {
     let config = app_state.config();
+    // The token in the fragment: browsers never send it to a server, nor
+    // in a Referer header.
     let link = format!(
-        "https://{}/meghivas/{}",
+        "https://{}/meghivas#{}",
         config.server().public_base_url(),
         issued.token
     );
-    let handlebars = Handlebars::new();
+    // Names come from users: no control characters (no header injection);
+    // the subject is plain text, the body HTML-escaped.
+    let (company_name, inviter) = (one_line(company_name), one_line(inviter));
     let values = json!({"company": company_name, "inviter": inviter, "link": link});
-    let subject = handlebars
+    let mut plain = Handlebars::new();
+    plain.register_escape_fn(handlebars::no_escape);
+    let subject = plain
         .render_template(&tr("Meghívó a(z) {{company}} céghez"), &values)
         .map_err(|e| e.to_string())?;
+    let handlebars = Handlebars::new();
     let body = handlebars
         .render_template(
             &format!(
@@ -468,6 +475,16 @@ async fn mail_names(main: &PgPool, tenant: Uuid, user: Uuid) -> (String, String)
     (company.unwrap_or_default(), inviter)
 }
 
+/// The text on one line: control characters (CR, LF, tab, ...) become
+/// spaces.
+fn one_line(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
 async fn mail_or_error<A: AppStateInterface>(
     app_state: &Arc<A>,
     main: &PgPool,
@@ -475,6 +492,11 @@ async fn mail_or_error<A: AppStateInterface>(
     actor: Uuid,
     issued: &Issued,
 ) -> Result<(), AppError> {
+    if !issued.deliver {
+        // The recipient limit: the same answer, no e-mail.
+        tracing::info!(invitation = %issued.id, "invitation e-mail held back (recipient limit)");
+        return Ok(());
+    }
     let (company_name, inviter) = mail_names(main, tenant, actor).await;
     if let Err(e) = send_invitation(app_state, issued, &company_name, &inviter).await {
         tracing::error!(invitation = %issued.id, "invitation e-mail not sent: {e}");
@@ -676,7 +698,9 @@ pub async fn invitation_accept<A: AppStateInterface>(
     };
     run(
         &app_state,
-        admin::accept(company, &input.token, claims.sub()).await,
+        admin::accept(company, &input.token, admin::Joiner::Existing(claims.sub()))
+            .await
+            .map(|_| ()),
     )
     .await?;
     message(StatusCode::OK, INVITATION_ACCEPTED)
@@ -697,8 +721,13 @@ pub async fn invitation_preview<A: AppStateInterface>(
     _client_context: ClientContext,
     ValidJson(input): ValidJson<TokenInput>,
 ) -> HandlerResult {
-    let main = app_state.get_main_pool();
-    let preview = run(&app_state, admin::preview(&main, &input.token).await).await?;
+    let (tenant, main, db) = invitation_pools(&app_state, &input.token).await?;
+    let company = Company {
+        tenant,
+        main: &main,
+        db: &db,
+    };
+    let preview = run(&app_state, admin::preview(company, &input.token).await).await?;
     ok(StatusCode::OK, preview)
 }
 
@@ -780,26 +809,30 @@ pub async fn invitation_register<A: AppStateInterface>(
         text(last_name.as_str())?,
         text(password.as_str())?,
     );
-    let main = app_state.get_main_pool();
-    let (tenant, email) = run(
-        &app_state,
-        admin::invitation_for_registration(&main, &input.token).await,
-    )
-    .await?;
+    let (tenant, main, db) = invitation_pools(&app_state, &input.token).await?;
     let hash = crate::manager::auth::service::generate_password_hash(password.as_bytes())
         .map_err(AppError::from)?;
-    let user = run(
-        &app_state,
-        admin::register_invited(&main, &email, &first_name, &last_name, &hash).await,
-    )
-    .await?;
-    let (main, db) = company_pools(&app_state, tenant)?;
     let company = Company {
         tenant,
         main: &main,
         db: &db,
     };
-    run(&app_state, admin::accept(company, &input.token, user).await).await?;
+    // Every check before anything is written; the account and the
+    // membership in one transaction.
+    run(
+        &app_state,
+        admin::accept(
+            company,
+            &input.token,
+            admin::Joiner::New {
+                first_name: &first_name,
+                last_name: &last_name,
+                password_hash: &hash,
+            },
+        )
+        .await,
+    )
+    .await?;
     message(StatusCode::CREATED, INVITATION_ACCEPTED)
 }
 
@@ -1050,15 +1083,30 @@ pub async fn audit_list<A: AppStateInterface>(
         .into_response())
 }
 
+/// The period and filters of the CSV export.
+#[derive(Debug, Deserialize, ToSchema, utoipa::IntoParams)]
+pub struct AuditExportQuery {
+    /// First day, included (required).
+    pub from: Option<chrono::NaiveDate>,
+    /// Last day, included (required); at most one year after `from`.
+    pub to: Option<chrono::NaiveDate>,
+    pub event: Option<String>,
+    pub user_id: Option<Uuid>,
+}
+
+/// Rows per database read of the export.
+const EXPORT_PAGE: i64 = 1000;
+
 #[utoipa::path(
     get, path = "/api/audit_log/export", tag = "Access",
-    summary = "The access audit log of the active company as CSV",
-    params(AuditQuery),
+    summary = "The access audit log of the active company as CSV, for a period",
+    params(AuditExportQuery),
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "CSV, oldest first", content_type = "text/csv", body = String),
+        (status = 200, description = "CSV, oldest first, streamed; at most 100 000 rows. Header X-Obvia-Truncated: true when the period has more (then narrow it); X-Obvia-Rows: the rows in the period", content_type = "text/csv", body = String),
         (status = 401, description = "Authentication required"),
-        (status = 403, description = "audit_log.export missing")
+        (status = 403, description = "audit_log.export missing"),
+        (status = 422, description = "No period, or longer than a year")
     )
 )]
 #[instrument(name = "obvia::access::admin::audit_export", skip(app_state))]
@@ -1066,26 +1114,78 @@ pub async fn audit_export<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-    Query(query): Query<AuditQuery>,
+    Query(query): Query<AuditExportQuery>,
 ) -> HandlerResult {
     let tenant = active_tenant(&claims)?;
+    let export = admin::AuditExport::period(query.from, query.to, query.event, query.user_id)?;
     let (_, db) = company_pools(&app_state, tenant)?;
-    let (mut entries, _) = run(
-        &app_state,
-        admin::audit_log(&db, query.event.as_deref(), query.user_id, i64::MAX, 0).await,
-    )
-    .await?;
-    entries.reverse();
+    let total = run(&app_state, admin::audit_export_count(&db, &export).await).await?;
+    let truncated = total > admin::EXPORT_MAX_ROWS;
+    // Streamed page by page: the rows are never all in memory.
+    struct Cursor {
+        db: Arc<PgPool>,
+        export: admin::AuditExport,
+        after: Option<(chrono::DateTime<chrono::Utc>, Uuid)>,
+        left: i64,
+        header: bool,
+    }
+    let start = Cursor {
+        db,
+        export,
+        after: None,
+        left: admin::EXPORT_MAX_ROWS,
+        header: true,
+    };
+    let stream = futures_util::stream::unfold(start, |mut cursor| async move {
+        if cursor.header {
+            cursor.header = false;
+            return Some((
+                Ok::<_, std::io::Error>(admin::AUDIT_CSV_HEADER.to_string()),
+                cursor,
+            ));
+        }
+        if cursor.left <= 0 {
+            return None;
+        }
+        let page = admin::audit_export_page(
+            &cursor.db,
+            &cursor.export,
+            cursor.after,
+            EXPORT_PAGE.min(cursor.left),
+        )
+        .await;
+        match page {
+            Ok(rows) if rows.is_empty() => None,
+            Ok(rows) => {
+                cursor.left -= rows.len() as i64;
+                cursor.after = rows.last().map(|e| (e.at, e.id));
+                Some((Ok(admin::audit_csv_rows(&rows)), cursor))
+            }
+            Err(e) => {
+                tracing::error!("audit export stopped: {e:?}");
+                cursor.left = 0;
+                Some((Err(std::io::Error::other("audit export stopped")), cursor))
+            }
+        }
+    });
     Ok((
         StatusCode::OK,
         [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
             (
                 header::CONTENT_DISPOSITION,
-                "attachment; filename=\"access_audit.csv\"",
+                "attachment; filename=\"access_audit.csv\"".to_string(),
+            ),
+            (
+                header::HeaderName::from_static("x-obvia-truncated"),
+                truncated.to_string(),
+            ),
+            (
+                header::HeaderName::from_static("x-obvia-rows"),
+                total.to_string(),
             ),
         ],
-        admin::audit_csv(&entries),
+        axum::body::Body::from_stream(stream),
     )
         .into_response())
 }
@@ -1103,6 +1203,7 @@ mod tests {
             email: "invited@example.com".into(),
             token: "token-abc_123".into(),
             expires_at: chrono::Utc::now(),
+            deliver: true,
         };
         let mut state = MockAppState::new();
         state
@@ -1113,7 +1214,7 @@ mod tests {
             .withf(|message| {
                 let raw = String::from_utf8_lossy(&message.formatted()).to_string();
                 raw.contains("To: invited@example.com")
-                    && raw.contains("/meghivas/token-abc_123")
+                    && raw.contains("/meghivas#token-abc_123")
                     && raw.contains("Bedrijf A")
                     && raw.contains("Anna Admin")
             })
@@ -1150,5 +1251,60 @@ mod tests {
             let response = AppError::from(error).into_response();
             assert_eq!(response.status(), status);
         }
+    }
+
+    #[tokio::test]
+    async fn names_cannot_inject_mail_headers() {
+        let issued = Issued {
+            id: Uuid::now_v7(),
+            email: "invited@example.com".into(),
+            token: "t".into(),
+            expires_at: chrono::Utc::now(),
+            deliver: true,
+        };
+        let mut state = MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        state
+            .expect_send()
+            .withf(|message| {
+                let raw = String::from_utf8_lossy(&message.formatted()).to_string();
+                let headers = raw.split("\r\n\r\n").next().unwrap_or_default();
+                !headers
+                    .lines()
+                    .any(|line| line.starts_with("Bcc:") || line.starts_with("X-Evil:"))
+            })
+            .times(1)
+            .returning(|_| Ok(None));
+        let state = Arc::new(state);
+        send_invitation(
+            &state,
+            &issued,
+            "Bedrijf A\r\nBcc: evil@example.com",
+            "Anna\nX-Evil: 1",
+        )
+        .await
+        .unwrap();
+        assert_eq!(one_line("A\r\nB\tC "), "A  B C");
+    }
+
+    #[test]
+    fn the_export_needs_a_period_of_at_most_a_year() {
+        let day = |s: &str| Some(s.parse::<chrono::NaiveDate>().unwrap());
+        for (from, to) in [
+            (None, day("2026-12-31")),
+            (day("2026-01-01"), None),
+            (day("2026-02-01"), day("2026-01-01")),
+            (day("2025-01-01"), day("2026-01-02")),
+        ] {
+            assert!(
+                admin::AuditExport::period(from, to, None, None).is_err(),
+                "{from:?} {to:?}"
+            );
+        }
+        let year =
+            admin::AuditExport::period(day("2026-01-01"), day("2026-12-31"), None, None).unwrap();
+        assert_eq!(year.until.to_rfc3339(), "2027-01-01T00:00:00+00:00");
     }
 }

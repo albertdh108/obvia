@@ -242,9 +242,60 @@ impl Throttle {
     }
 }
 
+/// Lets a key pass at most `limit` times per window; the window starts at
+/// the key's first pass. Keys whose window has passed are pruned at most
+/// once per window.
+pub(super) struct Budget {
+    limit: u32,
+    every: Duration,
+    state: Mutex<BudgetState>,
+}
+
+/// Per key the start of its window and its passes; when last pruned.
+type BudgetState = (HashMap<String, (Instant, u32)>, Instant);
+
+impl Budget {
+    pub(super) fn new(limit: u32, every: Duration) -> Self {
+        Budget {
+            limit,
+            every,
+            state: Mutex::new((HashMap::new(), Instant::now())),
+        }
+    }
+
+    pub(super) fn pass(&self, key: String) -> bool {
+        let mut state = self
+            .state
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let (seen, pruned) = &mut *state;
+        let now = Instant::now();
+        let every = self.every;
+        if now.duration_since(*pruned) >= every {
+            seen.retain(|_, (at, _)| now.duration_since(*at) < every);
+            *pruned = now;
+        }
+        let entry = seen.entry(key).or_insert((now, 0));
+        if now.duration_since(entry.0) >= every {
+            *entry = (now, 0);
+        }
+        if entry.1 >= self.limit {
+            return false;
+        }
+        entry.1 += 1;
+        true
+    }
+}
+
+/// Refusal entries one user may add to one company's audit log per minute,
+/// over all routes together (the throttle allows one per route).
+pub(super) const DENIED_PER_USER_MINUTE: u32 = 20;
+
 static SETUP_RETRIES: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(60)));
 static LOGGED: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(600)));
 static AUDITED: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(60)));
+static DENIED_BUDGET: LazyLock<Budget> =
+    LazyLock::new(|| Budget::new(DENIED_PER_USER_MINUTE, Duration::from_secs(60)));
 
 /// Logs a problem of a whole company once every ten minutes.
 pub fn log_company_problem(tenant: Uuid, kind: &str, message: &str) {
@@ -423,7 +474,9 @@ pub fn module_of_resource(resource: &str) -> Option<Module> {
 }
 
 /// Refused requests in `access_audit`: at most one entry per user, route
-/// and minute; the entry counts the refusals left out before it.
+/// and minute, and at most `DENIED_PER_USER_MINUTE` per user and minute in
+/// all; the entry counts the refusals left out before it on its route.
+/// Beyond the budget a refusal is only in the server log.
 pub async fn audit_refusal(
     checker: &Checker,
     tenant: Uuid,
@@ -436,6 +489,10 @@ pub async fn audit_refusal(
     let Some(suppressed) = AUDITED.pass(format!("{tenant}:{user}:{method}:{route}")) else {
         return;
     };
+    if !DENIED_BUDGET.pass(format!("{tenant}:{user}")) {
+        tracing::warn!(%tenant, %user, route, "refusal not audited: per-user budget used");
+        return;
+    }
     let detail = json!({
         "route": route,
         "method": method,

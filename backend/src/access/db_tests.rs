@@ -484,10 +484,17 @@ async fn access_on_copies_of_a_company() {
         let issued = admin::invite(c, owners[0], &address, &[boekhouder])
             .await
             .unwrap();
-        let new_user = admin::register_invited(&main, &address, "Invited", "Test", "hash")
-            .await
-            .unwrap();
-        admin::accept(c, &issued.token, new_user).await.unwrap();
+        let new_user = admin::accept(
+            c,
+            &issued.token,
+            admin::Joiner::New {
+                first_name: "Invited",
+                last_name: "Test",
+                password_hash: "hash",
+            },
+        )
+        .await
+        .unwrap();
         assert_eq!(company.role_keys(new_user).await.unwrap(), ["boekhouder"]);
         assert!(
             admin::list_members(c)
