@@ -57,9 +57,11 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::access::admin_handler::role_delete,
         crate::access::admin_handler::audit_list,
         crate::access::admin_handler::audit_export,
-        crate::manager::users::handler::otp_enable,
-        crate::manager::users::handler::otp_verify,
-        crate::manager::users::handler::otp_disable,
+        crate::manager::two_factor::handler::status,
+        crate::manager::two_factor::handler::setup,
+        crate::manager::two_factor::handler::confirm,
+        crate::manager::two_factor::handler::recovery_codes,
+        crate::manager::two_factor::handler::disable,
         crate::manager::tenants::handler::create,
         crate::manager::tenants::handler::get,
         crate::manager::tenants::handler::get_resolved,
@@ -441,10 +443,10 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 245);
+        assert_eq!(paths.len(), 247);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
-            ("/api/users/", 4),
+            ("/api/users/", 6),
             ("/api/access", 1),
             ("/api/members/", 5),
             ("/api/invitations/", 7),
@@ -539,7 +541,8 @@ mod tests {
                 } else if method == "put"
                     || (method == "post"
                         && path != "/api/auth/t/refresh"
-                        && path != "/api/auth/t/logout")
+                        && path != "/api/auth/t/logout"
+                        && path != "/api/users/two_factor/setup")
                     || path == "/api/auth/resend_email_verification"
                 {
                     assert!(

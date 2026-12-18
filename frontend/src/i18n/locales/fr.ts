@@ -302,6 +302,9 @@ export const fr: Translation = {
             otp_label: "Code de vérification en deux étapes",
             confirm: "Confirmer",
             forgot_password: "Mot de passe oublié ?",
+            use_recovery_code: "Utiliser un code de récupération",
+            use_app_code: "Utiliser le code de l'application",
+            recovery_code_label: "Code de récupération",
         },
         register: {
             title: "Inscription",
@@ -878,6 +881,40 @@ export const fr: Translation = {
         default_tax: "Taux de TVA par défaut",
         default_currency: "Devise par défaut",
         default_price: "Prix par défaut",
+    },
+    two_factor: {
+        required_title: "Vérification en deux étapes requise",
+        required_text:
+            "Votre rôle exige la vérification en deux étapes pour vous connecter. Configurez-la maintenant ; d'ici là, seule cette page est accessible.",
+        login_title: "Reconnectez-vous",
+        login_text:
+            "La vérification en deux étapes est activée, mais cette connexion ne l'a pas utilisée. Reconnectez-vous avec le code de votre application.",
+        login_again: "Me reconnecter",
+        logout: "Se déconnecter",
+        start: "Commencer la configuration",
+        step_scan:
+            "Scannez le code QR avec une application d'authentification (par exemple Google Authenticator, Microsoft Authenticator ou Aegis).",
+        manual_key: "Ou saisissez cette clé à la main :",
+        step_code: "Le code à 6 chiffres de l'application",
+        confirm: "Confirmer",
+        codes_title: "Codes de récupération",
+        codes_text:
+            "Si vous perdez votre téléphone, vous vous connectez avec ces codes ; chacun ne sert qu'une fois. C'est la seule fois qu'ils sont affichés : téléchargez-les ou notez-les et gardez-les en lieu sûr.",
+        download: "Télécharger",
+        saved: "J'ai enregistré les codes",
+        done_login: "Terminé : se connecter avec le code",
+        done: "Terminé",
+        on: "La vérification en deux étapes est activée.",
+        off: "La vérification en deux étapes est désactivée.",
+        codes_left: "Codes de récupération non utilisés : {{count}}",
+        required_note: "Votre rôle l'exige ; elle ne peut pas être désactivée.",
+        new_codes: "Nouveaux codes de récupération",
+        new_codes_text:
+            "Les anciens codes ne fonctionneront plus. Confirmez avec le code de votre application.",
+        disable_text: "Confirmez avec le code de votre application.",
+        disabled: "La vérification en deux étapes est désactivée.",
+        file_title: "Codes de récupération Obvia",
+        file_note: "Chaque code ne sert qu'une fois.",
     },
     settings: {
         own_data: "Mes données",

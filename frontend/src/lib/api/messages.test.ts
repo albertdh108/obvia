@@ -137,6 +137,23 @@ describe("a refused request (403)", () => {
         await apiRequest("/api/bank_statements/post", { guard: anything });
 
         expect(listener).toHaveBeenCalledTimes(1);
-        expect(listener).toHaveBeenCalledWith("bank:post");
+        expect(listener).toHaveBeenCalledWith("bank:post", undefined);
+    });
+
+    it("tells the listeners the code of a two-factor refusal", async () => {
+        refuse({
+            error: {
+                message: "Kétlépcsős azonosítás beállítása szükséges",
+                code: "two_factor_setup_required",
+            },
+        });
+        const listener = vi.fn();
+        const stop = onRefusal(listener);
+        await apiRequest("/api/quotes/list", { guard: anything });
+        stop();
+        expect(listener).toHaveBeenCalledWith(
+            undefined,
+            "two_factor_setup_required",
+        );
     });
 });

@@ -478,6 +478,7 @@ mod tests {
             email: "testuser@example.com".to_string(),
             password: "correctpassword".to_string(),
             otp: None,
+            recovery_code: None,
         })
         .unwrap();
 
@@ -542,6 +543,192 @@ mod tests {
         assert_eq!(response_body, expected_body);
     }
 
+    /// Logs in through the route with a second factor kept in `memory`;
+    /// the account events are collected in `events`.
+    async fn login_with(
+        user: &User,
+        memory: Arc<crate::manager::two_factor::tests::Memory>,
+        events: Arc<std::sync::Mutex<Vec<(AccountEventType, AccountEventStatus)>>>,
+        otp: Option<&str>,
+        recovery_code: Option<&str>,
+    ) -> (StatusCode, serde_json::Value) {
+        let mut repo = MockAuthRepository::new();
+        repo.expect_get_user_by_email().returning({
+            let user = user.clone();
+            move |_| Ok(user.clone())
+        });
+        repo.expect_get_user_active_tenant().returning(|_| Ok(None));
+        repo.expect_update_user_last_login_at()
+            .returning(|_| Ok(()));
+        repo.expect_insert_refresh_token().returning(|claims| {
+            Ok(RefreshToken {
+                id: Uuid::now_v7(),
+                user_id: claims.sub(),
+                family_id: Uuid::now_v7(),
+                jti: claims.jti(),
+                iat: Utc::now(),
+                exp: Utc::now(),
+                replaced_by: None,
+                consumed_at: None,
+                revoked_at: None,
+            })
+        });
+        repo.expect_account_event_log_ip_and_event_status_count()
+            .returning(|_, _, _| Ok(0));
+        repo.expect_insert_account_event_log().returning(
+            move |user_id, identifier, event_type, status, _, user_agent, metadata| {
+                events
+                    .lock()
+                    .unwrap()
+                    .push((event_type.clone(), status.clone()));
+                Ok(AccountEventLogEntry {
+                    id: Uuid::now_v7(),
+                    user_id,
+                    identifier,
+                    event_type,
+                    status,
+                    ip_address: None,
+                    user_agent,
+                    metadata,
+                    created_at: Utc::now(),
+                })
+            },
+        );
+        let mut app_state = MockAppState::new();
+        let repo = Arc::new(repo);
+        app_state.expect_auth_repo().returning(move || repo.clone());
+        app_state
+            .expect_two_factor_repo()
+            .returning(move || memory.clone());
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let payload = serde_json::to_string(&LoginRequest {
+            email: user.email.clone(),
+            password: "correctpassword".to_string(),
+            otp: otp.map(str::to_string),
+            recovery_code: recovery_code.map(str::to_string),
+        })
+        .unwrap();
+        let request = Request::builder()
+            .header("Content-Type", "application/json")
+            .method("POST")
+            .uri("/api/auth/login")
+            .body(Body::from(payload))
+            .unwrap();
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(auth::routes::routes(Arc::new(app_state))),
+        );
+        let response = app.oneshot(request).await.unwrap();
+        let status = response.status();
+        (status, extract_json_response(response).await)
+    }
+
+    /// R4c: a user with the second factor logs in with a code of the app
+    /// (once) or a recovery code (once, audited); the token says so.
+    #[tokio::test]
+    async fn login_with_the_second_factor() {
+        use crate::manager::two_factor::tests::{Memory, set_up};
+        use crate::manager::two_factor::{STEP_SECONDS, TwoFactorKey, code_at_step};
+        let config = test_app_config_builder().build().unwrap();
+        let key = TwoFactorKey::from_config(config.auth()).unwrap();
+        let mut user = User {
+            id: Uuid::now_v7(),
+            email: "owner@example.com".to_string(),
+            password_hash: "$argon2id$v=19$m=19456,t=2,p=1$MTIzNDU2Nzg$13WsVCFEv98dFpY+OIm6vHiQvmQ5nLhlxNKktlDvlvs".to_string(),
+            first_name: None,
+            last_name: None,
+            phone: None,
+            status: "active".to_string(),
+            last_login_at: None,
+            profile_picture_url: None,
+            locale: "hu-HU".to_string(),
+            invited_by: None,
+            email_verified_at: Some(Utc::now()),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            deleted_at: None,
+            is_mfa_enabled: true,
+            mfa_secret: None,
+            timezone: "Europe/Budapest".to_string(),
+        };
+        // Set up a minute ago: the confirming code's step is in the past.
+        let earlier = Utc::now() - Duration::seconds(90);
+        let memory = Arc::new(Memory::new(earlier));
+        let (secret, codes) = set_up(&memory, &key, user.id, earlier).await;
+        let events = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let token_mfa = |body: &serde_json::Value| {
+            Claims::from_token(
+                body["data"]["token"].as_str().unwrap(),
+                config.auth().jwt_secret().as_bytes(),
+                config.auth().jwt_issuer(),
+                &format!("{}-api", config.auth().jwt_audience()),
+            )
+            .unwrap()
+            .mfa()
+        };
+
+        // No code: asked for one.
+        let (status, body) = login_with(&user, memory.clone(), events.clone(), None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(body["error"]["message"], "totp-required");
+
+        // The code of now: in, with the claim.
+        let step = u64::try_from(Utc::now().timestamp()).unwrap() / STEP_SECONDS;
+        let code = code_at_step(&secret, step).unwrap();
+        let (status, body) =
+            login_with(&user, memory.clone(), events.clone(), Some(&code), None).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(token_mfa(&body));
+
+        // The same code again (replay): refused, and logged as a failure.
+        let (status, _) =
+            login_with(&user, memory.clone(), events.clone(), Some(&code), None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(
+            events
+                .lock()
+                .unwrap()
+                .contains(&(AccountEventType::Login, AccountEventStatus::Failure))
+        );
+
+        // A recovery code: in once, audited.
+        let (status, body) =
+            login_with(&user, memory.clone(), events.clone(), None, Some(&codes[0])).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert!(token_mfa(&body));
+        assert!(events.lock().unwrap().contains(&(
+            AccountEventType::MfaRecoveryCodeUsed,
+            AccountEventStatus::Success
+        )));
+        let (status, _) =
+            login_with(&user, memory.clone(), events.clone(), None, Some(&codes[0])).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        // Brute force: the lock answers before any code is checked.
+        for _ in 0..crate::manager::two_factor::MAX_FAILURES {
+            login_with(&user, memory.clone(), events.clone(), Some("000000"), None).await;
+        }
+        let next = code_at_step(&secret, step + 1).unwrap();
+        let (status, body) =
+            login_with(&user, memory.clone(), events.clone(), Some(&next), None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(
+            body["error"]["message"]
+                .as_str()
+                .unwrap()
+                .starts_with("Túl sok próbálkozás"),
+            "{body}"
+        );
+
+        // Without the second factor: a token without the claim.
+        user.is_mfa_enabled = false;
+        let (status, body) = login_with(&user, memory, events, None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!token_mfa(&body));
+    }
+
     #[tokio::test]
     async fn test_login_failure() {
         let user_id1 = Uuid::now_v7();
@@ -600,6 +787,7 @@ mod tests {
             email: "testuser@example.com".to_string(),
             password: "invalidpassword".to_string(),
             otp: None,
+            recovery_code: None,
         })
         .unwrap();
 
@@ -887,6 +1075,7 @@ mod tests {
             email: "testuser@example.com".to_string(),
             password: "correctpassword".to_string(),
             otp: None,
+            recovery_code: None,
         })
         .unwrap();
 
@@ -1629,6 +1818,18 @@ mod tests {
 
     #[tokio::test]
     async fn test_refresh_success() {
+        refresh_with(false).await;
+    }
+
+    /// The refresh path keeps whether the login passed the second factor:
+    /// a refresh token of a login without it never gives a token with it
+    /// (R4c), and one with it keeps it.
+    #[tokio::test]
+    async fn test_refresh_keeps_the_second_factor() {
+        refresh_with(true).await;
+    }
+
+    async fn refresh_with(mfa: bool) {
         let sub = Uuid::now_v7();
         let current_jti = Uuid::now_v7();
         let new_jti = Uuid::now_v7();
@@ -1639,6 +1840,19 @@ mod tests {
             Some(current_jti),
             Some(Uuid::now_v7()),
         );
+        let valid_refresh_token = {
+            let config = test_app_config_builder().build().unwrap();
+            Claims::from_token(
+                &valid_refresh_token,
+                config.auth().jwt_secret().as_bytes(),
+                config.auth().jwt_issuer(),
+                &format!("{}-auth", config.auth().jwt_audience()),
+            )
+            .unwrap()
+            .with_mfa(mfa)
+            .to_token(config.auth().jwt_secret().as_bytes())
+            .unwrap()
+        };
         let user = User {
                 id: sub,
                 email: "testuser@example.com".to_string(),
@@ -1702,7 +1916,7 @@ mod tests {
             });
         repo.expect_insert_refresh_token()
             .times(1)
-            .withf(move |claims| claims.sub() == sub)
+            .withf(move |claims| claims.sub() == sub && claims.mfa() == mfa)
             .returning(move |claims| {
                 Ok(RefreshToken {
                     id: Uuid::now_v7(),
@@ -1793,6 +2007,7 @@ mod tests {
             &format!("{}-api", test_config.auth().jwt_audience()),
         )
         .unwrap();
+        assert_eq!(claims.mfa(), mfa);
         let user = UserPublic::from(user);
         let expected_body = json!({
             "meta": null,

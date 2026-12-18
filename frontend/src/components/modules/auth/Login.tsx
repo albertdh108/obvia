@@ -53,6 +53,9 @@ export default function Login() {
     const [password, setPassword] = useState("");
     const [otp, setOtp] = useState("");
     const [otpRequired, setOtpRequired] = React.useState(false);
+    // R4c: a recovery code instead of the code of the app.
+    const [useRecovery, setUseRecovery] = useState(false);
+    const [recoveryCode, setRecoveryCode] = useState("");
     const status = useAppSelector(
         (state: RootState) => state.auth.login.status,
     );
@@ -81,7 +84,15 @@ export default function Login() {
         if (e !== null) {
             e.preventDefault();
         }
-        login(email, password, nextOtp).then(async (response) => {
+        const recovery =
+            otpRequired && useRecovery && recoveryCode.trim().length > 0
+                ? recoveryCode.trim()
+                : null;
+        const attempt =
+            recovery === null
+                ? login(email, password, nextOtp)
+                : login(email, password, null, recovery);
+        attempt.then(async (response) => {
             if (loginUserRequest.fulfilled.match(response)) {
                 const result = response.payload;
                 if (
@@ -95,6 +106,7 @@ export default function Login() {
                 }
                 if (result.kind !== "success") {
                     setOtp("");
+                    setRecoveryCode("");
                     setOtpRequired(
                         result.kind === "http_error" &&
                             !!result.body?.error.fields?.otp,
@@ -159,7 +171,47 @@ export default function Login() {
                                     aria-invalid={!!errors?.password}
                                 />
                                 <FieldErrorV2 error={errors?.password} />
+                                {otpRequired && useRecovery && (
+                                    <>
+                                        <FieldSeparator />
+                                        <Field>
+                                            <FieldLabel htmlFor="recovery_code">
+                                                {t(
+                                                    "auth.login.recovery_code_label",
+                                                )}
+                                            </FieldLabel>
+                                            <Input
+                                                id="recovery_code"
+                                                type="text"
+                                                autoComplete="off"
+                                                autoFocus
+                                                value={recoveryCode}
+                                                onChange={(e) =>
+                                                    setRecoveryCode(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
+                                        </Field>
+                                    </>
+                                )}
                                 {otpRequired && (
+                                    <Button
+                                        type="button"
+                                        variant="link"
+                                        className="px-0 text-xs justify-start"
+                                        onClick={() => {
+                                            setUseRecovery(!useRecovery);
+                                            setOtp("");
+                                            setRecoveryCode("");
+                                        }}
+                                    >
+                                        {useRecovery
+                                            ? t("auth.login.use_app_code")
+                                            : t("auth.login.use_recovery_code")}
+                                    </Button>
+                                )}
+                                {otpRequired && !useRecovery && (
                                     <>
                                         <FieldSeparator />
                                         <Field className="">

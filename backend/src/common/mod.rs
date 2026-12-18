@@ -123,6 +123,11 @@ pub trait ManagerRepositoryProvider: PoolManager {
     fn manager_users_repo(&self) -> Arc<dyn ManagerUsersRepository + Send + Sync> {
         self.get_main_pool()
     }
+    fn two_factor_repo(
+        &self,
+    ) -> Arc<dyn crate::manager::two_factor::repository::TwoFactorRepository + Send + Sync> {
+        self.get_main_pool()
+    }
 }
 
 pub trait TenantRepositoryProvider: PoolManager {
@@ -495,6 +500,11 @@ where
     fn self_service_companies(&self) -> bool {
         self.config.instance().allow_self_service_company_creation
     }
+    fn two_factor_policy(&self) -> crate::access::check::TwoFactorPolicy {
+        crate::access::check::TwoFactorPolicy::with_grace_hours(
+            self.config.auth().two_factor_grace_hours(),
+        )
+    }
 }
 
 impl<P, T> AppStateInterface for AppState<P, T>
@@ -550,6 +560,9 @@ pub mod tests {
         ) -> Arc<dyn crate::access::repository::MembershipRepository + Send + Sync> {
             Arc::new(crate::access::repository::AllowAll)
         }
+        fn two_factor_policy(&self) -> crate::access::check::TwoFactorPolicy {
+            crate::access::check::TwoFactorPolicy::off()
+        }
     }
 
     mock!(
@@ -598,6 +611,9 @@ pub mod tests {
             fn manager_users_repo(
                 &self,
             ) -> Arc<dyn ManagerUsersRepository + Send + Sync>;
+            fn two_factor_repo(
+                &self,
+            ) -> Arc<dyn crate::manager::two_factor::repository::TwoFactorRepository + Send + Sync>;
         }
         impl TenantRepositoryProvider for AppState {
             fn countries_repo(

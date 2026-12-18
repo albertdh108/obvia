@@ -39,6 +39,12 @@ jwt_issuer = "obvia"
 jwt_audience = "obvia_users"
 access_token_expiration_mins = 5
 refresh_token_expiration_mins = 480
+# Two-factor login (docs/access-control.md, R4c). The key encrypts the TOTP
+# secrets: 32 random bytes in base64 (`openssl rand -base64 32`); without it
+# the key is derived from jwt_secret. Keep it with the backups.
+# two_factor_key = ""
+# Hours a new bedrijfsbeheerder may work before setting it up (0: none).
+two_factor_grace_hours = 0
 
 [mail]
 mail_enabled = true

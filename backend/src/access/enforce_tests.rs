@@ -132,6 +132,7 @@ fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
         members: Arc::new(Members(memberships.iter().copied().collect(), false)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::off(),
     }
 }
 
@@ -170,13 +171,22 @@ async fn send(
     tenant: Option<Uuid>,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
+    let token = generate_valid_jwt(Some(user), tenant);
+    send_token(app, checker, method, uri, &token, body).await
+}
+
+async fn send_token(
+    app: &Router,
+    checker: Checker,
+    method: &str,
+    uri: &str,
+    token: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
     let mut request = Request::builder()
         .method(Method::from_bytes(method.as_bytes()).unwrap())
         .uri(uri)
-        .header(
-            "Authorization",
-            format!("Bearer {}", generate_valid_jwt(Some(user), tenant)),
-        );
+        .header("Authorization", format!("Bearer {token}"));
     if body.is_some() {
         request = request.header("Content-Type", "application/json");
     }
@@ -510,6 +520,7 @@ async fn unreadable_access_fails_closed() {
         members: Arc::new(Members(HashSet::new(), true)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::off(),
     };
     let refusal = check_in(
         &checker,
@@ -553,6 +564,7 @@ impl MembershipRepository for World {
         Ok(UserState {
             active: !self.inactive.contains(&user_id),
             instance_admin: self.admins.contains(&user_id),
+            ..UserState::default()
         })
     }
 }
@@ -562,6 +574,7 @@ fn in_world(company: Arc<CompanyDb>, world: World, self_service_companies: bool)
         members: Arc::new(world),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies,
+        two_factor: super::check::TwoFactorPolicy::off(),
     }
 }
 
@@ -1163,7 +1176,380 @@ async fn the_screens_read_the_permissions_of_the_active_company() {
         members: Arc::new(Members(HashSet::new(), true)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::off(),
     };
     let (status, _) = get(down, user, Some(tenant)).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+// ---------------------------------------------------------------------------
+// Two-factor login (R4c, decision 17)
+// ---------------------------------------------------------------------------
+
+/// The main database for the second factor: memberships, each user's
+/// state, and the requirements the checks record.
+#[derive(Default)]
+struct TwoFactorWorld {
+    members: HashSet<(Uuid, Uuid)>,
+    states: Mutex<std::collections::HashMap<Uuid, UserState>>,
+    marked: Mutex<Vec<Uuid>>,
+}
+
+impl TwoFactorWorld {
+    fn with(self, user: Uuid, state: UserState) -> Self {
+        self.states.lock().unwrap().insert(user, state);
+        self
+    }
+}
+
+#[async_trait]
+impl MembershipRepository for TwoFactorWorld {
+    async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool> {
+        Ok(self.members.contains(&(user_id, tenant_id)))
+    }
+    async fn company_members(&self, _tenant_id: Uuid) -> RepositoryResult<CompanyMembers> {
+        Ok(CompanyMembers {
+            created_by: Uuid::nil(),
+            members: Vec::new(),
+        })
+    }
+    async fn user_state(&self, user_id: Uuid) -> RepositoryResult<UserState> {
+        Ok(self
+            .states
+            .lock()
+            .unwrap()
+            .get(&user_id)
+            .copied()
+            .unwrap_or(UserState {
+                active: true,
+                ..UserState::default()
+            }))
+    }
+    async fn mark_two_factor_required(&self, user_id: Uuid) -> RepositoryResult<()> {
+        self.marked.lock().unwrap().push(user_id);
+        let mut states = self.states.lock().unwrap();
+        let state = states.entry(user_id).or_insert(UserState {
+            active: true,
+            ..UserState::default()
+        });
+        state
+            .two_factor_required_at
+            .get_or_insert(chrono::Utc::now());
+        Ok(())
+    }
+}
+
+fn enforced(company: Arc<CompanyDb>, world: Arc<TwoFactorWorld>, grace_hours: u64) -> Checker {
+    Checker {
+        members: world,
+        company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
+        self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::with_grace_hours(grace_hours),
+    }
+}
+
+fn active() -> UserState {
+    UserState {
+        active: true,
+        ..UserState::default()
+    }
+}
+
+/// A token whose login passed the second factor (or not).
+fn token(user: Uuid, tenant: Option<Uuid>, mfa: bool) -> String {
+    let config = crate::common::config::tests::test_app_config_builder()
+        .build()
+        .unwrap();
+    claims(user, tenant)
+        .with_mfa(mfa)
+        .to_token(config.auth().jwt_secret().as_bytes())
+        .unwrap()
+}
+
+const QUOTES: &str = "/api/quotes/list";
+
+/// A bedrijfsbeheerder without the second factor: every company route is
+/// refused with "two-factor setup required"; the requirement is recorded
+/// for the routes outside the company; a plain member is not concerned.
+#[tokio::test]
+async fn a_bedrijfsbeheerder_needs_the_second_factor() {
+    let app = app();
+    let (owner, member, tenant) = (Uuid::now_v7(), Uuid::now_v7(), Uuid::now_v7());
+    let world = Arc::new(TwoFactorWorld {
+        members: [(owner, tenant), (member, tenant)].into(),
+        ..Default::default()
+    });
+    let owner_checker = enforced(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world.clone(), 0);
+    let (status, body) = send(
+        &app,
+        owner_checker.clone(),
+        "GET",
+        QUOTES,
+        owner,
+        Some(tenant),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "two_factor_setup_required");
+    assert_eq!(body["error"]["message"], super::check::TWO_FACTOR_SETUP);
+    assert_eq!(*world.marked.lock().unwrap(), vec![owner]);
+    // Now also outside the company (recorded), except the setup routes.
+    let (status, _) = send(
+        &app,
+        owner_checker.clone(),
+        "GET",
+        "/api/tenants/list",
+        owner,
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = send(
+        &app,
+        owner_checker.clone(),
+        "POST",
+        "/api/tenants/delete",
+        owner,
+        None,
+        Some(serde_json::json!({"uuid": tenant})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    for (method, uri) in [("GET", "/api/access"), ("GET", "/api/users/get_claims")] {
+        let (status, body) = send(
+            &app,
+            owner_checker.clone(),
+            method,
+            uri,
+            owner,
+            Some(tenant),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{uri}: {body}");
+        if uri == "/api/access" {
+            assert_eq!(body["data"]["two_factor"]["needed"], "setup");
+            assert_eq!(body["data"]["permissions"], serde_json::json!([]));
+        }
+    }
+    // A member with a smaller role: not concerned.
+    let member_checker = enforced(CompanyDb::new(role("verkoper")), world.clone(), 0);
+    let (status, body) = send(
+        &app,
+        member_checker.clone(),
+        "GET",
+        "/api/access",
+        member,
+        Some(tenant),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["two_factor"]["needed"], Value::Null, "{body}");
+    let (_, body) = send(
+        &app,
+        member_checker,
+        "GET",
+        "/api/access",
+        member,
+        Some(tenant),
+        None,
+    )
+    .await;
+    assert_eq!(body["data"]["two_factor"]["needed"], Value::Null);
+}
+
+/// The systeembeheerder needs it everywhere, also without a company.
+#[tokio::test]
+async fn the_systeembeheerder_needs_the_second_factor() {
+    let app = app();
+    let admin = Uuid::now_v7();
+    let world = Arc::new(TwoFactorWorld::default().with(
+        admin,
+        UserState {
+            instance_admin: true,
+            ..active()
+        },
+    ));
+    let checker = enforced(CompanyDb::new(role("verkoper")), world, 0);
+    let (status, body) = send(
+        &app,
+        checker.clone(),
+        "POST",
+        "/api/tenants/create",
+        admin,
+        None,
+        Some(serde_json::json!({})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "two_factor_setup_required");
+    let (_, body) = send(&app, checker, "GET", "/api/access", admin, None, None).await;
+    assert_eq!(body["data"]["two_factor"]["needed"], "setup");
+}
+
+/// Bypass attempts: a token from before the setup, a token of a login
+/// with the second factor after a reset, an old token without the claim.
+#[tokio::test]
+async fn only_a_token_of_a_login_with_the_second_factor_passes() {
+    let app = app();
+    let (owner, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let on = UserState {
+        two_factor_on: true,
+        two_factor_required_at: Some(chrono::Utc::now()),
+        ..active()
+    };
+    let world = Arc::new(
+        TwoFactorWorld {
+            members: [(owner, tenant)].into(),
+            ..Default::default()
+        }
+        .with(owner, on),
+    );
+    let checker = enforced(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world.clone(), 0);
+    // Set up, but this login did not pass it (a token from before the
+    // setup, or forged without the claim): log in again.
+    let (status, body) = send_token(
+        &app,
+        checker.clone(),
+        "GET",
+        QUOTES,
+        &token(owner, Some(tenant), false),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert_eq!(body["error"]["code"], "two_factor_login_required");
+    let (status, body) = send(
+        &app,
+        checker.clone(),
+        "GET",
+        QUOTES,
+        owner,
+        Some(tenant),
+        None,
+    )
+    .await;
+    assert_eq!(
+        (status, body["error"]["code"].clone()),
+        (
+            StatusCode::FORBIDDEN,
+            Value::from("two_factor_login_required")
+        )
+    );
+    // Passed: allowed.
+    let (status, body) = send_token(
+        &app,
+        checker.clone(),
+        "GET",
+        "/api/access",
+        &token(owner, Some(tenant), true),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["two_factor"]["needed"], Value::Null, "{body}");
+    // Reset by the command line: the same token stops at once.
+    world.states.lock().unwrap().insert(
+        owner,
+        UserState {
+            two_factor_on: false,
+            ..on
+        },
+    );
+    let (status, body) = send_token(
+        &app,
+        checker,
+        "GET",
+        QUOTES,
+        &token(owner, Some(tenant), true),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"]["code"], "two_factor_setup_required");
+}
+
+/// The grace (`auth.two_factor_grace_hours`, default 0) runs from the
+/// recorded requirement and only while the second factor is not set up.
+#[test]
+fn the_grace_period() {
+    use super::check::two_factor_at;
+    let user = Uuid::now_v7();
+    let now = chrono::Utc::now();
+    let claims = claims(user, None);
+    let world = Arc::new(TwoFactorWorld::default());
+    let required = |hours_ago: i64| UserState {
+        two_factor_required_at: Some(now - chrono::Duration::hours(hours_ago)),
+        ..active()
+    };
+    let none = enforced(CompanyDb::new(role("verkoper")), world.clone(), 0);
+    let two_hours = enforced(CompanyDb::new(role("verkoper")), world.clone(), 2);
+    assert_eq!(
+        super::check::TwoFactorPolicy::default().grace,
+        chrono::Duration::zero()
+    );
+    assert_eq!(
+        two_factor_at(&none, &claims, &required(0), false, now),
+        Err(Refusal::TwoFactorSetup)
+    );
+    assert_eq!(
+        two_factor_at(&two_hours, &claims, &required(1), false, now),
+        Ok(())
+    );
+    assert_eq!(
+        two_factor_at(&two_hours, &claims, &required(3), false, now),
+        Err(Refusal::TwoFactorSetup)
+    );
+    // A systeembeheerder without a record: no grace.
+    let admin = UserState {
+        instance_admin: true,
+        ..active()
+    };
+    assert_eq!(
+        two_factor_at(&two_hours, &claims, &admin, false, now),
+        Err(Refusal::TwoFactorSetup)
+    );
+    // Set up: the grace does not let a token without the factor pass.
+    let on = UserState {
+        two_factor_on: true,
+        ..required(1)
+    };
+    assert_eq!(
+        two_factor_at(&two_hours, &claims, &on, false, now),
+        Err(Refusal::TwoFactorLogin)
+    );
+    // Not required: nothing.
+    assert_eq!(two_factor_at(&none, &claims, &active(), false, now), Ok(()));
+    assert_eq!(
+        two_factor_at(&none, &claims, &active(), true, now),
+        Err(Refusal::TwoFactorSetup)
+    );
+}
+
+/// With a grace, a new bedrijfsbeheerder works on until it ends.
+#[tokio::test]
+async fn a_new_bedrijfsbeheerder_works_on_within_the_grace() {
+    let app = app();
+    let (owner, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let world = Arc::new(TwoFactorWorld {
+        members: [(owner, tenant)].into(),
+        ..Default::default()
+    });
+    let checker = enforced(CompanyDb::new(role(BEDRIJFSBEHEERDER)), world.clone(), 24);
+    let (status, body) = send(
+        &app,
+        checker,
+        "GET",
+        "/api/access",
+        owner,
+        Some(tenant),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["data"]["two_factor"]["needed"], Value::Null, "{body}");
+    assert_eq!(*world.marked.lock().unwrap(), vec![owner]);
 }

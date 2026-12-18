@@ -4122,6 +4122,48 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Votre compte utilisateur n’est pas actif",
     },
     Entry {
+        hu: "Kétlépcsős azonosítás beállítása szükséges",
+        en: "Two-factor setup required",
+        nl: "Tweestapsverificatie instellen is vereist",
+        fr: "Configuration de la vérification en deux étapes requise",
+    },
+    Entry {
+        hu: "Jelentkezzen be újra a kétlépcsős azonosító kóddal",
+        en: "Log in again with your two-factor code",
+        nl: "Meld u opnieuw aan met uw verificatiecode",
+        fr: "Reconnectez-vous avec votre code de vérification",
+    },
+    Entry {
+        hu: "A kétlépcsős azonosítás nincs bekapcsolva",
+        en: "Two-factor authentication is not on",
+        nl: "Tweestapsverificatie staat niet aan",
+        fr: "La vérification en deux étapes n'est pas activée",
+    },
+    Entry {
+        hu: "A kétlépcsős azonosítás már be van kapcsolva",
+        en: "Two-factor authentication is already on",
+        nl: "Tweestapsverificatie staat al aan",
+        fr: "La vérification en deux étapes est déjà activée",
+    },
+    Entry {
+        hu: "Nincs folyamatban lévő beállítás; kezdje újra",
+        en: "No setup in progress; start again",
+        nl: "Er loopt geen instelling; begin opnieuw",
+        fr: "Aucune configuration en cours ; recommencez",
+    },
+    Entry {
+        hu: "A kétlépcsős azonosítás nem kapcsolható ki, amíg a szerepköre megköveteli",
+        en: "Two-factor authentication cannot be turned off while your role requires it",
+        nl: "Tweestapsverificatie kan niet uit zolang uw rol ze vereist",
+        fr: "La vérification en deux étapes ne peut pas être désactivée tant que votre rôle l'exige",
+    },
+    Entry {
+        hu: "A kétlépcsős azonosító titok nem olvasható; forduljon a rendszergazdához",
+        en: "The two-factor authentication secret cannot be read; contact the system administrator",
+        nl: "Het geheim van de tweestapsverificatie is onleesbaar; neem contact op met de systeembeheerder",
+        fr: "Le secret de la vérification en deux étapes est illisible ; contactez l'administrateur système",
+    },
+    Entry {
         hu: "Nincs kiválasztott cég",
         en: "No company selected",
         nl: "Er is geen bedrijf gekozen",

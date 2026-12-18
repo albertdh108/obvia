@@ -34,6 +34,8 @@ export const loginRequestSchema = z.object({
     email: z.string(),
     password: z.string(),
     otp: nullableString,
+    /** One of the recovery codes, instead of `otp`. */
+    recovery_code: nullableString.optional(),
 });
 
 export const forgottenPasswordRequestSchema = z.object({ email: z.string() });
@@ -106,7 +108,6 @@ export const logoutSuccessSchema = z.undefined();
 export const claimsResponseSchema = successResponseSchema(claimsSchema);
 export const loginResponseSchema = successResponseSchema(loginDataSchema);
 export const messageResponseSchema = successResponseSchema(messageDataSchema);
-export const enableOtpResponseSchema = successResponseSchema(z.string());
 export const authLoginSuccessSchema = loginResponseSchema;
 export const authMessageSuccessSchema = messageResponseSchema;
 export const authClaimsSuccessSchema = claimsResponseSchema;

@@ -51,6 +51,44 @@ pub const NOT_SET_UP: &str =
 pub const UNAVAILABLE: &str = "A jogosultságok most nem ellenőrizhetők, próbálja újra később";
 pub const COMPANY_GONE: &str = "Ez a cég már nem létezik";
 pub const USER_INACTIVE: &str = "A felhasználói fiók nem aktív";
+pub const TWO_FACTOR_SETUP: &str = "Kétlépcsős azonosítás beállítása szükséges";
+pub const TWO_FACTOR_LOGIN: &str = "Jelentkezzen be újra a kétlépcsős azonosító kóddal";
+
+/// Who must log in with a second factor (decision 17): enforced outside
+/// the handler tests; `grace` lets a user whose role newly requires it work
+/// on for a while (`auth.two_factor_grace_hours`, default 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TwoFactorPolicy {
+    pub enforced: bool,
+    pub grace: chrono::Duration,
+}
+
+impl Default for TwoFactorPolicy {
+    fn default() -> Self {
+        TwoFactorPolicy {
+            enforced: true,
+            grace: chrono::Duration::zero(),
+        }
+    }
+}
+
+impl TwoFactorPolicy {
+    pub fn with_grace_hours(hours: u64) -> Self {
+        TwoFactorPolicy {
+            enforced: true,
+            grace: chrono::Duration::hours(i64::try_from(hours).unwrap_or(i64::MAX / 3_600_000)),
+        }
+    }
+
+    /// Test only: the handler tests run without the second factor.
+    #[cfg(test)]
+    pub fn off() -> Self {
+        TwoFactorPolicy {
+            enforced: false,
+            grace: chrono::Duration::zero(),
+        }
+    }
+}
 
 /// Where the checks read: the main database (membership) and the company
 /// database (roles).
@@ -61,6 +99,7 @@ pub struct Checker {
     /// Whether any user may create a company (decision 16); off: only a
     /// systeembeheerder.
     pub self_service_companies: bool,
+    pub two_factor: TwoFactorPolicy,
 }
 
 impl std::fmt::Debug for Checker {
@@ -76,6 +115,7 @@ impl Checker {
             members: state.membership_repo(),
             company: Arc::new(move |tenant_id| source.access_repo(tenant_id)),
             self_service_companies: state.self_service_companies(),
+            two_factor: state.two_factor_policy(),
         }
     }
 }
@@ -89,8 +129,8 @@ pub struct Access {
     /// Per kind (`journal`, `warehouse`), the ids the user is limited to;
     /// empty: no limit. Filled in R5.
     pub scopes: BTreeMap<String, Vec<Uuid>>,
-    /// The user's own state, read once by the checks outside a company
-    /// (`SelfService`, `Instance`, `InNamedCompany`); `None` in a company.
+    /// The user's own state, read once per request by the checks (also in
+    /// a company, for the second factor).
     pub user_state: Option<UserState>,
 }
 
@@ -117,6 +157,12 @@ pub enum Refusal {
     OutOfScope,
     /// The roles or the membership could not be read: refused (fail closed).
     Unavailable(String),
+    /// The user's role requires the second factor and it is not set up:
+    /// only its setup is open (decision 17).
+    TwoFactorSetup,
+    /// The second factor is set up, but this token's login did not pass it
+    /// (a token from before the setup): log in again with a code.
+    TwoFactorLogin,
 }
 
 impl Refusal {
@@ -140,6 +186,8 @@ impl Refusal {
             Refusal::Missing(_) => NO_PERMISSION,
             Refusal::OutOfScope => "A keresett elem nem található",
             Refusal::Unavailable(_) => UNAVAILABLE,
+            Refusal::TwoFactorSetup => TWO_FACTOR_SETUP,
+            Refusal::TwoFactorLogin => TWO_FACTOR_LOGIN,
         }
     }
 
@@ -155,6 +203,8 @@ impl Refusal {
             Refusal::Missing(_) => "missing_permission",
             Refusal::OutOfScope => "out_of_scope",
             Refusal::Unavailable(_) => "unavailable",
+            Refusal::TwoFactorSetup => "two_factor_setup_required",
+            Refusal::TwoFactorLogin => "two_factor_login_required",
         }
     }
 }
@@ -164,6 +214,9 @@ impl From<Refusal> for AppError {
         let mut body = json!({"message": refusal.message()});
         if let Refusal::Missing(permission) = &refusal {
             body["permission"] = json!(permission.to_string());
+        }
+        if matches!(refusal, Refusal::TwoFactorSetup | Refusal::TwoFactorLogin) {
+            body["code"] = json!(refusal.reason());
         }
         AppError::new(
             tracing::Level::INFO,
@@ -332,17 +385,18 @@ pub async fn check(
     match permission {
         // Outside a company: the user's own state, read per request; the
         // named company is checked by the handler (`Gate::check_in`).
-        Permission::SelfService | Permission::Instance | Permission::InNamedCompany(..) => {
-            let state = checker
-                .members
-                .user_state(claims.sub())
-                .await
-                .map_err(|e| {
-                    tracing::error!("user state not read: {e}");
-                    Refusal::Unavailable(e.to_string())
-                })?;
+        Permission::SelfService
+        | Permission::TwoFactorSetup
+        | Permission::Instance
+        | Permission::InNamedCompany(..) => {
+            let state = user_state(checker, claims.sub()).await?;
             if !state.active {
                 return Err(Refusal::UserInactive);
+            }
+            // Only the setup of the second factor (and what its screen
+            // needs) is open without it.
+            if permission != Permission::TwoFactorSetup {
+                two_factor(checker, claims, &state, false)?;
             }
             if permission == Permission::Instance
                 && !checker.self_service_companies
@@ -360,9 +414,90 @@ pub async fn check(
         }
         Permission::Grant(..) | Permission::Member | Permission::Derived => {
             let tenant = claims.active_tenant().ok_or(Refusal::NoCompany)?;
-            check_in(checker, claims.sub(), tenant, permission).await
+            let access = check_in(checker, claims.sub(), tenant, permission).await?;
+            with_two_factor(checker, claims, access).await
         }
     }
+}
+
+async fn user_state(checker: &Checker, user: Uuid) -> Result<UserState, Refusal> {
+    checker.members.user_state(user).await.map_err(|e| {
+        tracing::error!("user state not read: {e}");
+        Refusal::Unavailable(e.to_string())
+    })
+}
+
+/// The second factor after the checks in a company: a bedrijfsbeheerder
+/// (every permission) needs it there; the first time, the requirement is
+/// recorded for the routes outside a company too.
+async fn with_two_factor(
+    checker: &Checker,
+    claims: &Claims,
+    mut access: Access,
+) -> Result<Access, Refusal> {
+    if !checker.two_factor.enforced {
+        return Ok(access);
+    }
+    let mut state = user_state(checker, claims.sub()).await?;
+    if access.granted.all && state.two_factor_required_at.is_none() {
+        checker
+            .members
+            .mark_two_factor_required(claims.sub())
+            .await
+            .map_err(|e| {
+                tracing::error!("two-factor requirement not recorded: {e}");
+                Refusal::Unavailable(e.to_string())
+            })?;
+        state.two_factor_required_at = Some(chrono::Utc::now());
+    }
+    two_factor(checker, claims, &state, access.granted.all)?;
+    access.user_state = Some(state);
+    Ok(access)
+}
+
+/// Whether the token may pass with respect to the second factor: not
+/// required, or passed at this login while it is on, or within the grace
+/// period while it is not set up yet.
+pub fn two_factor(
+    checker: &Checker,
+    claims: &Claims,
+    state: &UserState,
+    company_admin: bool,
+) -> Result<(), Refusal> {
+    two_factor_at(checker, claims, state, company_admin, chrono::Utc::now())
+}
+
+pub fn two_factor_at(
+    checker: &Checker,
+    claims: &Claims,
+    state: &UserState,
+    company_admin: bool,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<(), Refusal> {
+    let policy = checker.two_factor;
+    if !policy.enforced {
+        return Ok(());
+    }
+    let required = state.instance_admin || company_admin || state.two_factor_required_at.is_some();
+    if !required {
+        return Ok(());
+    }
+    if state.two_factor_on {
+        return if claims.mfa() {
+            Ok(())
+        } else {
+            Err(Refusal::TwoFactorLogin)
+        };
+    }
+    // The grace runs from the recorded requirement; without a record (a
+    // systeembeheerder from before R4c), none.
+    if let Some(since) = state.two_factor_required_at
+        && policy.grace > chrono::Duration::zero()
+        && now < since + policy.grace
+    {
+        return Ok(());
+    }
+    Err(Refusal::TwoFactorSetup)
 }
 
 /// Only the membership: an active member of a company that is not deleted.
@@ -582,11 +717,15 @@ impl Gate {
     /// `permission` in a given company (company delete names one).
     pub async fn check_in(
         &self,
-        user: Uuid,
+        claims: &Claims,
         tenant: Uuid,
         permission: Permission,
     ) -> Result<Access, Refusal> {
-        let result = check_in(&self.checker, user, tenant, permission).await;
+        let user = claims.sub();
+        let result = match check_in(&self.checker, user, tenant, permission).await {
+            Ok(access) => with_two_factor(&self.checker, claims, access).await,
+            Err(refusal) => Err(refusal),
+        };
         self.audit(Some(user), Some(tenant), permission, result)
             .await
     }

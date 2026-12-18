@@ -18,7 +18,6 @@
  */
 
 import { z } from "zod";
-import { successResponseSchema } from "@/lib/api/schemas";
 
 export const createUserSchema = z.looseObject({
     email: z.string(),
@@ -27,13 +26,5 @@ export const createUserSchema = z.looseObject({
     phone: z.string(),
     status: z.string(),
 });
-
-export const otpFieldsSchema = z.looseObject({
-    otp: z.string().nullable(),
-});
-
-export const otpMessageResponseSchema = successResponseSchema(
-    z.looseObject({ message: z.string() }),
-);
 
 export const unimplementedResponseSchema = z.never();

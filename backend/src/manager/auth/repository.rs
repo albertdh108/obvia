@@ -166,10 +166,9 @@ impl AuthRepository for PgPool {
                 profile_picture_url = $8,
                 locale = $9,
                 invited_by = $10,
-                email_verified_at = $11,
-                is_mfa_enabled = $12,
-                mfa_secret = $13
-            WHERE id = $14
+                email_verified_at = $11
+            -- The second factor changes only through its own module (R4c).
+            WHERE id = $12
                 AND deleted_at IS NULL
             RETURNING *
             "#,
@@ -185,8 +184,6 @@ impl AuthRepository for PgPool {
         .bind(&user.locale)
         .bind(user.invited_by)
         .bind(user.email_verified_at)
-        .bind(user.is_mfa_enabled)
-        .bind(&user.mfa_secret)
         .bind(user.id)
         .fetch_one(self)
         .await?)

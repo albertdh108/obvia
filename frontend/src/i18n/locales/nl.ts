@@ -302,6 +302,9 @@ export const nl: Translation = {
             otp_label: "Code voor tweestapsverificatie",
             confirm: "Bevestigen",
             forgot_password: "Wachtwoord vergeten?",
+            use_recovery_code: "Een herstelcode gebruiken",
+            use_app_code: "De code van de app gebruiken",
+            recovery_code_label: "Herstelcode",
         },
         register: {
             title: "Registreren",
@@ -874,6 +877,40 @@ export const nl: Translation = {
         default_tax: "Standaard btw-tarief",
         default_currency: "Standaardmunt",
         default_price: "Standaardprijs",
+    },
+    two_factor: {
+        required_title: "Tweestapsverificatie vereist",
+        required_text:
+            "Uw rol vereist tweestapsverificatie om aan te melden. Stel ze nu in; tot dan is alleen deze pagina beschikbaar.",
+        login_title: "Meld u opnieuw aan",
+        login_text:
+            "Tweestapsverificatie staat aan, maar deze aanmelding gebruikte ze niet. Meld u opnieuw aan met de code van uw app.",
+        login_again: "Opnieuw aanmelden",
+        logout: "Afmelden",
+        start: "Instellen",
+        step_scan:
+            "Scan de QR-code met een authenticator-app (bijvoorbeeld Google Authenticator, Microsoft Authenticator of Aegis).",
+        manual_key: "Of typ deze sleutel met de hand:",
+        step_code: "De code van 6 cijfers uit de app",
+        confirm: "Bevestigen",
+        codes_title: "Herstelcodes",
+        codes_text:
+            "Verliest u uw telefoon, dan meldt u zich aan met deze codes; elke code werkt één keer. U ziet ze nu voor het laatst: download of noteer ze en bewaar ze op een veilige plaats.",
+        download: "Downloaden",
+        saved: "Ik heb de codes bewaard",
+        done_login: "Klaar: aanmelden met de code",
+        done: "Klaar",
+        on: "Tweestapsverificatie staat aan.",
+        off: "Tweestapsverificatie staat uit.",
+        codes_left: "Ongebruikte herstelcodes: {{count}}",
+        required_note: "Uw rol vereist ze; ze kan niet uit.",
+        new_codes: "Nieuwe herstelcodes",
+        new_codes_text:
+            "De oude codes werken dan niet meer. Bevestig met de code van uw app.",
+        disable_text: "Bevestig met de code van uw app.",
+        disabled: "Tweestapsverificatie staat uit.",
+        file_title: "Obvia herstelcodes",
+        file_note: "Elke code werkt één keer.",
     },
     settings: {
         own_data: "Mijn gegevens",

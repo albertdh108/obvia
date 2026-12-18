@@ -667,7 +667,25 @@ pub async fn set_member_roles(
         )
         .await?;
     }
+    // Every permission (bedrijfsbeheerder): the second factor from his next
+    // request (decision 17). Recorded first: should the company commit
+    // fail, the record only asks for a second factor sooner.
+    if added.iter().any(|r| r.all_permissions) {
+        mark_two_factor_required(&mut *company.main.acquire().await?, user).await?;
+    }
     tx.commit().await?;
+    Ok(())
+}
+
+/// Records that a role requires the user's second factor (R4c); kept when
+/// already recorded.
+async fn mark_two_factor_required(main: &mut PgConnection, user: Uuid) -> AdminResult<()> {
+    sqlx::query(
+        "UPDATE users SET mfa_required_at = now() WHERE id = $1 AND mfa_required_at IS NULL",
+    )
+    .bind(user)
+    .execute(main)
+    .await?;
     Ok(())
 }
 
@@ -1769,6 +1787,9 @@ pub async fn accept(company: Company<'_>, token: &str, joiner: Joiner<'_>) -> Ad
             json!({"key": role.key, "invitation_id": valid.id}),
         )
         .await?;
+    }
+    if roles.iter().any(|r| r.all_permissions) {
+        mark_two_factor_required(&mut main, user).await?;
     }
     // The company first: should the main commit fail, no account, no
     // membership; the roles without a membership give no access, and the

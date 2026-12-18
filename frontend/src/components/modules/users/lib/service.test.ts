@@ -19,7 +19,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as usersApi from "./service";
-import { isOtpFields } from "./guards";
 
 const input = {
     email: "user@example.com",
@@ -65,26 +64,6 @@ describe("users API", () => {
             "/api/users/list?q=paging%3A2-25%20filtering%3Aname-%7CA%20B%7C",
             "GET",
         ],
-        [
-            "enable",
-            (signal: AbortSignal) => usersApi.enableOtp("token", signal),
-            "/api/users/otp/enable",
-            "GET",
-        ],
-        [
-            "verify",
-            (signal: AbortSignal) =>
-                usersApi.verifyOtp("123456", "token", signal),
-            "/api/users/otp/verify",
-            "POST",
-        ],
-        [
-            "disable",
-            (signal: AbortSignal) =>
-                usersApi.disableOtp("123456", "token", signal),
-            "/api/users/otp/disable",
-            "POST",
-        ],
     ])(
         "sends %s with authorization and a cancellable signal",
         async (_name, invoke, url, method) => {
@@ -121,83 +100,5 @@ describe("users API", () => {
             status: 200,
         });
         expect(fetchMock.mock.calls[1][0]).toBe("/api/users/list");
-    });
-
-    it.each(["verifyOtp", "disableOtp"] as const)(
-        "validates %s success and field errors",
-        async (operation) => {
-            fetchMock.mockResolvedValueOnce(
-                jsonResponse({ data: { message: "Done" } }),
-            );
-            expect(await usersApi[operation]("123456", null)).toEqual({
-                kind: "success",
-                status: 200,
-                data: { data: { message: "Done" } },
-            });
-            expect(
-                JSON.parse(fetchMock.mock.calls[0][1]?.body as string),
-            ).toEqual({ otp: "123456" });
-            const body = {
-                error: { message: "Invalid", fields: { otp: "Required" } },
-            };
-            fetchMock.mockResolvedValueOnce(jsonResponse(body, 422));
-            expect(await usersApi[operation]("", null)).toEqual({
-                kind: "http_error",
-                status: 422,
-                body,
-            });
-            fetchMock.mockResolvedValueOnce(
-                jsonResponse(
-                    { error: { message: "Invalid", fields: { otp: 123 } } },
-                    422,
-                ),
-            );
-            expect(await usersApi[operation]("", null)).toEqual({
-                kind: "http_error",
-                status: 422,
-                body: undefined,
-            });
-            fetchMock.mockResolvedValueOnce(jsonResponse({}));
-            expect(await usersApi[operation]("123456", null)).toEqual({
-                kind: "invalid_response",
-                status: 200,
-            });
-        },
-    );
-
-    it("preserves enable success and classifies HTTP and rate-limit failures", async () => {
-        fetchMock.mockResolvedValueOnce(jsonResponse({ data: "SECRET" }));
-        expect(await usersApi.enableOtp(null)).toEqual({
-            kind: "success",
-            status: 200,
-            data: { data: "SECRET" },
-        });
-        fetchMock.mockResolvedValueOnce(
-            jsonResponse({ error: { message: "Invalid OTP" } }, 401),
-        );
-        expect(await usersApi.verifyOtp("123456", null)).toEqual({
-            kind: "http_error",
-            status: 401,
-            body: { error: { message: "Invalid OTP" } },
-        });
-        fetchMock.mockResolvedValueOnce(
-            new Response(null, {
-                status: 429,
-                headers: { "Retry-After": "12" },
-            }),
-        );
-        expect(await usersApi.disableOtp("123456", null)).toEqual({
-            kind: "rate_limited",
-            status: 429,
-            retryAfterSeconds: 12,
-        });
-    });
-
-    it("recognizes the exact required OTP field value", () => {
-        expect(isOtpFields({ otp: null })).toBe(true);
-        expect(isOtpFields({ otp: "Invalid" })).toBe(true);
-        expect(isOtpFields({})).toBe(false);
-        expect(isOtpFields({ otp: undefined })).toBe(false);
-        expect(isOtpFields({ otp: 1 })).toBe(false);
     });
 });

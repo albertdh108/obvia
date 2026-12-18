@@ -32,8 +32,10 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
         .route(
             "/access",
             // Self-service: the user's own permissions; the handler checks
-            // the membership of the active company like every request.
-            get(handler::get::<A>).route_layer(requires(&module, Permission::SelfService)),
+            // the membership of the active company like every request. Open
+            // before the second factor: the screens learn from it that its
+            // setup is needed.
+            get(handler::get::<A>).route_layer(requires(&module, Permission::TwoFactorSetup)),
         )
         .nest(
             "/members",

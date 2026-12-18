@@ -21,6 +21,10 @@ use super::dto::{claims::Claims, login::UserPublic};
 use crate::common::AppStateInterface;
 use crate::common::i18n::tr;
 use crate::manager::auth::dto::register::{ForgottenPasswordRequest, NewPasswordRequest};
+use crate::manager::two_factor::TwoFactorKey;
+use crate::manager::two_factor::service::{
+    self as two_factor_service, Factor, Passed, TwoFactorError,
+};
 use crate::{common::error::RepositoryError, manager::auth::model::ForgottenPassword};
 use crate::{
     common::service::{BaseService, BaseServiceError},
@@ -315,31 +319,72 @@ where
             }
         };
 
+        // The second factor (R4c): a code of the app or a recovery code,
+        // each used once; five wrong entries lock it for 15 minutes.
+        let mut second_factor = false;
         if user.is_mfa_enabled() {
-            match &payload.otp {
-                Some(v) => {
-                    match user.check_mfa_token(v) {
-                        Ok(_) => (),
-                        Err(e) => {
-                            self.module()
-                                .auth_repo()
-                                .insert_account_event_log(
-                                    Some(user.id),
-                                    Some(payload.email.clone()),
-                                    AccountEventType::Login,
-                                    AccountEventStatus::Failure,
-                                    Some(client_context.ip),
-                                    client_context.user_agent.clone(),
-                                    Some(json!({
-                                        "error": e.to_string()
-                                    })),
-                                )
-                                .await?;
-                            return Err(AuthServiceError::MfaInvalid);
-                        }
-                    };
+            let factor = match (&payload.otp, &payload.recovery_code) {
+                (Some(code), _) if !code.trim().is_empty() => Factor::Code(code),
+                (_, Some(code)) if !code.trim().is_empty() => Factor::Recovery(code),
+                _ => return Err(AuthServiceError::MfaRequired),
+            };
+            let key = TwoFactorKey::from_config(self.module().config().auth())
+                .map_err(AuthServiceError::Token)?;
+            let outcome = two_factor_service::verify(
+                &*self.module().two_factor_repo(),
+                &key,
+                user.id,
+                factor,
+                Utc::now(),
+            )
+            .await;
+            match outcome {
+                Ok(passed) => {
+                    second_factor = true;
+                    if let Passed::Recovery { left } = passed {
+                        self.module()
+                            .auth_repo()
+                            .insert_account_event_log(
+                                Some(user.id),
+                                Some(payload.email.clone()),
+                                AccountEventType::MfaRecoveryCodeUsed,
+                                AccountEventStatus::Success,
+                                Some(client_context.ip),
+                                client_context.user_agent.clone(),
+                                Some(json!({ "left": left })),
+                            )
+                            .await?;
+                    }
                 }
-                None => return Err(AuthServiceError::MfaRequired),
+                Err(e) => {
+                    self.module()
+                        .auth_repo()
+                        .insert_account_event_log(
+                            Some(user.id),
+                            Some(payload.email.clone()),
+                            AccountEventType::Login,
+                            AccountEventStatus::Failure,
+                            Some(client_context.ip),
+                            client_context.user_agent.clone(),
+                            Some(json!({
+                                "error": "second factor",
+                                "via": match factor {
+                                    Factor::Code(_) => "code",
+                                    Factor::Recovery(_) => "recovery_code",
+                                },
+                            })),
+                        )
+                        .await?;
+                    return Err(match e {
+                        TwoFactorError::Locked(minutes) => {
+                            AuthServiceError::TooManyAttempts(minutes)
+                        }
+                        TwoFactorError::Invalid | TwoFactorError::NotOn => {
+                            AuthServiceError::MfaInvalid
+                        }
+                        other => AuthServiceError::Token(other.to_string()),
+                    });
+                }
             }
         }
 
@@ -403,6 +448,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             None,
+            second_factor,
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -458,6 +504,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             Some(Uuid::now_v7()),
+            second_factor,
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -820,6 +867,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             None,
+            current_refresh_token_claims.mfa(),
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -851,6 +899,7 @@ where
             active_tenant_id,
             self.module().config().auth().jwt_secret().as_bytes(),
             current_refresh_token_claims.family_id(),
+            current_refresh_token_claims.mfa(),
         ) {
             Ok(v) => v,
             Err(e) => {
@@ -1550,6 +1599,7 @@ fn gen_jwt(
     active_tenant_id: Option<Uuid>,
     encoding_key: &[u8],
     family_id: Option<Uuid>,
+    mfa: bool,
 ) -> AuthServiceResult<(String, Claims)> {
     let now = Utc::now().timestamp() as usize;
     let nbf = now;
@@ -1566,7 +1616,8 @@ fn gen_jwt(
         tz,
         family_id,
         active_tenant_id,
-    );
+    )
+    .with_mfa(mfa);
 
     Ok((
         encode(

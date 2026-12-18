@@ -49,8 +49,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         noteSession(user, tenant, token);
     }, [user, tenant, token]);
-    const login = (email: string, password: string, otp: string | null) => {
-        return dispach(loginUserRequest({ email, password, otp }));
+    const login = (
+        email: string,
+        password: string,
+        otp: string | null,
+        recoveryCode: string | null = null,
+    ) => {
+        return dispach(
+            loginUserRequest({
+                email,
+                password,
+                otp,
+                ...(recoveryCode ? { recovery_code: recoveryCode } : {}),
+            }),
+        );
     };
     const logout = () => {
         dispach(logoutAndRevokeRefreshToken());

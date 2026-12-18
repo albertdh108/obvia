@@ -301,6 +301,9 @@ export const en: Translation = {
             otp_label: "Two-factor authentication code",
             confirm: "Confirm",
             forgot_password: "Forgot your password?",
+            use_recovery_code: "Use a recovery code",
+            use_app_code: "Use the code of the app",
+            recovery_code_label: "Recovery code",
         },
         register: {
             title: "Register",
@@ -871,6 +874,40 @@ export const en: Translation = {
         default_tax: "Default tax rate",
         default_currency: "Default currency",
         default_price: "Default price",
+    },
+    two_factor: {
+        required_title: "Two-factor authentication required",
+        required_text:
+            "Your role requires two-factor authentication to log in. Set it up now; until then only this page is available.",
+        login_title: "Log in again",
+        login_text:
+            "Two-factor authentication is on, but this login did not use it. Log in again with the code of your app.",
+        login_again: "Log in again",
+        logout: "Log out",
+        start: "Start the setup",
+        step_scan:
+            "Scan the QR code with an authenticator app (for example Google Authenticator, Microsoft Authenticator or Aegis).",
+        manual_key: "Or type this key by hand:",
+        step_code: "The 6-digit code of the app",
+        confirm: "Confirm",
+        codes_title: "Recovery codes",
+        codes_text:
+            "If you lose your phone, you can log in with these codes; each works once. This is the only time they are shown: download or write them down and keep them in a safe place.",
+        download: "Download",
+        saved: "I have saved the codes",
+        done_login: "Done: log in with the code",
+        done: "Done",
+        on: "Two-factor authentication is on.",
+        off: "Two-factor authentication is off.",
+        codes_left: "Unused recovery codes: {{count}}",
+        required_note: "Your role requires it, so it cannot be turned off.",
+        new_codes: "New recovery codes",
+        new_codes_text:
+            "The old codes stop working. Confirm with the code of your app.",
+        disable_text: "Confirm with the code of your app.",
+        disabled: "Two-factor authentication is off.",
+        file_title: "Obvia recovery codes",
+        file_note: "Each code works once.",
     },
     settings: {
         own_data: "My details",

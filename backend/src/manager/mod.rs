@@ -19,4 +19,5 @@
 
 pub mod auth;
 pub mod tenants;
+pub mod two_factor;
 pub mod users;

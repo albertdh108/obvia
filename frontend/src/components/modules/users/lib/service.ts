@@ -17,18 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type {
-    CreateUser,
-    EnableOtpResponse,
-    OtpFields,
-    OtpMessageResponse,
-} from "@/components/modules/users/lib/interface.ts";
-import { isEnableOtpResponse } from "../../auth/lib/guards";
-import {
-    isOtpFields,
-    isOtpMessageResponse,
-    isUnimplementedResponse,
-} from "./guards";
+import type { CreateUser } from "@/components/modules/users/lib/interface.ts";
+import { isUnimplementedResponse } from "./guards";
 import { apiRequest } from "@/lib/api/request";
 import type { ApiResult } from "@/lib/api/types";
 
@@ -64,47 +54,5 @@ export async function list(
         token,
         signal,
         guard: isUnimplementedResponse,
-    });
-}
-
-export async function enableOtp(
-    token: string | null,
-    signal?: AbortSignal,
-): Promise<ApiResult<EnableOtpResponse>> {
-    return apiRequest(`/api/users/otp/enable`, {
-        method: "GET",
-        token,
-        signal,
-        guard: isEnableOtpResponse,
-    });
-}
-
-export async function verifyOtp(
-    otp: string,
-    token: string | null,
-    signal?: AbortSignal,
-): Promise<ApiResult<OtpMessageResponse, OtpFields>> {
-    return apiRequest(`/api/users/otp/verify`, {
-        method: "POST",
-        token,
-        signal,
-        body: { otp },
-        guard: isOtpMessageResponse,
-        formErrorGuard: isOtpFields,
-    });
-}
-
-export async function disableOtp(
-    otp: string,
-    token: string | null,
-    signal?: AbortSignal,
-): Promise<ApiResult<OtpMessageResponse, OtpFields>> {
-    return apiRequest(`/api/users/otp/disable`, {
-        method: "POST",
-        token,
-        signal,
-        body: { otp },
-        guard: isOtpMessageResponse,
-        formErrorGuard: isOtpFields,
     });
 }

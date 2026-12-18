@@ -200,7 +200,7 @@ pub async fn delete<A: AppStateInterface>(
     // company.administer in the company named in the request, not in the
     // active one (decision 18).
     gate.check_in(
-        claims.sub(),
+        &claims,
         payload.uuid,
         crate::access::Permission::InNamedCompany(
             crate::access::Module::Company,

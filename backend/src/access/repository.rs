@@ -25,6 +25,7 @@ use super::roles::{
 };
 use crate::common::database::PoolManager;
 use crate::common::error::{RepositoryError, RepositoryResult};
+use crate::manager::two_factor::repository::TwoFactorRepository;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde_json::json;
@@ -124,8 +125,13 @@ pub trait MembershipRepository: Send + Sync {
     async fn user_state(&self, _user_id: Uuid) -> RepositoryResult<UserState> {
         Ok(UserState {
             active: true,
-            instance_admin: false,
+            ..UserState::default()
         })
+    }
+    /// Records that a role requires the user's second factor, from now
+    /// (kept when already recorded).
+    async fn mark_two_factor_required(&self, _user_id: Uuid) -> RepositoryResult<()> {
+        Ok(())
     }
 }
 
@@ -135,6 +141,10 @@ pub struct UserState {
     /// Exists, not deleted, not `suspended`, `disabled` or `locked`.
     pub active: bool,
     pub instance_admin: bool,
+    /// The second factor is on (with a secret).
+    pub two_factor_on: bool,
+    /// Since when a role requires the second factor (R4c).
+    pub two_factor_required_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[async_trait]
@@ -171,20 +181,29 @@ impl MembershipRepository for PgPool {
         .await?)
     }
     async fn user_state(&self, user_id: Uuid) -> RepositoryResult<UserState> {
-        let row: Option<(bool, bool)> = sqlx::query_as(
+        type Row = (bool, bool, bool, Option<chrono::DateTime<chrono::Utc>>);
+        let row: Option<Row> = sqlx::query_as(
             "SELECT deleted_at IS NULL AND status NOT IN ('suspended', 'disabled', 'locked'),
-                    is_instance_admin
+                    is_instance_admin,
+                    is_mfa_enabled AND (mfa_secret_enc IS NOT NULL OR mfa_secret IS NOT NULL),
+                    mfa_required_at
              FROM users WHERE id = $1",
         )
         .bind(user_id)
         .fetch_optional(self)
         .await?;
-        Ok(
-            row.map_or(UserState::default(), |(active, instance_admin)| UserState {
+        Ok(row.map_or(
+            UserState::default(),
+            |(active, instance_admin, two_factor_on, two_factor_required_at)| UserState {
                 active,
                 instance_admin,
-            }),
-        )
+                two_factor_on,
+                two_factor_required_at,
+            },
+        ))
+    }
+    async fn mark_two_factor_required(&self, user_id: Uuid) -> RepositoryResult<()> {
+        TwoFactorRepository::mark_required(self, user_id).await
     }
 }
 
@@ -248,6 +267,10 @@ pub trait AccessRepositoryProvider: PoolManager {
     }
     fn membership_repo(&self) -> Arc<dyn MembershipRepository + Send + Sync> {
         self.get_main_pool()
+    }
+    /// Who must use the second factor (decision 17).
+    fn two_factor_policy(&self) -> super::check::TwoFactorPolicy {
+        super::check::TwoFactorPolicy::default()
     }
 }
 
@@ -825,11 +848,17 @@ pub async fn set_instance_admin(
     if current == on {
         return Ok(FlagOutcome::Unchanged);
     }
-    sqlx::query("UPDATE users SET is_instance_admin = $2 WHERE id = $1")
-        .bind(user_id)
-        .bind(on)
-        .execute(&mut *tx)
-        .await?;
+    // A systeembeheerder needs the second factor (decision 17), from now.
+    sqlx::query(
+        "UPDATE users SET is_instance_admin = $2,
+                mfa_required_at = CASE WHEN $2 THEN coalesce(mfa_required_at, now())
+                                       ELSE mfa_required_at END
+         WHERE id = $1",
+    )
+    .bind(user_id)
+    .bind(on)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "INSERT INTO instance_audit (actor_kind, event, subject_user_id, detail)
          VALUES ('cli', $1, $2, $3)",
@@ -845,6 +874,74 @@ pub async fn set_instance_admin(
     .await?;
     tx.commit().await?;
     Ok(FlagOutcome::Changed)
+}
+
+/// Outcome of the two-factor reset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ResetOutcome {
+    Reset,
+    UnknownUser,
+    Ambiguous(Vec<String>),
+}
+
+/// Break glass (R4c): turns a user's second factor off and removes its
+/// secret and recovery codes, ends his sessions (refresh tokens), and
+/// writes `two_factor_reset` with the operator to `instance_audit`. A role
+/// that requires it makes him set it up again at his next login; his
+/// access tokens stop at once (the checks read that it is off).
+pub async fn reset_two_factor(
+    main: &PgPool,
+    email: &str,
+    operator: Option<&str>,
+) -> RepositoryResult<ResetOutcome> {
+    let mut tx = main.begin().await?;
+    let candidates: Vec<(String, Uuid, bool)> = sqlx::query_as(
+        "SELECT email, id, is_mfa_enabled FROM users
+         WHERE lower(email) = lower($1) AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(email)
+    .fetch_all(&mut *tx)
+    .await?;
+    let candidates: Vec<(String, (Uuid, bool))> = candidates
+        .into_iter()
+        .map(|(e, id, on)| (e, (id, on)))
+        .collect();
+    let (user_id, was_on) = match match_email(&candidates, email) {
+        EmailMatch::One(found) => found,
+        EmailMatch::None => return Ok(ResetOutcome::UnknownUser),
+        EmailMatch::Ambiguous(emails) => return Ok(ResetOutcome::Ambiguous(emails)),
+    };
+    sqlx::query(
+        "UPDATE users SET is_mfa_enabled = false, mfa_secret = NULL, mfa_secret_enc = NULL,
+                mfa_pending_secret_enc = NULL, mfa_last_step = NULL, mfa_failures = 0,
+                mfa_locked_until = NULL
+         WHERE id = $1",
+    )
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
+    let codes = sqlx::query("DELETE FROM mfa_recovery_codes WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    sqlx::query(
+        "UPDATE refresh_tokens SET revoked_at = now()
+         WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query(
+        "INSERT INTO instance_audit (actor_kind, event, subject_user_id, detail)
+         VALUES ('cli', 'two_factor_reset', $1, $2)",
+    )
+    .bind(user_id)
+    .bind(json!({"operator": operator, "was_on": was_on, "recovery_codes_removed": codes}))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(ResetOutcome::Reset)
 }
 
 /// The systeembeheerders of the instance (e-mail addresses).
@@ -922,6 +1019,8 @@ pub async fn recover(
     .bind(json!({"operator": operator}))
     .execute(main)
     .await?;
+    // A bedrijfsbeheerder needs the second factor (decision 17).
+    TwoFactorRepository::mark_required(main, member.user_id).await?;
     tx.commit().await.map_err(|e| {
         RepositoryError::Custom(format!(
             "the instance audit records the recovery, but the company grant failed: {e}"

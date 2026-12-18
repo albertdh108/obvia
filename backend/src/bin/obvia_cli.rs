@@ -77,6 +77,15 @@ enum AccessCommands {
         #[arg(long)]
         email: String,
     },
+    /// Break glass: turn a user's two-factor login off (secret and recovery
+    /// codes removed, sessions ended); a role that requires it makes him
+    /// set it up again at his next login. Logged in the instance audit.
+    #[command(name = "reset-2fa")]
+    Reset2fa {
+        /// E-mail address of the user
+        #[arg(long)]
+        email: String,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -189,7 +198,8 @@ async fn refuse_pending(
 /// Access commands connect without migrating and without setting up roles.
 async fn access(command: &AccessCommands) -> anyhow::Result<()> {
     use obvia::access::repository::{
-        FlagOutcome, RecoveryOutcome, instance_admins, open_company, recover, set_instance_admin,
+        FlagOutcome, RecoveryOutcome, ResetOutcome, instance_admins, open_company, recover,
+        reset_two_factor, set_instance_admin,
     };
     use obvia::common::database::{PgPoolManager, PoolManager};
     let config = AppConfig::from_env()?;
@@ -237,6 +247,18 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
                     emails.join(", ")
                 ),
                 RecoveryOutcome::Refused(problem) => println!("nothing changed: {problem}"),
+            }
+        }
+        AccessCommands::Reset2fa { email } => {
+            match reset_two_factor(&main, email, operator.as_deref()).await? {
+                ResetOutcome::Reset => println!(
+                    "{email}: two-factor login reset; sessions ended; set up again at the next login"
+                ),
+                ResetOutcome::UnknownUser => println!("{email}: no such user"),
+                ResetOutcome::Ambiguous(emails) => println!(
+                    "{email}: several users match ({}); give the exact address",
+                    emails.join(", ")
+                ),
             }
         }
     }

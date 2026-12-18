@@ -480,7 +480,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R2 (built 17 Dec 2026) | Enforcement: `require_permission` refuses (deny by default), membership checked per request, `Access` in the request, 403 and audit of refusals; the three string checks replaced; the matrix test asserts 403; escalation and cross-tenant tests | medium |
 | R3 (built 17 Dec 2026) | Screens: `GET /api/access`, `useCan`, sidebar and buttons, "no access" page, 403 handling | medium |
 | R4a (built 18 Dec 2026) | Server: invitations (e-mail link, 7 days, token stored as hash), members, grant and revoke, custom roles, escalation rules, last-admin guard, audit log routes | large |
-| R4c | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): a separate step after R4a, not built in R2. TOTP exists (`manager/auth`); the login refuses such a user without it, with a way to set it up | medium |
+| R4c (built 18 Dec 2026) | Two-factor authentication required for the bedrijfsbeheerder and the systeembeheerder (decision 17): TOTP with an encrypted secret, recovery codes, the `mfa` claim checked per request, setup screens, `access reset-2fa` | medium |
 | R4b (built 18 Dec 2026) | Screens: members, invitations and the invitation page, roles grid, audit log, notice for lid (overgang). Scopes come with R5, conflict warnings with R6 | large |
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
@@ -631,6 +631,33 @@ whose scopes are within his), and `remove_member` must delete the member's
 Not in R4b: scopes per user (R5) and conflict warnings of segregation of
 duties (R6). The screens were tested with vitest, not yet in a browser
 against a server.
+
+### R4c as built (18 Dec 2026)
+
+The upstream OTP (`/api/users/otp/*`) was not sound: the secret in plain
+text, only the current 30 seconds, a code usable again, no recovery codes.
+It is replaced.
+
+| Piece | Where |
+|---|---|
+| TOTP (RFC 6238: SHA-1, 6 digits, 30 s), the step before and after accepted; a code only in a step later than the last one accepted (`users.mfa_last_step`, one conditional update), so never twice; compared in constant time | `manager/two_factor/mod.rs`, `repository.rs` |
+| The secret encrypted (AES-256-GCM, the user id as associated data) in `users.mfa_secret_enc`; a pending one in `mfa_pending_secret_enc` until a code confirms it. Key: `auth.two_factor_key` (32 bytes, base64), or derived from `auth.jwt_secret` (HKDF) with a warning in the log; a new `jwt_secret` without `two_factor_key` makes the secrets unreadable (then `reset-2fa`). An upstream plain secret is encrypted and removed at its first use | `manager/two_factor/mod.rs`, `config/auth_config.rs` |
+| Five wrong codes in a row (login, confirm, disable, new codes) lock the second factor 15 minutes; the login's own limit (10 failures a minute) stays | `two_factor/service.rs` |
+| Ten recovery codes (60 bits, `XXXX-XXXX-XXXX`), shown once, stored as HMAC-SHA256 (key from the same configuration, per user), each used once (conditional update); a login with one writes `mfa_recovery_code_used` to `account_event_log` | `mfa_recovery_codes`, `two_factor/service.rs`, `auth/service.rs` |
+| Token: claim `mfa`, set only by a login that passed the second factor; the refresh keeps the claim of its refresh token; a token without the claim (before R4c) reads as false | `auth/dto/claims.rs`, `auth/service.rs` |
+| Who needs it: the systeembeheerder, and whoever holds every permission (bedrijfsbeheerder) in a company, recorded in `users.mfa_required_at`: at the migration (systeembeheerders and company creators), at a grant (members page, invitation, `grant-instance-admin`, `recover`), and at the first company request as bedrijfsbeheerder | migration `20261219100000_two_factor`, `access/admin.rs`, `access/repository.rs` |
+| The check, in every request after the other checks: required and the second factor off: 403 `two_factor_setup_required` ("Two-factor setup required"); on but the token without `mfa`: 403 `two_factor_login_required`. Open without it: `GET /api/access`, `GET /api/users/get_claims` and the routes of the second factor (`Permission::TwoFactorSetup`, "self before two-factor" in `permissions.txt`) | `access/check.rs` |
+| Grace: `auth.two_factor_grace_hours` (default 0) from `mfa_required_at`, only while the second factor is not set up; a systeembeheerder without a record gets none | `access/check.rs` |
+| Routes `/api/users/two_factor/`: `status`, `setup` (new pending secret: key and `otpauth://` address), `confirm` (code: on, recovery codes), `recovery_codes` (code: new ones, old ones void), `disable` (code; refused while a role requires it: the companies of the user are read again; a user who is no bedrijfsbeheerder any more is cleared, also when the status is asked) | `two_factor/handler.rs` |
+| Break glass: `obvia_cli access reset-2fa --email <address>`: second factor off, secret and codes removed, sessions (refresh tokens) ended, `two_factor_reset` with the operator in `instance_audit`; the access tokens stop at once (the check reads that it is off) and a role that requires it asks for the setup at the next login | `bin/obvia_cli.rs`, `access/repository.rs` |
+| Screens: a user who needs it sees only the setup (QR code and the key in groups of four, a code, then the recovery codes with download and "I saved them"), then logs in again with a code; with the second factor on but this login without it: "log in again". Login: the code, or "use a recovery code". Settings: on or off, codes left, new codes, turn off (not offered while required). Texts in nl, en, fr, hu | `two_factor/*.tsx`, `auth/Login.tsx`, `App.tsx` |
+| Tests: enforcement per role and route, the setup routes open, an old token, a reset, the refresh path, the grace, replay, the lock, recovery codes once, the RFC 6238 vectors, encryption per user and key, the login with a code and a recovery code; on scratch databases the SQL, the grant records and the command-line reset with its audit; the screens with vitest | `access/enforce_tests.rs`, `two_factor/tests.rs`, `auth/handler.rs`, `access/admin_db_tests.rs` (`two_factor_on_databases`), `two_factor/*.test.ts*` |
+
+Notes: a code of the step used to confirm the setup (or a previous login)
+is refused, so the login right after the setup waits for the next code of
+the app. A member who loses the bedrijfsbeheerder role keeps the record
+until the setup screen or a disable reads his companies again (on the safe
+side).
 
 Order: R0, R1, R2, R3, R4a, R4b, R4c; then R5, R6, R7 in any order. R0 can be
 merged alone: it changes no behaviour and makes the next steps reviewable

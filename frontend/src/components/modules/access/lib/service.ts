@@ -29,6 +29,14 @@ export const accessSchema = z.looseObject({
     roles: z.array(z.string()),
     instance_admin: z.boolean(),
     can_create_company: z.boolean(),
+    /** The second factor (R4c); `needed`: `setup`, `login` or null. */
+    two_factor: z
+        .looseObject({
+            on: z.boolean(),
+            passed: z.boolean(),
+            needed: z.string().nullable(),
+        })
+        .optional(),
 });
 
 export type AccessData = z.infer<typeof accessSchema>;

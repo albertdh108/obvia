@@ -54,7 +54,7 @@ const messageGuard = schemaGuard(authMessageSuccessSchema);
 const claimsGuard = schemaGuard(authClaimsSuccessSchema);
 
 export async function login(
-    { email, password, otp }: LoginRequest,
+    { email, password, otp, recovery_code }: LoginRequest,
     signal?: AbortSignal,
 ): Promise<ApiResult<LoginResponse, LoginFields>> {
     return apiRequest("/api/auth/login", {
@@ -64,6 +64,10 @@ export async function login(
             password,
             ...(typeof otp === "string" && otp.trim().length > 0
                 ? { otp }
+                : {}),
+            ...(typeof recovery_code === "string" &&
+            recovery_code.trim().length > 0
+                ? { recovery_code }
                 : {}),
         },
         guard: loginGuard,

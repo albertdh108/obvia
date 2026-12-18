@@ -18,12 +18,6 @@
  */
 
 import { schemaGuard } from "@/lib/api/schemas";
-import {
-    otpFieldsSchema,
-    otpMessageResponseSchema,
-    unimplementedResponseSchema,
-} from "./schemas";
+import { unimplementedResponseSchema } from "./schemas";
 
-export const isOtpFields = schemaGuard(otpFieldsSchema);
-export const isOtpMessageResponse = schemaGuard(otpMessageResponseSchema);
 export const isUnimplementedResponse = schemaGuard(unimplementedResponseSchema);

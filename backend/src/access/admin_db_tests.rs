@@ -118,6 +118,7 @@ fn checker(main: &PgPool, db: &PgPool) -> Checker {
         members: Arc::new(main.clone()),
         company: Arc::new(move |_| Ok(repo.clone())),
         self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::off(),
     }
 }
 
@@ -952,4 +953,349 @@ async fn admin_on_databases() {
     .await
     .unwrap();
     assert_eq!(held, 0, "an advisory lock is still held");
+}
+
+fn claims_of(
+    user: Uuid,
+    tenant: Option<Uuid>,
+    mfa: bool,
+) -> crate::manager::auth::dto::claims::Claims {
+    let now = usize::try_from(chrono::Utc::now().timestamp()).unwrap();
+    crate::manager::auth::dto::claims::Claims::new(
+        user,
+        now + 300,
+        now,
+        now,
+        "obvia".into(),
+        "obvia-api".into(),
+        Uuid::now_v7(),
+        "hu-HU".into(),
+        chrono_tz::UTC,
+        None,
+        tenant,
+    )
+    .with_mfa(mfa)
+}
+
+/// R4c on real databases: the requirement recorded at a grant and at the
+/// first request, the SQL of the second factor (encrypted secret, codes
+/// once, lock), the gate, the command-line reset with its audit.
+///
+///   OBVIA_TEST_MAIN_DATABASE_URL=... OBVIA_TEST_DATABASE_URL=... \
+///     cargo test two_factor_on_databases -- --ignored
+#[tokio::test]
+#[ignore]
+async fn two_factor_on_databases() {
+    use super::check::{TwoFactorPolicy, check};
+    use super::repository::{ResetOutcome, reset_two_factor, set_instance_admin};
+    use crate::manager::two_factor::repository::TwoFactorRepository;
+    use crate::manager::two_factor::service::{self, Factor, Passed, TwoFactorError};
+    use crate::manager::two_factor::{
+        MAX_FAILURES, STEP_SECONDS, TwoFactorKey, base32, code_at_step, new_secret,
+    };
+    let main = scratch("OBVIA_TEST_MAIN_DATABASE_URL").await;
+    let db = scratch("OBVIA_TEST_DATABASE_URL").await;
+    let (owner, owner_email) = user(&main, "owner2fa").await;
+    let a = tenant(&main, "Bedrijf 2FA", owner).await;
+    join(&main, owner, a, "owner").await;
+    prepare_company(&main, &db, a).await.unwrap();
+    let c = Company {
+        tenant: a,
+        main: &main,
+        db: &db,
+    };
+    let mut checker = checker(&main, &db);
+    checker.two_factor = TwoFactorPolicy::default();
+    let required_at = |user: Uuid| {
+        let main = main.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<chrono::DateTime<chrono::Utc>>>(
+                "SELECT mfa_required_at FROM users WHERE id = $1",
+            )
+            .bind(user)
+            .fetch_one(&main)
+            .await
+            .unwrap()
+        }
+    };
+    let quotes = Permission::Grant(Module::Quotes, Action::View);
+
+    // --- The bedrijfsbeheerder's first request records the requirement
+    // and is refused; the setup routes stay open. -----------------------
+    assert_eq!(required_at(owner).await, None);
+    assert_eq!(
+        check(&checker, Some(&claims_of(owner, Some(a), false)), quotes).await,
+        Err(Refusal::TwoFactorSetup)
+    );
+    assert!(required_at(owner).await.is_some());
+    assert_eq!(
+        check(
+            &checker,
+            Some(&claims_of(owner, None, false)),
+            Permission::SelfService
+        )
+        .await
+        .unwrap_err(),
+        Refusal::TwoFactorSetup
+    );
+    assert!(
+        check(
+            &checker,
+            Some(&claims_of(owner, None, false)),
+            Permission::TwoFactorSetup
+        )
+        .await
+        .is_ok()
+    );
+
+    // --- A member granted bedrijfsbeheerder: recorded at the grant. -----
+    let (member, _) = user(&main, "member2fa").await;
+    join(&main, member, a, "member").await;
+    // The setup copies the new member into the company database.
+    prepare_company(&main, &db, a).await.unwrap();
+    let verkoper = role_id(&db, "verkoper").await;
+    admin::set_member_roles(c, owner, member, &[verkoper])
+        .await
+        .unwrap();
+    assert_eq!(required_at(member).await, None);
+    assert!(
+        check(&checker, Some(&claims_of(member, Some(a), false)), quotes)
+            .await
+            .is_ok()
+    );
+    let admin_role = role_id(&db, BEDRIJFSBEHEERDER).await;
+    admin::set_member_roles(c, owner, member, &[admin_role])
+        .await
+        .unwrap();
+    assert!(required_at(member).await.is_some());
+    assert_eq!(
+        check(
+            &checker,
+            Some(&claims_of(member, None, false)),
+            Permission::SelfService
+        )
+        .await
+        .unwrap_err(),
+        Refusal::TwoFactorSetup
+    );
+
+    // --- Setup on the database: the secret only encrypted. --------------
+    let config = crate::common::config::tests::test_app_config_builder()
+        .build()
+        .unwrap();
+    let key = TwoFactorKey::from_config(config.auth()).unwrap();
+    let repo: &dyn TwoFactorRepository = &main;
+    let setup = service::begin_setup(repo, &key, owner).await.unwrap();
+    let secret = totp_rs::Secret::try_from_base32(&setup.secret)
+        .unwrap()
+        .as_ref()
+        .to_vec();
+    let now = chrono::Utc::now();
+    let step = u64::try_from(now.timestamp()).unwrap() / STEP_SECONDS;
+    let codes = service::confirm_setup(
+        repo,
+        &key,
+        owner,
+        &code_at_step(&secret, step).unwrap(),
+        now,
+    )
+    .await
+    .unwrap();
+    let (plain, sealed, stored_codes): (Option<String>, Vec<u8>, i64) = sqlx::query_as(
+        "SELECT mfa_secret, mfa_secret_enc,
+                (SELECT count(*) FROM mfa_recovery_codes WHERE user_id = users.id)
+         FROM users WHERE id = $1",
+    )
+    .bind(owner)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(plain, None);
+    assert!(!sealed.windows(secret.len()).any(|w| w == secret.as_slice()));
+    assert_eq!(stored_codes, codes.len() as i64);
+    let in_plain: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mfa_recovery_codes WHERE code_hash = convert_to($1, 'UTF8')",
+    )
+    .bind(&codes[0])
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(in_plain, 0);
+
+    // A token from before the setup: log in again; one that passed: in.
+    assert_eq!(
+        check(&checker, Some(&claims_of(owner, Some(a), false)), quotes).await,
+        Err(Refusal::TwoFactorLogin)
+    );
+    assert!(
+        check(&checker, Some(&claims_of(owner, Some(a), true)), quotes)
+            .await
+            .is_ok()
+    );
+
+    // --- A code once (the confirming step is used), a recovery code once.
+    let later = now + chrono::Duration::seconds(30);
+    let next = code_at_step(&secret, step + 1).unwrap();
+    assert!(matches!(
+        service::verify(
+            repo,
+            &key,
+            owner,
+            Factor::Code(&code_at_step(&secret, step).unwrap()),
+            later
+        )
+        .await,
+        Err(TwoFactorError::Invalid)
+    ));
+    assert_eq!(
+        service::verify(repo, &key, owner, Factor::Code(&next), later)
+            .await
+            .unwrap(),
+        Passed::Code
+    );
+    assert!(matches!(
+        service::verify(repo, &key, owner, Factor::Code(&next), later).await,
+        Err(TwoFactorError::Invalid)
+    ));
+    assert!(matches!(
+        service::verify(repo, &key, owner, Factor::Recovery(&codes[1]), later).await,
+        Ok(Passed::Recovery { left: 9 })
+    ));
+    assert!(matches!(
+        service::verify(repo, &key, owner, Factor::Recovery(&codes[1]), later).await,
+        Err(TwoFactorError::Invalid)
+    ));
+    // Disabling is refused: he is bedrijfsbeheerder.
+    // (The handler computes `required`; here the service rule.)
+    assert!(matches!(
+        service::disable(repo, &key, owner, "000000", true, later).await,
+        Err(TwoFactorError::StillRequired)
+    ));
+
+    // --- Brute force: locked after five wrong codes, on the database. ----
+    // A success resets the count of wrong entries.
+    assert!(
+        service::verify(repo, &key, owner, Factor::Recovery(&codes[2]), later)
+            .await
+            .is_ok()
+    );
+    for _ in 1..MAX_FAILURES {
+        assert!(matches!(
+            service::verify(repo, &key, owner, Factor::Code("000000"), later).await,
+            Err(TwoFactorError::Invalid)
+        ));
+    }
+    assert!(matches!(
+        service::verify(repo, &key, owner, Factor::Code("000000"), later).await,
+        Err(TwoFactorError::Locked(_))
+    ));
+    let much_later = later + chrono::Duration::seconds(60);
+    assert!(matches!(
+        service::verify(
+            repo,
+            &key,
+            owner,
+            Factor::Code(&code_at_step(&secret, step + 3).unwrap()),
+            much_later
+        )
+        .await,
+        Err(TwoFactorError::Locked(_))
+    ));
+
+    // --- The command-line reset: off, codes and sessions gone, audited
+    // with the operator; the token that passed stops at once. ------------
+    sqlx::query(
+        "INSERT INTO refresh_tokens (user_id, family_id, jti, iat, exp)
+         VALUES ($1, $2, $3, now(), now() + interval '1 hour')",
+    )
+    .bind(owner)
+    .bind(Uuid::now_v7())
+    .bind(Uuid::now_v7())
+    .execute(&main)
+    .await
+    .unwrap();
+    assert_eq!(
+        reset_two_factor(&main, &owner_email.to_uppercase(), Some("tester"))
+            .await
+            .unwrap(),
+        ResetOutcome::Reset
+    );
+    let (on, sealed, codes_left, open_sessions): (bool, Option<Vec<u8>>, i64, i64) =
+        sqlx::query_as(
+            "SELECT is_mfa_enabled, mfa_secret_enc,
+                    (SELECT count(*) FROM mfa_recovery_codes WHERE user_id = users.id),
+                    (SELECT count(*) FROM refresh_tokens
+                     WHERE user_id = users.id AND revoked_at IS NULL)
+             FROM users WHERE id = $1",
+        )
+        .bind(owner)
+        .fetch_one(&main)
+        .await
+        .unwrap();
+    assert_eq!((on, sealed, codes_left, open_sessions), (false, None, 0, 0));
+    let operator: serde_json::Value = sqlx::query_scalar(
+        "SELECT detail FROM instance_audit
+         WHERE event = 'two_factor_reset' AND subject_user_id = $1 AND actor_kind = 'cli'",
+    )
+    .bind(owner)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(operator["operator"], "tester");
+    assert_eq!(
+        check(&checker, Some(&claims_of(owner, Some(a), true)), quotes).await,
+        Err(Refusal::TwoFactorSetup)
+    );
+    assert_eq!(
+        reset_two_factor(&main, "nobody@example.com", None)
+            .await
+            .unwrap(),
+        ResetOutcome::UnknownUser
+    );
+
+    // --- An upstream plain secret works once and is then encrypted. -----
+    let (old, _) = user(&main, "upstream2fa").await;
+    let old_secret = new_secret();
+    sqlx::query("UPDATE users SET is_mfa_enabled = true, mfa_secret = $2 WHERE id = $1")
+        .bind(old)
+        .bind(base32(&old_secret))
+        .execute(&main)
+        .await
+        .unwrap();
+    assert!(
+        service::verify(
+            repo,
+            &key,
+            old,
+            Factor::Code(&code_at_step(&old_secret, step).unwrap()),
+            now
+        )
+        .await
+        .is_ok()
+    );
+    let (plain, sealed): (Option<String>, Option<Vec<u8>>) =
+        sqlx::query_as("SELECT mfa_secret, mfa_secret_enc FROM users WHERE id = $1")
+            .bind(old)
+            .fetch_one(&main)
+            .await
+            .unwrap();
+    assert_eq!(plain, None);
+    assert_eq!(key.open(old, &sealed.unwrap()), Some(old_secret));
+
+    // --- A new systeembeheerder: recorded at the grant. -----------------
+    let (sys, sys_email) = user(&main, "sys2fa").await;
+    set_instance_admin(&main, &sys_email, true, Some("tester"))
+        .await
+        .unwrap();
+    assert!(required_at(sys).await.is_some());
+    assert_eq!(
+        check(
+            &checker,
+            Some(&claims_of(sys, None, false)),
+            Permission::Instance
+        )
+        .await
+        .unwrap_err(),
+        Refusal::TwoFactorSetup
+    );
 }

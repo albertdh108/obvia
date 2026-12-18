@@ -248,6 +248,10 @@ pub enum Permission {
     Member,
     /// The user's own account and the companies he belongs to.
     SelfService,
+    /// The user's own account, open also when his role requires the second
+    /// factor and he has not passed it: its setup and what its screen needs
+    /// (decision 17).
+    TwoFactorSetup,
     /// An instance action (creating a company): the systeembeheerder, or any
     /// user while the instance allows self-service companies (decision 16).
     Instance,
@@ -278,6 +282,7 @@ impl fmt::Display for Permission {
             }
             Permission::Member => f.write_str("member"),
             Permission::SelfService => f.write_str("self"),
+            Permission::TwoFactorSetup => f.write_str("self before two-factor"),
             Permission::Instance => f.write_str("instance"),
             Permission::Derived => f.write_str("derived"),
             Permission::InNamedCompany(module, action) => {

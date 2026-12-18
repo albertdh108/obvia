@@ -21,7 +21,6 @@ import type { z } from "zod";
 import type {
     claimsSchema,
     claimsResponseSchema,
-    enableOtpResponseSchema,
     userSchema,
     loginDataSchema,
     loginResponseSchema,
@@ -59,6 +58,5 @@ export type ClaimsResponse = z.infer<typeof claimsResponseSchema>;
 export type VerifyEmailResponse = z.infer<typeof messageResponseSchema>;
 export type ForgottenPasswordResponse = z.infer<typeof messageResponseSchema>;
 export type NewPasswordResponse = z.infer<typeof messageResponseSchema>;
-export type EnableOtpResponse = z.infer<typeof enableOtpResponseSchema>;
 export type VerifyOtpResponse = z.infer<typeof messageResponseSchema>;
 export type DisableOtpResponse = z.infer<typeof messageResponseSchema>;

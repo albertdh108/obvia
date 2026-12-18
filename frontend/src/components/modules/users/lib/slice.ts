@@ -20,16 +20,11 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import * as usersApi from "@/components/modules/users/lib/service.ts";
 import type { RootState } from "@/store";
-import type {
-    CreateUser,
-    OtpFields,
-} from "@/components/modules/users/lib/interface.ts";
+import type { CreateUser } from "@/components/modules/users/lib/interface.ts";
 import {
     isLogoutInProgress,
     refreshAccessToken,
 } from "@/components/modules/auth/lib/slice.ts";
-import type { EnableOtpResponse } from "@/components/modules/auth/lib/interface";
-import type { SimpleMessageData } from "@/lib/interface";
 import type { ApiResult } from "@/lib/api/types";
 import { notifyApiError } from "@/lib/api/notifyApiErrors";
 
@@ -40,71 +35,6 @@ interface UsersState {
 const initialState: UsersState = {
     status: "idle",
 };
-
-export const enableOtp = createAsyncThunk<
-    ApiResult<EnableOtpResponse>,
-    { silent?: boolean } | void,
-    { state: RootState }
->("users/enableOtp", async (options, { getState, dispatch, signal }) => {
-    const refresh = await dispatch(refreshAccessToken(options));
-    if (!refreshAccessToken.fulfilled.match(refresh))
-        return { kind: "aborted" };
-    if (refresh.payload.kind !== "success") return refresh.payload;
-    if (!getState().auth.login.token || isLogoutInProgress())
-        return { kind: "aborted" };
-    const result = await usersApi.enableOtp(
-        getState().auth.login.token,
-        signal,
-    );
-    if (!options?.silent) notifyApiError(result);
-    return result;
-});
-
-export const verifyOtp = createAsyncThunk<
-    ApiResult<{ data: SimpleMessageData }, OtpFields>,
-    { otp: string; silent?: boolean },
-    { state: RootState }
->(
-    "users/verifyOtp",
-    async ({ otp, silent = false }, { getState, dispatch, signal }) => {
-        const refresh = await dispatch(refreshAccessToken({ silent }));
-        if (!refreshAccessToken.fulfilled.match(refresh))
-            return { kind: "aborted" };
-        if (refresh.payload.kind !== "success") return refresh.payload;
-        if (!getState().auth.login.token || isLogoutInProgress())
-            return { kind: "aborted" };
-        const result = await usersApi.verifyOtp(
-            otp,
-            getState().auth.login.token,
-            signal,
-        );
-        if (!silent) notifyApiError(result);
-        return result;
-    },
-);
-
-export const disableOtp = createAsyncThunk<
-    ApiResult<{ data: SimpleMessageData }, OtpFields>,
-    { otp: string; silent?: boolean },
-    { state: RootState }
->(
-    "users/disableOtp",
-    async ({ otp, silent = false }, { getState, dispatch, signal }) => {
-        const refresh = await dispatch(refreshAccessToken({ silent }));
-        if (!refreshAccessToken.fulfilled.match(refresh))
-            return { kind: "aborted" };
-        if (refresh.payload.kind !== "success") return refresh.payload;
-        if (!getState().auth.login.token || isLogoutInProgress())
-            return { kind: "aborted" };
-        const result = await usersApi.disableOtp(
-            otp,
-            getState().auth.login.token,
-            signal,
-        );
-        if (!silent) notifyApiError(result);
-        return result;
-    },
-);
 
 export const create = createAsyncThunk<
     ApiResult<never>,

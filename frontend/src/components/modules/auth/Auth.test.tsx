@@ -158,6 +158,37 @@ describe("auth screens", () => {
         ).toBeInTheDocument();
     });
 
+    it("logs in with a recovery code instead of the code of the app", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(
+                json({ error: { message: "totp-required" } }, 401),
+            )
+            .mockResolvedValueOnce(
+                json(
+                    { error: { message: "Hibás kétlépcsős azonosító kód!" } },
+                    401,
+                ),
+            );
+        vi.stubGlobal("fetch", fetchMock);
+        renderAuth("/login");
+        fireEvent.click(screen.getByRole("button", { name: "Bejelentkezés" }));
+        await screen.findByLabelText("Kétlépcsős azonosító kód");
+        fireEvent.click(
+            screen.getByRole("button", {
+                name: "Helyreállító kódot használok",
+            }),
+        );
+        fireEvent.change(screen.getByLabelText("Helyreállító kód"), {
+            target: { value: "aaaa-bbbb-cccc" },
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Megerősítés" }));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        const body = JSON.parse(fetchMock.mock.calls[1][1].body);
+        expect(body.recovery_code).toBe("aaaa-bbbb-cccc");
+        expect(body.otp).toBeUndefined();
+    });
+
     it("shows registration field validation and navigates after a valid response", async () => {
         const fields = {
             email: "Invalid email",

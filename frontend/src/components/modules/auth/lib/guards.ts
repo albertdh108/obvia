@@ -22,7 +22,6 @@ import { schemaGuard, successResponseSchema } from "@/lib/api/schemas";
 import {
     claimsSchema,
     claimsResponseSchema,
-    enableOtpResponseSchema,
     forgottenPasswordFieldsSchema,
     loginDataSchema,
     loginFieldsSchema,
@@ -59,6 +58,5 @@ export const isRegisterResponse = schemaGuard(messageResponseSchema);
 export const isVerifyEmailResponse = schemaGuard(messageResponseSchema);
 export const isForgottenPasswordResponse = schemaGuard(messageResponseSchema);
 export const isNewPasswordResponse = schemaGuard(messageResponseSchema);
-export const isEnableOtpResponse = schemaGuard(enableOtpResponseSchema);
 export const isVerifyOtpResponse = schemaGuard(messageResponseSchema);
 export const isDisableOtpResponse = schemaGuard(messageResponseSchema);

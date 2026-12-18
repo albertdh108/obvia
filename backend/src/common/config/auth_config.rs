@@ -30,6 +30,18 @@ pub struct AuthConfig {
     jwt_audience: String,
     access_token_expiration_mins: u64,
     refresh_token_expiration_mins: u64,
+    /// The key that encrypts the two-factor secrets and keys the hashes of
+    /// the recovery codes: 32 bytes, base64. Without it the key is derived
+    /// from `jwt_secret` (then a new `jwt_secret` makes every second factor
+    /// unreadable: reset them with `obvia_cli access reset-2fa`).
+    #[serde(default)]
+    #[builder(default)]
+    two_factor_key: Option<String>,
+    /// Hours a user whose role newly requires the second factor may still
+    /// work without it (decision 17); 0: none.
+    #[serde(default)]
+    #[builder(default)]
+    two_factor_grace_hours: u64,
 }
 
 impl AuthConfig {
@@ -48,6 +60,12 @@ impl AuthConfig {
     pub fn refresh_token_expiration_mins(&self) -> u64 {
         self.refresh_token_expiration_mins
     }
+    pub fn two_factor_key(&self) -> Option<&str> {
+        self.two_factor_key.as_deref()
+    }
+    pub fn two_factor_grace_hours(&self) -> u64 {
+        self.two_factor_grace_hours
+    }
 }
 
 impl Debug for AuthConfig {
@@ -64,6 +82,14 @@ impl Debug for AuthConfig {
                 "refresh_token_expiration_mins",
                 &self.refresh_token_expiration_mins,
             )
+            .field(
+                "two_factor_key",
+                &self
+                    .two_factor_key
+                    .as_ref()
+                    .map(|_| Password::HIDDEN_PASSWORD),
+            )
+            .field("two_factor_grace_hours", &self.two_factor_grace_hours)
             .finish()
     }
 }

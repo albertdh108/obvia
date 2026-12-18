@@ -27,9 +27,6 @@ import * as users from "./slice";
 vi.mock("./service", () => ({
     create: vi.fn(),
     list: vi.fn(),
-    enableOtp: vi.fn(),
-    verifyOtp: vi.fn(),
-    disableOtp: vi.fn(),
 }));
 vi.mock("@/lib/api/notifyApiErrors", () => ({ notifyApiError: vi.fn() }));
 vi.mock("@/components/modules/auth/lib/slice.ts", async () => {
@@ -86,27 +83,6 @@ const cases = [
         argument: "page=2",
         run: (dispatch: Dispatch, silent: boolean) =>
             dispatch(users.list({ query: "page=2", silent })),
-    },
-    {
-        name: "enable",
-        api: api.enableOtp,
-        argument: undefined,
-        run: (dispatch: Dispatch, silent: boolean) =>
-            dispatch(users.enableOtp({ silent })),
-    },
-    {
-        name: "verify",
-        api: api.verifyOtp,
-        argument: "123456",
-        run: (dispatch: Dispatch, silent: boolean) =>
-            dispatch(users.verifyOtp({ otp: "123456", silent })),
-    },
-    {
-        name: "disable",
-        api: api.disableOtp,
-        argument: "123456",
-        run: (dispatch: Dispatch, silent: boolean) =>
-            dispatch(users.disableOtp({ otp: "123456", silent })),
     },
 ];
 

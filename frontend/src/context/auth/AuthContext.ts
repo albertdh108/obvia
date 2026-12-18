@@ -29,6 +29,7 @@ type AuthContextType = {
         email: string,
         password: string,
         otp: string | null,
+        recoveryCode?: string | null,
     ) => ReturnType<ReturnType<typeof loginUserRequest>>;
     logout: () => void;
 };

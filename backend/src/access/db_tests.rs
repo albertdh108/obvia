@@ -292,6 +292,7 @@ async fn access_on_a_database() {
         members: Arc::new(Everyone),
         company: Arc::new(move |_| Ok(repo.clone())),
         self_service_companies: true,
+        two_factor: super::check::TwoFactorPolicy::off(),
     };
     let tenant = Uuid::now_v7();
     let close = Permission::Grant(Module::VatReturns, Action::Close);

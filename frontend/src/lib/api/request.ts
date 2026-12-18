@@ -186,13 +186,17 @@ export async function apiRequest<T, E = never>(
     };
 }
 
-type RefusalListener = (permission: string | undefined) => void;
+type RefusalListener = (
+    permission: string | undefined,
+    code: string | undefined,
+) => void;
 const refusalListeners = new Set<RefusalListener>();
 
 /**
- * Called with the missing permission of every 403 (`error.permission`), so
- * the cached permissions of the screens are read again when the server
- * disagrees with them. Returns the function that removes the listener.
+ * Called with the missing permission of every 403 (`error.permission`) and
+ * its code (`error.code`, e.g. `two_factor_setup_required`), so the cached
+ * permissions of the screens are read again when the server disagrees with
+ * them. Returns the function that removes the listener.
  */
 export function onRefusal(listener: RefusalListener): () => void {
     refusalListeners.add(listener);
@@ -204,9 +208,11 @@ export function onRefusal(listener: RefusalListener): () => void {
 function notifyRefusal(data: unknown) {
     const error =
         typeof data === "object" && data !== null
-            ? (data as { error?: { permission?: unknown } }).error
+            ? (data as { error?: { permission?: unknown; code?: unknown } })
+                  .error
             : undefined;
     const permission =
         typeof error?.permission === "string" ? error.permission : undefined;
-    refusalListeners.forEach((listener) => listener(permission));
+    const code = typeof error?.code === "string" ? error.code : undefined;
+    refusalListeners.forEach((listener) => listener(permission, code));
 }

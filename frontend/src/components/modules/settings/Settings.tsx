@@ -23,7 +23,7 @@ import {
     CardContent,
     CardTitle,
 } from "@/components/ui/card.tsx";
-import MfaSettings from "@/components/modules/settings/MfaSettings";
+import TwoFactorSettings from "@/components/modules/two_factor/TwoFactorSettings";
 import OwnerProfile from "@/components/modules/settings/owner_profile/OwnerProfile";
 import InvoicingSettings from "@/components/modules/settings/invoicing/InvoicingSettings";
 import {
@@ -60,7 +60,7 @@ export default function Settings() {
                                 {t("settings.two_factor")}
                             </AccordionTrigger>
                             <AccordionContent>
-                                <MfaSettings />
+                                <TwoFactorSettings />
                             </AccordionContent>
                         </AccordionItem>
                         <Can module="company" action="view">

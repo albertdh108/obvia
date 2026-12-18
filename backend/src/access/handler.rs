@@ -20,7 +20,7 @@
 //! `GET /api/access`: what the user may do, for the screens (R3). The
 //! screens hide what is not allowed; the server still checks every request.
 
-use super::check::{Access, Gate, Refusal};
+use super::check::{Access, Gate, Refusal, two_factor};
 use super::roles::catalogue_pairs;
 use super::{Action, Module, Permission};
 use crate::common::AppStateInterface;
@@ -53,6 +53,20 @@ pub struct AccessView {
     pub instance_admin: bool,
     /// Whether the user may create a company (decision 16).
     pub can_create_company: bool,
+    /// The second factor (R4c).
+    pub two_factor: TwoFactorView,
+}
+
+/// The second factor of the user, for the screens.
+#[derive(Debug, Serialize, ToSchema, PartialEq, Eq, Default)]
+pub struct TwoFactorView {
+    /// It is on.
+    pub on: bool,
+    /// This login passed it.
+    pub passed: bool,
+    /// What the user must do before anything else: `setup` (set it up) or
+    /// `login` (log in again with a code); `None`: nothing.
+    pub needed: Option<String>,
 }
 
 fn pair(module: Module, action: Action) -> String {
@@ -92,11 +106,35 @@ pub async fn get<A: AppStateInterface>(
         roles: Vec::new(),
         instance_admin: state.instance_admin,
         can_create_company: gate.checker.self_service_companies || state.instance_admin,
+        two_factor: TwoFactorView {
+            on: state.two_factor_on,
+            passed: state.two_factor_on && claims.mfa(),
+            needed: None,
+        },
     };
-    if let Some(tenant) = claims.active_tenant() {
+    let needed = |refusal: &Refusal| match refusal {
+        Refusal::TwoFactorSetup => Some("setup".to_string()),
+        Refusal::TwoFactorLogin => Some("login".to_string()),
+        _ => None,
+    };
+    // Outside a company: systeembeheerder, or a role recorded earlier.
+    if let Err(refusal) = two_factor(&gate.checker, &claims, &state, false) {
+        view.two_factor.needed = needed(&refusal);
+    }
+    if let Some(tenant) = claims.active_tenant()
+        && view.two_factor.needed.is_none()
+    {
         // The same checks as every company request: membership, setup,
-        // roles; fails closed.
-        let access = gate.check(&claims, Permission::Member).await?;
+        // roles, the second factor; fails closed, except that a missing
+        // second factor is reported for its screen.
+        let access = match gate.check(&claims, Permission::Member).await {
+            Ok(access) => access,
+            Err(refusal) if needed(&refusal).is_some() => {
+                view.two_factor.needed = needed(&refusal);
+                return respond(app_state, view).await;
+            }
+            Err(refusal) => return Err(refusal.into()),
+        };
         view.all = access.granted.all;
         view.permissions = if access.granted.all {
             catalogue_pairs().map(|(m, a)| pair(m, a)).collect()
@@ -111,6 +149,10 @@ pub async fn get<A: AppStateInterface>(
         let repo = (gate.checker.company)(tenant).map_err(unavailable)?;
         view.roles = repo.role_keys(claims.sub()).await.map_err(unavailable)?;
     }
+    respond(app_state, view).await
+}
+
+async fn respond<A: AppStateInterface>(app_state: Arc<A>, view: AccessView) -> HandlerResult {
     Ok(map_handler_err(
         SuccessResponseBuilder::<EmptyType, _>::new()
             .status_code(StatusCode::OK)

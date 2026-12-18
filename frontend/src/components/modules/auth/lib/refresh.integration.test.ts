@@ -47,7 +47,7 @@ vi.mock("@/components/modules/customers/lib/service", () => ({
     print: vi.fn(),
 }));
 vi.mock("@/components/modules/users/lib/service", () => ({
-    enableOtp: vi.fn(),
+    list: vi.fn(),
 }));
 vi.mock("@/components/modules/databases/lib/service", () => ({
     list: vi.fn(),
@@ -106,7 +106,7 @@ describe("protected requests after refresh", () => {
                 .dispatch(customers.list({ query: null, silent: true }))
                 .unwrap(),
             app.dispatch(customers.print({ uuid: "id" })).unwrap(),
-            app.dispatch(users.enableOtp()).unwrap(),
+            app.dispatch(users.list({ query: null })).unwrap(),
             app.dispatch(databases.list({ query: null })).unwrap(),
             app.dispatch(get_claims()).unwrap(),
         ]);
@@ -117,7 +117,7 @@ describe("protected requests after refresh", () => {
         expect(authApi.refresh).toHaveBeenCalledOnce();
         expect(customersApi.list).not.toHaveBeenCalled();
         expect(customersApi.print).not.toHaveBeenCalled();
-        expect(usersApi.enableOtp).not.toHaveBeenCalled();
+        expect(usersApi.list).not.toHaveBeenCalled();
         expect(databasesApi.list).not.toHaveBeenCalled();
         expect(authApi.get_claims).not.toHaveBeenCalled();
         expect(notifyApiError).toHaveBeenCalledExactlyOnceWith(expired);
@@ -132,10 +132,10 @@ describe("protected requests after refresh", () => {
         app.dispatch(loginUser(login));
         await app.dispatch(customers.list({ query: null, silent: true }));
         expect(notifyApiError).not.toHaveBeenCalled();
-        await app.dispatch(users.enableOtp());
+        await app.dispatch(users.list({ query: null }));
         expect(notifyApiError).toHaveBeenCalledTimes(1);
         app.dispatch(loginUser(login));
-        await app.dispatch(users.enableOtp());
+        await app.dispatch(users.list({ query: null }));
         expect(authApi.refresh).toHaveBeenCalledTimes(2);
         expect(notifyApiError).toHaveBeenCalledTimes(2);
     });
@@ -148,12 +148,12 @@ describe("protected requests after refresh", () => {
             app
                 .dispatch(customers.list({ query: null, silent: true }))
                 .unwrap(),
-            app.dispatch(users.enableOtp({ silent: true })).unwrap(),
+            app.dispatch(users.list({ query: null, silent: true })).unwrap(),
         ]);
         expect(results).toEqual([expired, expired]);
         expect(notifyApiError).not.toHaveBeenCalled();
         expect(customersApi.list).not.toHaveBeenCalled();
-        expect(usersApi.enableOtp).not.toHaveBeenCalled();
+        expect(usersApi.list).not.toHaveBeenCalled();
     });
 
     it("does not run protected requests when logout interrupts a refresh", async () => {
@@ -210,11 +210,13 @@ describe("protected requests after refresh", () => {
         vi.mocked(authApi.refresh).mockRejectedValue(new Error("unavailable"));
         const app = store();
         app.dispatch(loginUser(login));
-        expect(await app.dispatch(users.enableOtp()).unwrap()).toEqual({
+        expect(
+            await app.dispatch(users.list({ query: null })).unwrap(),
+        ).toEqual({
             kind: "network_error",
             offline: false,
         });
-        expect(usersApi.enableOtp).not.toHaveBeenCalled();
+        expect(usersApi.list).not.toHaveBeenCalled();
         expect(notifyApiError).toHaveBeenCalledExactlyOnceWith({
             kind: "network_error",
             offline: false,
@@ -250,13 +252,16 @@ describe("protected requests after refresh", () => {
             status: 200,
             data: { data: renewed },
         });
-        vi.mocked(usersApi.enableOtp).mockResolvedValue({ kind: "timeout" });
+        vi.mocked(usersApi.list).mockResolvedValue({ kind: "timeout" });
         const app = store();
         app.dispatch(loginUser(login));
-        expect(await app.dispatch(users.enableOtp()).unwrap()).toEqual({
+        expect(
+            await app.dispatch(users.list({ query: null })).unwrap(),
+        ).toEqual({
             kind: "timeout",
         });
-        expect(usersApi.enableOtp).toHaveBeenCalledExactlyOnceWith(
+        expect(usersApi.list).toHaveBeenCalledExactlyOnceWith(
+            null,
             "renewed",
             expect.any(AbortSignal),
         );

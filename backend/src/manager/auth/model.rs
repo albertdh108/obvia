@@ -68,6 +68,7 @@ pub enum AccountEventType {
     MfaDisable,
     PasswordResetRequest,
     AccountLocked,
+    MfaRecoveryCodeUsed,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, sqlx::Type, PartialEq)]

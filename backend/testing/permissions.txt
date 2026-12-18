@@ -24,7 +24,7 @@ DELETE /api/taxes/delete taxes:delete
 DELETE /api/vat_returns/delete vat_returns:delete
 DELETE /api/warehouses/delete warehouses:delete
 DELETE /api/worksheets/delete work:delete
-GET    /api/access self
+GET    /api/access self before two-factor
 GET    /api/accounting_reports/general_ledger accounting_reports:view
 GET    /api/accounting_reports/trial_balance accounting_reports:view
 GET    /api/accounts/get accounts:view
@@ -123,8 +123,8 @@ GET    /api/taxes/select_list taxes:view
 GET    /api/tenants/get self
 GET    /api/tenants/get_resolved self
 GET    /api/tenants/list self
-GET    /api/users/get_claims self
-GET    /api/users/otp/enable self
+GET    /api/users/get_claims self before two-factor
+GET    /api/users/two_factor/status self before two-factor
 GET    /api/vat_listings/clients vat_listings:view
 GET    /api/vat_listings/clients_xml vat_listings:file
 GET    /api/vat_listings/intra vat_listings:view
@@ -202,8 +202,10 @@ POST   /api/taxes/create taxes:create
 POST   /api/tenants/activate self
 POST   /api/tenants/create instance
 POST   /api/tenants/delete company:administer in the named company
-POST   /api/users/otp/disable self
-POST   /api/users/otp/verify self
+POST   /api/users/two_factor/confirm self before two-factor
+POST   /api/users/two_factor/disable self before two-factor
+POST   /api/users/two_factor/recovery_codes self before two-factor
+POST   /api/users/two_factor/setup self before two-factor
 POST   /api/vat_returns/close vat_returns:close
 POST   /api/vat_returns/create vat_returns:create
 POST   /api/warehouses/create warehouses:create

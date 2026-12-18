@@ -95,6 +95,11 @@ pub struct Claims {
     tz: String, // NOTE: String because Tz is not Serialize
     family_id: Option<Uuid>,
     active_tenant: Option<Uuid>,
+    /// The user passed the second factor (a TOTP or a recovery code) at
+    /// this login (R4c, decision 17). A token without the claim (from
+    /// before R4c) reads as false.
+    #[serde(default)]
+    mfa: bool,
 }
 
 impl Claims {
@@ -141,7 +146,19 @@ impl Claims {
             tz: tz.to_string(),
             family_id,
             active_tenant,
+            mfa: false,
         }
+    }
+
+    /// The same claims, marked as passed (or not) through the second factor.
+    pub fn with_mfa(mut self, mfa: bool) -> Self {
+        self.mfa = mfa;
+        self
+    }
+
+    /// Whether the login of this token passed the second factor.
+    pub fn mfa(&self) -> bool {
+        self.mfa
     }
 
     /// Attempts to create an instance of the struct by decoding and validating a JWT.
@@ -340,6 +357,34 @@ mod tests {
             claims
         );
     }
+    /// A token from before R4c has no `mfa` claim: it reads as not passed.
+    #[test]
+    fn a_token_without_the_mfa_claim_did_not_pass_the_second_factor() {
+        let config = test_app_config_builder().build().unwrap();
+        let now = Utc::now().timestamp();
+        let old = serde_json::json!({
+            "sub": Uuid::now_v7(), "exp": now + 100, "iat": now, "nbf": now,
+            "iss": config.auth().jwt_issuer(), "aud": config.auth().jwt_audience(),
+            "jti": Uuid::now_v7(), "loc": "hu-HU", "tz": "Europe/Budapest",
+            "family_id": null, "active_tenant": null,
+        });
+        let token = encode(
+            &Header::default(),
+            &old,
+            &EncodingKey::from_secret(config.auth().jwt_secret().as_bytes()),
+        )
+        .unwrap();
+        let claims = Claims::from_token(
+            &token,
+            config.auth().jwt_secret().as_bytes(),
+            config.auth().jwt_issuer(),
+            config.auth().jwt_audience(),
+        )
+        .unwrap();
+        assert!(!claims.mfa());
+        assert!(claims.clone().with_mfa(true).mfa());
+    }
+
     #[test]
     fn test_expired_claims() {
         let config = test_app_config_builder().build().unwrap();

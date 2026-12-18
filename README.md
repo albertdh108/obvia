@@ -236,6 +236,8 @@ jwt_audience = "obvia_users"                # JWT audience
 jwt_expiration_mins = "480"                 # Token expiration (8 hours)
 access_token_expiration_mins = 5            # Access token expiration in mins
 refresh_token_expiration_mins = 480         # Refresh token expiration in mins
+two_factor_key = "<32 bytes, base64>"      # Encrypts the two-factor secrets (openssl rand -base64 32)
+two_factor_grace_hours = 0                  # Hours before a new bedrijfsbeheerder must set up two-factor login
 ```
 
 #### Mailing

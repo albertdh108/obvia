@@ -17,20 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use std::fmt::{Display, Formatter};
+use std::fmt::Formatter;
 
-use crate::common::error::v2::{AppError, AppErrorVisibility};
 use crate::common::types::Password;
-use crate::common::value_object::ValueObjectError;
-use crate::common::value_object::ValueObjectRequired;
 use crate::manager::auth::dto::claims::Claims;
-use crate::manager::auth::types::Otp;
 use crate::manager::users::model::User;
-use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::fmt::Debug;
-use tracing::Level;
 use uuid::Uuid;
 
 #[derive(Deserialize, Serialize, utoipa::ToSchema)]
@@ -38,6 +31,9 @@ pub struct LoginRequest {
     pub email: String,
     pub password: String,
     pub otp: Option<String>,
+    /// One of the recovery codes, instead of `otp` (R4c).
+    #[serde(default)]
+    pub recovery_code: Option<String>,
 }
 
 impl Debug for LoginRequest {
@@ -46,6 +42,7 @@ impl Debug for LoginRequest {
             .field("email", &self.email)
             .field("password", &Password::HIDDEN_PASSWORD)
             .field("otp", &Password::HIDDEN_PASSWORD)
+            .field("recovery_code", &Password::HIDDEN_PASSWORD)
             .finish()
     }
 }
@@ -88,92 +85,6 @@ impl LoginResponse {
             claims,
             user,
             token,
-        }
-    }
-}
-
-#[derive(Deserialize, Serialize, utoipa::ToSchema)]
-pub struct OtpUserInputHelper {
-    pub otp: String,
-}
-
-impl Debug for OtpUserInputHelper {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OtpUserInputHelper")
-            .field("otp", &Password::HIDDEN_PASSWORD)
-            .finish()
-    }
-}
-
-#[derive(Debug, Serialize, Default)]
-pub struct OtpUserInputError {
-    pub otp: Option<String>,
-}
-
-impl OtpUserInputError {
-    pub fn is_empty(&self) -> bool {
-        self.otp.is_none()
-    }
-}
-
-impl Display for OtpUserInputError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        match serde_json::to_string(self) {
-            Ok(json) => write!(f, "OtpUserInputError: {}", json),
-            Err(e) => write!(f, "OtpUserInputError: {}", e),
-        }
-    }
-}
-
-impl From<ValueObjectError> for OtpUserInputError {
-    fn from(_: ValueObjectError) -> Self {
-        Self::default()
-    }
-}
-
-impl From<OtpUserInputError> for AppError {
-    fn from(value: OtpUserInputError) -> Self {
-        Self::new(
-            Level::DEBUG,
-            StatusCode::UNPROCESSABLE_ENTITY,
-            AppErrorVisibility::UserFacing,
-            json!({
-                "message": "Kérjük ellenőrizze a hibás mezőket!",
-                "fields": value
-            }),
-        )
-    }
-}
-
-#[derive(Clone)]
-pub struct OtpUserInput {
-    pub otp: ValueObjectRequired<Otp>,
-}
-
-impl Debug for OtpUserInput {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("OtpUserInput")
-            .field("otp", &Password::HIDDEN_PASSWORD)
-            .finish()
-    }
-}
-
-impl TryFrom<OtpUserInputHelper> for OtpUserInput {
-    type Error = OtpUserInputError;
-    fn try_from(value: OtpUserInputHelper) -> Result<Self, Self::Error> {
-        let mut error = OtpUserInputError::default();
-
-        let otp = value
-            .otp
-            .parse::<ValueObjectRequired<Otp>>()
-            .inspect_err(|e| {
-                error.otp = Some(e.to_string());
-            });
-
-        if error.is_empty() {
-            Ok(OtpUserInput { otp: otp? })
-        } else {
-            Err(error)
         }
     }
 }

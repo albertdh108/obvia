@@ -302,6 +302,9 @@ export const hu = {
             otp_label: "Kétlépcsős azonosító kód",
             confirm: "Megerősítés",
             forgot_password: "Elfelejtetted a jelszavad?",
+            use_recovery_code: "Helyreállító kódot használok",
+            use_app_code: "Az alkalmazás kódját használom",
+            recovery_code_label: "Helyreállító kód",
         },
         register: {
             title: "Regisztráció",
@@ -876,6 +879,40 @@ export const hu = {
         default_tax: "Alapértelmezett adózás",
         default_currency: "Alapértelmezett pénznem",
         default_price: "Alapértelmezett ár",
+    },
+    two_factor: {
+        required_title: "Kétlépcsős azonosítás szükséges",
+        required_text:
+            "A szerepköröd miatt a bejelentkezéshez kétlépcsős azonosítás kell. Állítsd be most; addig csak ez az oldal érhető el.",
+        login_title: "Jelentkezz be újra",
+        login_text:
+            "A kétlépcsős azonosítás be van kapcsolva, de ez a bejelentkezés még nélküle történt. Jelentkezz be újra az alkalmazás kódjával.",
+        login_again: "Újra bejelentkezem",
+        logout: "Kijelentkezés",
+        start: "Beállítás indítása",
+        step_scan:
+            "Olvasd be a QR-kódot egy hitelesítő alkalmazással (például Google Authenticator, Microsoft Authenticator vagy Aegis).",
+        manual_key: "Vagy írd be kézzel ezt a kulcsot:",
+        step_code: "Az alkalmazás 6 jegyű kódja",
+        confirm: "Megerősítés",
+        codes_title: "Helyreállító kódok",
+        codes_text:
+            "Ha elveszíted a telefonodat, ezekkel a kódokkal léphetsz be; mindegyik egyszer használható. Most látod őket utoljára: töltsd le vagy írd le őket, és tartsd biztonságos helyen.",
+        download: "Letöltés",
+        saved: "Elmentettem a kódokat",
+        done_login: "Kész: bejelentkezés a kóddal",
+        done: "Kész",
+        on: "A kétlépcsős azonosítás be van kapcsolva.",
+        off: "A kétlépcsős azonosítás nincs bekapcsolva.",
+        codes_left: "Fel nem használt helyreállító kódok: {{count}}",
+        required_note: "A szerepköröd megköveteli, ezért nem kapcsolható ki.",
+        new_codes: "Új helyreállító kódok",
+        new_codes_text:
+            "A régi kódok érvényüket vesztik. Erősítsd meg az alkalmazás kódjával.",
+        disable_text: "Erősítsd meg az alkalmazás kódjával.",
+        disabled: "A kétlépcsős azonosítás ki van kapcsolva.",
+        file_title: "Obvia helyreállító kódok",
+        file_note: "Mindegyik kód egyszer használható.",
     },
     settings: {
         own_data: "Saját adatok",

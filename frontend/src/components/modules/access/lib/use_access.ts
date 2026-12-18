@@ -103,9 +103,17 @@ function holds(data: AccessData, key: string): boolean {
 
 /**
  * A 403 for a permission the cache says the user holds: the roles changed
- * on the server, so the permissions are read again.
+ * on the server, so the permissions are read again. A 403 for the second
+ * factor too: its screen is shown from the permissions.
  */
-export function noteRefusal(permission: string | undefined) {
+export function noteRefusal(
+    permission: string | undefined,
+    code?: string | undefined,
+) {
+    if (code?.startsWith("two_factor_")) {
+        refreshAccess(true);
+        return;
+    }
     if (
         store.entry?.state === "ready" &&
         permission !== undefined &&
