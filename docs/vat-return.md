@@ -78,7 +78,7 @@ that is not a number is refused in the XML.
 A pack without a filing (`filing: "none"`, the Netherlands) closes its
 return without a file: the settlement entry and the period lock as for
 Belgium, `vat_returns.xml` stays empty (migration
-`20261219090000_vat_return_without_file`) and the XML call refuses. The
+`20261224110000_vat_return_without_file`) and the XML call refuses. The
 listing fields of `form` are optional (empty for a pack without listings).
 Other `form` fields for packs other than Belgium:
 

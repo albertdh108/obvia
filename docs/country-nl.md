@@ -429,7 +429,7 @@ artefacts (MIT) on our output. Receiving uses the existing access point.
 | Part | What |
 |---|---|
 | Identifiers | `CountryPack::peppol_registration`: the legal registration and preferred endpoint of a party, from its VAT number or register number. Belgium: 0208 from the VAT number (as before). NL: the register number by the formats in `identifiers.json`, KvK (8 digits) 0106, OIN (20 digits) 0190; without one, the btw-id under 9944 |
-| Customers | new column `customers.registration_number` (migration 20261220090000), same check as the company's own number; on the customer form when the pack of the company's or the customer's country asks it, or when the customer has one; copied onto the final invoice only when present, so Belgian copies stay the same |
+| Customers | new column `customers.registration_number` (migration 20261224120000), same check as the company's own number; on the customer form when the pack of the company's or the customer's country asks it, or when the customer has one; copied onto the final invoice only when present, so Belgian copies stay the same |
 | UBL | the writer did not change: KvK or OIN goes to `PartyLegalEntity/CompanyID` with its scheme and to `EndpointID`; the RF reference (D3) to `PaymentMeans/PaymentID` with code 30; the btw-id to `PartyTaxScheme/CompanyID`. Customer lookup and sending try 0106/0190 first, then 9944 |
 | Own checks | `CountryPack::peppol_rules`: a Dutch seller needs its KvK or OIN (NL-R-003, BR-NL-1); a Dutch buyer of a Dutch seller needs street, postal code and city (NL-R-004); messages in nl, fr, en, hu |
 | Golden files | `backend/testing/golden/nl/invoice.ubl.xml` (21 % and 9 %, KvK on both sides) and `nl/credit_note.ubl.xml` (to a municipality by OIN); fictitious numbers. Belgian files unchanged |
@@ -649,7 +649,7 @@ Built (details in `docs/banking.md`, "camt.053"):
 |---|---|
 | Reader | `tenant/bank_statements/camt053.rs`, at EU level (any `camt.053.001.NN`), into the shared `statement_file.rs` shape (was CODA's); format key `camt053` in the NL pack's `bank_formats` |
 | Import | the format by the file (XML or CODA), refused when the pack lacks it; the route needs any bank format (`Feature::BankImport`) |
-| Read once | statement number and year as for CODA, and the bank's `Stmt/Id` per journal (`bank_statements.bank_id`, migration 20261221090000) |
+| Read once | statement number and year as for CODA, and the bank's `Stmt/Id` per journal (`bank_statements.bank_id`, migration 20261224130000) |
 | Matching | RF in `CdtrRefInf/Ref` or typed in the text; matched with the invoice's RF reference and the amount like CODA with the OGM; line column `structured_reference` widened to 25 characters |
 | Screen | button "Rekeningafschrift inlezen (camt.053)" for a pack with camt.053; RF shown in groups of four |
 | Tests | parser tests on hand-written files (001.02 and 001.08, batches, references), handler test per country, `camt053_on_a_database`, golden `be/coda_import.txt` written before the change and unchanged |
@@ -721,7 +721,7 @@ The review of D2-D9 found twelve problems; all fixed on `land-nl`.
 | 4 | KvK: a bank in overdraft stayed an asset, a VAT receivable a debt | `reclassify` rules per model in `balance_sheet_nl.json`: BLim in credit to the short-term debts; the VAT accounts netted, a net debit to the receivables; each year apart, before the totals and the assets of the size class |
 | 5 | KOR limit counted the net of foreign customers; AE, K and G lines refused | E, AE, K and G allowed. The count by customer country of this fix was wrong; since issue #4 the count goes per line by category (below) |
 | 6 | KOR switch open to everyone and to any date | owner or accountant only (now the permission `vat_returns:administer`); not from a day of a closed return or on or before a final invoice with VAT, not over an earlier period; the limit check was tightened by issue #4 (below); the screen names the four-week notice of art. 25a lid 5 (the owner's to do) |
-| 7 | Turning the KOR off rewrote history | table `small_business_periods` (migration 20261222090000, replaces `small_business_exemption`): start and optional end, the date of a document decides; off ends the open period (default yesterday, or the last KOR invoice), not before the last KOR invoice; under the KOR purchase VAT is cost, no 5b |
+| 7 | Turning the KOR off rewrote history | table `small_business_periods` (migration 20261224140000, replaces `small_business_exemption`): start and optional end, the date of a document decides; off ends the open period (default yesterday, or the last KOR invoice), not before the last KOR invoice; under the KOR purchase VAT is cost, no 5b |
 | 8 | `rf_valid` panicked on non-ASCII text | false unless ASCII |
 | 9 | Two finalizes at once could both pass the KOR limit | the check runs after the counter lock |
 | 10 | Size class: the larger of two different years | art. 398 lid 1: the second year keeps the first balance date's class; later the previous class stays until two balance dates in a row differ, with the confirmation |
@@ -740,7 +740,7 @@ Issue #4 reviewed the KOR again against Wet OB art. 25 and 25a. Fixed on
 | # | Problem | Fix |
 |---|---|---|
 | 1 | The KOR turnover was counted by the customer's country | `turnover_on` counts per sales line by VAT category (`counts_towards_limit`): every supply taxed in the Netherlands counts (art. 25 lid 1), also 0 % intra-Community (K), export (G) and exempt (E: the exempt property, financial and insurance supplies count too) and domestic reverse charge (AE to a domestic customer); outside the scope (O) and AE to a customer abroad (place of supply there) do not. The check at finalize counts the lines of the document the same way |
-| 2 | The previous calendar year was not checked at switch-on | the switch also takes the turnover of the year before the start (art. 25a lid 1). From the books when they cover that whole year (they start at the first fiscal year, or at an opening balance from earlier software when that is later); else the owner enters it, and it is never taken as 0. The figure is kept with who entered it and when, in the append-only table `small_business_prior_turnover` (migration 20261223090000); the screen asks it and shows the last one |
+| 2 | The previous calendar year was not checked at switch-on | the switch also takes the turnover of the year before the start (art. 25a lid 1). From the books when they cover that whole year (they start at the first fiscal year, or at an opening balance from earlier software when that is later); else the owner enters it, and it is never taken as 0. The figure is kept with who entered it and when, in the append-only table `small_business_prior_turnover` (migration 20261224150000); the screen asks it and shows the last one |
 | 3 | No block on re-entry | a start before 1 January of the second year after the last end is refused, with that date (art. 25a lid 7 and 9) |
 | 4 | The switch refused at exactly € 20,000 | "niet meer dan": refused only above the limit, at switch-on and for the previous year; at finalize € 20,000.00 passes and € 20,000.01 is refused (tests at 19,999.99, 20,000.00 and 20,000.01) |
 | 5 | A KOR ending in a period blocked that period's VAT return and ICP listing | refused only when a KOR period covers the whole return or listing period (`covers_period`); a period in which the KOR starts or ends is filed. A voluntary end falls on the last day of a VAT return period (month or quarter, as the settings), so it takes effect on the first day of the next; the default end is the end of the current period. When the limit is crossed the owner ticks "limit crossed" and the KOR ends at once (art. 25a lid 9) |
@@ -785,19 +785,19 @@ first and `land-nl` is rebased on it.
 
 Core changes kept on `land-nl`, to `main` with the pack at D10 (owner's
 coordinator, 12 Dec 2026): D2 `owner_profile.registration_number`
-(migration 20261218090000), `CountryPack::check_vat_number` and
+(migration 20261224090000), `CountryPack::check_vat_number` and
 `check_registration_number`, identifier `registration_number` in the
 setup, `AddressFormat.house_number_addition` (one-line address, UBL street).
 D3: `CountryPack::small_business_exemption` and the module
 `countries/small_business.rs` (setting, check, turnover), table
-`small_business_exemption` (migration 20261218100000), the check at invoice
+`small_business_exemption` (migration 20261224100000), the check at invoice
 finalize (`FinalizeOutcome::VatUnderExemption`, `ExemptionLimitCrossed`), the
 seller key `small_business_exemption` read by `invoice_view.typ` (no VAT
 table, the mention), the RF label and groups of four on the PDF and the
 invoice screen, `GET`/`PUT /api/countries/small_business`,
 `CompanyPack.small_business_limit`, the settings panel.
 D4b: closing a return of a pack without a filing (no XML; migration
-20261219090000 drops the "closed needs xml" check), optional listing fields
+20261224110000 drops the "closed needs xml" check), optional listing fields
 and the new `form` fields `layout`, `whole_euros` (`Pack::whole_euros`) and
 `not_booked` (Belgium: 61, 62, was hard-coded) in
 `tenant/vat_return/pack.rs`; the view fields `country`, `filing`,
@@ -817,14 +817,14 @@ D5: the `form` field `intra_quarter_limit`; the report key `icp` in
 helper `wholeEuros`.
 D6: `CountryPack::peppol_registration` and `peppol_rules` (`PeppolRules`),
 `PartyIds` in `tenant/peppol/identifiers.rs`, `UblParty.registration_number`,
-the column `customers.registration_number` (migration 20261220090000) and
+the column `customers.registration_number` (migration 20261224120000) and
 the key `registration_number` in the seller and customer copies, the field
 on the customer form and view.
 D7: `tenant/bank_statements/camt053.rs` and `statement_file.rs`
 (`FileStatement`, `FileLine`, was `CodaStatement`, `CodaLine`), the format
 key `CAMT053`, `Feature::BankImport`, the format choice in the import
 service, `bank_statements.bank_id` and the wider line
-`structured_reference` (migration 20261221090000), RF matching and the
+`structured_reference` (migration 20261224130000), RF matching and the
 posting text in `bank_statements/repository.rs`, the import button and RF
 display on the bank screens.
 D8: the module `tenant/audit_file/` (XAF writer, repository, the role
@@ -836,7 +836,7 @@ PDF `templates/kvk_filing_view.typ`, `PdfTemplates::KvkFilingView`), the
 data files `countries/nl/size_classes.json` and `balance_sheet_nl.json`,
 the report key `kvk_filing`; `GET /api/kvk_filing/view` and `/pdf`; the
 screen `kvk_filing/KvkFiling.tsx`.
-Review fixes: table `small_business_periods` (migration 20261222090000,
+Review fixes: table `small_business_periods` (migration 20261224140000,
 drops `small_business_exemption`), `small_business::{Period, Switch,
 SwitchPlan, plan, switch}`, the role check and the body `Switch` (with
 `end_date`) of `PUT /api/countries/small_business`, the KOR check after the
@@ -852,7 +852,7 @@ Issue #4: `small_business::{counts_towards_limit, counted_net, covers_period,
 Setting::covers_whole, Books, books_on, reentry_from, return_period_end}`,
 `SwitchPlan::RefusedUntil`, the `Switch` fields `previous_year_turnover`
 and `limit_crossed`, `Status.books`, the table
-`small_business_prior_turnover` (migration 20261223090000); the VAT return
+`small_business_prior_turnover` (migration 20261224150000); the VAT return
 (create, close) and the ICP listing refused only for a period the KOR
 covers whole.
 
