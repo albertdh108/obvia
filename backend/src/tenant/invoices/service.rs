@@ -244,6 +244,7 @@ where
             FinalizeOutcome::ExemptionLimitCrossed => {
                 rule(crate::countries::small_business::LIMIT_CROSSED)
             }
+            FinalizeOutcome::ExemptionRefused(message) => rule(message),
         }
     }
 

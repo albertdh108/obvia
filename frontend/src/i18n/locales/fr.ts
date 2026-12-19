@@ -697,7 +697,7 @@ export const fr: Translation = {
         remaining: "Reste jusqu'au plafond",
         limit_reached:
             "Le chiffre d'affaires a atteint le plafond du régime : plus rien n'y entre. Désactivez le régime et facturez avec TVA.",
-        notice: "Demandez le régime à la Belastingdienst au moins quatre semaines avant le début de la période de déclaration à partir de laquelle il doit s’appliquer (Wet OB art. 25a, al. 5).",
+        notice: "Le régime commence le premier jour d’une période de déclaration TVA. Demandez-le à la Belastingdienst au moins quatre semaines avant ce jour (Wet OB art. 25a, al. 5).",
         end_date: "Dernier jour du régime",
         end_date_hint:
             "Vide : le dernier jour de la période de déclaration TVA en cours (un arrêt volontaire prend effet le premier jour de la période suivante). Les factures émises sous le régime restent telles quelles.",
@@ -706,6 +706,10 @@ export const fr: Translation = {
         previous_year_turnover: "Chiffre d'affaires {{year}}",
         previous_year_turnover_hint:
             "Obvia n'a pas la comptabilité de toute l'année {{year}}. Saisissez le chiffre d'affaires de cette année selon la règle ci-dessus ; il est conservé avec votre nom.",
+        before_books_turnover:
+            "Chiffre d'affaires {{year}} avant la comptabilité ({{from}})",
+        before_books_turnover_hint:
+            "La comptabilité dans Obvia commence après le 1er janvier {{year}}. Saisissez le chiffre d'affaires de {{year}} jusqu'à ce jour selon la règle ci-dessus ; il compte pour l'année et est conservé avec votre nom.",
         limit_crossed:
             "Le plafond est dépassé : le régime prend fin tout de suite",
         limit_crossed_hint:

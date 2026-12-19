@@ -962,8 +962,9 @@ async fn ob_aangifte_on_a_database() {
 
 async fn nl_vat_return(url: String) {
     use crate::countries::small_business::{
-        END_BEFORE_EXEMPT_DOCUMENT, END_NOT_AT_PERIOD_END, PREVIOUS_YEAR_TURNOVER_REQUIRED,
-        START_BEFORE_VAT_DOCUMENT, START_IN_CLOSED_RETURN, Switch, SwitchPlan, setting_on,
+        END_BEFORE_EXEMPT_DOCUMENT, END_NOT_AT_PERIOD_END, INTRA_COMMUNITY_UNDER_EXEMPTION,
+        PREVIOUS_YEAR_TURNOVER_REQUIRED, START_BEFORE_VAT_DOCUMENT, START_IN_CLOSED_RETURN,
+        START_NOT_AT_PERIOD_START, Switch, SwitchPlan, setting_on,
     };
     let pool = PgPool::connect(&url).await.unwrap();
     sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
@@ -1267,10 +1268,15 @@ async fn nl_vat_return(url: String) {
         XmlOutcome::Xml(crate::tenant::vat_return::xml::XmlError::NoFiling)
     ));
 
-    // The KOR: not from a day of the closed return, not before a document
-    // with VAT (the credit note of 1 March), then from 1 April.
+    // The KOR: from the first day of a quarter (art. 25a lid 5), not from
+    // a day of the closed return, not before a document with VAT (the
+    // invoice of 2 April), then from 1 July.
     assert_eq!(
         kor_switch(&pool, kor_on("2027-03-15"), "2027-03-01").await,
+        SwitchPlan::RefusedUntil(START_NOT_AT_PERIOD_START, "2027-04-01".parse().unwrap())
+    );
+    assert_eq!(
+        kor_switch(&pool, kor_on("2027-01-01"), "2027-03-01").await,
         SwitchPlan::Refused(START_IN_CLOSED_RETURN)
     );
     let late = sales_draft(&pool, 6, 1, "2027-04-02", TAX_21, "10.00").await;
@@ -1284,19 +1290,19 @@ async fn nl_vat_return(url: String) {
     );
     // The books start in 2027: the owner gives the turnover of 2026.
     assert_eq!(
-        kor_switch(&pool, kor_on("2027-04-03"), "2027-03-01").await,
+        kor_switch(&pool, kor_on("2027-07-01"), "2027-03-01").await,
         SwitchPlan::Refused(PREVIOUS_YEAR_TURNOVER_REQUIRED)
     );
     let with_2026 = Switch {
         previous_year_turnover: Some("12000.00".into()),
-        ..kor_on("2027-04-03")
+        ..kor_on("2027-07-01")
     };
     assert_eq!(
         kor_switch(&pool, with_2026, "2027-03-01").await,
-        SwitchPlan::Open("2027-04-03".parse().unwrap())
+        SwitchPlan::Open("2027-07-01".parse().unwrap())
     );
-    // The second quarter starts before the KOR (the invoice of 2 April
-    // has VAT): it still has a return. Under the KOR from its first day a
+    // The second quarter is before the KOR (the invoice of 2 April has
+    // VAT): it still has a return. Under the KOR from its first day a
     // quarter has none (opgaaf_icp_on_a_database checks the listing).
     assert!(matches!(
         VatReturnsRepository::create(&pool, None, Uuid::parse_str(USER).unwrap())
@@ -1307,7 +1313,7 @@ async fn nl_vat_return(url: String) {
 
     // A credit note of an invoice with VAT from before the KOR corrects
     // that VAT; it carries no KOR mention.
-    let credit = credit_draft(&pool, false, 2, low, "2027-04-10", "20.00").await;
+    let credit = credit_draft(&pool, false, 2, low, "2027-07-10", "20.00").await;
     assert_eq!(
         finalize_sale(&pool, credit).await.unwrap(),
         FinalizeOutcome::Finalized
@@ -1321,7 +1327,7 @@ async fn nl_vat_return(url: String) {
     assert!(seller.get("small_business_exemption").is_none());
     assert_eq!(vat, "1.80");
     // A new invoice with VAT is refused; an exempt one has the mention.
-    let taxed = sales_draft(&pool, 7, 1, "2027-04-11", TAX_21, "10.00").await;
+    let taxed = sales_draft(&pool, 7, 1, "2027-07-11", TAX_21, "10.00").await;
     assert_eq!(
         finalize_sale(&pool, taxed).await.unwrap(),
         FinalizeOutcome::VatUnderExemption
@@ -1338,7 +1344,7 @@ async fn nl_vat_return(url: String) {
         &pool,
         8,
         1,
-        "2027-04-12",
+        "2027-07-12",
         "00000000-0000-0000-0000-0000000000e0",
         "50.00",
     )
@@ -1354,9 +1360,15 @@ async fn nl_vat_return(url: String) {
             .await
             .unwrap();
     assert!(seller["small_business_exemption"].is_string());
+    // No intra-community supply under the KOR (directive art. 139(1)).
+    let intra = sales_draft(&pool, 10, 2, "2027-07-13", TAX_K, "40.00").await;
+    assert_eq!(
+        finalize_sale(&pool, intra).await.unwrap(),
+        FinalizeOutcome::ExemptionRefused(INTRA_COMMUNITY_UNDER_EXEMPTION)
+    );
 
     // A purchase under the KOR: its VAT is cost, nothing on 1540, no 5b.
-    let bought = purchase_draft(&pool, 3, 3, "2027-04-15", false, ACC_4000, "100.00").await;
+    let bought = purchase_draft(&pool, 3, 3, "2027-07-15", false, ACC_4000, "100.00").await;
     finalize_purchase(&pool, bought).await;
     let booked: Vec<(String, String, String)> = sqlx::query_as(
         "SELECT a.code, l.debit::text, l.credit::text FROM purchase_invoices p
@@ -1394,28 +1406,28 @@ async fn nl_vat_return(url: String) {
         ..Switch::default()
     };
     assert_eq!(
-        kor_switch(&pool, off("2027-04-11"), "2027-05-01").await,
+        kor_switch(&pool, off("2027-07-11"), "2027-08-01").await,
         SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT)
     );
     // A voluntary end falls on the end of a quarter; the limit crossed
     // ends it at once.
     assert_eq!(
-        kor_switch(&pool, off("2027-04-30"), "2027-05-01").await,
+        kor_switch(&pool, off("2027-07-31"), "2027-08-01").await,
         SwitchPlan::Refused(END_NOT_AT_PERIOD_END)
     );
     let crossed = Switch {
         limit_crossed: true,
-        ..off("2027-04-30")
+        ..off("2027-07-31")
     };
     assert_eq!(
-        kor_switch(&pool, crossed, "2027-05-01").await,
-        SwitchPlan::Close("2027-04-30".parse().unwrap())
+        kor_switch(&pool, crossed, "2027-08-01").await,
+        SwitchPlan::Close("2027-07-31".parse().unwrap())
     );
     let setting = setting_on(&mut conn).await.unwrap();
     assert!(!setting.enabled);
-    assert!(setting.applies_on("2027-04-15".parse().unwrap()));
-    assert!(!setting.applies_on("2027-05-01".parse().unwrap()));
-    // The purchase of April keeps its grids as booked when they are
+    assert!(setting.applies_on("2027-07-15".parse().unwrap()));
+    assert!(!setting.applies_on("2027-08-01".parse().unwrap()));
+    // The purchase of July keeps its grids as booked when they are
     // recomputed after the KOR ended.
     let entry: Uuid =
         sqlx::query_scalar("SELECT journal_entry_id FROM purchase_invoices WHERE id = $1")
@@ -1439,8 +1451,8 @@ async fn nl_vat_return(url: String) {
     .await
     .unwrap();
     assert_eq!(grids, 0);
-    // From May: VAT again.
-    let after = sales_draft(&pool, 9, 1, "2027-05-03", TAX_21, "10.00").await;
+    // From August: VAT again.
+    let after = sales_draft(&pool, 9, 1, "2027-08-03", TAX_21, "10.00").await;
     assert_eq!(
         finalize_sale(&pool, after).await.unwrap(),
         FinalizeOutcome::Finalized

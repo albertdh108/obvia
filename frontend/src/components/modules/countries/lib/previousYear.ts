@@ -33,3 +33,17 @@ export function previousYearToAsk(
     const from = books?.from;
     return from && from <= `${previous}-01-01` ? null : previous;
 }
+
+/**
+ * The year of `start` when the books in Obvia start after its 1 January:
+ * then the owner gives the turnover of that year before the books.
+ */
+export function beforeBooksYearToAsk(
+    start: string,
+    books: SmallBusiness["books"],
+): number | null {
+    const year = Number(start.slice(0, 4));
+    if (!start || !Number.isFinite(year)) return null;
+    const from = books?.from;
+    return from && from <= `${year}-01-01` ? null : year;
+}

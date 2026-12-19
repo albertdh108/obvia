@@ -77,14 +77,17 @@ export default function Settings() {
                             </AccordionItem>
                         </Can>
                         {pack?.small_business_limit && (
-                            <AccordionItem value="item-4">
-                                <AccordionTrigger>
-                                    {t("small_business.title")}
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <SmallBusinessPanel />
-                                </AccordionContent>
-                            </AccordionItem>
+                            // The status asks vat_returns.view.
+                            <Can module="vat_returns" action="view">
+                                <AccordionItem value="item-4">
+                                    <AccordionTrigger>
+                                        {t("small_business.title")}
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                        <SmallBusinessPanel />
+                                    </AccordionContent>
+                                </AccordionItem>
+                            </Can>
                         )}
                     </Accordion>
                 </CardContent>

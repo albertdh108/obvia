@@ -40,7 +40,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { Can } from "@/components/modules/access/Can";
 import { saveSmallBusiness, smallBusiness } from "./lib/slice";
 import type { SmallBusiness, SmallBusinessErrors } from "./lib/schemas";
-import { previousYearToAsk } from "./lib/previousYear";
+import { beforeBooksYearToAsk, previousYearToAsk } from "./lib/previousYear";
 
 /**
  * The small business exemption of the company's country (NL: the KOR): on
@@ -55,6 +55,7 @@ export default function SmallBusinessPanel() {
     const [startDate, setStartDate] = React.useState("");
     const [endDate, setEndDate] = React.useState("");
     const [previousTurnover, setPreviousTurnover] = React.useState("");
+    const [beforeBooks, setBeforeBooks] = React.useState("");
     const [limitCrossed, setLimitCrossed] = React.useState(false);
     const [errors, setErrors] = React.useState<SmallBusinessErrors | null>(
         null,
@@ -67,15 +68,24 @@ export default function SmallBusinessPanel() {
         setStartDate(data.start_date ?? "");
         setEndDate("");
         setPreviousTurnover("");
+        setBeforeBooks("");
         setLimitCrossed(false);
     };
 
     const askYear =
         status && enabled ? previousYearToAsk(startDate, status.books) : null;
-    const enteredBefore =
-        askYear === null
+    const lastFigure = (year: number | null, part: string) =>
+        year === null
             ? undefined
-            : status?.books?.entered?.find((e) => e.year === askYear)?.amount;
+            : status?.books?.entered?.find(
+                  (e) => e.year === year && e.part === part,
+              )?.amount;
+    const enteredBefore = lastFigure(askYear, "year");
+    const beforeYear =
+        status && enabled
+            ? beforeBooksYearToAsk(startDate, status.books)
+            : null;
+    const enteredBeforeBooks = lastFigure(beforeYear, "before_books");
 
     useEffect(() => {
         let active = true;
@@ -107,6 +117,10 @@ export default function SmallBusinessPanel() {
                         askYear === null
                             ? null
                             : previousTurnover || enteredBefore || null,
+                    before_books_turnover:
+                        beforeYear === null
+                            ? null
+                            : beforeBooks || enteredBeforeBooks || null,
                     limit_crossed: !enabled && limitCrossed,
                 },
             }),
@@ -181,6 +195,33 @@ export default function SmallBusinessPanel() {
                         <FieldDescription>
                             {t("small_business.previous_year_turnover_hint", {
                                 year: askYear,
+                            })}
+                        </FieldDescription>
+                    </Field>
+                )}
+                {beforeYear !== null && (
+                    <Field data-invalid={!!errors?.before_books_turnover}>
+                        <FieldLabel htmlFor="small_business_before_books">
+                            {t("small_business.before_books_turnover", {
+                                year: beforeYear,
+                                from: status.books?.from ?? "",
+                            })}
+                        </FieldLabel>
+                        <Input
+                            id="small_business_before_books"
+                            inputMode="decimal"
+                            value={beforeBooks}
+                            placeholder={enteredBeforeBooks ?? ""}
+                            onChange={(e) => {
+                                setBeforeBooks(e.target.value);
+                                setErrors(null);
+                            }}
+                            aria-invalid={!!errors?.before_books_turnover}
+                        />
+                        <FieldErrorV2 error={errors?.before_books_turnover} />
+                        <FieldDescription>
+                            {t("small_business.before_books_turnover_hint", {
+                                year: beforeYear,
                             })}
                         </FieldDescription>
                     </Field>

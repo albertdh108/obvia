@@ -87,6 +87,9 @@ pub enum FinalizeOutcome {
     VatUnderExemption,
     /// The invoice brings the year's turnover over the exemption's limit.
     ExemptionLimitCrossed,
+    /// Refused under the small business exemption, with the message (an
+    /// intra-community line, the turnover before the books unknown).
+    ExemptionRefused(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -551,6 +554,9 @@ impl InvoicesRepository for PgPool {
                 sb::Check::Exempt(mention) => exemption_mention = Some(mention),
                 sb::Check::VatOnDocument => return Ok(FinalizeOutcome::VatUnderExemption),
                 sb::Check::LimitCrossed => return Ok(FinalizeOutcome::ExemptionLimitCrossed),
+                sb::Check::Refused(message) => {
+                    return Ok(FinalizeOutcome::ExemptionRefused(message));
+                }
             }
         }
         let display = format!("{year}/{number:05}");

@@ -45,7 +45,7 @@ GET    /api/bank_statements/open_documents bank:view
 GET    /api/countries member
 GET    /api/countries/company member
 GET    /api/countries/legal_mentions member
-GET    /api/countries/small_business member
+GET    /api/countries/small_business vat_returns:view
 GET    /api/customers/get contacts:view
 GET    /api/customers/get_full contacts:view
 GET    /api/customers/get_resolved contacts:view

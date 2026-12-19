@@ -17,22 +17,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
--- The owner's figure for the turnover of a calendar year the books in Obvia
--- do not cover, for the switch of the small business exemption (Wet OB
--- art. 25a lid 1: not more than the limit in the previous calendar year).
--- Append-only: a new figure is a new row; the last one of a year counts,
--- and who entered it and when stays (backend/src/countries/small_business.rs).
+-- The owner's figures for the turnover the books in Obvia do not hold, for
+-- the small business exemption (Wet OB art. 25a lid 1: not more than the
+-- limit in the previous calendar year and in the current one): part 'year'
+-- is a whole calendar year (the year before the start), part
+-- 'before_books' the part of a year before the books start (1 January to
+-- the day before). Append-only: a new figure is a new row; the last one of
+-- a year and part counts, and who entered it and when stays
+-- (backend/src/countries/small_business.rs).
 CREATE TABLE small_business_prior_turnover
 (
     id            uuid PRIMARY KEY        DEFAULT uuidv7(),
     year          integer        NOT NULL CHECK (year BETWEEN 1900 AND 9999),
+    part          varchar(16)    NOT NULL CHECK (part IN ('year', 'before_books')),
     amount        numeric(15, 2) NOT NULL CHECK (amount >= 0),
     entered_by_id uuid           NOT NULL REFERENCES users (id),
     entered_at    timestamptz    NOT NULL DEFAULT now()
 );
 
 CREATE INDEX idx_small_business_prior_turnover_year
-    ON small_business_prior_turnover (year, entered_at);
+    ON small_business_prior_turnover (year, part, entered_at);
 
 CREATE FUNCTION small_business_prior_turnover_append_only() RETURNS trigger AS
 $$

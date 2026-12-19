@@ -418,17 +418,29 @@ pub async fn put_small_business<A: AppStateInterface>(
                 json!({ "start_date": small_business::START_DATE_REQUIRED }),
             ));
         }
-        if switch
-            .previous_year_turnover
-            .as_deref()
-            .is_some_and(|text| {
-                bigdecimal::BigDecimal::from_str(text.trim())
-                    .map_or(true, |amount| amount < bigdecimal::BigDecimal::zero())
+        // An amount of zero or more with at most two decimals (not cut).
+        let wrong = |text: &Option<String>| {
+            text.as_deref().is_some_and(|text| {
+                bigdecimal::BigDecimal::from_str(text.trim()).map_or(true, |amount| {
+                    amount < bigdecimal::BigDecimal::zero() || amount.fractional_digit_count() > 2
+                })
             })
-        {
-            return Err(AccountingServiceError::Fields(json!({
-                "previous_year_turnover": small_business::PREVIOUS_YEAR_TURNOVER_INVALID
-            })));
+        };
+        let mut fields = serde_json::Map::new();
+        if wrong(&switch.previous_year_turnover) {
+            fields.insert(
+                "previous_year_turnover".into(),
+                small_business::PREVIOUS_YEAR_TURNOVER_INVALID.into(),
+            );
+        }
+        if wrong(&switch.before_books_turnover) {
+            fields.insert(
+                "before_books_turnover".into(),
+                small_business::BEFORE_BOOKS_TURNOVER_INVALID.into(),
+            );
+        }
+        if !fields.is_empty() {
+            return Err(AccountingServiceError::Fields(fields.into()));
         }
         let repo = app_state.countries_repo(tenant_id)?;
         let country = repo.company_country().await?;
@@ -442,6 +454,13 @@ pub async fn put_small_business<A: AppStateInterface>(
             ) => {
                 return Err(AccountingServiceError::Fields(
                     json!({ "previous_year_turnover": message }),
+                ));
+            }
+            small_business::SwitchPlan::Refused(
+                message @ small_business::BEFORE_BOOKS_TURNOVER_REQUIRED,
+            ) => {
+                return Err(AccountingServiceError::Fields(
+                    json!({ "before_books_turnover": message }),
                 ));
             }
             small_business::SwitchPlan::Refused(
@@ -617,7 +636,7 @@ mod tests {
         .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
         // The previous year's turnover is an amount of zero or more.
-        for wrong in ["-1", "abc"] {
+        for wrong in ["-1", "abc", "1.234"] {
             let response = call(
                 "PUT",
                 Some(json!({
@@ -635,6 +654,22 @@ mod tests {
                 small_business::PREVIOUS_YEAR_TURNOVER_INVALID
             );
         }
+        let response = call(
+            "PUT",
+            Some(json!({
+                "enabled": true,
+                "start_date": "2027-01-01",
+                "before_books_turnover": "10.001"
+            })),
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let body = extract_json_response(response).await;
+        assert_eq!(
+            body["error"]["fields"]["before_books_turnover"],
+            small_business::BEFORE_BOOKS_TURNOVER_INVALID
+        );
 
         let response = call("PUT", Some(json!({ "enabled": false, "start_date": null })))
             .await

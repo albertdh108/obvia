@@ -692,7 +692,7 @@ export const en: Translation = {
         remaining: "Left until the limit",
         limit_reached:
             "The turnover has reached the limit of the scheme: nothing more fits under it. Turn the scheme off and invoice with VAT.",
-        notice: "Ask the Belastingdienst for the scheme at least four weeks before the start of the return period it is to apply from (Wet OB art. 25a para. 5).",
+        notice: "The scheme starts on the first day of a VAT return period. Ask the Belastingdienst for it at least four weeks before that day (Wet OB art. 25a para. 5).",
         end_date: "Last day of the scheme",
         end_date_hint:
             "Empty: the last day of the current VAT return period (a voluntary end takes effect on the first day of the next period). Invoices issued under the scheme stay as they are.",
@@ -701,6 +701,9 @@ export const en: Translation = {
         previous_year_turnover: "Turnover {{year}}",
         previous_year_turnover_hint:
             "Obvia does not hold the books of all of {{year}}. Enter the turnover of that year by the rules above; it is kept with your name.",
+        before_books_turnover: "Turnover {{year}} before the books ({{from}})",
+        before_books_turnover_hint:
+            "The books in Obvia start after 1 January {{year}}. Enter the turnover of {{year}} up to that day by the rule above; it is added to the year and kept with your name.",
         limit_crossed: "The limit is crossed: the scheme ends at once",
         limit_crossed_hint:
             "Then the last day may fall in the middle of a period; the invoice that crosses the limit carries VAT.",

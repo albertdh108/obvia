@@ -54,10 +54,34 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Obvia n’a pas la comptabilité de toute l’année civile précédente : saisissez le chiffre d’affaires de cette année",
     },
     Entry {
-        hu: "Az előző év forgalma egy nem negatív összeg legyen, pl. 18250.00",
-        en: "The turnover of the previous year must be an amount of zero or more, e.g. 18250.00",
-        nl: "De omzet van het vorige jaar moet een bedrag van nul of meer zijn, bv. 18250.00",
-        fr: "Le chiffre d’affaires de l’année précédente doit être un montant positif ou nul, p. ex. 18250.00",
+        hu: "Az előző év forgalma egy nem negatív összeg legyen, legfeljebb két tizedessel, pl. 18250.00",
+        en: "The turnover of the previous year must be an amount of zero or more with at most two decimals, e.g. 18250.00",
+        nl: "De omzet van het vorige jaar moet een bedrag van nul of meer zijn, met hoogstens twee decimalen, bv. 18250.00",
+        fr: "Le chiffre d’affaires de l’année précédente doit être un montant positif ou nul avec au plus deux décimales, p. ex. 18250.00",
+    },
+    Entry {
+        hu: "Kisvállalkozói mentesség (KOR) alatt nincs Közösségen belüli mentes értékesítés (K): az értékesítés a KOR mentessége alá esik, a sor E kategóriával készüljön (2006/112/EK irányelv 139. cikk (1) bek.)",
+        en: "Under the small business scheme (KOR) there is no exempt intra-Community supply (K): the supply falls under the KOR exemption, so give the line category E (directive 2006/112/EC art. 139(1))",
+        nl: "Onder de kleineondernemersregeling (KOR) bestaat geen vrijgestelde intracommunautaire levering (K): de levering valt onder de vrijstelling van de KOR, geef de regel categorie E (richtlijn 2006/112/EG art. 139 lid 1)",
+        fr: "Sous le régime des petites entreprises (KOR), il n’y a pas de livraison intracommunautaire exonérée (K) : l’opération relève de l’exonération du KOR, donnez à la ligne la catégorie E (directive 2006/112/CE art. 139, par. 1)",
+    },
+    Entry {
+        hu: "Az Obvia könyvelése január 1. után kezdődik: adja meg az év forgalmát a könyvelés kezdete előttről a mentesség beállításainál",
+        en: "The books in Obvia start after 1 January: enter the turnover of the year before the books start in the settings of the scheme",
+        nl: "De boekhouding in Obvia begint na 1 januari: vul bij de instellingen van de regeling de omzet van het jaar vóór het begin van de boekhouding in",
+        fr: "La comptabilité dans Obvia commence après le 1er janvier : saisissez dans les réglages du régime le chiffre d’affaires de l’année avant le début de la comptabilité",
+    },
+    Entry {
+        hu: "A könyvelés előtti forgalom egy nem negatív összeg legyen, legfeljebb két tizedessel",
+        en: "The turnover before the books must be an amount of zero or more with at most two decimals",
+        nl: "De omzet vóór de boekhouding moet een bedrag van nul of meer zijn, met hoogstens twee decimalen",
+        fr: "Le chiffre d’affaires avant la comptabilité doit être un montant positif ou nul avec au plus deux décimales",
+    },
+    Entry {
+        hu: "A mentesség csak egy áfabevallási időszak első napján kezdődhet; a következő: {0}",
+        en: "The scheme can only start on the first day of a VAT return period; the next one: {0}",
+        nl: "De regeling kan alleen ingaan op de eerste dag van een aangiftetijdvak; de volgende: {0}",
+        fr: "Le régime ne peut commencer que le premier jour d’une période de déclaration TVA ; la prochaine : {0}",
     },
     Entry {
         hu: "Az előző naptári év forgalma meghaladja a kisvállalkozói mentesség határát",

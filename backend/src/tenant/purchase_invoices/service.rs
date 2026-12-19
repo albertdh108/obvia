@@ -380,7 +380,8 @@ where
             FinalizeOutcome::SettingsIncomplete
             | FinalizeOutcome::SellerIncomplete
             | FinalizeOutcome::VatUnderExemption
-            | FinalizeOutcome::ExemptionLimitCrossed => rule(PURCHASE_SETTINGS_INCOMPLETE),
+            | FinalizeOutcome::ExemptionLimitCrossed
+            | FinalizeOutcome::ExemptionRefused(_) => rule(PURCHASE_SETTINGS_INCOMPLETE),
             FinalizeOutcome::JournalInactive => rule(JOURNAL_INACTIVE),
             FinalizeOutcome::NoFiscalYear => rule(NO_FISCAL_YEAR),
             FinalizeOutcome::NoFiscalYearForLateBooking => {

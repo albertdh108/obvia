@@ -26,7 +26,7 @@ import {
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SmallBusinessPanel from "./SmallBusinessPanel";
-import { previousYearToAsk } from "./lib/previousYear";
+import { beforeBooksYearToAsk, previousYearToAsk } from "./lib/previousYear";
 import type { SmallBusiness } from "./lib/schemas";
 
 const mocks = vi.hoisted(() => ({
@@ -85,6 +85,7 @@ describe("small business exemption (KOR)", () => {
                         start_date: "2027-01-01",
                         end_date: null,
                         previous_year_turnover: null,
+                        before_books_turnover: null,
                         limit_crossed: false,
                     },
                 },
@@ -123,6 +124,7 @@ describe("small business exemption (KOR)", () => {
                         start_date: "2027-07-01",
                         end_date: "2027-09-30",
                         previous_year_turnover: null,
+                        before_books_turnover: null,
                         limit_crossed: false,
                     },
                 },
@@ -138,6 +140,7 @@ describe("small business exemption (KOR)", () => {
                 entered: [
                     {
                         year: 2026,
+                        part: "year",
                         amount: "15000.00",
                         entered_at: "2026-12-10T10:00:00Z",
                     },
@@ -165,6 +168,7 @@ describe("small business exemption (KOR)", () => {
                         start_date: "2027-04-01",
                         end_date: null,
                         previous_year_turnover: "15000.00",
+                        before_books_turnover: null,
                         limit_crossed: false,
                     },
                 },
@@ -183,6 +187,7 @@ describe("small business exemption (KOR)", () => {
                         start_date: "2027-04-01",
                         end_date: null,
                         previous_year_turnover: "16000",
+                        before_books_turnover: null,
                         limit_crossed: false,
                     },
                 },
@@ -199,6 +204,42 @@ describe("small business exemption (KOR)", () => {
         );
         expect(previousYearToAsk("2027-04-01", null)).toBe(2026);
         expect(previousYearToAsk("", null)).toBe(null);
+    });
+
+    it("asks the turnover before the books when they start after 1 January", async () => {
+        answer({ ...KOR, books: { from: "2027-03-01", entered: [] } });
+        render(<SmallBusinessPanel />);
+        await screen.findByTestId("small-business-turnover");
+        fireEvent.click(screen.getByRole("checkbox"));
+        fireEvent.change(screen.getByLabelText("Kezdőnap"), {
+            target: { value: "2027-04-01" },
+        });
+        fireEvent.change(
+            screen.getByLabelText(
+                "Árbevétel 2027 a könyvelés kezdete előtt (2027-03-01)",
+            ),
+            { target: { value: "9000" } },
+        );
+        fireEvent.click(screen.getByRole("button"));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "save",
+                payload: {
+                    setting: {
+                        enabled: true,
+                        start_date: "2027-04-01",
+                        end_date: null,
+                        previous_year_turnover: null,
+                        before_books_turnover: "9000",
+                        limit_crossed: false,
+                    },
+                },
+            }),
+        );
+        expect(beforeBooksYearToAsk("2027-04-01", { from: "2027-01-01" })).toBe(
+            null,
+        );
+        expect(beforeBooksYearToAsk("2027-04-01", null)).toBe(2027);
     });
 
     it("ends at once when the limit is crossed", async () => {
@@ -224,6 +265,7 @@ describe("small business exemption (KOR)", () => {
                         start_date: "2027-01-01",
                         end_date: "2027-05-20",
                         previous_year_turnover: null,
+                        before_books_turnover: null,
                         limit_crossed: true,
                     },
                 },

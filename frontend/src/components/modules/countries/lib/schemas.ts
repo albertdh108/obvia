@@ -190,6 +190,8 @@ export const smallBusinessSchema = z.looseObject({
                 .array(
                     z.looseObject({
                         year: z.number(),
+                        /** "year" (the whole year) or "before_books". */
+                        part: z.string(),
                         amount: z.string(),
                         entered_at: z.string(),
                     }),
@@ -206,6 +208,7 @@ export const smallBusinessErrorsSchema = z.looseObject({
     start_date: z.string().nullish(),
     end_date: z.string().nullish(),
     previous_year_turnover: z.string().nullish(),
+    before_books_turnover: z.string().nullish(),
 });
 export type SmallBusinessErrors = z.infer<typeof smallBusinessErrorsSchema>;
 export const isSmallBusinessErrors = schemaGuard(smallBusinessErrorsSchema);

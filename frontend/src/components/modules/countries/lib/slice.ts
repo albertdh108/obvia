@@ -59,6 +59,7 @@ export const saveSmallBusiness = createApiThunk(
                 start_date: string | null;
                 end_date?: string | null;
                 previous_year_turnover?: string | null;
+                before_books_turnover?: string | null;
                 limit_crossed?: boolean;
             };
         },

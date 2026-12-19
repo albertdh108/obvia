@@ -693,7 +693,7 @@ export const nl: Translation = {
         remaining: "Nog tot de grens",
         limit_reached:
             "De omzet heeft de grens van de regeling bereikt: er past niets meer onder. Zet de regeling uit en factureer met btw.",
-        notice: "Meld u minstens vier weken voor het begin van het aangiftetijdvak waarin de regeling moet ingaan aan bij de Belastingdienst (Wet OB art. 25a lid 5).",
+        notice: "De regeling gaat in op de eerste dag van een aangiftetijdvak. Meld u minstens vier weken voor die dag aan bij de Belastingdienst (Wet OB art. 25a lid 5).",
         end_date: "Laatste dag van de regeling",
         end_date_hint:
             "Leeg: de laatste dag van het lopende aangiftetijdvak (vrijwillig stoppen geldt vanaf de eerste dag van het volgende tijdvak). Facturen onder de regeling blijven zoals ze zijn.",
@@ -702,6 +702,9 @@ export const nl: Translation = {
         previous_year_turnover: "Omzet {{year}}",
         previous_year_turnover_hint:
             "Obvia heeft de boekhouding van heel {{year}} niet. Vul de omzet van dat jaar in volgens de regel hierboven; die wordt met uw naam bewaard.",
+        before_books_turnover: "Omzet {{year}} vóór de boekhouding ({{from}})",
+        before_books_turnover_hint:
+            "De boekhouding in Obvia begint na 1 januari {{year}}. Vul de omzet van {{year}} tot die dag in volgens de regel hierboven; die telt mee voor het jaar en wordt met uw naam bewaard.",
         limit_crossed: "De grens is overschreden: de regeling stopt meteen",
         limit_crossed_hint:
             "Dan mag de laatste dag midden in een tijdvak vallen; de factuur die de grens overschrijdt, krijgt btw.",

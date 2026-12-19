@@ -758,6 +758,18 @@ and `opgaaf_icp_on_a_database` (a KOR ending on 15 November: October
 refused, November and the fourth-quarter return filed, a fully covered
 quarter refused).
 
+### Review of the issue #4 fixes (19 Dec 2026)
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | Tenant migration version 20261218100000 was used twice (`access_audit_events` on `main`, `small_business_exemption` here): sqlx refuses the second file on a new database and skips it on one that has main's | the seven NL migrations are now 20261224090000-20261224150000, in their order, after main's latest. A unit test (`common::database::migration_versions`) fails on a version used twice in `migrations/main` or `migrations/tenant`. The database tests passed because their scratch database was built file by file with psql, which never compares versions; it is now built through sqlx (`tenant_migrations_on_a_database`), as the server does |
+| 2 | K lines were allowed under the KOR | a supplier under the exemption has no intra-community exemption (directive 2006/112 art. 139(1), second subparagraph): a K line is refused with that message (the supply falls under the KOR exemption, category E). K still counts towards the limit |
+| 3 | The start year could be undercounted when the books start after 1 January | as for the previous year: the owner enters the turnover from 1 January to the day before the books (part `before_books` of `small_business_prior_turnover`, append-only); it is added to the year's turnover at switch-on and at each invoice check. Without it the switch and the invoice are refused, never 0 |
+| 4 | The same start date returned "unchanged" before the figure check, and the figure was stored | a figure the switch carries is checked against the limit in every path; a refused switch stores nothing |
+| 5 | The KOR could start on any day | from the first day of a VAT return period (art. 25a lid 5), else refused with the next such day |
+| 6 | Small points | the default voluntary end is the end of the current period (never one already over); the domestic test is one SQL rule for the draft (customer address) and the final invoice (its copy); amounts with more than two decimals are refused, not cut |
+| 7 | `GET /api/countries/small_business` for every member | `vat_returns:view` (see docs/access-control.md) |
+
 ### Before D10 (from issue #4)
 
 For the accountant, or still to build before the pack is complete. The
@@ -768,8 +780,10 @@ issue's examples are not taken over as they stand (a voluntary end on
 |---|---|
 | KOR turnover | the sale of business assets (left out of the jaaromzet) and the exemptions that do not count cannot be told from the VAT category: they count now; services to customers outside the EU booked as G count, booked as O do not |
 | KOR re-entry | which year counts when the KOR ends on 31 December (the stop takes effect on 1 January): Obvia takes the year of the last day under the KOR |
+| KOR categories | domestic reverse charge (AE) is allowed under the KOR and counts towards the limit; the refusal of K under the KOR (art. 139(1)) and its message: both to confirm |
+| KOR turnover sources | sales booked as plain journal entries, without an invoice, are not counted; the VAT category is the line's tax as it is now (lines keep no copy of it) |
+| KOR periods | the end of a return period follows the company's current month or quarter setting: Obvia keeps no history of it, so a change of period type is not seen in older dates |
 | KOR returns | incidental returns under the KOR (e.g. intra-Community acquisitions, reverse charge received) are not made: a period fully under the KOR has no return |
-| KOR start | books that start in the middle of the start year: the turnover of that year before the books is not asked |
 | ICP services | services by the period of supply, not the invoice date: needs a supply date (and service period) on the invoice in the core; existing invoices are not given invented dates |
 | ICP corrections | a correction of an earlier listing kept apart from a credit note, with the original period, number and amounts, and its history |
 | XAF | an injected creation date so a Dutch golden file can be made; opening balances over several fiscal years, partial years and large data sets tested; the XSD check in CI where the licence allows |

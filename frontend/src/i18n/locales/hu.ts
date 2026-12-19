@@ -696,7 +696,7 @@ export const hu = {
         remaining: "Hátralévő a határig",
         limit_reached:
             "Az árbevétel elérte a mentesség határát: több nem fér alá. Kapcsolja ki a mentességet, és számlázzon áfával.",
-        notice: "A mentességet legalább négy héttel annak a bevallási időszaknak a kezdete előtt kell kérni a Belastingdienstnél, amelytől alkalmazni kívánja (Wet OB 25a. cikk 5. bek.).",
+        notice: "A mentesség egy áfabevallási időszak első napján kezdődik. Legalább négy héttel e nap előtt kell kérni a Belastingdienstnél (Wet OB 25a. cikk 5. bek.).",
         end_date: "A mentesség utolsó napja",
         end_date_hint:
             "Üresen: a folyó áfabevallási időszak utolsó napja (az önkéntes kilépés a következő időszak első napjától hatályos). A mentesség alatt kiállított számlák változatlanok maradnak.",
@@ -705,6 +705,10 @@ export const hu = {
         previous_year_turnover: "Árbevétel {{year}}",
         previous_year_turnover_hint:
             "Az Obviában nincs meg {{year}} teljes könyvelése. Adja meg az év árbevételét a fenti szabály szerint; a nevével együtt őrizzük meg.",
+        before_books_turnover:
+            "Árbevétel {{year}} a könyvelés kezdete előtt ({{from}})",
+        before_books_turnover_hint:
+            "Az Obvia könyvelése {{year}}. január 1. után kezdődik. Adja meg {{year}} árbevételét addig a napig a fenti szabály szerint; az évhez adjuk, és a nevével együtt őrizzük meg.",
         limit_crossed: "A határ átlépve: a mentesség azonnal megszűnik",
         limit_crossed_hint:
             "Ekkor az utolsó nap egy időszak közepére is eshet; a határt átlépő számla áfás.",
