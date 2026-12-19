@@ -204,3 +204,92 @@ impl DatabaseMigrator for PgPoolManager {
         Ok(())
     }
 }
+
+/// Every migration of a directory has its own version. Two files with the
+/// same version (say one from `main` and one from a country branch, as
+/// 20261218100000 once was) make sqlx refuse or skip one of them on a real
+/// database, while a scratch database built file by file looks fine.
+#[cfg(test)]
+mod migration_versions {
+    use std::collections::BTreeMap;
+
+    /// The names per version in `migrations/<dir>`.
+    fn names(dir: &str) -> BTreeMap<String, Vec<String>> {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("migrations")
+            .join(dir);
+        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for entry in std::fs::read_dir(&path).unwrap() {
+            let file = entry.unwrap().file_name().into_string().unwrap();
+            let Some(stem) = file.strip_suffix(".sql") else {
+                continue;
+            };
+            let stem = stem.trim_end_matches(".up").trim_end_matches(".down");
+            let (version, name) = stem.split_once('_').unwrap_or((stem, ""));
+            let list = names.entry(version.to_string()).or_default();
+            if !list.iter().any(|n| n == name) {
+                list.push(name.to_string());
+            }
+        }
+        names
+    }
+
+    #[test]
+    fn every_migration_has_its_own_version() {
+        for dir in ["main", "tenant"] {
+            let names = names(dir);
+            assert!(!names.is_empty(), "migrations/{dir} is empty");
+            let twice: Vec<_> = names.iter().filter(|(_, n)| n.len() > 1).collect();
+            assert!(
+                twice.is_empty(),
+                "migrations/{dir}: a version used twice: {twice:?}"
+            );
+        }
+    }
+
+    /// The migrations as sqlx embeds them: each version once.
+    #[test]
+    fn sqlx_embeds_each_version_once() {
+        for (dir, migrator) in [
+            ("main", sqlx::migrate!("./migrations/main")),
+            ("tenant", sqlx::migrate!("./migrations/tenant")),
+        ] {
+            let mut seen = std::collections::BTreeSet::new();
+            for m in migrator.iter() {
+                if m.migration_type.is_down_migration() {
+                    continue;
+                }
+                assert!(
+                    seen.insert(m.version),
+                    "migrations/{dir}: version {} used twice",
+                    m.version
+                );
+            }
+            assert_eq!(seen.len(), names(dir).len(), "migrations/{dir}");
+        }
+    }
+
+    /// The tenant migrations through sqlx, as the server runs them, on an
+    /// empty scratch database: the way to build the database the other
+    /// `*_on_a_database` tests need (building it file by file with psql
+    /// does not see a version used twice).
+    ///
+    ///   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch \
+    ///     cargo test tenant_migrations_on_a_database -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn tenant_migrations_on_a_database() {
+        let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+            return;
+        };
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let migrator = sqlx::migrate!("./migrations/tenant");
+        migrator.run(&pool).await.unwrap();
+        let applied: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(applied as usize, names("tenant").len());
+    }
+}
