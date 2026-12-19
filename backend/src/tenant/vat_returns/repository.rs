@@ -33,6 +33,7 @@ use crate::tenant::vat_return::record::{
     ENTRIES_WITHOUT_GRIDS, NO_GRIDS, has_vat_return, pack_on, regrade_period,
 };
 use crate::tenant::vat_return::xml::{self, XmlError, amount};
+use crate::tenant::vat_returns::dto::EDITABLE_GRIDS;
 use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
@@ -146,6 +147,23 @@ fn decimal_map(value: &Value) -> BTreeMap<String, BigDecimal> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// The manual grids after an update: the editable grids as entered (an
+/// empty one removed), every other stored grid kept (grid 91 of an older
+/// return, no longer editable, is not lost).
+fn merge_manual(stored: &Value, entered: BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let mut merged: BTreeMap<String, String> = stored
+        .as_object()
+        .map(|m| {
+            m.iter()
+                .filter(|(k, _)| !EDITABLE_GRIDS.contains(&k.as_str()))
+                .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
+                .collect()
+        })
+        .unwrap_or_default();
+    merged.extend(entered);
+    merged
 }
 
 fn text_map(grids: &BTreeMap<String, BigDecimal>) -> BTreeMap<String, String> {
@@ -449,11 +467,12 @@ impl VatReturnsRepository for PgPool {
         manual: BTreeMap<String, String>,
     ) -> RepositoryResult<UpdateOutcome> {
         let mut tx = self.begin().await?;
-        let (status, current): (String, DateTime<Utc>) =
-            sqlx::query_as("SELECT status, updated_at FROM vat_returns WHERE id = $1 FOR UPDATE")
-                .bind(id)
-                .fetch_one(&mut *tx)
-                .await?;
+        let (status, current, stored): (String, DateTime<Utc>, Value) = sqlx::query_as(
+            "SELECT status, updated_at, manual_grids FROM vat_returns WHERE id = $1 FOR UPDATE",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
         if status != "draft" {
             return Ok(UpdateOutcome::Closed);
         }
@@ -462,7 +481,7 @@ impl VatReturnsRepository for PgPool {
         }
         sqlx::query("UPDATE vat_returns SET manual_grids = $2 WHERE id = $1")
             .bind(id)
-            .bind(serde_json::to_value(&manual).unwrap_or_default())
+            .bind(serde_json::to_value(merge_manual(&stored, manual)).unwrap_or_default())
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -809,5 +828,28 @@ impl VatReturnsRepository for PgPool {
             .await?;
         tx.commit().await?;
         Ok(DeleteOutcome::Deleted)
+    }
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Saving the grids of an older draft keeps its stored grid 91, which
+    /// the form no longer carries; 61 and 62 are replaced, an empty one
+    /// removed.
+    #[test]
+    fn saving_keeps_grids_no_longer_editable() {
+        let stored = json!({"61": "5.00", "62": "7.00", "91": "1200.00"});
+        let entered = BTreeMap::from([("61".to_string(), "10.00".to_string())]);
+        assert_eq!(
+            merge_manual(&stored, entered),
+            BTreeMap::from([
+                ("61".to_string(), "10.00".to_string()),
+                ("91".to_string(), "1200.00".to_string()),
+            ])
+        );
+        assert_eq!(merge_manual(&json!({}), BTreeMap::new()), BTreeMap::new());
     }
 }

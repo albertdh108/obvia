@@ -213,6 +213,18 @@ export default function View() {
                 </div>
             );
         }
+        if (isAbolishedGrid(code))
+            return (
+                <div>
+                    {formatAmount(gridAmount(data, code))}
+                    <p
+                        className="text-xs text-muted-foreground"
+                        data-testid={`grid-${code}-abolished`}
+                    >
+                        {t("vat.grid_91_abolished")}
+                    </p>
+                </div>
+            );
         return formatAmount(gridAmount(data, code));
     };
 

@@ -1509,6 +1509,24 @@ export const nl: Translation = {
             "Ongeldig Belgisch btw-nummer (controlegetal): de listing kan pas worden ingediend als deze klanten zijn verbeterd.",
         client_listing_hint:
             "Klanten met een Belgisch btw-nummer en minstens 250 euro omzet in het jaar.",
+        client_listing_warnings:
+            "Het land van het btw-nummer van deze klanten is onzeker (geen landcode): ze staan niet in de XML, de listing wordt niet tegengehouden. Zijn ze Belgisch, zet dan BE voor het nummer.",
+        listing_warnings: {
+            country_unknown:
+                "land onbekend (geen landcode en geen land in het adres)",
+            foreign_address: "nummer lijkt Belgisch, adres is buitenlands",
+        },
+        intra_listing_invalid:
+            "Deze klanten kunnen niet op de opgave: verbeter ze voor u de XML downloadt.",
+        intra_problems: {
+            vat_missing: "geen btw-nummer",
+            vat_invalid:
+                "geen geldig btw-nummer van een andere lidstaat (prefix en opbouw)",
+            xi_services:
+                "Noord-Iers nummer (XI): geldt alleen voor goederen, niet voor diensten (S)",
+        },
+        grid_91_abolished:
+            "Vak 91 is afgeschaft sinds december 2021; dit bedrag telt niet mee.",
     },
     fiches_28150: {
         error_profession_length:

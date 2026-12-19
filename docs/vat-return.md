@@ -114,7 +114,8 @@ periodieke btw-aangifte") and listed with its source in the "As built" part.
 - XX = 54 + 55 + 56 + 57 + 61 + 63; YY = 59 + 62 + 64.
 - XX > YY: grid 71 = XX − YY; otherwise grid 72 = YY − XX.
 - Grids 61 and 62 (corrections) are typed in on the return; all others are
-  computed and read-only. Grid 91 is no longer taken (see above).
+  computed and read-only. Grid 91 is no longer taken (see above); saving
+  61 and 62 keeps a grid 91 stored earlier (merged, not replaced).
 
 ### Supply kind
 
@@ -171,8 +172,15 @@ ALTER TABLE invoicing_settings
   year (sales grids 00–03, 45, 47 minus credit notes, per customer), with its
   VAT amount. XML `ClientListingConsignment`; "nihil" when empty is not
   needed (nothing is filed then).
-  - A Belgian number (prefix BE, or no prefix with a Belgian or no address)
-    is read with `countries::be::kbo::from_vat_number` (an old 9-digit
+  - Which numbers are Belgian (`vat_listings::repository::belgian_number`):
+    with a country prefix, only BE. Without one, the address country
+    decides: BE is Belgian; no address country is Belgian only when the
+    number looks Belgian (10 digits, or 9 of an old number), otherwise the
+    customer is shown as a warning "country unknown"; a foreign address with
+    a number that looks Belgian is shown as a warning "looks Belgian,
+    foreign address". Warnings (`warning`) are not in the total nor in the
+    XML and do not block it.
+  - A Belgian number is read with `countries::be::kbo::from_vat_number` (an old 9-digit
     number gets its leading 0) and must pass the check number (97 − the
     first eight digits modulo 97, `kbo::valid`). One that does not is not
     left out: the customer is listed apart with `invalid`, its turnover and
@@ -190,8 +198,12 @@ ALTER TABLE invoicing_settings
     prefix a member state other than Belgium on the first day of the period
     (EL, and XI for Northern Ireland, as the XSD `MSCountryCodeExclBE`), the
     format of that state (`countries::eu::vat_number_format_ok`), at most 12
-    characters after the prefix (XSD). A number that fails, or a missing
-    one, refuses the XML with a message per customer (name and number).
+    characters after the prefix (XSD); XI (Northern Ireland, EU VAT rules
+    for goods only, `goods_only` in `countries/eu/member_states.json`) is
+    refused for code S. A number that fails, or a missing one, refuses the
+    XML with a message per customer (name and number), one per line; the
+    rows carry the reason (`problem`) so the screen shows them before the
+    download.
 - Both read from the stored grid amounts and the customer recorded on the
   entry line (`customer_id`).
 
@@ -212,13 +224,17 @@ All input fields text.
   grid 71/72; "Nieuwe aangifte" for the next open period.
 - **Return view**: the grids grouped as on the official form (operations,
   incoming operations, VAT due, deductible VAT, balance), each clickable to
-  its lines; fields for 61 and 62 while draft (grid 91 only shown on an
-  older return that has it); "XML downloaden";
+  its lines; fields for 61 and 62 while draft (grid 91 shown read-only on
+  any return that has an amount stored in it, with the note that it is
+  abolished since December 2021 and does not count); "XML downloaden";
   "Afsluiten" with a confirmation that names the lock date.
 - **Listings**: "Klantenlisting" (year) and "Intracommunautaire opgave"
   (period) with a table and "XML downloaden"; on the client listing the
   customers with an invalid Belgian number are shown apart (not in the
-  total) and the download is off until they are corrected.
+  total) and the download is off until they are corrected; customers whose
+  country is in doubt are listed as warnings without blocking. On the
+  intra-Community listing the rows that cannot be filed are shown apart
+  with their reason and the download is off.
 - **Settings**: VAT period and the two settlement accounts.
 - **Tax rate form**: supply kind for K and AE.
 - Clear error when an action hits a locked period.
@@ -288,8 +304,8 @@ scratch database validated too.
 - **Non-deductible VAT** is reported in the base grid (81/82/83), as the
   form says, not left out.
 - **Grid 91** is abolished (December advance; law of 2 April 2021): not a
-  grid of the returns from October 2021 and not taken any more; older
-  returns keep and show a stored amount. It was never in the current XSD
+  grid of the returns from October 2021 and not taken any more; a stored
+  amount is kept and shown read-only on any return, never counted. It was never in the current XSD
   (NewTVA-in_v0_9 of 2023-12-31) nor written to the XML (issue #6).
 - **Client listing threshold**: more than 250 euro (form 725: "meer dan
   250,00 euro"), not "at least".
@@ -351,9 +367,9 @@ scratch database validated too.
 | GET `/api/vat_returns/without_grids?id=` | | as `lines`, amount "0.00": the posted documents of the period without grids |
 | GET `/api/vat_returns/xml?id=` | | XML file (frozen once closed) |
 | DELETE `/api/vat_returns/delete?uuid=` | | message |
-| GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat, invalid` |
+| GET `/api/vat_listings/clients?year=` | | `customer_id, name, vat_number, turnover, vat, invalid, warning` |
 | GET `/api/vat_listings/clients_xml?year=` | | XML file |
-| GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount` |
+| GET `/api/vat_listings/intra?period_start=&period_end=` | | `customer_id, name, vat_number, code, amount, problem` |
 | GET `/api/vat_listings/intra_xml?period_start=&period_end=` | whole month or quarter | XML file |
 | `/api/invoicing_settings` | `vat_period` (month, quarter; empty keeps), `vat_settlement_payable_account_id`, `vat_settlement_recoverable_account_id` (null or "" empty) | also `vat_settlement_*_account` names and read-only `vat_locked_until` |
 | `/api/taxes` | `supply_kind`: goods, services (K, AE), triangular (K), exempt_other (E) | `supply_kind` |
@@ -389,7 +405,8 @@ scratch database validated too.
 2. Bank statements in a closed period are refused although they carry no
    VAT; the owner decided "nothing"; confirm for bank journals.
 3. Northern Ireland (XI) counts as EU for goods only; services to XI are
-   still mapped as EU (44).
+   still mapped as EU (44), but the intra-Community listing refuses an XI
+   number with code S (issue #6).
 4. Grid 00 also takes Z (0 %) sales; the client listing counts 00, 01-03,
    45 and 47 minus 49. Customers that only do art. 44 exempt operations
    must be left off (form 725, 1.1); Obvia cannot know this.

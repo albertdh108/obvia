@@ -1512,6 +1512,24 @@ export const fr: Translation = {
             "Numéro de TVA belge non valable (chiffres de contrôle) : le listing ne peut être déposé qu’après correction de ces clients.",
         client_listing_hint:
             "Clients avec un numéro de TVA belge et au moins 250 euros de chiffre d'affaires dans l'année.",
+        client_listing_warnings:
+            "Le pays du numéro de TVA de ces clients est incertain (pas de préfixe de pays) : ils ne sont pas dans le XML et le listing n'est pas bloqué. S'ils sont belges, ajoutez BE devant le numéro.",
+        listing_warnings: {
+            country_unknown:
+                "pays inconnu (pas de préfixe de pays ni de pays dans l'adresse)",
+            foreign_address: "le numéro semble belge, l'adresse est étrangère",
+        },
+        intra_listing_invalid:
+            "Ces clients ne peuvent pas figurer dans le relevé : corrigez-les avant de télécharger le XML.",
+        intra_problems: {
+            vat_missing: "pas de numéro de TVA",
+            vat_invalid:
+                "pas un numéro de TVA valable d'un autre État membre (préfixe et format)",
+            xi_services:
+                "numéro nord-irlandais (XI) : valable pour les biens seulement, pas pour les services (S)",
+        },
+        grid_91_abolished:
+            "La grille 91 est supprimée depuis décembre 2021 ; ce montant n'est pas pris en compte.",
     },
     fiches_28150: {
         error_profession_length:

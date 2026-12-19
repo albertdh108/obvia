@@ -24,6 +24,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,6 +168,93 @@ describe("listings", () => {
         expect(screen.getByTestId("total-turnover")).toHaveTextContent(
             /1\s?000,00/,
         );
+        expect(screen.getByRole("button", { name: /XML/ })).toBeDisabled();
+    });
+
+    it("show customers whose country is in doubt as warnings, without blocking", async () => {
+        mocks.responses["clients"] = [
+            {
+                customer_id: "c-1",
+                name: "Klant nv",
+                vat_number: "BE0123456749",
+                turnover: "1000.00",
+                vat: "210.00",
+                invalid: false,
+                warning: null,
+            },
+            {
+                customer_id: "c-4",
+                name: "Zonder land",
+                vat_number: "12345",
+                turnover: "300.00",
+                vat: "63.00",
+                invalid: false,
+                warning: "country_unknown",
+            },
+            {
+                customer_id: "c-5",
+                name: "Buitenlands adres",
+                vat_number: "0987654394",
+                turnover: "600.00",
+                vat: "126.00",
+                invalid: false,
+                warning: "foreign_address",
+            },
+        ];
+        render(<ClientListing today={new Date(2027, 1, 10)} />);
+        expect(await screen.findAllByTestId("listing-row")).toHaveLength(1);
+        const warnings = screen.getByTestId("listing-warnings");
+        const items = within(warnings).getAllByRole("listitem");
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveTextContent("Zonder land");
+        expect(items[0]).toHaveTextContent("az ország ismeretlen");
+        expect(items[1]).toHaveTextContent("0987654394");
+        expect(items[1]).toHaveTextContent("belgának tűnik, de a cím külföldi");
+        expect(screen.queryByTestId("listing-invalid")).toBeNull();
+        expect(screen.getByTestId("total-turnover")).toHaveTextContent(
+            /1\s?000,00/,
+        );
+        expect(screen.getByRole("button", { name: /XML/ })).toBeEnabled();
+    });
+
+    it("show the intra-Community rows that cannot be filed before the download", async () => {
+        mocks.responses["intra"] = [
+            {
+                customer_id: "c-3",
+                name: "Kunde GmbH",
+                vat_number: "DE123456789",
+                code: "L",
+                amount: "800.00",
+                problem: null,
+            },
+            {
+                customer_id: "c-6",
+                name: "Belfast Ltd",
+                vat_number: "XI123456789",
+                code: "S",
+                amount: "200.00",
+                problem: "xi_services",
+            },
+            {
+                customer_id: "c-7",
+                name: "Klant NL",
+                vat_number: "NL123456789B019",
+                code: "L",
+                amount: "300.00",
+                problem: "vat_invalid",
+            },
+        ];
+        render(<IntraListing today={new Date(2027, 4, 2)} />);
+        expect(await screen.findAllByTestId("listing-row")).toHaveLength(1);
+        const invalid = screen.getByTestId("listing-invalid");
+        const items = within(invalid).getAllByRole("listitem");
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveTextContent("Belfast Ltd");
+        expect(items[0]).toHaveTextContent("XI123456789");
+        expect(items[0]).toHaveTextContent("északír (XI) adószám");
+        expect(items[1]).toHaveTextContent("NL123456789B019");
+        expect(items[1]).toHaveTextContent("nem érvényes közösségi adószám");
+        expect(screen.getByTestId("total-amount")).toHaveTextContent("800,00");
         expect(screen.getByRole("button", { name: /XML/ })).toBeDisabled();
     });
 

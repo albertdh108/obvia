@@ -54,9 +54,10 @@ pub enum AccountingServiceError {
         field: &'static str,
     },
 
-    /// A rule refuses the request with messages already translated (joined
-    /// with a space), e.g. the accounts a year-end allocation misses.
-    #[error("{}", .0.join(" "))]
+    /// A rule refuses the request with messages already translated, one
+    /// per line (the screen shows each on its own line), e.g. the accounts
+    /// a year-end allocation misses.
+    #[error("{}", .0.join("\n"))]
     Messages(Vec<String>),
 
     /// The record changed after the client read it; the client reloads.

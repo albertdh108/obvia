@@ -105,6 +105,17 @@ pub fn is_eu_vat_prefix(prefix: &str, on: NaiveDate) -> bool {
     is_member_vat_prefix(prefix, on) || AREAS.1.on(on).any(|e| e.value.vat_prefix == prefix)
 }
 
+/// Whether `prefix` is the VAT prefix of an area with EU VAT rules for
+/// goods only on `on` (XI, Northern Ireland): its numbers are not valid for
+/// services.
+pub fn is_goods_only_vat_prefix(prefix: &str, on: NaiveDate) -> bool {
+    let (members, others) = &*AREAS;
+    members
+        .on(on)
+        .chain(others.on(on))
+        .any(|e| e.value.vat_prefix == prefix && e.value.goods_only)
+}
+
 /// Whether `prefix` is the VAT prefix or the ISO code of a member state
 /// (EL and GR both count for Greece; not XI). For VAT numbers typed with the
 /// ISO code.

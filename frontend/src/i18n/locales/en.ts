@@ -1503,6 +1503,24 @@ export const en: Translation = {
             "Invalid Belgian VAT number (check digits): the listing can only be filed once these customers are corrected.",
         client_listing_hint:
             "Customers with a Belgian VAT number and at least 250 euro turnover in the year.",
+        client_listing_warnings:
+            "The country of these customers' VAT numbers is uncertain (no country prefix): they are not in the XML, and the listing is not blocked. If they are Belgian, put BE before the number.",
+        listing_warnings: {
+            country_unknown:
+                "country unknown (no country prefix and no address country)",
+            foreign_address: "the number looks Belgian, the address is foreign",
+        },
+        intra_listing_invalid:
+            "These customers cannot be on the listing: correct them before you download the XML.",
+        intra_problems: {
+            vat_missing: "no VAT number",
+            vat_invalid:
+                "not a valid VAT number of another member state (prefix and format)",
+            xi_services:
+                "Northern Ireland (XI) number: valid for goods only, not for services (S)",
+        },
+        grid_91_abolished:
+            "Grid 91 has been abolished since December 2021; this amount does not count.",
     },
     fiches_28150: {
         error_profession_length: "The profession can be at most 100 characters",

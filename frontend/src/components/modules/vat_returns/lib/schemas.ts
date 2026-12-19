@@ -71,6 +71,8 @@ export const clientListingRowSchema = z.looseObject({
     vat: amount,
     /** A Belgian VAT number that is not valid: shown, XML refused. */
     invalid: z.boolean().optional(),
+    /** Country of the number in doubt: shown apart, not in the XML. */
+    warning: nullableString.optional(),
 });
 
 export const intraListingRowSchema = z.looseObject({
@@ -79,6 +81,8 @@ export const intraListingRowSchema = z.looseObject({
     vat_number: nullableString,
     code: nullableString,
     amount: amount,
+    /** Why the row cannot be filed: the XML is refused. */
+    problem: nullableString.optional(),
 });
 
 /** Field errors of the update (manual grids). */

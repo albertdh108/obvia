@@ -21,6 +21,7 @@ import React, { useCallback, useEffect } from "react";
 import { Download } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Label } from "@/components/ui";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     Card,
     CardContent,
@@ -48,6 +49,11 @@ const CODES = ["L", "T", "S"] as const;
 type Code = (typeof CODES)[number];
 const isCode = (value: string | null | undefined): value is Code =>
     (CODES as readonly (string | null | undefined)[]).includes(value);
+
+const PROBLEMS = ["vat_missing", "vat_invalid", "xi_services"] as const;
+type Problem = (typeof PROBLEMS)[number];
+const isProblem = (value: string | null | undefined): value is Problem =>
+    (PROBLEMS as readonly (string | null | undefined)[]).includes(value);
 
 const text = (value: string | number | null | undefined) =>
     value == null ? null : String(value);
@@ -88,7 +94,11 @@ export default function IntraListing({ today = new Date() }: { today?: Date }) {
             saveBlob(result.data, `intracommunautaire-opgave-${shown[0]}.xml`);
     };
 
-    const total = rows.reduce(
+    // A row that cannot be filed: shown apart before the download, not in
+    // the total; the XML is refused until it is corrected.
+    const invalid = rows.filter((row) => row.problem != null);
+    const listed = rows.filter((row) => row.problem == null);
+    const total = listed.reduce(
         (sum, row) => sum + apiToCents(text(row.amount)),
         0,
     );
@@ -136,13 +146,39 @@ export default function IntraListing({ today = new Date() }: { today?: Date }) {
                             type="button"
                             variant="outline"
                             className="ml-auto"
-                            disabled={rows.length === 0}
+                            disabled={rows.length === 0 || invalid.length > 0}
                             onClick={() => void handleDownload()}
                         >
                             {t("vat.download_xml")} <Download />
                         </Button>
                     </Can>
                 </form>
+                {invalid.length > 0 ? (
+                    <Alert variant="destructive" data-testid="listing-invalid">
+                        <AlertDescription>
+                            <p>{t("vat.intra_listing_invalid")}</p>
+                            <ul className="mt-2 list-disc pl-5">
+                                {invalid.map((row, index) => (
+                                    <li
+                                        key={`${row.customer_id ?? index}-${row.code ?? ""}`}
+                                    >
+                                        {row.name ?? ""}:{" "}
+                                        <span className="font-mono">
+                                            {row.vat_number ?? ""}
+                                        </span>{" "}
+                                        ({row.code ?? ""},{" "}
+                                        {formatAmount(text(row.amount))}):{" "}
+                                        {isProblem(row.problem)
+                                            ? t(
+                                                  `vat.intra_problems.${row.problem}`,
+                                              )
+                                            : (row.problem ?? "")}
+                                    </li>
+                                ))}
+                            </ul>
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
                 {rows.length === 0 ? (
                     <p className="text-sm">{t("vat.no_rows")}</p>
                 ) : (
@@ -158,7 +194,7 @@ export default function IntraListing({ today = new Date() }: { today?: Date }) {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {rows.map((row, index) => (
+                            {listed.map((row, index) => (
                                 <TableRow
                                     key={`${row.customer_id ?? index}-${row.code ?? ""}`}
                                     data-testid="listing-row"

@@ -151,6 +151,36 @@ describe("vat return view", () => {
         expect(grid91).toHaveTextContent("99,00");
         expect(within(grid91).queryByRole("button")).toBeNull();
         expect(screen.queryByLabelText("Rovat 91")).toBeNull();
+        expect(screen.getByTestId("grid-91-abolished")).toHaveTextContent(
+            "nem számít bele",
+        );
+    });
+
+    it("shows a stored grid 91 of a newer draft read-only, not counted", async () => {
+        mocks.vatReturn = vatReturn({
+            period_start: "2026-10-01",
+            period_end: "2026-12-31",
+            manual_grids: { "61": "12.50", "91": "1200.00" },
+        });
+        render(<View />);
+        const grid91 = await screen.findByTestId("grid-91");
+        expect(grid91).toHaveTextContent(/1\s?200,00/);
+        expect(within(grid91).queryByRole("textbox")).toBeNull();
+        expect(screen.getByTestId("grid-91-abolished")).toHaveTextContent(
+            "2021 decembere óta megszűnt",
+        );
+        // The balance is the server's, without grid 91.
+        expect(screen.getByTestId("grid-71")).toHaveTextContent("117,50");
+        // Saving sends 61 and 62 only.
+        fireEvent.click(
+            screen.getByRole("button", { name: /Rovatok mentése/ }),
+        );
+        await waitFor(() => expect(calls("update")).toHaveLength(1));
+        expect(
+            Object.keys(
+                (calls("update")[0].payload as { input: object }).input,
+            ),
+        ).not.toContain("grid_91");
     });
 
     it("opens the lines behind a grid", async () => {

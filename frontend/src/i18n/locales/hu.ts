@@ -1508,6 +1508,24 @@ export const hu = {
             "Érvénytelen belga adószám (ellenőrző szám): a lista csak e vevők javítása után adható be.",
         client_listing_hint:
             "Belga adószámmal rendelkező vevők legalább 250 euró éves forgalommal.",
+        client_listing_warnings:
+            "Ezeknél a vevőknél az adószám országa bizonytalan (nincs országkód): nem kerülnek az XML-be, a listát nem akadályozzák. Ha belga vevők, írja az adószám elé: BE.",
+        listing_warnings: {
+            country_unknown:
+                "az ország ismeretlen (nincs országkód és cím szerinti ország)",
+            foreign_address: "az adószám belgának tűnik, de a cím külföldi",
+        },
+        intra_listing_invalid:
+            "Ezek a vevők nem kerülhetnek a listára: javítsa őket, mielőtt letölti az XML-t.",
+        intra_problems: {
+            vat_missing: "nincs adószám",
+            vat_invalid:
+                "nem érvényes közösségi adószám (egy másik tagállam előtagja és formátuma)",
+            xi_services:
+                "északír (XI) adószám: csak árukra érvényes, szolgáltatásokra (S) nem",
+        },
+        grid_91_abolished:
+            "A 91. rovat 2021 decembere óta megszűnt; ez az összeg nem számít bele.",
     },
     fiches_28150: {
         error_profession_length: "A foglalkozás legfeljebb 100 karakter lehet",

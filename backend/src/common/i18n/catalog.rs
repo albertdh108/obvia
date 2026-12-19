@@ -3396,6 +3396,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le numéro de TVA du client n’est pas un numéro de TVA valable d’un autre État membre (préfixe et format) ; corrigez-le avant de déposer le relevé : {0}",
     },
     Entry {
+        hu: "Az ügyfél északír (XI) adószáma csak árukra érvényes, szolgáltatásokra (S kód) nem; javítsa, mielőtt a listát beadja: {0}",
+        en: "The customer's Northern Ireland (XI) VAT number is valid for goods only, not for services (code S); correct it before filing the listing: {0}",
+        nl: "Het Noord-Ierse btw-nummer (XI) van de klant geldt alleen voor goederen, niet voor diensten (code S); verbeter het voor u de opgave indient: {0}",
+        fr: "Le numéro de TVA nord-irlandais (XI) du client ne vaut que pour les biens, pas pour les services (code S) ; corrigez-le avant de déposer le relevé : {0}",
+    },
+    Entry {
         hu: "Az ügyfélnek nincs adószáma; adja meg, mielőtt a listát beadja: {0}",
         en: "The customer has no VAT number; enter it before filing the listing: {0}",
         nl: "De klant heeft geen btw-nummer; vul het in voor u de opgave indient: {0}",

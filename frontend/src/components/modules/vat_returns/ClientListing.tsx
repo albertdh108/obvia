@@ -86,7 +86,18 @@ export default function ClientListing({
     // A Belgian number that is not valid: shown apart, not in the totals;
     // the XML is refused until it is corrected.
     const invalid = rows.filter((row) => row.invalid === true);
-    const listed = rows.filter((row) => row.invalid !== true);
+    // A number whose country is in doubt: shown apart as a warning, not in
+    // the XML, the XML not refused.
+    const doubtful = rows.filter(
+        (row) => row.invalid !== true && row.warning != null,
+    );
+    const listed = rows.filter(
+        (row) => row.invalid !== true && row.warning == null,
+    );
+    const warningText = (warning: string | null | undefined) =>
+        warning === "country_unknown" || warning === "foreign_address"
+            ? t(`vat.listing_warnings.${warning}`)
+            : (warning ?? "");
     const sum = (pick: (row: ClientListingRow) => string | null) =>
         listed.reduce((total, row) => total + apiToCents(pick(row)), 0);
 
@@ -124,7 +135,7 @@ export default function ClientListing({
                             type="button"
                             variant="outline"
                             className="ml-auto"
-                            disabled={rows.length === 0 || invalid.length > 0}
+                            disabled={listed.length === 0 || invalid.length > 0}
                             onClick={() => void handleDownload()}
                         >
                             {t("vat.download_xml")} <Download />
@@ -146,6 +157,26 @@ export default function ClientListing({
                                         {formatAmount(text(row.turnover))},{" "}
                                         {t("vat.vat_amount")}{" "}
                                         {formatAmount(text(row.vat))})
+                                    </li>
+                                ))}
+                            </ul>
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
+                {doubtful.length > 0 ? (
+                    <Alert data-testid="listing-warnings">
+                        <AlertDescription>
+                            <p>{t("vat.client_listing_warnings")}</p>
+                            <ul className="mt-2 list-disc pl-5">
+                                {doubtful.map((row, index) => (
+                                    <li key={row.customer_id ?? index}>
+                                        {row.name ?? ""}:{" "}
+                                        <span className="font-mono">
+                                            {row.vat_number ?? ""}
+                                        </span>{" "}
+                                        ({warningText(row.warning)};{" "}
+                                        {t("vat.turnover")}{" "}
+                                        {formatAmount(text(row.turnover))})
                                     </li>
                                 ))}
                             </ul>

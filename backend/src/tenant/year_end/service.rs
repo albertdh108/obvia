@@ -143,7 +143,7 @@ mod tests {
     fn messages_join() {
         assert_eq!(
             AccountingServiceError::Messages(vec!["a".into(), "b".into()]).to_string(),
-            "a b"
+            "a\nb"
         );
     }
 }

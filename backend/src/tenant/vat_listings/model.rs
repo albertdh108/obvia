@@ -34,6 +34,11 @@ pub struct ClientListingRow {
     /// is not left out but shown, and the XML is refused until it is
     /// corrected.
     pub invalid: bool,
+    /// A number whose country is in doubt (no country prefix): shown apart,
+    /// not in the XML, the XML not refused. "country_unknown" (no address
+    /// country, the number does not look Belgian) or "foreign_address" (the
+    /// number looks Belgian, the address is of another country).
+    pub warning: Option<String>,
 }
 
 /// A customer and code on the intra-Community listing.
@@ -48,4 +53,8 @@ pub struct IntraListingRow {
     pub code: String,
     /// Net of credit notes; may be negative.
     pub amount: String,
+    /// Why the row cannot be filed (the XML is refused): "vat_missing",
+    /// "vat_invalid" or "xi_services" (a Northern Ireland number for
+    /// services). None when it can.
+    pub problem: Option<String>,
 }

@@ -37,9 +37,10 @@ export const GRID_SECTIONS = [
 ] as const;
 
 /**
- * Abolished grids: shown only on an older return that has an amount in
- * them (grid 91, the December advance, up to September 2021): the server
- * counts it in `grids` only for those periods.
+ * Abolished grids: shown read-only only on a return that has an amount in
+ * them (grid 91, the December advance): in `grids` for the periods up to
+ * September 2021, else only stored in `manual_grids`. Never counted in the
+ * balance.
  */
 export const ABOLISHED_GRIDS = ["91"] as const;
 
@@ -87,6 +88,10 @@ export function gridAmount(
     },
     code: GridCode,
 ): string {
+    if (isAbolishedGrid(code)) {
+        const computed = gridText(data.grids, code);
+        return computed !== "" ? computed : gridText(data.manual_grids, code);
+    }
     if (isManualGrid(code)) {
         const manual = gridText(data.manual_grids, code);
         return manual !== "" ? manual : gridText(data.grids, code);

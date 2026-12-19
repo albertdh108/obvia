@@ -42,6 +42,7 @@ use crate::tenant::vat_returns::repository::{
 use chrono::{DateTime, Utc};
 use pretty_assertions::assert_eq;
 use sqlx::PgPool;
+use std::collections::BTreeMap;
 use uuid::Uuid;
 
 const USER: &str = "00000000-0000-0000-0000-000000000001";
@@ -535,6 +536,7 @@ async fn vat_return_on_a_database() {
         ),
         ("FR12345678901", "L", "500.00")
     );
+    assert_eq!(intra_rows[0].problem, None);
     let clients = VatListingsRepository::clients(&pool, 2027)
         .await
         .unwrap()
@@ -715,6 +717,38 @@ async fn vat_return_on_a_database() {
         ])
     );
     assert_eq!(next_view.balance_difference, "0.00");
+    // Issue #6: a draft with a stored grid 91 (no longer editable) keeps it
+    // when its other grids are saved; the amount is shown, never counted.
+    sqlx::query("UPDATE vat_returns SET manual_grids = '{\"91\": \"1200.00\"}' WHERE id = $1")
+        .bind(next)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let before = VatReturnsRepository::get(&pool, next).await.unwrap();
+    assert_eq!(
+        format!(
+            "{:?}",
+            VatReturnsRepository::update_manual(
+                &pool,
+                next,
+                before.updated_at,
+                BTreeMap::from([("62".to_string(), "1.00".to_string())]),
+            )
+            .await
+            .unwrap()
+        ),
+        "Updated"
+    );
+    let saved = VatReturnsRepository::get(&pool, next).await.unwrap();
+    assert_eq!(
+        saved.manual_grids,
+        BTreeMap::from([
+            ("62".to_string(), "1.00".to_string()),
+            ("91".to_string(), "1200.00".to_string()),
+        ])
+    );
+    assert!(!saved.grids.contains_key("91"));
+    assert_eq!(saved.total_refund, "19.90");
     assert_eq!(
         format!(
             "{:?}",
@@ -805,6 +839,7 @@ async fn vat_return_on_a_database() {
         .unwrap()
         .unwrap();
     assert_eq!(intra[0].vat_number, "NL123456789B019");
+    assert_eq!(intra[0].problem.as_deref(), Some("vat_invalid"));
     match VatListingsRepository::intra_xml(&pool, q4_start, q4_end)
         .await
         .unwrap()

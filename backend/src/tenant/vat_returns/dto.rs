@@ -114,6 +114,11 @@ pub fn parse_grid_amount(text: &str) -> Result<Option<BigDecimal>, &'static str>
     Ok(if value.is_zero() { None } else { Some(value) })
 }
 
+/// The grids entered by hand that the update input carries. A stored
+/// manual grid that is no longer one of them (91, abolished) is kept as it
+/// is when the others are saved.
+pub const EDITABLE_GRIDS: [&str; 2] = ["61", "62"];
+
 /// The parsed update; field errors keyed as the input.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ManualGrids {
@@ -132,9 +137,10 @@ impl ManualGrids {
             .map_err(|e| errors.insert("updated_at".into(), e.into()))
             .ok();
         let mut grids = BTreeMap::new();
+        let [g61, g62] = EDITABLE_GRIDS;
         for (field, grid, text) in [
-            ("grid_61", "61", &input.grid_61),
-            ("grid_62", "62", &input.grid_62),
+            ("grid_61", g61, &input.grid_61),
+            ("grid_62", g62, &input.grid_62),
         ] {
             match parse_grid_amount(text) {
                 Ok(Some(value)) => {
