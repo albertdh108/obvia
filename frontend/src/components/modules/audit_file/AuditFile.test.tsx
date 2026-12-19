@@ -113,8 +113,7 @@ describe("XAF audit file (NL)", () => {
             status: 403,
             body: {
                 error: {
-                    message:
-                        "Ezt csak a cég tulajdonosa vagy könyvelője teheti meg",
+                    message: "Nincs jogosultsága ehhez a művelethez",
                 },
             },
         };
@@ -123,7 +122,7 @@ describe("XAF audit file (NL)", () => {
         await waitFor(() => expect(button).toBeEnabled());
         fireEvent.click(button);
         expect(await screen.findByRole("alert")).toHaveTextContent(
-            "tulajdonosa vagy könyvelője",
+            "Nincs jogosultsága",
         );
     });
 

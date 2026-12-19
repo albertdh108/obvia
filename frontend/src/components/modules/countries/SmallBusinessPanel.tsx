@@ -37,6 +37,7 @@ import { toast } from "@/components/ui/toast-lib";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatAmount } from "@/lib/amount";
 import { useAppDispatch } from "@/store/hooks";
+import { Can } from "@/components/modules/access/Can";
 import { saveSmallBusiness, smallBusiness } from "./lib/slice";
 import type { SmallBusiness, SmallBusinessErrors } from "./lib/schemas";
 
@@ -211,9 +212,12 @@ export default function SmallBusinessPanel() {
             <FieldDescription>
                 {t("small_business.mention_to_verify")}
             </FieldDescription>
-            <Button type="submit" disabled={busy}>
-                {t("common.save")}
-            </Button>
+            {/* The switch asks vat_returns.administer (access control R2). */}
+            <Can module="vat_returns" action="administer">
+                <Button type="submit" disabled={busy}>
+                    {t("common.save")}
+                </Button>
+            </Can>
         </form>
     );
 }

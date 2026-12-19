@@ -71,11 +71,13 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     "/small_business",
                     get(handler::get_small_business::<A>)
                         .route_layer(requires(&module, Permission::Member))
-                        .merge(put(handler::put_small_business::<A>).route_layer(permission(
-                            &module,
-                            Module::VatReturns,
-                            Action::Administer,
-                        ))),
+                        .merge(
+                            put(handler::put_small_business::<A>).route_layer(permission(
+                                &module,
+                                Module::VatReturns,
+                                Action::Administer,
+                            )),
+                        ),
                 )
                 .route(
                     "/",

@@ -110,7 +110,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         (module.clone(), Feature::Report("vat_returns")),
                         require_feature::<A>,
                     ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+                    .route_layer(permission(&module, Module::VatReturns, Action::Export)),
             )
             .route(
                 "/delete",

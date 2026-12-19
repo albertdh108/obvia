@@ -124,6 +124,9 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     "afa-lista": "vat_listings",
     "fiche-28150": "fiches_28150",
     "eves-beszamolo": "annual_accounts",
+    // NL pack (land-nl): XAF audit file and the KvK filing.
+    auditfajl: "accounting_reports",
+    "kvk-deponering": "annual_accounts",
 };
 
 /** Pages under a segment that belong to another module. */

@@ -48,51 +48,51 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                             (module.clone(), Feature::Report(super::icp::REPORT)),
                             require_feature::<A>,
                         ))
-                        .route_layer(permission(&module, Module::VatListings, Action::View)),
+                        .route_layer(permission(&module, Module::VatListings, Action::Export)),
                 )
                 .layer(from_fn_with_state(module.clone(), require_auth))
                 .with_state(module.clone()),
         )
         .nest(
-        "/vat_listings",
-        Router::new()
-            .route(
-                "/clients",
-                get(handler::clients::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_listings")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatListings, Action::View)),
-            )
-            .route(
-                "/clients_xml",
-                get(handler::clients_xml::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_listings")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatListings, Action::File)),
-            )
-            .route(
-                "/intra",
-                get(handler::intra::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_listings")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatListings, Action::View)),
-            )
-            .route(
-                "/intra_xml",
-                get(handler::intra_xml::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_listings")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatListings, Action::File)),
-            )
-            .layer(from_fn_with_state(module.clone(), require_auth))
-            .with_state(module),
-    )
+            "/vat_listings",
+            Router::new()
+                .route(
+                    "/clients",
+                    get(handler::clients::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report("vat_listings")),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::View)),
+                )
+                .route(
+                    "/clients_xml",
+                    get(handler::clients_xml::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report("vat_listings")),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::File)),
+                )
+                .route(
+                    "/intra",
+                    get(handler::intra::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report("vat_listings")),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::View)),
+                )
+                .route(
+                    "/intra_xml",
+                    get(handler::intra_xml::<A>)
+                        .route_layer(from_fn_with_state(
+                            (module.clone(), Feature::Report("vat_listings")),
+                            require_feature::<A>,
+                        ))
+                        .route_layer(permission(&module, Module::VatListings, Action::File)),
+                )
+                .layer(from_fn_with_state(module.clone(), require_auth))
+                .with_state(module),
+        )
 }

@@ -1260,12 +1260,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Seul le propriétaire de l’entreprise peut le faire",
     },
     Entry {
-        hu: "Ezt csak a cég tulajdonosa vagy könyvelője teheti meg",
-        en: "Only the owner or the accountant of the company can do this",
-        nl: "Alleen de eigenaar of de boekhouder van het bedrijf kan dit doen",
-        fr: "Seul le propriétaire ou le comptable de l’entreprise peut le faire",
-    },
-    Entry {
         hu: "Az időszak nem esik az üzleti évbe",
         en: "The period does not lie within the fiscal year",
         nl: "De periode valt niet binnen het boekjaar",
@@ -4684,6 +4678,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "If you did not expect this invitation, ignore this e-mail.",
         nl: "Verwachtte u deze uitnodiging niet, negeer dan deze e-mail.",
         fr: "Si vous n’attendiez pas cette invitation, ignorez cet e-mail.",
+    },
+    Entry {
         hu: "Kisvállalkozói mentesség (KOR): a számla minden sora áfamentes (E kategória) kell legyen",
         en: "Small business scheme (KOR): every line of the invoice must be VAT exempt (category E)",
         nl: "Kleineondernemersregeling (KOR): elke regel van de factuur moet vrijgesteld zijn van btw (categorie E)",

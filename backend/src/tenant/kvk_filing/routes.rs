@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
@@ -30,12 +31,24 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/kvk_filing",
         Router::new()
-            .route("/view", get(handler::view::<A>))
-            .route("/pdf", get(handler::pdf::<A>))
-            .layer(from_fn_with_state(
-                (module.clone(), Feature::Report(super::service::REPORT)),
-                require_feature::<A>,
-            ))
+            .route(
+                "/view",
+                get(handler::view::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report(super::service::REPORT)),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(&module, Module::AnnualAccounts, Action::View)),
+            )
+            .route(
+                "/pdf",
+                get(handler::pdf::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report(super::service::REPORT)),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(&module, Module::AnnualAccounts, Action::File)),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

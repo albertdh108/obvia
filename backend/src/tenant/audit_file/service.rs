@@ -37,7 +37,6 @@ use uuid::Uuid;
 
 /// The report key of the audit file in the packs.
 pub const REPORT: &str = "xaf";
-pub const OWNER_OR_ACCOUNTANT: &str = "Ezt csak a cég tulajdonosa vagy könyvelője teheti meg";
 pub const PERIOD_OUTSIDE: &str = "Az időszak nem esik az üzleti évbe";
 pub const NO_RESULT_ACCOUNT: &str = "A korábbi évek eredményéhez nincs számla: állítsa be az eredménytartalék (áthozott eredmény) számláját (Beállítások / Számlázás)";
 
@@ -80,20 +79,6 @@ pub fn parse_query(
     }
 }
 
-/// Only the owner or the accountant of the company (`user_tenants.role`)
-/// may take the whole books with them.
-async fn require_owner_or_accountant<A: AppStateInterface + ?Sized>(
-    app_state: &A,
-    user: Uuid,
-    tenant_id: Uuid,
-) -> AccountingServiceResult<()> {
-    let role = app_state.tenants_repo().user_role(user, tenant_id).await?;
-    match role.as_deref() {
-        Some("owner" | "accountant") => Ok(()),
-        _ => Err(AccountingServiceError::Forbidden(OWNER_OR_ACCOUNTANT)),
-    }
-}
-
 /// "RGS 3.9" → "3.9".
 fn rgs_version(scheme: Option<&str>) -> Option<String> {
     scheme
@@ -115,7 +100,8 @@ where
     async fn xaf(&self, query: &XafQuery) -> AccountingServiceResult<Download> {
         let tenant = self.active_tenant()?;
         let (fiscal_year_id, from, to) = parse_query(query)?;
-        require_owner_or_accountant(self.module(), self.claims()?.sub(), tenant).await?;
+        // Who may take the whole books: the route asks
+        // accounting_reports.export (access control R2).
         let pack = company_pack(self.module(), tenant).await?;
         let request = XafRequest {
             fiscal_year_id,

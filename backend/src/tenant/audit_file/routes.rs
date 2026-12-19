@@ -18,6 +18,7 @@
  */
 
 use super::handler;
+use crate::access::{Action, Module, permission};
 use crate::common::AppStateInterface;
 use crate::countries::middleware::{Feature, require_feature};
 use crate::manager::auth::middleware::require_auth;
@@ -30,11 +31,19 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/audit_file",
         Router::new()
-            .route("/xaf", get(handler::xaf::<A>))
-            .layer(from_fn_with_state(
-                (module.clone(), Feature::Report(super::service::REPORT)),
-                require_feature::<A>,
-            ))
+            .route(
+                "/xaf",
+                get(handler::xaf::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report(super::service::REPORT)),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(
+                        &module,
+                        Module::AccountingReports,
+                        Action::Export,
+                    )),
+            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

@@ -392,7 +392,7 @@ pub async fn get_small_business<A: AppStateInterface>(
     responses(
         (status = 200, description = "Saved; the exemption of the company", body = small_business::Status),
         (status = 401, description = "Authentication required"),
-        (status = 403, description = "Only the owner or the accountant"),
+        (status = 403, description = "Without vat_returns.administer"),
         (status = 422, description = "No start date, no exemption in the company's pack, or against the rules of the switch")
     )
 )]
@@ -407,17 +407,8 @@ pub async fn put_small_business<A: AppStateInterface>(
         let tenant_id = claims
             .active_tenant()
             .ok_or(AccountingServiceError::Unauthorized)?;
-        // The exemption changes the VAT of every document: only the owner
-        // or the accountant switches it.
-        let role = app_state
-            .tenants_repo()
-            .user_role(claims.sub(), tenant_id)
-            .await?;
-        if !matches!(role.as_deref(), Some("owner" | "accountant")) {
-            return Err(AccountingServiceError::Forbidden(
-                crate::tenant::audit_file::service::OWNER_OR_ACCOUNTANT,
-            ));
-        }
+        // The exemption changes the VAT of every document: the route asks
+        // vat_returns.administer (access control R2).
         if switch.enabled && switch.start_date.is_none() {
             return Err(AccountingServiceError::Fields(
                 json!({ "start_date": small_business::START_DATE_REQUIRED }),
@@ -534,18 +525,8 @@ mod tests {
         state
             .expect_countries_repo()
             .returning(move |_| Ok(repo.clone()));
-        // The first switch comes from a member, the others from the owner.
-        let calls = std::sync::atomic::AtomicUsize::new(0);
-        let mut tenants = crate::manager::tenants::repository::MockTenantsRepository::new();
-        tenants.expect_user_role().returning(move |_, _| {
-            let first = calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
-            Ok(Some(if first { "member" } else { "owner" }.to_string()))
-        });
-        let tenants: Arc<dyn crate::manager::tenants::repository::TenantsRepository + Send + Sync> =
-            Arc::new(tenants);
-        state
-            .expect_tenants_repo()
-            .returning(move || tenants.clone());
+        // Who may switch is the route's permission (vat_returns administer,
+        // access control R2): covered by the route tests.
         let app = Router::new().nest("/api", crate::countries::routes::routes(Arc::new(state)));
         let token = generate_valid_jwt(None, Some(uuid::Uuid::now_v7()));
         let call = |method: &str, body: Option<serde_json::Value>| {
@@ -571,14 +552,6 @@ mod tests {
         assert_eq!(body["data"]["year"], 2027);
         assert_eq!(body["data"]["turnover"], "1234.00");
         assert!(body["data"]["limit"].is_null());
-
-        let response = call(
-            "PUT",
-            Some(json!({ "enabled": true, "start_date": "2027-01-01" })),
-        )
-        .await
-        .unwrap();
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
         let response = call("PUT", Some(json!({ "enabled": true, "start_date": null })))
             .await

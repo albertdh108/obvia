@@ -36,6 +36,7 @@ GET    /api/annual_accounts/company annual_accounts:view
 GET    /api/annual_accounts/get annual_accounts:view
 GET    /api/annual_accounts/pdf annual_accounts:export
 GET    /api/annual_accounts/xbrl annual_accounts:file
+GET    /api/audit_file/xaf accounting_reports:export
 GET    /api/audit_log/export audit_log:export
 GET    /api/audit_log/list audit_log:view
 GET    /api/bank_statements/get bank:view
@@ -44,6 +45,7 @@ GET    /api/bank_statements/open_documents bank:view
 GET    /api/countries member
 GET    /api/countries/company member
 GET    /api/countries/legal_mentions member
+GET    /api/countries/small_business member
 GET    /api/customers/get contacts:view
 GET    /api/customers/get_full contacts:view
 GET    /api/customers/get_resolved contacts:view
@@ -60,6 +62,8 @@ GET    /api/handover_and_acceptance/get_full work:view
 GET    /api/handover_and_acceptance/list work:view
 GET    /api/handover_and_acceptance/print work:view
 GET    /api/handover_and_acceptance/select_list work:view
+GET    /api/icp/pdf vat_listings:export
+GET    /api/icp/view vat_listings:view
 GET    /api/inventory/get stock:view
 GET    /api/inventory/get_resolved stock:view
 GET    /api/inventory/list stock:view
@@ -85,6 +89,8 @@ GET    /api/journal_entries/list journal_entries:view
 GET    /api/journals/get journals:view
 GET    /api/journals/list journals:view
 GET    /api/journals/select_list journals:view
+GET    /api/kvk_filing/pdf annual_accounts:file
+GET    /api/kvk_filing/view annual_accounts:view
 GET    /api/members/list users:view
 GET    /api/onboarding company:view
 GET    /api/opening_balances/get opening_balances:view
@@ -132,6 +138,7 @@ GET    /api/vat_listings/intra_xml vat_listings:file
 GET    /api/vat_returns/get vat_returns:view
 GET    /api/vat_returns/lines vat_returns:view
 GET    /api/vat_returns/list vat_returns:view
+GET    /api/vat_returns/pdf vat_returns:export
 GET    /api/vat_returns/without_grids vat_returns:view
 GET    /api/vat_returns/xml vat_returns:file
 GET    /api/warehouses/get warehouses:view
@@ -215,6 +222,7 @@ POST   /api/year_end/simulate year_end:view
 PUT    /api/accounts/update accounts:update
 PUT    /api/annual_accounts/company annual_accounts:update
 PUT    /api/annual_accounts/save annual_accounts:update
+PUT    /api/countries/small_business vat_returns:administer
 PUT    /api/customers/update contacts:update
 PUT    /api/fiches_28150/beneficiary fiches_28150:update
 PUT    /api/fiscal_years/update fiscal_years:update
