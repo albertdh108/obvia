@@ -233,7 +233,8 @@ upstream `currencies` table is not used by the fork's documents.
 `slice.ts` for Redux, `schemas.ts` for zod). Shared code: `src/lib/api`
 (request with token refresh and `Accept-Language`, `api_thunk.ts` added by
 the fork), `src/lib/amount.ts`, `src/hooks`, `src/components/ui` (shadcn),
-`src/components/layout` (layout, breadcrumbs), `app-sidebar.tsx` (menu).
+`src/components/layout` (top bar, breadcrumbs), `apps.tsx` (the apps and
+their menus).
 The fork added 18 module folders, among them `sales` as the shared form, list
 and view of quotes, invoices and credit notes.
 
@@ -297,7 +298,7 @@ Ordered by where conflicts are most likely on the next upstream merge:
 
 | Area | Files | Why they conflict |
 |---|---|---|
-| Registration lists | `backend/src/common/init.rs` (routes), `common/mod.rs`, `common/api_docs.rs`, `tenant/mod.rs`, `lib.rs`, `frontend/src/App.tsx`, `components/app-sidebar.tsx` | every new module, upstream or fork, adds a line at the same place |
+| Registration lists | `backend/src/common/init.rs` (routes), `common/mod.rs`, `common/api_docs.rs`, `tenant/mod.rs`, `lib.rs`, `frontend/src/App.tsx`, `components/apps.tsx` | every new module, upstream or fork, adds a line at the same place |
 | Every upstream screen | 84 files under `frontend/src/components/modules/*` (List, View, Edit, Status, auth, settings, landing page) | Hungarian text replaced by `t("...")`; any upstream change near a text conflicts |
 | PDF templates | all 11 upstream `backend/templates/*.typ` | texts wrapped in `tr()` |
 | Print DTOs | `tenant/*/dto/print.rs` of 12 modules | translated labels |

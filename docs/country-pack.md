@@ -39,7 +39,7 @@ include tests.
 | Peppol identifiers (0208 KBO, 9925 BE VAT, VAT schemes of other countries) | `tenant/peppol/identifiers.rs:53-146` | 316 lines |
 | Reverse charge default on purchases: "EU VAT number not starting with BE" | `tenant/purchase_invoices/calc.rs:215-229` | assumes the company is Belgian |
 | Year-end (69/79, 14, 47x, OPE) | `tenant/year_end/` | account codes are MAR codes |
-| Menu: VAT returns, listings, 281.50, annual account | `frontend/src/components/app-sidebar.tsx:340-375` | shown for every company |
+| Menu: VAT returns, listings, 281.50, annual account | `frontend/src/components/apps.tsx` (items with a `report` key) | shown only when the pack has the report |
 | Annual account company form default "BE" | `frontend/.../annual_accounts/Company.tsx:66` | small |
 
 The list of EU country codes exists three times: `purchase_invoices/calc.rs:215`,
