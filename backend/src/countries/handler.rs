@@ -237,6 +237,9 @@ pub struct CompanyPack {
     pub pack: String,
     /// Keys of the reports, as the routes (`vat_returns`, `fiches_28150`...).
     pub reports: Vec<String>,
+    /// Days after the end of a VAT return period by which it is due;
+    /// `null`: the pack has no such rule.
+    pub vat_return_due_days: Option<u32>,
     pub bank_formats: Vec<String>,
     pub chart_templates: Vec<String>,
     /// The scheme of the reference code on accounts; `null`: none.
@@ -255,6 +258,7 @@ pub fn company_pack_view(country: Option<String>) -> CompanyPack {
         country,
         pack: pack.country().to_string(),
         reports: owned(pack.reports()),
+        vat_return_due_days: pack.vat_return_due_days(),
         bank_formats: owned(pack.bank_formats()),
         chart_templates: owned(pack.chart_templates()),
         account_reference_scheme: pack.account_reference_scheme().map(str::to_string),
@@ -455,6 +459,7 @@ mod tests {
         let be = company_pack_view(Some("BE".into()));
         assert_eq!(be.pack, "BE");
         assert_eq!(be.reports.len(), 4);
+        assert_eq!(be.vat_return_due_days, Some(20));
         assert_eq!(be.bank_formats, ["coda"]);
         assert_eq!(be.chart_templates, ["be_mar"]);
         assert_eq!(be.account_reference_scheme, None);
@@ -462,6 +467,7 @@ mod tests {
         assert_eq!(be.languages, ["nl", "fr"]);
         let hu = company_pack_view(Some("HU".into()));
         assert!(hu.reports.is_empty() && hu.bank_formats.is_empty());
+        assert_eq!(hu.vat_return_due_days, None);
         assert!(hu.chart_templates.is_empty());
         assert_eq!(hu.currency.as_deref(), Some("HUF"));
         // Unknown country or a country without a pack: no reports, but CODA

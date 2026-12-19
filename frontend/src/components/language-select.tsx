@@ -27,8 +27,9 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { LANGUAGES, isLanguageCode, setLanguage } from "@/i18n";
+import { cn } from "@/lib/utils";
 
-export function LanguageSelect() {
+export function LanguageSelect({ className }: { className?: string }) {
     const { t, i18n } = useTranslation();
     const current = i18n.resolvedLanguage ?? i18n.language;
 
@@ -41,7 +42,10 @@ export function LanguageSelect() {
                 }
             }}
         >
-            <SelectTrigger className="w-full" aria-label={t("common.language")}>
+            <SelectTrigger
+                className={cn("w-full", className)}
+                aria-label={t("common.language")}
+            >
                 <Languages />
                 <SelectValue />
             </SelectTrigger>

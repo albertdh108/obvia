@@ -19,7 +19,7 @@
 
 import type { ReactNode } from "react";
 import { Footer } from "./Footer";
-import { AppSidebar } from "@/components/app-sidebar";
+import { TopBar } from "./TopBar";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -28,9 +28,6 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
-import { SidebarProvider } from "@/context/sidebar/SidebarProvider";
 import { Fragment } from "react";
 import { Link, useLocation } from "react-router";
 import { useAuth } from "@/hooks/use_auth";
@@ -148,7 +145,8 @@ export function Layout({ children }: { children: ReactNode }) {
         "/eves-beszamolo": "breadcrumb.annual_accounts",
         "/fokonyvi-kivonat": "nav.trial_balance",
         "/fokonyvi-karton": "nav.general_ledger",
-        "/felhasznalo/beallitasok": "nav.settings",
+        "/felhasznalo/beallitasok": "nav.my_account",
+        "/ceg/beallitasok": "nav.company_settings",
         "/tagok": "nav.members",
         "/meghivok": "nav.invitations",
         "/szerepkorok": "nav.roles",
@@ -172,42 +170,33 @@ export function Layout({ children }: { children: ReactNode }) {
     }
     const trail = parentPages(pathname, isLoggedIn, t, search);
     return (
-        <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset>
-                <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
-                    <SidebarTrigger className="-ml-1" />
-                    <Separator
-                        orientation="vertical"
-                        className="mr-2 data-[orientation=vertical]:h-4"
-                    />
-                    <Breadcrumb>
-                        <BreadcrumbList>
-                            {trail.map((page) => (
-                                <Fragment key={page.to}>
-                                    <BreadcrumbItem>
-                                        <BreadcrumbLink asChild>
-                                            <Link to={page.to}>
-                                                {page.label}
-                                            </Link>
-                                        </BreadcrumbLink>
-                                    </BreadcrumbItem>
-                                    <BreadcrumbSeparator />
-                                </Fragment>
-                            ))}
-                            <BreadcrumbItem>
-                                <BreadcrumbPage>{currentTitle}</BreadcrumbPage>
-                            </BreadcrumbItem>
-                        </BreadcrumbList>
-                    </Breadcrumb>
-                </header>
-                <div className="flex flex-1 flex-col gap-4 p-4">
-                    <main className="flex-1 container mx-auto px-4 py-6">
-                        {children}
-                    </main>
-                    <Footer />
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
+        <div className="flex min-h-svh flex-col">
+            <TopBar />
+            {pathname === "/vezerlopult" || pathname === "/" ? null : (
+                <Breadcrumb className="border-b px-4 py-2">
+                    <BreadcrumbList>
+                        {trail.map((page) => (
+                            <Fragment key={page.to}>
+                                <BreadcrumbItem>
+                                    <BreadcrumbLink asChild>
+                                        <Link to={page.to}>{page.label}</Link>
+                                    </BreadcrumbLink>
+                                </BreadcrumbItem>
+                                <BreadcrumbSeparator />
+                            </Fragment>
+                        ))}
+                        <BreadcrumbItem>
+                            <BreadcrumbPage>{currentTitle}</BreadcrumbPage>
+                        </BreadcrumbItem>
+                    </BreadcrumbList>
+                </Breadcrumb>
+            )}
+            <div className="flex flex-1 flex-col gap-4 p-4">
+                <main className="flex-1 container mx-auto px-4 py-6">
+                    {children}
+                </main>
+                <Footer />
+            </div>
+        </div>
     );
 }

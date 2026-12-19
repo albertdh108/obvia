@@ -1,0 +1,214 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { z } from "zod";
+import type { ParseKeys } from "i18next";
+import { apiRequest } from "@/lib/api/request";
+import { createApiThunk } from "@/lib/api/api_thunk";
+import { paginatedSuccessResponseSchema, schemaGuard } from "@/lib/api/schemas";
+import { encode_url_encoded_get_query } from "@/lib/get_query";
+
+/** The drafts the start page counts: list endpoint and list page. */
+export const DRAFT_COUNTS = {
+    sales: { api: "/api/invoices/list", page: "/szamla/lista" },
+    purchases: {
+        api: "/api/purchase_invoices/list",
+        page: "/bejovo-szamla/lista",
+    },
+    bank: { api: "/api/bank_statements/list", page: "/bankkivonat/lista" },
+} as const;
+
+export type DraftKind = keyof typeof DRAFT_COUNTS;
+
+/** The filter on drafts, for the count and for the link to the list. */
+export function draftQuery(limit?: number): string {
+    return encode_url_encoded_get_query({
+        ...(limit === undefined ? {} : { paging: { page: 1, limit } }),
+        filtering: { filter_by: "status", value: "draft" },
+    });
+}
+
+const isCountResponse = schemaGuard(
+    paginatedSuccessResponseSchema(z.array(z.unknown())),
+);
+
+/** The number of drafts: the total of a one-row page of the filtered list. */
+export const countDrafts = createApiThunk(
+    "dashboard/countDrafts",
+    (args: { kind: DraftKind }, token, signal) =>
+        apiRequest(`${DRAFT_COUNTS[args.kind].api}?q=${draftQuery(1)}`, {
+            token,
+            signal,
+            guard: isCountResponse,
+        }),
+);
+
+export interface VatReturnPeriod {
+    id: string;
+    period_start: string;
+    period_end: string;
+    status: string;
+}
+
+export interface VatDue {
+    from: string;
+    to: string;
+    due: string;
+    overdue: boolean;
+    /** The draft return of the period, if made. */
+    id: string | null;
+}
+
+function parse(date: string): Date {
+    const [year, month, day] = date.slice(0, 10).split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, day));
+}
+
+function iso(date: Date): string {
+    return date.toISOString().slice(0, 10);
+}
+
+function addDays(date: string, days: number): string {
+    const result = parse(date);
+    result.setUTCDate(result.getUTCDate() + days);
+    return iso(result);
+}
+
+/** The last day of the period of `months` months starting on `start`. */
+function periodEnd(start: string, months: number): string {
+    const date = parse(start);
+    return iso(
+        new Date(
+            Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 0),
+        ),
+    );
+}
+
+function monthsOf(period: VatReturnPeriod): number {
+    const start = parse(period.period_start);
+    const end = parse(period.period_end);
+    return (
+        (end.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+        end.getUTCMonth() -
+        start.getUTCMonth() +
+        1
+    );
+}
+
+/**
+ * The next VAT return due: the oldest draft, else the period after the
+ * last closed return, as long as that one. `dueDays` is the pack's rule
+ * (days after the period end); without a rule or a return: none.
+ */
+export function nextVatReturn(
+    returns: VatReturnPeriod[],
+    dueDays: number | null | undefined,
+    today: string,
+): VatDue | null {
+    if (dueDays === null || dueDays === undefined) return null;
+    const byStart = [...returns].sort((a, b) =>
+        a.period_start.localeCompare(b.period_start),
+    );
+    const draft = byStart.find((period) => period.status === "draft");
+    let period: { from: string; to: string; id: string | null };
+    if (draft !== undefined) {
+        period = {
+            from: draft.period_start,
+            to: draft.period_end,
+            id: draft.id,
+        };
+    } else {
+        const last = byStart[byStart.length - 1];
+        if (last === undefined) return null;
+        const from = addDays(last.period_end, 1);
+        period = { from, to: periodEnd(from, monthsOf(last)), id: null };
+    }
+    const due = addDays(period.to, dueDays);
+    return { ...period, due, overdue: due < today };
+}
+
+export interface TodoLine {
+    key: string;
+    to: string;
+    text: ParseKeys;
+    values: Record<string, string | number>;
+    urgent?: boolean;
+}
+
+export interface TodoFacts {
+    drafts: Partial<Record<DraftKind, number>>;
+    vat: VatDue | null;
+    transitional: number;
+}
+
+const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
+    sales: "todo.sales_drafts",
+    purchases: "todo.purchase_drafts",
+    bank: "todo.bank_drafts",
+};
+
+/** The maximum of lines on the start page. */
+export const MAX_TODO = 5;
+
+/**
+ * The lines of "To do", at most {@link MAX_TODO}: only what is known and
+ * not zero. `format` writes a date for the reader.
+ */
+export function todoLines(
+    facts: TodoFacts,
+    format: (date: string) => string,
+): TodoLine[] {
+    const lines: TodoLine[] = [];
+    for (const kind of Object.keys(DRAFT_COUNTS) as DraftKind[]) {
+        const count = facts.drafts[kind];
+        if (count === undefined || count === 0) continue;
+        lines.push({
+            key: kind,
+            to: `${DRAFT_COUNTS[kind].page}?q=${draftQuery()}`,
+            text: DRAFT_TEXTS[kind],
+            values: { count },
+        });
+    }
+    if (facts.vat !== null) {
+        const { vat } = facts;
+        lines.push({
+            key: "vat",
+            to:
+                vat.id === null
+                    ? "/afa-bevallas/lista"
+                    : `/afa-bevallas/reszletek/${vat.id}`,
+            text: vat.overdue ? "todo.vat_overdue" : "todo.vat_due",
+            values: {
+                from: format(vat.from),
+                to: format(vat.to),
+                date: format(vat.due),
+            },
+            urgent: vat.overdue,
+        });
+    }
+    if (facts.transitional > 0) {
+        lines.push({
+            key: "transition",
+            to: "/tagok",
+            text: "todo.transition",
+            values: { count: facts.transitional },
+        });
+    }
+    return lines.slice(0, MAX_TODO);
+}

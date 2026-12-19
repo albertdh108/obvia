@@ -112,6 +112,11 @@ pub trait CountryPack: Send + Sync {
     fn reports(&self) -> &'static [&'static str] {
         &[]
     }
+    /// The days after the end of a VAT return period by which the return
+    /// is due (the start page shows the next one). `None`: no rule known.
+    fn vat_return_due_days(&self) -> Option<u32> {
+        None
+    }
     /// The bank statement formats Obvia reads for the country.
     fn bank_formats(&self) -> &'static [&'static str] {
         &[]

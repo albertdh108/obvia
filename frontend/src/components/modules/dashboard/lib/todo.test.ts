@@ -1,0 +1,155 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { describe, expect, it } from "vitest";
+import { decode_url_encoded_get_query } from "@/lib/get_query";
+import {
+    MAX_TODO,
+    type VatReturnPeriod,
+    draftQuery,
+    nextVatReturn,
+    todoLines,
+} from "./todo";
+
+const period = (
+    id: string,
+    period_start: string,
+    period_end: string,
+    status: string,
+): VatReturnPeriod => ({ id, period_start, period_end, status });
+
+describe("the drafts", () => {
+    it("are counted on a one-row page of the list filtered on draft", () => {
+        expect(decode_url_encoded_get_query(draftQuery(1))).toMatchObject({
+            paging: { page: 1, limit: 1 },
+            filtering: { filter_by: "status", value: "draft" },
+        });
+        expect(decode_url_encoded_get_query(draftQuery()).paging).toEqual({
+            page: null,
+            limit: null,
+        });
+    });
+});
+
+describe("the next VAT return", () => {
+    const q3 = period("q3", "2026-07-01", "2026-09-30", "closed");
+    const q4 = period("q4", "2026-10-01", "2026-12-31", "draft");
+
+    it("is the oldest draft, due the given days after its end", () => {
+        expect(nextVatReturn([q4, q3], 20, "2026-12-19")).toEqual({
+            from: "2026-10-01",
+            to: "2026-12-31",
+            due: "2027-01-20",
+            overdue: false,
+            id: "q4",
+        });
+    });
+
+    it("else the period after the last closed one, as long as that one", () => {
+        expect(nextVatReturn([q3], 20, "2026-12-19")).toMatchObject({
+            from: "2026-10-01",
+            to: "2026-12-31",
+            id: null,
+        });
+        const february = period("f", "2027-02-01", "2027-02-28", "closed");
+        expect(nextVatReturn([february], 20, "2027-03-02")).toMatchObject({
+            from: "2027-03-01",
+            to: "2027-03-31",
+            due: "2027-04-20",
+        });
+    });
+
+    it("is late after its due date", () => {
+        expect(nextVatReturn([q3], 20, "2027-01-21")?.overdue).toBe(true);
+        expect(nextVatReturn([q3], 20, "2027-01-20")?.overdue).toBe(false);
+    });
+
+    it("is not shown without a rule of the pack or a first return", () => {
+        expect(nextVatReturn([q3], null, "2026-12-19")).toBeNull();
+        expect(nextVatReturn([], 20, "2026-12-19")).toBeNull();
+    });
+});
+
+describe("the lines of to do", () => {
+    const vat = {
+        from: "2026-10-01",
+        to: "2026-12-31",
+        due: "2027-01-20",
+        overdue: true,
+        id: "q4",
+    };
+
+    it("show only what is known and not zero, each with its link", () => {
+        const lines = todoLines(
+            {
+                drafts: { sales: 3, purchases: 0 },
+                vat: null,
+                transitional: 0,
+            },
+            (date) => date,
+        );
+        expect(lines.map((line) => line.key)).toEqual(["sales"]);
+        expect(lines[0].values).toEqual({ count: 3 });
+        expect(lines[0].to).toBe(`/szamla/lista?q=${draftQuery()}`);
+    });
+
+    it("link the VAT return and mark it when late", () => {
+        const [line] = todoLines(
+            { drafts: {}, vat, transitional: 0 },
+            (date) => `d${date}`,
+        );
+        expect(line).toMatchObject({
+            to: "/afa-bevallas/reszletek/q4",
+            text: "todo.vat_overdue",
+            urgent: true,
+            values: { from: "d2026-10-01", date: "d2027-01-20" },
+        });
+        const [open] = todoLines(
+            {
+                drafts: {},
+                vat: { ...vat, id: null, overdue: false },
+                transitional: 0,
+            },
+            (date) => date,
+        );
+        expect(open).toMatchObject({
+            to: "/afa-bevallas/lista",
+            text: "todo.vat_due",
+        });
+    });
+
+    it("are at most five", () => {
+        const lines = todoLines(
+            {
+                drafts: { sales: 1, purchases: 2, bank: 3 },
+                vat,
+                transitional: 4,
+            },
+            (date) => date,
+        );
+        expect(MAX_TODO).toBe(5);
+        expect(lines.map((line) => line.key)).toEqual([
+            "sales",
+            "purchases",
+            "bank",
+            "vat",
+            "transition",
+        ]);
+    });
+});

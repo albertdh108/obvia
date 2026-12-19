@@ -1,0 +1,165 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { useTranslation } from "react-i18next";
+import { ChevronRight } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/hooks/use_auth";
+import { useAppDispatch } from "@/store/hooks";
+import { useCan } from "@/components/modules/access/lib/use_access";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import { listMembers } from "@/components/modules/access/lib/admin_slice";
+import { transitionalMembers } from "@/components/modules/access/lib/admin";
+import { list as listVatReturns } from "@/components/modules/vat_returns/lib/slice";
+import {
+    formatDate,
+    today,
+} from "@/components/modules/accounting_shared/format";
+import { cn } from "@/lib/utils";
+import {
+    type DraftKind,
+    type TodoFacts,
+    type VatDue,
+    countDrafts,
+    nextVatReturn,
+    todoLines,
+} from "./lib/todo";
+
+/** The number of drafts of one kind, read when the user may see them. */
+function useDraftCount(kind: DraftKind, allowed: boolean): number | undefined {
+    const dispatch = useAppDispatch();
+    const [count, setCount] = useState<number | undefined>(undefined);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(countDrafts({ kind, silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") setCount(result.data.meta.total);
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch, kind]);
+    return allowed ? count : undefined;
+}
+
+/** The next VAT return due, by the pack's rule. */
+function useVatDue(allowed: boolean, dueDays: number | null): VatDue | null {
+    const dispatch = useAppDispatch();
+    const [due, setDue] = useState<VatDue | null>(null);
+    const asks = allowed && dueDays !== null;
+    useEffect(() => {
+        if (!asks) return;
+        const request = dispatch(listVatReturns({ query: null, silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setDue(nextVatReturn(result.data.data, dueDays, today()));
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [asks, dispatch, dueDays]);
+    return asks ? due : null;
+}
+
+/** The members still on the transitional role lid (overgang). */
+function useTransitional(allowed: boolean): number {
+    const dispatch = useAppDispatch();
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(listMembers({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setCount(transitionalMembers(result.data.data).length);
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? count : 0;
+}
+
+/**
+ * The short list of what waits, each line a link: drafts, the next VAT
+ * return, members on the transitional role. Each is read only with the
+ * permission to see it.
+ */
+export function Todo() {
+    const { t } = useTranslation();
+    const { hasActiveDatabase: company } = useAuth();
+    const pack = useCompanyPack();
+    const sales = useCan("sales_invoices", "view") && company;
+    const purchases = useCan("purchase_invoices", "view") && company;
+    const bank = useCan("bank", "view") && company;
+    const vat =
+        useCan("vat_returns", "view") &&
+        company &&
+        pack !== null &&
+        pack.reports.includes("vat_returns");
+    const administers = useCan("users", "administer") && company;
+    const facts: TodoFacts = {
+        drafts: {
+            sales: useDraftCount("sales", sales),
+            purchases: useDraftCount("purchases", purchases),
+            bank: useDraftCount("bank", bank),
+        },
+        vat: useVatDue(vat, pack?.vat_return_due_days ?? null),
+        transitional: useTransitional(administers),
+    };
+    if (!company) return null;
+    const lines = todoLines(facts, formatDate);
+    return (
+        <Card data-testid="todo">
+            <CardHeader>
+                <CardTitle>{t("todo.title")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                {lines.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                        {t("todo.nothing")}
+                    </p>
+                ) : (
+                    <ul className="divide-y">
+                        {lines.map((line) => (
+                            <li key={line.key}>
+                                <Link
+                                    to={line.to}
+                                    className={cn(
+                                        "flex items-center justify-between gap-2 py-2 text-sm hover:underline",
+                                        line.urgent ? "text-destructive" : "",
+                                    )}
+                                >
+                                    {t(line.text, line.values)}
+                                    <ChevronRight className="size-4 shrink-0" />
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </CardContent>
+        </Card>
+    );
+}

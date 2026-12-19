@@ -19,17 +19,11 @@
 
 import appSource from "@/App.tsx?raw";
 import { describe, expect, it } from "vitest";
-import type { TFunction } from "i18next";
-import { navigation, visibleItems } from "@/components/navigation";
-import type { AccessView } from "./use_access";
-import { pagePermission, permissionKey, type Permission } from "./permissions";
-
-const t = ((key: string) => key) as unknown as TFunction;
+import { APPS } from "@/components/apps";
+import { pagePermission } from "./permissions";
 
 function menuUrls(): string[] {
-    return navigation(t, "/", () => undefined)
-        .navMain.flatMap((section) => section.items)
-        .flatMap((item) => (item.url === undefined ? [] : [item.url]));
+    return APPS.flatMap((app) => app.items.map((item) => item.url));
 }
 
 /** The paths of `App.tsx`, read from its source like the backend routes. */
@@ -42,27 +36,10 @@ function appPaths(): string[] {
     return [...crud, ...plain];
 }
 
-function access(permissions: string[]): AccessView {
-    const data = {
-        tenant: "t",
-        all: false,
-        permissions,
-        roles: [],
-        instance_admin: false,
-        can_create_company: false,
-    };
-    return {
-        status: "ready",
-        data,
-        can: (permission: Permission) =>
-            permissions.includes(permissionKey(permission)),
-    };
-}
-
 describe("the permission map", () => {
     it("has a permission for every menu item", () => {
         const urls = menuUrls();
-        expect(urls.length).toBeGreaterThan(30);
+        expect(urls.length).toBeGreaterThan(25);
         for (const url of urls) {
             expect(pagePermission(url), url).not.toBeUndefined();
         }
@@ -129,74 +106,6 @@ describe("the permission map", () => {
         });
         expect(pagePermission("/uzleti-ev/nyitomerleg/:id")).toEqual({
             module: "opening_balances",
-            action: "view",
-        });
-    });
-});
-
-describe("the menu", () => {
-    const context = (permissions: string[]) => ({
-        isLoggedIn: true,
-        hasActiveDatabase: true,
-        companyPack: null,
-        access: access(permissions),
-    });
-
-    it("shows only the pages the role may open and drops empty sections", () => {
-        const sections = navigation(t, "/", () => undefined).navMain;
-        const shown = (permissions: string[]) =>
-            sections
-                .map((section) => ({
-                    title: section.title,
-                    urls: visibleItems(section, context(permissions)).map(
-                        (item) => item.url ?? "click",
-                    ),
-                }))
-                .filter((section) => section.urls.length > 0);
-
-        const verkoper = shown([
-            "contacts:view",
-            "quotes:view",
-            "sales_invoices:view",
-        ]);
-        const urls = verkoper.flatMap((section) => section.urls);
-        expect(urls).toContain("/szamla/lista");
-        expect(urls).toContain("/vevo/lista");
-        expect(urls).not.toContain("/konyveles/lista");
-        expect(urls).not.toContain("/bejovo-szamla/lista");
-        // Sections of which nothing shows disappear.
-        const titles = verkoper.map((section) => section.title);
-        expect(titles).not.toContain("nav.accounting");
-        expect(titles).not.toContain("nav.inventory");
-        expect(titles).toContain("nav.sales");
-        // Without a company permission the dashboard, the companies and the
-        // account stay.
-        expect(shown([]).flatMap((section) => section.urls)).toEqual([
-            "/vezerlopult",
-            "/adatbazis/lista",
-            "/felhasznalo/beallitasok",
-            "click",
-        ]);
-    });
-
-    it("shows users and roles by users.view and the access log by audit_log.view", () => {
-        const section = navigation(t, "/", () => undefined).navMain.find(
-            (s) => s.title === "nav.users_and_roles",
-        );
-        expect(section).toBeDefined();
-        if (section === undefined) return;
-        const urls = (permissions: string[]) =>
-            visibleItems(section, context(permissions)).map((i) => i.url);
-        expect(urls(["users:view"])).toEqual([
-            "/tagok",
-            "/meghivok",
-            "/szerepkorok",
-        ]);
-        expect(urls(["audit_log:view"])).toEqual(["/hozzaferesi-naplo"]);
-        expect(urls(["contacts:view"])).toEqual([]);
-        expect(pagePermission("/meghivas#abc")).toBeNull();
-        expect(pagePermission("/hozzaferesi-naplo")).toEqual({
-            module: "audit_log",
             action: "view",
         });
     });

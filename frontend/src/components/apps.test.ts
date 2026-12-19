@@ -1,0 +1,241 @@
+/*
+ * This file is part of the Obvia ERP.
+ *
+ * Copyright (C) 2026 Albert D'Haen
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import appSource from "@/App.tsx?raw";
+import { describe, expect, it } from "vitest";
+import type { AccessView } from "@/components/modules/access/lib/use_access";
+import {
+    pagePermission,
+    permissionKey,
+} from "@/components/modules/access/lib/permissions";
+import type { CompanyPack } from "@/components/modules/countries/lib/schemas";
+import {
+    APPS,
+    appById,
+    appOfPath,
+    isItemActive,
+    menuEntries,
+    visibleAppItems,
+    visibleApps,
+} from "./apps";
+
+/** The paths of `App.tsx`, read from its source. */
+function appPaths(): string[] {
+    const crud = [...appSource.matchAll(/crudRoutes\(\s*"([^"]+)"/g)].flatMap(
+        (m) => [
+            `/${m[1]}/lista`,
+            `/${m[1]}/letrehozas`,
+            `/${m[1]}/modositas/:id`,
+            `/${m[1]}/reszletek/:id`,
+        ],
+    );
+    const plain = [...appSource.matchAll(/path: "([^"]+)"/g)].map((m) => m[1]);
+    return [...crud, ...plain];
+}
+
+/** Pages outside every app: public pages, the start page, own account. */
+const WITHOUT_APP = new Set([
+    "/",
+    "/bejelentkezes",
+    "/regisztracio",
+    "/email_megerosites/:id",
+    "/elfelejtett_jelszo",
+    "/elfelejtett_jelszo/:id",
+    "/meghivas",
+    "/vezerlopult",
+    "/felhasznalo/beallitasok",
+]);
+
+function access(permissions: string[]): AccessView {
+    return {
+        status: "ready",
+        data: null,
+        can: (permission) => permissions.includes(permissionKey(permission)),
+    };
+}
+
+const BE_PACK: CompanyPack = {
+    country: "BE",
+    pack: "BE",
+    reports: ["vat_returns", "vat_listings", "fiches_28150", "annual_accounts"],
+    vat_return_due_days: 20,
+    bank_formats: [],
+    chart_templates: [],
+};
+
+function context(
+    permissions: string[],
+    {
+        company = true,
+        pack = BE_PACK,
+    }: { company?: boolean; pack?: CompanyPack | null } = {},
+) {
+    return {
+        isLoggedIn: true,
+        hasActiveDatabase: company,
+        companyPack: pack,
+        access: access(permissions),
+    };
+}
+
+describe("the apps", () => {
+    it("put every page of the app in an app, or in the short list without", () => {
+        const paths = appPaths();
+        expect(paths.length).toBeGreaterThan(80);
+        for (const path of paths) {
+            if (WITHOUT_APP.has(path)) {
+                expect(appOfPath(path), path).toBeNull();
+            } else {
+                expect(appOfPath(path), path).not.toBeNull();
+            }
+        }
+    });
+
+    it("open a record or a new one in the app of its list", () => {
+        const paths = appPaths();
+        for (const path of paths) {
+            const record =
+                /^\/([^/]+)\/(letrehozas|modositas|reszletek|zaras|nyitomerleg)/.exec(
+                    path,
+                );
+            if (record === null) continue;
+            const list = `/${record[1]}/lista`;
+            expect(appOfPath(path), path).toBe(appOfPath(list));
+        }
+        expect(appOfPath("/munkalap/:referenceId/feladat/letrehozas")).toBe(
+            "work",
+        );
+        expect(appOfPath("/raktarkeszlet-mozgas/lista/7")).toBe("inventory");
+        expect(appOfPath("/uzleti-ev/zaras/1")).toBe("accounting");
+        expect(appOfPath("/fokonyvi-karton")).toBe("reports");
+        expect(appOfPath("/vevo/letrehozas", "?role=supplier")).toBe(
+            "contacts",
+        );
+    });
+
+    it("give every menu item a page of the app and a permission", () => {
+        const paths = new Set(appPaths());
+        for (const app of APPS) {
+            expect(app.items.length, app.id).toBeGreaterThan(0);
+            for (const item of app.items) {
+                expect(paths.has(item.url), item.url).toBe(true);
+                const permission = pagePermission(item.url);
+                expect(permission, item.url).not.toBeUndefined();
+                if (item.noCompany !== true) {
+                    expect(permission, item.url).not.toBeNull();
+                }
+                // An item that is not a shortcut opens in its own app.
+                if (item.link !== true) {
+                    expect(appOfPath(item.url), item.url).toBe(app.id);
+                }
+            }
+        }
+    });
+
+    it("mark the item of the page shown, not one with a similar path", () => {
+        const stock = appById("inventory").items[1];
+        const warehouses = appById("inventory").items[2];
+        expect(isItemActive(stock, "/raktarkeszlet-mozgas/reszletek/1")).toBe(
+            true,
+        );
+        expect(isItemActive(warehouses, "/raktarkeszlet/lista")).toBe(false);
+        expect(isItemActive(warehouses, "/raktar/reszletek/1")).toBe(true);
+        const [customers, suppliers] = appById("contacts").items;
+        expect(
+            isItemActive(suppliers, "/vevo/letrehozas", "?role=supplier"),
+        ).toBe(true);
+        expect(
+            isItemActive(customers, "/vevo/letrehozas", "?role=supplier"),
+        ).toBe(false);
+    });
+});
+
+describe("the tiles", () => {
+    const tiles = (...args: Parameters<typeof context>) =>
+        visibleApps(context(...args)).map((app) => app.id);
+
+    it("show only the apps of which the role may open a page", () => {
+        expect(
+            tiles(["contacts:view", "quotes:view", "sales_invoices:view"]),
+        ).toEqual(["sales", "contacts", "settings"]);
+        expect(tiles(["bank:view"])).toEqual(["bank", "settings"]);
+        // Without a company permission only the companies stay.
+        expect(tiles([])).toEqual(["settings"]);
+        expect(
+            visibleAppItems(appById("settings"), context([])).map((i) => i.url),
+        ).toEqual(["/adatbazis/lista"]);
+    });
+
+    it("hide the reports the pack does not have", () => {
+        const vat = ["vat_returns:view", "vat_listings:view"];
+        expect(tiles(vat)).toContain("vat");
+        const legacy = { ...BE_PACK, reports: [] };
+        expect(tiles(vat, { pack: legacy })).not.toContain("vat");
+        // While the pack is unknown the server decides.
+        expect(tiles(vat, { pack: null })).toContain("vat");
+    });
+
+    it("show only the companies without an active company", () => {
+        expect(
+            tiles(["bank:view", "contacts:view"], { company: false }),
+        ).toEqual(["settings"]);
+    });
+
+    it("show users and roles by users.view and the access log by audit_log.view", () => {
+        const urls = (permissions: string[]) =>
+            visibleAppItems(appById("settings"), context(permissions))
+                .filter((item) => item.group === "nav.users_and_roles")
+                .map((item) => item.url);
+        expect(urls(["users:view"])).toEqual([
+            "/tagok",
+            "/meghivok",
+            "/szerepkorok",
+        ]);
+        expect(urls(["audit_log:view"])).toEqual(["/hozzaferesi-naplo"]);
+        expect(urls(["contacts:view"])).toEqual([]);
+        expect(pagePermission("/meghivas#abc")).toBeNull();
+    });
+});
+
+describe("the top menu", () => {
+    it("keeps short menus flat and puts groups of long ones in a dropdown", () => {
+        const all = [
+            "company:view",
+            "taxes:view",
+            "users:view",
+            "audit_log:view",
+        ];
+        const long = visibleAppItems(appById("settings"), context(all));
+        expect(long.length).toBeGreaterThan(6);
+        const entries = menuEntries(long);
+        expect(entries.map((e) => e.kind)).toEqual([
+            "item",
+            "item",
+            "item",
+            "group",
+        ]);
+        const group = entries[3];
+        expect(group.kind === "group" && group.items.length).toBe(4);
+        const short = visibleAppItems(
+            appById("settings"),
+            context(["users:view"]),
+        );
+        expect(menuEntries(short).every((e) => e.kind === "item")).toBe(true);
+    });
+});

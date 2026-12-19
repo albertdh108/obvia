@@ -113,7 +113,7 @@ function ConfirmCountry() {
             </Button>
             <p className="text-sm text-muted-foreground">
                 {t("onboarding.confirm_wrong")}{" "}
-                <Link className="underline" to="/felhasznalo/beallitasok">
+                <Link className="underline" to="/ceg/beallitasok">
                     {t("onboarding.own_data")}
                 </Link>
             </p>

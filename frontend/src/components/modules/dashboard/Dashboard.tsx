@@ -1,7 +1,7 @@
 /*
  * This file is part of the Obvia ERP.
  *
- * Copyright (C) 2025 Kovács Dávid <kapcsolat@kovacsdavid.dev>
+ * Copyright (C) 2026 Albert D'Haen
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Affero General Public License as published
@@ -17,143 +17,65 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { Button } from "@/components/ui";
-import { useAuth } from "@/hooks/use_auth";
-import {
-    BookOpen,
-    Boxes,
-    Database,
-    FileText,
-    HandCoins,
-    HandPlatter,
-    ListTodo,
-    NotebookText,
-    Package,
-    Receipt,
-    UsersRound,
-    Warehouse,
-} from "lucide-react";
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card.tsx";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import type React from "react";
-import type { Translation } from "@/i18n/locales/hu";
-import { canOpen, useAccess } from "@/components/modules/access/lib/use_access";
-import { DashboardTransitionNotice } from "@/components/modules/access/admin/TransitionNotice";
+import { useAuth } from "@/hooks/use_auth";
+import { useAccess } from "@/components/modules/access/lib/use_access";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
+import {
+    type MenuContext,
+    visibleAppItems,
+    visibleApps,
+} from "@/components/apps";
+import { Todo } from "./Todo";
 
-/** The shortcuts; each shows only when its page may be opened. */
-const SHORTCUTS: {
-    url: string;
-    icon: React.ReactNode;
-    title: `nav.${keyof Translation["nav"]}`;
-    company: boolean;
-}[] = [
-    {
-        url: "/adatbazis/lista",
-        icon: <Database />,
-        title: "nav.database",
-        company: false,
-    },
-    {
-        url: "/vevo/lista",
-        icon: <UsersRound />,
-        title: "nav.customers",
-        company: true,
-    },
-    {
-        url: "/raktar/lista",
-        icon: <Warehouse />,
-        title: "nav.warehouses",
-        company: true,
-    },
-    {
-        url: "/ado/lista",
-        icon: <HandCoins />,
-        title: "nav.taxes",
-        company: true,
-    },
-    {
-        url: "/termek/lista",
-        icon: <Package />,
-        title: "nav.products",
-        company: true,
-    },
-    {
-        url: "/raktarkeszlet/lista",
-        icon: <Boxes />,
-        title: "nav.stock",
-        company: true,
-    },
-    {
-        url: "/szolgaltatas/lista",
-        icon: <HandPlatter />,
-        title: "nav.services",
-        company: true,
-    },
-    {
-        url: "/feladat/lista",
-        icon: <ListTodo />,
-        title: "nav.tasks",
-        company: true,
-    },
-    {
-        url: "/munkalap/lista",
-        icon: <NotebookText />,
-        title: "nav.worksheets",
-        company: true,
-    },
-    {
-        url: "/arajanlat/lista",
-        icon: <FileText />,
-        title: "nav.quotes",
-        company: true,
-    },
-    {
-        url: "/szamla/lista",
-        icon: <Receipt />,
-        title: "nav.invoices",
-        company: true,
-    },
-    {
-        url: "/konyveles/lista",
-        icon: <BookOpen />,
-        title: "nav.accounting",
-        company: true,
-    },
-];
+/** The tiles of the apps the user may open; each opens its first page. */
+export function AppTiles({ context }: { context: MenuContext }) {
+    const { t } = useTranslation();
+    return (
+        <div
+            className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"
+            data-testid="app-tiles"
+        >
+            {visibleApps(context).map((app) => {
+                const Icon = app.icon;
+                // visibleApps keeps only apps with a page of their own.
+                const first = visibleAppItems(app, context).find(
+                    (item) => item.link !== true,
+                );
+                if (first === undefined) return null;
+                return (
+                    <Link
+                        key={app.id}
+                        to={first.url}
+                        className="flex flex-col items-center gap-3 rounded-xl border bg-card p-5 text-center text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+                    >
+                        <span className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                            <Icon className="size-6" />
+                        </span>
+                        {t(app.label)}
+                    </Link>
+                );
+            })}
+        </div>
+    );
+}
 
+/** The start page: the apps, then what waits. */
 export default function Dashboard() {
     const { t } = useTranslation();
-    const { hasActiveDatabase } = useAuth();
+    const { isLoggedIn, hasActiveDatabase } = useAuth();
+    const companyPack = useCompanyPack();
     const access = useAccess();
-
-    const navigate = useNavigate();
     return (
-        <Card className={"max-w-3xl mx-auto"}>
-            <CardHeader>
-                <CardTitle>{t("nav.dashboard")}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-center">
-                <DashboardTransitionNotice />
-                {SHORTCUTS.filter(({ url }) => canOpen(access, url)).map(
-                    ({ url, icon, title, company }) => (
-                        <Button
-                            key={url}
-                            onClick={() => navigate(url)}
-                            disabled={company && !hasActiveDatabase}
-                            variant={"outline"}
-                            className="p-8 mb-5 w-full"
-                        >
-                            {icon} {t(title)}
-                        </Button>
-                    ),
-                )}
-            </CardContent>
-        </Card>
+        <div className="mx-auto flex max-w-5xl flex-col gap-8">
+            <h1 className="sr-only">{t("apps.title")}</h1>
+            <AppTiles
+                context={{ isLoggedIn, hasActiveDatabase, companyPack, access }}
+            />
+            <div className="max-w-xl">
+                <Todo />
+            </div>
+        </div>
     );
 }

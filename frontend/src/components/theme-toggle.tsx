@@ -21,8 +21,15 @@ import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use_theme";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 
-export function ThemeToggle() {
+export function ThemeToggle({
+    className,
+    variant,
+}: {
+    className?: string;
+    variant?: "default" | "ghost";
+}) {
     const { t } = useTranslation();
     const { setTheme } = useTheme();
 
@@ -32,7 +39,12 @@ export function ThemeToggle() {
     };
 
     return (
-        <Button className="w-full" size="icon" onClick={toggle}>
+        <Button
+            className={cn("w-full", className)}
+            size="icon"
+            variant={variant}
+            onClick={toggle}
+        >
             <Sun className="hidden h-4 w-4 dark:block" />
             <Moon className="h-4 w-4 dark:hidden" />
             <span className="sr-only">{t("common.toggle_theme")}</span>

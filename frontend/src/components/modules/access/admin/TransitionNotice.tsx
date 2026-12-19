@@ -17,18 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
-import { useAuth } from "@/hooks/use_auth";
-import { useAppDispatch } from "@/store/hooks.ts";
-import { useCan } from "../lib/use_access";
 import type { Member } from "../lib/admin_service";
 import { transitionalMembers } from "../lib/admin";
-import { listMembers } from "../lib/admin_slice";
 
 export const MEMBERS_PATH = "/tagok";
 
@@ -62,28 +57,4 @@ export function TransitionNotice({
             </AlertDescription>
         </Alert>
     );
-}
-
-/** The notice on the dashboard: read only for who administers users. */
-export function DashboardTransitionNotice() {
-    const dispatch = useAppDispatch();
-    const { hasActiveDatabase } = useAuth();
-    const administers = useCan("users", "administer");
-    const [members, setMembers] = useState<Member[]>([]);
-    const asks = administers && hasActiveDatabase;
-
-    useEffect(() => {
-        if (!asks) return;
-        const request = dispatch(listMembers({ silent: true }));
-        request
-            .unwrap()
-            .then((result) => {
-                if (result.kind === "success") setMembers(result.data.data);
-            })
-            .catch(() => undefined);
-        return () => request.abort();
-    }, [asks, dispatch]);
-
-    if (!asks) return null;
-    return <TransitionNotice members={members} link />;
 }

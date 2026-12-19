@@ -271,6 +271,11 @@ impl CountryPack for Belgium {
     fn reports(&self) -> &'static [&'static str] {
         &crate::countries::REPORTS
     }
+    /// The 20th of the month after the period (art. 18 § 1 KB nr. 1): a
+    /// period ends on the last day of a month.
+    fn vat_return_due_days(&self) -> Option<u32> {
+        Some(20)
+    }
     fn bank_formats(&self) -> &'static [&'static str] {
         &[crate::countries::CODA]
     }

@@ -93,6 +93,7 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     felhasznalo: null,
     "elso-inditas": null,
     meghivas: null,
+    ceg: "company",
     tagok: "users",
     meghivok: "users",
     szerepkorok: "users",

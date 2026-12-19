@@ -43,6 +43,9 @@ const Dashboard = lazy(
     () => import("@/components/modules/dashboard/Dashboard"),
 );
 const Settings = lazy(() => import("@/components/modules/settings/Settings"));
+const CompanySettings = lazy(
+    () => import("@/components/modules/settings/CompanySettings"),
+);
 const Onboarding = lazy(
     () => import("@/components/modules/countries/Onboarding"),
 );
@@ -254,6 +257,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/meghivas", element: InvitationLanding, isPrivate: false },
 
     { path: "/felhasznalo/beallitasok", element: Settings, isPrivate: true },
+    { path: "/ceg/beallitasok", element: CompanySettings, isPrivate: true },
     { path: "/tagok", element: Members, isPrivate: true },
     { path: "/meghivok", element: Invitations, isPrivate: true },
     { path: "/szerepkorok", element: Roles, isPrivate: true },
@@ -393,8 +397,8 @@ const ROUTE_CONFIGS: RouteConfig[] = [
 
 /**
  * A company that has not chosen (or confirmed) its country goes to the
- * onboarding first; the database list and the user's own settings stay
- * reachable.
+ * onboarding first; the database list, the company settings and the
+ * user's own settings stay reachable.
  */
 function OnboardingGate({ children }: { children: React.JSX.Element }) {
     const status = useOnboarding();
@@ -402,6 +406,7 @@ function OnboardingGate({ children }: { children: React.JSX.Element }) {
     const free =
         pathname === ONBOARDING_PATH ||
         pathname.startsWith("/adatbazis") ||
+        pathname.startsWith("/ceg") ||
         pathname.startsWith("/felhasznalo");
     // "legacy": a company with data whose country is unknown works on as
     // before; only a new company or a country to confirm is sent here.

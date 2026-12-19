@@ -24,8 +24,7 @@ import {
     CardTitle,
 } from "@/components/ui/card.tsx";
 import TwoFactorSettings from "@/components/modules/two_factor/TwoFactorSettings";
-import OwnerProfile from "@/components/modules/settings/owner_profile/OwnerProfile";
-import InvoicingSettings from "@/components/modules/settings/invoicing/InvoicingSettings";
+import { LanguageSelect } from "@/components/language-select";
 import {
     Accordion,
     AccordionContent,
@@ -33,28 +32,18 @@ import {
     AccordionTrigger,
 } from "@/components/ui/accordion";
 import { useTranslation } from "react-i18next";
-import { Can } from "@/components/modules/access/Can";
 
+/** The user's own settings (My account); the company's are on Settings > Company. */
 export default function Settings() {
     const { t } = useTranslation();
     return (
         <>
             <Card className={"max-w-lg mx-auto"}>
                 <CardHeader>
-                    <CardTitle>{t("nav.settings")}</CardTitle>
+                    <CardTitle>{t("nav.my_account")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <Accordion type="single" collapsible>
-                        <Can module="company" action="view">
-                            <AccordionItem value="item-1">
-                                <AccordionTrigger>
-                                    {t("settings.own_data")}
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <OwnerProfile />
-                                </AccordionContent>
-                            </AccordionItem>
-                        </Can>
                         <AccordionItem value="item-2">
                             <AccordionTrigger>
                                 {t("settings.two_factor")}
@@ -63,16 +52,14 @@ export default function Settings() {
                                 <TwoFactorSettings />
                             </AccordionContent>
                         </AccordionItem>
-                        <Can module="company" action="view">
-                            <AccordionItem value="item-3">
-                                <AccordionTrigger>
-                                    {t("invoicing_settings.title")}
-                                </AccordionTrigger>
-                                <AccordionContent>
-                                    <InvoicingSettings />
-                                </AccordionContent>
-                            </AccordionItem>
-                        </Can>
+                        <AccordionItem value="language">
+                            <AccordionTrigger>
+                                {t("common.language")}
+                            </AccordionTrigger>
+                            <AccordionContent>
+                                <LanguageSelect />
+                            </AccordionContent>
+                        </AccordionItem>
                     </Accordion>
                 </CardContent>
             </Card>
