@@ -47,13 +47,14 @@ pub trait CountriesRepository: Send + Sync {
     async fn confirm_country(&self) -> RepositoryResult<()>;
     /// Install a pack for a new company, in one transaction.
     async fn install(&self, install: &Install, sub: Uuid) -> RepositoryResult<InstallOutcome>;
-    /// The small business exemption setting and the domestic turnover of
-    /// `year` (customers in `country` or without country).
+    /// The small business exemption setting, the turnover of `year` that
+    /// counts towards the limit (for a company in `country`) and what the
+    /// books cover.
     async fn small_business(
         &self,
         year: i32,
         country: String,
-    ) -> RepositoryResult<(Setting, BigDecimal)>;
+    ) -> RepositoryResult<(Setting, BigDecimal, sb::Books)>;
     /// The small business exemption setting (off when never set).
     async fn small_business_setting(&self) -> RepositoryResult<Setting>;
     /// Turn the small business exemption on or off for a company in
@@ -63,6 +64,7 @@ pub trait CountriesRepository: Send + Sync {
         &self,
         switch: Switch,
         country: Option<String>,
+        sub: Uuid,
     ) -> RepositoryResult<SwitchPlan>;
 }
 
@@ -72,11 +74,12 @@ impl CountriesRepository for PgPool {
         &self,
         year: i32,
         country: String,
-    ) -> RepositoryResult<(Setting, BigDecimal)> {
+    ) -> RepositoryResult<(Setting, BigDecimal, sb::Books)> {
         let mut conn = self.acquire().await?;
         let setting = sb::setting_on(&mut conn).await?;
         let turnover = sb::turnover_on(&mut conn, year, &country, None).await?;
-        Ok((setting, turnover))
+        let books = sb::books_on(&mut conn).await?;
+        Ok((setting, turnover, books))
     }
 
     async fn small_business_setting(&self) -> RepositoryResult<Setting> {
@@ -88,10 +91,11 @@ impl CountriesRepository for PgPool {
         &self,
         switch: Switch,
         country: Option<String>,
+        sub: Uuid,
     ) -> RepositoryResult<SwitchPlan> {
         let pack = crate::countries::pack_of(country.as_deref());
         let mut tx = self.begin().await?;
-        let plan = sb::switch(&mut tx, pack, &switch, crate::countries::eu::today()).await?;
+        let plan = sb::switch(&mut tx, pack, &switch, crate::countries::eu::today(), sub).await?;
         tx.commit().await?;
         Ok(plan)
     }

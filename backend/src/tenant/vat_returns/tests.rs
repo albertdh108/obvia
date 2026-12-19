@@ -302,6 +302,7 @@ pub(crate) async fn kor_switch(
         &crate::countries::nl::Netherlands,
         &switch,
         today.parse().unwrap(),
+        Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap(),
     )
     .await
     .unwrap();
@@ -313,7 +314,7 @@ pub(crate) fn kor_on(start: &str) -> crate::countries::small_business::Switch {
     crate::countries::small_business::Switch {
         enabled: true,
         start_date: Some(start.parse().unwrap()),
-        end_date: None,
+        ..Default::default()
     }
 }
 
@@ -961,8 +962,8 @@ async fn ob_aangifte_on_a_database() {
 
 async fn nl_vat_return(url: String) {
     use crate::countries::small_business::{
-        END_BEFORE_EXEMPT_DOCUMENT, START_BEFORE_VAT_DOCUMENT, START_IN_CLOSED_RETURN, Switch,
-        SwitchPlan, setting_on,
+        END_BEFORE_EXEMPT_DOCUMENT, END_NOT_AT_PERIOD_END, PREVIOUS_YEAR_TURNOVER_REQUIRED,
+        START_BEFORE_VAT_DOCUMENT, START_IN_CLOSED_RETURN, Switch, SwitchPlan, setting_on,
     };
     let pool = PgPool::connect(&url).await.unwrap();
     sqlx::raw_sql(NL_SEED).execute(&pool).await.unwrap();
@@ -1281,8 +1282,17 @@ async fn nl_vat_return(url: String) {
         kor_switch(&pool, kor_on("2027-04-01"), "2027-03-01").await,
         SwitchPlan::Refused(START_BEFORE_VAT_DOCUMENT)
     );
+    // The books start in 2027: the owner gives the turnover of 2026.
     assert_eq!(
         kor_switch(&pool, kor_on("2027-04-03"), "2027-03-01").await,
+        SwitchPlan::Refused(PREVIOUS_YEAR_TURNOVER_REQUIRED)
+    );
+    let with_2026 = Switch {
+        previous_year_turnover: Some("12000.00".into()),
+        ..kor_on("2027-04-03")
+    };
+    assert_eq!(
+        kor_switch(&pool, with_2026, "2027-03-01").await,
         SwitchPlan::Open("2027-04-03".parse().unwrap())
     );
     // The second quarter starts before the KOR (the invoice of 2 April
@@ -1380,15 +1390,25 @@ async fn nl_vat_return(url: String) {
     // Off: not before the last exempt invoice; then history stays.
     let off = |end: &str| Switch {
         enabled: false,
-        start_date: None,
         end_date: Some(end.parse().unwrap()),
+        ..Switch::default()
     };
     assert_eq!(
         kor_switch(&pool, off("2027-04-11"), "2027-05-01").await,
         SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT)
     );
+    // A voluntary end falls on the end of a quarter; the limit crossed
+    // ends it at once.
     assert_eq!(
         kor_switch(&pool, off("2027-04-30"), "2027-05-01").await,
+        SwitchPlan::Refused(END_NOT_AT_PERIOD_END)
+    );
+    let crossed = Switch {
+        limit_crossed: true,
+        ..off("2027-04-30")
+    };
+    assert_eq!(
+        kor_switch(&pool, crossed, "2027-05-01").await,
         SwitchPlan::Close("2027-04-30".parse().unwrap())
     );
     let setting = setting_on(&mut conn).await.unwrap();
@@ -1627,16 +1647,43 @@ INSERT INTO customers (id, name, status, customer_type, billing_address, is_cust
         assert!(text.contains(expected), "{expected} missing in\n{text}");
     }
 
-    // Under the KOR: no listing (art. 37a lid 1).
+    // Under the KOR for a whole period: no listing and no return (art.
+    // 37a lid 1, art. 25a lid 1). A period in which it ends is filed.
     // (The turnover of this test is over the limit, so the switch would
-    // refuse: the period is written directly.)
-    sqlx::query("INSERT INTO small_business_periods (start_date) VALUES ('2027-10-01')")
-        .execute(&pool)
-        .await
-        .unwrap();
+    // refuse: the periods are written directly.)
+    sqlx::query(
+        "INSERT INTO small_business_periods (start_date, end_date)
+         VALUES ('2027-10-01', '2027-11-15'), ('2028-01-01', NULL)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert_eq!(
         icp("2027-10-01", "2027-10-31").await,
         IcpOutcome::Refused(NO_ICP)
+    );
+    assert!(matches!(
+        icp("2027-11-01", "2027-11-30").await,
+        IcpOutcome::View(_)
+    ));
+    for _ in ["Q2", "Q3", "Q4"] {
+        next_return(&pool).await;
+    }
+    let (start, end): (chrono::NaiveDate, chrono::NaiveDate) = sqlx::query_as(
+        "SELECT period_start, period_end FROM vat_returns ORDER BY period_start DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        (start.to_string(), end.to_string()),
+        ("2027-10-01".into(), "2027-12-31".into())
+    );
+    assert_eq!(
+        VatReturnsRepository::create(&pool, None, Uuid::parse_str(USER).unwrap())
+            .await
+            .unwrap(),
+        CreateOutcome::SmallBusiness
     );
 }
 

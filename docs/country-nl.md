@@ -275,7 +275,7 @@ Differences with the Belgian engine, found in this design:
 | Screen and PDF | the form in its order with the Dutch labels (also in fr, en, hu), the whole euros to type with the exact amount below, a click on an amount shows the documents; PDF `GET /api/vat_returns/pdf?id=` in the same order. No XML button |
 | Closing | without a file: settlement entry and period lock as for Belgium |
 | Settlement | `setup.json`: 1550 btw-afdracht (RGS BSchBepBaf) for both what is owed and what is reclaimed: one current account with the Belastingdienst |
-| KOR | while the KOR applies, `vat_returns` is not in the company's reports (menu hidden) and creating or closing a return is refused |
+| KOR | while the KOR applies, `vat_returns` is not in the company's reports (menu hidden); creating or closing a return is refused for a period the KOR covers whole, a period in which it starts or ends is filed (issue #4) |
 | Test | `ob_aangifte_on_a_database`: an NL company with sales at 21, 9 and 0 %, an intra-Community supply, a domestic reverse charge, a credit note, a domestic purchase and one from the EU with reverse charge; every rubriek, 5a, 5b and the total in cents and in whole euros, a typed 1d, the drill-down, the PDF, closing without file with the settlement on 1550 and the lock, and the refusal under the KOR |
 | Open, for the accountant (D10) | AE services to customers outside the EU are put in 1e; EU services on immovable property (2a, not 4b) are not told apart from other EU services; 2a's columns are not named in the explanation; whether rounding the turnover to the nearest euro (not "in your favour") is what the accountant wants |
 
@@ -334,7 +334,7 @@ Verified in D5 (13 Dec 2026):
 | Check | the total of the rows on the form against rubriek 3b of the same period in whole euros (the same grid lines as the VAT return), and the difference with its causes (rounding, rows off the form, 3b booked without an invoice) |
 | Deadline | the last day of the month after the period, on screen and PDF |
 | Screen and PDF | menu "Opgaaf ICP" (report `icp`, NL only), the table to type over, the check, the PDF `GET /api/icp/pdf`. No XML |
-| KOR | while the KOR applies, `icp` is not in the company's reports (menu hidden) and the listing is refused |
+| KOR | while the KOR applies, `icp` is not in the company's reports (menu hidden); the listing is refused for a period the KOR covers whole (issue #4) |
 | Test | `opgaaf_icp_on_a_database`: goods to BE with a credit note, services to DE, an ABC supply, goods to FR, a German customer without a VAT number; the rows per kind, the difference with 3b (-9: one euro of rounding, ten of the customer without a number), 3b equal to the VAT return, a month, the refused period shapes, the 50,000 limit crossed in April (Q2 and Q3 refused, April allowed), the PDF in Dutch, and the refusal under the KOR |
 | Open, for the accountant (D10) | services are listed by invoice date (Obvia has no date of supply), the Belastingdienst asks the period of supply; rounding per amount to the nearest euro (the form asks whole euros, the rule is not written); separate periods for goods and services (allowed) are not offered: one listing follows the goods rules; corrections of earlier listings (rubriek 2) are not made, a credit note of an earlier period lowers the current one; call-off stock (art. 37a lid 1 d) and own goods moved to another member state are not in Obvia; the annual listing (natural persons with a permit) is not offered |
 | Open, core | one tax per rate, country and category (taxes key): an ABC supply needs the K 0 % tax with supply kind triangular, so it cannot sit next to a goods K tax; the test switches the tax for that invoice. Belgium has the same limit |
@@ -399,9 +399,9 @@ invoice) and the invoice deadline.
 | RF reference | `payment_reference` of the NL pack: `eu::rf_reference` of year and number (`RF` + check digits + `YYYYNNNNNN`, number modulo a million), stored compact (also the Peppol PaymentID), printed in groups of four under "Betalingskenmerk" on the PDF and the invoice screen. BE references print as before; golden files unchanged |
 | KOR setting | table `small_business_exemption` (one row: on/off, start date; on needs a date); `GET /api/countries/small_business?year=` gives the setting, the limit, the year's turnover, what is left and `limit_reached`; `PUT` saves it (on: start date required, and the pack must have the scheme). Panel "Kleineondernemersregeling (KOR)" in the settings when `CompanyPack.small_business_limit` is set |
 | At finalize | when the pack has the scheme and the setting applies on the invoice date: every line must be category E and the VAT nil, else refused; an invoice (not a credit note) that brings the year's turnover over € 20,000 is refused (art. 25a lid 9: that supply is taxed; turn the KOR off). Otherwise the mention goes into the invoice's seller copy and the PDF shows it instead of the VAT table and the VAT total |
-| Turnover | final invoices minus credit notes of the calendar year, net, whose customer address is in the company's country or has no country |
+| Turnover | final invoices minus credit notes of the calendar year, net, per line by VAT category (art. 25 lid 1): every supply taxed in the Netherlands counts, also K, G and E; O and AE to a customer abroad do not (issue #4, below) |
 | KOR data | `countries/nl/small_business.json`: limit 20000 from 1 January 2020; the mention is marked "TO VERIFY, FOR THE ACCOUNTANT (D10)" (no official text found in D0), and so is the start date |
-| Not yet | the KOR has no end date (turning it off ends it), purchase VAT is not booked as cost, the VAT return and ICP menus are not hidden, and the jaaromzet counts no other turnover than the invoices. While the pack is not complete, an NL company gets the legacy pack, so none of this is visible yet |
+| Not yet | (as built in D3; since then the KOR has periods with an end date, purchase VAT is booked as cost and the VAT return and ICP menus are hidden: see the review fixes and issue #4 below.) The jaaromzet counts no other turnover than the invoices. While the pack is not complete, an NL company gets the legacy pack, so none of this is visible yet |
 
 ## Peppol NL
 
@@ -719,8 +719,8 @@ The review of D2-D9 found twelve problems; all fixed on `land-nl`.
 | 2 | VAT typed into 1c and 1d was never booked; 1550 took less than the return | `setup.json` `manual_vat_accounts` (1c on 1510, 1d on 1515): the settlement books the typed amount on that account; what was not booked there stays as a difference on screen and a balance on the account; without the account the return does not close |
 | 3 | XAF opening balance carried result accounts of earlier years | result accounts open with this fiscal year only; the results of earlier years go to equity (the carried-forward account of the settings, else the first BEivOre account; neither: refused) |
 | 4 | KvK: a bank in overdraft stayed an asset, a VAT receivable a debt | `reclassify` rules per model in `balance_sheet_nl.json`: BLim in credit to the short-term debts; the VAT accounts netted, a net debit to the receivables; each year apart, before the totals and the assets of the size class |
-| 5 | KOR limit counted the net of foreign customers; AE, K and G lines refused | only domestic (or no country) customers count, as `turnover_on`; E, AE, K and G allowed |
-| 6 | KOR switch open to everyone and to any date | owner or accountant only; not from a day of a closed return or on or before a final invoice with VAT, not over an earlier period, not when the year's turnover is at the limit; the screen names the four-week notice of art. 25a lid 5 (the owner's to do) |
+| 5 | KOR limit counted the net of foreign customers; AE, K and G lines refused | E, AE, K and G allowed. The count by customer country of this fix was wrong; since issue #4 the count goes per line by category (below) |
+| 6 | KOR switch open to everyone and to any date | owner or accountant only (now the permission `vat_returns:administer`); not from a day of a closed return or on or before a final invoice with VAT, not over an earlier period; the limit check was tightened by issue #4 (below); the screen names the four-week notice of art. 25a lid 5 (the owner's to do) |
 | 7 | Turning the KOR off rewrote history | table `small_business_periods` (migration 20261222090000, replaces `small_business_exemption`): start and optional end, the date of a document decides; off ends the open period (default yesterday, or the last KOR invoice), not before the last KOR invoice; under the KOR purchase VAT is cost, no 5b |
 | 8 | `rf_valid` panicked on non-ASCII text | false unless ASCII |
 | 9 | Two finalizes at once could both pass the KOR limit | the check runs after the counter lock |
@@ -728,9 +728,55 @@ The review of D2-D9 found twelve problems; all fixed on `land-nl`.
 | 11 | Typed-in grids refused negative corrections | signed amounts in a pack with negative credit notes (`signed_manual` in the view); Belgium unchanged |
 | 12 | camt.053 without a sequence numbered by the day (could collide); Rabobank yy wrong at the turn of the year | without a sequence the import gives the next number of the journal and recognises the statement by `Stmt/Id`; a Rabobank number of the year before the closing date keeps its own year |
 
-For the accountant (D10): AE, K and G sales under the KOR (place of supply
-abroad, outside the Dutch turnover) are allowed as above; 1c and 1d booked
-on 1510 and 1515; the reclassification rules and the VAT codes netted.
+For the accountant (D10): AE, K and G sales under the KOR keep their own
+treatment (no Dutch VAT) and are allowed as above; 1c and 1d booked on 1510
+and 1515; the reclassification rules and the VAT codes netted.
+
+### Issue #4 (19 Dec 2026)
+
+Issue #4 reviewed the KOR again against Wet OB art. 25 and 25a. Fixed on
+`land-nl`:
+
+| # | Problem | Fix |
+|---|---|---|
+| 1 | The KOR turnover was counted by the customer's country | `turnover_on` counts per sales line by VAT category (`counts_towards_limit`): every supply taxed in the Netherlands counts (art. 25 lid 1), also 0 % intra-Community (K), export (G) and exempt (E: the exempt property, financial and insurance supplies count too) and domestic reverse charge (AE to a domestic customer); outside the scope (O) and AE to a customer abroad (place of supply there) do not. The check at finalize counts the lines of the document the same way |
+| 2 | The previous calendar year was not checked at switch-on | the switch also takes the turnover of the year before the start (art. 25a lid 1). From the books when they cover that whole year (they start at the first fiscal year, or at an opening balance from earlier software when that is later); else the owner enters it, and it is never taken as 0. The figure is kept with who entered it and when, in the append-only table `small_business_prior_turnover` (migration 20261223090000); the screen asks it and shows the last one |
+| 3 | No block on re-entry | a start before 1 January of the second year after the last end is refused, with that date (art. 25a lid 7 and 9) |
+| 4 | The switch refused at exactly € 20,000 | "niet meer dan": refused only above the limit, at switch-on and for the previous year; at finalize € 20,000.00 passes and € 20,000.01 is refused (tests at 19,999.99, 20,000.00 and 20,000.01) |
+| 5 | A KOR ending in a period blocked that period's VAT return and ICP listing | refused only when a KOR period covers the whole return or listing period (`covers_period`); a period in which the KOR starts or ends is filed. A voluntary end falls on the last day of a VAT return period (month or quarter, as the settings), so it takes effect on the first day of the next; the default end is the end of the current period. When the limit is crossed the owner ticks "limit crossed" and the KOR ends at once (art. 25a lid 9) |
+| 6 | `countries/README.md` and `countries/nl/README.md` lagged behind this file | brought in line |
+
+Tests: `the_limit_counts_every_supply_taxed_at_home`,
+`the_limit_is_not_more_than`, `the_previous_year_comes_from_the_books_or_the_owner`,
+`the_scheme_starts_again_in_the_second_year`,
+`a_voluntary_end_falls_on_the_end_of_a_return_period`,
+`only_a_period_the_scheme_covers_whole_is_not_filed`, and on a database
+`small_business_on_a_database` (K counts, AE abroad does not, the owner's
+figure stored and append-only, refusals), `ob_aangifte_on_a_database`
+(the figure for 2026, the end on a month end refused for a quarterly filer)
+and `opgaaf_icp_on_a_database` (a KOR ending on 15 November: October
+refused, November and the fourth-quarter return filed, a fully covered
+quarter refused).
+
+### Before D10 (from issue #4)
+
+For the accountant, or still to build before the pack is complete. The
+issue's examples are not taken over as they stand (a voluntary end on
+15 September is not possible: it takes effect at the start of a period).
+
+| Subject | Open |
+|---|---|
+| KOR turnover | the sale of business assets (left out of the jaaromzet) and the exemptions that do not count cannot be told from the VAT category: they count now; services to customers outside the EU booked as G count, booked as O do not |
+| KOR re-entry | which year counts when the KOR ends on 31 December (the stop takes effect on 1 January): Obvia takes the year of the last day under the KOR |
+| KOR returns | incidental returns under the KOR (e.g. intra-Community acquisitions, reverse charge received) are not made: a period fully under the KOR has no return |
+| KOR start | books that start in the middle of the start year: the turnover of that year before the books is not asked |
+| ICP services | services by the period of supply, not the invoice date: needs a supply date (and service period) on the invoice in the core; existing invoices are not given invented dates |
+| ICP corrections | a correction of an earlier listing kept apart from a credit note, with the original period, number and amounts, and its history |
+| XAF | an injected creation date so a Dutch golden file can be made; opening balances over several fiscal years, partial years and large data sets tested; the XSD check in CI where the licence allows |
+| KvK | negative equity, several bank accounts with an overdraft, size classes over several years tested; incomplete earlier years shown as such; a place for SBR/XBRL later |
+| camt.053 | several statements in one file, the turn of the year, batch payments, reversals and returned payments tested; bank sample files that may be reused |
+| Peppol NL | BIS Billing 3.0 and SI-UBL 2.0 told apart and chosen per receiver; validation per profile in CI where the licence allows |
+| Wish list | a fiscal transaction context in the core (countries of seller, buyer, dispatch and destination, place of supply, supply date), from which each pack takes its rules |
 
 ## Steps
 
@@ -802,6 +848,13 @@ and `setup::of_country`, the settlement booking of typed-in VAT grids
 non-ASCII; `FileStatement.sequence` 0 (numbered at import) and the
 Rabobank year rule; `KvkBooks.previous_is_first`,
 `ClassReason::FirstBalanceDate` and the `reclassify` rules of the layout.
+Issue #4: `small_business::{counts_towards_limit, counted_net, covers_period,
+Setting::covers_whole, Books, books_on, reentry_from, return_period_end}`,
+`SwitchPlan::RefusedUntil`, the `Switch` fields `previous_year_turnover`
+and `limit_crossed`, `Status.books`, the table
+`small_business_prior_turnover` (migration 20261223090000); the VAT return
+(create, close) and the ICP listing refused only for a period the KOR
+covers whole.
 
 | Step | Content | Size |
 |---|---|---|

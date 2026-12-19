@@ -545,7 +545,6 @@ impl InvoicesRepository for PgPool {
                 language: &head.language,
                 credit_note,
                 total_vat: &totals.total_vat,
-                net: &totals.total_net,
             };
             match sb::check_document(&mut tx, pack, id, totals).await? {
                 sb::Check::NotApplicable => {}

@@ -692,15 +692,24 @@ export const fr: Translation = {
         intro: "Tant que le régime est activé, vos factures sont sans TVA et portent la mention du régime. Une facture qui dépasse le plafond annuel est refusée : désactivez alors le régime et facturez avec TVA.",
         enabled: "Appliquer le régime",
         start_date: "Date de début",
-        turnover: "Chiffre d'affaires intérieur {{year}}",
+        turnover: "Chiffre d'affaires {{year}}",
         limit: "Plafond",
         remaining: "Reste jusqu'au plafond",
         limit_reached:
-            "Le chiffre d'affaires a atteint le plafond du régime. Désactivez le régime et facturez avec TVA.",
+            "Le chiffre d'affaires a atteint le plafond du régime : plus rien n'y entre. Désactivez le régime et facturez avec TVA.",
         notice: "Demandez le régime à la Belastingdienst au moins quatre semaines avant le début de la période de déclaration à partir de laquelle il doit s’appliquer (Wet OB art. 25a, al. 5).",
         end_date: "Dernier jour du régime",
         end_date_hint:
-            "Vide : hier, ou le jour de la dernière facture sous le régime. Les factures émises sous le régime restent telles quelles.",
+            "Vide : le dernier jour de la période de déclaration TVA en cours (un arrêt volontaire prend effet le premier jour de la période suivante). Les factures émises sous le régime restent telles quelles.",
+        turnover_hint:
+            "Toute opération taxable aux Pays-Bas compte, aussi à 0 % (intracommunautaire, export) et exonérée ; l'autoliquidation pour un client à l'étranger ne compte pas.",
+        previous_year_turnover: "Chiffre d'affaires {{year}}",
+        previous_year_turnover_hint:
+            "Obvia n'a pas la comptabilité de toute l'année {{year}}. Saisissez le chiffre d'affaires de cette année selon la règle ci-dessus ; il est conservé avec votre nom.",
+        limit_crossed:
+            "Le plafond est dépassé : le régime prend fin tout de suite",
+        limit_crossed_hint:
+            "Le dernier jour peut alors tomber au milieu d'une période ; la facture qui dépasse le plafond porte la TVA.",
         periods: "Périodes du régime",
         period_open: "à partir du {{start}}",
         period_closed: "du {{start}} au {{end}}",

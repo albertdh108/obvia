@@ -179,6 +179,24 @@ export const smallBusinessSchema = z.looseObject({
     turnover: z.string(),
     remaining: z.string().nullish(),
     limit_reached: z.boolean(),
+    /**
+     * What the books in Obvia cover (from: the first day they are
+     * complete) and the owner's turnover per year they do not cover.
+     */
+    books: z
+        .looseObject({
+            from: z.string().nullish(),
+            entered: z
+                .array(
+                    z.looseObject({
+                        year: z.number(),
+                        amount: z.string(),
+                        entered_at: z.string(),
+                    }),
+                )
+                .nullish(),
+        })
+        .nullish(),
 });
 export type SmallBusiness = z.infer<typeof smallBusinessSchema>;
 export const isSmallBusinessResponse = schemaGuard(
@@ -187,6 +205,7 @@ export const isSmallBusinessResponse = schemaGuard(
 export const smallBusinessErrorsSchema = z.looseObject({
     start_date: z.string().nullish(),
     end_date: z.string().nullish(),
+    previous_year_turnover: z.string().nullish(),
 });
 export type SmallBusinessErrors = z.infer<typeof smallBusinessErrorsSchema>;
 export const isSmallBusinessErrors = schemaGuard(smallBusinessErrorsSchema);

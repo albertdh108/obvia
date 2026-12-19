@@ -550,9 +550,10 @@ impl VatListingsRepository for PgPool {
         let Some(pack) = pack_on(&mut conn, start).await? else {
             return Ok(IcpOutcome::Refused(NO_LISTING));
         };
-        // Art. 37a lid 1: not for a business under the KOR (art. 25a lid 1).
+        // Art. 37a lid 1: not for a business under the KOR (art. 25a lid 1)
+        // for the whole period; a period in which it starts or ends is filed.
         let company = crate::countries::pack_for(&mut conn).await?;
-        if crate::countries::small_business::applies(&mut conn, company, start).await? {
+        if crate::countries::small_business::covers_period(&mut conn, company, start, end).await? {
             return Ok(IcpOutcome::Refused(NO_ICP));
         }
         icp_on(&mut conn, pack, start, end).await

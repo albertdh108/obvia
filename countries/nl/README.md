@@ -28,13 +28,13 @@ wetten.overheid.nl) in December 2026.
 | Retention for electronic interfaces (platforms): ten years | Wet OB 1968 art. 34 lid 7 (D0) | no |
 | Retention of data on immovable property: nine years following the year in which use began | Wet OB 1968 art. 34a (corrected in D0, was 10 years) | no |
 | Invoice due by the 15th of the month after the supply | Wet OB 1968 art. 34g (D0) | no |
-| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | ICP: Wet OB 1968 art. 37a; rubrieken: Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073 - 1T63FD); see `docs/country-nl.md` (D0). Digipoort format not in scope (manual entry first) | VAT return: rubrieken 1a-5b in whole euros, screen and PDF to type over, closing with the settlement (`vat_return_grids.json`, D4b); ICP: per VAT number goods, services and ABC in whole euros, month or quarter by the 50,000 euro limit (Uitvoeringsbeschikking OB 1968 art. 33b), checked against 3b, screen and PDF, refused under the KOR (D5) |
-| Audit file for the tax authority (XAF) | XML Auditfile Financieel 4.0.3, Belastingdienst ([ODB](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/), confirmed in D0) | no |
+| VAT return (aangifte omzetbelasting) and ICP listing (opgaaf intracommunautaire prestaties) | ICP: Wet OB 1968 art. 37a; rubrieken: Belastingdienst, Toelichting bij de btw-aangifte 2026 (OB 073 - 1T63FD); see `docs/country-nl.md` (D0). Digipoort format not in scope (manual entry first) | VAT return: rubrieken 1a-5b in whole euros, screen and PDF to type over, closing with the settlement (`vat_return_grids.json`, D4b); ICP: per VAT number goods, services and ABC in whole euros, month or quarter by the 50,000 euro limit (Uitvoeringsbeschikking OB 1968 art. 33b), checked against 3b, screen and PDF; both refused for a period fully under the KOR (D5, issue #4) |
+| Audit file for the tax authority (XAF) | XML Auditfile Financieel 4.0.3, Belastingdienst ([ODB](https://odb.belastingdienst.nl/documentatie/xml-auditfile-financieel-xaf-4-0-3/), confirmed in D0) | export per fiscal year or period, validated against the official XSD in tests (D8) |
 | E-invoicing to public bodies | contracting authorities receive e-invoices since 18 April 2019 (Aanbestedingsbesluit art. 6 lid 1, [Stb. 2018, 321](https://zoek.officielebekendmakingen.nl/stb-2018-321.html), D0); standards SI-UBL 2.0 and BIS Billing 3.0, OIN towards central government, provinces, municipalities ([NPa](https://www.peppolautoriteit.nl/technische-specificaties)); suppliers' duty since 2017: open | no |
 | E-invoicing B2B, ViDA | cabinet plan, not law: domestic e-invoicing 1 July 2030, reporting 1 July 2031, KOR exempt ([Rijksoverheid, 11 Sep 2026](https://www.rijksoverheid.nl/actueel/nieuws/2026/09/11/kabinet-kiest-voor-invoering-e-facturatie-en-rapportage-voor-bedrijven), D0) | no |
-| Identifiers: btw-id, KvK-nummer, OIN | VAT directive art. 214-215; Belastingdienst, KvK, Logius: formats and EAS codes confirmed in D0 (see `docs/country-nl.md`); the notes in `identifiers.json` are updated in D2 | data only (`identifiers.json`) |
+| Identifiers: btw-id, KvK-nummer, OIN | VAT directive art. 214-215; Belastingdienst, KvK, Logius: formats and EAS codes confirmed in D0 (see `docs/country-nl.md`); the notes in `identifiers.json` are updated in D2 | btw-id and KvK checked at onboarding (D2); Peppol endpoints KvK 0106, OIN 0190, btw-id 9944 (D6) |
 | Address: street, house number with addition, postcode "1234 AB", place | to verify: PostNL | data only (`address.json`) |
-| KOR: exemption up to € 20,000 jaaromzet in Nederland; registratiedrempel € 2,200; EU-KOR € 100,000; leaving by notice, no three-year minimum | Wet OB 1968 art. 25, 25a, 25b; Belastingdienst KOR pages (D0) | setting with start date, no VAT and the mention on invoices, turnover counter, invoice over the limit refused (`small_business.json`, D3); mention to verify |
+| KOR: exemption up to € 20,000 jaaromzet in Nederland; registratiedrempel € 2,200; EU-KOR € 100,000; leaving by notice, no three-year minimum | Wet OB 1968 art. 25, 25a, 25b; Belastingdienst KOR pages (D0) | periods with a start and an end; no VAT and the mention on invoices; the turnover counted per line by VAT category (every supply taxed in the Netherlands, also 0 % and exempt); an invoice over the limit refused; switch-on checks the previous year (from the books, or the owner's figure, kept); no re-entry before 1 January of the second year after the end; a voluntary end on the last day of a return period; no VAT return or ICP listing for a period fully under the KOR (`small_business.json`, D3, review fixes, issue #4); mention to verify |
 | Chart of accounts: RGS | RGS file not shipped; own chart aligned to RGS (owner decision, see below) | no |
 
 ## Files
@@ -100,13 +100,13 @@ and names, RGS codes only) stays as it is until then.
 
 ## Missing before the pack can be marked complete
 
+Steps D0 to D9 of `docs/country-nl.md` are built (chart, identifiers and
+address, invoice mentions and KOR, VAT return, ICP listing, Peppol NL,
+camt.053, XAF, KvK balance sheet). Left:
+
 | What | Why |
 |---|---|
-| Verify the remaining "to verify" (D0 checked its scope on 12 Dec 2026; open points in `docs/country-nl.md`, "Verification (D0)") | no rule is relied on without the source |
-| Own chart aligned to RGS 3.9 (step D1 of `docs/country-nl.md`) | onboarding installs a chart |
-| Dutch pack code (`backend/src/countries/nl.rs`) with `setup.json`: languages, identifiers, accounts | onboarding installs the pack |
-| Address: huisnummertoevoeging as its own field; street and place from postcode and number (to decide: which source, licence) | Dutch addresses |
-| VAT return and ICP listing: figures for manual entry first, Digipoort later (decision 3 of `docs/country-nl.md`) | the declarations a Dutch company must file |
-| XAF audit file | on request of the tax authority |
-| Peppol e-invoicing with the NL identifiers (KvK, OIN) | B2G, and B2B when it comes |
-| Legal mentions on the invoice (art. 35a) | compulsory mentions |
+| Test company end to end and review by a Dutch accountant (D10), then `complete: true` | no rule is relied on without the review |
+| The open points of `docs/country-nl.md`: "Before D10 (from issue #4)" and the "Open" rows per step | to decide with the accountant, or to build first |
+| Address: street and place from postcode and number (to decide: which source, licence) | Dutch addresses |
+| Digipoort filing of the VAT return and the ICP listing (decision 3: manual entry first) | later |

@@ -530,7 +530,7 @@ impl VatReturnsRepository for PgPool {
             return Ok(CreateOutcome::NoPack);
         }
         let company = crate::countries::pack_for(&mut tx).await?;
-        if crate::countries::small_business::applies(&mut tx, company, start).await? {
+        if crate::countries::small_business::covers_period(&mut tx, company, start, end).await? {
             return Ok(CreateOutcome::SmallBusiness);
         }
         let id: Option<Uuid> = sqlx::query_scalar(
@@ -619,7 +619,14 @@ impl VatReturnsRepository for PgPool {
             return Ok(CloseOutcome::NoPack);
         };
         let company = crate::countries::pack_for(&mut tx).await?;
-        if crate::countries::small_business::applies(&mut tx, company, row.period_start).await? {
+        if crate::countries::small_business::covers_period(
+            &mut tx,
+            company,
+            row.period_start,
+            row.period_end,
+        )
+        .await?
+        {
             return Ok(CloseOutcome::SmallBusiness);
         }
         let (Some(payable), Some(recoverable)) = (

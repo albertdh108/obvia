@@ -691,15 +691,23 @@ export const hu = {
         intro: "Amíg a mentesség be van kapcsolva, a számlák áfa nélkül, a mentesség szövegével készülnek. Az éves határt átlépő számlát a rendszer elutasítja: ilyenkor kapcsolja ki a mentességet, és számlázzon áfával.",
         enabled: "Mentesség alkalmazása",
         start_date: "Kezdőnap",
-        turnover: "Belföldi árbevétel {{year}}",
+        turnover: "Árbevétel {{year}}",
         limit: "Határ",
         remaining: "Hátralévő a határig",
         limit_reached:
-            "Az árbevétel elérte a mentesség határát. Kapcsolja ki a mentességet, és számlázzon áfával.",
+            "Az árbevétel elérte a mentesség határát: több nem fér alá. Kapcsolja ki a mentességet, és számlázzon áfával.",
         notice: "A mentességet legalább négy héttel annak a bevallási időszaknak a kezdete előtt kell kérni a Belastingdienstnél, amelytől alkalmazni kívánja (Wet OB 25a. cikk 5. bek.).",
         end_date: "A mentesség utolsó napja",
         end_date_hint:
-            "Üresen: tegnap, vagy a mentesség alatti utolsó számla napja. A mentesség alatt kiállított számlák változatlanok maradnak.",
+            "Üresen: a folyó áfabevallási időszak utolsó napja (az önkéntes kilépés a következő időszak első napjától hatályos). A mentesség alatt kiállított számlák változatlanok maradnak.",
+        turnover_hint:
+            "Minden Hollandiában adóköteles értékesítés beleszámít, a 0 %-os (EU-n belüli, export) és a mentes is; a külföldi vevőnek fordított adózással nyújtott nem.",
+        previous_year_turnover: "Árbevétel {{year}}",
+        previous_year_turnover_hint:
+            "Az Obviában nincs meg {{year}} teljes könyvelése. Adja meg az év árbevételét a fenti szabály szerint; a nevével együtt őrizzük meg.",
+        limit_crossed: "A határ átlépve: a mentesség azonnal megszűnik",
+        limit_crossed_hint:
+            "Ekkor az utolsó nap egy időszak közepére is eshet; a határt átlépő számla áfás.",
         periods: "A mentesség időszakai",
         period_open: "{{start}}-tól",
         period_closed: "{{start}} és {{end}} között",

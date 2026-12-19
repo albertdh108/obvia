@@ -687,15 +687,23 @@ export const en: Translation = {
         intro: "While the scheme is on, your invoices carry no VAT and do carry the scheme's mention. An invoice that crosses the yearly limit is refused: then turn the scheme off and invoice with VAT.",
         enabled: "Apply the scheme",
         start_date: "Start date",
-        turnover: "Domestic turnover {{year}}",
+        turnover: "Turnover {{year}}",
         limit: "Limit",
         remaining: "Left until the limit",
         limit_reached:
-            "The turnover has reached the limit of the scheme. Turn the scheme off and invoice with VAT.",
+            "The turnover has reached the limit of the scheme: nothing more fits under it. Turn the scheme off and invoice with VAT.",
         notice: "Ask the Belastingdienst for the scheme at least four weeks before the start of the return period it is to apply from (Wet OB art. 25a para. 5).",
         end_date: "Last day of the scheme",
         end_date_hint:
-            "Empty: yesterday, or the day of the last invoice under the scheme. Invoices issued under the scheme stay as they are.",
+            "Empty: the last day of the current VAT return period (a voluntary end takes effect on the first day of the next period). Invoices issued under the scheme stay as they are.",
+        turnover_hint:
+            "Every supply taxed in the Netherlands counts, also at 0 % (intra-EU, export) and exempt; reverse charge to a customer abroad does not.",
+        previous_year_turnover: "Turnover {{year}}",
+        previous_year_turnover_hint:
+            "Obvia does not hold the books of all of {{year}}. Enter the turnover of that year by the rules above; it is kept with your name.",
+        limit_crossed: "The limit is crossed: the scheme ends at once",
+        limit_crossed_hint:
+            "Then the last day may fall in the middle of a period; the invoice that crosses the limit carries VAT.",
         periods: "Periods of the scheme",
         period_open: "from {{start}}",
         period_closed: "from {{start}} to {{end}}",

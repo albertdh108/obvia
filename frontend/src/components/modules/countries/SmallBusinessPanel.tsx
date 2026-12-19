@@ -40,11 +40,12 @@ import { useAppDispatch } from "@/store/hooks";
 import { Can } from "@/components/modules/access/Can";
 import { saveSmallBusiness, smallBusiness } from "./lib/slice";
 import type { SmallBusiness, SmallBusinessErrors } from "./lib/schemas";
+import { previousYearToAsk } from "./lib/previousYear";
 
 /**
  * The small business exemption of the company's country (NL: the KOR): on
- * or off from a start date, with this year's domestic turnover against the
- * limit. While it is on, invoices carry no VAT and the exemption's mention.
+ * or off from a start date, with this year's turnover against the limit.
+ * While it is on, invoices carry no VAT and the exemption's mention.
  */
 export default function SmallBusinessPanel() {
     const { t } = useTranslation();
@@ -53,6 +54,8 @@ export default function SmallBusinessPanel() {
     const [enabled, setEnabled] = React.useState(false);
     const [startDate, setStartDate] = React.useState("");
     const [endDate, setEndDate] = React.useState("");
+    const [previousTurnover, setPreviousTurnover] = React.useState("");
+    const [limitCrossed, setLimitCrossed] = React.useState(false);
     const [errors, setErrors] = React.useState<SmallBusinessErrors | null>(
         null,
     );
@@ -63,7 +66,16 @@ export default function SmallBusinessPanel() {
         setEnabled(data.enabled);
         setStartDate(data.start_date ?? "");
         setEndDate("");
+        setPreviousTurnover("");
+        setLimitCrossed(false);
     };
+
+    const askYear =
+        status && enabled ? previousYearToAsk(startDate, status.books) : null;
+    const enteredBefore =
+        askYear === null
+            ? undefined
+            : status?.books?.entered?.find((e) => e.year === askYear)?.amount;
 
     useEffect(() => {
         let active = true;
@@ -91,6 +103,11 @@ export default function SmallBusinessPanel() {
                     enabled,
                     start_date: startDate || null,
                     end_date: endDate || null,
+                    previous_year_turnover:
+                        askYear === null
+                            ? null
+                            : previousTurnover || enteredBefore || null,
+                    limit_crossed: !enabled && limitCrossed,
                 },
             }),
         ).unwrap();
@@ -142,6 +159,32 @@ export default function SmallBusinessPanel() {
                         {t("small_business.notice")}
                     </FieldDescription>
                 </Field>
+                {askYear !== null && (
+                    <Field data-invalid={!!errors?.previous_year_turnover}>
+                        <FieldLabel htmlFor="small_business_previous_turnover">
+                            {t("small_business.previous_year_turnover", {
+                                year: askYear,
+                            })}
+                        </FieldLabel>
+                        <Input
+                            id="small_business_previous_turnover"
+                            inputMode="decimal"
+                            value={previousTurnover}
+                            placeholder={enteredBefore ?? ""}
+                            onChange={(e) => {
+                                setPreviousTurnover(e.target.value);
+                                setErrors(null);
+                            }}
+                            aria-invalid={!!errors?.previous_year_turnover}
+                        />
+                        <FieldErrorV2 error={errors?.previous_year_turnover} />
+                        <FieldDescription>
+                            {t("small_business.previous_year_turnover_hint", {
+                                year: askYear,
+                            })}
+                        </FieldDescription>
+                    </Field>
+                )}
                 {status.enabled && !enabled && (
                     <Field data-invalid={!!errors?.end_date}>
                         <FieldLabel htmlFor="small_business_end_date">
@@ -160,6 +203,24 @@ export default function SmallBusinessPanel() {
                         <FieldErrorV2 error={errors?.end_date} />
                         <FieldDescription>
                             {t("small_business.end_date_hint")}
+                        </FieldDescription>
+                    </Field>
+                )}
+                {status.enabled && !enabled && (
+                    <Field orientation="horizontal">
+                        <Checkbox
+                            id="small_business_limit_crossed"
+                            checked={limitCrossed}
+                            onCheckedChange={(checked) => {
+                                setLimitCrossed(checked === true);
+                                setErrors(null);
+                            }}
+                        />
+                        <FieldLabel htmlFor="small_business_limit_crossed">
+                            {t("small_business.limit_crossed")}
+                        </FieldLabel>
+                        <FieldDescription>
+                            {t("small_business.limit_crossed_hint")}
                         </FieldDescription>
                     </Field>
                 )}
@@ -202,6 +263,9 @@ export default function SmallBusinessPanel() {
                     {formatAmount(status.remaining)}
                 </dd>
             </dl>
+            <FieldDescription>
+                {t("small_business.turnover_hint")}
+            </FieldDescription>
             {status.limit_reached && (
                 <Alert variant="destructive" data-testid="small-business-limit">
                     <AlertDescription>

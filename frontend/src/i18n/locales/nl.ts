@@ -688,15 +688,23 @@ export const nl: Translation = {
         intro: "Zolang de regeling aan staat, krijgen je facturen geen btw en wel de vermelding van de regeling. Een factuur die de jaargrens overschrijdt, wordt geweigerd: zet de regeling dan uit en factureer met btw.",
         enabled: "Regeling toepassen",
         start_date: "Begindatum",
-        turnover: "Binnenlandse omzet {{year}}",
+        turnover: "Omzet {{year}}",
         limit: "Grens",
         remaining: "Nog tot de grens",
         limit_reached:
-            "De omzet heeft de grens van de regeling bereikt. Zet de regeling uit en factureer met btw.",
+            "De omzet heeft de grens van de regeling bereikt: er past niets meer onder. Zet de regeling uit en factureer met btw.",
         notice: "Meld u minstens vier weken voor het begin van het aangiftetijdvak waarin de regeling moet ingaan aan bij de Belastingdienst (Wet OB art. 25a lid 5).",
         end_date: "Laatste dag van de regeling",
         end_date_hint:
-            "Leeg: gisteren, of de dag van de laatste factuur onder de regeling. Facturen onder de regeling blijven zoals ze zijn.",
+            "Leeg: de laatste dag van het lopende aangiftetijdvak (vrijwillig stoppen geldt vanaf de eerste dag van het volgende tijdvak). Facturen onder de regeling blijven zoals ze zijn.",
+        turnover_hint:
+            "Elke in Nederland belaste levering of dienst telt mee, ook tegen 0 % (intracommunautair, export) en vrijgesteld; verlegd naar een klant in het buitenland niet.",
+        previous_year_turnover: "Omzet {{year}}",
+        previous_year_turnover_hint:
+            "Obvia heeft de boekhouding van heel {{year}} niet. Vul de omzet van dat jaar in volgens de regel hierboven; die wordt met uw naam bewaard.",
+        limit_crossed: "De grens is overschreden: de regeling stopt meteen",
+        limit_crossed_hint:
+            "Dan mag de laatste dag midden in een tijdvak vallen; de factuur die de grens overschrijdt, krijgt btw.",
         periods: "Periodes van de regeling",
         period_open: "vanaf {{start}}",
         period_closed: "van {{start}} tot en met {{end}}",

@@ -152,6 +152,8 @@ export function saveSmallBusiness(
         enabled: boolean;
         start_date: string | null;
         end_date?: string | null;
+        previous_year_turnover?: string | null;
+        limit_crossed?: boolean;
     },
     token: string | null,
     signal?: AbortSignal,

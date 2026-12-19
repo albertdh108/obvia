@@ -33,9 +33,11 @@ use crate::tenant::sales::handler::respond;
 use crate::tenant::vat_returns::dto::DATE_INVALID;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
+use bigdecimal::Zero;
 use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use std::str::FromStr;
 use std::sync::Arc;
 use tracing::instrument;
 
@@ -356,10 +358,12 @@ async fn small_business_status<A: AppStateInterface>(
         today
     };
     let scheme = pack.small_business_exemption(on);
-    let (setting, turnover) = repo
+    let (setting, turnover, books) = repo
         .small_business(year, pack.country().to_string())
         .await?;
-    Ok(small_business::status(scheme, setting, year, turnover))
+    Ok(small_business::status(
+        scheme, setting, year, turnover, books,
+    ))
 }
 
 #[utoipa::path(
@@ -414,12 +418,49 @@ pub async fn put_small_business<A: AppStateInterface>(
                 json!({ "start_date": small_business::START_DATE_REQUIRED }),
             ));
         }
+        if switch
+            .previous_year_turnover
+            .as_deref()
+            .is_some_and(|text| {
+                bigdecimal::BigDecimal::from_str(text.trim())
+                    .map_or(true, |amount| amount < bigdecimal::BigDecimal::zero())
+            })
+        {
+            return Err(AccountingServiceError::Fields(json!({
+                "previous_year_turnover": small_business::PREVIOUS_YEAR_TURNOVER_INVALID
+            })));
+        }
         let repo = app_state.countries_repo(tenant_id)?;
         let country = repo.company_country().await?;
-        if let small_business::SwitchPlan::Refused(message) =
-            repo.switch_small_business(switch, country).await?
+        match repo
+            .switch_small_business(switch, country, claims.sub())
+            .await?
         {
-            return Err(AccountingServiceError::Rule(message));
+            small_business::SwitchPlan::Refused(
+                message @ (small_business::PREVIOUS_YEAR_TURNOVER_REQUIRED
+                | small_business::PREVIOUS_YEAR_OVER_LIMIT),
+            ) => {
+                return Err(AccountingServiceError::Fields(
+                    json!({ "previous_year_turnover": message }),
+                ));
+            }
+            small_business::SwitchPlan::Refused(
+                message @ small_business::END_NOT_AT_PERIOD_END,
+            ) => {
+                return Err(AccountingServiceError::Fields(
+                    json!({ "end_date": message }),
+                ));
+            }
+            small_business::SwitchPlan::Refused(message) => {
+                return Err(AccountingServiceError::Rule(message));
+            }
+            small_business::SwitchPlan::RefusedUntil(message, from) => {
+                let message = message.replace("{0}", &from.to_string());
+                return Err(AccountingServiceError::Fields(
+                    json!({ "start_date": message }),
+                ));
+            }
+            _ => {}
         }
         small_business_status(app_state.as_ref(), &claims, None).await
     }
@@ -508,12 +549,17 @@ mod tests {
         let mut repo = MockCountriesRepository::new();
         repo.expect_company_country()
             .returning(|| Ok(Some("BE".to_string())));
-        repo.expect_small_business()
-            .returning(|_, _| Ok((small_business::Setting::default(), BigDecimal::from(1234))));
+        repo.expect_small_business().returning(|_, _| {
+            Ok((
+                small_business::Setting::default(),
+                BigDecimal::from(1234),
+                small_business::Books::default(),
+            ))
+        });
         // The repository applies the rules: Belgium has no KOR.
         repo.expect_switch_small_business()
             .times(2)
-            .returning(|switch, country| {
+            .returning(|switch, country, _| {
                 assert_eq!(country.as_deref(), Some("BE"));
                 Ok(if switch.enabled {
                     small_business::SwitchPlan::Refused(small_business::NO_EXEMPTION_IN_PACK)
@@ -570,6 +616,25 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        // The previous year's turnover is an amount of zero or more.
+        for wrong in ["-1", "abc"] {
+            let response = call(
+                "PUT",
+                Some(json!({
+                    "enabled": true,
+                    "start_date": "2027-01-01",
+                    "previous_year_turnover": wrong
+                })),
+            )
+            .await
+            .unwrap();
+            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+            let body = extract_json_response(response).await;
+            assert_eq!(
+                body["error"]["fields"]["previous_year_turnover"],
+                small_business::PREVIOUS_YEAR_TURNOVER_INVALID
+            );
+        }
 
         let response = call("PUT", Some(json!({ "enabled": false, "start_date": null })))
             .await

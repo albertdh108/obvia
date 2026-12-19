@@ -22,8 +22,10 @@
 //! mention on the invoice; the company switches it on from a date. While it
 //! is on, a sales invoice or credit note carries no VAT (every line exempt,
 //! category E) and the pack's mention, and an invoice that would bring the
-//! year's domestic turnover over the limit is refused: the supply that
-//! crosses it is taxed (Wet OB art. 25a lid 9).
+//! year's turnover over the limit is refused: the supply that crosses it is
+//! taxed (Wet OB art. 25a lid 9). The turnover is every supply taxable in
+//! the company's country, counted per line by its VAT category (art. 25
+//! lid 1, see [`counts_towards_limit`]), not by the customer's country.
 
 use crate::common::error::RepositoryResult;
 use crate::countries::dated::Dated;
@@ -37,7 +39,7 @@ use std::str::FromStr;
 /// The exemption of a pack (`countries/<cc>/small_business.json`).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 pub struct SmallBusinessExemption {
-    /// The yearly domestic turnover limit, in the pack's currency.
+    /// The yearly turnover limit, in the pack's currency.
     pub limit: String,
     /// The mention on the invoice per language (nl, fr, en, hu).
     pub mention: BTreeMap<String, String>,
@@ -111,6 +113,13 @@ impl Setting {
         self.periods.iter().any(|p| p.covers(date))
     }
 
+    /// Whether one period covers every day from `start` to `end`.
+    pub fn covers_whole(&self, start: NaiveDate, end: NaiveDate) -> bool {
+        self.periods
+            .iter()
+            .any(|p| p.start_date <= start && p.end_date.is_none_or(|last| end <= last))
+    }
+
     fn open(&self) -> Option<&Period> {
         self.periods.last().filter(|p| p.end_date.is_none())
     }
@@ -125,6 +134,16 @@ pub struct Switch {
     pub start_date: Option<NaiveDate>,
     #[serde(default)]
     pub end_date: Option<NaiveDate>,
+    /// The turnover of the calendar year before the start, entered or
+    /// confirmed by the owner when the books in Obvia do not cover that
+    /// whole year (a decimal, e.g. "18250.00"). Stored with who entered it.
+    #[serde(default)]
+    pub previous_year_turnover: Option<String>,
+    /// Off because the limit is crossed: the exemption ends at once (art.
+    /// 25a lid 9). Without it, a voluntary end falls on the last day of a
+    /// VAT return period.
+    #[serde(default)]
+    pub limit_crossed: bool,
 }
 
 /// What the books say when the exemption is switched.
@@ -134,8 +153,15 @@ pub struct SwitchFacts {
     pub setting: Setting,
     /// The limit of the pack on the start day; `None`: no exemption.
     pub limit: Option<BigDecimal>,
-    /// The domestic turnover of the start day's year.
+    /// The turnover of the start day's year.
     pub turnover: BigDecimal,
+    /// The turnover of the calendar year before the start day's year: from
+    /// the books when they cover that whole year, else the owner's last
+    /// figure. `None`: neither; it is never taken as 0.
+    pub previous_turnover: Option<BigDecimal>,
+    /// VAT returns per quarter (else per month): a voluntary end falls on
+    /// the last day of such a period.
+    pub quarterly: bool,
     /// The last day of the last closed VAT return.
     pub last_closed_return: Option<NaiveDate>,
     /// The date of the last final sales document with VAT.
@@ -159,15 +185,26 @@ pub enum SwitchPlan {
     /// end: it goes.
     Drop,
     Refused(&'static str),
+    /// Refused: the exemption can start again from this day at the
+    /// earliest (the message has a `{0}` for it).
+    RefusedUntil(&'static str, NaiveDate),
 }
 
-/// The rules of turning the exemption on or off (Wet OB art. 25a). On: not
-/// from a day a closed VAT return or a final document with VAT already
-/// covers, not over an earlier period, and not when the year's turnover is
-/// already at the limit. The request must reach the Belastingdienst four
-/// weeks before the start of the return period (art. 25a lid 5); that is
-/// the owner's to do, the screen says so. Off: not before the last
-/// document issued under the exemption.
+/// The rules of turning the exemption on or off (Wet OB art. 25a).
+///
+/// On: not from a day a closed VAT return or a final document with VAT
+/// already covers, not over an earlier period, not before 1 January of the
+/// second year after the last period ended (re-entry, art. 25a lid 7 and
+/// 9), and only when the turnover of the previous calendar year and of the
+/// start day's year up to it is not more than the limit (art. 25a lid 1:
+/// "niet meer dan"). The request must reach the Belastingdienst four weeks
+/// before the start of the return period (art. 25a lid 5); that is the
+/// owner's to do, the screen says so.
+///
+/// Off: not before the last document issued under the exemption. A
+/// voluntary end falls on the last day of a VAT return period (it takes
+/// effect on the first day of the next); when the limit is crossed it ends
+/// at once.
 pub fn plan(switch: &Switch, facts: &SwitchFacts) -> SwitchPlan {
     let open = facts.setting.open();
     if !switch.enabled {
@@ -176,14 +213,20 @@ pub fn plan(switch: &Switch, facts: &SwitchFacts) -> SwitchPlan {
         };
         let last_exempt = facts.exempt_in_open.map(|(_, last)| last);
         let yesterday = facts.today.pred_opt().unwrap_or(facts.today);
-        let end = switch
-            .end_date
-            .unwrap_or_else(|| last_exempt.map_or(yesterday, |last| last.max(yesterday)));
+        let at_once = last_exempt.map_or(yesterday, |last| last.max(yesterday));
+        let end = switch.end_date.unwrap_or(if switch.limit_crossed {
+            at_once
+        } else {
+            return_period_end(at_once, facts.quarterly)
+        });
         if last_exempt.is_some_and(|last| end < last) {
             return SwitchPlan::Refused(END_BEFORE_EXEMPT_DOCUMENT);
         }
         if end < open.start_date {
             return SwitchPlan::Drop;
+        }
+        if !switch.limit_crossed && return_period_end(end, facts.quarterly) != end {
+            return SwitchPlan::Refused(END_NOT_AT_PERIOD_END);
         }
         return SwitchPlan::Close(end);
     }
@@ -211,7 +254,19 @@ pub fn plan(switch: &Switch, facts: &SwitchFacts) -> SwitchPlan {
     if previous.is_some_and(|end| start <= end) {
         return SwitchPlan::Refused(START_IN_EARLIER_PERIOD);
     }
-    if &facts.turnover >= limit {
+    if let Some(again) = previous.and_then(reentry_from)
+        && start < again
+    {
+        return SwitchPlan::RefusedUntil(START_BEFORE_REENTRY, again);
+    }
+    match &facts.previous_turnover {
+        None => return SwitchPlan::Refused(PREVIOUS_YEAR_TURNOVER_REQUIRED),
+        Some(turnover) if turnover > limit => {
+            return SwitchPlan::Refused(PREVIOUS_YEAR_OVER_LIMIT);
+        }
+        Some(_) => {}
+    }
+    if &facts.turnover > limit {
         return SwitchPlan::Refused(LIMIT_ALREADY_REACHED);
     }
     match open {
@@ -221,6 +276,22 @@ pub fn plan(switch: &Switch, facts: &SwitchFacts) -> SwitchPlan {
         Some(_) => SwitchPlan::MoveStart(start),
         None => SwitchPlan::Open(start),
     }
+}
+
+/// The first day the exemption may start again after a period that ended
+/// on `end`: 1 January of the second year after (art. 25a lid 7 and 9).
+/// Which year counts when the end is 31 December (the stop takes effect on
+/// 1 January) is to be checked with the accountant (D10); here the year of
+/// the last day under the exemption counts.
+pub fn reentry_from(end: NaiveDate) -> Option<NaiveDate> {
+    NaiveDate::from_ymd_opt(end.year() + 2, 1, 1)
+}
+
+/// The last day of the VAT return period (month or quarter) that contains
+/// `date`.
+pub fn return_period_end(date: NaiveDate, quarterly: bool) -> NaiveDate {
+    use crate::tenant::vat_return::period::{period_end, period_start_of};
+    period_end(period_start_of(date, quarterly), quarterly).unwrap_or(date)
 }
 
 /// What finalizing a sales document under the exemption gives.
@@ -238,11 +309,29 @@ pub enum Check {
 }
 
 /// The VAT categories a line may have under the exemption: exempt (E), and
-/// the supplies whose place is abroad or whose VAT the customer owes:
-/// reverse charge (AE), intra-community (K) and export (G). The KOR only
-/// exempts domestic supplies; these stay as they are. To be checked with
+/// the supplies that keep their own treatment: reverse charge (AE),
+/// intra-community (K) and export (G). The KOR only exempts the supplies
+/// that would carry Dutch VAT; these stay as they are. To be checked with
 /// the accountant (D10).
 pub const CATEGORIES_UNDER_EXEMPTION: [&str; 4] = ["E", "AE", "K", "G"];
+
+/// Whether a sales line counts towards the limit, by its VAT category
+/// (Wet OB art. 25 lid 1): every supply taxable in the company's country
+/// counts, also at 0 % (intra-community K, export G) and exempt (E: the
+/// exempt property, financial and insurance supplies count too). Left out:
+/// supplies outside the scope of VAT (O), and reverse charge (AE) to a
+/// customer abroad, whose place of supply is there. AE to a domestic
+/// customer (e.g. subcontracted construction) is taxed at home and counts.
+/// The sale of business assets and the exemptions that do not count
+/// cannot be told apart from the category yet (D10). [`turnover_on`] and
+/// [`counted_net`] apply the same rule in SQL.
+pub fn counts_towards_limit(category: &str, domestic_customer: bool) -> bool {
+    match category {
+        "O" => false,
+        "AE" => domestic_customer,
+        _ => true,
+    }
+}
 
 /// The facts of a sales document for [`check`].
 pub struct DocumentFacts<'a> {
@@ -252,11 +341,10 @@ pub struct DocumentFacts<'a> {
     /// The VAT categories of its lines.
     pub categories: &'a [String],
     pub total_vat: &'a BigDecimal,
-    pub net: &'a BigDecimal,
-    /// The customer is in the company's country (or has none): only then
-    /// does the net count towards the limit, as in [`turnover_on`].
-    pub domestic: bool,
-    /// The domestic turnover of the year before this document.
+    /// The net of its lines that count towards the limit
+    /// ([`counts_towards_limit`]).
+    pub counted: &'a BigDecimal,
+    /// The year's turnover before this document.
     pub turnover_before: &'a BigDecimal,
 }
 
@@ -280,18 +368,14 @@ pub fn check(
     {
         return Check::VatOnDocument;
     }
-    if !facts.credit_note
-        && facts.domestic
-        && facts.turnover_before + facts.net > scheme.value.limit()
-    {
+    if !facts.credit_note && facts.turnover_before + facts.counted > scheme.value.limit() {
         return Check::LimitCrossed;
     }
     Check::Exempt(scheme.value.mention_in(facts.language))
 }
 
 /// Whether the company is under the exemption on `on`: its pack has the
-/// scheme and the setting applies. A company under the Dutch KOR files no
-/// VAT return.
+/// scheme and the setting applies.
 pub async fn applies(
     conn: &mut PgConnection,
     pack: &dyn crate::countries::CountryPack,
@@ -303,13 +387,30 @@ pub async fn applies(
     Ok(setting_on(conn).await?.applies_on(on))
 }
 
+/// Whether the exemption covers the whole period from `start` to `end`:
+/// then the company files no VAT return and no ICP listing for it (art.
+/// 25a lid 1, art. 37a lid 1). A period in which the exemption starts or
+/// ends is filed: the supplies after the end carry VAT. Incidental returns
+/// under the KOR are to be checked with the accountant (D10).
+pub async fn covers_period(
+    conn: &mut PgConnection,
+    pack: &dyn crate::countries::CountryPack,
+    start: NaiveDate,
+    end: NaiveDate,
+) -> RepositoryResult<bool> {
+    if pack.small_business_exemption(start).is_none() {
+        return Ok(false);
+    }
+    Ok(setting_on(conn).await?.covers_whole(start, end))
+}
+
 /// A VAT return is refused under the exemption.
 pub const NO_VAT_RETURN: &str =
     "Kisvállalkozói mentesség (KOR) alatt nincs áfabevallás: kapcsolja ki a mentességet";
 
 /// The draft sales document `id` at finalize, for the company's `pack`:
-/// its lines' VAT categories, its customer's country, the setting and the
-/// year's domestic turnover before it, then [`check`]. A credit note
+/// its lines' VAT categories, the net of the lines that count, the setting
+/// and the year's turnover before it, then [`check`]. A credit note
 /// follows the invoice it credits: one issued with VAT (before the
 /// exemption, or without its mention) is corrected with VAT. Called with
 /// the document counter locked, so two documents cannot both pass the
@@ -359,6 +460,7 @@ pub async fn check_document(
         .as_deref()
         .map(str::trim)
         .is_none_or(|c| c.is_empty() || c.eq_ignore_ascii_case(pack.country()));
+    let counted = counted_net(&mut *conn, id, domestic).await?;
     Ok(check(
         Some(scheme),
         &setting,
@@ -368,8 +470,7 @@ pub async fn check_document(
             credit_note: totals.credit_note,
             categories: &categories,
             total_vat: totals.total_vat,
-            net: totals.net,
-            domestic,
+            counted: &counted,
             turnover_before: &turnover_before,
         },
     ))
@@ -381,7 +482,6 @@ pub struct DocumentTotals<'a> {
     pub language: &'a str,
     pub credit_note: bool,
     pub total_vat: &'a BigDecimal,
-    pub net: &'a BigDecimal,
 }
 
 pub const VAT_UNDER_EXEMPTION: &str =
@@ -396,7 +496,16 @@ pub const START_BEFORE_VAT_DOCUMENT: &str =
     "A kezdőnap után már van áfás végleges számla: a mentesség csak utána kezdődhet";
 pub const START_IN_EARLIER_PERIOD: &str = "A kezdőnap egy korábbi mentességi időszakba esik";
 pub const LIMIT_ALREADY_REACHED: &str =
-    "Az év belföldi forgalma már elérte a kisvállalkozói mentesség határát";
+    "Az év forgalma már meghaladja a kisvállalkozói mentesség határát";
+pub const PREVIOUS_YEAR_TURNOVER_REQUIRED: &str =
+    "Az Obviában nincs meg az előző naptári év teljes könyvelése: adja meg az előző év forgalmát";
+pub const PREVIOUS_YEAR_TURNOVER_INVALID: &str =
+    "Az előző év forgalma egy nem negatív összeg legyen, pl. 18250.00";
+pub const PREVIOUS_YEAR_OVER_LIMIT: &str =
+    "Az előző naptári év forgalma meghaladja a kisvállalkozói mentesség határát";
+pub const START_BEFORE_REENTRY: &str =
+    "A mentesség a legutóbbi vége után legkorábban ekkor kezdődhet újra: {0}";
+pub const END_NOT_AT_PERIOD_END: &str = "Önkéntes kilépés csak egy áfabevallási időszak utolsó napjával lehetséges (a következő időszak első napjától hatályos); ha a határ átlépése miatt lép ki, jelölje be";
 pub const START_AFTER_EXEMPT_DOCUMENT: &str =
     "Már van számla a mentesség alatt a régi kezdőnap után: a kezdőnap nem kerülhet utána";
 pub const END_BEFORE_EXEMPT_DOCUMENT: &str =
@@ -413,13 +522,16 @@ pub async fn setting_on(conn: &mut PgConnection) -> RepositoryResult<Setting> {
     ))
 }
 
-/// Gathers the [`SwitchFacts`], applies the [`plan`] and saves it.
-/// `pack` gives the limit; the periods are locked while deciding.
+/// Gathers the [`SwitchFacts`], applies the [`plan`] and saves it, with
+/// the owner's figure for the previous year when it was needed (`sub`
+/// entered it). `pack` gives the limit; the periods are locked while
+/// deciding.
 pub async fn switch(
     conn: &mut PgConnection,
     pack: &dyn crate::countries::CountryPack,
     switch: &Switch,
     today: NaiveDate,
+    sub: uuid::Uuid,
 ) -> RepositoryResult<SwitchPlan> {
     sqlx::query("LOCK TABLE small_business_periods IN SHARE ROW EXCLUSIVE MODE")
         .execute(&mut *conn)
@@ -449,12 +561,31 @@ pub async fn switch(
         ),
         None => None,
     };
+    let quarterly: bool = sqlx::query_scalar(
+        "SELECT coalesce((SELECT vat_period = 'quarter' FROM invoicing_settings ORDER BY id LIMIT 1), true)",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    let previous_year = year_of(start) - 1;
+    let entered = switch
+        .previous_year_turnover
+        .as_deref()
+        .and_then(|text| BigDecimal::from_str(text.trim()).ok())
+        .map(|amount| amount.with_scale(2));
+    let books = books_on(&mut *conn).await?;
+    let previous_turnover = if books.cover(previous_year) {
+        Some(turnover_on(&mut *conn, previous_year, pack.country(), None).await?)
+    } else {
+        entered.clone().or_else(|| books.entered(previous_year))
+    };
     let facts = SwitchFacts {
         today,
         limit: pack
             .small_business_exemption(start.max(today))
             .map(|s| s.value.limit()),
         turnover: turnover_on(&mut *conn, year_of(start), pack.country(), None).await?,
+        previous_turnover,
+        quarterly,
         last_closed_return,
         last_vat_document,
         exempt_in_open: exempt_in_open.and_then(|(first, last)| first.zip(last)),
@@ -482,17 +613,94 @@ pub async fn switch(
         SwitchPlan::Drop => Some(sqlx::query(
             "DELETE FROM small_business_periods WHERE end_date IS NULL",
         )),
-        SwitchPlan::Unchanged | SwitchPlan::Refused(_) => None,
+        SwitchPlan::Unchanged | SwitchPlan::Refused(_) | SwitchPlan::RefusedUntil(..) => None,
     };
     if let Some(statement) = statement {
         statement.execute(&mut *conn).await?;
     }
+    // The owner's figure, when the books do not cover the year and it was
+    // used: kept with who entered it (append-only).
+    if switch.enabled
+        && !matches!(plan, SwitchPlan::Refused(_) | SwitchPlan::RefusedUntil(..))
+        && !books.cover(previous_year)
+        && let Some(amount) = entered
+        && books.entered(previous_year) != Some(amount.clone())
+    {
+        sqlx::query(
+            "INSERT INTO small_business_prior_turnover (year, amount, entered_by_id)
+             VALUES ($1, $2, $3)",
+        )
+        .bind(previous_year)
+        .bind(amount)
+        .bind(sub)
+        .execute(&mut *conn)
+        .await?;
+    }
     Ok(plan)
 }
 
-/// The domestic turnover of a calendar year: the net of the final invoices
-/// minus the final credit notes whose customer is in `country` (or has no
-/// country), leaving out the document `except`.
+/// What the books in Obvia cover, for the turnover of a past year.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
+pub struct Books {
+    /// The first day the books in Obvia are complete: the start of the
+    /// first fiscal year, or the opening balance from earlier software
+    /// when that is later. `None`: no fiscal year yet.
+    pub from: Option<NaiveDate>,
+    /// The owner's last figure per year the books do not cover, oldest
+    /// year first.
+    pub entered: Vec<EnteredTurnover>,
+}
+
+/// A turnover the owner entered for a calendar year.
+#[derive(Clone, Debug, PartialEq, Serialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct EnteredTurnover {
+    pub year: i32,
+    /// A decimal with two places, e.g. "18250.00".
+    pub amount: String,
+    pub entered_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl Books {
+    /// Whether the books cover the whole calendar year `year`.
+    pub fn cover(&self, year: i32) -> bool {
+        self.from
+            .zip(NaiveDate::from_ymd_opt(year, 1, 1))
+            .is_some_and(|(from, first)| from <= first)
+    }
+
+    /// The owner's last figure for `year`.
+    pub fn entered(&self, year: i32) -> Option<BigDecimal> {
+        self.entered
+            .iter()
+            .find(|e| e.year == year)
+            .and_then(|e| BigDecimal::from_str(&e.amount).ok())
+    }
+}
+
+/// The [`Books`] of the company.
+pub async fn books_on(conn: &mut PgConnection) -> RepositoryResult<Books> {
+    let from: Option<NaiveDate> = sqlx::query_scalar(
+        "SELECT CASE WHEN min(f.start_date) IS NULL THEN NULL ELSE greatest(min(f.start_date),
+                (SELECT max(e.entry_date) FROM accounting_entries e
+                 WHERE e.status = 'posted' AND e.kind = 'opening_balance')) END
+         FROM accounting_fiscal_years f",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    let entered = sqlx::query_as::<_, EnteredTurnover>(
+        "SELECT DISTINCT ON (year) year, amount::text AS amount, entered_at
+         FROM small_business_prior_turnover
+         ORDER BY year, entered_at DESC, id DESC",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(Books { from, entered })
+}
+
+/// The turnover of a calendar year: the net of the lines of the final
+/// invoices minus those of the final credit notes that count towards the
+/// limit ([`counts_towards_limit`]; the customer is domestic when its
+/// country is `country` or it has none), leaving out the document `except`.
 pub async fn turnover_on(
     conn: &mut PgConnection,
     year: i32,
@@ -500,15 +708,38 @@ pub async fn turnover_on(
     except: Option<uuid::Uuid>,
 ) -> RepositoryResult<BigDecimal> {
     let sum: Option<BigDecimal> = sqlx::query_scalar(
-        "SELECT sum(CASE WHEN kind = 'credit_note' THEN -total_net ELSE total_net END)
-         FROM invoices
-         WHERE status = 'final' AND extract(year FROM invoice_date) = $1
-           AND coalesce(nullif(customer #>> '{address_parts,country_code}', ''), $2) = $2
-           AND ($3::uuid IS NULL OR id <> $3)",
+        "SELECT sum(CASE WHEN i.kind = 'credit_note' THEN -l.net ELSE l.net END)
+         FROM invoices i
+         JOIN invoice_lines l ON l.invoice_id = i.id
+         JOIN taxes t ON t.id = l.tax_id
+         WHERE i.status = 'final' AND extract(year FROM i.invoice_date) = $1
+           AND ($3::uuid IS NULL OR i.id <> $3)
+           AND t.tax_category <> 'O'
+           AND (t.tax_category <> 'AE'
+                OR coalesce(nullif(i.customer #>> '{address_parts,country_code}', ''), $2) = $2)",
     )
     .bind(year)
     .bind(country)
     .bind(except)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(sum.unwrap_or_default().with_scale(2))
+}
+
+/// The net of the lines of the document `id` that count towards the limit
+/// ([`counts_towards_limit`]).
+pub async fn counted_net(
+    conn: &mut PgConnection,
+    id: uuid::Uuid,
+    domestic_customer: bool,
+) -> RepositoryResult<BigDecimal> {
+    let sum: Option<BigDecimal> = sqlx::query_scalar(
+        "SELECT sum(l.net) FROM invoice_lines l JOIN taxes t ON t.id = l.tax_id
+         WHERE l.invoice_id = $1 AND t.tax_category <> 'O'
+           AND (t.tax_category <> 'AE' OR $2)",
+    )
+    .bind(id)
+    .bind(domestic_customer)
     .fetch_one(&mut *conn)
     .await?;
     Ok(sum.unwrap_or_default().with_scale(2))
@@ -527,8 +758,12 @@ pub struct Status {
     pub turnover: String,
     /// The limit minus the turnover (negative: crossed).
     pub remaining: Option<String>,
-    /// The turnover reached the limit.
+    /// The turnover reached the limit: nothing more fits under it.
     pub limit_reached: bool,
+    /// What the books cover, and the owner's figures for the years they
+    /// do not: the screen asks for the previous year's turnover when the
+    /// books do not cover it.
+    pub books: Books,
 }
 
 pub fn status(
@@ -536,6 +771,7 @@ pub fn status(
     setting: Setting,
     year: i32,
     turnover: BigDecimal,
+    books: Books,
 ) -> Status {
     let limit = scheme.map(|s| s.value.limit().with_scale(2));
     let remaining = limit.as_ref().map(|l| (l - &turnover).with_scale(2));
@@ -547,6 +783,7 @@ pub fn status(
         limit: limit.map(|l| l.to_plain_string()),
         remaining: remaining.map(|r| r.to_plain_string()),
         turnover: turnover.with_scale(2).to_plain_string(),
+        books,
     }
 }
 
@@ -590,19 +827,26 @@ mod tests {
         Setting::open_from(date("2027-01-01"))
     }
 
+    fn start_on(start: &str) -> Switch {
+        Switch {
+            enabled: true,
+            start_date: Some(date(start)),
+            ..Switch::default()
+        }
+    }
+
     #[test]
     fn the_exemption_follows_the_setting_and_the_rules() {
         let exempt = vec!["E".to_string()];
         let taxed = vec!["S".to_string()];
         let zero = d("0");
-        let facts = |categories, vat, net, before, credit_note, when| DocumentFacts {
+        let facts = |categories, vat, counted, before, credit_note, when| DocumentFacts {
             date: date(when),
             language: "nl",
             credit_note,
             categories,
             total_vat: vat,
-            net,
-            domestic: true,
+            counted,
             turnover_before: before,
         };
         let s = scheme();
@@ -633,41 +877,203 @@ mod tests {
     }
 
     #[test]
-    fn supplies_abroad_stay_out_of_the_limit() {
-        let zero = d("0");
-        let hundred = d("100");
-        let more = d("19900.01");
-        let s = scheme();
-        for category in ["AE", "K", "G"] {
-            let categories = vec!["E".to_string(), category.to_string()];
-            let mut facts = DocumentFacts {
-                date: date("2027-03-01"),
-                language: "nl",
-                credit_note: false,
-                categories: &categories,
-                total_vat: &zero,
-                net: &hundred,
-                domestic: false,
-                turnover_before: &more,
-            };
-            // A customer abroad: its net does not count.
-            assert_eq!(check(Some(&s), &on(), &facts), Check::Exempt("KOR".into()));
-            // A domestic one: it does.
-            facts.domestic = true;
-            assert_eq!(check(Some(&s), &on(), &facts), Check::LimitCrossed);
+    fn the_limit_counts_every_supply_taxed_at_home() {
+        // Art. 25 lid 1: per line by category, not by the customer's
+        // country. 0 % intra-community (K), export (G) and exempt (E)
+        // count, domestic reverse charge counts; reverse charge abroad
+        // and outside the scope (O) do not.
+        for category in ["S", "Z", "E", "K", "G"] {
+            assert!(counts_towards_limit(category, false), "{category}");
+            assert!(counts_towards_limit(category, true), "{category}");
         }
-        let reduced = vec!["S".to_string()];
-        let facts = DocumentFacts {
-            date: date("2027-03-01"),
-            language: "nl",
-            credit_note: false,
-            categories: &reduced,
-            total_vat: &zero,
-            net: &hundred,
-            domestic: false,
-            turnover_before: &zero,
+        assert!(counts_towards_limit("AE", true));
+        assert!(!counts_towards_limit("AE", false));
+        assert!(!counts_towards_limit("O", true));
+        assert!(!counts_towards_limit("O", false));
+    }
+
+    #[test]
+    fn the_limit_is_not_more_than() {
+        // "Niet meer dan" the limit: 20,000.00 fits, a cent more does not.
+        let s = scheme();
+        let zero = d("0");
+        let categories = vec!["E".to_string()];
+        let at = |total: &str| {
+            let counted = d(total);
+            check(
+                Some(&s),
+                &on(),
+                &DocumentFacts {
+                    date: date("2027-03-01"),
+                    language: "nl",
+                    credit_note: false,
+                    categories: &categories,
+                    total_vat: &zero,
+                    counted: &counted,
+                    turnover_before: &zero,
+                },
+            )
         };
-        assert_eq!(check(Some(&s), &on(), &facts), Check::VatOnDocument);
+        assert_eq!(at("19999.99"), Check::Exempt("KOR".into()));
+        assert_eq!(at("20000.00"), Check::Exempt("KOR".into()));
+        assert_eq!(at("20000.01"), Check::LimitCrossed);
+        let switch = Switch {
+            enabled: true,
+            start_date: Some(date("2027-07-01")),
+            ..Switch::default()
+        };
+        let facts = |turnover: &str, previous: &str| SwitchFacts {
+            today: date("2027-05-10"),
+            limit: Some(d("20000")),
+            turnover: d(turnover),
+            previous_turnover: Some(d(previous)),
+            ..SwitchFacts::default()
+        };
+        let open = SwitchPlan::Open(date("2027-07-01"));
+        assert_eq!(plan(&switch, &facts("19999.99", "0")), open);
+        assert_eq!(plan(&switch, &facts("20000.00", "0")), open);
+        assert_eq!(
+            plan(&switch, &facts("20000.01", "0")),
+            SwitchPlan::Refused(LIMIT_ALREADY_REACHED)
+        );
+        assert_eq!(plan(&switch, &facts("0", "19999.99")), open);
+        assert_eq!(plan(&switch, &facts("0", "20000.00")), open);
+        assert_eq!(
+            plan(&switch, &facts("0", "20000.01")),
+            SwitchPlan::Refused(PREVIOUS_YEAR_OVER_LIMIT)
+        );
+    }
+
+    #[test]
+    fn the_previous_year_comes_from_the_books_or_the_owner() {
+        let switch = Switch {
+            enabled: true,
+            start_date: Some(date("2027-07-01")),
+            ..Switch::default()
+        };
+        // Never taken as 0: without books or a figure, the switch asks.
+        let unknown = SwitchFacts {
+            today: date("2027-05-10"),
+            limit: Some(d("20000")),
+            ..SwitchFacts::default()
+        };
+        assert_eq!(
+            plan(&switch, &unknown),
+            SwitchPlan::Refused(PREVIOUS_YEAR_TURNOVER_REQUIRED)
+        );
+        // The books cover a year only from its first day.
+        let at = |from: &str| Books {
+            from: Some(date(from)),
+            entered: vec![EnteredTurnover {
+                year: 2026,
+                amount: "1500.00".into(),
+                entered_at: chrono::Utc::now(),
+            }],
+        };
+        assert!(at("2026-01-01").cover(2026));
+        assert!(at("2025-07-01").cover(2026));
+        assert!(!at("2026-01-02").cover(2026));
+        assert!(!Books::default().cover(2026));
+        assert_eq!(at("2026-12-01").entered(2026), Some(d("1500.00")));
+        assert_eq!(at("2026-12-01").entered(2025), None);
+    }
+
+    #[test]
+    fn the_scheme_starts_again_in_the_second_year() {
+        let ended = |end: &str| SwitchFacts {
+            today: date("2027-05-10"),
+            limit: Some(d("20000")),
+            previous_turnover: Some(d("0")),
+            setting: Setting::of(vec![Period {
+                start_date: date("2025-01-01"),
+                end_date: Some(date(end)),
+            }]),
+            ..SwitchFacts::default()
+        };
+        let on_from = |start: &str| Switch {
+            enabled: true,
+            start_date: Some(date(start)),
+            ..Switch::default()
+        };
+        let facts = ended("2027-03-31");
+        assert_eq!(
+            plan(&on_from("2028-10-01"), &facts),
+            SwitchPlan::RefusedUntil(START_BEFORE_REENTRY, date("2029-01-01"))
+        );
+        assert_eq!(
+            plan(&on_from("2029-01-01"), &facts),
+            SwitchPlan::Open(date("2029-01-01"))
+        );
+        // An end on 31 December: the year of that day counts (D10).
+        assert_eq!(reentry_from(date("2026-12-31")), Some(date("2028-01-01")));
+    }
+
+    #[test]
+    fn a_voluntary_end_falls_on_the_end_of_a_return_period() {
+        let off = |end: Option<&str>, limit_crossed| Switch {
+            enabled: false,
+            end_date: end.map(date),
+            limit_crossed,
+            ..Switch::default()
+        };
+        let facts = |quarterly| SwitchFacts {
+            today: date("2027-05-10"),
+            setting: Setting::open_from(date("2027-01-01")),
+            quarterly,
+            ..SwitchFacts::default()
+        };
+        // Default: the end of the period of today (or of yesterday).
+        assert_eq!(
+            plan(&off(None, false), &facts(true)),
+            SwitchPlan::Close(date("2027-06-30"))
+        );
+        assert_eq!(
+            plan(&off(None, false), &facts(false)),
+            SwitchPlan::Close(date("2027-05-31"))
+        );
+        let july = SwitchFacts {
+            today: date("2027-07-01"),
+            ..facts(true)
+        };
+        assert_eq!(
+            plan(&off(None, false), &july),
+            SwitchPlan::Close(date("2027-06-30"))
+        );
+        // Not in the middle of a period, unless the limit is crossed.
+        assert_eq!(
+            plan(&off(Some("2027-09-15"), false), &facts(true)),
+            SwitchPlan::Refused(END_NOT_AT_PERIOD_END)
+        );
+        assert_eq!(
+            plan(&off(Some("2027-05-31"), false), &facts(true)),
+            SwitchPlan::Refused(END_NOT_AT_PERIOD_END)
+        );
+        assert_eq!(
+            plan(&off(Some("2027-05-31"), false), &facts(false)),
+            SwitchPlan::Close(date("2027-05-31"))
+        );
+        assert_eq!(
+            plan(&off(Some("2027-05-20"), true), &facts(true)),
+            SwitchPlan::Close(date("2027-05-20"))
+        );
+        assert_eq!(
+            plan(&off(None, true), &facts(true)),
+            SwitchPlan::Close(date("2027-05-09"))
+        );
+    }
+
+    #[test]
+    fn only_a_period_the_scheme_covers_whole_is_not_filed() {
+        let setting = Setting::of(vec![Period {
+            start_date: date("2027-01-01"),
+            end_date: Some(date("2027-05-20")),
+        }]);
+        assert!(setting.covers_whole(date("2027-01-01"), date("2027-03-31")));
+        assert!(!setting.covers_whole(date("2027-04-01"), date("2027-06-30")));
+        assert!(!setting.covers_whole(date("2026-10-01"), date("2026-12-31")));
+        let open = Setting::open_from(date("2027-02-15"));
+        assert!(!open.covers_whole(date("2027-01-01"), date("2027-03-31")));
+        assert!(open.covers_whole(date("2027-04-01"), date("2027-06-30")));
     }
 
     #[test]
@@ -700,17 +1106,20 @@ mod tests {
         let on_from = |start: &str| Switch {
             enabled: true,
             start_date: Some(date(start)),
-            end_date: None,
+            ..Switch::default()
         };
         let off = |end: Option<&str>| Switch {
             enabled: false,
-            start_date: None,
             end_date: end.map(date),
+            // These cases end at once; the period end has its own test.
+            limit_crossed: true,
+            ..Switch::default()
         };
         let facts = SwitchFacts {
             today: date("2027-05-10"),
             limit: Some(d("20000")),
             turnover: d("5000"),
+            previous_turnover: Some(d("3000")),
             ..SwitchFacts::default()
         };
         assert_eq!(
@@ -750,9 +1159,9 @@ mod tests {
             plan(&on_from("2027-07-01"), &vat),
             SwitchPlan::Refused(START_BEFORE_VAT_DOCUMENT)
         );
-        // Not when the year's turnover is at the limit.
+        // Not when the year's turnover is over the limit.
         let full = SwitchFacts {
-            turnover: d("20000"),
+            turnover: d("20000.01"),
             ..facts.clone()
         };
         assert_eq!(
@@ -815,13 +1224,13 @@ mod tests {
     #[test]
     fn the_status_warns_at_the_limit() {
         let s = scheme();
-        let below = status(Some(&s), on(), 2027, d("19999.99"));
+        let below = status(Some(&s), on(), 2027, d("19999.99"), Books::default());
         assert!(!below.limit_reached);
         assert_eq!(below.remaining.as_deref(), Some("0.01"));
         assert_eq!(below.limit.as_deref(), Some("20000.00"));
-        let at = status(Some(&s), on(), 2027, d("20000"));
+        let at = status(Some(&s), on(), 2027, d("20000"), Books::default());
         assert!(at.limit_reached);
-        let none = status(None, Setting::default(), 2027, d("5"));
+        let none = status(None, Setting::default(), 2027, d("5"), Books::default());
         assert!(!none.available && !none.limit_reached);
         assert_eq!(none.limit, None);
         assert_eq!(none.turnover, "5.00");
@@ -865,36 +1274,79 @@ mod tests {
         assert_eq!(setting_on(&mut conn).await.unwrap(), Setting::default());
         let nl = &crate::countries::nl::Netherlands;
         let today = date("2026-12-01");
+        let user = uuid::Uuid::parse_str("00000000-0000-0000-0000-000000000001").unwrap();
         let mut tx = pool.begin().await.unwrap();
         let no_start = Switch {
             enabled: true,
             ..Switch::default()
         };
         assert_eq!(
-            switch(&mut tx, nl, &no_start, today).await.unwrap(),
+            switch(&mut tx, nl, &no_start, today, user).await.unwrap(),
             SwitchPlan::Refused(START_DATE_REQUIRED)
         );
+        // The books start on 1 January 2026: for a start in 2026 the owner
+        // gives the turnover of 2025; it is never taken as 0.
+        let in_2026 = |figure: Option<&str>| Switch {
+            enabled: true,
+            start_date: Some(date("2026-12-15")),
+            previous_year_turnover: figure.map(str::to_string),
+            ..Switch::default()
+        };
+        assert_eq!(
+            switch(&mut tx, nl, &in_2026(None), today, user)
+                .await
+                .unwrap(),
+            SwitchPlan::Refused(PREVIOUS_YEAR_TURNOVER_REQUIRED)
+        );
+        assert_eq!(
+            switch(&mut tx, nl, &in_2026(Some("20000.01")), today, user)
+                .await
+                .unwrap(),
+            SwitchPlan::Refused(PREVIOUS_YEAR_OVER_LIMIT)
+        );
+        assert!(books_on(&mut tx).await.unwrap().entered.is_empty());
+        assert_eq!(
+            switch(&mut tx, nl, &in_2026(Some("1000")), today, user)
+                .await
+                .unwrap(),
+            SwitchPlan::Open(date("2026-12-15"))
+        );
+        let books = books_on(&mut tx).await.unwrap();
+        assert_eq!(books.from, Some(date("2026-01-01")));
+        assert_eq!(books.entered.len(), 1);
+        assert_eq!(
+            (books.entered[0].year, books.entered[0].amount.as_str()),
+            (2025, "1000.00")
+        );
+        // 2026 is in the books: a start in 2027 takes their turnover.
         let start = Switch {
             enabled: true,
             start_date: Some(date("2027-01-01")),
-            end_date: None,
+            ..Switch::default()
         };
         assert_eq!(
-            switch(&mut tx, nl, &start, today).await.unwrap(),
-            SwitchPlan::Open(date("2027-01-01"))
+            switch(&mut tx, nl, &start, today, user).await.unwrap(),
+            SwitchPlan::MoveStart(date("2027-01-01"))
         );
         tx.commit().await.unwrap();
         assert_eq!(setting_on(&mut conn).await.unwrap(), on());
+        // The entered figure is kept as entered.
+        assert!(
+            sqlx::query("UPDATE small_business_prior_turnover SET amount = 0")
+                .execute(&pool)
+                .await
+                .is_err()
+        );
 
-        // A final invoice of 19,900 (its customer has no address: domestic).
-        let first = sales_draft(&pool, 901, 1, "2027-02-01", tax_e, "19900.00").await;
+        // A final invoice of 19,850 (its customer has no address: domestic).
+        let first = sales_draft(&pool, 901, 1, "2027-02-01", tax_e, "19850.00").await;
         assert_eq!(
             finalize_sale(&pool, first).await.unwrap(),
             FinalizeOutcome::Finalized
         );
         assert_eq!(
             turnover_on(&mut conn, 2027, "NL", None).await.unwrap(),
-            d("19900.00")
+            d("19850.00")
         );
         assert_eq!(
             turnover_on(&mut conn, 2027, "NL", Some(first))
@@ -907,35 +1359,108 @@ mod tests {
             d("0.00")
         );
 
-        let totals = |vat, net| DocumentTotals {
+        // Per line, not by the customer's country: an intra-community
+        // supply (K, 0 %) counts, reverse charge to a customer abroad does
+        // not.
+        let (tax_k, tax_ae) = (
+            "00000000-0000-0000-0000-0000000000c1",
+            "00000000-0000-0000-0000-0000000000ae",
+        );
+        sqlx::raw_sql(
+            "INSERT INTO taxes (id, rate, description, country_code, tax_category, supply_kind, created_by_id) VALUES
+              ('00000000-0000-0000-0000-0000000000c1', 0, 'ICL', 'NL', 'K', 'goods', '00000000-0000-0000-0000-000000000001'),
+              ('00000000-0000-0000-0000-0000000000ae', 0, 'Verlegd', 'NL', 'AE', 'services', '00000000-0000-0000-0000-000000000001');
+             INSERT INTO address (id, country_code, postal_code, settlement, name_of_public_space, house_number, created_by_id)
+             VALUES ('00000000-0000-0000-0000-0000000ad002', 'FR', '75001', 'Paris', 'Rue de Rivoli', '1', '00000000-0000-0000-0000-000000000001');
+             UPDATE customers SET billing_address = '00000000-0000-0000-0000-0000000ad002'
+             WHERE id = '00000000-0000-0000-0000-0000000c0002';",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        let goods = sales_draft(&pool, 904, 2, "2027-02-10", tax_k, "50.00").await;
+        assert_eq!(
+            finalize_sale(&pool, goods).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+        let service = sales_draft(&pool, 905, 2, "2027-02-11", tax_ae, "500.00").await;
+        assert_eq!(
+            finalize_sale(&pool, service).await.unwrap(),
+            FinalizeOutcome::Finalized
+        );
+        assert_eq!(
+            turnover_on(&mut conn, 2027, "NL", None).await.unwrap(),
+            d("19900.00")
+        );
+        // Domestic reverse charge counts.
+        let domestic = sales_draft(&pool, 906, 1, "2027-02-12", tax_ae, "1.00").await;
+        assert_eq!(
+            counted_net(&mut conn, domestic, true).await.unwrap(),
+            d("1.00")
+        );
+        assert_eq!(
+            counted_net(&mut conn, domestic, false).await.unwrap(),
+            d("0.00")
+        );
+
+        let totals = |vat| DocumentTotals {
             date: date("2027-03-01"),
             language: "nl",
             credit_note: false,
             total_vat: vat,
-            net,
         };
         let zero = d("0");
-        let hundred = d("100");
-        let more = d("100.01");
+        // Up to the limit itself: "niet meer dan".
         let exempt = sales_draft(&pool, 902, 1, "2027-03-01", tax_e, "100.00").await;
-        let check = check_document(&mut conn, nl, exempt, totals(&zero, &hundred))
+        let check = check_document(&mut conn, nl, exempt, totals(&zero))
             .await
             .unwrap();
         assert!(matches!(check, Check::Exempt(m) if m.contains("kleineondernemersregeling")));
-        let check = check_document(&mut conn, nl, exempt, totals(&zero, &more))
+        let over = sales_draft(&pool, 907, 1, "2027-03-01", tax_e, "100.01").await;
+        let check = check_document(&mut conn, nl, over, totals(&zero))
             .await
             .unwrap();
         assert_eq!(check, Check::LimitCrossed);
         let taxed = sales_draft(&pool, 903, 1, "2027-03-01", TAX_21, "100.00").await;
-        let check = check_document(&mut conn, nl, taxed, totals(&zero, &hundred))
+        let check = check_document(&mut conn, nl, taxed, totals(&zero))
             .await
             .unwrap();
         assert_eq!(check, Check::VatOnDocument);
         // The Belgian pack has no exemption.
         let be = crate::countries::pack("BE");
-        let check = check_document(&mut conn, be, taxed, totals(&zero, &hundred))
+        let check = check_document(&mut conn, be, taxed, totals(&zero))
             .await
             .unwrap();
         assert_eq!(check, Check::NotApplicable);
+
+        // Off in the middle of a quarter: only when the limit is crossed.
+        let mut tx = pool.begin().await.unwrap();
+        let off = |end: &str, limit_crossed| Switch {
+            enabled: false,
+            end_date: Some(date(end)),
+            limit_crossed,
+            ..Switch::default()
+        };
+        let march = date("2027-03-10");
+        assert_eq!(
+            switch(&mut tx, nl, &off("2027-03-15", false), march, user)
+                .await
+                .unwrap(),
+            SwitchPlan::Refused(END_NOT_AT_PERIOD_END)
+        );
+        assert_eq!(
+            switch(&mut tx, nl, &off("2027-03-15", true), march, user)
+                .await
+                .unwrap(),
+            SwitchPlan::Close(date("2027-03-15"))
+        );
+        // Not again before 1 January 2029.
+        assert_eq!(
+            switch(&mut tx, nl, &start_on("2028-01-01"), march, user)
+                .await
+                .unwrap(),
+            SwitchPlan::RefusedUntil(START_BEFORE_REENTRY, date("2029-01-01"))
+        );
+        tx.rollback().await.unwrap();
     }
 }

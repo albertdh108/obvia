@@ -26,6 +26,7 @@ import {
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SmallBusinessPanel from "./SmallBusinessPanel";
+import { previousYearToAsk } from "./lib/previousYear";
 import type { SmallBusiness } from "./lib/schemas";
 
 const mocks = vi.hoisted(() => ({
@@ -48,6 +49,7 @@ const KOR: SmallBusiness = {
     turnover: "12500.00",
     remaining: "7500.00",
     limit_reached: false,
+    books: { from: "2026-01-01", entered: [] },
 };
 
 function answer(status: SmallBusiness) {
@@ -82,6 +84,8 @@ describe("small business exemption (KOR)", () => {
                         enabled: true,
                         start_date: "2027-01-01",
                         end_date: null,
+                        previous_year_turnover: null,
+                        limit_crossed: false,
                     },
                 },
             }),
@@ -118,6 +122,109 @@ describe("small business exemption (KOR)", () => {
                         enabled: false,
                         start_date: "2027-07-01",
                         end_date: "2027-09-30",
+                        previous_year_turnover: null,
+                        limit_crossed: false,
+                    },
+                },
+            }),
+        );
+    });
+
+    it("asks the previous year's turnover when the books do not cover it", async () => {
+        const status: SmallBusiness = {
+            ...KOR,
+            books: {
+                from: "2026-12-01",
+                entered: [
+                    {
+                        year: 2026,
+                        amount: "15000.00",
+                        entered_at: "2026-12-10T10:00:00Z",
+                    },
+                ],
+            },
+        };
+        answer(status);
+        render(<SmallBusinessPanel />);
+        await screen.findByTestId("small-business-turnover");
+        fireEvent.click(screen.getByRole("checkbox"));
+        fireEvent.change(screen.getByLabelText("Kezdőnap"), {
+            target: { value: "2027-04-01" },
+        });
+        const field = screen.getByLabelText("Árbevétel 2026");
+        // The last figure stays unless the owner types another.
+        expect(field).toHaveAttribute("placeholder", "15000.00");
+        answer({ ...status, enabled: true, start_date: "2027-04-01" });
+        fireEvent.click(screen.getByRole("button"));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "save",
+                payload: {
+                    setting: {
+                        enabled: true,
+                        start_date: "2027-04-01",
+                        end_date: null,
+                        previous_year_turnover: "15000.00",
+                        limit_crossed: false,
+                    },
+                },
+            }),
+        );
+        fireEvent.change(await screen.findByLabelText("Árbevétel 2026"), {
+            target: { value: "16000" },
+        });
+        fireEvent.click(screen.getByRole("button"));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "save",
+                payload: {
+                    setting: {
+                        enabled: true,
+                        start_date: "2027-04-01",
+                        end_date: null,
+                        previous_year_turnover: "16000",
+                        limit_crossed: false,
+                    },
+                },
+            }),
+        );
+    });
+
+    it("knows which previous year to ask", () => {
+        expect(previousYearToAsk("2027-04-01", { from: "2026-01-01" })).toBe(
+            null,
+        );
+        expect(previousYearToAsk("2027-04-01", { from: "2026-01-02" })).toBe(
+            2026,
+        );
+        expect(previousYearToAsk("2027-04-01", null)).toBe(2026);
+        expect(previousYearToAsk("", null)).toBe(null);
+    });
+
+    it("ends at once when the limit is crossed", async () => {
+        answer({ ...KOR, enabled: true, start_date: "2027-01-01" });
+        render(<SmallBusinessPanel />);
+        await screen.findByTestId("small-business-turnover");
+        fireEvent.click(screen.getAllByRole("checkbox")[0]);
+        fireEvent.change(screen.getByLabelText("A mentesség utolsó napja"), {
+            target: { value: "2027-05-20" },
+        });
+        fireEvent.click(
+            screen.getByLabelText(
+                "A határ átlépve: a mentesség azonnal megszűnik",
+            ),
+        );
+        fireEvent.click(screen.getByRole("button"));
+        await waitFor(() =>
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "save",
+                payload: {
+                    setting: {
+                        enabled: false,
+                        start_date: "2027-01-01",
+                        end_date: "2027-05-20",
+                        previous_year_turnover: null,
+                        limit_crossed: true,
                     },
                 },
             }),
