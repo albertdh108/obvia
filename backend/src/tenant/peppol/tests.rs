@@ -497,6 +497,7 @@ fn sales_line(no: i32, tax: &TaxFacts, qty: &str, price: &str, net: &str) -> Sal
         unit_price_incl: d(price),
         discount_value_incl: d("0"),
         net_incl: d(net),
+        sales_order_line_id: None,
     }
 }
 

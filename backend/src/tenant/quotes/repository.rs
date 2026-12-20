@@ -73,7 +73,7 @@ pub trait QuotesRepository: Send + Sync {
     /// false when the quote has another status.
     async fn set_status(&self, id: Uuid, status: String) -> RepositoryResult<bool>;
     /// Creates a draft invoice with the lines of the quote and marks the
-    /// quote invoiced, in one transaction.
+    /// quote invoiced, in one transaction; not for a quote with an order.
     async fn to_invoice(
         &self,
         id: Uuid,
@@ -93,6 +93,10 @@ static QUOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
             inv.id as invoice_id,
             CASE WHEN inv.number IS NULL THEN NULL
                  ELSE inv.year || '/' || lpad(inv.number::TEXT, greatest(5, length(inv.number::TEXT)), '0') END as invoice_display_number,
+            so.id as sales_order_id,
+            CASE WHEN so.number IS NULL THEN NULL
+                 ELSE 'B' || so.year || '/' || lpad(so.number::TEXT, greatest(5, length(so.number::TEXT)), '0') END
+                as sales_order_display_number,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
             q.created_at, q.updated_at,
             t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total
@@ -103,6 +107,7 @@ static QUOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
             SELECT i.id, i.number, i.year FROM invoices i WHERE i.quote_id = q.id
             ORDER BY i.created_at DESC LIMIT 1
         ) inv ON TRUE
+        LEFT JOIN sales_orders so ON so.quote_id = q.id AND so.status <> 'cancelled'
         {}",
         draft_totals_sql(LineTable::Quote, "q")
     )
@@ -274,6 +279,16 @@ impl QuotesRepository for PgPool {
             .fetch_one(&mut *tx)
             .await?;
         if status != "issued" && status != "accepted" {
+            return Ok(ToInvoiceOutcome::NotInvoiceable);
+        }
+        // A confirmed quote is invoiced through its order.
+        let (ordered,): (bool,) = sqlx::query_as(
+            "SELECT EXISTS (SELECT 1 FROM sales_orders WHERE quote_id = $1 AND status <> 'cancelled')",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if ordered {
             return Ok(ToInvoiceOutcome::NotInvoiceable);
         }
         let (invoice_id,): (Uuid,) = sqlx::query_as(

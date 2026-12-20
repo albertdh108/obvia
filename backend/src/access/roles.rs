@@ -74,6 +74,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Products, &[V]),
             (Taxes, &[V, C, U]),
             (Quotes, &[V]),
+            (SalesOrders, &[V]),
+            (Deliveries, &[V]),
             (SalesInvoices, &[V, A, E]),
             (PurchaseInvoices, &[V, A, P, E]),
             (Peppol, &[V]),
@@ -98,51 +100,28 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
     StandardRole {
         key: "boekhouder",
         name: "Boekhouder",
-        description: "Dagelijkse boekhouding; bereidt de btw-aangifte voor, sluit niet af",
-        grants: Grants::Only(&[
-            (Company, &[V]),
-            (Contacts, &[V, C, U]),
-            (Products, &[V]),
-            (Taxes, &[V, C, U]),
-            (Quotes, &[V]),
-            (SalesInvoices, &[V, C, U, D, P, E]),
-            (PurchaseInvoices, &[V, C, U, D, P, E]),
-            (Peppol, &[V]),
-            (Bank, &[V, C, U, D, P, E]),
-            (JournalEntries, &[V, C, U, D, P, E]),
-            (Accounts, &[V, C, U, D]),
-            (Journals, &[V]),
-            (FiscalYears, &[V]),
-            (OpeningBalances, &[V, C, U, D, P]),
-            (AccountingReports, &[V, E]),
-            (VatReturns, &[V, C, U, E]),
-            (VatListings, &[V, E]),
-            (Fiches28150, &[V, U]),
-            (AnnualAccounts, &[V]),
-            (YearEnd, &[V]),
-            (Warehouses, &[V]),
-            (Stock, &[V]),
-            (StockReservations, &[V]),
-            // The services list of the invoice form (owner, 17 Dec 2026).
-            (Work, &[V]),
-        ]),
+        description: "Alles doen en zien, behalve gebruikers en rollen beheren",
+        // Decision 26 (owner, 19 Dec 2026): everything but the users module,
+        // also of modules added later; revises decision 9 for him.
+        grants: Grants::AllExcept(&[(Users, V), (Users, AD)]),
     },
     StandardRole {
         key: "verkoper",
         name: "Verkoper",
-        description: "Klanten, offertes en verkoopfacturen tot definitief en verzonden",
+        description: "Klanten, offertes, orders en de facturen ervan; geen aankoopprijzen of boekhouding",
         grants: Grants::Only(&[
             // Company view: the invoicing settings of the forms; Peppol view:
-            // finalizing with Peppol (owner, 17 Dec 2026).
+            // finalizing with Peppol (owner, 17 Dec 2026). No accounts or
+            // journals: no view of the accounting (decision 26).
             (Company, &[V]),
             (Contacts, &[V, C, U]),
             (Products, &[V]),
             (Taxes, &[V]),
             (Quotes, &[V, C, U, D, P]),
+            (SalesOrders, &[V, C, U, D, P, E]),
+            (Deliveries, &[V]),
             (SalesInvoices, &[V, C, U, D, P]),
             (Peppol, &[V]),
-            (Accounts, &[V]),
-            (Journals, &[V]),
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V, C, U, D]),
@@ -157,6 +136,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Company, &[V]),
             (Contacts, &[V, C, U]),
             (Products, &[V, C, U]),
+            (SalesOrders, &[V]),
+            (Deliveries, &[V]),
             (Taxes, &[V]),
             (PurchaseInvoices, &[V, C, U, D]),
             (Accounts, &[V]),
@@ -169,15 +150,17 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
     StandardRole {
         key: "magazijnmedewerker",
         name: "Magazijnmedewerker",
-        description: "Voorraadbewegingen en reservaties",
+        description: "Leveringen, voorraadbewegingen en reservaties",
         grants: Grants::Only(&[
             (Company, &[V]),
-            (Contacts, &[V]),
             (Products, &[V]),
+            // Only the delivery work, without the orders: the delivery
+            // note carries what he needs (decision 26). Post: validate
+            // and cancel.
+            (Deliveries, &[V, U, P]),
             (Warehouses, &[V]),
             (Stock, &[V, C, U, D]),
             (StockReservations, &[V, C, U, D]),
-            (Work, &[V]),
         ]),
     },
     StandardRole {
@@ -192,6 +175,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Products, &[V, E]),
             (Taxes, &[V, E]),
             (Quotes, &[V, E]),
+            (SalesOrders, &[V, E]),
+            (Deliveries, &[V, E]),
             (SalesInvoices, &[V, E]),
             (PurchaseInvoices, &[V, E]),
             (Peppol, &[V]),
@@ -224,6 +209,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Products, &[V, E]),
             (Taxes, &[V, E]),
             (Quotes, &[V, E]),
+            (SalesOrders, &[V, E]),
+            (Deliveries, &[V, E]),
             (SalesInvoices, &[V, E]),
             (PurchaseInvoices, &[V, E]),
             (Peppol, &[V]),
@@ -385,8 +372,10 @@ mod tests {
     #[test]
     fn decisions_in_the_role_table() {
         let pairs = |key: &str| standard_role(key).unwrap().pairs();
-        // Decision 9: the boekhouder prepares the VAT return, does not close it.
-        assert!(!pairs("boekhouder").contains(&(VatReturns, CL)));
+        // Decision 9, revised by decision 26 for the boekhouder: he
+        // closes too.
+        assert!(pairs("boekhouder").contains(&(VatReturns, CL)));
+        assert!(pairs("boekhouder").contains(&(YearEnd, CL)));
         assert!(pairs("financieel_directeur").contains(&(VatReturns, CL)));
         assert!(pairs(EXTERNE_ACCOUNTANT).contains(&(VatReturns, CL)));
         // Decision 6: the auditor exports but files nothing.
@@ -396,6 +385,39 @@ mod tests {
         // The verkoper reserves stock but moves none.
         assert!(pairs("verkoper").contains(&(StockReservations, C)));
         assert!(!pairs("verkoper").contains(&(Stock, C)));
+        // Decision 26 (owner, 19 Dec 2026).
+        // The boekhouder: everything except user and role administration.
+        let boekhouder = pairs("boekhouder");
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 2);
+        assert!(!boekhouder.contains(&(Users, V)));
+        assert!(!boekhouder.contains(&(Users, AD)));
+        assert!(boekhouder.contains(&(AuditLog, V)));
+        // The verkoper sells and invoices his orders, sees no accounting.
+        let verkoper = pairs("verkoper");
+        assert!(verkoper.contains(&(SalesOrders, P)));
+        assert!(verkoper.contains(&(SalesInvoices, C)));
+        assert!(!verkoper.contains(&(Deliveries, C)));
+        for module in [
+            Accounts,
+            Journals,
+            JournalEntries,
+            Bank,
+            PurchaseInvoices,
+            AccountingReports,
+            VatReturns,
+            FiscalYears,
+        ] {
+            assert!(!verkoper.iter().any(|(m, _)| *m == module), "{module:?}");
+        }
+        // The magazijnmedewerker delivers, without orders, contacts or work.
+        let magazijn = pairs("magazijnmedewerker");
+        assert!(magazijn.contains(&(Deliveries, U)));
+        assert!(magazijn.contains(&(Deliveries, P)));
+        assert!(!magazijn.contains(&(Deliveries, C)));
+        assert!(!magazijn.contains(&(Deliveries, D)));
+        for module in [SalesOrders, Contacts, Work, Quotes, SalesInvoices] {
+            assert!(!magazijn.iter().any(|(m, _)| *m == module), "{module:?}");
+        }
     }
 
     #[test]

@@ -59,6 +59,8 @@ pub enum Module {
     Products,
     Taxes,
     Quotes,
+    SalesOrders,
+    Deliveries,
     SalesInvoices,
     PurchaseInvoices,
     Peppol,
@@ -92,6 +94,8 @@ impl Module {
             Module::Products => "products",
             Module::Taxes => "taxes",
             Module::Quotes => "quotes",
+            Module::SalesOrders => "sales_orders",
+            Module::Deliveries => "deliveries",
             Module::SalesInvoices => "sales_invoices",
             Module::PurchaseInvoices => "purchase_invoices",
             Module::Peppol => "peppol",
@@ -171,6 +175,16 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (Module::Taxes, &[View, Create, Update, Delete, Export]),
     (
         Module::Quotes,
+        &[View, Create, Update, Delete, Post, Export],
+    ),
+    // Post: confirm or cancel an order; validate or cancel a delivery note
+    // (decision 26).
+    (
+        Module::SalesOrders,
+        &[View, Create, Update, Delete, Post, Export],
+    ),
+    (
+        Module::Deliveries,
         &[View, Create, Update, Delete, Post, Export],
     ),
     (

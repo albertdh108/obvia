@@ -95,6 +95,14 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 )),
             )
             .route(
+                "/confirm",
+                post(handler::confirm::<A>).route_layer(permission(
+                    &module,
+                    Module::SalesOrders,
+                    Action::Post,
+                )),
+            )
+            .route(
                 "/print",
                 get(handler::print::<A>).route_layer(permission(
                     &module,

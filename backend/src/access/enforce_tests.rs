@@ -236,7 +236,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 220);
+    assert_eq!(refused, 239);
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -289,8 +289,14 @@ async fn sample_routes_per_role() {
         ("financieel_directeur", YearEnd, Close, true),
         ("financieel_directeur", Company, Administer, false),
         ("boekhouder", VatReturns, Update, true),
-        ("boekhouder", VatReturns, Close, false),
-        ("boekhouder", YearEnd, Close, false),
+        // Decision 26: the boekhouder closes too, but administers no users.
+        ("boekhouder", VatReturns, Close, true),
+        ("boekhouder", YearEnd, Close, true),
+        ("boekhouder", Users, Administer, false),
+        ("boekhouder", Users, View, false),
+        ("verkoper", SalesOrders, Post, true),
+        ("verkoper", Accounts, View, false),
+        ("verkoper", Journals, View, false),
         ("verkoper", SalesInvoices, Post, true),
         ("verkoper", JournalEntries, Post, false),
         ("verkoper", StockReservations, Create, true),
@@ -299,6 +305,9 @@ async fn sample_routes_per_role() {
         ("aankoper", PurchaseInvoices, Post, false),
         ("magazijnmedewerker", Stock, Update, true),
         ("magazijnmedewerker", SalesInvoices, Create, false),
+        ("magazijnmedewerker", Deliveries, Post, true),
+        ("magazijnmedewerker", SalesOrders, View, false),
+        ("magazijnmedewerker", Contacts, View, false),
         ("auditor", JournalEntries, Export, true),
         ("auditor", VatReturns, File, false),
         ("externe_accountant", VatReturns, Close, true),
@@ -488,7 +497,7 @@ async fn a_company_that_is_not_set_up_is_refused_after_one_retry() {
 async fn refusals_are_audited_and_throttled() {
     let app = app();
     let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
-    let company = CompanyDb::new(role("boekhouder"));
+    let company = CompanyDb::new(role("verkoper"));
     for _ in 0..3 {
         let (status, _) = send(
             &app,
@@ -987,7 +996,36 @@ const CONTACT_FORM: &[(&str, &str)] = &[
     ("GET", "/api/customers/get_full"),
     ("POST", "/api/customers/create"),
     ("PUT", "/api/customers/update"),
-    ("GET", "/api/accounts/select_list"),
+];
+/// The expense account of a supplier in the contact form: shown only with
+/// accounts.view (not to the verkoper, decision 26).
+const ACCOUNT_CHOICE: &[(&str, &str)] = &[("GET", "/api/accounts/select_list")];
+/// Orders: confirming a quote, the order and its invoice (decision 26).
+const ORDER_SCREENS: &[(&str, &str)] = &[
+    ("POST", "/api/quotes/confirm"),
+    ("GET", "/api/sales_orders/list"),
+    ("GET", "/api/sales_orders/get"),
+    ("POST", "/api/sales_orders/create"),
+    ("PUT", "/api/sales_orders/update"),
+    ("DELETE", "/api/sales_orders/delete"),
+    ("POST", "/api/sales_orders/confirm"),
+    ("POST", "/api/sales_orders/cancel"),
+    ("POST", "/api/sales_orders/to_invoice"),
+    ("GET", "/api/sales_orders/print"),
+    ("POST", "/api/sales_orders/send"),
+    ("GET", "/api/delivery_notes/list"),
+    ("GET", "/api/delivery_notes/get"),
+    ("GET", "/api/delivery_notes/print"),
+];
+/// The agenda of deliveries: the warehouse works the draft notes.
+const DELIVERY_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/delivery_notes/list"),
+    ("GET", "/api/delivery_notes/get"),
+    ("PUT", "/api/delivery_notes/update"),
+    ("POST", "/api/delivery_notes/validate"),
+    ("POST", "/api/delivery_notes/cancel"),
+    ("GET", "/api/delivery_notes/print"),
+    ("GET", "/api/warehouses/list"),
 ];
 const WORK_SCREENS: &[(&str, &str)] = &[
     ("GET", "/api/tasks/list"),
@@ -1012,10 +1050,6 @@ const STOCK_SCREENS: &[(&str, &str)] = &[
     ("PUT", "/api/inventory_movements/update"),
     ("GET", "/api/inventory_movements/select_list?list=inventory"),
     ("GET", "/api/inventory_movements/select_list?list=taxes"),
-    (
-        "GET",
-        "/api/inventory_movements/select_list?list=worksheets",
-    ),
     ("GET", "/api/inventory_reservations/list"),
     ("POST", "/api/inventory_reservations/create"),
     ("PUT", "/api/inventory_reservations/update"),
@@ -1024,6 +1058,12 @@ const STOCK_SCREENS: &[(&str, &str)] = &[
         "/api/inventory_reservations/select_list?list=inventory",
     ),
 ];
+/// The worksheet of a stock movement: offered only with work.view (not to
+/// the magazijnmedewerker, decision 26).
+const WORKSHEET_CHOICE: &[(&str, &str)] = &[(
+    "GET",
+    "/api/inventory_movements/select_list?list=worksheets",
+)];
 const BOOKKEEPING_SCREENS: &[(&str, &str)] = &[
     ("GET", "/api/journal_entries/list"),
     ("GET", "/api/bank_statements/list"),
@@ -1046,10 +1086,17 @@ async fn the_main_screens_of_every_role_are_permitted() {
                 QUOTE_FORM,
                 CONTACT_FORM,
                 WORK_SCREENS,
+                ORDER_SCREENS,
             ],
         ),
-        ("aankoper", &[COMMON, PURCHASE_FORM, CONTACT_FORM]),
-        ("magazijnmedewerker", &[COMMON, STOCK_SCREENS]),
+        (
+            "aankoper",
+            &[COMMON, PURCHASE_FORM, CONTACT_FORM, ACCOUNT_CHOICE],
+        ),
+        (
+            "magazijnmedewerker",
+            &[COMMON, STOCK_SCREENS, DELIVERY_SCREENS],
+        ),
         (
             "boekhouder",
             &[
@@ -1058,6 +1105,13 @@ async fn the_main_screens_of_every_role_are_permitted() {
                 SALES_INVOICE_FORM,
                 PURCHASE_FORM,
                 BOOKKEEPING_SCREENS,
+                CONTACT_FORM,
+                ACCOUNT_CHOICE,
+                QUOTE_FORM,
+                ORDER_SCREENS,
+                DELIVERY_SCREENS,
+                STOCK_SCREENS,
+                WORKSHEET_CHOICE,
             ],
         ),
     ];

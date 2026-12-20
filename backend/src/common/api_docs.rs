@@ -148,6 +148,25 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::quotes::handler::issue,
         crate::tenant::quotes::handler::set_status,
         crate::tenant::quotes::handler::to_invoice,
+        crate::tenant::quotes::handler::confirm,
+        crate::tenant::sales_orders::handler::get,
+        crate::tenant::sales_orders::handler::list,
+        crate::tenant::sales_orders::handler::create,
+        crate::tenant::sales_orders::handler::update,
+        crate::tenant::sales_orders::handler::delete,
+        crate::tenant::sales_orders::handler::confirm,
+        crate::tenant::sales_orders::handler::cancel,
+        crate::tenant::sales_orders::handler::to_invoice,
+        crate::tenant::sales_orders::handler::to_delivery,
+        crate::tenant::sales_orders::handler::print,
+        crate::tenant::sales_orders::handler::send,
+        crate::tenant::delivery_notes::handler::get,
+        crate::tenant::delivery_notes::handler::list,
+        crate::tenant::delivery_notes::handler::update,
+        crate::tenant::delivery_notes::handler::delete,
+        crate::tenant::delivery_notes::handler::validate,
+        crate::tenant::delivery_notes::handler::cancel,
+        crate::tenant::delivery_notes::handler::print,
         crate::tenant::quotes::handler::print,
         crate::tenant::quotes::handler::send,
         crate::tenant::invoices::handler::get,
@@ -443,7 +462,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 247);
+        assert_eq!(paths.len(), 266);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -462,7 +481,9 @@ mod tests {
             ("/api/vat_listings/", 4),
             ("/api/countries", 3),
             ("/api/onboarding", 2),
-            ("/api/quotes/", 10),
+            ("/api/quotes/", 11),
+            ("/api/sales_orders/", 11),
+            ("/api/delivery_notes/", 7),
             ("/api/invoices/", 9),
             ("/api/accounting_reports/", 2),
             ("/api/year_end/", 3),

@@ -3,6 +3,7 @@ DELETE /api/annual_accounts/previous_filing annual_accounts:delete
 DELETE /api/bank_statements/delete bank:delete
 DELETE /api/comments/delete derived
 DELETE /api/customers/delete contacts:delete
+DELETE /api/delivery_notes/delete deliveries:delete
 DELETE /api/fiscal_years/delete fiscal_years:delete
 DELETE /api/handover_and_acceptance/delete work:delete
 DELETE /api/inventory/delete stock:delete
@@ -18,6 +19,7 @@ DELETE /api/purchase_invoices/attachments/delete purchase_invoices:update
 DELETE /api/purchase_invoices/delete purchase_invoices:delete
 DELETE /api/quotes/delete quotes:delete
 DELETE /api/roles/delete users:administer
+DELETE /api/sales_orders/delete sales_orders:delete
 DELETE /api/services/delete products:delete
 DELETE /api/tasks/delete work:delete
 DELETE /api/taxes/delete taxes:delete
@@ -50,6 +52,9 @@ GET    /api/customers/get_resolved contacts:view
 GET    /api/customers/list contacts:view
 GET    /api/customers/print contacts:view
 GET    /api/customers/select_list contacts:view
+GET    /api/delivery_notes/get deliveries:view
+GET    /api/delivery_notes/list deliveries:view
+GET    /api/delivery_notes/print deliveries:view
 GET    /api/fiches_28150/beneficiary fiches_28150:view
 GET    /api/fiches_28150/jsonl fiches_28150:file
 GET    /api/fiches_28150/report fiches_28150:view
@@ -105,6 +110,9 @@ GET    /api/quotes/get quotes:view
 GET    /api/quotes/list quotes:view
 GET    /api/quotes/print quotes:view
 GET    /api/roles/list users:view
+GET    /api/sales_orders/get sales_orders:view
+GET    /api/sales_orders/list sales_orders:view
+GET    /api/sales_orders/print sales_orders:view
 GET    /api/services/get products:view
 GET    /api/services/get_resolved products:view
 GET    /api/services/list products:view
@@ -154,6 +162,8 @@ POST   /api/bank_statements/lines/unallocate bank:update
 POST   /api/bank_statements/post bank:post
 POST   /api/comments/post derived
 POST   /api/customers/create contacts:create
+POST   /api/delivery_notes/cancel deliveries:post
+POST   /api/delivery_notes/validate deliveries:post
 POST   /api/fiches_28150/beneficiary/check fiches_28150:update
 POST   /api/fiscal_years/create fiscal_years:create
 POST   /api/handover_and_acceptance/create work:create
@@ -190,12 +200,19 @@ POST   /api/purchase_invoices/attachments/upload purchase_invoices:update
 POST   /api/purchase_invoices/create purchase_invoices:create
 POST   /api/purchase_invoices/credit purchase_invoices:create
 POST   /api/purchase_invoices/finalize purchase_invoices:post
+POST   /api/quotes/confirm sales_orders:post
 POST   /api/quotes/create quotes:create
 POST   /api/quotes/issue quotes:post
 POST   /api/quotes/send quotes:post
 POST   /api/quotes/set_status quotes:update
 POST   /api/quotes/to_invoice sales_invoices:create
 POST   /api/roles/create users:administer
+POST   /api/sales_orders/cancel sales_orders:post
+POST   /api/sales_orders/confirm sales_orders:post
+POST   /api/sales_orders/create sales_orders:create
+POST   /api/sales_orders/send sales_orders:post
+POST   /api/sales_orders/to_delivery deliveries:create
+POST   /api/sales_orders/to_invoice sales_invoices:create
 POST   /api/services/create products:create
 POST   /api/tasks/create work:create
 POST   /api/taxes/create taxes:create
@@ -216,6 +233,7 @@ PUT    /api/accounts/update accounts:update
 PUT    /api/annual_accounts/company annual_accounts:update
 PUT    /api/annual_accounts/save annual_accounts:update
 PUT    /api/customers/update contacts:update
+PUT    /api/delivery_notes/update deliveries:update
 PUT    /api/fiches_28150/beneficiary fiches_28150:update
 PUT    /api/fiscal_years/update fiscal_years:update
 PUT    /api/handover_and_acceptance/update work:update
@@ -233,6 +251,7 @@ PUT    /api/products/update products:update
 PUT    /api/purchase_invoices/update purchase_invoices:update
 PUT    /api/quotes/update quotes:update
 PUT    /api/roles/update users:administer
+PUT    /api/sales_orders/update sales_orders:update
 PUT    /api/services/update products:update
 PUT    /api/tasks/update work:update
 PUT    /api/taxes/update taxes:update

@@ -249,6 +249,46 @@ pub async fn to_invoice<A: AppStateInterface>(
 }
 
 #[utoipa::path(
+    post, path = "/api/quotes/confirm", tag = "Sales",
+    summary = "Confirm an issued or accepted quote: a confirmed sales order with its lines",
+    description = "The quote becomes accepted and links to the order. Needs sales_orders:post (the route) and quotes:update.",
+    request_body = IdInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 201, description = "Order created and confirmed", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::sales_orders::model::SalesOrderFull>),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "No update on quotes"),
+        (status = 404, description = "Quote not found"),
+        (status = 422, description = "Not issued or accepted, or already ordered")
+    )
+)]
+#[instrument(name = "obvia::tenant::quotes::handler::confirm", skip(app_state))]
+pub async fn confirm<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
+    ValidJson(payload): ValidJson<IdInput>,
+) -> HandlerResult {
+    gate.check(
+        &claims,
+        crate::access::Permission::Grant(
+            crate::access::Module::Quotes,
+            crate::access::Action::Update,
+        ),
+    )
+    .await?;
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(
+        crate::tenant::sales_orders::service::SalesOrdersService::confirm_quote(&service, &payload)
+            .await,
+        app_state.clone(),
+    )
+    .await?;
+    respond(app_state, StatusCode::CREATED, result).await
+}
+
+#[utoipa::path(
     get, path = "/api/quotes/print", tag = "Sales",
     summary = "The PDF of a quote, in the quote's language",
     params(("uuid" = uuid::Uuid, Query, description = "Quote ID")),

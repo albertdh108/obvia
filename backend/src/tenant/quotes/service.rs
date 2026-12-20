@@ -41,7 +41,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 pub const QUOTE_CHANGED: &str = "Az árajánlat időközben módosult, töltse be újra";
-pub const NOT_INVOICEABLE: &str = "Csak kiadott vagy elfogadott árajánlatból készülhet számla";
+pub const NOT_INVOICEABLE: &str =
+    "Csak kiadott vagy elfogadott, rendelés nélküli árajánlatból készülhet számla";
 
 pub trait QuotesService {
     fn get_full(&self, id: Uuid)

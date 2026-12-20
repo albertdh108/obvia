@@ -139,6 +139,10 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             i.quote_id,
             CASE WHEN q.number IS NULL THEN NULL
                  ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, greatest(5, length(q.number::TEXT)), '0') END as quote_display_number,
+            i.sales_order_id,
+            CASE WHEN so.number IS NULL THEN NULL
+                 ELSE 'B' || so.year || '/' || lpad(so.number::TEXT, greatest(5, length(so.number::TEXT)), '0') END
+                as sales_order_display_number,
             i.structured_reference, i.journal_entry_id,
             CASE WHEN e.number IS NULL THEN NULL
                  ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
@@ -159,6 +163,7 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
         LEFT JOIN users u ON u.id = i.created_by_id
         LEFT JOIN invoices ci ON ci.id = i.credited_invoice_id
         LEFT JOIN quotes q ON q.id = i.quote_id
+        LEFT JOIN sales_orders so ON so.id = i.sales_order_id
         LEFT JOIN accounting_entries e ON e.id = i.journal_entry_id
         LEFT JOIN accounting_journals j ON j.id = e.journal_id
         LEFT JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
@@ -620,8 +625,15 @@ impl InvoicesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<CreditOutcome> {
         let mut tx = self.begin().await?;
-        let (kind, status, customer_id, language): (String, String, Uuid, String) = sqlx::query_as(
-            "SELECT kind, status, customer_id, language FROM invoices WHERE id = $1 FOR SHARE",
+        let (kind, status, customer_id, language, sales_order_id): (
+            String,
+            String,
+            Uuid,
+            String,
+            Option<Uuid>,
+        ) = sqlx::query_as(
+            "SELECT kind, status, customer_id, language, sales_order_id
+             FROM invoices WHERE id = $1 FOR SHARE",
         )
         .bind(id)
         .fetch_one(&mut *tx)
@@ -631,13 +643,14 @@ impl InvoicesRepository for PgPool {
         }
         let (credit_id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO invoices (kind, customer_id, invoice_date, due_date, language,
-                 credited_invoice_id, created_by_id)
-             VALUES ('credit_note', $1, $2, $2, $3, $4, $5) RETURNING id",
+                 credited_invoice_id, sales_order_id, created_by_id)
+             VALUES ('credit_note', $1, $2, $2, $3, $4, $5, $6) RETURNING id",
         )
         .bind(customer_id)
         .bind(date)
         .bind(&language)
         .bind(id)
+        .bind(sales_order_id)
         .bind(sub)
         .fetch_one(&mut *tx)
         .await?;

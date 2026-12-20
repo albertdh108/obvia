@@ -114,6 +114,62 @@ column_names!(
 );
 
 column_names!(
+    SalesOrderFilterBy,
+    "Hibás szűrő formátum",
+    [
+        "customer_id",
+        "customer_name",
+        "status",
+        "delivery_status",
+        "invoice_status",
+        "display_number",
+        "order_date",
+    ]
+);
+column_names!(
+    SalesOrderOrderBy,
+    "Hibás sorrend formátum",
+    [
+        "order_date",
+        "display_number",
+        "customer_name",
+        "status",
+        "delivery_date",
+        "total",
+        "created_at",
+    ]
+);
+column_names!(
+    DeliveryNoteFilterBy,
+    "Hibás szűrő formátum",
+    [
+        "sales_order_id",
+        "customer_id",
+        "customer_name",
+        "warehouse_id",
+        "status",
+        "display_number",
+        "agenda",
+        "planned_date",
+        "delivery_date",
+    ]
+);
+column_names!(
+    DeliveryNoteOrderBy,
+    "Hibás sorrend formátum",
+    [
+        "planned_date",
+        "delivery_date",
+        "display_number",
+        "order_display_number",
+        "customer_name",
+        "warehouse_name",
+        "status",
+        "created_at",
+    ]
+);
+
+column_names!(
     PurchaseInvoiceFilterBy,
     "Hibás szűrő formátum",
     [

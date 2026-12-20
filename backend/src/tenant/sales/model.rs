@@ -69,6 +69,8 @@ pub struct SalesLineRow {
     pub vat_rate: Option<BigDecimal>,
     pub tax_label: String,
     pub legal_text: String,
+    /// Invoice lines only: the order line it invoices.
+    pub sales_order_line_id: Option<Uuid>,
 }
 
 /// A line as the API returns it. `unit_price_incl` and `net_incl` include
@@ -110,6 +112,8 @@ pub struct SalesLineView {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub net_incl: BigDecimal,
+    /// Invoice lines only: the order line it invoices.
+    pub sales_order_line_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
@@ -185,6 +189,7 @@ pub fn content(rows: &[SalesLineRow]) -> SalesContent {
                     row.discount_value.clone()
                 },
                 net_incl: incl_vat(&row.net, row.vat_rate.as_ref()),
+                sales_order_line_id: row.sales_order_line_id,
             })
             .collect(),
         total_net: totals.total_net,
@@ -230,6 +235,7 @@ mod tests {
             vat_rate: Some(BigDecimal::from(21)),
             tax_label: "VAT 21%".to_string(),
             legal_text: String::new(),
+            sales_order_line_id: None,
         };
         let line = &content(&[row]).lines[0];
         // Four decimals for the unit price, as the screen shows it.

@@ -36,6 +36,8 @@ use serde_json::Value;
 pub const SUBJECT_QUOTE: &str = "Árajánlat {0}";
 pub const SUBJECT_INVOICE: &str = "Számla {0}";
 pub const SUBJECT_CREDIT_NOTE: &str = "Jóváírás {0}";
+pub const SUBJECT_SALES_ORDER: &str = "Rendelés-visszaigazolás {0}";
+pub const SUBJECT_DELIVERY_NOTE: &str = "Szállítólevél {0}";
 pub const MAIL_GREETING: &str = "Tisztelt Ügyfelünk!";
 pub const MAIL_ATTACHED: &str = "Mellékelten küldjük: {0}.";
 pub const MAIL_REGARDS: &str = "Üdvözlettel:";
@@ -50,6 +52,8 @@ pub fn subject(kind: &str, number: &str) -> String {
     let format = match kind {
         "quote" => SUBJECT_QUOTE,
         "credit_note" => SUBJECT_CREDIT_NOTE,
+        "sales_order" => SUBJECT_SALES_ORDER,
+        "delivery_note" => SUBJECT_DELIVERY_NOTE,
         _ => SUBJECT_INVOICE,
     };
     tr_format(format, number)
@@ -156,12 +160,13 @@ pub struct PrintVat {
 /// What the templates print. Every amount is already formatted.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PrintDocument {
-    /// quote, invoice or credit_note.
+    /// quote, sales_order, invoice or credit_note.
     pub kind: String,
     pub draft: bool,
     pub number: String,
     pub date: String,
-    /// The valid-until date of a quote, the due date of an invoice.
+    /// The valid-until date of a quote, the delivery date of an order, the
+    /// due date of an invoice.
     pub second_date: String,
     pub seller: Value,
     pub customer: Value,
@@ -266,10 +271,10 @@ pub fn print_document(source: PrintSource, lang: Lang) -> PrintDocument {
 
 /// The PDF of a document; run inside `i18n::scope` of its language.
 pub fn render(document: PrintDocument) -> Result<Vec<u8>, PdfGenError> {
-    let template = if document.kind == "quote" {
-        PdfTemplates::QuoteView
-    } else {
-        PdfTemplates::InvoiceView
+    let template = match document.kind.as_str() {
+        "quote" => PdfTemplates::QuoteView,
+        "sales_order" => PdfTemplates::SalesOrderView,
+        _ => PdfTemplates::InvoiceView,
     };
     PdfGenerator::gen_pdf_temporary(&template, document)
 }
@@ -460,6 +465,30 @@ mod tests {
             );
             for expected in ["Example BV", "188,80"] {
                 assert!(text.contains(expected), "{expected} missing in {kind}");
+            }
+        }
+    }
+
+    /// The order confirmation prints in the four languages.
+    #[tokio::test]
+    async fn test_order_confirmation_prints_in_every_language() {
+        for (lang, title) in [
+            (Lang::Nl, "Orderbevestiging"),
+            (Lang::En, "Order confirmation"),
+            (Lang::Fr, "Confirmation de commande"),
+            (Lang::Hu, "Rendelés-visszaigazolás"),
+        ] {
+            let mut document = snapshot_document("sales_order");
+            document.number = "B2027/00001".to_string();
+            let pdf = crate::common::i18n::scope(lang, async { render(document) })
+                .await
+                .unwrap();
+            let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+            for expected in [title, "B2027/00001", "188,80", "Consultancy"] {
+                assert!(
+                    text.contains(expected),
+                    "{expected} missing in {lang:?}: {text}"
+                );
             }
         }
     }

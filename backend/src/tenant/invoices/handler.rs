@@ -609,6 +609,7 @@ mod tests {
             unit_price_incl: BigDecimal::from(121),
             discount_value_incl: "12.10".parse().unwrap(),
             net_incl: "108.90".parse().unwrap(),
+            sales_order_line_id: None,
         }];
         invoice.vat_breakdown = vec![VatBreakdownView {
             tax_id,

@@ -35,10 +35,11 @@ use sqlx::PgPool;
 use sqlx::{AssertSqlSafe, PgConnection};
 use uuid::Uuid;
 
-/// Which line table: the quote or the invoice lines.
-#[derive(Clone, Copy, Debug)]
+/// Which line table: the quote, sales order or invoice lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineTable {
     Quote,
+    Order,
     Invoice,
 }
 
@@ -46,6 +47,7 @@ impl LineTable {
     fn table(self) -> &'static str {
         match self {
             LineTable::Quote => "quote_lines",
+            LineTable::Order => "sales_order_lines",
             LineTable::Invoice => "invoice_lines",
         }
     }
@@ -53,7 +55,17 @@ impl LineTable {
     fn parent(self) -> &'static str {
         match self {
             LineTable::Quote => "quote_id",
+            LineTable::Order => "sales_order_id",
             LineTable::Invoice => "invoice_id",
+        }
+    }
+
+    /// The order line an invoice line invoices; only invoice lines have
+    /// one (an expression for the other tables).
+    fn order_line(self) -> &'static str {
+        match self {
+            LineTable::Invoice => "sales_order_line_id",
+            LineTable::Quote | LineTable::Order => "NULL::UUID",
         }
     }
 }
@@ -67,7 +79,8 @@ pub async fn get_lines(
     parent_id: Uuid,
 ) -> RepositoryResult<Vec<SalesLineRow>> {
     let sql = format!(
-        "SELECT {ROW_COLUMNS} FROM {} WHERE {} = $1 ORDER BY line_no",
+        "SELECT {ROW_COLUMNS}, {} as sales_order_line_id FROM {} WHERE {} = $1 ORDER BY line_no",
+        table.order_line(),
         table.table(),
         table.parent()
     );
@@ -127,16 +140,29 @@ pub async fn insert_lines(
     let discount_values: Vec<BigDecimal> = lines.iter().map(|l| l.discount_value.clone()).collect();
     let taxes: Vec<Uuid> = lines.iter().map(|l| l.tax_id).collect();
     let nets: Vec<BigDecimal> = lines.iter().map(|l| l.net.clone()).collect();
+    // Only invoice lines keep the order line they invoice.
+    let order_lines: Vec<Option<Uuid>> = lines
+        .iter()
+        .map(|l| {
+            l.sales_order_line_id
+                .filter(|_| table == LineTable::Invoice)
+        })
+        .collect();
+    let (link_column, link_value) = if table == LineTable::Invoice {
+        (", sales_order_line_id", ", t.sales_order_line_id")
+    } else {
+        ("", "")
+    };
     let sql = format!(
         "INSERT INTO {} ({}, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text)
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link_column})
          SELECT $1, t.line_no, t.product_id, t.service_id, t.description, t.quantity, t.unit_price,
              t.discount_type, t.discount_value, t.tax_id, t.net,
-             tx.vat_rate, tx.tax_label, tx.legal_text
+             tx.vat_rate, tx.tax_label, tx.legal_text{link_value}
          FROM UNNEST($2::INT[], $3::UUID[], $4::UUID[], $5::TEXT[], $6::NUMERIC[], $7::NUMERIC[],
-                     $8::TEXT[], $9::NUMERIC[], $10::UUID[], $11::NUMERIC[])
+                     $8::TEXT[], $9::NUMERIC[], $10::UUID[], $11::NUMERIC[], $13::UUID[])
              AS t(line_no, product_id, service_id, description, quantity, unit_price,
-                  discount_type, discount_value, tax_id, net)
+                  discount_type, discount_value, tax_id, net, sales_order_line_id)
          JOIN (
              SELECT id as tax_id, CASE WHEN is_rate_applicable THEN rate END as vat_rate,
                  description as tax_label, coalesce(legal_text, '') as legal_text
@@ -161,13 +187,15 @@ pub async fn insert_lines(
         .bind(taxes)
         .bind(nets)
         .bind(copies_from)
+        .bind(order_lines)
         .execute(&mut *conn)
         .await?;
     Ok(())
 }
 
-/// Copies lines from one document to another (quote to invoice, invoice to
-/// credit note), keeping their tax copies.
+/// Copies lines from one document to another (quote to invoice or order,
+/// invoice to credit note), keeping their tax copies and, from invoice to
+/// credit note, the order line.
 pub async fn copy_lines(
     conn: &mut PgConnection,
     from: LineTable,
@@ -175,11 +203,16 @@ pub async fn copy_lines(
     to: LineTable,
     to_id: Uuid,
 ) -> RepositoryResult<()> {
+    let link = if to == LineTable::Invoice && from == LineTable::Invoice {
+        ", sales_order_line_id"
+    } else {
+        ""
+    };
     let sql = format!(
         "INSERT INTO {} ({}, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text)
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link})
          SELECT $1, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link}
          FROM {} WHERE {} = $2",
         to.table(),
         to.parent(),
@@ -290,7 +323,7 @@ pub async fn next_document_number(
     Ok(number)
 }
 
-/// What quotes and invoices both look up.
+/// What quotes, orders and invoices all look up.
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait SalesRepository: Send + Sync {

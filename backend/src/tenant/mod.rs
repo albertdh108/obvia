@@ -30,6 +30,7 @@ pub mod bank_statements;
 pub mod comments;
 pub mod currencies;
 pub mod customers;
+pub mod delivery_notes;
 pub mod fiches_28150;
 pub mod fiscal_years;
 #[cfg(test)]
@@ -51,6 +52,7 @@ pub mod products;
 pub mod purchase_invoices;
 pub mod quotes;
 pub mod sales;
+pub mod sales_orders;
 pub mod services;
 pub mod tasks;
 pub mod taxes;

@@ -55,6 +55,8 @@ pub enum SecondDate {
     QuoteValidity,
     /// Invoice date plus the customer's payment term, else the settings'.
     PaymentTerm,
+    /// The document date itself (the delivery date of an order).
+    SameDay,
 }
 
 impl<'a, T> BaseService<'a, T>
@@ -121,6 +123,7 @@ where
                     SecondDate::PaymentTerm => {
                         customer.payment_days.unwrap_or(settings.payment_days)
                     }
+                    SecondDate::SameDay => 0,
                 };
                 input
                     .date

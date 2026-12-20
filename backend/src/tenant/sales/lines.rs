@@ -66,6 +66,10 @@ pub struct SalesLineHelper {
     pub discount_value: String,
     #[serde(default)]
     pub tax_id: String,
+    /// The order line an invoice line invoices (kept when a draft invoice
+    /// or credit note is saved again); ignored on other documents.
+    #[serde(default)]
+    pub sales_order_line_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -78,6 +82,7 @@ pub struct SalesLineError {
     pub discount_type: Option<String>,
     pub discount_value: Option<String>,
     pub tax_id: Option<String>,
+    pub sales_order_line_id: Option<String>,
 }
 
 impl SalesLineError {
@@ -98,6 +103,8 @@ pub struct SalesLineInput {
     pub tax_id: Uuid,
     /// Calculated by the server.
     pub net: BigDecimal,
+    /// Invoice lines only: the order line it invoices.
+    pub sales_order_line_id: Option<Uuid>,
 }
 
 fn optional_uuid(text: &Option<String>) -> Result<Option<Uuid>, String> {
@@ -119,6 +126,10 @@ pub fn parse_line(helper: &SalesLineHelper) -> Result<SalesLineInput, SalesLineE
     });
     let service_id = optional_uuid(&helper.service_id).unwrap_or_else(|e| {
         error.service_id = Some(e);
+        None
+    });
+    let sales_order_line_id = optional_uuid(&helper.sales_order_line_id).unwrap_or_else(|e| {
+        error.sales_order_line_id = Some(e);
         None
     });
     let description = helper.description.trim().to_string();
@@ -197,6 +208,7 @@ pub fn parse_line(helper: &SalesLineHelper) -> Result<SalesLineInput, SalesLineE
             discount_value,
             tax_id,
             net,
+            sales_order_line_id,
         }),
         _ => Err(error),
     }

@@ -46,6 +46,10 @@ pub struct QuoteResolved {
     /// The invoice made from this quote, if any.
     pub invoice_id: Option<Uuid>,
     pub invoice_display_number: Option<String>,
+    /// The sales order made when the quote was confirmed, if any (not
+    /// cancelled).
+    pub sales_order_id: Option<Uuid>,
+    pub sales_order_display_number: Option<String>,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -98,6 +102,8 @@ pub mod tests {
                 notes: String::new(),
                 invoice_id: None,
                 invoice_display_number: None,
+                sales_order_id: None,
+                sales_order_display_number: None,
                 created_by: "Test User".to_string(),
                 created_at: *TEST_TIME,
                 updated_at: *TEST_TIME,

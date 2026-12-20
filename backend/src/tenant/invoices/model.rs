@@ -52,6 +52,9 @@ pub struct InvoiceResolved {
     pub credited_invoice_display_number: Option<String>,
     pub quote_id: Option<Uuid>,
     pub quote_display_number: Option<String>,
+    /// The sales order this invoice (or the invoice it credits) was made from.
+    pub sales_order_id: Option<Uuid>,
+    pub sales_order_display_number: Option<String>,
     pub structured_reference: Option<String>,
     pub journal_entry_id: Option<Uuid>,
     pub journal_entry_display_number: Option<String>,
@@ -133,6 +136,8 @@ pub mod tests {
                 credited_invoice_display_number: None,
                 quote_id: None,
                 quote_display_number: None,
+                sales_order_id: None,
+                sales_order_display_number: None,
                 structured_reference: final_.then(|| "+++202/7000/00122+++".to_string()),
                 journal_entry_id: final_.then(Uuid::now_v7),
                 journal_entry_display_number: None,

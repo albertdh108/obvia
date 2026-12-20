@@ -56,6 +56,8 @@ pub enum PdfTemplates {
     WorksheetView,
     HandoverAndAcceptanceView,
     QuoteView,
+    SalesOrderView,
+    DeliveryNoteView,
     InvoiceView,
     AnnualAccountView,
 }
@@ -76,6 +78,8 @@ impl Display for PdfTemplates {
             Self::WorksheetView => "worksheet_view",
             Self::HandoverAndAcceptanceView => "handover_and_acceptance_view",
             Self::QuoteView => "quote_view",
+            Self::SalesOrderView => "sales_order_view",
+            Self::DeliveryNoteView => "delivery_note_view",
             Self::InvoiceView => "invoice_view",
             Self::AnnualAccountView => "annual_account_view",
         };
