@@ -42,6 +42,8 @@ const LIST_TITLES = {
     konyveles: "breadcrumb.journal_entry.list",
     arajanlat: "breadcrumb.quote.list",
     szamla: "breadcrumb.invoice.list",
+    rendeles: "breadcrumb.order.list",
+    szallitolevel: "breadcrumb.delivery.list",
     "bejovo-szamla": "breadcrumb.purchase_invoice.list",
     bankkivonat: "breadcrumb.bank_statement.list",
     "peppol-postafiok": "breadcrumb.peppol_inbox",

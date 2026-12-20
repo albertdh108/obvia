@@ -123,6 +123,9 @@ describe("the apps", () => {
         );
         expect(appOfPath("/raktarkeszlet-mozgas/lista/7")).toBe("inventory");
         expect(appOfPath("/uzleti-ev/zaras/1")).toBe("accounting");
+        expect(appOfPath("/rendeles/reszletek/1")).toBe("sales");
+        expect(appOfPath("/szamlazando-rendeles")).toBe("sales");
+        expect(appOfPath("/szallitolevel/reszletek/1")).toBe("inventory");
         expect(appOfPath("/fokonyvi-karton")).toBe("reports");
         expect(appOfPath("/vevo/letrehozas", "?role=supplier")).toBe(
             "contacts",
@@ -156,6 +159,10 @@ describe("the apps", () => {
         );
         expect(isItemActive(warehouses, "/raktarkeszlet/lista")).toBe(false);
         expect(isItemActive(warehouses, "/raktar/reszletek/1")).toBe(true);
+        const [, orders, toInvoice] = appById("sales").items;
+        expect(isItemActive(orders, "/rendeles/modositas/1")).toBe(true);
+        expect(isItemActive(orders, "/szamlazando-rendeles")).toBe(false);
+        expect(isItemActive(toInvoice, "/szamlazando-rendeles")).toBe(true);
         const [customers, suppliers] = appById("contacts").items;
         expect(
             isItemActive(suppliers, "/vevo/letrehozas", "?role=supplier"),
@@ -180,6 +187,63 @@ describe("the tiles", () => {
         expect(
             visibleAppItems(appById("settings"), context([])).map((i) => i.url),
         ).toEqual(["/adatbazis/lista"]);
+    });
+
+    // The standard roles of decision 26 (backend/src/access/roles.rs).
+    const VERKOPER = [
+        "company:view",
+        "contacts:view",
+        "contacts:create",
+        "products:view",
+        "taxes:view",
+        "quotes:view",
+        "sales_orders:view",
+        "deliveries:view",
+        "sales_invoices:view",
+        "peppol:view",
+        "warehouses:view",
+        "stock:view",
+        "stock_reservations:view",
+        "work:view",
+    ];
+    const MAGAZIJN = [
+        "company:view",
+        "products:view",
+        "deliveries:view",
+        "deliveries:update",
+        "deliveries:post",
+        "warehouses:view",
+        "stock:view",
+        "stock_reservations:view",
+    ];
+
+    it("show the verkoper no accounting, bank, VAT or reports", () => {
+        const apps = tiles(VERKOPER);
+        for (const app of ["accounting", "bank", "vat", "reports"] as const) {
+            expect(apps, app).not.toContain(app);
+        }
+        expect(apps).toContain("sales");
+        expect(
+            visibleAppItems(appById("sales"), context(VERKOPER)).map(
+                (item) => item.url,
+            ),
+        ).toEqual([
+            "/arajanlat/lista",
+            "/rendeles/lista",
+            "/szamlazando-rendeles",
+            "/szamla/lista",
+            "/vevo/lista",
+        ]);
+    });
+
+    it("show the magazijnmedewerker the stock app with the deliveries", () => {
+        // Settings: the company list of every user (and the company data).
+        expect(tiles(MAGAZIJN)).toEqual(["inventory", "settings"]);
+        expect(
+            visibleAppItems(appById("inventory"), context(MAGAZIJN)).map(
+                (item) => item.url,
+            ),
+        ).toContain("/szallitolevel/lista");
     });
 
     it("hide the reports the pack does not have", () => {

@@ -24,24 +24,61 @@ import { createApiThunk } from "@/lib/api/api_thunk";
 import { paginatedSuccessResponseSchema, schemaGuard } from "@/lib/api/schemas";
 import { encode_url_encoded_get_query } from "@/lib/get_query";
 
-/** The drafts the start page counts: list endpoint and list page. */
+interface CountSource {
+    api: string;
+    page: string;
+    /** The filter counted; the drafts when absent. */
+    filter?: { filter_by: string; value: string };
+    /** The link, when it is not the list filtered the same way. */
+    link?: string;
+}
+
+/**
+ * What the start page counts: list endpoint, list page and filter. The
+ * orders to invoice and the deliveries ready to ship (decision 26) are
+ * counted as the drafts.
+ */
 export const DRAFT_COUNTS = {
     sales: { api: "/api/invoices/list", page: "/szamla/lista" },
+    orders: {
+        api: "/api/sales_orders/list",
+        page: "/szamlazando-rendeles",
+        filter: { filter_by: "invoice_status", value: "to_invoice" },
+        link: "/szamlazando-rendeles",
+    },
+    deliveries: {
+        api: "/api/delivery_notes/list",
+        page: "/szallitolevel/lista",
+        filter: { filter_by: "agenda", value: "open" },
+    },
     purchases: {
         api: "/api/purchase_invoices/list",
         page: "/bejovo-szamla/lista",
     },
     bank: { api: "/api/bank_statements/list", page: "/bankkivonat/lista" },
-} as const;
+} as const satisfies Record<string, CountSource>;
 
 export type DraftKind = keyof typeof DRAFT_COUNTS;
 
+const DRAFTS = { filter_by: "status", value: "draft" };
+
+function filterOf(kind: DraftKind): { filter_by: string; value: string } {
+    const source: CountSource = DRAFT_COUNTS[kind];
+    return source.filter ?? DRAFTS;
+}
+
 /** The filter on drafts, for the count and for the link to the list. */
-export function draftQuery(limit?: number): string {
+export function draftQuery(limit?: number, kind?: DraftKind): string {
     return encode_url_encoded_get_query({
         ...(limit === undefined ? {} : { paging: { page: 1, limit } }),
-        filtering: { filter_by: "status", value: "draft" },
+        filtering: kind === undefined ? DRAFTS : filterOf(kind),
     });
+}
+
+/** Where a count line leads. */
+export function countLink(kind: DraftKind): string {
+    const source: CountSource = DRAFT_COUNTS[kind];
+    return source.link ?? `${source.page}?q=${draftQuery(undefined, kind)}`;
 }
 
 const isCountResponse = schemaGuard(
@@ -52,11 +89,14 @@ const isCountResponse = schemaGuard(
 export const countDrafts = createApiThunk(
     "dashboard/countDrafts",
     (args: { kind: DraftKind }, token, signal) =>
-        apiRequest(`${DRAFT_COUNTS[args.kind].api}?q=${draftQuery(1)}`, {
-            token,
-            signal,
-            guard: isCountResponse,
-        }),
+        apiRequest(
+            `${DRAFT_COUNTS[args.kind].api}?q=${draftQuery(1, args.kind)}`,
+            {
+                token,
+                signal,
+                guard: isCountResponse,
+            },
+        ),
 );
 
 export interface VatReturnPeriod {
@@ -159,6 +199,8 @@ export interface TodoFacts {
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
     sales: "todo.sales_drafts",
+    orders: "todo.orders_to_invoice",
+    deliveries: "todo.deliveries_ready",
     purchases: "todo.purchase_drafts",
     bank: "todo.bank_drafts",
 };
@@ -180,7 +222,7 @@ export function todoLines(
         if (count === undefined || count === 0) continue;
         lines.push({
             key: kind,
-            to: `${DRAFT_COUNTS[kind].page}?q=${draftQuery()}`,
+            to: countLink(kind),
             text: DRAFT_TEXTS[kind],
             values: { count },
         });
@@ -210,5 +252,8 @@ export function todoLines(
             values: { count: facts.transitional },
         });
     }
-    return lines.slice(0, MAX_TODO);
+    // A late VAT return is never the one left out.
+    const urgent = lines.filter((line) => line.urgent === true);
+    const rest = lines.filter((line) => line.urgent !== true);
+    return [...urgent, ...rest].slice(0, MAX_TODO);
 }

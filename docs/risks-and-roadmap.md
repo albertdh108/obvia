@@ -173,6 +173,7 @@ projects, HR, and others):
 | Manufacturing | bill of materials, production orders consuming and producing stock via the existing inventory movements, cost of production posted |
 | CRM | leads and opportunities built on the contact list without changing its meaning for invoicing; to align with upstream, which named CRM features as its own priority (#170) |
 | Stock valuation | link between purchase invoices and stock receipts (open point of 3 Dec 2026), valuation method per company |
+| Purchase orders | the purchase side of `sales-orders.md`: order to the supplier, receipt into a warehouse, purchase invoice on received quantity |
 
 ## Technical backlog
 

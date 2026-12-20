@@ -95,6 +95,9 @@ export const fr: Translation = {
         total_net: "Total (HTVA)",
     },
     nav: {
+        orders: "Commandes",
+        to_invoice: "À facturer",
+        deliveries: "Livraisons",
         dashboard: "Tableau de bord",
         database: "Entreprises",
         master_data: "Données de base",
@@ -164,6 +167,8 @@ export const fr: Translation = {
         theme: "Thème",
     },
     todo: {
+        orders_to_invoice: "Commandes à facturer : {{count}}",
+        deliveries_ready: "Livraisons prêtes à expédier : {{count}}",
         title: "À faire",
         nothing: "Rien à faire.",
         sales_drafts: "Factures de vente en brouillon : {{count}}",
@@ -175,6 +180,17 @@ export const fr: Translation = {
         transition: "Membres avec le rôle transitoire : {{count}}",
     },
     breadcrumb: {
+        order: {
+            create: "Nouvelle commande",
+            edit: "Modifier la commande",
+            list: "Commandes",
+            view: "Commande",
+            to_invoice: "À facturer",
+        },
+        delivery: {
+            list: "Livraisons",
+            view: "Bon de livraison",
+        },
         database: {
             create: "Créer une entreprise",
             edit: "Modifier l'entreprise",
@@ -597,6 +613,8 @@ export const fr: Translation = {
             login: "Se connecter",
         },
         modules: {
+            sales_orders: "Commandes clients",
+            deliveries: "Livraisons",
             company: "Données et paramètres de l'entreprise",
             users: "Utilisateurs et rôles",
             audit_log: "Journal des accès",
@@ -1159,6 +1177,8 @@ export const fr: Translation = {
         provisional: "provisoire",
     },
     sales: {
+        order_date: "Date de commande",
+        delivery_date: "Date de livraison",
         customer: "Client",
         choose_customer: "Choisissez un client",
         language: "Langue",
@@ -1228,6 +1248,9 @@ export const fr: Translation = {
         no_lines: "Ajoutez au moins une ligne.",
     },
     quotes: {
+        confirm: "Confirmer",
+        confirmed: "L'offre est confirmée ; une commande a été créée.",
+        order: "Commande",
         issue: "Émettre",
         issue_confirm_title: "Émettre cette offre ?",
         issue_confirm_text:
@@ -1240,6 +1263,7 @@ export const fr: Translation = {
         converted: "Un brouillon de facture a été créé.",
     },
     invoices: {
+        order: "Commande",
         kind: {
             invoice: "Facture",
             credit_note: "Note de crédit",
@@ -1788,5 +1812,77 @@ export const fr: Translation = {
         problem_balance_sheet: "Comptes de bilan uniquement (classes 0 à 5).",
         problem_document_account:
             "Un numéro de document seulement sur 40, 41, 44 ou 45.",
+    },
+    orders: {
+        confirm: "Confirmer",
+        confirm_title: "Confirmer cette commande ?",
+        confirm_text:
+            "Une commande confirmée reçoit un numéro et ne peut plus être modifiée. Un bon de livraison est préparé pour les produits.",
+        confirmed: "La commande est confirmée.",
+        cancel: "Annuler la commande",
+        cancel_title: "Annuler cette commande ?",
+        cancel_text:
+            "Possible seulement tant que rien n'est livré ni facturé. Les bons de livraison en brouillon sont supprimés.",
+        cancelled: "La commande est annulée.",
+        to_invoice: "Créer la facture",
+        invoiced: "Une facture brouillon a été créée.",
+        to_delivery: "Créer un bon de livraison",
+        delivery_made: "Un bon de livraison a été préparé.",
+        delivery: "Livraison",
+        invoicing: "Facturation",
+        ordered: "Commandé",
+        delivered: "Livré",
+        invoiced_quantity: "Facturé",
+        to_deliver_quantity: "À livrer",
+        to_invoice_quantity: "À facturer",
+        policy: "Les produits sont facturés selon la livraison, les services selon la commande.",
+        delivery_notes: "Bons de livraison",
+        invoices: "Factures",
+        status: {
+            draft: "Brouillon",
+            confirmed: "Confirmée",
+            done: "Terminée",
+            cancelled: "Annulée",
+        },
+        delivery_status: {
+            to_deliver: "À livrer",
+            partial: "Livrée en partie",
+            delivered: "Livrée",
+        },
+        invoice_status: {
+            to_invoice: "À facturer",
+            partial: "Facturée en partie",
+            invoiced: "Facturée",
+        },
+    },
+    deliveries: {
+        agenda: "Agenda",
+        agenda_today: "Aujourd'hui",
+        agenda_week: "Cette semaine",
+        agenda_open: "Toutes ouvertes",
+        agenda_all: "Toutes",
+        planned_date: "Prévue le",
+        delivery_date: "Livrée le",
+        order: "Commande",
+        warehouse: "Entrepôt",
+        address: "Adresse de livraison",
+        quantity: "À livrer maintenant",
+        delivered_before: "Déjà livré",
+        open: "ouvert : {{value}}",
+        nothing: "Aucune livraison.",
+        validate: "Valider",
+        validated: "La livraison est validée ; le stock est diminué.",
+        cancel: "Annuler la livraison",
+        cancel_title: "Annuler cette livraison ?",
+        cancel_text:
+            "Les marchandises retournent à l'entrepôt et la quantité est de nouveau ouverte sur la commande.",
+        cancelled: "La livraison est annulée.",
+        backorder_hint:
+            "Ce que vous ne livrez pas maintenant passe sur un nouveau bon de livraison après validation.",
+        status: {
+            draft: "Prête à expédier",
+            validated: "Validée",
+            cancelled: "Annulée",
+        },
     },
 };

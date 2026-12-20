@@ -23,6 +23,7 @@ import type { DocumentKind } from "./service";
 import type {
     InvoiceUserInput,
     InvoicingSettingsInput,
+    OrderUserInput,
     QuoteUserInput,
 } from "./schemas";
 
@@ -35,6 +36,36 @@ export const getInvoice = createApiThunk(
     "sales/getInvoice",
     (args: { uuid: string }, token, signal) =>
         api.getInvoice(args.uuid, token, signal),
+);
+export const getOrder = createApiThunk(
+    "sales/getOrder",
+    (args: { uuid: string }, token, signal) =>
+        api.getOrder(args.uuid, token, signal),
+);
+export const listOrders = createApiThunk(
+    "sales/listOrders",
+    (args: { query: string | null }, token, signal) =>
+        api.listOrders(args.query, token, signal),
+);
+export const confirmQuote = createApiThunk(
+    "sales/confirmQuote",
+    (args: { id: string }, token, signal) =>
+        api.confirmQuote(args.id, token, signal),
+);
+export const orderToInvoice = createApiThunk(
+    "sales/orderToInvoice",
+    (args: { id: string }, token, signal) =>
+        api.orderToInvoice(args.id, token, signal),
+);
+export const orderToDelivery = createApiThunk(
+    "sales/orderToDelivery",
+    (args: { id: string }, token, signal) =>
+        api.orderToDelivery(args.id, token, signal),
+);
+export const cancelOrder = createApiThunk(
+    "sales/cancelOrder",
+    (args: { id: string }, token, signal) =>
+        api.cancelOrder(args.id, token, signal),
 );
 export const listQuotes = createApiThunk(
     "sales/listQuotes",
@@ -49,7 +80,10 @@ export const listInvoices = createApiThunk(
 export const saveDocument = createApiThunk(
     "sales/save",
     (
-        args: { kind: DocumentKind; input: QuoteUserInput | InvoiceUserInput },
+        args: {
+            kind: DocumentKind;
+            input: QuoteUserInput | InvoiceUserInput | OrderUserInput;
+        },
         token,
         signal,
     ) => api.saveDocument(args.kind, args.input, token, signal),

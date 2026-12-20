@@ -94,6 +94,9 @@ export const en: Translation = {
         total_net: "Total (excl. VAT)",
     },
     nav: {
+        orders: "Orders",
+        to_invoice: "To invoice",
+        deliveries: "Deliveries",
         dashboard: "Dashboard",
         database: "Companies",
         master_data: "Master data",
@@ -163,6 +166,8 @@ export const en: Translation = {
         theme: "Theme",
     },
     todo: {
+        orders_to_invoice: "Orders to invoice: {{count}}",
+        deliveries_ready: "Deliveries ready to ship: {{count}}",
         title: "To do",
         nothing: "Nothing to do.",
         sales_drafts: "Sales invoices in draft: {{count}}",
@@ -173,6 +178,17 @@ export const en: Translation = {
         transition: "Members with the transitional role: {{count}}",
     },
     breadcrumb: {
+        order: {
+            create: "New order",
+            edit: "Edit order",
+            list: "Orders",
+            view: "Order",
+            to_invoice: "To invoice",
+        },
+        delivery: {
+            list: "Deliveries",
+            view: "Delivery note",
+        },
         database: {
             create: "Create company",
             edit: "Edit company",
@@ -592,6 +608,8 @@ export const en: Translation = {
             login: "Log in",
         },
         modules: {
+            sales_orders: "Sales orders",
+            deliveries: "Deliveries",
             company: "Company details and settings",
             users: "Users and roles",
             audit_log: "Access log",
@@ -1150,6 +1168,8 @@ export const en: Translation = {
         provisional: "provisional",
     },
     sales: {
+        order_date: "Order date",
+        delivery_date: "Delivery date",
         customer: "Customer",
         choose_customer: "Choose a customer",
         language: "Language",
@@ -1218,6 +1238,9 @@ export const en: Translation = {
         no_lines: "Add at least one line.",
     },
     quotes: {
+        confirm: "Confirm",
+        confirmed: "The quote is confirmed; an order was made.",
+        order: "Order",
         issue: "Issue",
         issue_confirm_title: "Issue this quote?",
         issue_confirm_text:
@@ -1230,6 +1253,7 @@ export const en: Translation = {
         converted: "A draft invoice has been created.",
     },
     invoices: {
+        order: "Order",
         kind: {
             invoice: "Invoice",
             credit_note: "Credit note",
@@ -1773,5 +1797,77 @@ export const en: Translation = {
         problem_balance_sheet: "Balance sheet accounts only (classes 0 to 5).",
         problem_document_account:
             "A document number only goes on 40, 41, 44 or 45.",
+    },
+    orders: {
+        confirm: "Confirm",
+        confirm_title: "Confirm this order?",
+        confirm_text:
+            "A confirmed order gets a number and can no longer be changed. A delivery note is prepared for the products.",
+        confirmed: "The order is confirmed.",
+        cancel: "Cancel order",
+        cancel_title: "Cancel this order?",
+        cancel_text:
+            "Only possible while nothing is delivered or invoiced. Draft delivery notes are deleted.",
+        cancelled: "The order is cancelled.",
+        to_invoice: "Make invoice",
+        invoiced: "A draft invoice was made.",
+        to_delivery: "Make delivery note",
+        delivery_made: "A delivery note was prepared.",
+        delivery: "Delivery",
+        invoicing: "Invoicing",
+        ordered: "Ordered",
+        delivered: "Delivered",
+        invoiced_quantity: "Invoiced",
+        to_deliver_quantity: "To deliver",
+        to_invoice_quantity: "To invoice",
+        policy: "Products are invoiced as delivered, services as ordered.",
+        delivery_notes: "Delivery notes",
+        invoices: "Invoices",
+        status: {
+            draft: "Draft",
+            confirmed: "Confirmed",
+            done: "Done",
+            cancelled: "Cancelled",
+        },
+        delivery_status: {
+            to_deliver: "To deliver",
+            partial: "Partly delivered",
+            delivered: "Delivered",
+        },
+        invoice_status: {
+            to_invoice: "To invoice",
+            partial: "Partly invoiced",
+            invoiced: "Invoiced",
+        },
+    },
+    deliveries: {
+        agenda: "Agenda",
+        agenda_today: "Today",
+        agenda_week: "This week",
+        agenda_open: "All open",
+        agenda_all: "All",
+        planned_date: "Planned for",
+        delivery_date: "Delivered on",
+        order: "Order",
+        warehouse: "Warehouse",
+        address: "Delivery address",
+        quantity: "Deliver now",
+        delivered_before: "Delivered before",
+        open: "open: {{value}}",
+        nothing: "No deliveries.",
+        validate: "Validate",
+        validated: "The delivery is validated; the stock is lowered.",
+        cancel: "Cancel delivery",
+        cancel_title: "Cancel this delivery?",
+        cancel_text:
+            "The goods go back into the warehouse and the quantity is open again on the order.",
+        cancelled: "The delivery is cancelled.",
+        backorder_hint:
+            "What you do not deliver now goes to a new delivery note after validating.",
+        status: {
+            draft: "Ready to ship",
+            validated: "Validated",
+            cancelled: "Cancelled",
+        },
     },
 };

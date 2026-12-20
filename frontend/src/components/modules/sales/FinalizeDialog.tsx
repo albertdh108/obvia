@@ -37,6 +37,25 @@ import { lookUpQuietly } from "@/components/modules/peppol/lib/lookup";
 import { getCustomer } from "./lib/slice";
 import type { DocumentKind } from "./lib/service";
 
+/** The texts of the dialog per kind of document. */
+const DIALOG_TEXTS = {
+    quote: {
+        title: "quotes.issue_confirm_title",
+        text: "quotes.issue_confirm_text",
+        action: "quotes.issue",
+    },
+    invoice: {
+        title: "invoices.finalize_confirm_title",
+        text: "invoices.finalize_confirm_text",
+        action: "invoices.finalize",
+    },
+    order: {
+        title: "orders.confirm_title",
+        text: "orders.confirm_text",
+        action: "orders.confirm",
+    },
+} as const;
+
 interface PeppolChoice {
     /** Peppol is on and the customer is a business: the box is shown. */
     available: boolean;
@@ -67,7 +86,7 @@ export function FinalizeDialog({
     const [send, setSend] = React.useState(false);
 
     useEffect(() => {
-        if (!open || kind === "quote" || customerId === "") return;
+        if (!open || kind !== "invoice" || customerId === "") return;
         let active = true;
         void (async () => {
             const setup = await dispatch(peppolStatus({ silent: true }))
@@ -104,21 +123,16 @@ export function FinalizeDialog({
         };
     }, [dispatch, open, kind, customerId]);
 
-    const showPeppol = kind !== "quote" && choice?.available === true;
+    const showPeppol = kind === "invoice" && choice?.available === true;
+    const texts = DIALOG_TEXTS[kind];
 
     return (
         <AlertDialog open={open}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        {kind === "quote"
-                            ? t("quotes.issue_confirm_title")
-                            : t("invoices.finalize_confirm_title")}
-                    </AlertDialogTitle>
+                    <AlertDialogTitle>{t(texts.title)}</AlertDialogTitle>
                     <AlertDialogDescription>
-                        {kind === "quote"
-                            ? t("quotes.issue_confirm_text")
-                            : t("invoices.finalize_confirm_text")}
+                        {t(texts.text)}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 {showPeppol ? (
@@ -147,9 +161,7 @@ export function FinalizeDialog({
                     <AlertDialogAction
                         onClick={() => onConfirm(showPeppol ? send : undefined)}
                     >
-                        {kind === "quote"
-                            ? t("quotes.issue")
-                            : t("invoices.finalize")}
+                        {t(texts.action)}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

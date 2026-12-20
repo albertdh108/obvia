@@ -41,6 +41,10 @@ the rest: `european-standard.md`. Postponed features: `open-points.md`.
   trial balance and ledgers.
 - Sales: quotes, invoices and credit notes in one yearly series, PDF in the
   customer's language, structured reference, posting in the sales journal.
+- Sales orders and deliveries (branch `orders`, 19 Dec 2026, `sales-orders.md`):
+  quote confirmation into an order, delivery notes with partial delivery,
+  backorders and stock movements, invoicing on delivered quantity, the
+  warehouse agenda.
 - Purchases: purchase invoices and credit notes with attachment, deductible
   percentage, reverse charge, posting in the purchase journal.
 - Bank: CODA import (Febelfin 2.x), automatic and manual matching, posting in

@@ -71,6 +71,7 @@ import type {
     DocumentLine,
     DocumentTax,
     Invoice,
+    Order,
     Quote,
 } from "./lib/schemas";
 import { LANGUAGES } from "./lib/schemas";
@@ -80,11 +81,17 @@ import {
     getCustomer,
     getInvoice,
     getLineSource,
+    getOrder,
     getQuote,
     saveDocument,
 } from "./lib/slice";
 import { KindBadge } from "./DocumentStatus";
-import { DOCUMENT_ROUTE, taxTitle } from "./document_helpers";
+import {
+    DATE_FIELDS,
+    DOCUMENT_MODULE,
+    DOCUMENT_ROUTE,
+    taxTitle,
+} from "./document_helpers";
 import { useDocumentOptions, withMissing } from "./use_document_options";
 import { Can } from "@/components/modules/access/Can";
 
@@ -131,7 +138,51 @@ function withoutDuplicates(list: DocumentTax[]): DocumentTax[] {
     });
 }
 
-function customerOfDocument(document: Quote | Invoice): DocumentCustomer {
+type SalesDocument = Quote | Invoice | Order;
+
+/** The document date and the second date of a loaded document. */
+function datesOf(document: SalesDocument): [string, string] {
+    if ("invoice_date" in document) {
+        const invoice = document as Invoice;
+        return [invoice.invoice_date, invoice.due_date];
+    }
+    if ("order_date" in document) {
+        const order = document as Order;
+        return [order.order_date, order.delivery_date];
+    }
+    const quote = document as Quote;
+    return [quote.quote_date, quote.valid_until];
+}
+
+/** The texts that differ per kind of document. */
+const FORM_TEXTS = {
+    quote: {
+        create: "breadcrumb.quote.create",
+        edit: "breadcrumb.quote.edit",
+        date: "sales.quote_date",
+        end: "sales.valid_until",
+        finalize: "quotes.issue",
+        finalized: "quotes.issued",
+    },
+    invoice: {
+        create: "breadcrumb.invoice.create",
+        edit: "breadcrumb.invoice.edit",
+        date: "sales.invoice_date",
+        end: "sales.due_date",
+        finalize: "sales.save_and_finalize",
+        finalized: "invoices.finalized",
+    },
+    order: {
+        create: "breadcrumb.order.create",
+        edit: "breadcrumb.order.edit",
+        date: "sales.order_date",
+        end: "sales.delivery_date",
+        finalize: "orders.confirm",
+        finalized: "orders.confirmed",
+    },
+} as const;
+
+function customerOfDocument(document: SalesDocument): DocumentCustomer {
     return {
         id: document.customer_id,
         name: document.customer_name ?? "",
@@ -146,6 +197,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
     const navigate = useNavigate();
     const id = useParams()["id"] ?? null;
     const route = DOCUMENT_ROUTE[kind];
+    const texts = FORM_TEXTS[kind];
     const options = useDocumentOptions();
     const { settings } = options;
     // VAT rates of the loaded lines: one that is no longer active is not in
@@ -191,12 +243,14 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
 
     const endDateFor = useCallback(
         (date: string, of: DocumentCustomer | null) =>
-            kind === "quote"
-                ? addDays(date, settings?.quote_validity_days ?? 30)
-                : addDays(
-                      date,
-                      of?.payment_days ?? settings?.payment_days ?? 30,
-                  ),
+            kind === "order"
+                ? date
+                : kind === "quote"
+                  ? addDays(date, settings?.quote_validity_days ?? 30)
+                  : addDays(
+                        date,
+                        of?.payment_days ?? settings?.payment_days ?? 30,
+                    ),
         [kind, settings],
     );
 
@@ -210,25 +264,22 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
 
     /** Puts a loaded draft in the form; a final document opens read-only. */
     const applyDocument = useCallback(
-        (document: Quote | Invoice): boolean => {
+        (document: SalesDocument): boolean => {
             if (document.status !== "draft") {
                 navigate(`${route}/reszletek/${document.id}`, {
                     replace: true,
                 });
                 return false;
             }
-            const invoice = "invoice_date" in document;
             setIsCreditNote(
-                invoice && (document as Invoice).kind === "credit_note",
+                "invoice_date" in document &&
+                    (document as Invoice).kind === "credit_note",
             );
+            const [date, endDate] = datesOf(document);
             setHeader({
                 customer_id: document.customer_id,
-                date: invoice
-                    ? (document as Invoice).invoice_date
-                    : (document as Quote).quote_date,
-                end_date: invoice
-                    ? (document as Invoice).due_date
-                    : (document as Quote).valid_until,
+                date,
+                end_date: endDate,
                 language: document.language,
                 notes: document.notes ?? "",
             });
@@ -248,30 +299,34 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
         [navigate, route, defaultTaxId],
     );
 
-    const loadDocument = useCallback(
-        async (uuid: string): Promise<Quote | Invoice | null> => {
+    const fetchDocument = useCallback(
+        async (uuid: string): Promise<SalesDocument | null> => {
             const result =
                 kind === "quote"
                     ? await dispatch(getQuote({ uuid })).unwrap()
-                    : await dispatch(getInvoice({ uuid })).unwrap();
-            if (result.kind !== "success") return null;
-            const document = result.data.data;
+                    : kind === "order"
+                      ? await dispatch(getOrder({ uuid })).unwrap()
+                      : await dispatch(getInvoice({ uuid })).unwrap();
+            return result.kind === "success" ? result.data.data : null;
+        },
+        [dispatch, kind],
+    );
+
+    const loadDocument = useCallback(
+        async (uuid: string): Promise<SalesDocument | null> => {
+            const document = await fetchDocument(uuid);
+            if (document === null) return null;
             return applyDocument(document) ? document : null;
         },
-        [dispatch, kind, applyDocument],
+        [fetchDocument, applyDocument],
     );
 
     useEffect(() => {
         if (id === null) return;
         let active = true;
-        const request =
-            kind === "quote"
-                ? dispatch(getQuote({ uuid: id })).unwrap()
-                : dispatch(getInvoice({ uuid: id })).unwrap();
-        request
-            .then(async (result) => {
-                if (result.kind !== "success" || !active) return;
-                const document = result.data.data;
+        fetchDocument(id)
+            .then(async (document) => {
+                if (document === null || !active) return;
                 if (!applyDocument(document)) return;
                 const fetched = await fetchCustomer(document.customer_id);
                 if (fetched && active) setCustomer(fetched);
@@ -328,7 +383,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
     };
 
     const changeDate = (value: string) => {
-        clearErrors(kind === "quote" ? "quote_date" : "invoice_date");
+        clearErrors(DATE_FIELDS[kind][0]);
         setHeader((previous) => ({
             ...previous,
             date: value,
@@ -437,17 +492,15 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
             notes: header.notes,
             lines: toInputLines(effectiveLines),
         };
-        return kind === "quote"
-            ? {
-                  ...common,
-                  quote_date: header.date,
-                  valid_until: endDate,
-              }
-            : {
-                  ...common,
-                  invoice_date: header.date,
-                  due_date: endDate,
-              };
+        if (kind === "quote")
+            return { ...common, quote_date: header.date, valid_until: endDate };
+        if (kind === "order")
+            return {
+                ...common,
+                order_date: header.date,
+                delivery_date: endDate,
+            };
+        return { ...common, invoice_date: header.date, due_date: endDate };
     };
 
     /** Saves the draft; returns its id and version, or null when it failed. */
@@ -510,12 +563,9 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
             onSuccess: () => {
                 toast.add({
                     type: "success",
-                    title:
-                        kind === "quote"
-                            ? t("quotes.issued")
-                            : isCreditNote
-                              ? t("invoices.credit_note_finalized")
-                              : t("invoices.finalized"),
+                    title: isCreditNote
+                        ? t("invoices.credit_note_finalized")
+                        : t(texts.finalized),
                 });
                 navigate(`${route}/reszletek/${saved.id}`);
             },
@@ -584,8 +634,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
         header.customer_id !== "" &&
         filled.every((line) => line.tax_id !== "");
 
-    const dateField = kind === "quote" ? "quote_date" : "invoice_date";
-    const endField = kind === "quote" ? "valid_until" : "due_date";
+    const [dateField, endField] = DATE_FIELDS[kind];
 
     return (
         <>
@@ -599,13 +648,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
             <Card>
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        {kind === "quote"
-                            ? id
-                                ? t("breadcrumb.quote.edit")
-                                : t("breadcrumb.quote.create")
-                            : id
-                              ? t("breadcrumb.invoice.edit")
-                              : t("breadcrumb.invoice.create")}
+                        {id ? t(texts.edit) : t(texts.create)}
                         {isCreditNote ? <KindBadge kind="credit_note" /> : null}
                     </CardTitle>
                 </CardHeader>
@@ -637,9 +680,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                             </Field>
                             <Field data-invalid={!!errors?.[dateField]}>
                                 <FieldLabel htmlFor="document_date">
-                                    {kind === "quote"
-                                        ? t("sales.quote_date")
-                                        : t("sales.invoice_date")}
+                                    {t(texts.date)}
                                 </FieldLabel>
                                 <Input
                                     id="document_date"
@@ -652,9 +693,7 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                             </Field>
                             <Field data-invalid={!!errors?.[endField]}>
                                 <FieldLabel htmlFor="end_date">
-                                    {kind === "quote"
-                                        ? t("sales.valid_until")
-                                        : t("sales.due_date")}
+                                    {t(texts.end)}
                                 </FieldLabel>
                                 <Input
                                     id="end_date"
@@ -1062,22 +1101,13 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                             >
                                 {t("common.save")}
                             </Button>
-                            <Can
-                                module={
-                                    kind === "quote"
-                                        ? "quotes"
-                                        : "sales_invoices"
-                                }
-                                action="post"
-                            >
+                            <Can module={DOCUMENT_MODULE[kind]} action="post">
                                 <Button
                                     type="button"
                                     disabled={!canFinalize}
                                     onClick={() => setConfirm(true)}
                                 >
-                                    {kind === "quote"
-                                        ? t("quotes.issue")
-                                        : t("sales.save_and_finalize")}
+                                    {t(texts.finalize)}
                                 </Button>
                             </Can>
                         </div>

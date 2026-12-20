@@ -52,3 +52,71 @@ export function KindBadge({ kind }: { kind: string }) {
         <Badge variant="outline">{t("invoices.kind.credit_note")}</Badge>
     ) : null;
 }
+
+const ORDER_STATUSES = ["draft", "confirmed", "done", "cancelled"] as const;
+const DELIVERY_STATUSES = ["to_deliver", "partial", "delivered"] as const;
+const INVOICE_STATUSES = ["to_invoice", "partial", "invoiced"] as const;
+
+function oneOf<T extends string>(
+    list: readonly T[],
+    value: string,
+): value is T {
+    return (list as readonly string[]).includes(value);
+}
+
+/** The status of an order: draft, confirmed, done or cancelled. */
+export function OrderStatus({ status }: { status: string }) {
+    const { t } = useTranslation();
+    if (!oneOf(ORDER_STATUSES, status))
+        return <Badge variant="destructive">{status}</Badge>;
+    const variant =
+        status === "draft"
+            ? "secondary"
+            : status === "cancelled"
+              ? "destructive"
+              : "default";
+    return <Badge variant={variant}>{t(`orders.status.${status}`)}</Badge>;
+}
+
+/** What is delivered of the goods; nothing shown without goods. */
+export function DeliveryStatus({ status }: { status: string }) {
+    const { t } = useTranslation();
+    if (!oneOf(DELIVERY_STATUSES, status)) return null;
+    return (
+        <Badge variant={status === "delivered" ? "default" : "outline"}>
+            {t(`orders.delivery_status.${status}`)}
+        </Badge>
+    );
+}
+
+/** What is invoiced; nothing shown when there is nothing to invoice. */
+export function InvoiceStatus({ status }: { status: string }) {
+    const { t } = useTranslation();
+    if (!oneOf(INVOICE_STATUSES, status)) return null;
+    return (
+        <Badge variant={status === "invoiced" ? "default" : "outline"}>
+            {t(`orders.invoice_status.${status}`)}
+        </Badge>
+    );
+}
+
+/** The status of a delivery note: draft, validated or cancelled. */
+export function DeliveryNoteStatus({ status }: { status: string }) {
+    const { t } = useTranslation();
+    const known =
+        status === "draft" || status === "validated" || status === "cancelled";
+    if (!known) return null;
+    return (
+        <span
+            className={
+                status === "cancelled"
+                    ? "text-destructive"
+                    : status === "draft"
+                      ? "text-muted-foreground"
+                      : ""
+            }
+        >
+            {t(`deliveries.status.${status}`)}
+        </span>
+    );
+}

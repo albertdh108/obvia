@@ -22,6 +22,7 @@ import { schemaGuard, selectOptionListResponseSchema } from "@/lib/api/schemas";
 import {
     type InvoiceUserInput,
     type InvoicingSettingsInput,
+    type OrderUserInput,
     type QuoteUserInput,
     isAnySuccessResponse,
     isDocumentCustomerResponse,
@@ -32,16 +33,26 @@ import {
     isInvoicingSettingsError,
     isInvoicingSettingsResponse,
     isLineSourceResponse,
+    isOrderListResponse,
+    isOrderResponse,
     isQuoteListResponse,
     isQuoteResponse,
     isSavedDocumentResponse,
 } from "./schemas";
 
-export type DocumentKind = "quote" | "invoice";
+export type DocumentKind = "quote" | "invoice" | "order";
 
 const BASE: Record<DocumentKind, string> = {
     quote: "/api/quotes",
     invoice: "/api/invoices",
+    order: "/api/sales_orders",
+};
+
+/** Issue a quote, make an invoice final, confirm an order. */
+const FINALIZE_ACTION: Record<DocumentKind, string> = {
+    quote: "issue",
+    invoice: "finalize",
+    order: "confirm",
 };
 
 const isSelectListResponse = schemaGuard(selectOptionListResponseSchema);
@@ -74,6 +85,89 @@ export function getInvoice(
     });
 }
 
+export function getOrder(
+    uuid: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE.order}/get?uuid=${uuid}`, {
+        method: "GET",
+        token,
+        signal,
+        guard: isOrderResponse,
+    });
+}
+
+export function listOrders(
+    query: string | null,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(
+        query === null ? `${BASE.order}/list` : `${BASE.order}/list?q=${query}`,
+        { method: "GET", token, signal, guard: isOrderListResponse },
+    );
+}
+
+/** Confirms a quote: makes the confirmed order; answers with it. */
+export function confirmQuote(
+    id: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE.quote}/confirm`, {
+        method: "POST",
+        token,
+        signal,
+        guard: isSavedDocumentResponse,
+        body: { id },
+    });
+}
+
+/** A draft invoice of what can be invoiced of the order; answers with it. */
+export function orderToInvoice(
+    id: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE.order}/to_invoice`, {
+        method: "POST",
+        token,
+        signal,
+        guard: isSavedDocumentResponse,
+        body: { id },
+    });
+}
+
+/** A draft delivery note of the goods still to deliver; answers with it. */
+export function orderToDelivery(
+    id: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE.order}/to_delivery`, {
+        method: "POST",
+        token,
+        signal,
+        guard: isSavedDocumentResponse,
+        body: { id },
+    });
+}
+
+export function cancelOrder(
+    id: string,
+    token: string | null,
+    signal?: AbortSignal,
+) {
+    return apiRequest(`${BASE.order}/cancel`, {
+        method: "POST",
+        token,
+        signal,
+        guard: isAnySuccessResponse,
+        body: { id },
+    });
+}
+
 export function listQuotes(
     query: string | null,
     token: string | null,
@@ -101,7 +195,7 @@ export function listInvoices(
 /** Creates a draft, or replaces a draft and its lines when it has an id. */
 export function saveDocument(
     kind: DocumentKind,
-    input: QuoteUserInput | InvoiceUserInput,
+    input: QuoteUserInput | InvoiceUserInput | OrderUserInput,
     token: string | null,
     signal?: AbortSignal,
 ) {
@@ -144,10 +238,10 @@ export function finalizeDocument(
     signal?: AbortSignal,
     sendPeppol?: boolean,
 ) {
-    const action = kind === "quote" ? "issue" : "finalize";
+    const action = FINALIZE_ACTION[kind];
     // Invoices and credit notes: also send via Peppol (text, as all input).
     const peppol =
-        kind !== "quote" && sendPeppol !== undefined
+        kind === "invoice" && sendPeppol !== undefined
             ? { send_peppol: String(sendPeppol) }
             : {};
     return apiRequest(`${BASE[kind]}/${action}`, {

@@ -134,7 +134,7 @@ describe("the lines of to do", () => {
         });
     });
 
-    it("are at most five", () => {
+    it("are at most five, a late VAT return first", () => {
         const lines = todoLines(
             {
                 drafts: { sales: 1, purchases: 2, bank: 3 },
@@ -145,11 +145,62 @@ describe("the lines of to do", () => {
         );
         expect(MAX_TODO).toBe(5);
         expect(lines.map((line) => line.key)).toEqual([
+            "vat",
             "sales",
             "purchases",
             "bank",
-            "vat",
             "transition",
         ]);
+        const many = todoLines(
+            {
+                drafts: {
+                    sales: 1,
+                    orders: 2,
+                    deliveries: 3,
+                    purchases: 4,
+                    bank: 5,
+                },
+                vat,
+                transitional: 6,
+            },
+            (date) => date,
+        );
+        expect(many.map((line) => line.key)).toEqual([
+            "vat",
+            "sales",
+            "orders",
+            "deliveries",
+            "purchases",
+        ]);
+    });
+
+    it("count the orders to invoice and the deliveries ready to ship", () => {
+        const lines = todoLines(
+            {
+                drafts: { orders: 2, deliveries: 0 },
+                vat: null,
+                transitional: 0,
+            },
+            (date) => date,
+        );
+        expect(lines.map((line) => line.key)).toEqual(["orders"]);
+        expect(lines[0]).toMatchObject({
+            to: "/szamlazando-rendeles",
+            text: "todo.orders_to_invoice",
+            values: { count: 2 },
+        });
+        expect(
+            decode_url_encoded_get_query(draftQuery(1, "orders")).filtering,
+        ).toEqual({ filter_by: "invoice_status", value: "to_invoice" });
+        const [delivery] = todoLines(
+            { drafts: { deliveries: 3 }, vat: null, transitional: 0 },
+            (date) => date,
+        );
+        expect(delivery.to).toBe(
+            `/szallitolevel/lista?q=${draftQuery(undefined, "deliveries")}`,
+        );
+        expect(
+            decode_url_encoded_get_query(draftQuery(1, "deliveries")).filtering,
+        ).toEqual({ filter_by: "agenda", value: "open" });
     });
 });

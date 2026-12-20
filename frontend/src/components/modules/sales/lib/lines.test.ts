@@ -92,6 +92,33 @@ describe("document lines", () => {
         expect(line.discount_value).toBe("5");
     });
 
+    it("keeps the order line of an invoice line when saved again", () => {
+        const line = lineFromDocument({
+            id: "l1",
+            line_no: 1,
+            product_id: "p1",
+            service_id: null,
+            description: "Oliefilter",
+            quantity: "3",
+            unit_price: "10.0000",
+            discount_type: "none",
+            discount_value: "0",
+            tax_id: "t21",
+            net: "30.00",
+            sales_order_line_id: "ol-1",
+        });
+        expect(toInputLines([line])[0].sales_order_line_id).toBe("ol-1");
+        // A new line has none and sends none.
+        const free = {
+            ...emptyLine("t21"),
+            description: "Extra",
+            unit_price: "1",
+        };
+        expect(toInputLines([free])[0]).not.toHaveProperty(
+            "sales_order_line_id",
+        );
+    });
+
     it("adds days to a date", () => {
         expect(addDays("2027-01-15", 30)).toBe("2027-02-14");
         expect(addDays("2027-12-20", 30)).toBe("2028-01-19");

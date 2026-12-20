@@ -167,7 +167,9 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 | contacts | `customers/*` (customers and suppliers), `address/select_list`, `peppol/verify_customer` | std; `print` view; `verify_customer` update |
 | products | `products/*`, `services/*` | std |
 | taxes | `taxes/*` | std |
-| quotes | `quotes/*` | std; `issue` post; `set_status` update; `to_invoice` sales_invoices.create; `send` post |
+| quotes | `quotes/*` | std; `issue` post; `set_status` update; `to_invoice` sales_invoices.create; `send` post; `confirm` sales_orders.post (and quotes.update in the handler) |
+| sales_orders | `sales_orders/*` | std; `confirm`, `cancel`, `send` post; `to_invoice` sales_invoices.create (and sales_orders.view in the handler); `to_delivery` deliveries.create (and sales_orders.view in the handler) |
+| deliveries | `delivery_notes/*` | std (no create route: notes are made by confirming an order, as backorder, or by `sales_orders/to_delivery`); `validate`, `cancel` post |
 | sales_invoices | `invoices/*`, `peppol/send` | std; `credit` create; `finalize` post; `send`, `peppol/send` post |
 | purchase_invoices | `purchase_invoices/*`, `peppol/inbox`, `peppol/xml`, `peppol/fetch`, `peppol/refresh`, `peppol/retry_import` | std; `credit` create; `finalize` post; `attachments/get` view, `attachments/upload` and `/delete` update; inbox and xml view; fetch, refresh, retry_import create; `approve` (R6) approve |
 | peppol | `peppol/status`, `peppol/register_company` | view, administer |
@@ -226,32 +228,34 @@ catalogue. Empty = none.
 
 | Module | bedrijfs-beheerder | financieel directeur | boekhouder | verkoper | aankoper | magazijn-medewerker | auditor | externe accountant |
 |---|---|---|---|---|---|---|---|---|
-| company | all | V | V | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
+| company | all | V | all | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
 | users | all | V | | | | | V | |
-| audit_log | all | V E | | | | | V E | V E |
-| contacts | all | V C U | V C U | V C U | V C U | V | V E | V E |
-| products | all | V | V | V | V C U | V | V E | V E |
-| taxes | all | V C U | V C U | V | V | | V E | V E |
-| quotes | all | V | V | V C U D P | | | V E | V E |
-| sales_invoices | all | V A E | V C U D P E | V C U D P | | | V E | V E |
-| purchase_invoices | all | V A P E | V C U D P E | | V C U D | | V E | V E |
-| peppol | all | V | V | V (decision 21) | | | V | V |
-| bank | all | V C U D P A E | V C U D P E | | | | V E | V E |
-| journal_entries | all | V C U D P E | V C U D P E | | | | V E | V E |
-| accounts | all | V C U D | V C U D | V | V | | V E | V E |
-| journals | all | V C U Ad | V | V | V | | V E | V E |
-| fiscal_years | all | V C U D | V | | | | V | V |
-| opening_balances | all | V C U D P | V C U D P | | | | V E | V E |
-| accounting_reports | all | V E | V E | | | | V E | V E |
-| vat_returns | all | V C U D Cl F E Ad | V C U E | | | | V E | V C U D Cl F E Ad |
-| vat_listings | all | V F E | V E | | | | V E | V F E |
-| fiches_28150 | all | V U F | V U | | | | V | V U F (decision 7) |
-| annual_accounts | all | V U D F E | V | | | | V E | V U D F E (decision 7) |
-| year_end | all | V Cl | V | | | | V | V |
-| warehouses | all | V | V | V | V | V | V | |
-| stock | all | V | V | V | V | V C U D | V E | |
-| stock_reservations | all | V | V | V C U D | V | V C U D | V E | |
-| work | all | V | V (decision 21) | V C U D (decision 20) | | V | V | |
+| audit_log | all | V E | all (decision 26) | | | | V E | V E |
+| contacts | all | V C U | all | V C U | V C U | | V E | V E |
+| products | all | V | all | V | V C U | V | V E | V E |
+| taxes | all | V C U | all | V | V | | V E | V E |
+| quotes | all | V | all | V C U D P | | | V E | V E |
+| sales_orders | all | V | all | V C U D P E | V | | V E | V E |
+| deliveries | all | V | all | V | V | V U P | V E | V E |
+| sales_invoices | all | V A E | all | V C U D P | | | V E | V E |
+| purchase_invoices | all | V A P E | all | | V C U D | | V E | V E |
+| peppol | all | V | all | V (decision 21) | | | V | V |
+| bank | all | V C U D P A E | all | | | | V E | V E |
+| journal_entries | all | V C U D P E | all | | | | V E | V E |
+| accounts | all | V C U D | all | | V | | V E | V E |
+| journals | all | V C U Ad | all | | V | | V E | V E |
+| fiscal_years | all | V C U D | all | | | | V | V |
+| opening_balances | all | V C U D P | all | | | | V E | V E |
+| accounting_reports | all | V E | all | | | | V E | V E |
+| vat_returns | all | V C U D Cl F E Ad | all (decision 26) | | | | V E | V C U D Cl F E Ad |
+| vat_listings | all | V F E | all | | | | V E | V F E |
+| fiches_28150 | all | V U F | all | | | | V | V U F (decision 7) |
+| annual_accounts | all | V U D F E | all | | | | V E | V U D F E (decision 7) |
+| year_end | all | V Cl | all (decision 26) | | | | V | V |
+| warehouses | all | V | all | V | V | V | V | |
+| stock | all | V | all | V | V | V C U D | V E | |
+| stock_reservations | all | V | all | V C U D | V | V C U D | V E | |
+| work | all | V | all | V C U D (decision 20) | | | V | |
 
 Notes:
 
@@ -260,14 +264,37 @@ Notes:
   this role at all times (below).
 - **financieel directeur**: all of finance including closing and approval,
   no user administration (decision 9 for the VAT close).
-- **boekhouder**: day-to-day bookkeeping; prepares the VAT return, does not
-  close it (decision 9), does not close the year.
-- **verkoper**: contacts, quotes, sales invoices up to final and sending
-  (decision 8), reservations of stock.
+- **boekhouder** (decision 26, owner 19 Dec 2026): may do and see
+  everything except user and role administration (module users), which
+  stays with the bedrijfsbeheerder (security, two-factor). Coded as every
+  catalogue pair except users.view and users.administer, so modules added
+  later reach him too. He closes VAT returns and the year: this revises
+  decision 9 for him.
+- **verkoper** (decision 26): customers, quotes, orders and the invoices of
+  his orders (sales_invoices up to final and sending, decision 8),
+  reservations of stock. No view of the accounting: no accounts, journals,
+  journal entries, bank, VAT or reports. The contact form shows the
+  expense account of a supplier (and reads `accounts/select_list`) only
+  with accounts.view; the quote, order and invoice forms need no account
+  or journal (the server takes them from the invoicing settings). Purchase
+  prices: products have no cost price field today and the verkoper has no
+  purchase_invoices access; a future cost price or margin gets its own
+  permission that verkoper and magazijnmedewerker do not get.
 - **aankoper**: suppliers, products, registers purchase invoices as drafts;
   does not make them final.
-- **magazijnmedewerker**: stock movements and reservations, scoped per
-  warehouse.
+- **magazijnmedewerker** (decision 26): only the delivery work. Delivery
+  notes view, update (warehouse, planned day, quantities) and post
+  (validate, cancel); no create or delete (notes come from the confirmed
+  orders, the rest as backorder). Stock movements and reservations, scoped
+  per warehouse. No sales orders, contacts or work: the delivery note
+  carries the customer name, the delivery address, the lines and the
+  quantities, without prices (screen and PDF); the order number shows
+  without a link. The Leveringen list is his agenda (planned day; today,
+  this week, all open). His start page shows the Voorraad app and the
+  Instellingen tile with the company list (as for every user).
+  The services list page (Werk app) asks work.view in the screens since
+  decision 26 (it asked products.view); the forms still read the services
+  with products.view.
 - **auditor**: read-only and export everywhere, no declaration files, sees
   the user list and the audit log.
 - **externe accountant**: reads and exports, does the VAT returns and
@@ -693,7 +720,7 @@ The migration maps `'accountant'` to the externe accountant either way.
 
 ## Decisions for the owner
 
-All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21 added and approved the same day; decisions 22-25 (taken in R4a) approved 18 Dec 2026.
+All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21 added and approved the same day; decisions 22-25 (taken in R4a) approved 18 Dec 2026; decision 26 (orders, deliveries and the roles around them) set by the owner 19 Dec 2026.
 
 | Nr | Question | Recommendation (approved 17 Dec 2026) |
 |---|---|---|
@@ -705,7 +732,7 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 6 | Split export (read copies) and file (official declaration files)? | Yes: the auditor exports but produces no Intervat XML, Belcotax or XBRL |
 | 7 | Externe accountant: beyond read, export and VAT returns, also the 281.50 fiches, the annual account and the KOR switch? | Yes for those three (they are declarations, like VAT); no journal entries and no year close by default; a custom role can add them |
 | 8 | Verkoper makes sales invoices final and sends them? | Yes (small companies work that way); a custom role without post if a company wants the bookkeeper to finalize |
-| 9 | Who closes a VAT period? | Bedrijfsbeheerder, financieel directeur, externe accountant; the boekhouder prepares only |
+| 9 | Who closes a VAT period? | Bedrijfsbeheerder, financieel directeur, externe accountant; the boekhouder prepares only. Revised by decision 26 (19 Dec 2026): the boekhouder closes too |
 | 10 | A journal scope does not cover reports; reports need their own permission? | Yes |
 | 11 | Records outside a scope answer 404, missing permissions 403? | Yes |
 | 12 | Segregation of duties as a company setting, off by default, enforced by server and database when on; purchase invoice approval built in R6 (open point of 3 Dec 2026)? | Yes |
@@ -722,3 +749,4 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 23 | Is an account registered through an invitation active at once? | Yes: the company admin who invited the address vouches for it, and the link confirms the address (approved 18 Dec 2026) |
 | 24 | What does revoking roles from, suspending or removing a member need? | All of that member's permissions (else a user with users.administer could strip a bedrijfsbeheerder who is not the last) (approved 18 Dec 2026) |
 | 25 | May a member be left without a role? | No: a member always keeps at least one role (approved 18 Dec 2026) |
+| 26 | Rights for orders and deliveries, and the roles around them | Approved by the owner, 19 Dec 2026. Verkoper: customers, quotes, orders (all but administer) and the invoices of his orders; no view of purchase prices or the accounting (accounts and journals removed). Magazijnmedewerker: only the delivery work (deliveries V U P, products V, warehouses V, stock V C U D, reservations V C U D, company V; contacts and work removed); no orders. Boekhouder: everything except the module users, also closing VAT returns and the year (revises decision 9). Bedrijfsbeheerder unchanged. Financieel directeur V on orders and deliveries; auditor and externe accountant V E; aankoper V. Two-factor stays required for bedrijfsbeheerder and systeembeheerder (decision 17); with these rights it is advisable for the boekhouder too (not changed, for the owner) |

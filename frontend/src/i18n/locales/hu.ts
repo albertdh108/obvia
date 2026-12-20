@@ -95,6 +95,9 @@ export const hu = {
         total_net: "Összesen (nettó)",
     },
     nav: {
+        orders: "Rendelések",
+        to_invoice: "Számlázandó",
+        deliveries: "Szállítások",
         dashboard: "Vezérlőpult",
         database: "Adatbázis",
         master_data: "Törzsadatok",
@@ -164,6 +167,8 @@ export const hu = {
         theme: "Téma",
     },
     todo: {
+        orders_to_invoice: "Számlázandó rendelések: {{count}}",
+        deliveries_ready: "Kiszállításra kész szállítólevelek: {{count}}",
         title: "Teendők",
         nothing: "Nincs teendő.",
         sales_drafts: "Vázlat állapotú kimenő számlák: {{count}}",
@@ -174,6 +179,17 @@ export const hu = {
         transition: "Átmeneti szerepkörű tagok: {{count}}",
     },
     breadcrumb: {
+        order: {
+            create: "Rendelés létrehozása",
+            edit: "Rendelés módosítása",
+            list: "Rendelések",
+            view: "Rendelés megtekintése",
+            to_invoice: "Számlázandó",
+        },
+        delivery: {
+            list: "Szállítások",
+            view: "Szállítólevél megtekintése",
+        },
         database: {
             create: "Adatbázis létrehozása",
             edit: "Adatbázis módosítás",
@@ -595,6 +611,8 @@ export const hu = {
             login: "Bejelentkezés",
         },
         modules: {
+            sales_orders: "Vevői rendelések",
+            deliveries: "Szállítások",
             company: "Cégadatok és beállítások",
             users: "Felhasználók és szerepkörök",
             audit_log: "Hozzáférési napló",
@@ -1156,6 +1174,8 @@ export const hu = {
         provisional: "ideiglenes",
     },
     sales: {
+        order_date: "Rendelés dátuma",
+        delivery_date: "Szállítási dátum",
         customer: "Vevő",
         choose_customer: "Válasszon vevőt",
         language: "Nyelv",
@@ -1224,6 +1244,9 @@ export const hu = {
         no_lines: "Adjon meg legalább egy tételt.",
     },
     quotes: {
+        confirm: "Visszaigazolás",
+        confirmed: "Az árajánlat visszaigazolva, rendelés készült.",
+        order: "Rendelés",
         issue: "Kiadás",
         issue_confirm_title: "Kiadja az árajánlatot?",
         issue_confirm_text:
@@ -1236,6 +1259,7 @@ export const hu = {
         converted: "A számla piszkozata elkészült.",
     },
     invoices: {
+        order: "Rendelés",
         kind: {
             invoice: "Számla",
             credit_note: "Jóváírás",
@@ -1778,6 +1802,78 @@ export const hu = {
         problem_balance_sheet: "Csak mérlegszámlák (0–5. osztály).",
         problem_document_account:
             "Bizonylatszám csak 40, 41, 44 vagy 45 számlán adható meg.",
+    },
+    orders: {
+        confirm: "Visszaigazolás",
+        confirm_title: "Visszaigazolja a rendelést?",
+        confirm_text:
+            "A visszaigazolt rendelés számot kap, és már nem módosítható. A termékekhez szállítólevél készül.",
+        confirmed: "A rendelés visszaigazolva.",
+        cancel: "Rendelés sztornózása",
+        cancel_title: "Sztornózza a rendelést?",
+        cancel_text:
+            "Csak addig lehetséges, amíg semmi sincs kiszállítva vagy számlázva. A piszkozat szállítólevelek törlődnek.",
+        cancelled: "A rendelés sztornózva.",
+        to_invoice: "Számla készítése",
+        invoiced: "Piszkozat számla készült.",
+        to_delivery: "Szállítólevél készítése",
+        delivery_made: "Szállítólevél készült.",
+        delivery: "Szállítás",
+        invoicing: "Számlázás",
+        ordered: "Rendelt",
+        delivered: "Szállított",
+        invoiced_quantity: "Számlázott",
+        to_deliver_quantity: "Szállítandó",
+        to_invoice_quantity: "Számlázandó",
+        policy: "A termékek a szállítás, a szolgáltatások a rendelés szerint számlázódnak.",
+        delivery_notes: "Szállítólevelek",
+        invoices: "Számlák",
+        status: {
+            draft: "Piszkozat",
+            confirmed: "Visszaigazolt",
+            done: "Teljesített",
+            cancelled: "Sztornózott",
+        },
+        delivery_status: {
+            to_deliver: "Szállítandó",
+            partial: "Részben szállítva",
+            delivered: "Kiszállítva",
+        },
+        invoice_status: {
+            to_invoice: "Számlázandó",
+            partial: "Részben számlázva",
+            invoiced: "Számlázva",
+        },
+    },
+    deliveries: {
+        agenda: "Napirend",
+        agenda_today: "Ma",
+        agenda_week: "Ezen a héten",
+        agenda_open: "Minden nyitott",
+        agenda_all: "Mind",
+        planned_date: "Tervezett nap",
+        delivery_date: "Kiszállítva",
+        order: "Rendelés",
+        warehouse: "Raktár",
+        address: "Szállítási cím",
+        quantity: "Most szállított",
+        delivered_before: "Korábban szállított",
+        open: "nyitott: {{value}}",
+        nothing: "Nincs szállítás.",
+        validate: "Érvényesítés",
+        validated: "A szállítás érvényesítve, a készlet csökkent.",
+        cancel: "Szállítás sztornózása",
+        cancel_title: "Sztornózza a szállítást?",
+        cancel_text:
+            "Az áru visszakerül a raktárba, a mennyiség újra nyitott a rendelésen.",
+        cancelled: "A szállítás sztornózva.",
+        backorder_hint:
+            "Amit most nem szállít, az érvényesítés után új szállítólevélre kerül.",
+        status: {
+            draft: "Kiszállításra kész",
+            validated: "Érvényesített",
+            cancelled: "Sztornózott",
+        },
     },
 };
 

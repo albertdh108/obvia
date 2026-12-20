@@ -54,6 +54,7 @@ import type { DocumentLine } from "./lib/schemas";
 import type { Invoice, Quote } from "./lib/schemas";
 import type { DocumentKind } from "./lib/service";
 import {
+    confirmQuote,
     creditInvoice,
     deleteDocument,
     finalizeDocument,
@@ -64,6 +65,7 @@ import {
     setQuoteStatus,
 } from "./lib/slice";
 import { DOCUMENT_ROUTE } from "./document_helpers";
+import { useCan } from "@/components/modules/access/lib/use_access";
 import { FinalizeDialog } from "./FinalizeDialog";
 import {
     PeppolErrors,
@@ -89,8 +91,15 @@ function isInvoice(document: Document): document is Invoice {
     return "invoice_date" in document;
 }
 
-export function DocumentView({ kind }: { kind: DocumentKind }) {
+export function DocumentView({
+    kind,
+}: {
+    kind: Exclude<DocumentKind, "order">;
+}) {
     const { t } = useTranslation();
+    // Links into the accounting only for who may open it (decision 26).
+    const seesJournal = useCan("journal_entries", "view");
+    const seesOrders = useCan("sales_orders", "view");
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { claims } = useAuth();
@@ -225,6 +234,17 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
         });
     };
 
+    // Confirming a quote makes the confirmed order (and its delivery note).
+    const handleConfirmQuote = async () => {
+        const result = await dispatch(confirmQuote({ id: data.id })).unwrap();
+        handleApiResult(result, {
+            onSuccess: ({ data: created }) => {
+                toast.add({ type: "success", title: t("quotes.confirmed") });
+                navigate(`${DOCUMENT_ROUTE.order}/reszletek/${created.id}`);
+            },
+        });
+    };
+
     const handleCredit = async () => {
         const result = await dispatch(creditInvoice({ id: data.id })).unwrap();
         handleApiResult(result, {
@@ -278,7 +298,21 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
     if (quote) {
         info.push([t("sales.quote_date"), formatDate(quote.quote_date)]);
         info.push([t("sales.valid_until"), formatDate(quote.valid_until)]);
+        if (quote.sales_order_id)
+            info.push([
+                t("quotes.order"),
+                <Link
+                    className="underline font-mono"
+                    to={`${DOCUMENT_ROUTE.order}/reszletek/${quote.sales_order_id}`}
+                >
+                    {quote.sales_order_display_number ?? t("common.details")}
+                </Link>,
+            ]);
     }
+    const quoteOpen =
+        quote !== null &&
+        (quote.status === "issued" || quote.status === "accepted") &&
+        !quote.sales_order_id;
     if (invoice) {
         info.push([t("sales.invoice_date"), formatDate(invoice.invoice_date)]);
         info.push([t("sales.due_date"), formatDate(invoice.due_date)]);
@@ -307,7 +341,7 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                     {invoice.structured_reference}
                 </span>,
             ]);
-        if (invoice.journal_entry_id)
+        if (invoice.journal_entry_id && seesJournal)
             info.push([
                 t("sales.journal_entry"),
                 <Link
@@ -328,6 +362,23 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                     {invoice.credited_invoice_display_number ??
                         t("common.details")}
                 </Link>,
+            ]);
+        if (invoice.sales_order_id)
+            info.push([
+                t("invoices.order"),
+                seesOrders ? (
+                    <Link
+                        className="underline font-mono"
+                        to={`${DOCUMENT_ROUTE.order}/reszletek/${invoice.sales_order_id}`}
+                    >
+                        {invoice.sales_order_display_number ??
+                            t("common.details")}
+                    </Link>
+                ) : (
+                    <span className="font-mono">
+                        {invoice.sales_order_display_number ?? ""}
+                    </span>
+                ),
             ]);
         if (invoice.quote_id)
             info.push([
@@ -681,12 +732,20 @@ export function DocumentView({ kind }: { kind: DocumentKind }) {
                                 </Can>
                             </>
                         ) : null}
-                        {quote &&
-                        (quote.status === "issued" ||
-                            quote.status === "accepted") ? (
+                        {quoteOpen ? (
                             <Can module="sales_invoices" action="create">
-                                <Button onClick={handleToInvoice}>
+                                <Button
+                                    variant="outline"
+                                    onClick={handleToInvoice}
+                                >
                                     {t("quotes.to_invoice")}
+                                </Button>
+                            </Can>
+                        ) : null}
+                        {quoteOpen ? (
+                            <Can module="sales_orders" action="post">
+                                <Button onClick={handleConfirmQuote}>
+                                    {t("quotes.confirm")}
                                 </Button>
                             </Can>
                         ) : null}

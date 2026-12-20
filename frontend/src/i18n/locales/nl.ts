@@ -95,6 +95,9 @@ export const nl: Translation = {
         total_net: "Totaal (excl. btw)",
     },
     nav: {
+        orders: "Orders",
+        to_invoice: "Te factureren",
+        deliveries: "Leveringen",
         dashboard: "Overzicht",
         database: "Bedrijven",
         master_data: "Basisgegevens",
@@ -164,6 +167,8 @@ export const nl: Translation = {
         theme: "Thema",
     },
     todo: {
+        orders_to_invoice: "Orders te factureren: {{count}}",
+        deliveries_ready: "Leveringen klaar om te verzenden: {{count}}",
         title: "Te doen",
         nothing: "Niets te doen.",
         sales_drafts: "Verkoopfacturen in concept: {{count}}",
@@ -174,6 +179,17 @@ export const nl: Translation = {
         transition: "Leden met de overgangsrol: {{count}}",
     },
     breadcrumb: {
+        order: {
+            create: "Order aanmaken",
+            edit: "Order wijzigen",
+            list: "Orders",
+            view: "Order bekijken",
+            to_invoice: "Te factureren",
+        },
+        delivery: {
+            list: "Leveringen",
+            view: "Leveringsbon bekijken",
+        },
         database: {
             create: "Bedrijf aanmaken",
             edit: "Bedrijf wijzigen",
@@ -593,6 +609,8 @@ export const nl: Translation = {
             login: "Aanmelden",
         },
         modules: {
+            sales_orders: "Verkooporders",
+            deliveries: "Leveringen",
             company: "Bedrijfsgegevens en instellingen",
             users: "Gebruikers en rollen",
             audit_log: "Toegangslogboek",
@@ -1154,6 +1172,8 @@ export const nl: Translation = {
         provisional: "voorlopig",
     },
     sales: {
+        order_date: "Orderdatum",
+        delivery_date: "Leverdatum",
         customer: "Klant",
         choose_customer: "Kies een klant",
         language: "Taal",
@@ -1222,6 +1242,9 @@ export const nl: Translation = {
         no_lines: "Voeg minstens één regel toe.",
     },
     quotes: {
+        confirm: "Bevestigen",
+        confirmed: "De offerte is bevestigd; er is een order gemaakt.",
+        order: "Order",
         issue: "Uitgeven",
         issue_confirm_title: "Deze offerte uitgeven?",
         issue_confirm_text:
@@ -1234,6 +1257,7 @@ export const nl: Translation = {
         converted: "Er is een conceptfactuur gemaakt.",
     },
     invoices: {
+        order: "Order",
         kind: {
             invoice: "Factuur",
             credit_note: "Creditnota",
@@ -1784,5 +1808,77 @@ export const nl: Translation = {
         problem_balance_sheet: "Alleen balansrekeningen (klassen 0 tot 5).",
         problem_document_account:
             "Een documentnummer kan alleen op 40, 41, 44 of 45.",
+    },
+    orders: {
+        confirm: "Bevestigen",
+        confirm_title: "Deze order bevestigen?",
+        confirm_text:
+            "Een bevestigde order krijgt een nummer en kan niet meer gewijzigd worden. Voor de producten wordt een leveringsbon klaargezet.",
+        confirmed: "De order is bevestigd.",
+        cancel: "Order annuleren",
+        cancel_title: "Deze order annuleren?",
+        cancel_text:
+            "Dat kan alleen zolang er niets geleverd of gefactureerd is. Leveringsbonnen in concept worden verwijderd.",
+        cancelled: "De order is geannuleerd.",
+        to_invoice: "Factuur maken",
+        invoiced: "Er is een conceptfactuur gemaakt.",
+        to_delivery: "Leveringsbon maken",
+        delivery_made: "Er is een leveringsbon klaargezet.",
+        delivery: "Levering",
+        invoicing: "Facturatie",
+        ordered: "Besteld",
+        delivered: "Geleverd",
+        invoiced_quantity: "Gefactureerd",
+        to_deliver_quantity: "Te leveren",
+        to_invoice_quantity: "Te factureren",
+        policy: "Producten worden gefactureerd zoals geleverd, diensten zoals besteld.",
+        delivery_notes: "Leveringsbonnen",
+        invoices: "Facturen",
+        status: {
+            draft: "Concept",
+            confirmed: "Bevestigd",
+            done: "Afgehandeld",
+            cancelled: "Geannuleerd",
+        },
+        delivery_status: {
+            to_deliver: "Te leveren",
+            partial: "Deels geleverd",
+            delivered: "Geleverd",
+        },
+        invoice_status: {
+            to_invoice: "Te factureren",
+            partial: "Deels gefactureerd",
+            invoiced: "Gefactureerd",
+        },
+    },
+    deliveries: {
+        agenda: "Agenda",
+        agenda_today: "Vandaag",
+        agenda_week: "Deze week",
+        agenda_open: "Alle open",
+        agenda_all: "Alle",
+        planned_date: "Gepland op",
+        delivery_date: "Geleverd op",
+        order: "Order",
+        warehouse: "Magazijn",
+        address: "Leveradres",
+        quantity: "Nu te leveren",
+        delivered_before: "Eerder geleverd",
+        open: "open: {{value}}",
+        nothing: "Geen leveringen.",
+        validate: "Valideren",
+        validated: "De levering is gevalideerd; de voorraad is verlaagd.",
+        cancel: "Levering annuleren",
+        cancel_title: "Deze levering annuleren?",
+        cancel_text:
+            "De goederen gaan terug in het magazijn en de hoeveelheid staat weer open op de order.",
+        cancelled: "De levering is geannuleerd.",
+        backorder_hint:
+            "Wat u nu niet levert, komt na het valideren op een nieuwe leveringsbon.",
+        status: {
+            draft: "Klaar om te verzenden",
+            validated: "Gevalideerd",
+            cancelled: "Geannuleerd",
+        },
     },
 };

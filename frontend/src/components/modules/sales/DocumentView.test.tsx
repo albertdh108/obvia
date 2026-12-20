@@ -61,6 +61,7 @@ vi.mock("./lib/slice", () => {
         finalizeDocument: action("finalize"),
         setQuoteStatus: action("setStatus"),
         quoteToInvoice: action("toInvoice"),
+        confirmQuote: action("confirmQuote"),
         creditInvoice: action("credit"),
         getCustomer: action("customer"),
         sendDocument: action("send"),
@@ -167,6 +168,8 @@ function respond(action: { kind: string }) {
             return ok(mocks.peppol);
         case "toInvoice":
             return ok({ id: "inv-9" });
+        case "confirmQuote":
+            return ok({ id: "order-9" });
         case "credit":
             return ok({ id: "cn-1" });
         default:
@@ -404,6 +407,40 @@ describe("document view", () => {
                 "/szamla/modositas/inv-9",
             ),
         );
+    });
+
+    it("confirms an issued quote into an order", async () => {
+        mocks.document = quote({});
+        render(<DocumentView kind="quote" />);
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Visszaigazolás" }),
+        );
+        await waitFor(() =>
+            expect(mocks.navigate).toHaveBeenCalledWith(
+                "/rendeles/reszletek/order-9",
+            ),
+        );
+        expect(calls("confirmQuote")[0].payload).toEqual({ id: "doc-1" });
+    });
+
+    it("links the order of a confirmed quote and offers no second one", async () => {
+        mocks.document = quote({
+            status: "accepted",
+            sales_order_id: "order-9",
+            sales_order_display_number: "B2027/00001",
+        });
+        render(<DocumentView kind="quote" />);
+        const link = await screen.findByText("B2027/00001");
+        expect(link.closest("a")).toHaveAttribute(
+            "href",
+            "/rendeles/reszletek/order-9",
+        );
+        expect(
+            screen.queryByRole("button", { name: "Visszaigazolás" }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole("button", { name: "Számla készítése" }),
+        ).not.toBeInTheDocument();
     });
 
     it("records that the customer accepted the quote", async () => {

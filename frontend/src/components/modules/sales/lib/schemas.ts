@@ -43,6 +43,8 @@ export const documentLineInputSchema = z.looseObject({
     discount_type: z.enum(DISCOUNT_TYPES),
     discount_value: z.string(),
     tax_id: z.string(),
+    /** The order line an invoice line invoices; kept when saved again. */
+    sales_order_line_id: z.string().nullable().optional(),
 });
 
 export const quoteUserInputSchema = z.looseObject({
@@ -60,6 +62,16 @@ export const invoiceUserInputSchema = z.looseObject({
     customer_id: z.string(),
     invoice_date: z.string(),
     due_date: z.string(),
+    language: z.string(),
+    notes: z.string(),
+    lines: z.array(documentLineInputSchema),
+});
+
+export const orderUserInputSchema = z.looseObject({
+    id: z.string().nullable(),
+    customer_id: z.string(),
+    order_date: z.string(),
+    delivery_date: z.string(),
     language: z.string(),
     notes: z.string(),
     lines: z.array(documentLineInputSchema),
@@ -83,6 +95,8 @@ export const documentErrorSchema = z.looseObject({
     valid_until: nullableString,
     invoice_date: nullableString,
     due_date: nullableString,
+    order_date: nullableString,
+    delivery_date: nullableString,
     language: nullableString,
     notes: nullableString,
     lines: nullableString,
@@ -105,6 +119,7 @@ export const documentLineSchema = z.looseObject({
     tax_label: nullableString.optional(),
     unit_price_incl: nullableString.optional(),
     net_incl: nullableString.optional(),
+    sales_order_line_id: nullableString.optional(),
 });
 
 export const vatBreakdownSchema = z.looseObject({
@@ -139,6 +154,8 @@ export const quoteSummarySchema = z.looseObject({
     ...documentCommon,
     quote_date: z.string(),
     valid_until: z.string(),
+    sales_order_id: nullableString.optional(),
+    sales_order_display_number: nullableString.optional(),
 });
 
 export const quoteSchema = quoteSummarySchema.extend({
@@ -154,6 +171,8 @@ export const invoiceSummarySchema = z.looseObject({
     credited_invoice_id: nullableString,
     credited_invoice_display_number: nullableString,
     quote_id: nullableString,
+    sales_order_id: nullableString.optional(),
+    sales_order_display_number: nullableString.optional(),
     structured_reference: nullableString,
     journal_entry_id: nullableString,
     journal_entry_display_number: nullableString,
@@ -170,6 +189,44 @@ export const invoiceSchema = invoiceSummarySchema.extend({
     lines: z.array(documentLineSchema),
     vat_breakdown: z.array(vatBreakdownSchema).nullish(),
     payments: z.array(paymentSchema).nullish(),
+});
+
+export const orderSummarySchema = z.looseObject({
+    ...documentCommon,
+    order_date: z.string(),
+    delivery_date: z.string(),
+    /** none (no goods), to_deliver, partial or delivered */
+    delivery_status: z.string(),
+    /** nothing, to_invoice, partial or invoiced */
+    invoice_status: z.string(),
+    customer_email: nullableString,
+    quote_id: nullableString,
+    quote_display_number: nullableString,
+    confirmed_at: nullableString,
+});
+
+export const orderLineSchema = documentLineSchema.extend({
+    is_goods: z.boolean(),
+    delivered: z.string(),
+    invoiced: z.string(),
+    to_deliver: z.string(),
+    to_invoice: z.string(),
+});
+
+/** A delivery note or invoice of an order. */
+export const linkedDocumentSchema = z.looseObject({
+    id: z.string(),
+    kind: z.string(),
+    display_number: nullableString,
+    status: z.string(),
+    date: z.string(),
+});
+
+export const orderSchema = orderSummarySchema.extend({
+    lines: z.array(orderLineSchema),
+    vat_breakdown: z.array(vatBreakdownSchema).nullish(),
+    delivery_notes: z.array(linkedDocumentSchema),
+    invoices: z.array(linkedDocumentSchema),
 });
 
 export const invoicingSettingsSchema = z.looseObject({
@@ -305,6 +362,10 @@ export const isQuoteResponse = schemaGuard(successResponseSchema(quoteSchema));
 export const isInvoiceResponse = schemaGuard(
     successResponseSchema(invoiceSchema),
 );
+export const isOrderResponse = schemaGuard(successResponseSchema(orderSchema));
+export const isOrderListResponse = schemaGuard(
+    paginatedSuccessResponseSchema(z.array(orderSummarySchema)),
+);
 export const isQuoteListResponse = schemaGuard(
     paginatedSuccessResponseSchema(z.array(quoteSummarySchema)),
 );
@@ -332,6 +393,11 @@ export const isDocumentTaxListResponse = schemaGuard(
 export type DocumentLineInput = z.infer<typeof documentLineInputSchema>;
 export type QuoteUserInput = z.infer<typeof quoteUserInputSchema>;
 export type InvoiceUserInput = z.infer<typeof invoiceUserInputSchema>;
+export type OrderUserInput = z.infer<typeof orderUserInputSchema>;
+export type OrderSummary = z.infer<typeof orderSummarySchema>;
+export type OrderLine = z.infer<typeof orderLineSchema>;
+export type Order = z.infer<typeof orderSchema>;
+export type LinkedDocument = z.infer<typeof linkedDocumentSchema>;
 export type DocumentError = z.infer<typeof documentErrorSchema>;
 export type DocumentLine = z.infer<typeof documentLineSchema>;
 export type VatBreakdown = z.infer<typeof vatBreakdownSchema>;

@@ -112,7 +112,11 @@ function isInvoiceSummary(item: Summary): item is InvoiceSummary {
     return "invoice_date" in item;
 }
 
-export function DocumentList({ kind }: { kind: DocumentKind }) {
+export function DocumentList({
+    kind,
+}: {
+    kind: Exclude<DocumentKind, "order">;
+}) {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const route = DOCUMENT_ROUTE[kind];

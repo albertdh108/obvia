@@ -127,8 +127,21 @@ export default function Edit({
     });
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
+    // The expense account only for who sees the accounting (not the
+    // verkoper, decision 26): no request, no field.
+    const seesAccounts = useCan("accounts", "view");
     const accounts = useSelectOptions(
-        useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
+        useCallback(
+            () =>
+                seesAccounts
+                    ? dispatch(selectAccounts({})).unwrap()
+                    : Promise.resolve({
+                          kind: "success" as const,
+                          status: 200,
+                          data: { data: [] },
+                      }),
+            [dispatch, seesAccounts],
+        ),
     );
     const [errors, setErrors] = React.useState<CustomerErrors | null>(null);
     const [beneficiary, setBeneficiary] =
@@ -762,39 +775,41 @@ export default function Edit({
                                 />
                                 <FieldErrorV2 error={errors?.bic} />
                             </Field>
-                            <Field
-                                data-invalid={isInvalidField(
-                                    "expense_account_id",
-                                )}
-                            >
-                                <FieldLabel htmlFor="expense_account_id">
-                                    {t("customers.expense_account")}
-                                </FieldLabel>
-                                <OptionCombobox
-                                    id="expense_account_id"
-                                    options={accounts}
-                                    value={form.expense_account_id ?? ""}
-                                    onChange={(value) => {
-                                        clearError("expense_account_id");
-                                        setFormField(
-                                            "expense_account_id",
-                                            value === "" ? null : value,
-                                        );
-                                    }}
-                                    placeholder={t(
-                                        "invoicing_settings.choose_account",
-                                    )}
-                                    invalid={isInvalidField(
+                            {seesAccounts ? (
+                                <Field
+                                    data-invalid={isInvalidField(
                                         "expense_account_id",
                                     )}
-                                />
-                                <FieldDescription>
-                                    {t("customers.expense_account_hint")}
-                                </FieldDescription>
-                                <FieldErrorV2
-                                    error={errors?.expense_account_id}
-                                />
-                            </Field>
+                                >
+                                    <FieldLabel htmlFor="expense_account_id">
+                                        {t("customers.expense_account")}
+                                    </FieldLabel>
+                                    <OptionCombobox
+                                        id="expense_account_id"
+                                        options={accounts}
+                                        value={form.expense_account_id ?? ""}
+                                        onChange={(value) => {
+                                            clearError("expense_account_id");
+                                            setFormField(
+                                                "expense_account_id",
+                                                value === "" ? null : value,
+                                            );
+                                        }}
+                                        placeholder={t(
+                                            "invoicing_settings.choose_account",
+                                        )}
+                                        invalid={isInvalidField(
+                                            "expense_account_id",
+                                        )}
+                                    />
+                                    <FieldDescription>
+                                        {t("customers.expense_account_hint")}
+                                    </FieldDescription>
+                                    <FieldErrorV2
+                                        error={errors?.expense_account_id}
+                                    />
+                                </Field>
+                            ) : null}
                         </FieldGroup>
                     </FieldSet>
                     {form.is_supplier && ficheEnabled ? (

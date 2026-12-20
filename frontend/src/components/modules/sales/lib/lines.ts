@@ -34,6 +34,8 @@ export interface LineForm {
     discount_type: DiscountType;
     discount_value: string;
     tax_id: string;
+    /** The order line an invoice line invoices (kept when saved again). */
+    sales_order_line_id: string | null;
 }
 
 let nextKey = 0;
@@ -51,6 +53,7 @@ export function emptyLine(taxId = ""): LineForm {
         discount_type: "none",
         discount_value: "",
         tax_id: taxId,
+        sales_order_line_id: null,
     };
 }
 
@@ -103,6 +106,7 @@ export function lineFromDocument(line: DocumentLine): LineForm {
                 ? ""
                 : apiDecimalToInput(line.discount_value),
         tax_id: line.tax_id,
+        sales_order_line_id: line.sales_order_line_id ?? null,
     };
 }
 
@@ -128,6 +132,9 @@ export function toInputLines(lines: LineForm[]): DocumentLineInput[] {
                     ? "0"
                     : priceToApi(line.discount_value),
             tax_id: line.tax_id,
+            ...(line.sales_order_line_id
+                ? { sales_order_line_id: line.sales_order_line_id }
+                : {}),
         }));
 }
 

@@ -112,6 +112,8 @@ export function Todo() {
     const { hasActiveDatabase: company } = useAuth();
     const pack = useCompanyPack();
     const sales = useCan("sales_invoices", "view") && company;
+    const orders = useCan("sales_orders", "view") && company;
+    const deliveries = useCan("deliveries", "view") && company;
     const purchases = useCan("purchase_invoices", "view") && company;
     const bank = useCan("bank", "view") && company;
     const vat =
@@ -123,6 +125,8 @@ export function Todo() {
     const facts: TodoFacts = {
         drafts: {
             sales: useDraftCount("sales", sales),
+            orders: useDraftCount("orders", orders),
+            deliveries: useDraftCount("deliveries", deliveries),
             purchases: useDraftCount("purchases", purchases),
             bank: useDraftCount("bank", bank),
         },

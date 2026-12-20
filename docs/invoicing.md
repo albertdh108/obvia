@@ -164,7 +164,7 @@ calculates every net and total, the client only shows them.
 | Path | Methods |
 |---|---|
 | `/api/invoicing_settings` | GET `/get`, PUT `/update` |
-| `/api/quotes` | `get`, `list` (filter customer, status, date), `create`, `update` (draft only), `delete` (draft only), POST `/issue` (number, status issued), POST `/set_status` (`accepted`, `rejected`), POST `/to_invoice` (creates a draft invoice from the quote, status invoiced), GET `/print` (PDF), POST `/send` (`{ id, to }`) |
+| `/api/quotes` | `get`, `list` (filter customer, status, date), `create`, `update` (draft only), `delete` (draft only), POST `/issue` (number, status issued), POST `/set_status` (`accepted`, `rejected`), POST `/to_invoice` (creates a draft invoice from the quote, status invoiced; refused once the quote has an order), POST `/confirm` (a confirmed order, `sales-orders.md`), GET `/print` (PDF), POST `/send` (`{ id, to }`) |
 | `/api/invoices` | `get`, `list` (filter `kind`, customer, status, date, unpaid later), `create`, `update` (draft only), `delete` (draft only), POST `/finalize` (`{ id, updated_at }`, 409 when changed), POST `/credit` (`{ id }`: draft credit note with the lines of a final invoice), GET `/print` (PDF), POST `/send` (`{ id, to }`) |
 
 A document returns its lines with the calculated `net`, `vat_rate`,

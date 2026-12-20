@@ -24,6 +24,7 @@ import {
     Boxes,
     CalendarRange,
     ChartColumn,
+    ClipboardList,
     Contact,
     Database,
     FileSpreadsheet,
@@ -41,7 +42,9 @@ import {
     NotebookPen,
     NotebookText,
     Package,
+    PackageCheck,
     Receipt,
+    ReceiptEuro,
     ReceiptText,
     Scale,
     ScrollText,
@@ -126,6 +129,16 @@ export const APPS: AppDefinition[] = [
         icon: ShoppingCart,
         items: [
             { url: "/arajanlat/lista", label: "nav.quotes", icon: FileText },
+            {
+                url: "/rendeles/lista",
+                label: "nav.orders",
+                icon: ClipboardList,
+            },
+            {
+                url: "/szamlazando-rendeles",
+                label: "nav.to_invoice",
+                icon: ReceiptEuro,
+            },
             { url: "/szamla/lista", label: "nav.invoices", icon: Receipt },
             {
                 url: "/vevo/lista",
@@ -244,6 +257,11 @@ export const APPS: AppDefinition[] = [
                 also: ["/raktarkeszlet-mozgas", "/raktarkeszlet-foglalas"],
             },
             { url: "/raktar/lista", label: "nav.warehouses", icon: Warehouse },
+            {
+                url: "/szallitolevel/lista",
+                label: "nav.deliveries",
+                icon: PackageCheck,
+            },
         ],
     },
     {
