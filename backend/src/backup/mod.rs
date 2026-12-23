@@ -56,7 +56,6 @@ use uuid::Uuid;
 
 #[cfg(test)]
 mod db_tests;
-mod scram;
 
 /// The version of the backup layout and of `manifest.json`.
 pub const FORMAT: u32 = 1;
@@ -1100,14 +1099,20 @@ async fn rename_database(conn: &mut PgConnection, from: &str, to: &str) -> Resul
 }
 
 /// Creates a login role, or sets its password; the password goes as a
-/// SCRAM verifier when it can, so it is not in the server's statement log.
+/// SCRAM verifier, never in plain text, so it is not in the server's
+/// statement log.
 async fn set_login(
     conn: &mut PgConnection,
     role: &str,
     password: &str,
     create: bool,
 ) -> Result<()> {
-    let secret = scram::verifier(password).unwrap_or_else(|| password.to_string());
+    let secret = crate::common::scram::verifier(password).ok_or_else(|| {
+        anyhow!(
+            "role {role}: the password is not printable ASCII; it is not sent in plain text, \
+             nothing more was changed"
+        )
+    })?;
     let template = if create {
         "SELECT format('CREATE ROLE %I WITH LOGIN PASSWORD %L', $1::text, $2::text)"
     } else {

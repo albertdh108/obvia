@@ -50,11 +50,11 @@ Keep the age private key with the configuration secrets, not with the
 backups. Decrypt with `age -d -i key.txt ... | tar -xf -` before `verify` or
 `restore`.
 
-Restore sends the company passwords to PostgreSQL as SCRAM verifiers, so
-they do not appear in the server's statement log. The server itself still
-sends the password in plain text when it creates a company (`CREATE USER
-... PASSWORD`); with `log_statement = ddl` or `all` it is then in the
-PostgreSQL log (open point).
+The server (when it creates a company) and restore send the company
+passwords to PostgreSQL only as SCRAM-SHA-256 verifiers computed by Obvia,
+never in plain text, so they do not appear in the server's statement log or
+in `pg_stat_statements`. A password that is not printable ASCII is refused
+rather than sent (generated passwords are alphanumeric).
 
 ## Requirements
 
@@ -68,9 +68,20 @@ PostgreSQL log (open point).
   databases (`CREATEDB`); `restore` also needs `CREATEROLE`. The user of
   `main_database` has both, because the server creates companies with it.
 
-The Docker image contains only `obvia_server`. Run `obvia_cli` on the host
-(or a separate container) that reaches the database server, with the same
-configuration.
+The Docker image (`backend/Dockerfile`) contains `obvia_server`,
+`/opt/obvia_cli` and the PostgreSQL client of major version 18 from the
+PostgreSQL apt repository (`PG_MAJOR` build argument, signing key pinned by
+checksum), with `OBVIA_PG_BIN_DIR` set. The commands run inside the
+container, with its configuration (`/opt/config/default.toml`); mount a
+volume for the backups:
+
+    docker compose exec -w /opt backend /opt/obvia_cli backup create --dir /backups
+    docker compose exec -w /opt backend /opt/obvia_cli backup verify /backups/obvia-backup-...
+
+Build the image with `--build-arg OBVIA_GIT_COMMIT=$(git rev-parse HEAD)`
+so the manifests name the commit (the build context has no `.git`; else
+`unknown`). Outside Docker, run `obvia_cli` from the directory that holds
+`config/default.toml`.
 
 ## Making a backup
 
@@ -180,7 +191,7 @@ Then:
 5. Everything is restored under temporary names (`obvia_restore_<pid>_0`,
    ...): the main database, and for each company its login role (created
    with the password from the restored main database, sent as a SCRAM
-   verifier so the password is not in the server's statement log), granted
+   verifier, never in plain text), granted
    to the configured user, and its database owned by that role, restored as
    that role. Every database is compared with the manifest. A failure here
    drops the temporary databases and the roles just created: the server is
@@ -278,6 +289,11 @@ PostgreSQL server it
 - shows that a change after the restore is found by the comparison;
 - with the server still connected, refuses `--overwrite`, then restores
   with `--overwrite --force` over the existing databases and roles.
+
+Next to it, `a_new_company_role_logs_in_with_its_scram_verifier` creates a
+company role the way the server does and checks that PostgreSQL stores a
+SCRAM verifier and that the role logs in with its password; a unit test
+checks that the statement holds the verifier and not the password.
 
 It does not cover: the HTTP server process and the frontend (the API
 router is called directly); self-hosted companies; a restore onto another

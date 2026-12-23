@@ -61,12 +61,16 @@ RUN if [ "$TARGETPLATFORM" = "linux/arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPL
 WORKDIR /opt/backend
 COPY countries /opt/countries
 COPY backend /opt/backend
+# The commit written into backup manifests (docs/backup.md); the build
+# context has no .git: docker build --build-arg OBVIA_GIT_COMMIT=$(git rev-parse HEAD)
+ARG OBVIA_GIT_COMMIT=unknown
+ENV OBVIA_GIT_COMMIT=${OBVIA_GIT_COMMIT}
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
     cargo build --release --target aarch64-unknown-linux-gnu --config target.aarch64-unknown-linux-gnu.linker=\"aarch64-linux-gnu-gcc\"; \
-    cp target/aarch64-unknown-linux-gnu/release/obvia_server /opt; \
+    cp target/aarch64-unknown-linux-gnu/release/obvia_server target/aarch64-unknown-linux-gnu/release/obvia_cli /opt; \
     else \
     cargo build --release; \
-    cp target/release/obvia_server /opt; \
+    cp target/release/obvia_server target/release/obvia_cli /opt; \
     fi
 
 FROM ubuntu:26.04
@@ -81,7 +85,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-dejavu-core \
   && rm -rf /var/lib/apt/lists/*
 
+# pg_dump and pg_restore for obvia_cli backup (docs/backup.md): the client
+# of the server's major version, from the PostgreSQL apt repository (PGDG),
+# signing key pinned by checksum.
+ARG PG_MAJOR=18
+ARG PGDG_ASC_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+  && install -d /usr/share/postgresql-common/pgdg \
+  && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+       https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+  && echo "${PGDG_ASC_SHA256}  /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc" | sha256sum -c - \
+  && . /etc/os-release \
+  && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \
+       > /etc/apt/sources.list.d/pgdg.list \
+  && apt-get update && apt-get install -y --no-install-recommends postgresql-client-${PG_MAJOR} \
+  && apt-get purge -y --auto-remove curl \
+  && rm -rf /var/lib/apt/lists/* \
+  && /usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump --version
+ENV OBVIA_PG_BIN_DIR=/usr/lib/postgresql/${PG_MAJOR}/bin
+
 COPY --from=builder /opt/obvia_server /opt/obvia_server
+COPY --from=builder /opt/obvia_cli /opt/obvia_cli
 COPY --from=builder /opt/backend/templates /opt/templates
 COPY --from=typst /usr/local/bin/typst /usr/local/bin/typst
 

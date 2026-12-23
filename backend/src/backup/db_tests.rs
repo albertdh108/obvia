@@ -785,3 +785,75 @@ async fn backup_and_restore_on_a_database() {
 
     clean(&admin, &prefix).await;
 }
+
+/// The statement that creates a company role carries the SCRAM verifier,
+/// never the password.
+#[test]
+fn the_company_role_statement_holds_no_password() {
+    use crate::manager::tenants::repository::create_user_sql;
+    let password = "Abcdefghij0123456789Abcdefghij0123456789";
+    let sql = create_user_sql("0123abcd", password).unwrap();
+    assert!(
+        sql.starts_with("CREATE USER tenant_0123abcd WITH PASSWORD 'SCRAM-SHA-256$4096:"),
+        "{sql}"
+    );
+    assert!(!sql.contains(password));
+    assert!(create_user_sql("0123abcd", "pässwort").is_err());
+}
+
+/// The server's company creation on a real server: the role it creates
+/// stores a SCRAM verifier and logs in with the generated password. Uses a
+/// fresh random company id (role `tenant_<id>`) and drops the role again.
+#[tokio::test]
+#[ignore]
+async fn a_new_company_role_logs_in_with_its_scram_verifier() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let server = server_of(&url);
+    let admin = pool(&server).await;
+    let tenant = crate::manager::tenants::model::Tenant {
+        id: Uuid::new_v4(),
+        db_password: crate::common::utils::generate_string_csprng(40).unwrap(),
+        ..Default::default()
+    };
+    let role = format!("tenant_{}", tenant.id.simple());
+    let config = app_config(&server, KEY);
+    let mut conn = admin.acquire().await.unwrap();
+    let created = crate::manager::tenants::repository::create_database_user_for_managed(
+        &mut conn, &tenant, &config,
+    )
+    .await;
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT rolpassword FROM pg_authid WHERE rolname = $1")
+            .bind(&role)
+            .fetch_optional(&mut *conn)
+            .await
+            .unwrap()
+            .flatten();
+    let login = Pg {
+        user: role.clone(),
+        password: tenant.db_password.clone(),
+        ..Pg::from_config(&server)
+    }
+    .connect()
+    .await;
+    let logged_in = match login {
+        Ok(c) => c.close().await.is_ok(),
+        Err(_) => false,
+    };
+    let _ = ddl(
+        &mut conn,
+        "SELECT format('DROP ROLE IF EXISTS %I', $1::text)",
+        &[&role],
+    )
+    .await;
+    created.unwrap();
+    assert!(
+        stored
+            .as_deref()
+            .is_some_and(|s| s.starts_with("SCRAM-SHA-256$4096:")),
+        "{stored:?}"
+    );
+    assert!(logged_in, "the company role does not log in");
+}

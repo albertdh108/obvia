@@ -361,8 +361,11 @@ Run these commands from the `frontend/` directory:
 
 **Backend** (from the repository root: the server embeds `countries/`):
 ```bash
-docker build -f backend/Dockerfile -t obvia-backend .
+docker build -f backend/Dockerfile --build-arg OBVIA_GIT_COMMIT=$(git rev-parse HEAD) -t obvia-backend .
 ```
+
+The image holds `obvia_server`, `obvia_cli` and the PostgreSQL 18 client
+(`pg_dump`, `pg_restore`) for backups ([docs/backup.md](docs/backup.md)).
 
 **Frontend:**
 ```bash

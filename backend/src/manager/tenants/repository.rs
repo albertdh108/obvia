@@ -351,7 +351,22 @@ async fn insert_and_connect_with_user(
     Ok(tenant)
 }
 
-async fn create_database_user_for_managed(
+/// `CREATE USER` of a company role with the SCRAM-SHA-256 verifier of its
+/// password: the password itself never reaches PostgreSQL (statement log,
+/// pg_stat_statements). A password that is not printable ASCII is refused
+/// (it would need SASLprep); generated passwords are alphanumeric.
+pub(crate) fn create_user_sql(tenant_name: &str, password: &str) -> RepositoryResult<String> {
+    let verifier = crate::common::scram::verifier(password).ok_or_else(|| {
+        RepositoryError::InvalidInput("the database password must be printable ASCII".into())
+    })?;
+    // safety: the verifier is base64, digits, `$`, `:` and the method name
+    debug_assert!(!verifier.contains(['\'', '\\']));
+    Ok(format!(
+        "CREATE USER tenant_{tenant_name} WITH PASSWORD '{verifier}'"
+    ))
+}
+
+pub(crate) async fn create_database_user_for_managed(
     conn: &mut PgConnection,
     tenant: &Tenant,
     app_config: &AppConfig,
@@ -364,11 +379,10 @@ async fn create_database_user_for_managed(
     let tenant_password = tenant
         .db_password
         .parse::<ValueObjectRequired<DdlParameter>>()?;
-    let create_user_sql = format!(
-        "CREATE USER tenant_{} WITH PASSWORD '{}'",
+    let create_user_sql = create_user_sql(
         tenant_name.as_str()?,     // safety: ValueObject
         tenant_password.as_str()?, // safety: ValueObject
-    );
+    )?;
 
     let _create_user = sqlx::query(AssertSqlSafe(create_user_sql))
         .execute(&mut *conn)

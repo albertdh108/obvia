@@ -18,9 +18,9 @@
  */
 
 //! The SCRAM-SHA-256 verifier of a password (RFC 5802, RFC 7677), in the
-//! form PostgreSQL stores in `pg_authid.rolpassword`. Restore sends the
-//! verifier instead of the password, so the password never reaches the
-//! server's statement log.
+//! form PostgreSQL stores in `pg_authid.rolpassword`. Company creation and
+//! restore send the verifier instead of the password, so the password never
+//! reaches the server (statement log, pg_stat_statements).
 
 use base64::Engine;
 use hmac::{Hmac, KeyInit, Mac};
@@ -65,9 +65,10 @@ fn verifier_with(password: &str, salt: &[u8], iterations: u32) -> String {
 }
 
 /// The verifier with a random salt; `None` for a password PostgreSQL would
-/// normalize first (SASLprep: anything but printable ASCII), which is then
-/// sent as it is.
-pub(super) fn verifier(password: &str) -> Option<String> {
+/// normalize first (SASLprep: anything but printable ASCII). Callers refuse
+/// such a password: it is never sent as plain text. Generated passwords
+/// are alphanumeric.
+pub fn verifier(password: &str) -> Option<String> {
     if password.is_empty() || !password.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
         return None;
     }
@@ -93,6 +94,13 @@ mod tests {
             hex(&pbkdf2(b"password", b"salt", 4096)),
             "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a"
         );
+    }
+
+    #[test]
+    fn the_verifier_holds_no_quote_and_not_the_password() {
+        let v = verifier("Abc123xyz").unwrap();
+        assert!(!v.contains('\'') && !v.contains('\\'));
+        assert!(!v.contains("Abc123xyz"));
     }
 
     #[test]
