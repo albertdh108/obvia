@@ -25,7 +25,6 @@ import { ConditionalCard } from "@/components/ui/card.tsx";
 import { useAppDispatch } from "@/store/hooks.ts";
 import {
     create,
-    get,
     select_list,
 } from "@/components/modules/inventory_movements/lib/slice.ts";
 import { useNavigate, useParams } from "react-router";
@@ -98,7 +97,6 @@ export default function Edit({
             previous ? { ...previous, [field]: null } : previous,
         );
     };
-    const id = React.useMemo(() => params["id"] ?? "", [params]);
     const quantity = useNumberInput({
         showThousandSeparator: true,
         decimalPlaces: 2,
@@ -160,38 +158,11 @@ export default function Edit({
         });
     };
 
+    // Only new movements: a booked movement is corrected by a movement in
+    // the other direction, never changed (PUT /update answers 409).
     useEffect(() => {
-        loadLists().then(() => {
-            if (typeof id === "string" && id.length === 36) {
-                dispatch(get({ uuid: id }))
-                    .unwrap()
-                    .then((result) => {
-                        handleApiResult(result, {
-                            onSuccess: ({ data }) => {
-                                if (data) {
-                                    setForm((previous) => ({
-                                        ...previous,
-                                        inventory_id: data.inventory_id,
-                                        movement_type: data.movement_type,
-                                        tax_id: data.tax_id,
-                                    }));
-                                    quantity.setValue(
-                                        data.quantity
-                                            ? data.quantity.toString()
-                                            : "",
-                                    );
-                                    unitPrice.setValue(data.unit_price ?? "");
-                                }
-                            },
-                        });
-                    })
-                    .catch(() => undefined);
-            }
-        });
-        // quantity is intentionally omitted to avoid infinite loops
-        // They are only used to set initial values and don't need to trigger re-runs
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [dispatch, id, loadLists]);
+        loadLists().catch(() => undefined);
+    }, [loadLists]);
 
     const handleSubmit = useCallback(
         (e: React.SubmitEvent) => {
@@ -272,9 +243,7 @@ export default function Edit({
                 >
                     <FieldSet>
                         <FieldLegend>
-                            {id
-                                ? t("inventory_movements.title_edit")
-                                : t("inventory_movements.title_create")}
+                            {t("inventory_movements.title_create")}
                         </FieldLegend>
                         <FieldGroup>
                             {!routeInventoryId && (
@@ -485,7 +454,7 @@ export default function Edit({
                                 {t("common.cancel")}
                             </Button>
                             <Button type="submit">
-                                {id ? t("common.update") : t("common.create")}
+                                {t("common.create")}
                             </Button>
                         </div>
                     </Field>

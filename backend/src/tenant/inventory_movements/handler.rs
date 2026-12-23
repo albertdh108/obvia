@@ -147,13 +147,14 @@ pub async fn create<A: AppStateInterface>(
 
 #[utoipa::path(
     put, path = "/api/inventory_movements/update", tag = "Inventory Movements",
-    summary = "Update an inventory movement",
+    summary = "Update an inventory movement (not supported)",
+    description = "A booked movement is never changed: the stock on hand is the sum of the movements. Correct it with a movement in the other direction and a new movement. An existing movement answers 409 Conflict.",
     request_body = InventoryMovementUserInputHelper,
     security(("bearer_auth" = [])),
     responses(
-        (status = 200, description = "Movement updated", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::inventory_movements::model::InventoryMovement>),
         (status = 401, description = "Authentication required"),
         (status = 404, description = "Movement not found"),
+        (status = 409, description = "Booked movements cannot be changed"),
         (status = 422, description = "Invalid input")
     )
 )]
@@ -1602,7 +1603,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_update_success() {
+    async fn test_update_booked_movement_is_a_conflict() {
         let active_tenant_id = Uuid::now_v7();
         let user_id = Uuid::now_v7();
         let inventory_movement_id = Uuid::now_v7();
@@ -1636,16 +1637,12 @@ mod tests {
             unit_price: "20".to_string(),
             tax_id: tax_id.to_string(),
         };
-        let user_input = InventoryMovementUserInput::try_from(user_input_helper.clone()).unwrap();
-
         let mut repo = MockInventoryMovementsRepository::new();
-        repo.expect_update()
+        repo.expect_get_by_id()
             .times(1)
-            .with(eq(user_input))
-            .returning({
-                let inventory_movement = inventory_movement.clone();
-                move |_| Ok(inventory_movement.clone())
-            });
+            .with(eq(inventory_movement_id))
+            .return_once(move |_| Ok(inventory_movement));
+        repo.expect_update().times(0);
 
         let mut app_state = MockAppState::new();
         let repo = Arc::new(repo);
@@ -1681,19 +1678,20 @@ mod tests {
 
         let response = app.oneshot(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.status(), StatusCode::CONFLICT);
 
         let response_body = extract_json_response(response).await;
         let expected_body = json!({
-            "meta": null,
-            "data": inventory_movement,
+            "error": {
+                "message": "A könyvelt készletmozgás nem módosítható. Javítsa egy ellentétes mozgással és egy új mozgással."
+            },
         });
 
         assert_eq!(response_body, expected_body);
     }
 
     #[tokio::test]
-    async fn test_update_invalid_out_of_stock() {
+    async fn test_update_unknown_movement_is_not_found() {
         let active_tenant_id = Uuid::now_v7();
         let user_id = Uuid::now_v7();
         let inventory_movement_id = Uuid::now_v7();
@@ -1711,17 +1709,12 @@ mod tests {
             unit_price: "20".to_string(),
             tax_id: tax_id.to_string(),
         };
-        let user_input = InventoryMovementUserInput::try_from(user_input_helper.clone()).unwrap();
-
         let mut repo = MockInventoryMovementsRepository::new();
-        repo.expect_update()
+        repo.expect_get_by_id()
             .times(1)
-            .with(eq(user_input))
-            .return_once(move |_| {
-                Err(RepositoryError::Database(sqlx::Error::Database(
-                    Box::new(MockDatabaseError) as Box<dyn DatabaseError>,
-                )))
-            });
+            .with(eq(inventory_movement_id))
+            .return_once(move |_| Err(RepositoryError::Database(sqlx::Error::RowNotFound)));
+        repo.expect_update().times(0);
 
         let mut app_state = MockAppState::new();
         let repo = Arc::new(repo);
@@ -1757,12 +1750,12 @@ mod tests {
 
         let response = app.oneshot(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
 
         let response_body = extract_json_response(response).await;
         let expected_body = json!({
             "error": {
-                "message": "Nem áll rendelkezésre elegendő készlet a művelet végrehajtásához"
+                "message": "Nem található"
             },
         });
 

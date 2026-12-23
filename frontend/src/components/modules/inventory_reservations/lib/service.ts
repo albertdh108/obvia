@@ -58,6 +58,23 @@ export async function create(
     });
 }
 
+export async function update(
+    input: InventoryReservationUserInput,
+    token: string | null,
+    signal?: AbortSignal,
+): Promise<
+    ApiResult<CreateInventoryReservationResponse, InventoryReservationError>
+> {
+    return apiRequest("/api/inventory_reservations/update", {
+        method: "PUT",
+        token,
+        signal,
+        guard: isCreateInventoryReservationResponse,
+        formErrorGuard: isInventoryReservationError,
+        body: input,
+    });
+}
+
 export async function list(
     params: { inventoryId: string; query: string | null },
     token: string | null,

@@ -27,6 +27,7 @@ import {
     create,
     get,
     select_list,
+    update,
 } from "@/components/modules/inventory_reservations/lib/slice.ts";
 import { useNavigate, useParams } from "react-router";
 import {
@@ -187,8 +188,11 @@ export default function Edit() {
     const handleSubmit = useCallback(
         (e: React.SubmitEvent) => {
             e.preventDefault();
+            // An existing reservation is changed in place (PUT /update);
+            // the server refuses more than is available.
+            const save = id ? update : create;
             dispatch(
-                create({
+                save({
                     input: {
                         id: id || null,
                         ...form,

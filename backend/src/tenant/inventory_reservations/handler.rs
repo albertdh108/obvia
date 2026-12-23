@@ -155,7 +155,7 @@ pub async fn create<A: AppStateInterface>(
         (status = 200, description = "Reservation updated", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::inventory_reservations::model::InventoryReservation>),
         (status = 401, description = "Authentication required"),
         (status = 404, description = "Reservation not found"),
-        (status = 422, description = "Invalid input")
+        (status = 422, description = "Invalid input, another inventory, or not enough stock available")
     )
 )]
 #[instrument(
@@ -1483,6 +1483,13 @@ mod tests {
         };
 
         let mut repo = MockInventoryReservationsRepository::new();
+        repo.expect_get_by_id()
+            .times(1)
+            .with(eq(inventory_reservation.id))
+            .returning({
+                let inventory_reservation = inventory_reservation.clone();
+                move |_| Ok(inventory_reservation.clone())
+            });
         repo.expect_update()
             .times(1)
             .with(eq(user_input))

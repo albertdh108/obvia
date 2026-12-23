@@ -298,12 +298,15 @@ impl InventoryMovementsRepository for PgPool {
         .await?)
     }
 
+    /// Booked movements are not changed (see the service): a correction is a
+    /// new movement. Kept in the trait so callers get an error, not a panic.
     async fn update(
         &self,
         _inventory_movement_user_input: &InventoryMovementUserInput,
     ) -> RepositoryResult<InventoryMovement> {
-        // TODO: implement this function!
-        todo!()
+        Err(RepositoryError::InvalidState(
+            "inventory movements are not updated; book a correcting movement",
+        ))
     }
 
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {

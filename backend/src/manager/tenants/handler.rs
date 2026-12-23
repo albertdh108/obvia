@@ -32,7 +32,6 @@ use crate::manager::tenants::types::{TenantFilterBy, TenantOrderBy};
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use axum::response::Response;
 use std::str::FromStr;
 use std::sync::Arc;
 use tracing::instrument;
@@ -71,39 +70,73 @@ pub async fn create<A: AppStateInterface>(
 
 #[utoipa::path(
     get, path = "/api/tenants/get", tag = "Tenants",
-    summary = "Get the active tenant",
+    summary = "Get a company of the user",
+    params(("uuid" = uuid::Uuid, Query, description = "Company (tenant) ID")),
     security(("bearer_auth" = [])),
     responses(
-        (status = 501, description = "Not implemented")
+        (status = 200, description = "The company", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::manager::tenants::dto::PublicTenant>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Not a company of the user")
     )
 )]
-#[instrument(name = "obvia::manager::tenants::handler::get", skip(_app_state))]
+#[instrument(name = "obvia::manager::tenants::handler::get", skip(app_state))]
 pub async fn get<A: AppStateInterface>(
-    AuthenticatedUser(_claims): AuthenticatedUser,
-    State(_app_state): State<Arc<A>>,
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-) -> Response {
-    todo!();
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
+    Query(payload): Query<TenantIdRequest>,
+) -> HandlerResult {
+    // Only an active member of a company that is not deleted.
+    gate.check_member(claims.sub(), payload.uuid).await?;
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
+    Ok(map_handler_err(
+        SuccessResponseBuilder::<EmptyType, _>::new()
+            .status_code(StatusCode::OK)
+            .data(result)
+            .build(),
+        app_state,
+    )
+    .await?
+    .into_response())
 }
 
 #[utoipa::path(
     get, path = "/api/tenants/get_resolved", tag = "Tenants",
-    summary = "Get the active tenant with resolved details",
+    summary = "Get a company of the user (same as get)",
+    params(("uuid" = uuid::Uuid, Query, description = "Company (tenant) ID")),
     security(("bearer_auth" = [])),
     responses(
-        (status = 501, description = "Not implemented")
+        (status = 200, description = "The company", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::manager::tenants::dto::PublicTenant>),
+        (status = 401, description = "Authentication required"),
+        (status = 404, description = "Not a company of the user")
     )
 )]
 #[instrument(
     name = "obvia::manager::tenants::handler::get_resolved",
-    skip(_app_state)
+    skip(app_state)
 )]
 pub async fn get_resolved<A: AppStateInterface>(
-    AuthenticatedUser(_claims): AuthenticatedUser,
-    State(_app_state): State<Arc<A>>,
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
-) -> Response {
-    todo!();
+    axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
+    Query(payload): Query<TenantIdRequest>,
+) -> HandlerResult {
+    // Only an active member of a company that is not deleted.
+    gate.check_member(claims.sub(), payload.uuid).await?;
+    let service = BaseService::new(Some(&claims), app_state.clone());
+    let result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
+    Ok(map_handler_err(
+        SuccessResponseBuilder::<EmptyType, _>::new()
+            .status_code(StatusCode::OK)
+            .data(result)
+            .build(),
+        app_state,
+    )
+    .await?
+    .into_response())
 }
 
 #[utoipa::path(

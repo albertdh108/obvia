@@ -64,7 +64,6 @@ export function Layout({ children }: { children: ReactNode }) {
         "/raktarkeszlet/lista": "breadcrumb.stock.list",
         "/raktarkeszlet/reszletek": "breadcrumb.stock.view",
         "/raktarkeszlet-mozgas/letrehozas": "breadcrumb.stock_movement.create",
-        "/raktarkeszlet-mozgas/modositas": "breadcrumb.stock_movement.edit",
         "/raktarkeszlet-mozgas/lista": "breadcrumb.stock_movement.list",
         "/raktarkeszlet-mozgas/reszletek": "breadcrumb.stock_movement.view",
         "/raktarkeszlet-foglalas/letrehozas":

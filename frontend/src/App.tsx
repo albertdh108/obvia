@@ -342,11 +342,6 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     {
-        path: "/raktarkeszlet-mozgas/modositas/:id",
-        element: InventoryMovementsEdit,
-        isPrivate: true,
-    },
-    {
         path: "/raktarkeszlet-mozgas/lista/:inventoryId",
         element: InventoryMovementsList,
         isPrivate: true,

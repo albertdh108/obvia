@@ -70,7 +70,7 @@ pub trait TenantsRepository: Send + Sync {
 impl TenantsRepository for PgPool {
     async fn get_by_uuid(&self, uuid: Uuid) -> RepositoryResult<Tenant> {
         Ok(sqlx::query_as::<_, Tenant>(
-            "SELECT * FROM tenants WHERE uuid = $1 AND deleted_at IS NULL",
+            "SELECT * FROM tenants WHERE id = $1 AND deleted_at IS NULL",
         )
         .bind(uuid)
         .fetch_one(self)

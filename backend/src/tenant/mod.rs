@@ -36,6 +36,8 @@ pub mod fiscal_years;
 mod golden_tests;
 pub mod handover_and_acceptance;
 pub mod inventory;
+#[cfg(test)]
+mod inventory_db_tests;
 pub mod inventory_movements;
 pub mod inventory_reservations;
 pub mod invoices;

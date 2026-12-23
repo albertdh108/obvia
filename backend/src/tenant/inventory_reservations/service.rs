@@ -91,6 +91,22 @@ pub enum InventoryReservationsServiceError {
 
     #[error("UuidError: {0}")]
     UuidError(#[from] uuid::Error),
+
+    #[error("Nem áll rendelkezésre elegendő készlet a művelet végrehajtásához")]
+    OutOfStock,
+}
+
+/// A database error that means the reservations would exceed the stock on
+/// hand (check_quantity_available on inventory) becomes OutOfStock.
+fn out_of_stock(e: RepositoryError) -> InventoryReservationsServiceError {
+    match &e {
+        RepositoryError::Database(sqlx::Error::Database(db))
+            if db.constraint() == Some("check_quantity_available") =>
+        {
+            InventoryReservationsServiceError::OutOfStock
+        }
+        _ => e.into(),
+    }
 }
 
 impl From<BaseServiceError> for InventoryReservationsServiceError {
@@ -110,7 +126,8 @@ impl From<InventoryReservationsServiceError> for AppError {
                 AppErrorVisibility::UserFacing,
                 json!({"message": value.to_string()}),
             ),
-            InventoryReservationsServiceError::UnprocessableEntry(_) => Self::new(
+            InventoryReservationsServiceError::UnprocessableEntry(_)
+            | InventoryReservationsServiceError::OutOfStock => Self::new(
                 Level::DEBUG,
                 StatusCode::UNPROCESSABLE_ENTITY,
                 AppErrorVisibility::UserFacing,
@@ -214,7 +231,8 @@ where
                     .ok_or(InventoryReservationsServiceError::Unauthorized)?,
             )?
             .insert(payload.clone(), self.claims()?.sub())
-            .await?)
+            .await
+            .map_err(out_of_stock)?)
     }
     async fn update(
         &self,
@@ -225,15 +243,27 @@ where
                 "Az azonosító megadása kötelező!",
             ));
         }
-        Ok(self
-            .module()
-            .inventory_reservations_repo(
-                self.claims()?
-                    .active_tenant()
-                    .ok_or(InventoryReservationsServiceError::Unauthorized)?,
-            )?
-            .update(payload)
-            .await?)
+        let repo = self.module().inventory_reservations_repo(
+            self.claims()?
+                .active_tenant()
+                .ok_or(InventoryReservationsServiceError::Unauthorized)?,
+        )?;
+        // A reservation stays on its inventory: cancel it and reserve on the
+        // other inventory instead.
+        let id =
+            payload
+                .id
+                .as_uuid()
+                .ok_or(InventoryReservationsServiceError::UnprocessableEntry(
+                    "Az azonosító megadása kötelező!",
+                ))?;
+        let current = repo.get_by_id(id).await?;
+        if Some(current.inventory_id) != payload.inventory_id.as_uuid().ok() {
+            return Err(InventoryReservationsServiceError::UnprocessableEntry(
+                "A foglalás raktárkészlete nem módosítható",
+            ));
+        }
+        Ok(repo.update(payload).await.map_err(out_of_stock)?)
     }
     async fn get(&self, payload: Uuid) -> InventoryReservationsServiceResult<InventoryReservation> {
         Ok(self

@@ -18,7 +18,7 @@
  */
 
 use crate::common::dto::PaginatorMeta;
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::inventory_reservations::dto::user_input::InventoryReservationUserInput;
 use crate::tenant::inventory_reservations::model::{
@@ -30,7 +30,7 @@ use crate::tenant::inventory_reservations::types::{
 use async_trait::async_trait;
 #[cfg(test)]
 use mockall::automock;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 #[cfg_attr(test, automock)]
@@ -233,7 +233,10 @@ impl InventoryReservationsRepository for PgPool {
             Some(v) => Some(v.as_str()?),
             None => None,
         };
-        Ok(sqlx::query_as::<_, InventoryReservation>(
+        let inventory_id = inventory_reservation_user_input.inventory_id.as_uuid()?;
+        let mut tx = self.begin().await?;
+        lock_inventory(&mut tx, inventory_id).await?;
+        let reservation = sqlx::query_as::<_, InventoryReservation>(
             r#"
             INSERT INTO inventory_reservations (
                 inventory_id, quantity, reference_type, reference_id, reserved_until,
@@ -242,7 +245,7 @@ impl InventoryReservationsRepository for PgPool {
             RETURNING *
             "#,
         )
-        .bind(inventory_reservation_user_input.inventory_id.as_uuid()?)
+        .bind(inventory_id)
         .bind(inventory_reservation_user_input.quantity.as_f64()?)
         .bind(reference_type)
         .bind(inventory_reservation_user_input.reference_id.as_uuid())
@@ -253,16 +256,71 @@ impl InventoryReservationsRepository for PgPool {
         )
         .bind(inventory_reservation_user_input.status.as_str()?)
         .bind(sub)
-        .fetch_one(self)
-        .await?)
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(reservation)
     }
+
+    /// Changes quantity, reference, date and status of a reservation. The
+    /// inventory of a reservation does not change: a reservation with another
+    /// inventory_id is not found. The trigger on inventory_reservations
+    /// recomputes quantity_reserved; check_quantity_available on inventory
+    /// refuses the statement (and so the whole change) when the reservations
+    /// would exceed the stock on hand.
     async fn update(
         &self,
-        _inventory_reservation_user_input: &InventoryReservationUserInput,
+        inventory_reservation_user_input: &InventoryReservationUserInput,
     ) -> RepositoryResult<InventoryReservation> {
-        // TODO: implement this function!
-        todo!()
+        let id = inventory_reservation_user_input
+            .id
+            .as_uuid()
+            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
+        let reference_type = match &inventory_reservation_user_input.reference_type {
+            Some(v) => Some(v.as_str()?),
+            None => None,
+        };
+        let inventory_id = inventory_reservation_user_input.inventory_id.as_uuid()?;
+        let mut tx = self.begin().await?;
+        // Same order as a delete (reservation, then its inventory through the
+        // trigger), so the two cannot deadlock.
+        sqlx::query_scalar::<_, Uuid>(
+            "SELECT id FROM inventory_reservations WHERE id = $1 AND inventory_id = $2 FOR UPDATE",
+        )
+        .bind(id)
+        .bind(inventory_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        lock_inventory(&mut tx, inventory_id).await?;
+        let reservation = sqlx::query_as::<_, InventoryReservation>(
+            r#"
+            UPDATE inventory_reservations
+            SET quantity = $3,
+                reference_type = $4,
+                reference_id = $5,
+                reserved_until = $6,
+                status = $7
+            WHERE id = $1 AND inventory_id = $2
+            RETURNING *
+            "#,
+        )
+        .bind(id)
+        .bind(inventory_id)
+        .bind(inventory_reservation_user_input.quantity.as_f64()?)
+        .bind(reference_type)
+        .bind(inventory_reservation_user_input.reference_id.as_uuid())
+        .bind(
+            inventory_reservation_user_input
+                .reserved_until
+                .as_date_naive()?,
+        )
+        .bind(inventory_reservation_user_input.status.as_str()?)
+        .fetch_one(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(reservation)
     }
+
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
         let _ = sqlx::query(
             r#"
@@ -274,4 +332,18 @@ impl InventoryReservationsRepository for PgPool {
         .await?;
         Ok(())
     }
+}
+
+/// Locks the inventory row, so reservations of one inventory are written one
+/// after the other: each statement then sees the reservations committed
+/// before it when the trigger sums them.
+async fn lock_inventory(
+    tx: &mut Transaction<'_, Postgres>,
+    inventory_id: Uuid,
+) -> RepositoryResult<()> {
+    sqlx::query_scalar::<_, Uuid>("SELECT id FROM inventory WHERE id = $1 FOR UPDATE")
+        .bind(inventory_id)
+        .fetch_one(&mut **tx)
+        .await?;
+    Ok(())
 }

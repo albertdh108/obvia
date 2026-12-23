@@ -4445,4 +4445,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Verwachtte u deze uitnodiging niet, negeer dan deze e-mail.",
         fr: "Si vous n’attendiez pas cette invitation, ignorez cet e-mail.",
     },
+    Entry {
+        hu: "A könyvelt készletmozgás nem módosítható. Javítsa egy ellentétes mozgással és egy új mozgással.",
+        en: "A booked stock movement cannot be changed. Correct it with a movement in the opposite direction and a new movement.",
+        nl: "Een geboekte voorraadbeweging kan niet gewijzigd worden. Corrigeer ze met een tegengestelde beweging en een nieuwe beweging.",
+        fr: "Un mouvement de stock comptabilisé ne peut pas être modifié. Corrigez-le par un mouvement inverse et un nouveau mouvement.",
+    },
+    Entry {
+        hu: "A foglalás raktárkészlete nem módosítható",
+        en: "The stock item of a reservation cannot be changed",
+        nl: "Het voorraaditem van een reservering kan niet gewijzigd worden",
+        fr: "L’article de stock d’une réservation ne peut pas être modifié",
+    },
 ];

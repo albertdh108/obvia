@@ -74,6 +74,14 @@ impl From<TenantsServiceError> for AppError {
                 AppErrorVisibility::UserFacing,
                 json!({"message": value.to_string()}),
             ),
+            TenantsServiceError::Repository(RepositoryError::Database(
+                sqlx::Error::RowNotFound,
+            )) => Self::new(
+                Level::DEBUG,
+                StatusCode::NOT_FOUND,
+                AppErrorVisibility::UserFacing,
+                json!({"message": "Nem található"}),
+            ),
             _ => Self::new(
                 Level::ERROR,
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -95,6 +103,7 @@ pub trait TenantService {
         &self,
         get_query: &ResourceQuery<TenantOrderBy, TenantFilterBy>,
     ) -> impl Future<Output = TenantsServiceResult<(PaginatorMeta, Vec<PublicTenant>)>> + Send;
+    fn get(&self, uuid: Uuid) -> impl Future<Output = TenantsServiceResult<PublicTenant>> + Send;
     fn activate(
         &self,
         payload: &TenantIdRequest,
@@ -203,6 +212,13 @@ where
             public_tenants.push(PublicTenant::from(tenant))
         }
         Ok((meta, public_tenants))
+    }
+
+    /// One company of the user; the handler checks the membership first.
+    async fn get(&self, uuid: Uuid) -> TenantsServiceResult<PublicTenant> {
+        Ok(PublicTenant::from(
+            self.module().tenants_repo().get_by_uuid(uuid).await?,
+        ))
     }
 
     async fn activate(&self, payload: &TenantIdRequest) -> TenantsServiceResult<NewTokenResponse> {

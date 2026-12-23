@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
     navigate: vi.fn(),
     toast: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
     list: vi.fn(),
     get: vi.fn(),
 }));
@@ -47,6 +48,7 @@ vi.mock("@/components/modules/inventory_reservations/lib/slice.ts", () => ({
     create: (payload: unknown) => ({ kind: "create", payload }),
     get: (payload: unknown) => ({ kind: "get", payload }),
     select_list: (payload: unknown) => ({ kind: "list", payload }),
+    update: (payload: unknown) => ({ kind: "update", payload }),
 }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
 vi.mock("@/components/modules/inventory/Edit.tsx", () => ({
@@ -105,9 +107,14 @@ describe("reservation editor", () => {
             status: 201,
             data: {},
         });
+        mocks.update.mockResolvedValue({
+            kind: "success",
+            status: 200,
+            data: {},
+        });
         mocks.dispatch.mockImplementation(
             (action: {
-                kind: "create" | "get" | "list";
+                kind: "create" | "update" | "get" | "list";
                 payload: unknown;
             }) => ({ unwrap: () => mocks[action.kind](action.payload) }),
         );
@@ -130,7 +137,7 @@ describe("reservation editor", () => {
         expect(screen.queryByText("Invalid quantity")).not.toBeInTheDocument();
     });
 
-    it("loads an existing reservation and saves via create with its id", async () => {
+    it("loads an existing reservation and saves it via update", async () => {
         mocks.params = { id: "01234567-89ab-cdef-0123-456789abcdef" };
         render(<Edit />);
         await waitFor(() =>
@@ -139,7 +146,8 @@ describe("reservation editor", () => {
         fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
         await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(-1));
         expect(mocks.get).toHaveBeenCalledWith({ uuid: mocks.params.id });
-        expect(mocks.create).toHaveBeenCalledWith({
+        expect(mocks.create).not.toHaveBeenCalled();
+        expect(mocks.update).toHaveBeenCalledWith({
             input: expect.objectContaining({
                 id: mocks.params.id,
                 inventory_id: "old",

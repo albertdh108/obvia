@@ -114,6 +114,29 @@ export const create = createAsyncThunk<
     },
 );
 
+export const update = createAsyncThunk<
+    ApiResult<CreateInventoryReservationResponse, InventoryReservationError>,
+    { input: InventoryReservationUserInput; silent?: boolean },
+    { state: RootState }
+>(
+    "inventory_reservations/update",
+    async ({ input, silent = false }, { getState, dispatch, signal }) => {
+        const refresh = await dispatch(refreshAccessToken({ silent }));
+        if (!refreshAccessToken.fulfilled.match(refresh))
+            return { kind: "aborted" };
+        if (refresh.payload.kind !== "success") return refresh.payload;
+        if (!getState().auth.login.token || isLogoutInProgress())
+            return { kind: "aborted" };
+        const result = await InventoryReservationsApi.update(
+            input,
+            getState().auth.login.token,
+            signal,
+        );
+        if (!silent) notifyApiError(result);
+        return result;
+    },
+);
+
 export const deleteItem = createAsyncThunk<
     ApiResult<DeleteInventoryReservationResponse>,
     { uuid: string; silent?: boolean },

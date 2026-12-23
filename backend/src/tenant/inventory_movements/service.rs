@@ -90,6 +90,11 @@ pub enum InventoryMovementsServiceError {
 
     #[error("Nem áll rendelkezésre elegendő készlet a művelet végrehajtásához")]
     OutOfStock,
+
+    #[error(
+        "A könyvelt készletmozgás nem módosítható. Javítsa egy ellentétes mozgással és egy új mozgással."
+    )]
+    NotEditable,
 }
 
 impl From<BaseServiceError> for InventoryMovementsServiceError {
@@ -126,6 +131,12 @@ impl From<InventoryMovementsServiceError> for AppError {
             InventoryMovementsServiceError::OutOfStock => Self::new(
                 Level::DEBUG,
                 StatusCode::UNPROCESSABLE_ENTITY,
+                AppErrorVisibility::UserFacing,
+                json!({"message": value.to_string()}),
+            ),
+            InventoryMovementsServiceError::NotEditable => Self::new(
+                Level::DEBUG,
+                StatusCode::CONFLICT,
                 AppErrorVisibility::UserFacing,
                 json!({"message": value.to_string()}),
             ),
@@ -219,9 +230,17 @@ where
             Ok(result) => Ok(result),
             Err(e) => match &e {
                 RepositoryError::Database(dbe) => {
-                    if dbe
-                        .to_string()
-                        .contains("Inventory quantity cannot be negative.")
+                    // Negative stock (the trigger), or less stock than is
+                    // reserved (check_quantity_available on inventory).
+                    let below_reserved = matches!(
+                        dbe,
+                        sqlx::Error::Database(db)
+                            if db.constraint() == Some("check_quantity_available")
+                    );
+                    if below_reserved
+                        || dbe
+                            .to_string()
+                            .contains("Inventory quantity cannot be negative.")
                     {
                         Err(InventoryMovementsServiceError::OutOfStock)
                     } else {
@@ -249,27 +268,20 @@ where
             ));
         }
 
-        match self
-            .module()
+        // A booked movement is history: quantity_on_hand is the sum of the
+        // movements. It is corrected by a new movement in the other
+        // direction (and a new one with the right values), never changed.
+        let id = payload
+            .id
+            .as_uuid()
+            .ok_or(InventoryMovementsServiceError::UnprocessableEntry(
+                "Az azonosító megadása kötelező!",
+            ))?;
+        self.module()
             .inventory_movements_repo(self.active_tenant()?)?
-            .update(payload)
-            .await
-        {
-            Ok(result) => Ok(result),
-            Err(e) => match &e {
-                RepositoryError::Database(dbe) => {
-                    if dbe
-                        .to_string()
-                        .contains("Inventory quantity cannot be negative.")
-                    {
-                        Err(InventoryMovementsServiceError::OutOfStock)
-                    } else {
-                        Err(e.into())
-                    }
-                }
-                _ => Err(e.into()),
-            },
-        }
+            .get_by_id(id)
+            .await?;
+        Err(InventoryMovementsServiceError::NotEditable)
     }
     async fn get_resolved(
         &self,
@@ -292,9 +304,17 @@ where
             Ok(result) => Ok(result),
             Err(e) => match &e {
                 RepositoryError::Database(dbe) => {
-                    if dbe
-                        .to_string()
-                        .contains("Inventory quantity cannot be negative.")
+                    // Negative stock (the trigger), or less stock than is
+                    // reserved (check_quantity_available on inventory).
+                    let below_reserved = matches!(
+                        dbe,
+                        sqlx::Error::Database(db)
+                            if db.constraint() == Some("check_quantity_available")
+                    );
+                    if below_reserved
+                        || dbe
+                            .to_string()
+                            .contains("Inventory quantity cannot be negative.")
                     {
                         Err(InventoryMovementsServiceError::OutOfStock)
                     } else {
