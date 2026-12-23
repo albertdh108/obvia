@@ -198,7 +198,7 @@ pub const STATEMENT_SELECT: &str = "
 const LINE_SELECT: &str = "
     SELECT l.id, l.line_no, l.entry_date, l.value_date, l.amount, l.counterparty_name,
         l.counterparty_iban, l.counterparty_bic, l.communication, l.structured_reference,
-        l.bank_reference, l.transaction_code, l.details,
+        l.bank_reference, l.transaction_code, l.details, l.end_to_end_id,
         a.allocated, (l.amount - a.allocated)::NUMERIC(15, 2) as rest,
         (l.amount - a.allocated)::NUMERIC(15, 2) as open_amount,
         CASE WHEN a.allocated = l.amount THEN 'matched'
@@ -351,6 +351,13 @@ async fn suggestions_for(
         suggestion.index = i32::try_from(found.len()).unwrap_or(i32::MAX);
         found.push(suggestion);
     };
+    // Payments and batch payments of the company (docs/payments.md): an
+    // outgoing line not yet matched with their reference or amount.
+    if taken.is_empty() {
+        for suggestion in crate::tenant::payments::matching::suggestions(conn, line).await? {
+            push(&mut found, suggestion);
+        }
+    }
     if let Some(reference) = &line.structured_reference {
         let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
             "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
@@ -384,6 +391,7 @@ async fn suggestions_for(
                     customer_name: Some(d.customer_name),
                     amount: d.open_amount.clone().min(rest.clone()),
                     reason: reason.into(),
+                    covers: Vec::new(),
                 },
             );
         }
@@ -419,6 +427,7 @@ async fn suggestions_for(
                     customer_name: Some(d.customer_name),
                     amount: d.open_amount,
                     reason: "supplier_iban".into(),
+                    covers: Vec::new(),
                 },
             );
         }
@@ -458,6 +467,7 @@ async fn suggestions_for(
                     customer_name: Some(d.customer_name),
                     amount: d.open_amount,
                     reason: "customer_iban".into(),
+                    covers: Vec::new(),
                 },
             );
         }
@@ -497,6 +507,7 @@ async fn suggestions_for(
                     customer_name: Some(d.customer_name),
                     amount: d.open_amount,
                     reason: "contact_iban".into(),
+                    covers: Vec::new(),
                 },
             );
         }
@@ -526,6 +537,7 @@ async fn suggestions_for(
                     customer_name,
                     amount: rest,
                     reason: "counterparty_account".into(),
+                    covers: Vec::new(),
                 },
             );
         }
@@ -917,6 +929,11 @@ async fn insert_allocation(
 /// kinds of evidence are there they point to different documents (and may
 /// be different contacts: a reference of A, the IBAN and amount of B), so
 /// the line is left for the user to choose (issue #8).
+///
+/// A payment or batch payment found by its own reference (the end-to-end
+/// identification, or the batch reference) with exactly the line's amount
+/// is booked when it is the only one and every other piece of evidence
+/// points to a document it pays; otherwise the line is left as well.
 pub(crate) fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion> {
     let by_reference: Vec<&Suggestion> = suggestions
         .iter()
@@ -926,6 +943,21 @@ pub(crate) fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion
         .iter()
         .filter(|s| s.reason == "supplier_iban")
         .collect();
+    let by_payment: Vec<&Suggestion> = suggestions
+        .iter()
+        .filter(|s| s.reason == "batch_reference" || s.reason == "payment_reference")
+        .collect();
+    match by_payment.as_slice() {
+        [] => {}
+        [one] => {
+            let agrees = by_reference
+                .iter()
+                .chain(by_iban.iter())
+                .all(|s| one.covers.contains(&s.target_id));
+            return agrees.then_some(*one);
+        }
+        _ => return None,
+    }
     match (by_reference.as_slice(), by_iban.as_slice()) {
         ([one], []) | ([], [one]) => Some(one),
         _ => None,
@@ -945,6 +977,12 @@ pub(crate) async fn auto_match(
         let Some(one) = automatic_choice(&suggestions) else {
             continue;
         };
+        if matches!(one.target.as_str(), "batch_payment" | "supplier_payment") {
+            if crate::tenant::payments::matching::auto_reconcile(conn, line.id, one, sub).await? {
+                matched += 1;
+            }
+            continue;
+        }
         let request = AllocationRequest {
             line_id: line.id,
             target: match one.target.as_str() {
@@ -1130,8 +1168,8 @@ impl BankStatementsRepository for PgPool {
                     "INSERT INTO bank_statement_lines
                          (statement_id, line_no, entry_date, value_date, amount, counterparty_name,
                           counterparty_iban, counterparty_bic, communication, structured_reference,
-                          bank_reference, transaction_code, details)
-                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                          bank_reference, transaction_code, details, end_to_end_id)
+                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
                 )
                 .bind(id)
                 .bind(i32::try_from(index + 1)?)
@@ -1150,6 +1188,11 @@ impl BankStatementsRepository for PgPool {
                 .bind(line.bank_reference.chars().take(21).collect::<String>())
                 .bind(line.transaction_code.chars().take(8).collect::<String>())
                 .bind(&line.details)
+                .bind(
+                    line.end_to_end_id
+                        .as_ref()
+                        .map(|r| r.chars().take(35).collect::<String>()),
+                )
                 .execute(&mut *tx)
                 .await?;
             }
@@ -1159,6 +1202,7 @@ impl BankStatementsRepository for PgPool {
         for id in &created {
             auto_matched += auto_match(&mut tx, *id, sub).await?;
         }
+        crate::tenant::payments::matching::sync(&mut tx, Some(sub)).await?;
         let mut result = Vec::with_capacity(created.len());
         for id in created {
             result.push(statement_on(&mut tx, id).await?);
@@ -1184,6 +1228,7 @@ impl BankStatementsRepository for PgPool {
             .bind(id)
             .execute(&mut *tx)
             .await?;
+        crate::tenant::payments::matching::sync(&mut tx, None).await?;
         tx.commit().await?;
         Ok(DeleteOutcome::Deleted)
     }
@@ -1536,10 +1581,19 @@ impl BankStatementsRepository for PgPool {
                 .execute(&mut *tx)
                 .await?;
         }
-        sqlx::query("DELETE FROM bank_allocations WHERE id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
+        // A payment is matched as a whole: undoing one of its allocations
+        // on a draft statement undoes the others of the line too.
+        sqlx::query(
+            "DELETE FROM bank_allocations
+             WHERE id = $1
+                OR (journal_entry_id IS NULL
+                    AND (supplier_payment_id, line_id) = (SELECT supplier_payment_id, line_id
+                                                          FROM bank_allocations WHERE id = $1))",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+        crate::tenant::payments::matching::sync(&mut tx, Some(sub)).await?;
         tx.commit().await?;
         Ok(UnallocateOutcome::Removed(statement_id))
     }

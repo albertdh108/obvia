@@ -28,6 +28,7 @@ import { useCan } from "@/components/modules/access/lib/use_access";
 import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { listMembers } from "@/components/modules/access/lib/admin_slice";
 import { transitionalMembers } from "@/components/modules/access/lib/admin";
+import { toApprove } from "@/components/modules/payments/lib/slice";
 import { list as listVatReturns } from "@/components/modules/vat_returns/lib/slice";
 import {
     formatDate,
@@ -82,6 +83,24 @@ function useVatDue(allowed: boolean, dueDays: number | null): VatDue | null {
     return asks ? due : null;
 }
 
+/** The batch payments waiting for approval. */
+function useBatchesToApprove(allowed: boolean): number | undefined {
+    const dispatch = useAppDispatch();
+    const [count, setCount] = useState<number | undefined>(undefined);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(toApprove({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") setCount(result.data.data);
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? count : undefined;
+}
+
 /** The members still on the transitional role lid (overgang). */
 function useTransitional(allowed: boolean): number {
     const dispatch = useAppDispatch();
@@ -122,6 +141,7 @@ export function Todo() {
         pack !== null &&
         pack.reports.includes("vat_returns");
     const administers = useCan("users", "administer") && company;
+    const approves = useCan("payments", "approve") && company;
     const facts: TodoFacts = {
         drafts: {
             sales: useDraftCount("sales", sales),
@@ -132,6 +152,7 @@ export function Todo() {
         },
         vat: useVatDue(vat, pack?.vat_return_due_days ?? null),
         transitional: useTransitional(administers),
+        batchesToApprove: useBatchesToApprove(approves),
     };
     if (!company) return null;
     const lines = todoLines(facts, formatDate);

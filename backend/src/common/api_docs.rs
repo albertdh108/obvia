@@ -194,6 +194,29 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::vat_regimes::imports::handler::update,
         crate::tenant::vat_regimes::imports::handler::delete,
         crate::tenant::vat_regimes::imports::handler::finalize,
+        crate::tenant::payments::handler::payables,
+        crate::tenant::payments::handler::register,
+        crate::tenant::payments::handler::list,
+        crate::tenant::payments::handler::get,
+        crate::tenant::payments::handler::update,
+        crate::tenant::payments::handler::cancel,
+        crate::tenant::payments::handler::vendor,
+        crate::tenant::payments::handler::trust,
+        crate::tenant::payments::handler::method,
+        crate::tenant::payments::handler::get_settings,
+        crate::tenant::payments::handler::save_settings,
+        crate::tenant::payments::handler::batch_list,
+        crate::tenant::payments::handler::batch_get,
+        crate::tenant::payments::handler::batch_create,
+        crate::tenant::payments::handler::batch_update,
+        crate::tenant::payments::handler::batch_cancel,
+        crate::tenant::payments::handler::batch_submit,
+        crate::tenant::payments::handler::batch_validate,
+        crate::tenant::payments::handler::batch_to_approve,
+        crate::tenant::payments::handler::batch_open_bank_lines,
+        crate::tenant::payments::handler::batch_reconcile,
+        crate::tenant::payments::handler::batch_approve,
+        crate::tenant::payments::handler::batch_xml,
         crate::tenant::bank_statements::handler::get,
         crate::tenant::bank_statements::handler::list,
         crate::tenant::bank_statements::handler::import,
@@ -468,7 +491,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 272);
+        assert_eq!(paths.len(), 294);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -497,6 +520,8 @@ mod tests {
             ("/api/fiches_28150/", 4),
             ("/api/annual_accounts/", 6),
             ("/api/opening_balances/", 6),
+            ("/api/payments/", 10),
+            ("/api/batch_payments/", 12),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),
             ("/api/comments/", 2),

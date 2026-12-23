@@ -21,6 +21,8 @@ env:
   # The Typst version of backend/Dockerfile (PDF tests).
   TYPST_VERSION: 0.15.1
   TYPST_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
+  # ISO 20022 pain.001.001.09 schema (iso20022.org), payments XSD test.
+  PAIN001_XSD_SHA256: de038b373e47b0077b1832ddd81f4b2f1eb25d35721f62da1e38b7f5a09fda24
 
 jobs:
   backend:
@@ -48,6 +50,15 @@ jobs:
           typst --version
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
+      # The ISO 20022 schema of the SEPA credit transfer file, for the XSD
+      # test of src/tenant/payments/pain001.rs (not kept in git:
+      # backend/testing/xsd/README.md).
+      - name: pain.001.001.09 schema
+        run: |
+          curl -fsSL -o /tmp/pain.001.001.09.xsd \
+            "https://www.iso20022.org/sites/default/files/documents/messages/pain/schemas/pain.001.001.09.xsd"
+          echo "${PAIN001_XSD_SHA256}  /tmp/pain.001.001.09.xsd" | sha256sum -c -
+          echo "OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd" >> "$GITHUB_ENV"
       - run: cargo test --lib
 
   database:

@@ -203,4 +203,25 @@ describe("the lines of to do", () => {
             decode_url_encoded_get_query(draftQuery(1, "deliveries")).filtering,
         ).toEqual({ filter_by: "agenda", value: "open" });
     });
+
+    it("shows the batch payments waiting for approval", () => {
+        const lines = todoLines(
+            { drafts: {}, vat: null, transitional: 0, batchesToApprove: 2 },
+            (date) => date,
+        );
+        expect(lines).toEqual([
+            {
+                key: "batches",
+                to: "/kifizetes-koteg/lista",
+                text: "todo.batches_to_approve",
+                values: { count: 2 },
+            },
+        ]);
+        expect(
+            todoLines(
+                { drafts: {}, vat: null, transitional: 0, batchesToApprove: 0 },
+                (date) => date,
+            ),
+        ).toEqual([]);
+    });
 });

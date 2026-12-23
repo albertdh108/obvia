@@ -19,6 +19,7 @@
 
 use crate::common::AppStateInterface;
 use crate::common::dto::PaginatorMeta;
+use crate::common::error::RepositoryError;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
@@ -256,6 +257,23 @@ where
                     && s.amount == choice.amount
             })
             .ok_or(AccountingServiceError::Conflict(SUGGESTION_GONE))?;
+        if matches!(
+            suggestion.target.as_str(),
+            "batch_payment" | "supplier_payment"
+        ) {
+            let pool = self.module().get_tenant_pool(self.active_tenant()?)?;
+            let mut tx = pool.begin().await.map_err(RepositoryError::from)?;
+            crate::tenant::payments::matching::accept(
+                &mut tx,
+                line_id,
+                suggestion,
+                false,
+                self.claims()?.sub(),
+            )
+            .await?;
+            tx.commit().await.map_err(RepositoryError::from)?;
+            return Ok(repo.get_full(statement_id).await?);
+        }
         let target = match suggestion.target.as_str() {
             "invoice" => AllocationTarget::Invoice(suggestion.target_id),
             "purchase_invoice" => AllocationTarget::PurchaseInvoice(suggestion.target_id),

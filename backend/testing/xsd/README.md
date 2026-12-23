@@ -16,3 +16,16 @@ unpack all `.xsd` files into one folder (rename `commontypes_v1 (1).xsd` and
     OBVIA_INTERVAT_XSD_DIR=/path/to/folder cargo test xsds
 
 Needs `java` (the JDK validator in `XsdValidate.java`) or `xmllint`.
+
+## SEPA credit transfer (pain.001.001.09)
+
+`src/tenant/payments/pain001.rs` (`validates_against_the_official_xsd`)
+checks the generated file against the ISO 20022 schema. It is not kept in
+git (the ISO 20022 terms allow its use; redistribution is not stated).
+Download it from iso20022.org and run
+
+    curl -fsSL -o /tmp/pain.001.001.09.xsd \
+      https://www.iso20022.org/sites/default/files/documents/messages/pain/schemas/pain.001.001.09.xsd
+    OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd cargo test pain001
+
+CI does the same with a SHA-256 check (`.github/workflows/ci.yml`).

@@ -299,6 +299,22 @@ impl CountryPack for Belgium {
     fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
         Some(ogm::make(year, number))
     }
+    /// The structured communication as Febelfin has it in a credit
+    /// transfer: issuer "BBA", the 12 digits. Only a text that is nothing
+    /// but the reference (`+++123/4567/89002+++`, `***...***`, digits with
+    /// slashes or spaces); otherwise an RF reference, else none.
+    fn creditor_reference(&self, text: &str) -> Option<(&'static str, String)> {
+        let bare = text.trim().trim_matches(|c| c == '+' || c == '*');
+        if !bare.is_empty()
+            && bare
+                .chars()
+                .all(|c| c.is_ascii_digit() || c == '/' || c == ' ')
+            && let Some(digits) = ogm::digits_if_valid(bare)
+        {
+            return Some(("BBA", digits));
+        }
+        crate::countries::eu::rf_compact(text).map(|rf| ("ISO", rf))
+    }
     fn chart_template(&self, name: &str, on: NaiveDate) -> Option<&'static str> {
         match name {
             "be_mar" => chart_of_accounts("mar", on),

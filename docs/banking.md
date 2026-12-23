@@ -19,7 +19,14 @@ purchases (`docs/purchases.md`).
    time for the same counterparty. Always changeable.
 5. **No automatic write-off** of small differences: the invoice stays partly
    paid; the user decides.
-6. **No SEPA payment file** for suppliers yet (later).
+6. **SEPA payment file** for suppliers: built 23 Dec 2026, see
+   [payments.md](payments.md) (payments, batch payments, pain.001,
+   approval). The CODA reader keeps the end-to-end identification of a line
+   (`end_to_end_id`, record 2.2 positions 64-98) for matching a payment;
+   payment suggestions (`batch_reference`, `batch_amount`,
+   `payment_reference`, `payment_iban`) come before the others, and a
+   credit note deducted in a payment is the only allocation with the
+   opposite sign of its line.
 7. **No cash journal** yet (later).
 
 ## Rules

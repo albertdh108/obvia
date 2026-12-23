@@ -65,6 +65,7 @@ pub enum Module {
     PurchaseInvoices,
     Peppol,
     Bank,
+    Payments,
     JournalEntries,
     Accounts,
     Journals,
@@ -100,6 +101,7 @@ impl Module {
             Module::PurchaseInvoices => "purchase_invoices",
             Module::Peppol => "peppol",
             Module::Bank => "bank",
+            Module::Payments => "payments",
             Module::JournalEntries => "journal_entries",
             Module::Accounts => "accounts",
             Module::Journals => "journals",
@@ -170,7 +172,11 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (Module::Company, &[View, Administer]),
     (Module::Users, &[View, Administer]),
     (Module::AuditLog, &[View, Export]),
-    (Module::Contacts, &[View, Create, Update, Delete, Export]),
+    // Approve: mark a vendor's bank account trusted (decision 27).
+    (
+        Module::Contacts,
+        &[View, Create, Update, Delete, Approve, Export],
+    ),
     (Module::Products, &[View, Create, Update, Delete, Export]),
     (Module::Taxes, &[View, Create, Update, Delete, Export]),
     (
@@ -198,6 +204,13 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (Module::Peppol, &[View, Administer]),
     (
         Module::Bank,
+        &[View, Create, Update, Delete, Approve, Post, Export],
+    ),
+    // Supplier payments and batch payments (decision 27): create and update
+    // prepare, approve authorises a batch, post validates it (the SEPA
+    // file is made), export downloads the file, delete cancels.
+    (
+        Module::Payments,
         &[View, Create, Update, Delete, Approve, Post, Export],
     ),
     (

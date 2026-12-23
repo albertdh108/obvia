@@ -195,6 +195,8 @@ export interface TodoFacts {
     drafts: Partial<Record<DraftKind, number>>;
     vat: VatDue | null;
     transitional: number;
+    /** Batch payments waiting for approval (only with payments:approve). */
+    batchesToApprove?: number;
 }
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
@@ -242,6 +244,14 @@ export function todoLines(
                 date: format(vat.due),
             },
             urgent: vat.overdue,
+        });
+    }
+    if (facts.batchesToApprove !== undefined && facts.batchesToApprove > 0) {
+        lines.push({
+            key: "batches",
+            to: "/kifizetes-koteg/lista",
+            text: "todo.batches_to_approve",
+            values: { count: facts.batchesToApprove },
         });
     }
     if (facts.transitional > 0) {

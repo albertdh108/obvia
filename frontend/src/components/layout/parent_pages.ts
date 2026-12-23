@@ -47,6 +47,8 @@ const LIST_TITLES = {
     "bejovo-szamla": "breadcrumb.purchase_invoice.list",
     "vamaru-nyilatkozat": "breadcrumb.import_declaration.list",
     bankkivonat: "breadcrumb.bank_statement.list",
+    kifizetes: "breadcrumb.payment.list",
+    "kifizetes-koteg": "breadcrumb.batch_payment.list",
     "peppol-postafiok": "breadcrumb.peppol_inbox",
     "afa-bevallas": "breadcrumb.vat_return.list",
 } as const satisfies Record<string, ParseKeys>;

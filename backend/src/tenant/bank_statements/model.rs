@@ -82,6 +82,9 @@ pub struct BankLineView {
     pub bank_reference: String,
     pub transaction_code: String,
     pub details: String,
+    /// CODA record 2.2, positions 64-98: for a SEPA credit transfer the
+    /// end-to-end identification (a payment's reference).
+    pub end_to_end_id: Option<String>,
     /// Sum of the allocations (same sign as the amount).
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
@@ -136,7 +139,8 @@ pub struct AllocationView {
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct Suggestion {
     pub index: i32,
-    /// invoice, purchase_invoice, opening_item or account.
+    /// invoice, purchase_invoice, opening_item, account, batch_payment or
+    /// supplier_payment.
     pub target: String,
     pub target_id: Uuid,
     /// Document number, or account code and name.
@@ -148,8 +152,14 @@ pub struct Suggestion {
     #[schema(value_type = String)]
     pub amount: BigDecimal,
     /// structured_reference, structured_reference_amount, supplier_iban, customer_iban,
-    /// contact_iban (an open item of the opening balance) or counterparty_account.
+    /// contact_iban (an open item of the opening balance), counterparty_account;
+    /// for a batch payment or payment (target batch_payment or supplier_payment):
+    /// batch_reference, batch_amount, payment_reference or payment_iban.
     pub reason: String,
+    /// The documents a batch payment or payment pays (automatic matching
+    /// checks that other evidence points to them).
+    #[serde(skip)]
+    pub covers: Vec<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]

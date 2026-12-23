@@ -236,7 +236,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 245);
+    assert_eq!(refused, 268);
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -369,6 +369,7 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
             "PUT /api/invoicing_settings/update",
             "PUT /api/members/roles",
             "PUT /api/owner_profile/update",
+            "PUT /api/payments/settings",
             "PUT /api/roles/update",
         ]
     );

@@ -28,6 +28,7 @@ Written for Obvia from the official texts; listed so their basis is known.
 |---|---|---|---|
 | Belgian VAT return grids per category and rate | `countries/be/vat_return_grids.json`, `countries/be/vat_return_grids_2010.json` | VAT return form 625 and its instructions (FPS Finance) | `docs/vat-return.md`, "As built" |
 | Mapping of MAR accounts to annual-account rubrics | `countries/be/annual_accounts/26.0.15/mapping.json` | the NBB models and the MAR | `docs/year-end.md`, section 9d |
+| Test cases of supplier payment orders: the communication of a bill, credit notes and grouped bills; the amounts and numbers of the grouped batch (Agrolait F1341 42, F1342 12, A1301 5; C2C I1642 11, I1643 41); minimal and hybrid addresses; no execution date in the past | `backend/src/tenant/payments/sepa.rs`, `pain001.rs`, `db_tests.rs` | OCA `bank-payment` 18.0, modules `account_payment_order` (`tests/test_payment_order_outbound.py`) and `account_banking_sepa_credit_transfer` (`tests/test_sct.py`), AGPL-3.0 | rebuilt in Rust from the cases; no code copied; the source is named in the tests (`docs/payments.md`) |
 | Code values of standards used for interoperability (EN 16931 VAT categories UNCL5305, VATEX exemption codes, Peppol EAS schemes, ISO 3166 countries, ISO 4217 currencies, CODA record layout) | in the code and migrations | the standards concerned | code values only; no specification text is copied |
 
 ## Material used but not in the repository
@@ -37,6 +38,7 @@ Fetched by hand for tests or by the build; nothing of it is committed.
 | Material | Used for | Where it is described | Why not in git |
 |---|---|---|---|
 | Intervat XSDs (FPS Finance, v0.9) | `test_xml_validates_against_the_official_xsds` | `backend/testing/xsd/README.md` | published without a licence that allows redistribution |
+| ISO 20022 schema `pain.001.001.09.xsd` (iso20022.org) | `validates_against_the_official_xsd` (SEPA credit transfer file) | `backend/testing/xsd/README.md`; CI downloads it with a SHA-256 check | the ISO 20022 terms allow free use; redistribution is not stated, so it is not committed (as the Intervat XSDs) |
 | Belcotax-on-web JSON schemas (FPS Finance, pre-production October 2026) | `the_file_follows_the_belcotax_schemas` | `backend/testing/belcotax/README.md` | belong to the FPS Finance, not final |
 | CBSO taxonomy package 26.0.15 (National Bank of Belgium) | Arelle test of the XBRL files; regenerating the tables above | `backend/testing/nbb/README.md` | large; only derived tables are kept |
 | Peppol BIS Billing 3.0 and EN 16931 Schematron rules (OpenPeppol, ConnectingEurope) with Saxon-HE and SchXslt | checking the UBL fixtures by hand | `docs/status.md`, "Running it locally" | test tools only |

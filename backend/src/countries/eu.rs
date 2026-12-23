@@ -264,6 +264,16 @@ pub fn rf_reference(reference: &str) -> Option<String> {
     Some(format!("RF{check:02}{reference}"))
 }
 
+/// A valid RF creditor reference without spaces, capitalised.
+pub fn rf_compact(text: &str) -> Option<String> {
+    rf_valid(text).then(|| {
+        text.chars()
+            .filter(|c| !c.is_whitespace())
+            .collect::<String>()
+            .to_uppercase()
+    })
+}
+
 /// Whether a text is a valid RF creditor reference (spaces allowed).
 pub fn rf_valid(text: &str) -> bool {
     let compact: String = text

@@ -21,6 +21,7 @@ import { useParams } from "react-router";
 import React, { useEffect } from "react";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { get_full } from "@/components/modules/customers/lib/slice.ts";
+import { VendorPaymentRows } from "@/components/modules/payments/VendorPaymentRows";
 import { type CustomerFull } from "@/components/modules/customers/lib/interface.ts";
 import {
     Table,
@@ -157,6 +158,11 @@ export default function View() {
                                     ) : null}
                                     {data.is_supplier && ficheEnabled ? (
                                         <BeneficiaryRows customerId={data.id} />
+                                    ) : null}
+                                    {data.is_supplier ? (
+                                        <VendorPaymentRows
+                                            customerId={data.id}
+                                        />
                                     ) : null}
                                     <TableRow>
                                         <TableCell>

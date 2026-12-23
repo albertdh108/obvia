@@ -82,6 +82,12 @@ impl From<BaseServiceError> for AccountingServiceError {
 
 pub type AccountingServiceResult<T> = Result<T, AccountingServiceError>;
 
+impl From<sqlx::Error> for AccountingServiceError {
+    fn from(value: sqlx::Error) -> Self {
+        AccountingServiceError::Repository(RepositoryError::from(value))
+    }
+}
+
 impl AccountingServiceError {
     /// Turns a unique violation into `Duplicate`.
     pub fn duplicate_or(

@@ -297,6 +297,7 @@ pub trait CountryPack: Send + Sync {
     fn chart_templates(&self) -> &[ChartTemplate];
     fn reports(&self) -> &[ReportKind];                      // what the menu shows
     fn bank_formats(&self) -> &[&dyn BankStatementFormat];
+    fn creditor_reference(&self, text: &str) -> Option<(&'static str, String)>;
 }
 ```
 
@@ -311,6 +312,7 @@ pub trait CountryPack: Send + Sync {
 | `account_reference_scheme` | the scheme of the optional reference code on accounts (`accounting_accounts.reference_code`): the chart template fills it per account (`reference_code` in the template JSON), a user can set it on own accounts, an export reads it (XAF in NL) | none | none |
 | `ReportKind` | reports and their routes | VAT return, listings, 281.50, annual account | none |
 | `BankStatementFormat` | read a statement file | CODA | none |
+| `creditor_reference` | whether a payment communication is a structured creditor reference, and its issuer, for the SEPA file (`docs/payments.md`); default ISO 11649 (RF, issuer ISO) | structured communication (issuer BBA), else RF | RF |
 
 ### Manual fields of the VAT return
 

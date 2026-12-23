@@ -174,6 +174,7 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 | purchase_invoices | `purchase_invoices/*`, `import_declarations/*`, `peppol/inbox`, `peppol/xml`, `peppol/fetch`, `peppol/refresh`, `peppol/retry_import` | std; `credit` create; import declaration `finalize` post; `finalize` post; `attachments/get` view, `attachments/upload` and `/delete` update; inbox and xml view; fetch, refresh, retry_import create; `approve` (R6) approve |
 | peppol | `peppol/status`, `peppol/register_company` | view, administer |
 | bank | `bank_statements/*` | std; `import` create; `lines/allocate`, `unallocate`, `accept_suggestion` update; `open_documents` view; `post` post |
+| payments | `payments/*`, `batch_payments/*` ([payments.md](payments.md)) | `payables`, `list`, `get`, `vendor`, settings GET, batch `list`, `get` view; `register`, batch `create` create; `update`, batch `update`, `submit` update; `cancel`, batch `cancel` delete; batch `approve`, `to_approve` approve; batch `validate` post; batch `xml` export; `vendor/trust` contacts.approve; `vendor/method` contacts.update; settings PUT company.administer; batch `open_bank_lines` bank.view; batch `reconcile` bank.update |
 | journal_entries | `journal_entries/*` | std; `post`, `reverse` post |
 | accounts | `accounts/*` | std; `load_template` administer |
 | journals | `journals/*` | std; `create_defaults` administer |
@@ -231,7 +232,7 @@ catalogue. Empty = none.
 | company | all | V | all but AD (decision 26) | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
 | users | all | V | | | | | V | |
 | audit_log | all | V E | all (decision 26) | | | | V E | V E |
-| contacts | all | V C U | all | V C U | V C U | | V E | V E |
+| contacts | all | V C U A (decision 27) | all but A (decision 27) | V C U | V C U | | V E | V E |
 | products | all | V | all | V | V C U | V | V E | V E |
 | taxes | all | V C U | all | V | V | | V E | V E |
 | quotes | all | V | all | V C U D P | | | V E | V E |
@@ -241,6 +242,7 @@ catalogue. Empty = none.
 | purchase_invoices | all | V A P E | all | | V C U D | | V E | V E |
 | peppol | all | V | all | V (decision 21) | | | V | V |
 | bank | all | V C U D P A E | all | | | | V E | V E |
+| payments (decision 27) | all | V C U D A P E | all but A | | | | V | V |
 | journal_entries | all | V C U D P E | all | | | | V E | V E |
 | accounts | all | V C U D | all | | V | | V E | V E |
 | journals | all | V C U Ad | all | | V | | V E | V E |
@@ -424,8 +426,8 @@ repository change is one extra filter per query, in commits of its own.
 |---|---|---|
 | Purchase invoice: whoever registers (`created_by_id`, last editor) does not approve | new approval step: status draft, to approve, approved, final; `approved_by_id` with a check and trigger `approved_by_id <> created_by_id`; a change after approval clears it | R6; this is the open point "Approval of a purchase invoice before it is posted" (`open-points.md`, 3 Dec 2026, "after section 5, when needed") |
 | Purchase invoice: approval required above an amount | company setting (amount, or always, or never) | R6 |
-| Payment authorisation: whoever prepares a payment file does not authorise it | with the SEPA payment file (pain.001, `open-points.md`, 4 Dec 2026): batch prepared (bank.create), authorised (bank.approve) by another user; only an authorised batch can be downloaded | with that open point |
-| Supplier IBAN change | a changed IBAN blocks the supplier in a payment batch until another user confirms it (contacts.approve) | with the payment file |
+| Payment authorisation: whoever prepares a batch payment does not approve it | built 23 Dec 2026 ([payments.md](payments.md)): company setting "approval of batch payments" (on by default); the batch is submitted (payments.update) and approved (payments.approve) by a user who neither created nor submitted it, checked in the handler and by trigger `batch_payments_guard`; only an approved batch can be validated, which makes the pain.001 file. A refused approval is written to `payment_events` and `access_audit` (`sod_refused`). Any change to an approved batch clears the approval | built |
+| Supplier IBAN change | built 23 Dec 2026: a vendor IBAN is "trusted" (Vertrouwd) only after a user with contacts.approve marks it (audited in `payment_events`); a changed IBAN is untrusted again (trigger `customers_iban_trust`) and blocks SEPA payments and validation | built |
 | Roles and users | nobody changes his own roles; the audit log cannot be changed by anyone | R2, R4 |
 | Role conflicts | the role editor and member screen warn when one user can both register and approve purchase invoices, or prepare and authorise payments | R4 |
 
@@ -756,4 +758,5 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 23 | Is an account registered through an invitation active at once? | Yes: the company admin who invited the address vouches for it, and the link confirms the address (approved 18 Dec 2026) |
 | 24 | What does revoking roles from, suspending or removing a member need? | All of that member's permissions (else a user with users.administer could strip a bedrijfsbeheerder who is not the last) (approved 18 Dec 2026) |
 | 25 | May a member be left without a role? | No: a member always keeps at least one role (approved 18 Dec 2026) |
+| 27 | Rights for supplier payments (module payments) | **Proposed, waiting for the owner** (23 Dec 2026). Financieel directeur: payments V C U D A P E and contacts approve (marks a vendor IBAN trusted). Boekhouder: payments and contacts all but approve: prepares payments and batches, validates an approved batch, but approves neither a batch nor a vendor IBAN. Auditor and externe accountant: payments V. Bedrijfsbeheerder: all. Verkoper, aankoper, magazijnmedewerker: none. The company setting "approval of batch payments" (company.administer) is on by default |
 | 26 | Rights for orders and deliveries, and the roles around them | Approved by the owner, 19 Dec 2026. Verkoper: customers, quotes, orders (all but administer) and the invoices of his orders; no view of purchase prices or the accounting (accounts and journals removed). Magazijnmedewerker: only the delivery work (deliveries V U P, products V, warehouses V, stock V C U D, reservations V C U D, company V; contacts and work removed); no orders. Boekhouder: everything except the module users and company administration (deleting the company and its settings stay with the bedrijfsbeheerder; confirmed by the owner, 23 Dec 2026), also closing VAT returns and the year (revises decision 9). Prices of stock movements (the cost) only with purchase_invoices.view until a cost price permission exists. Bedrijfsbeheerder unchanged. Financieel directeur V on orders and deliveries; auditor and externe accountant V E; aankoper V. Two-factor stays required for bedrijfsbeheerder and systeembeheerder (decision 17); with these rights it is advisable for the boekhouder too (not changed, for the owner) |

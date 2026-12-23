@@ -221,9 +221,8 @@ impl AcceptSuggestionInput {
                 errors.insert("target".into(), REQUIRED.into());
                 None
             }
-            t @ ("invoice" | "purchase_invoice" | "opening_item" | "account") => {
-                Some(t.to_string())
-            }
+            t @ ("invoice" | "purchase_invoice" | "opening_item" | "account" | "batch_payment"
+            | "supplier_payment") => Some(t.to_string()),
             _ => {
                 errors.insert("target".into(), TARGET_INVALID.into());
                 None

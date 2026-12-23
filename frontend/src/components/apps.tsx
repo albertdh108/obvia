@@ -19,6 +19,7 @@
 
 import type { ParseKeys } from "i18next";
 import {
+    Banknote,
     BookOpen,
     Building,
     Boxes,
@@ -35,6 +36,7 @@ import {
     HandPlatter,
     Inbox,
     Landmark,
+    Layers,
     ListTodo,
     ListTree,
     MailPlus,
@@ -163,6 +165,16 @@ export const APPS: AppDefinition[] = [
                 url: "/bejovo-szamla/lista",
                 label: "nav.purchase_invoices",
                 icon: ReceiptText,
+            },
+            {
+                url: "/kifizetes/lista",
+                label: "nav.payments",
+                icon: Banknote,
+            },
+            {
+                url: "/kifizetes-koteg/lista",
+                label: "nav.batch_payments",
+                icon: Layers,
             },
             {
                 url: "/peppol-postafiok/lista",

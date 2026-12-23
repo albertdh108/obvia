@@ -157,6 +157,15 @@ pub trait CountryPack: Send + Sync {
     fn payment_reference(&self, _year: i32, _number: i32) -> Option<String> {
         None
     }
+    /// The creditor reference of a supplier's payment reference, for the
+    /// structured remittance information of a SEPA credit transfer: the
+    /// issuer (`Issr`) and the reference (`Ref`). Every country reads the RF
+    /// creditor reference (ISO 11649, issuer "ISO"); a pack adds its own
+    /// national reference (Belgium: the structured communication, issuer
+    /// "BBA"). `None`: the text goes unstructured.
+    fn creditor_reference(&self, text: &str) -> Option<(&'static str, String)> {
+        eu::rf_compact(text).map(|rf| ("ISO", rf))
+    }
     /// What a new company of the country gets (onboarding); only a pack
     /// that can be chosen has it.
     fn setup(&self) -> Option<&'static setup::Setup> {
@@ -209,6 +218,9 @@ impl CountryPack for Legacy {
     // packs.
     fn payment_reference(&self, year: i32, number: i32) -> Option<String> {
         be::Belgium.payment_reference(year, number)
+    }
+    fn creditor_reference(&self, text: &str) -> Option<(&'static str, String)> {
+        be::Belgium.creditor_reference(text)
     }
 }
 

@@ -70,7 +70,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Company, &[V]),
             (Users, &[V]),
             (AuditLog, &[V, E]),
-            (Contacts, &[V, C, U]),
+            // Approve: trusts vendor bank accounts (decision 27).
+            (Contacts, &[V, C, U, A]),
             (Products, &[V]),
             (Taxes, &[V, C, U]),
             (Quotes, &[V]),
@@ -80,6 +81,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (PurchaseInvoices, &[V, A, P, E]),
             (Peppol, &[V]),
             (Bank, &[V, C, U, D, P, A, E]),
+            // Decision 27 (proposed): approves batch payments.
+            (Payments, &[V, C, U, D, A, P, E]),
             (JournalEntries, &[V, C, U, D, P, E]),
             (Accounts, &[V, C, U, D]),
             (Journals, &[V, C, U, AD]),
@@ -105,7 +108,15 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         // also of modules added later; revises decision 9 for him. Company
         // administration (deleting the company, its settings) stays with
         // the bedrijfsbeheerder, who has two-factor (to confirm by the owner).
-        grants: Grants::AllExcept(&[(Users, V), (Users, AD), (Company, AD)]),
+        // Decision 27 (proposed): he prepares, validates and downloads batch
+        // payments but does not approve them, nor trust vendor bank accounts.
+        grants: Grants::AllExcept(&[
+            (Users, V),
+            (Users, AD),
+            (Company, AD),
+            (Payments, A),
+            (Contacts, A),
+        ]),
     },
     StandardRole {
         key: "verkoper",
@@ -183,6 +194,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (PurchaseInvoices, &[V, E]),
             (Peppol, &[V]),
             (Bank, &[V, E]),
+            (Payments, &[V]),
             (JournalEntries, &[V, E]),
             (Accounts, &[V, E]),
             (Journals, &[V, E]),
@@ -217,6 +229,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (PurchaseInvoices, &[V, E]),
             (Peppol, &[V]),
             (Bank, &[V, E]),
+            (Payments, &[V]),
             (JournalEntries, &[V, E]),
             (Accounts, &[V, E]),
             (Journals, &[V, E]),
@@ -390,7 +403,7 @@ mod tests {
         // Decision 26 (owner, 19 Dec 2026).
         // The boekhouder: everything except user and role administration.
         let boekhouder = pairs("boekhouder");
-        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 3);
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 5);
         assert!(!boekhouder.contains(&(Company, AD)));
         assert!(boekhouder.contains(&(Company, V)));
         assert!(!boekhouder.contains(&(Users, V)));
@@ -421,6 +434,31 @@ mod tests {
         assert!(!magazijn.contains(&(Deliveries, D)));
         for module in [SalesOrders, Contacts, Work, Quotes, SalesInvoices] {
             assert!(!magazijn.iter().any(|(m, _)| *m == module), "{module:?}");
+        }
+    }
+
+    /// Decision 27 (proposed, waiting for the owner): payments.
+    #[test]
+    fn payment_rights() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        let boekhouder = pairs("boekhouder");
+        for action in [V, C, U, D, P, E] {
+            assert!(boekhouder.contains(&(Payments, action)), "{action:?}");
+        }
+        assert!(!boekhouder.contains(&(Payments, A)));
+        assert!(!boekhouder.contains(&(Contacts, A)));
+        let directeur = pairs("financieel_directeur");
+        assert!(directeur.contains(&(Payments, A)));
+        assert!(directeur.contains(&(Contacts, A)));
+        for key in ["auditor", EXTERNE_ACCOUNTANT] {
+            let payments: Vec<_> = pairs(key)
+                .into_iter()
+                .filter(|(m, _)| *m == Payments)
+                .collect();
+            assert_eq!(payments, [(Payments, V)], "{key}");
+        }
+        for key in ["verkoper", "aankoper", "magazijnmedewerker"] {
+            assert!(!pairs(key).iter().any(|(m, _)| *m == Payments), "{key}");
         }
     }
 

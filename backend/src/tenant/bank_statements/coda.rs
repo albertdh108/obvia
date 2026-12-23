@@ -100,6 +100,9 @@ pub struct CodaLine {
     pub transaction_code: String,
     /// Globalisation details and information records, one per line.
     pub details: String,
+    /// Record 2.2, positions 64-98: the customer reference, for a SEPA
+    /// credit transfer the end-to-end identification.
+    pub end_to_end_id: Option<String>,
 }
 
 /// Text from position `from` to `to` (1-based, inclusive).
@@ -401,6 +404,7 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                             bank_reference: trimmed(&line, 11, 31),
                             transaction_code: trimmed(&line, 54, 61),
                             details: String::new(),
+                            end_to_end_id: None,
                         },
                         free: if structured {
                             String::new()
@@ -438,6 +442,10 @@ pub fn parse(data: &[u8]) -> Result<Vec<CodaStatement>, CodaError> {
                         let bic = trimmed(&line, 99, 109);
                         if !bic.is_empty() {
                             movement.line.counterparty_bic = Some(bic);
+                        }
+                        let reference = trimmed(&line, 64, 98);
+                        if !reference.is_empty() && reference != "NOTPROVIDED" {
+                            movement.line.end_to_end_id = Some(reference);
                         }
                     }
                     Target::Detail => {
@@ -742,6 +750,42 @@ pub(crate) mod tests {
         let fee = &s.lines[2];
         assert_eq!(fee.amount, money("-2.50"));
         assert_eq!(fee.counterparty_iban, None);
+    }
+
+    /// Record 2.2, positions 64-98: the end-to-end identification of an
+    /// outgoing SEPA credit transfer (a payment's reference).
+    #[test]
+    fn reads_the_end_to_end_identification() {
+        let file = [
+            header(),
+            old_balance(1, 100_000, "140127"),
+            movement(1, 0, -18_150, "Factuur F-2027-0042", false, "150127"),
+            record(&[
+                (1, "22"),
+                (3, "0001"),
+                (7, "0000"),
+                (64, "PAY/2027/00001"),
+                (99, "GEBABEBB"),
+                (126, "1"),
+            ]),
+            movement_3(1, 0, SUPPLIER_IBAN, "Proefleverancier NV", ""),
+            movement(2, 0, -250, "Kosten", false, "150127"),
+            record(&[
+                (1, "22"),
+                (3, "0002"),
+                (7, "0000"),
+                (64, "NOTPROVIDED"),
+                (126, "0"),
+            ]),
+            new_balance(1, 81_600, "150127"),
+            trailer(7, 18_400, 0),
+        ]
+        .join("\r\n");
+        let statements = parse(file.as_bytes()).unwrap();
+        let lines = &statements[0].lines;
+        assert_eq!(lines[0].end_to_end_id.as_deref(), Some("PAY/2027/00001"));
+        assert_eq!(lines[0].counterparty_bic.as_deref(), Some("GEBABEBB"));
+        assert_eq!(lines[1].end_to_end_id, None);
     }
 
     #[test]

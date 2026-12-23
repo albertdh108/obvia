@@ -77,6 +77,7 @@ import {
     uploadAttachment,
 } from "./lib/slice";
 import { Can } from "@/components/modules/access/Can";
+import { PayButton } from "@/components/modules/payments/PayButton";
 import { useCan } from "@/components/modules/access/lib/use_access";
 
 /** The largest attachment the server accepts. */
@@ -649,6 +650,15 @@ export default function View() {
                                     </Button>
                                 </Can>
                             </>
+                        ) : null}
+                        {data.status === "final" && data.kind === "invoice" ? (
+                            <PayButton
+                                supplierId={data.supplier_id}
+                                documentId={data.id}
+                                onPaid={() => {
+                                    void load();
+                                }}
+                            />
                         ) : null}
                         {data.status === "final" && data.kind === "invoice" ? (
                             <Can module="purchase_invoices" action="create">

@@ -44,6 +44,11 @@ GET    /api/audit_log/list audit_log:view
 GET    /api/bank_statements/get bank:view
 GET    /api/bank_statements/list bank:view
 GET    /api/bank_statements/open_documents bank:view
+GET    /api/batch_payments/get payments:view
+GET    /api/batch_payments/list payments:view
+GET    /api/batch_payments/open_bank_lines bank:view
+GET    /api/batch_payments/to_approve payments:approve
+GET    /api/batch_payments/xml payments:export
 GET    /api/countries member
 GET    /api/countries/company member
 GET    /api/countries/legal_mentions member
@@ -98,6 +103,11 @@ GET    /api/onboarding company:view
 GET    /api/opening_balances/get opening_balances:view
 GET    /api/opening_balances/open_items opening_balances:view
 GET    /api/owner_profile/get_full company:view
+GET    /api/payments/get payments:view
+GET    /api/payments/list payments:view
+GET    /api/payments/payables payments:view
+GET    /api/payments/settings payments:view
+GET    /api/payments/vendor payments:view
 GET    /api/peppol/inbox purchase_invoices:view
 GET    /api/peppol/status peppol:view
 GET    /api/peppol/xml derived
@@ -163,6 +173,13 @@ POST   /api/bank_statements/lines/accept_suggestion bank:update
 POST   /api/bank_statements/lines/allocate bank:update
 POST   /api/bank_statements/lines/unallocate bank:update
 POST   /api/bank_statements/post bank:post
+POST   /api/batch_payments/approve payments:approve
+POST   /api/batch_payments/cancel payments:delete
+POST   /api/batch_payments/create payments:create
+POST   /api/batch_payments/reconcile bank:update
+POST   /api/batch_payments/submit payments:update
+POST   /api/batch_payments/update payments:update
+POST   /api/batch_payments/validate payments:post
 POST   /api/comments/post derived
 POST   /api/customers/create contacts:create
 POST   /api/delivery_notes/cancel deliveries:post
@@ -194,6 +211,11 @@ POST   /api/onboarding company:administer
 POST   /api/onboarding/confirm company:administer
 POST   /api/opening_balances/import opening_balances:create
 POST   /api/opening_balances/post opening_balances:post
+POST   /api/payments/cancel payments:delete
+POST   /api/payments/register payments:create
+POST   /api/payments/update payments:update
+POST   /api/payments/vendor/method contacts:update
+POST   /api/payments/vendor/trust contacts:approve
 POST   /api/peppol/fetch purchase_invoices:create
 POST   /api/peppol/refresh sales_invoices:update
 POST   /api/peppol/register_company peppol:administer
@@ -253,6 +275,7 @@ PUT    /api/journals/update journals:update
 PUT    /api/members/roles users:administer
 PUT    /api/opening_balances/save opening_balances:update
 PUT    /api/owner_profile/update company:administer
+PUT    /api/payments/settings company:administer
 PUT    /api/products/update products:update
 PUT    /api/purchase_invoices/update purchase_invoices:update
 PUT    /api/quotes/update quotes:update

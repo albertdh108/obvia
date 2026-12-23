@@ -68,6 +68,13 @@ const BankStatementList = lazy(
 const BankStatementView = lazy(
     () => import("@/components/modules/bank_statements/View"),
 );
+const PaymentList = lazy(() => import("@/components/modules/payments/List"));
+const BatchPayments = lazy(
+    () => import("@/components/modules/payments/Batches"),
+);
+const BatchPaymentView = lazy(
+    () => import("@/components/modules/payments/BatchView"),
+);
 const PeppolInbox = lazy(() => import("@/components/modules/peppol/Inbox"));
 const VatReturnList = lazy(
     () => import("@/components/modules/vat_returns/List"),
@@ -323,6 +330,13 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/naplo/modositas/:id", element: JournalsEdit, isPrivate: true },
     { path: "/naplo/lista", element: JournalsList, isPrivate: true },
     { path: "/bankkivonat/lista", element: BankStatementList, isPrivate: true },
+    { path: "/kifizetes/lista", element: PaymentList, isPrivate: true },
+    { path: "/kifizetes-koteg/lista", element: BatchPayments, isPrivate: true },
+    {
+        path: "/kifizetes-koteg/reszletek/:id",
+        element: BatchPaymentView,
+        isPrivate: true,
+    },
     { path: "/peppol-postafiok/lista", element: PeppolInbox, isPrivate: true },
     { path: "/afa-bevallas/lista", element: VatReturnList, isPrivate: true },
     {

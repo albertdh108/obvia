@@ -47,6 +47,7 @@ pub mod journal_entries;
 pub mod journals;
 pub mod opening_balances;
 pub mod owner_profile;
+pub mod payments;
 pub mod peppol;
 pub mod products;
 pub mod purchase_invoices;

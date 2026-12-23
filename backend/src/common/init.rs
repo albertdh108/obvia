@@ -137,6 +137,7 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::vat_regimes::imports::routes::routes(
             app_state.clone(),
         ))
+        .merge(crate::tenant::payments::routes::routes(app_state.clone()))
         .merge(crate::tenant::bank_statements::routes::routes(
             app_state.clone(),
         ))
