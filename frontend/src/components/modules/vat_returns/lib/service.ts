@@ -73,11 +73,12 @@ export function create(
 }
 
 /** The grids entered by hand, as text; "" clears a grid. */
+/** The typed-in grids by form grid, as the return's `manual_fields`
+ * define them; "" clears one. */
 export interface ManualGridsInput {
     id: string;
     updated_at: string;
-    grid_61: string;
-    grid_62: string;
+    grids: Record<string, string>;
 }
 
 export function update(
@@ -91,13 +92,7 @@ export function update(
         signal,
         guard: isVatReturnResponse,
         formErrorGuard: isVatReturnError,
-        body: {
-            ...input,
-            manual_grids: {
-                "61": input.grid_61,
-                "62": input.grid_62,
-            },
-        },
+        body: input,
     });
 }
 

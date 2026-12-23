@@ -19,11 +19,14 @@
 
 import { describe, expect, it } from "vitest";
 import {
+    editableCodes,
+    fieldLabel,
     GRID_SECTIONS,
     gridAmount,
     hasLines,
     isAbolishedGrid,
-    isManualGrid,
+    isTypedIn,
+    manualField,
 } from "./grids";
 import { documentLink, manualToApi, previousQuarter } from "./helpers";
 
@@ -42,21 +45,53 @@ describe("grids", () => {
         ]);
     });
 
-    it("have lines except the manual and balance grids", () => {
-        expect(hasLines("03")).toBe(true);
-        expect(hasLines("61")).toBe(false);
-        expect(hasLines("71")).toBe(false);
-        // Grid 91 is abolished: not typed in, no lines.
-        expect(isManualGrid("91")).toBe(false);
+    // The typed-in grids come from the server's field definition.
+    const current = {
+        manual_fields: [
+            { code: "61", editable: true, label: { nl: "Regularisaties" } },
+            { code: "62", editable: true },
+        ],
+        manual_grids: {},
+    };
+    const older = {
+        manual_fields: [
+            ...current.manual_fields,
+            { code: "91", editable: false },
+        ],
+        manual_grids: { "91": "99.00" },
+    };
+
+    it("have lines except the typed-in and balance grids", () => {
+        expect(hasLines(current, "03")).toBe(true);
+        expect(hasLines(current, "61")).toBe(false);
+        expect(hasLines(current, "71")).toBe(false);
+        // Grid 91 is abolished: never editable, no lines.
         expect(isAbolishedGrid("91")).toBe(true);
-        expect(hasLines("91")).toBe(false);
-        expect(isManualGrid("59")).toBe(false);
+        expect(hasLines(current, "91")).toBe(false);
+        expect(isTypedIn(current, "59")).toBe(false);
+        // A grid typed in by another pack's form, by its definition.
+        expect(
+            hasLines({ manual_fields: [{ code: "1d", editable: true }] }, "1d"),
+        ).toBe(false);
+    });
+
+    it("follow the server's field definition per return", () => {
+        expect(editableCodes(current)).toEqual(["61", "62"]);
+        expect(editableCodes(older)).toEqual(["61", "62"]);
+        expect(manualField(older, "91")?.editable).toBe(false);
+        expect(editableCodes({ manual_fields: null })).toEqual([]);
+        expect(fieldLabel(manualField(current, "61"), "nl-BE")).toBe(
+            "Regularisaties",
+        );
+        expect(fieldLabel(manualField(current, "61"), "fr")).toBeUndefined();
+        expect(fieldLabel(manualField(current, "62"), "nl")).toBeUndefined();
     });
 
     it("read amounts from grids, manual grids and totals", () => {
         const data = {
             grids: { "03": "1000.00", "54": 210, "61": "5.00" },
             manual_grids: { "61": "12.50" },
+            manual_fields: current.manual_fields,
             total_due: "222.50",
             total_refund: null,
         };

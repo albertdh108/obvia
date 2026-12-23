@@ -237,6 +237,13 @@ pub struct CompanyPack {
     pub pack: String,
     /// Keys of the reports, as the routes (`vat_returns`, `fiches_28150`...).
     pub reports: Vec<String>,
+    /// The reports Obvia has for other countries but not for this one: the
+    /// screens say they are not available here instead of showing another
+    /// country's forms.
+    pub unavailable_reports: Vec<String>,
+    /// The company's country is not known: it works as before the packs
+    /// (the legacy pack) until the owner chooses it.
+    pub legacy: bool,
     /// Days after the end of a VAT return period by which it is due;
     /// `null`: the pack has no such rule.
     pub vat_return_due_days: Option<u32>,
@@ -258,6 +265,12 @@ pub fn company_pack_view(country: Option<String>) -> CompanyPack {
         country,
         pack: pack.country().to_string(),
         reports: owned(pack.reports()),
+        unavailable_reports: crate::countries::REPORTS
+            .iter()
+            .filter(|r| !pack.reports().contains(r))
+            .map(|r| (*r).to_string())
+            .collect(),
+        legacy: crate::countries::is_legacy(pack),
         vat_return_due_days: pack.vat_return_due_days(),
         bank_formats: owned(pack.bank_formats()),
         chart_templates: owned(pack.chart_templates()),
@@ -470,14 +483,23 @@ mod tests {
         assert_eq!(hu.vat_return_due_days, None);
         assert!(hu.chart_templates.is_empty());
         assert_eq!(hu.currency.as_deref(), Some("HUF"));
-        // Unknown country or a country without a pack: no reports, but CODA
-        // and the Belgian chart as before the packs.
-        for legacy in [None, Some("NL".to_string())] {
-            let view = company_pack_view(legacy);
-            assert_eq!(view.pack, "");
-            assert!(view.reports.is_empty());
-            assert_eq!(view.bank_formats, ["coda"]);
-        }
+        assert!(be.unavailable_reports.is_empty() && !be.legacy);
+        assert_eq!(hu.unavailable_reports, crate::countries::REPORTS);
+        assert!(!hu.legacy);
+        // Unknown country: no reports, but CODA and the Belgian chart as
+        // before the packs.
+        let legacy = company_pack_view(None);
+        assert_eq!(legacy.pack, "");
+        assert!(legacy.reports.is_empty() && legacy.legacy);
+        assert_eq!(legacy.bank_formats, ["coda"]);
+        // A known country without a pack (issue #7): nothing Belgian, and
+        // the screens are told what is not available.
+        let nl = company_pack_view(Some("NL".to_string()));
+        assert_eq!(nl.pack, "");
+        assert!(!nl.legacy);
+        assert!(nl.reports.is_empty() && nl.bank_formats.is_empty());
+        assert!(nl.chart_templates.is_empty());
+        assert_eq!(nl.unavailable_reports, crate::countries::REPORTS);
     }
 
     #[test]

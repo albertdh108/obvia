@@ -25,7 +25,7 @@ use crate::tenant::journal_entries::dto::user_input::{
 };
 use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{insert_lines, number_and_post};
-use crate::tenant::vat_return::pack::{Filing, Pack, ReturnTotals};
+use crate::tenant::vat_return::pack::{Filing, ManualField, Pack, ReturnTotals};
 use crate::tenant::vat_return::period::{
     declarant_on, file_period, grid_sums, period_end, period_start_of,
 };
@@ -33,7 +33,6 @@ use crate::tenant::vat_return::record::{
     ENTRIES_WITHOUT_GRIDS, NO_GRIDS, has_vat_return, pack_on, regrade_period,
 };
 use crate::tenant::vat_return::xml::{self, XmlError, amount};
-use crate::tenant::vat_returns::dto::EDITABLE_GRIDS;
 use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, XmlFile};
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
@@ -63,6 +62,8 @@ pub enum UpdateOutcome {
     Updated,
     Changed,
     Closed,
+    /// A grid that is not an editable field of the return's form.
+    NotEditable(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -111,6 +112,8 @@ pub trait VatReturnsRepository: Send + Sync {
         updated_at: DateTime<Utc>,
         manual: BTreeMap<String, String>,
     ) -> RepositoryResult<UpdateOutcome>;
+    /// The grids typed in on the form of the return's period.
+    async fn manual_fields(&self, id: Uuid) -> RepositoryResult<Vec<ManualField>>;
     async fn close(
         &self,
         id: Uuid,
@@ -124,7 +127,7 @@ pub trait VatReturnsRepository: Send + Sync {
     async fn delete(&self, id: Uuid) -> RepositoryResult<DeleteOutcome>;
 }
 
-const ROW_SELECT: &str = "SELECT r.id, r.period_start, r.period_end, r.status, r.grids,
+const ROW_SELECT: &str = "SELECT r.id, r.period_start, r.period_end, r.status, r.country, r.grids,
         r.manual_grids, r.settlement_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
              ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
@@ -149,20 +152,20 @@ fn decimal_map(value: &Value) -> BTreeMap<String, BigDecimal> {
         .unwrap_or_default()
 }
 
-/// The manual grids after an update: the editable grids as entered (an
+/// The manual grids after an update: the grids named as entered (an
 /// empty one removed), every other stored grid kept (grid 91 of an older
-/// return, no longer editable, is not lost).
+/// return, read-only, is not lost).
 fn merge_manual(stored: &Value, entered: BTreeMap<String, String>) -> BTreeMap<String, String> {
     let mut merged: BTreeMap<String, String> = stored
         .as_object()
         .map(|m| {
             m.iter()
-                .filter(|(k, _)| !EDITABLE_GRIDS.contains(&k.as_str()))
+                .filter(|(k, _)| !entered.contains_key(k.as_str()))
                 .filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string())))
                 .collect()
         })
         .unwrap_or_default();
-    merged.extend(entered);
+    merged.extend(entered.into_iter().filter(|(_, v)| !v.is_empty()));
     merged
 }
 
@@ -242,25 +245,36 @@ async fn totals_on(
     Ok(pack.totals(&computed, &manual))
 }
 
-/// The grids a return is shown with: the company's pack, or the Belgian
-/// grids of its period when the pack has none (as before the packs), so a
-/// return stays viewable.
-async fn view_pack(conn: &mut PgConnection, row: &VatReturnRow) -> RepositoryResult<&'static Pack> {
-    crate::countries::pack_for(conn)
-        .await?
-        .vat_return(row.period_start)
-        .or_else(|| crate::countries::be::vat_return_pack(row.period_start))
-        .ok_or(RepositoryError::VatRule(NO_GRIDS))
+/// The grids a return is shown with: those of the pack it was made with
+/// (its `country`), in the version of its period. Never another country's:
+/// a return made before the packs is marked Belgian by its migration, so
+/// it keeps the Belgian grids also when the company has no pack with a VAT
+/// return.
+fn view_pack(row: &VatReturnRow) -> RepositoryResult<&'static Pack> {
+    row_pack(&row.country, row.period_start).ok_or(RepositoryError::VatRule(NO_GRIDS))
+}
+
+fn row_pack(country: &str, start: NaiveDate) -> Option<&'static Pack> {
+    crate::countries::pack(country)
+        .vat_return(start)
+        .filter(|p| p.country == country)
 }
 
 async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult<VatReturnView> {
-    let pack = view_pack(conn, &row).await?;
+    let pack = view_pack(&row)?;
     let totals = totals_on(conn, pack, &row).await?;
-    // The balance of the return without the manual grids 61 and 62, which
-    // the settlement entry does not book: positive is to pay.
+    // The balance of the return without the manual grids the settlement
+    // entry does not book (Belgium: 61 and 62): positive is to pay.
     let manual = decimal_map(&row.manual_grids);
-    let manual_grid = |code: &str| manual.get(code).cloned().unwrap_or_default();
-    let return_due = (&totals.due - manual_grid("61")) - (&totals.deductible - manual_grid("62"));
+    let not_booked = |codes: &[String]| -> BigDecimal {
+        codes
+            .iter()
+            .filter(|c| pack.form.not_booked.contains(c))
+            .filter_map(|c| manual.get(c))
+            .fold(BigDecimal::zero(), |s, v| s + v)
+    };
+    let return_due = (&totals.due - not_booked(&pack.form.due))
+        - (&totals.deductible - not_booked(&pack.form.deductible));
     let ledger_due = ledger_due_on(conn, &row).await?;
     let entries_without_grids = count_without_grids(conn, &row).await?;
     let grid = |code: &str| {
@@ -284,6 +298,8 @@ async fn view_on(conn: &mut PgConnection, row: VatReturnRow) -> RepositoryResult
         entries_without_grids,
         grids: text_map(&totals.grids),
         manual_grids: text_map(&decimal_map(&row.manual_grids)),
+        manual_fields: pack.form.manual_definition(),
+        country: row.country,
         status: row.status,
         settlement_entry_id: row.settlement_entry_id,
         settlement_entry_display_number: row.settlement_entry_display_number,
@@ -436,16 +452,17 @@ impl VatReturnsRepository for PgPool {
         };
         // Grids for the period itself, or NO_GRIDS: a return that could
         // never be closed is not made.
-        if pack_on(&mut tx, start).await?.is_none() {
+        let Some(pack) = pack_on(&mut tx, start).await? else {
             return Ok(CreateOutcome::NoPack);
-        }
+        };
         let id: Option<Uuid> = sqlx::query_scalar(
-            "INSERT INTO vat_returns (period_start, period_end, created_by_id) VALUES ($1, $2, $3)
-             ON CONFLICT DO NOTHING RETURNING id",
+            "INSERT INTO vat_returns (period_start, period_end, created_by_id, country)
+             VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id",
         )
         .bind(start)
         .bind(end)
         .bind(sub)
+        .bind(&pack.country)
         .fetch_optional(&mut *tx)
         .await
         .or_else(|e| match &e {
@@ -467,8 +484,15 @@ impl VatReturnsRepository for PgPool {
         manual: BTreeMap<String, String>,
     ) -> RepositoryResult<UpdateOutcome> {
         let mut tx = self.begin().await?;
-        let (status, current, stored): (String, DateTime<Utc>, Value) = sqlx::query_as(
-            "SELECT status, updated_at, manual_grids FROM vat_returns WHERE id = $1 FOR UPDATE",
+        let (status, current, stored, country, start): (
+            String,
+            DateTime<Utc>,
+            Value,
+            String,
+            NaiveDate,
+        ) = sqlx::query_as(
+            "SELECT status, updated_at, manual_grids, country, period_start FROM vat_returns
+             WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
         .fetch_one(&mut *tx)
@@ -479,6 +503,17 @@ impl VatReturnsRepository for PgPool {
         if current != updated_at {
             return Ok(UpdateOutcome::Changed);
         }
+        // The service checked the grids against the same definition; the
+        // draft is not touched when one is no editable field.
+        let fields = row_pack(&country, start)
+            .map(|p| p.form.manual_definition())
+            .unwrap_or_default();
+        if let Some(code) = manual
+            .keys()
+            .find(|code| !fields.iter().any(|f| &f.code == *code && f.editable))
+        {
+            return Ok(UpdateOutcome::NotEditable(code.clone()));
+        }
         sqlx::query("UPDATE vat_returns SET manual_grids = $2 WHERE id = $1")
             .bind(id)
             .bind(serde_json::to_value(merge_manual(&stored, manual)).unwrap_or_default())
@@ -486,6 +521,12 @@ impl VatReturnsRepository for PgPool {
             .await?;
         tx.commit().await?;
         Ok(UpdateOutcome::Updated)
+    }
+
+    async fn manual_fields(&self, id: Uuid) -> RepositoryResult<Vec<ManualField>> {
+        let mut conn = self.acquire().await?;
+        let row = row_on(&mut conn, id).await?;
+        Ok(view_pack(&row)?.form.manual_definition())
     }
 
     async fn close(
@@ -521,7 +562,11 @@ impl VatReturnsRepository for PgPool {
         if earlier {
             return Ok(CloseOutcome::EarlierOpen);
         }
-        let Some(pack) = pack_on(&mut tx, row.period_start).await? else {
+        let Some(pack) = pack_on(&mut tx, row.period_start)
+            .await?
+            // Closed and filed only under the pack it was made with.
+            .filter(|p| p.country == row.country)
+        else {
             return Ok(CloseOutcome::NoPack);
         };
         let (Some(payable), Some(recoverable)) = (
@@ -683,7 +728,7 @@ impl VatReturnsRepository for PgPool {
         let mut conn = self.acquire().await?;
         let row = row_on(&mut conn, id).await?;
         // The stored codes of the period that count in this form grid.
-        let pack = view_pack(&mut conn, &row).await?;
+        let pack = view_pack(&row)?;
         let stored: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT g.grid FROM accounting_line_vat_grids g
              JOIN accounting_entry_lines l ON l.id = g.line_id
@@ -789,7 +834,11 @@ impl VatReturnsRepository for PgPool {
                 content: stored.unwrap_or_default(),
             }));
         }
-        let Some(pack) = pack_on(&mut conn, row.period_start).await? else {
+        let Some(pack) = pack_on(&mut conn, row.period_start)
+            .await?
+            // Closed and filed only under the pack it was made with.
+            .filter(|p| p.country == row.country)
+        else {
             return Ok(XmlOutcome::NoPack);
         };
         let totals = totals_on(&mut conn, pack, &row).await?;
@@ -837,16 +886,29 @@ mod merge_tests {
     use serde_json::json;
 
     /// Saving the grids of an older draft keeps its stored grid 91, which
-    /// the form no longer carries; 61 and 62 are replaced, an empty one
-    /// removed.
+    /// the form no longer carries; the grids named are replaced, an empty
+    /// one removed.
     #[test]
     fn saving_keeps_grids_no_longer_editable() {
         let stored = json!({"61": "5.00", "62": "7.00", "91": "1200.00"});
-        let entered = BTreeMap::from([("61".to_string(), "10.00".to_string())]);
+        let entered = BTreeMap::from([
+            ("61".to_string(), "10.00".to_string()),
+            ("62".to_string(), String::new()),
+        ]);
         assert_eq!(
             merge_manual(&stored, entered),
             BTreeMap::from([
                 ("61".to_string(), "10.00".to_string()),
+                ("91".to_string(), "1200.00".to_string()),
+            ])
+        );
+        // A grid not named stays as stored.
+        let entered = BTreeMap::from([("62".to_string(), "1.00".to_string())]);
+        assert_eq!(
+            merge_manual(&stored, entered),
+            BTreeMap::from([
+                ("61".to_string(), "5.00".to_string()),
+                ("62".to_string(), "1.00".to_string()),
                 ("91".to_string(), "1200.00".to_string()),
             ])
         );

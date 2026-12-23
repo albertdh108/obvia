@@ -41,7 +41,7 @@ import { useAppDispatch } from "@/store/hooks.ts";
 import { formatDate } from "@/components/modules/accounting_shared/format";
 import type { GridLine } from "./lib/schemas";
 import { lines as fetchLines, withoutGrids } from "./lib/slice";
-import type { GridCode } from "./lib/grids";
+import { type GridCode, isLayoutGrid } from "./lib/grids";
 import { documentLink } from "./lib/helpers";
 
 /** The lines behind one grid of a return, or (grid "none") the
@@ -52,7 +52,7 @@ export function GridLinesDialog({
     onClose,
 }: {
     returnId: string;
-    grid: GridCode | "none";
+    grid: string;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -92,7 +92,9 @@ export function GridLinesDialog({
                     <DialogDescription>
                         {grid === "none"
                             ? t("vat.without_grids_description")
-                            : t(`vat.grids.g${grid}`)}
+                            : isLayoutGrid(grid)
+                              ? t(`vat.grids.g${grid as GridCode}`)
+                              : null}
                     </DialogDescription>
                 </DialogHeader>
                 {rows === null ? null : rows.length === 0 ? (

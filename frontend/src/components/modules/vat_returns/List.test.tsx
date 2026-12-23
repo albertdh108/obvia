@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
     navigate: vi.fn(),
     toast: vi.fn(),
     responses: {} as Record<string, unknown>,
+    pack: null as unknown,
 }));
 
 vi.mock("react-router", () => ({
@@ -47,6 +48,9 @@ vi.mock("react-router", () => ({
     ),
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
+vi.mock("@/components/modules/countries/lib/use_company_pack", () => ({
+    useCompanyPack: () => mocks.pack,
+}));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
 vi.mock("./lib/slice", () => {
     const action = (kind: string) => (payload: unknown) => ({ kind, payload });
@@ -76,6 +80,7 @@ beforeEach(() => {
     mocks.navigate.mockReset();
     mocks.toast.mockReset();
     mocks.responses = {};
+    mocks.pack = null;
     mocks.dispatch.mockImplementation((action: { kind: string }) => ({
         unwrap: async () => ok(mocks.responses[action.kind] ?? []),
     }));
@@ -111,6 +116,41 @@ describe("vat return list", () => {
             ),
         );
         expect(calls("create")[0].payload).toEqual({ period_start: "" });
+    });
+
+    it("says when the company's country has no VAT return", async () => {
+        // The server's answer for a country without a pack: no Belgian
+        // form, no new return; the returns made before stay listed.
+        mocks.pack = {
+            country: "NL",
+            pack: "",
+            reports: [],
+            unavailable_reports: ["vat_returns", "vat_listings"],
+            bank_formats: [],
+            chart_templates: [],
+        };
+        mocks.responses["list"] = [
+            {
+                id: "vr-1",
+                period_start: "2027-01-01",
+                period_end: "2027-03-31",
+                status: "closed",
+                country: "BE",
+                grids: {},
+                total_due: "117.50",
+                total_refund: "0.00",
+            },
+        ];
+        render(<List />);
+        expect(await screen.findByTestId("vat-unavailable")).toHaveTextContent(
+            "NL",
+        );
+        expect(
+            screen.queryByRole("button", { name: /Új bevallás/ }),
+        ).toBeNull();
+        expect(await screen.findByTestId("return-row")).toHaveTextContent(
+            "117,50",
+        );
     });
 });
 

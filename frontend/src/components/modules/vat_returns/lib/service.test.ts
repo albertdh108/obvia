@@ -93,8 +93,7 @@ describe("vat returns service", () => {
             {
                 id: "vr-1",
                 updated_at: "v1",
-                grid_61: "12.50",
-                grid_62: "",
+                grids: { "61": "12.50", "62": "" },
             },
             "token",
         );
@@ -104,9 +103,7 @@ describe("vat returns service", () => {
         expect(JSON.parse(init.body as string)).toEqual({
             id: "vr-1",
             updated_at: "v1",
-            grid_61: "12.50",
-            grid_62: "",
-            manual_grids: { "61": "12.50", "62": "" },
+            grids: { "61": "12.50", "62": "" },
         });
     });
 

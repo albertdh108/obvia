@@ -1485,6 +1485,14 @@ export const nl: Translation = {
         deleted: "De aangifte is verwijderd.",
         manual_hint:
             "Vakken 61 en 62 vul je zelf in zolang de aangifte een ontwerp is. Vak 91 (het decembervoorschot) is afgeschaft sinds 2021.",
+        manual_hint_other:
+            "De vakken met een invulveld vul je zelf in zolang de aangifte een ontwerp is.",
+        manual_read_only:
+            "Dit vak komt uit een oudere versie van de aangifte en kan niet meer gewijzigd worden.",
+        not_available:
+            "Obvia heeft (nog) geen btw-aangifte voor bedrijven in {{country}}. Aangiften die eerder gemaakt zijn, blijven zichtbaar.",
+        not_available_unknown:
+            "Obvia heeft geen btw-aangifte voor dit bedrijf zolang het land niet gekend is. Aangiften die eerder gemaakt zijn, blijven zichtbaar.",
         grid: "Vak",
         amount: "Bedrag",
         lines_title: "Vak {{grid}}: de boekingen",

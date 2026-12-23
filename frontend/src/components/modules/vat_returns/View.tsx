@@ -56,26 +56,31 @@ import { close, download, get, remove, update } from "./lib/slice";
 import { xmlPath } from "./lib/service";
 import { VAT_RETURN_ROUTE } from "./lib/route";
 import {
+    editableCodes,
+    fieldLabel,
     GRID_SECTIONS,
-    type GridCode,
     gridAmount,
     gridText,
     hasLines,
     isAbolishedGrid,
-    isManualGrid,
-    type ManualGrid,
-    MANUAL_GRIDS,
+    isLayoutGrid,
+    isTypedIn,
+    manualField,
+    type ManualField,
 } from "./lib/grids";
 import { manualToApi, periodLabel, saveBlob } from "./lib/helpers";
 import { GridLinesDialog } from "./GridLinesDialog";
 import { ReturnStatus } from "./ReturnStatus";
 import { Can } from "@/components/modules/access/Can";
 
-type ManualForm = Record<ManualGrid, string>;
+type ManualForm = Record<string, string>;
 
-function manualForm(data: VatReturn): ManualForm {
-    const form = {} as ManualForm;
-    for (const code of MANUAL_GRIDS) {
+type ViewData = VatReturn & { manual_fields?: ManualField[] | null };
+
+/** The editable grids of the server's field definition, as typed. */
+function manualForm(data: ViewData): ManualForm {
+    const form: ManualForm = {};
+    for (const code of editableCodes(data)) {
         const value = gridText(data.manual_grids, code);
         form[code] = value === "" ? "" : formatAmount(value).replace(/\s/g, "");
     }
@@ -84,16 +89,16 @@ function manualForm(data: VatReturn): ManualForm {
 
 /** A VAT return with its grids as on the official form. */
 export default function View() {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const id = useParams()["id"];
-    const [data, setData] = React.useState<VatReturn | null>(null);
+    const [data, setData] = React.useState<ViewData | null>(null);
     const [form, setForm] = React.useState<ManualForm | null>(null);
     const [errors, setErrors] = React.useState<VatReturnErrors | null>(null);
     const [confirm, setConfirm] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
-    const [grid, setGrid] = React.useState<GridCode | "none" | null>(null);
+    const [grid, setGrid] = React.useState<string | null>(null);
 
     const load = useCallback(async () => {
         if (typeof id !== "string") return;
@@ -112,6 +117,9 @@ export default function View() {
 
     if (data === null || form === null) return null;
     const draft = data.status === "draft";
+    // The Belgian form has a screen of its own; a return of another pack
+    // shows its grids as a list (`country` from the server).
+    const belgian = (data.country ?? "BE") === "BE";
     const withoutGrids = data.entries_without_grids ?? 0;
     const difference =
         data.balance_difference != null && Number(data.balance_difference) !== 0
@@ -130,8 +138,12 @@ export default function View() {
                 input: {
                     id: data.id,
                     updated_at: data.updated_at ?? "",
-                    grid_61: manualToApi(form["61"]),
-                    grid_62: manualToApi(form["62"]),
+                    grids: Object.fromEntries(
+                        editableCodes(data).map((code) => [
+                            code,
+                            manualToApi(form[code] ?? ""),
+                        ]),
+                    ),
                 },
             }),
         ).unwrap();
@@ -193,9 +205,14 @@ export default function View() {
             </Link>,
         ]);
 
-    const amountCell = (code: GridCode) => {
-        if (draft && isManualGrid(code)) {
-            const error = errors?.[`grid_${code}`];
+    const label = (code: string) =>
+        fieldLabel(manualField(data, code), i18n.language) ??
+        (isLayoutGrid(code) ? t(`vat.grids.g${code}`) : "");
+
+    const amountCell = (code: string) => {
+        const field = manualField(data, code);
+        if (draft && field?.editable) {
+            const error = errors?.[`grid_${code}`] as string | null | undefined;
             return (
                 <div className="ml-auto w-40">
                     <Input
@@ -203,7 +220,7 @@ export default function View() {
                         aria-label={`${t("vat.grid")} ${code}`}
                         className="text-right"
                         inputMode="decimal"
-                        value={form[code]}
+                        value={form[code] ?? ""}
                         aria-invalid={!!error}
                         onChange={(e) =>
                             setForm({ ...form, [code]: e.target.value })
@@ -213,20 +230,55 @@ export default function View() {
                 </div>
             );
         }
-        if (isAbolishedGrid(code))
+        // Typed in but not editable: a grid kept from an older form (an
+        // abolished one also once closed).
+        if (isAbolishedGrid(code) || (draft && isTypedIn(data, code)))
             return (
                 <div>
                     {formatAmount(gridAmount(data, code))}
                     <p
                         className="text-xs text-muted-foreground"
-                        data-testid={`grid-${code}-abolished`}
+                        data-testid={`grid-${code}-read-only`}
                     >
-                        {t("vat.grid_91_abolished")}
+                        {isAbolishedGrid(code)
+                            ? t("vat.grid_91_abolished")
+                            : t("vat.manual_read_only")}
                     </p>
                 </div>
             );
         return formatAmount(gridAmount(data, code));
     };
+
+    const gridRow = (code: string) => (
+        <TableRow key={code} data-testid={`grid-${code}`}>
+            <TableCell className="w-16 font-mono">
+                {hasLines(data, code) ? (
+                    <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setGrid(code)}
+                    >
+                        {code}
+                    </button>
+                ) : (
+                    code
+                )}
+            </TableCell>
+            <TableCell>{label(code)}</TableCell>
+            <TableCell className="w-48 text-right">
+                {amountCell(code)}
+            </TableCell>
+        </TableRow>
+    );
+
+    // Another pack: its computed grids and its typed-in fields, by code.
+    const otherCodes = [
+        ...new Set([
+            ...Object.keys(data.grids ?? {}),
+            ...(data.manual_fields ?? []).map((field) => field.code),
+            ...Object.keys(data.manual_grids ?? {}),
+        ]),
+    ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
     return (
         <>
@@ -354,61 +406,42 @@ export default function View() {
                     </Table>
                     {draft ? (
                         <p className="text-sm text-muted-foreground">
-                            {t("vat.manual_hint")}
+                            {belgian
+                                ? t("vat.manual_hint")
+                                : t("vat.manual_hint_other")}
                         </p>
                     ) : null}
-                    {GRID_SECTIONS.map((section) => ({
-                        ...section,
-                        // An abolished grid only where an older return has it.
-                        grids: section.grids.filter(
-                            (code) =>
-                                !isAbolishedGrid(code) ||
-                                gridAmount(data, code) !== "",
-                        ),
-                    }))
-                        .filter((section) => section.grids.length > 0)
-                        .map((section) => (
-                            <section
-                                key={section.key}
-                                data-testid="grid-section"
-                            >
-                                <h3 className="mb-2 font-semibold">
-                                    {t(`vat.sections.${section.key}`)}
-                                </h3>
-                                <Table>
-                                    <TableBody>
-                                        {section.grids.map((code) => (
-                                            <TableRow
-                                                key={code}
-                                                data-testid={`grid-${code}`}
-                                            >
-                                                <TableCell className="w-16 font-mono">
-                                                    {hasLines(code) ? (
-                                                        <button
-                                                            type="button"
-                                                            className="underline"
-                                                            onClick={() =>
-                                                                setGrid(code)
-                                                            }
-                                                        >
-                                                            {code}
-                                                        </button>
-                                                    ) : (
-                                                        code
-                                                    )}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {t(`vat.grids.g${code}`)}
-                                                </TableCell>
-                                                <TableCell className="w-48 text-right">
-                                                    {amountCell(code)}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </section>
-                        ))}
+                    {belgian ? (
+                        GRID_SECTIONS.map((section) => ({
+                            ...section,
+                            // An abolished grid only where a return has it.
+                            grids: section.grids.filter(
+                                (code) =>
+                                    !isAbolishedGrid(code) ||
+                                    gridAmount(data, code) !== "",
+                            ),
+                        }))
+                            .filter((section) => section.grids.length > 0)
+                            .map((section) => (
+                                <section
+                                    key={section.key}
+                                    data-testid="grid-section"
+                                >
+                                    <h3 className="mb-2 font-semibold">
+                                        {t(`vat.sections.${section.key}`)}
+                                    </h3>
+                                    <Table>
+                                        <TableBody>
+                                            {section.grids.map(gridRow)}
+                                        </TableBody>
+                                    </Table>
+                                </section>
+                            ))
+                    ) : (
+                        <Table data-testid="grid-list">
+                            <TableBody>{otherCodes.map(gridRow)}</TableBody>
+                        </Table>
+                    )}
                 </CardContent>
             </Card>
         </>

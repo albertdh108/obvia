@@ -36,8 +36,9 @@ use crate::tenant::purchase_invoices::repository::PurchaseInvoicesRepository;
 use crate::tenant::vat_listings::repository::VatListingsRepository;
 use crate::tenant::vat_return::lock::PERIOD_LOCKED;
 use crate::tenant::vat_return::record::backfill;
+use crate::tenant::vat_returns::dto::{GRID_INVALID, GRID_READ_ONLY, ManualGrids, UpdateInput};
 use crate::tenant::vat_returns::repository::{
-    CloseOutcome, CreateOutcome, VatReturnsRepository, XmlOutcome,
+    CloseOutcome, CreateOutcome, UpdateOutcome, VatReturnsRepository, XmlOutcome,
 };
 use chrono::{DateTime, Utc};
 use pretty_assertions::assert_eq;
@@ -749,6 +750,163 @@ async fn vat_return_on_a_database() {
     );
     assert!(!saved.grids.contains_key("91"));
     assert_eq!(saved.total_refund, "19.90");
+
+    // Issue #7: the form of the period defines the grids typed in, for the
+    // screen and the update alike: 61 and 62 on a current return.
+    assert_eq!(saved.country, "BE");
+    let fields: Vec<(String, bool)> = saved
+        .manual_fields
+        .iter()
+        .map(|f| (f.code.clone(), f.editable))
+        .collect();
+    assert_eq!(fields, vec![("61".into(), true), ("62".into(), true)]);
+    assert_eq!(
+        VatReturnsRepository::manual_fields(&pool, next)
+            .await
+            .unwrap(),
+        saved.manual_fields
+    );
+    // Writing 91 on a current return is refused, the draft untouched; the
+    // request of older clients (grid_91) the same way.
+    let refused = |json: serde_json::Value| {
+        let mut input = serde_json::json!({
+            "id": next.to_string(),
+            "updated_at": saved.updated_at.to_rfc3339(),
+        });
+        input
+            .as_object_mut()
+            .unwrap()
+            .extend(json.as_object().unwrap().clone());
+        let input: UpdateInput = serde_json::from_value(input).unwrap();
+        ManualGrids::parse(&input, &saved.manual_fields).unwrap_err()
+    };
+    assert_eq!(
+        refused(serde_json::json!({"grid_91": "5"}))["grid_91"],
+        GRID_INVALID
+    );
+    assert_eq!(
+        refused(serde_json::json!({"grids": {"62": "2", "91": "5"}}))["grid_91"],
+        GRID_INVALID
+    );
+    assert_eq!(
+        VatReturnsRepository::update_manual(
+            &pool,
+            next,
+            saved.updated_at,
+            BTreeMap::from([
+                ("62".to_string(), "2.00".to_string()),
+                ("91".to_string(), "5.00".to_string()),
+            ]),
+        )
+        .await
+        .unwrap(),
+        UpdateOutcome::NotEditable("91".into())
+    );
+    let untouched = VatReturnsRepository::get(&pool, next).await.unwrap();
+    assert_eq!(untouched.manual_grids, saved.manual_grids);
+    assert_eq!(untouched.updated_at, saved.updated_at);
+
+    // A return of a period before the abolition of 91: there 91 is a field,
+    // read-only; its stored value counts, is refused as input and survives
+    // a save of 61.
+    let old: Uuid = sqlx::query_scalar(
+        "INSERT INTO vat_returns (period_start, period_end, created_by_id, country, manual_grids)
+         VALUES ('2021-07-01', '2021-09-30', $1, 'BE', '{\"91\": \"300.00\"}') RETURNING id",
+    )
+    .bind(sub)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let old_view = VatReturnsRepository::get(&pool, old).await.unwrap();
+    let old_fields: Vec<(String, bool)> = old_view
+        .manual_fields
+        .iter()
+        .map(|f| (f.code.clone(), f.editable))
+        .collect();
+    assert_eq!(
+        old_fields,
+        vec![
+            ("61".into(), true),
+            ("62".into(), true),
+            ("91".into(), false)
+        ]
+    );
+    assert_eq!(old_view.grids.get("91").map(String::as_str), Some("300.00"));
+    let input: UpdateInput = serde_json::from_value(serde_json::json!({
+        "id": old.to_string(),
+        "updated_at": old_view.updated_at.to_rfc3339(),
+        "grids": {"91": "1"},
+    }))
+    .unwrap();
+    assert_eq!(
+        ManualGrids::parse(&input, &old_view.manual_fields).unwrap_err()["grid_91"],
+        GRID_READ_ONLY
+    );
+    assert_eq!(
+        VatReturnsRepository::update_manual(
+            &pool,
+            old,
+            old_view.updated_at,
+            BTreeMap::from([("91".to_string(), "1.00".to_string())]),
+        )
+        .await
+        .unwrap(),
+        UpdateOutcome::NotEditable("91".into())
+    );
+    assert_eq!(
+        VatReturnsRepository::update_manual(
+            &pool,
+            old,
+            old_view.updated_at,
+            BTreeMap::from([("61".to_string(), "3.00".to_string())]),
+        )
+        .await
+        .unwrap(),
+        UpdateOutcome::Updated
+    );
+    assert_eq!(
+        VatReturnsRepository::get(&pool, old)
+            .await
+            .unwrap()
+            .manual_grids,
+        BTreeMap::from([
+            ("61".to_string(), "3.00".to_string()),
+            ("91".to_string(), "300.00".to_string()),
+        ])
+    );
+    sqlx::query("DELETE FROM vat_returns WHERE id = $1")
+        .bind(old)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // A company of a country without a VAT return (here: the Netherlands,
+    // no pack) gets no Belgian rules: no new return, no closing, no XML of
+    // a draft; its existing Belgian returns stay viewable with the Belgian
+    // grids they were made with.
+    sqlx::query("INSERT INTO company_country (country_code) VALUES ('NL')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        VatReturnsRepository::create(&pool, None, sub)
+            .await
+            .unwrap(),
+        CreateOutcome::NoPack
+    );
+    let legacy = VatReturnsRepository::get(&pool, next).await.unwrap();
+    assert_eq!(legacy.country, "BE");
+    assert_eq!(legacy.total_refund, saved.total_refund);
+    assert_eq!(legacy.manual_fields, saved.manual_fields);
+    assert_eq!(close_return(&pool, next).await, CloseOutcome::NoPack);
+    assert!(matches!(
+        VatReturnsRepository::xml(&pool, next).await.unwrap(),
+        XmlOutcome::NoPack
+    ));
+    sqlx::query("DELETE FROM company_country")
+        .execute(&pool)
+        .await
+        .unwrap();
     assert_eq!(
         format!(
             "{:?}",
@@ -862,5 +1020,54 @@ async fn vat_return_on_a_database() {
     assert_eq!(
         try_finalize_purchase(&pool, no_year).await,
         FinalizeOutcome::NoFiscalYearForLateBooking
+    );
+}
+
+/// Issue #7: the returns made before the country column are marked as
+/// Belgian (the only grids Obvia had), so they keep their grids. Needs its
+/// own empty scratch database:
+///
+///   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch_empty \
+///     cargo test vat_return_country_migration -- --ignored
+#[tokio::test]
+#[ignore]
+async fn vat_return_country_migration_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    let all = sqlx::migrate!("./migrations/tenant");
+    let mut before = sqlx::migrate!("./migrations/tenant");
+    before.migrations = all
+        .migrations
+        .iter()
+        .filter(|m| m.version < 20261223120000)
+        .cloned()
+        .collect::<Vec<_>>()
+        .into();
+    before.run(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO users (id, email) VALUES ('00000000-0000-0000-0000-000000000001', 'test@example.com');
+         INSERT INTO vat_returns (period_start, period_end, created_by_id)
+         VALUES ('2027-01-01', '2027-03-31', '00000000-0000-0000-0000-000000000001')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    all.run(&pool).await.unwrap();
+    let countries: Vec<String> = sqlx::query_scalar("SELECT country FROM vat_returns")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(countries, ["BE"]);
+    // New rows name their country.
+    assert!(
+        sqlx::query(
+            "INSERT INTO vat_returns (period_start, period_end, created_by_id)
+             VALUES ('2027-04-01', '2027-06-30', '00000000-0000-0000-0000-000000000001')",
+        )
+        .execute(&pool)
+        .await
+        .is_err()
     );
 }

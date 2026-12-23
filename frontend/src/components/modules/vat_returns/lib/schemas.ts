@@ -39,6 +39,19 @@ export const vatReturnSchema = z.looseObject({
     status: z.string(),
     grids: gridMap,
     manual_grids: gridMap,
+    /** The pack whose grids the return follows ("BE"). */
+    country: nullableString,
+    /** The grids typed in on the form of the return's period. */
+    manual_fields: z
+        .array(
+            z.looseObject({
+                code: z.string(),
+                label: z.record(z.string(), z.string()).nullish(),
+                editable: z.boolean(),
+                signed: z.boolean().nullish(),
+            }),
+        )
+        .nullish(),
     total_due: amount,
     total_refund: amount,
     ledger_balance: amount,

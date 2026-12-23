@@ -48,25 +48,65 @@ export function isAbolishedGrid(code: string): boolean {
     return (ABOLISHED_GRIDS as readonly string[]).includes(code);
 }
 
+/** A grid of the Belgian form's layout (it has a label of its own). */
+export function isLayoutGrid(code: string): code is GridCode {
+    return GRID_SECTIONS.some((section) =>
+        (section.grids as readonly string[]).includes(code),
+    );
+}
+
 export type GridSection = (typeof GRID_SECTIONS)[number]["key"];
 export type GridCode = (typeof GRID_SECTIONS)[number]["grids"][number];
 
 /** Entered by hand while the return is draft; they have no lines. */
-export const MANUAL_GRIDS = ["61", "62"] as const;
-export type ManualGrid = (typeof MANUAL_GRIDS)[number];
-
-export function isManualGrid(code: string): code is ManualGrid {
-    return (MANUAL_GRIDS as readonly string[]).includes(code);
+/** A grid typed in by hand, as the server defines it for the return's period. */
+export interface ManualField {
+    code: string;
+    label?: Record<string, string> | null;
+    editable: boolean;
+    signed?: boolean | null;
 }
 
-/** The balance grids are computed from the others and have no lines. */
-export function hasLines(code: GridCode): boolean {
+type WithFields = {
+    manual_fields?: readonly ManualField[] | null;
+    manual_grids?: GridMap;
+};
+
+/** The field of `code` in the return's definition, if it is one. */
+export function manualField(
+    data: WithFields,
+    code: string,
+): ManualField | undefined {
+    return data.manual_fields?.find((field) => field.code === code);
+}
+
+/** Typed in on the form (editable or not), or a stored typed-in grid. */
+export function isTypedIn(data: WithFields, code: string): boolean {
     return (
-        !isManualGrid(code) &&
-        !isAbolishedGrid(code) &&
-        code !== "71" &&
-        code !== "72"
+        manualField(data, code) !== undefined ||
+        isAbolishedGrid(code) ||
+        gridText(data.manual_grids, code) !== ""
     );
+}
+
+/** The grids that can be changed on a draft, in the server's order. */
+export function editableCodes(data: WithFields): string[] {
+    return (data.manual_fields ?? [])
+        .filter((field) => field.editable)
+        .map((field) => field.code);
+}
+
+/** The label of a typed-in grid in `language`, if the server gives one. */
+export function fieldLabel(
+    field: ManualField | undefined,
+    language: string,
+): string | undefined {
+    const label = field?.label?.[language.slice(0, 2)];
+    return label ? label : undefined;
+}
+
+export function hasLines(data: WithFields, code: string): boolean {
+    return !isTypedIn(data, code) && code !== "71" && code !== "72";
 }
 
 type GridValue = string | number | null | undefined;
@@ -80,19 +120,14 @@ export function gridText(map: GridMap, code: string): string {
 
 /** The amount of a grid: manual grids from `manual_grids`, 71/72 from the totals. */
 export function gridAmount(
-    data: {
+    data: WithFields & {
         grids?: GridMap;
-        manual_grids?: GridMap;
         total_due?: GridValue;
         total_refund?: GridValue;
     },
-    code: GridCode,
+    code: string,
 ): string {
-    if (isAbolishedGrid(code)) {
-        const computed = gridText(data.grids, code);
-        return computed !== "" ? computed : gridText(data.manual_grids, code);
-    }
-    if (isManualGrid(code)) {
+    if (isTypedIn(data, code)) {
         const manual = gridText(data.manual_grids, code);
         return manual !== "" ? manual : gridText(data.grids, code);
     }

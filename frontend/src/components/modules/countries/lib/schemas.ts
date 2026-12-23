@@ -35,6 +35,10 @@ export const companyPackSchema = z.looseObject({
     country: z.string().nullish(),
     pack: z.string(),
     reports: z.array(z.string()),
+    /** Reports Obvia has for other countries, not for this one. */
+    unavailable_reports: z.array(z.string()).nullish(),
+    /** The country is not known: the behaviour from before the packs. */
+    legacy: z.boolean().nullish(),
     vat_return_due_days: z.number().nullish(),
     bank_formats: z.array(z.string()),
     chart_templates: z.array(z.string()),

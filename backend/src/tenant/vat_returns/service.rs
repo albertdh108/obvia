@@ -21,8 +21,8 @@ use crate::common::AppStateInterface;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::vat_returns::dto::{
-    CloseInput, CreateInput, GRID_INVALID, ManualGrids, UpdateInput, parse_date, parse_id,
-    parse_version,
+    CloseInput, CreateInput, GRID_INVALID, GRID_READ_ONLY, ManualGrids, UpdateInput, grid_code_ok,
+    parse_date, parse_id, parse_version,
 };
 use crate::tenant::vat_returns::model::{GridLine, VatReturnView, XmlFile};
 use crate::tenant::vat_returns::repository::{
@@ -31,7 +31,7 @@ use crate::tenant::vat_returns::repository::{
 use serde_json::json;
 use uuid::Uuid;
 
-pub const NO_PACK: &str = "Az áfabevallás csak belga cégnél érhető el";
+pub const NO_PACK: &str = "A cég országára az Obviában nincs áfabevallás";
 pub const BAD_START: &str = "A hónap vagy a negyedév első napját adja meg (a beállítások szerint)";
 pub const NOT_NEXT: &str = "Csak az utolsó bevallás utáni időszakra készíthető új bevallás";
 pub const EXISTS: &str = "Erre az időszakra már van bevallás";
@@ -123,8 +123,11 @@ where
 
     async fn update(&self, input: &UpdateInput) -> AccountingServiceResult<VatReturnView> {
         let tenant = self.active_tenant()?;
-        let parsed = ManualGrids::parse(input).map_err(AccountingServiceError::Fields)?;
+        let id = parse_id(&input.id).map_err(|e| field("id", e))?;
         let repo = self.module().vat_returns_repo(tenant)?;
+        // The grids are checked against the form of the return's period.
+        let fields = repo.manual_fields(id).await?;
+        let parsed = ManualGrids::parse(input, &fields).map_err(AccountingServiceError::Fields)?;
         match repo
             .update_manual(parsed.id, parsed.updated_at, parsed.grids)
             .await?
@@ -132,6 +135,7 @@ where
             UpdateOutcome::Updated => Ok(repo.get(parsed.id).await?),
             UpdateOutcome::Changed => Err(AccountingServiceError::Conflict(CHANGED)),
             UpdateOutcome::Closed => Err(AccountingServiceError::Rule(CLOSED)),
+            UpdateOutcome::NotEditable(code) => Err(field(&format!("grid_{code}"), GRID_READ_ONLY)),
         }
     }
 
@@ -160,7 +164,7 @@ where
         let tenant = self.active_tenant()?;
         let id = parse_id(id).map_err(|e| field("id", e))?;
         let grid = grid.trim();
-        if grid.len() != 2 || !grid.bytes().all(|b| b.is_ascii_digit()) {
+        if !grid_code_ok(grid) {
             return Err(field("grid", GRID_INVALID));
         }
         Ok(self

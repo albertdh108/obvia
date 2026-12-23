@@ -31,6 +31,8 @@ pub struct VatReturnRow {
     pub period_start: NaiveDate,
     pub period_end: NaiveDate,
     pub status: String,
+    /// The country of the pack whose grids the return follows.
+    pub country: String,
     pub grids: serde_json::Value,
     pub manual_grids: serde_json::Value,
     pub settlement_entry_id: Option<Uuid>,
@@ -51,8 +53,15 @@ pub struct VatReturnView {
     /// draft | closed
     pub status: String,
     pub grids: BTreeMap<String, String>,
-    /// Grids typed in: 61, 62, 91.
+    /// The grids typed in, as stored (also a read-only one kept from an
+    /// older form, e.g. Belgian grid 91).
     pub manual_grids: BTreeMap<String, String>,
+    /// The country of the pack whose grids the return follows ("BE").
+    pub country: String,
+    /// The grids typed in on this return's form, from the pack version of
+    /// its period: the screen shows these, the update is checked against
+    /// them.
+    pub manual_fields: Vec<crate::tenant::vat_return::pack::ManualField>,
     /// Grid 71: to pay to the State ("0.00" when there is a refund).
     pub total_due: String,
     /// Grid 72: owed by the State ("0.00" when there is something to pay).
@@ -65,11 +74,13 @@ pub struct VatReturnView {
     /// accounts up to the period end, without this return's settlement
     /// entry (negative: to recover). This is what the settlement books.
     pub ledger_balance: String,
-    /// The balance of the return without grids 61 and 62 (positive: to
-    /// pay): what the ledger balance should be.
+    /// The balance of the return without the typed-in grids the
+    /// settlement does not book (Belgium: 61 and 62; positive: to pay):
+    /// what the ledger balance should be.
     pub return_balance: String,
     /// ledger_balance - return_balance. Not "0.00" when entries on the VAT
-    /// accounts have no grids (manual entries) or grids 61/62 are used.
+    /// accounts have no grids (manual entries) or grids that are not
+    /// booked (Belgium: 61/62) are used.
     pub balance_difference: String,
     /// Posted sales and purchase entries of the period without grids
     /// (always 0 once closed); closing is refused while there are any.

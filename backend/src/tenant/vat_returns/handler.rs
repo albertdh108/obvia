@@ -120,7 +120,7 @@ pub async fn create<A: AppStateInterface>(
 
 #[utoipa::path(
     put, path = "/api/vat_returns/update", tag = "Accounting",
-    summary = "Set the grids typed in (61, 62, 91) of a draft return",
+    summary = "Set the grids typed in of a draft return (its manual_fields)",
     request_body = UpdateInput,
     security(("bearer_auth" = [])),
     responses(

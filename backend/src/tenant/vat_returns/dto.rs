@@ -19,6 +19,7 @@
 
 //! Input of the VAT return calls. All fields are text, parsed here.
 
+use crate::tenant::vat_return::pack::ManualField;
 use crate::tenant::vat_return::xml::amount;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, NaiveDate, Utc};
@@ -32,7 +33,10 @@ pub const DATE_INVALID: &str = "Hibás dátum";
 pub const ID_INVALID: &str = "Hibás uuid!";
 pub const VERSION_INVALID: &str = "Hibás időbélyeg";
 pub const AMOUNT_INVALID: &str = "Adjon meg egy nem negatív összeget legfeljebb két tizedessel";
+pub const SIGNED_AMOUNT_INVALID: &str =
+    "Adjon meg egy összeget legfeljebb két tizedessel (javításnál negatívat is)";
 pub const GRID_INVALID: &str = "Ismeretlen rovat";
+pub const GRID_READ_ONLY: &str = "Ez a rovat ebben a bevallásban nem módosítható";
 pub const YEAR_INVALID: &str = "Hibás év";
 
 /// A text field; `null` counts as empty.
@@ -47,17 +51,91 @@ pub struct CreateInput {
     pub period_start: String,
 }
 
-/// `PUT /update`: the grids typed in (empty: none).
+/// `PUT /update`: the grids typed in, by form grid, as the return's
+/// `manual_fields` define them. Only the grids named change; an empty one
+/// is cleared, the others stay as stored.
+///
+/// Older clients send `grid_61` and `grid_62` (and may send `grid_<code>`
+/// for any other grid): read as `grids`, checked the same way.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
 pub struct UpdateInput {
     #[serde(default, deserialize_with = "text")]
     pub id: String,
     #[serde(default, deserialize_with = "text")]
     pub updated_at: String,
-    #[serde(default, deserialize_with = "text")]
-    pub grid_61: String,
-    #[serde(default, deserialize_with = "text")]
-    pub grid_62: String,
+    /// The grids typed in by form grid ("61"); "" clears one.
+    #[serde(default)]
+    pub grids: BTreeMap<String, String>,
+    /// Deprecated: `grids["61"]`.
+    #[serde(
+        default,
+        deserialize_with = "legacy_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub grid_61: Option<String>,
+    /// Deprecated: `grids["62"]`.
+    #[serde(
+        default,
+        deserialize_with = "legacy_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub grid_62: Option<String>,
+    /// Any other key; a `grid_<code>` key is read as `grids[code]`.
+    #[serde(flatten)]
+    #[schema(ignore)]
+    pub other: BTreeMap<String, Value>,
+}
+
+/// A legacy grid field: present (`null` counts as empty) or absent.
+fn legacy_text<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(Some(
+        Option::<String>::deserialize(deserializer)?.unwrap_or_default(),
+    ))
+}
+
+impl UpdateInput {
+    /// Every grid the input names, the legacy fields included, with its
+    /// text; a `grid_<code>` key that is not text is an error.
+    fn named_grids(&self, errors: &mut Map<String, Value>) -> BTreeMap<String, String> {
+        let mut named: BTreeMap<String, String> = BTreeMap::new();
+        for (key, value) in &self.other {
+            let Some(code) = key.strip_prefix("grid_") else {
+                continue;
+            };
+            match value {
+                Value::String(text) => {
+                    named.insert(code.to_string(), text.clone());
+                }
+                Value::Null => {
+                    named.insert(code.to_string(), String::new());
+                }
+                Value::Number(n) => {
+                    named.insert(code.to_string(), n.to_string());
+                }
+                _ => {
+                    errors.insert(key.clone(), AMOUNT_INVALID.into());
+                }
+            }
+        }
+        if let Some(text) = &self.grid_61 {
+            named.insert("61".into(), text.clone());
+        }
+        if let Some(text) = &self.grid_62 {
+            named.insert("62".into(), text.clone());
+        }
+        named.extend(self.grids.iter().map(|(k, v)| (k.clone(), v.clone())));
+        named
+    }
+}
+
+/// A form grid code: letters, digits and `_`, at most 16 (Belgium "61",
+/// the Netherlands "1d_btw").
+pub fn grid_code_ok(code: &str) -> bool {
+    !code.is_empty()
+        && code.len() <= 16
+        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 /// `POST /close`.
@@ -102,24 +180,29 @@ pub fn parse_version(text: &str) -> Result<DateTime<Utc>, &'static str> {
 /// A grid amount: empty, or zero or more with at most two decimals (a comma
 /// is read as the decimal mark).
 pub fn parse_grid_amount(text: &str) -> Result<Option<BigDecimal>, &'static str> {
+    match parse_signed_grid_amount(text) {
+        Ok(Some(value)) if value < BigDecimal::zero() => Err(AMOUNT_INVALID),
+        Ok(value) => Ok(value),
+        Err(_) => Err(AMOUNT_INVALID),
+    }
+}
+
+/// A grid amount that may be negative (a field the pack marks `signed`):
+/// at most two decimals.
+pub fn parse_signed_grid_amount(text: &str) -> Result<Option<BigDecimal>, &'static str> {
     let text = text.trim().replace(',', ".");
     if text.is_empty() {
         return Ok(None);
     }
-    let value = BigDecimal::from_str(&text).map_err(|_| AMOUNT_INVALID)?;
-    if value < BigDecimal::zero() || value.fractional_digit_count() > 2 || value > 99_999_999_999i64
-    {
-        return Err(AMOUNT_INVALID);
+    let value = BigDecimal::from_str(&text).map_err(|_| SIGNED_AMOUNT_INVALID)?;
+    if value.fractional_digit_count() > 2 || value.abs() > 99_999_999_999i64 {
+        return Err(SIGNED_AMOUNT_INVALID);
     }
     Ok(if value.is_zero() { None } else { Some(value) })
 }
 
-/// The grids entered by hand that the update input carries. A stored
-/// manual grid that is no longer one of them (91, abolished) is kept as it
-/// is when the others are saved.
-pub const EDITABLE_GRIDS: [&str; 2] = ["61", "62"];
-
-/// The parsed update; field errors keyed as the input.
+/// The parsed update: the grids named, each with its amount ("" clears
+/// it); field errors keyed `grid_<code>`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ManualGrids {
     pub id: Uuid,
@@ -128,7 +211,11 @@ pub struct ManualGrids {
 }
 
 impl ManualGrids {
-    pub fn parse(input: &UpdateInput) -> Result<ManualGrids, Value> {
+    /// Checks the input against the return's field definition
+    /// ([`crate::tenant::vat_return::pack::Form::manual_definition`]): a
+    /// grid that is not one of its fields is unknown, one that is not
+    /// editable is refused, the amount follows the field.
+    pub fn parse(input: &UpdateInput, fields: &[ManualField]) -> Result<ManualGrids, Value> {
         let mut errors = Map::new();
         let id = parse_id(&input.id)
             .map_err(|e| errors.insert("id".into(), e.into()))
@@ -137,18 +224,28 @@ impl ManualGrids {
             .map_err(|e| errors.insert("updated_at".into(), e.into()))
             .ok();
         let mut grids = BTreeMap::new();
-        let [g61, g62] = EDITABLE_GRIDS;
-        for (field, grid, text) in [
-            ("grid_61", g61, &input.grid_61),
-            ("grid_62", g62, &input.grid_62),
-        ] {
-            match parse_grid_amount(text) {
-                Ok(Some(value)) => {
-                    grids.insert(grid.to_string(), amount(&value));
+        for (code, text) in input.named_grids(&mut errors) {
+            let key = format!("grid_{code}");
+            let field = fields.iter().find(|f| f.code == code);
+            let Some(field) = field.filter(|_| grid_code_ok(&code)) else {
+                errors.insert(key, GRID_INVALID.into());
+                continue;
+            };
+            if !field.editable {
+                errors.insert(key, GRID_READ_ONLY.into());
+                continue;
+            }
+            let parsed = if field.signed {
+                parse_signed_grid_amount(&text)
+            } else {
+                parse_grid_amount(&text)
+            };
+            match parsed {
+                Ok(value) => {
+                    grids.insert(code, value.map(|v| amount(&v)).unwrap_or_default());
                 }
-                Ok(None) => {}
                 Err(e) => {
-                    errors.insert(field.into(), e.into());
+                    errors.insert(key, e.into());
                 }
             }
         }
@@ -181,34 +278,94 @@ mod tests {
         assert_eq!(parse_grid_amount("abc"), Err(AMOUNT_INVALID));
     }
 
-    #[test]
-    fn test_manual_grids() {
-        let input = UpdateInput {
-            id: Uuid::nil().to_string(),
-            updated_at: "2027-01-01T10:00:00.123456Z".into(),
-            grid_61: "10".into(),
-            grid_62: "x".into(),
-        };
-        let errors = ManualGrids::parse(&input).unwrap_err();
-        assert_eq!(errors["grid_62"], AMOUNT_INVALID);
-        let input = UpdateInput {
-            grid_62: "".into(),
-            ..input
-        };
-        let parsed = ManualGrids::parse(&input).unwrap();
-        assert_eq!(parsed.grids.get("61").map(String::as_str), Some("10.00"));
-        assert_eq!(parsed.grids.len(), 1);
+    fn field(code: &str, editable: bool, signed: bool) -> ManualField {
+        ManualField {
+            code: code.into(),
+            label: BTreeMap::new(),
+            editable,
+            signed,
+        }
     }
 
-    /// Grid 91 is abolished: a value sent for it is not taken.
-    #[test]
-    fn grid_91_is_not_taken() {
-        let input: UpdateInput = serde_json::from_value(serde_json::json!({
+    /// The Belgian fields of a current return: 61 and 62.
+    fn current() -> Vec<ManualField> {
+        vec![field("61", true, false), field("62", true, false)]
+    }
+
+    fn input(json: Value) -> UpdateInput {
+        let mut base = serde_json::json!({
             "id": Uuid::nil().to_string(),
-            "updated_at": "2027-01-01T10:00:00Z",
-            "grid_91": "500",
-        }))
-        .unwrap();
-        assert!(ManualGrids::parse(&input).unwrap().grids.is_empty());
+            "updated_at": "2027-01-01T10:00:00.123456Z",
+        });
+        base.as_object_mut()
+            .unwrap()
+            .extend(json.as_object().unwrap().clone());
+        serde_json::from_value(base).unwrap()
+    }
+
+    /// The request of older clients (grid_61, grid_62) still works.
+    #[test]
+    fn test_manual_grids() {
+        let legacy = input(serde_json::json!({"grid_61": "10", "grid_62": "x"}));
+        let errors = ManualGrids::parse(&legacy, &current()).unwrap_err();
+        assert_eq!(errors["grid_62"], AMOUNT_INVALID);
+        let legacy = input(serde_json::json!({"grid_61": "10", "grid_62": null}));
+        let parsed = ManualGrids::parse(&legacy, &current()).unwrap();
+        assert_eq!(
+            parsed.grids,
+            BTreeMap::from([
+                ("61".to_string(), "10.00".to_string()),
+                ("62".to_string(), String::new())
+            ])
+        );
+        // The same with the field definition's shape.
+        let new = input(serde_json::json!({"grids": {"61": "10", "62": ""}}));
+        assert_eq!(ManualGrids::parse(&new, &current()).unwrap(), parsed);
+        // Only the grids named change.
+        let one = input(serde_json::json!({"grids": {"62": "1,5"}}));
+        assert_eq!(
+            ManualGrids::parse(&one, &current()).unwrap().grids,
+            BTreeMap::from([("62".to_string(), "1.50".to_string())])
+        );
+    }
+
+    /// Grid 91 is abolished: on a current return it is no field, on an
+    /// older one it is read-only; either way the update is refused.
+    #[test]
+    fn grid_91_is_refused() {
+        for json in [
+            serde_json::json!({"grid_91": "500"}),
+            serde_json::json!({"grids": {"61": "1", "91": "500"}}),
+        ] {
+            let errors = ManualGrids::parse(&input(json.clone()), &current()).unwrap_err();
+            assert_eq!(errors["grid_91"], GRID_INVALID, "{json}");
+            let older = [current(), vec![field("91", false, false)]].concat();
+            let errors = ManualGrids::parse(&input(json.clone()), &older).unwrap_err();
+            assert_eq!(errors["grid_91"], GRID_READ_ONLY, "{json}");
+        }
+        // Other keys are no grids.
+        assert!(ManualGrids::parse(&input(serde_json::json!({"x": 1})), &current()).is_ok());
+    }
+
+    /// A pack field may take negative amounts; codes are checked.
+    #[test]
+    fn signed_fields_and_codes() {
+        let fields = [field("1d_btw", true, true), field("3c", true, false)];
+        let errors = ManualGrids::parse(
+            &input(serde_json::json!({"grids": {"1d_btw": "-12,50", "3c": "-1", "bad code": "1"}})),
+            &fields,
+        )
+        .unwrap_err();
+        assert_eq!(errors["grid_3c"], AMOUNT_INVALID);
+        assert_eq!(errors["grid_bad code"], GRID_INVALID);
+        assert!(errors.get("grid_1d_btw").is_none());
+        let errors = ManualGrids::parse(
+            &input(serde_json::json!({"grids": {"1d_btw": "-1.234"}})),
+            &fields,
+        )
+        .unwrap_err();
+        assert_eq!(errors["grid_1d_btw"], SIGNED_AMOUNT_INVALID);
+        assert!(grid_code_ok("61") && grid_code_ok("5b_btw"));
+        assert!(!grid_code_ok("") && !grid_code_ok("1a btw") && !grid_code_ok(&"x".repeat(17)));
     }
 }

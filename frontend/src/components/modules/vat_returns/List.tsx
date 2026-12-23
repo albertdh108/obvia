@@ -59,6 +59,8 @@ import { gridAmount } from "./lib/grids";
 import { periodLabel } from "./lib/helpers";
 import { ReturnStatus } from "./ReturnStatus";
 import { Can } from "@/components/modules/access/Can";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 
 /** The VAT returns, one per period. */
 export default function List() {
@@ -66,6 +68,11 @@ export default function List() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const [busy, setBusy] = React.useState(false);
+    // The server says when the company's country has no VAT return: no
+    // new return then, the returns made before stay viewable.
+    const pack = useCompanyPack();
+    const unavailable =
+        pack?.unavailable_reports?.includes("vat_returns") === true;
     const [data, setData] = React.useState<VatReturn[]>([]);
     const {
         rawQuery,
@@ -135,18 +142,33 @@ export default function List() {
                 <CardTitle>{t("nav.vat_returns")}</CardTitle>
             </CardHeader>
             <CardContent>
-                <ButtonGroup orientation="responsive" className="ml-auto mb-5">
-                    <Can module="vat_returns" action="create">
-                        <Button
-                            style={{ color: "green" }}
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => void handleCreate()}
-                        >
-                            {t("vat.new_return")} <Plus color="green" />
-                        </Button>
-                    </Can>
-                </ButtonGroup>
+                {unavailable ? (
+                    <Alert className="mb-5" data-testid="vat-unavailable">
+                        <AlertDescription>
+                            {pack?.country
+                                ? t("vat.not_available", {
+                                      country: pack.country,
+                                  })
+                                : t("vat.not_available_unknown")}
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                    <ButtonGroup
+                        orientation="responsive"
+                        className="ml-auto mb-5"
+                    >
+                        <Can module="vat_returns" action="create">
+                            <Button
+                                style={{ color: "green" }}
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() => void handleCreate()}
+                            >
+                                {t("vat.new_return")} <Plus color="green" />
+                            </Button>
+                        </Can>
+                    </ButtonGroup>
+                )}
                 <Table>
                     <TableHeader>
                         <TableRow>

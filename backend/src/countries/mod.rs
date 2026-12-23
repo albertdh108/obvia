@@ -22,8 +22,12 @@
 //! compile time; the code of each pack is here.
 //!
 //! The company's country chooses the pack. A country without a pack cannot
-//! be chosen for a new company; an existing company in such a country gets
-//! the `legacy` pack, which keeps the behaviour from before the packs.
+//! be chosen for a new company. An existing company whose country is not
+//! known at all (no stored country, none derivable: the onboarding state
+//! `Legacy`) gets the `legacy` pack, which keeps the behaviour from before
+//! the packs; a company whose country is known but has no pack gets
+//! nothing country-specific (the `unsupported` pack): never another
+//! country's rules (issue #7).
 
 pub mod address;
 pub mod be;
@@ -100,6 +104,10 @@ pub trait CountryPack: Send + Sync {
     fn country(&self) -> &str;
     /// Whether a company can choose this pack.
     fn selectable(&self) -> bool;
+    /// Only the legacy pack: the behaviour from before the packs.
+    fn legacy(&self) -> bool {
+        false
+    }
     /// The VAT return grids of the country valid on `on`, if Obvia has them.
     fn vat_return(&self, _on: NaiveDate) -> Option<&'static VatReturnPack> {
         None
@@ -171,13 +179,17 @@ pub const REPORTS: [&str; 4] = [
 /// The bank statement format CODA (Febelfin).
 pub const CODA: &str = "coda";
 
-/// Companies whose country has no pack, or is not known yet: the behaviour
-/// from before the packs. Never offered in the country list.
+/// Companies with data whose country is not known (no stored country, none
+/// derivable from the owner profile): the behaviour from before the packs,
+/// when Obvia had only Belgian rules. Never offered in the country list.
 struct Legacy;
 
 impl CountryPack for Legacy {
     fn country(&self) -> &str {
         ""
+    }
+    fn legacy(&self) -> bool {
+        true
     }
     fn selectable(&self) -> bool {
         false
@@ -200,18 +212,45 @@ impl CountryPack for Legacy {
     }
 }
 
+/// Companies of a known country Obvia has no pack for: no reports, no
+/// bank formats, no chart, no payment reference; the screens say what is
+/// not available (`CompanyPack::unavailable_reports`). Never offered in
+/// the country list.
+struct Unsupported;
+
+impl CountryPack for Unsupported {
+    fn country(&self) -> &str {
+        ""
+    }
+    fn selectable(&self) -> bool {
+        false
+    }
+}
+
 static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &hu::Hungary];
 
-/// The pack of countries without a pack of their own.
+/// The pack of companies whose country is not known.
 pub static LEGACY: &dyn CountryPack = &Legacy;
 
-/// The pack of a country (ISO code), the legacy pack when it has none.
+/// The pack of known countries without a pack of their own.
+pub static UNSUPPORTED: &dyn CountryPack = &Unsupported;
+
+/// The pack of a country (ISO code); "" (not known): the legacy pack; a
+/// country without a pack: the unsupported pack.
 pub fn pack(country: &str) -> &'static dyn CountryPack {
+    if country.is_empty() {
+        return LEGACY;
+    }
     PACKS
         .iter()
         .copied()
         .find(|p| p.country() == country)
-        .unwrap_or(LEGACY)
+        .unwrap_or(UNSUPPORTED)
+}
+
+/// Whether `pack` is the legacy pack (a company whose country is unknown).
+pub fn is_legacy(pack: &dyn CountryPack) -> bool {
+    pack.legacy()
 }
 
 /// The packs a new company can choose.
@@ -343,6 +382,30 @@ mod tests {
             assert!(!pack(country).selectable());
             assert_eq!(pack(country).country(), "");
         }
+    }
+
+    /// Issue #7: a known country without a pack gets no Belgian rules;
+    /// only a company whose country is unknown keeps the behaviour from
+    /// before the packs.
+    #[test]
+    fn a_country_without_a_pack_gets_no_belgian_rules() {
+        let on = NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+        for country in ["NL", "DE", "GR", "XX"] {
+            let p = pack(country);
+            assert!(!is_legacy(p), "{country}");
+            assert!(p.vat_return(on).is_none(), "{country}");
+            assert!(p.reports().is_empty(), "{country}");
+            assert!(p.bank_formats().is_empty(), "{country}");
+            assert!(p.chart_templates().is_empty(), "{country}");
+            assert!(p.chart_template("be_mar", on).is_none(), "{country}");
+            assert_eq!(p.payment_reference(2027, 1), None, "{country}");
+        }
+        // Unknown: as before the packs.
+        assert!(is_legacy(pack_of(None)) && is_legacy(pack("")));
+        assert_eq!(LEGACY.bank_formats(), &[CODA]);
+        assert!(LEGACY.payment_reference(2027, 1).is_some());
+        assert!(LEGACY.reports().is_empty());
+        assert!(!is_legacy(pack("BE")) && !is_legacy(pack("HU")));
     }
 
     /// The pack decides what pack_on decided before: the Belgian VAT return

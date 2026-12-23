@@ -1484,6 +1484,14 @@ export const hu = {
         deleted: "A bevallás törölve.",
         manual_hint:
             "A 61. és 62. rovatot kézzel kell kitölteni, amíg a bevallás piszkozat. A 91. rovat (decemberi előleg) 2021 óta megszűnt.",
+        manual_hint_other:
+            "A beviteli mezős rovatokat kézzel kell kitölteni, amíg a bevallás piszkozat.",
+        manual_read_only:
+            "Ez a rovat a bevallás egy korábbi változatából származik, már nem módosítható.",
+        not_available:
+            "Az Obviában (még) nincs áfabevallás a(z) {{country}} országkódú cégek számára. A korábban készült bevallások továbbra is láthatók.",
+        not_available_unknown:
+            "Az Obviában nincs áfabevallás ehhez a céghez, amíg az országa nem ismert. A korábban készült bevallások továbbra is láthatók.",
         grid: "Rovat",
         amount: "Összeg",
         lines_title: "{{grid}}. rovat: a könyvelések",

@@ -39,6 +39,7 @@
     "listing_suffix": true,
     "computed": ["00", "01", "02", "03", "44", "45", "46", "47", "48", "49", "54", "55", "56", "57", "59", "63", "64", "81", "82", "83", "84", "85", "86", "87", "88"],
     "manual": ["61", "62"],
+    "not_booked": ["61", "62"],
     "due": ["54", "55", "56", "57", "61", "63"],
     "deductible": ["59", "62", "64"],
     "balance_due": "71",
@@ -50,6 +51,10 @@
     "client_listing_credit_vat": ["64"],
     "client_listing_threshold": "250.00",
     "intra_listing": { "46L": "L", "46T": "T", "44": "S", "48L": "L", "48T": "T", "48S": "S" },
-    "intra_listing_credit": ["48L", "48T", "48S"]
+    "intra_listing_credit": ["48L", "48T", "48S"],
+    "manual_fields": [
+      { "code": "61", "label": { "nl": "Diverse btw-regularisaties ten gunste van de Staat", "fr": "Régularisations diverses en faveur de l'État", "en": "Sundry adjustments in favour of the State", "hu": "Egyéb helyesbítések az állam javára" } },
+      { "code": "62", "label": { "nl": "Diverse btw-regularisaties ten gunste van de aangever", "fr": "Régularisations diverses en faveur du déclarant", "en": "Sundry adjustments in favour of the declarant", "hu": "Egyéb helyesbítések a bevalló javára" } }
+    ]
   }
 }

@@ -1479,6 +1479,14 @@ export const en: Translation = {
         deleted: "The return has been deleted.",
         manual_hint:
             "Grids 61 and 62 are entered by hand while the return is a draft. Grid 91 (the December advance) is abolished since 2021.",
+        manual_hint_other:
+            "The grids with an input field are entered by hand while the return is a draft.",
+        manual_read_only:
+            "This grid comes from an older version of the return and can no longer be changed.",
+        not_available:
+            "Obvia has no VAT return (yet) for companies in {{country}}. Returns made earlier stay visible.",
+        not_available_unknown:
+            "Obvia has no VAT return for this company while its country is not known. Returns made earlier stay visible.",
         grid: "Grid",
         amount: "Amount",
         lines_title: "Grid {{grid}}: the entries",

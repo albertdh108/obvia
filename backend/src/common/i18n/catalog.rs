@@ -3192,10 +3192,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Une remise sur l’ensemble du document ne peut pas être reprise automatiquement ; saisissez-le à la main",
     },
     Entry {
-        hu: "Az áfabevallás csak belga cégnél érhető el",
-        en: "The VAT return is only available for a Belgian company",
-        nl: "De btw-aangifte is alleen beschikbaar voor een Belgisch bedrijf",
-        fr: "La déclaration TVA n’est disponible que pour une entreprise belge",
+        hu: "A cég országára az Obviában nincs áfabevallás",
+        en: "Obvia has no VAT return for the company's country",
+        nl: "Obvia heeft geen btw-aangifte voor het land van het bedrijf",
+        fr: "Obvia n’a pas de déclaration TVA pour le pays de l’entreprise",
     },
     Entry {
         hu: "A hónap vagy a negyedév első napját adja meg (a beállítások szerint)",
@@ -3292,6 +3292,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "Unknown grid",
         nl: "Onbekend rooster",
         fr: "Grille inconnue",
+    },
+    Entry {
+        hu: "Ez a rovat ebben a bevallásban nem módosítható",
+        en: "This grid cannot be changed in this return",
+        nl: "Dit rooster kan in deze aangifte niet gewijzigd worden",
+        fr: "Cette grille ne peut pas être modifiée dans cette déclaration",
+    },
+    Entry {
+        hu: "Adjon meg egy összeget legfeljebb két tizedessel (javításnál negatívat is)",
+        en: "Enter an amount with at most two decimals (negative for a correction)",
+        nl: "Vul een bedrag in met ten hoogste twee decimalen (negatief bij een correctie)",
+        fr: "Saisissez un montant avec au plus deux décimales (négatif pour une correction)",
     },
     Entry {
         hu: "Válasszon: havi vagy negyedéves",

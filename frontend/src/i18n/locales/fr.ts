@@ -1489,6 +1489,14 @@ export const fr: Translation = {
         deleted: "La déclaration a été supprimée.",
         manual_hint:
             "Les grilles 61 et 62 se remplissent à la main tant que la déclaration est un brouillon. La grille 91 (acompte de décembre) est supprimée depuis 2021.",
+        manual_hint_other:
+            "Les grilles avec un champ se remplissent à la main tant que la déclaration est un brouillon.",
+        manual_read_only:
+            "Cette grille vient d’une ancienne version de la déclaration et ne peut plus être modifiée.",
+        not_available:
+            "Obvia n’a pas (encore) de déclaration TVA pour les entreprises en {{country}}. Les déclarations faites auparavant restent visibles.",
+        not_available_unknown:
+            "Obvia n’a pas de déclaration TVA pour cette entreprise tant que son pays n’est pas connu. Les déclarations faites auparavant restent visibles.",
         grid: "Grille",
         amount: "Montant",
         lines_title: "Grille {{grid}} : les écritures",

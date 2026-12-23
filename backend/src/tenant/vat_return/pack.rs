@@ -166,6 +166,70 @@ pub struct Form {
     /// (e.g. the VAT column of a Dutch rubriek, `1aB`, in its own line).
     #[serde(default)]
     pub form_grids: BTreeMap<String, String>,
+    /// How the grids of `manual` are typed in: labels, whether they can
+    /// still be changed, whether they take negative amounts. A grid of
+    /// `manual` without an entry here gets the defaults of
+    /// [`ManualField`] (`docs/country-pack.md`, "Manual fields").
+    #[serde(default)]
+    pub manual_fields: Vec<ManualFieldRule>,
+    /// Manual grids the settlement entry does not book (Belgium: 61, 62),
+    /// left out of the balance compared with the books.
+    #[serde(default)]
+    pub not_booked: Vec<String>,
+}
+
+/// The pack file's rule for one grid typed in by hand.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ManualFieldRule {
+    pub code: String,
+    /// The label per language (nl, fr, en, hu); missing: the screen's own.
+    #[serde(default)]
+    pub label: BTreeMap<String, String>,
+    /// `false`: a grid kept from an older form (Belgium: 91), shown and
+    /// counted as stored, never changed.
+    #[serde(default = "yes")]
+    pub editable: bool,
+    /// Negative amounts allowed (a correction).
+    #[serde(default)]
+    pub signed: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A grid typed in by hand, as the server checks it and the screen shows
+/// it (`VatReturnView::manual_fields`): one definition for both.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ManualField {
+    /// The form grid ("61").
+    pub code: String,
+    /// The label per language; empty: the screen's own label.
+    pub label: BTreeMap<String, String>,
+    /// The amount can be changed on a draft; `false`: read-only.
+    pub editable: bool,
+    /// Negative amounts are allowed.
+    pub signed: bool,
+}
+
+impl Form {
+    /// The grids typed in by hand in the order of `manual`, each with its
+    /// rule (or the defaults: editable, not signed, no label).
+    pub fn manual_definition(&self) -> Vec<ManualField> {
+        self.manual
+            .iter()
+            .map(|code| {
+                let rule = self.manual_fields.iter().find(|f| &f.code == code);
+                ManualField {
+                    code: code.clone(),
+                    label: rule.map(|r| r.label.clone()).unwrap_or_default(),
+                    editable: rule.is_none_or(|r| r.editable),
+                    signed: rule.is_some_and(|r| r.signed),
+                }
+            })
+            .collect()
+    }
 }
 
 /// The file the return and the listings are filed with.
@@ -329,6 +393,15 @@ impl Pack {
     /// and reverse-charge credit grids are required, with negative amounts
     /// every `credit_*` field is refused (it would never be used).
     pub fn validate(&self) -> Result<(), InvalidPack> {
+        // A field rule for a grid that is not typed in would never be used.
+        for rule in &self.form.manual_fields {
+            if !self.form.manual.contains(&rule.code) {
+                return Err(InvalidPack(format!(
+                    "{}: form.manual_fields {} is not in form.manual",
+                    self.country, rule.code
+                )));
+            }
+        }
         let p = &self.purchases;
         let mut credit_fields = vec![
             ("purchases.credit_grid", p.credit_grid.is_some()),
@@ -1031,6 +1104,64 @@ mod tests {
             // Never in the XML (not in the XSD of 2023).
             assert!(!pack.form.xml_grids.contains(&"91".to_string()), "{start}");
         }
+    }
+
+    /// Issue #7: the fields typed in come from the pack version of the
+    /// period: 61 and 62 editable everywhere, 91 only in returns before its
+    /// abolition and there read-only; labels in the four languages.
+    #[test]
+    fn manual_fields_follow_the_period() {
+        let older =
+            crate::countries::be::vat_return_pack(NaiveDate::from_ymd_opt(2021, 7, 1).unwrap())
+                .unwrap()
+                .form
+                .manual_definition();
+        let current = be_test_pack().form.manual_definition();
+        let codes = |fields: &[ManualField]| -> Vec<(String, bool)> {
+            fields
+                .iter()
+                .map(|f| (f.code.clone(), f.editable))
+                .collect()
+        };
+        assert_eq!(
+            codes(&current),
+            vec![("61".into(), true), ("62".into(), true)]
+        );
+        assert_eq!(
+            codes(&older),
+            vec![
+                ("61".into(), true),
+                ("62".into(), true),
+                ("91".into(), false)
+            ]
+        );
+        for field in current.iter().chain(&older) {
+            assert!(!field.signed, "{}", field.code);
+            for lang in ["nl", "fr", "en", "hu"] {
+                assert!(
+                    field.label.get(lang).is_some_and(|l| !l.is_empty()),
+                    "{} {lang}",
+                    field.code
+                );
+            }
+        }
+    }
+
+    /// A grid of `manual` without a rule gets the defaults; a rule for a
+    /// grid that is not typed in is refused.
+    #[test]
+    fn manual_field_rules_are_checked() {
+        let mut json = be_test_pack_json();
+        json["form"]["manual_fields"] = serde_json::json!([{ "code": "62", "signed": true }]);
+        let pack = Pack::parse(&json.to_string()).unwrap();
+        let fields = pack.form.manual_definition();
+        assert_eq!(fields[0].code, "61");
+        assert!(fields[0].editable && !fields[0].signed && fields[0].label.is_empty());
+        assert!(fields[1].editable && fields[1].signed);
+        json["form"]["manual_fields"] = serde_json::json!([{ "code": "54" }]);
+        assert!(Pack::parse(&json.to_string()).is_err());
+        json["form"]["manual_fields"] = serde_json::json!([{ "code": "61", "colour": "red" }]);
+        assert!(Pack::parse(&json.to_string()).is_err());
     }
 
     fn be_test_pack_json() -> serde_json::Value {

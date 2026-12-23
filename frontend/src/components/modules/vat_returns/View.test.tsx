@@ -72,6 +72,11 @@ const vatReturn = (overrides: object) => ({
     status: "draft",
     grids: { "03": "1000.00", "54": "210.00", "81": "500.00", "59": "105.00" },
     manual_grids: { "61": "12.50" },
+    country: "BE",
+    manual_fields: [
+        { code: "61", editable: true, label: {}, signed: false },
+        { code: "62", editable: true, label: {}, signed: false },
+    ],
     total_due: "117.50",
     total_refund: "0.00",
     settlement_entry_id: null,
@@ -142,7 +147,14 @@ describe("vat return view", () => {
 
     it("shows grid 91 on an older return that has it, without lines", async () => {
         mocks.vatReturn = vatReturn({
+            period_start: "2021-07-01",
+            period_end: "2021-09-30",
             grids: { "03": "1000.00", "91": "99.00" },
+            manual_fields: [
+                { code: "61", editable: true },
+                { code: "62", editable: true },
+                { code: "91", editable: false },
+            ],
         });
         render(<View />);
         const sections = await screen.findAllByTestId("grid-section");
@@ -151,7 +163,7 @@ describe("vat return view", () => {
         expect(grid91).toHaveTextContent("99,00");
         expect(within(grid91).queryByRole("button")).toBeNull();
         expect(screen.queryByLabelText("Rovat 91")).toBeNull();
-        expect(screen.getByTestId("grid-91-abolished")).toHaveTextContent(
+        expect(screen.getByTestId("grid-91-read-only")).toHaveTextContent(
             "nem számít bele",
         );
     });
@@ -166,21 +178,22 @@ describe("vat return view", () => {
         const grid91 = await screen.findByTestId("grid-91");
         expect(grid91).toHaveTextContent(/1\s?200,00/);
         expect(within(grid91).queryByRole("textbox")).toBeNull();
-        expect(screen.getByTestId("grid-91-abolished")).toHaveTextContent(
+        expect(screen.getByTestId("grid-91-read-only")).toHaveTextContent(
             "2021 decembere óta megszűnt",
         );
         // The balance is the server's, without grid 91.
         expect(screen.getByTestId("grid-71")).toHaveTextContent("117,50");
-        // Saving sends 61 and 62 only.
+        // Saving sends the editable fields only: 61 and 62.
         fireEvent.click(
             screen.getByRole("button", { name: /Rovatok mentése/ }),
         );
         await waitFor(() => expect(calls("update")).toHaveLength(1));
         expect(
             Object.keys(
-                (calls("update")[0].payload as { input: object }).input,
+                (calls("update")[0].payload as { input: { grids: object } })
+                    .input.grids,
             ),
-        ).not.toContain("grid_91");
+        ).toEqual(["61", "62"]);
     });
 
     it("opens the lines behind a grid", async () => {
@@ -213,9 +226,68 @@ describe("vat return view", () => {
             input: {
                 id: "vr-1",
                 updated_at: "v1",
-                grid_61: "12.50",
-                grid_62: "3.20",
+                grids: { "61": "12.50", "62": "3.20" },
             },
+        });
+    });
+
+    it("renders the typed-in grids from the server's definition", async () => {
+        // Only what the server marks editable gets a field; its label wins.
+        mocks.vatReturn = vatReturn({
+            manual_fields: [
+                {
+                    code: "61",
+                    editable: true,
+                    label: { hu: "Helyesbítés a szerver szerint" },
+                },
+                { code: "62", editable: false },
+            ],
+            manual_grids: { "61": "12.50", "62": "4.00" },
+        });
+        render(<View />);
+        const grid61 = await screen.findByTestId("grid-61");
+        expect(grid61).toHaveTextContent("Helyesbítés a szerver szerint");
+        expect(screen.getByLabelText("Rovat 61")).toHaveValue("12,50");
+        expect(screen.queryByLabelText("Rovat 62")).toBeNull();
+        expect(screen.getByTestId("grid-62")).toHaveTextContent("4,00");
+        expect(screen.getByTestId("grid-62-read-only")).toHaveTextContent(
+            "már nem módosítható",
+        );
+        fireEvent.click(
+            screen.getByRole("button", { name: /Rovatok mentése/ }),
+        );
+        await waitFor(() => expect(calls("update")).toHaveLength(1));
+        expect(calls("update")[0].payload).toEqual({
+            input: { id: "vr-1", updated_at: "v1", grids: { "61": "12.50" } },
+        });
+    });
+
+    it("lists the grids of another pack without the Belgian form", async () => {
+        mocks.vatReturn = vatReturn({
+            country: "XX",
+            grids: { "1a": "100.00", "2": "21.00" },
+            manual_grids: {},
+            manual_fields: [
+                { code: "1d", editable: true, label: { hu: "Javítás" } },
+            ],
+        });
+        render(<View />);
+        const list = await screen.findByTestId("grid-list");
+        expect(screen.queryAllByTestId("grid-section")).toHaveLength(0);
+        expect(within(list).getByTestId("grid-1a")).toHaveTextContent("100,00");
+        expect(within(list).getByTestId("grid-1d")).toHaveTextContent(
+            "Javítás",
+        );
+        expect(screen.queryByTestId("grid-61")).toBeNull();
+        fireEvent.change(screen.getByLabelText("Rovat 1d"), {
+            target: { value: "5" },
+        });
+        fireEvent.click(
+            screen.getByRole("button", { name: /Rovatok mentése/ }),
+        );
+        await waitFor(() => expect(calls("update")).toHaveLength(1));
+        expect(calls("update")[0].payload).toEqual({
+            input: { id: "vr-1", updated_at: "v1", grids: { "1d": "5.00" } },
         });
     });
 
