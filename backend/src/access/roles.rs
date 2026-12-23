@@ -83,6 +83,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Bank, &[V, C, U, D, P, A, E]),
             // Decision 27: approves batch payments.
             (Payments, &[V, C, U, D, A, P, E]),
+            // Decision 28 (proposed): the follow-up, also its levels.
+            (Followup, &[V, U, E, AD]),
             (JournalEntries, &[V, C, U, D, P, E]),
             (Accounts, &[V, C, U, D]),
             (Journals, &[V, C, U, AD]),
@@ -134,6 +136,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (SalesOrders, &[V, C, U, D, P, E]),
             (Deliveries, &[V]),
             (SalesInvoices, &[V, C, U, D, P]),
+            // Decision 28 (proposed): sees and sends reminders, without
+            // the levels.
+            (Followup, &[V, U]),
             (Peppol, &[V]),
             (Warehouses, &[V]),
             (Stock, &[V]),
@@ -195,6 +200,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Peppol, &[V]),
             (Bank, &[V, E]),
             (Payments, &[V]),
+            (Followup, &[V, E]),
             (JournalEntries, &[V, E]),
             (Accounts, &[V, E]),
             (Journals, &[V, E]),
@@ -230,6 +236,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Peppol, &[V]),
             (Bank, &[V, E]),
             (Payments, &[V]),
+            (Followup, &[V, E]),
             (JournalEntries, &[V, E]),
             (Accounts, &[V, E]),
             (Journals, &[V, E]),
@@ -460,6 +467,26 @@ mod tests {
         for key in ["verkoper", "aankoper", "magazijnmedewerker"] {
             assert!(!pairs(key).iter().any(|(m, _)| *m == Payments), "{key}");
         }
+    }
+
+    /// Decision 28 (proposed, waiting for the owner): the follow-up.
+    #[test]
+    fn followup_rights() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        let of = |key: &str| -> Vec<Action> {
+            pairs(key)
+                .into_iter()
+                .filter(|(m, _)| *m == Followup)
+                .map(|(_, a)| a)
+                .collect()
+        };
+        assert_eq!(of("boekhouder"), [V, U, E, AD]);
+        assert_eq!(of("financieel_directeur"), [V, U, E, AD]);
+        assert_eq!(of("verkoper"), [V, U]);
+        assert_eq!(of("auditor"), [V, E]);
+        assert_eq!(of(EXTERNE_ACCOUNTANT), [V, E]);
+        assert_eq!(of("aankoper"), []);
+        assert_eq!(of("magazijnmedewerker"), []);
     }
 
     #[test]

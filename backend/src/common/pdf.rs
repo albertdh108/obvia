@@ -60,6 +60,9 @@ pub enum PdfTemplates {
     DeliveryNoteView,
     InvoiceView,
     AnnualAccountView,
+    FollowupView,
+    AgedBalanceView,
+    PartnerLedgerView,
 }
 
 impl Display for PdfTemplates {
@@ -82,6 +85,9 @@ impl Display for PdfTemplates {
             Self::DeliveryNoteView => "delivery_note_view",
             Self::InvoiceView => "invoice_view",
             Self::AnnualAccountView => "annual_account_view",
+            Self::FollowupView => "followup_view",
+            Self::AgedBalanceView => "aged_balance_view",
+            Self::PartnerLedgerView => "partner_ledger_view",
         };
         write!(f, "templates/{template}.typ")
     }

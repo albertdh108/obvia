@@ -80,6 +80,7 @@ pub async fn init_default_app(
 ) -> Result<Router> {
     let app_state = Arc::new(app_state);
     crate::tenant::peppol::jobs::spawn(app_state.clone());
+    crate::tenant::followup::jobs::spawn(app_state.clone());
     Ok(Router::new()
         .merge(crate::common::api_docs::routes())
         .nest("/api", api_routes(app_state)))
@@ -138,6 +139,10 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
             app_state.clone(),
         ))
         .merge(crate::tenant::payments::routes::routes(app_state.clone()))
+        .merge(crate::tenant::followup::routes::routes(app_state.clone()))
+        .merge(crate::tenant::partner_reports::routes::routes(
+            app_state.clone(),
+        ))
         .merge(crate::tenant::bank_statements::routes::routes(
             app_state.clone(),
         ))

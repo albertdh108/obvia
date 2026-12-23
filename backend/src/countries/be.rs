@@ -37,7 +37,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
-const FILES: [(&str, &str); 11] = [
+const FILES: [(&str, &str); 12] = [
     (
         "chart_mar.json",
         include_str!("../../../countries/be/chart_mar.json"),
@@ -81,6 +81,10 @@ const FILES: [(&str, &str); 11] = [
     (
         "legal_mentions.json",
         include_str!("../../../countries/be/legal_mentions.json"),
+    ),
+    (
+        "late_payment.json",
+        include_str!("../../../countries/be/late_payment.json"),
     ),
 ];
 
@@ -254,6 +258,12 @@ pub fn legal_mentions(on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
     LEGAL_MENTIONS.on(on).collect()
 }
 
+static LATE_PAYMENT: LazyLock<crate::countries::late_payment::LatePaymentRules> =
+    LazyLock::new(|| {
+        crate::countries::late_payment::LatePaymentRules::parse(file("late_payment.json"))
+            .unwrap_or_else(|e| panic!("countries/be/late_payment.json: {e}"))
+    });
+
 // ---------------------------------------------------------------------- pack
 
 /// Belgium.
@@ -294,6 +304,21 @@ impl CountryPack for Belgium {
     }
     fn vat_rates(&self, on: NaiveDate) -> Vec<&'static Dated<crate::countries::setup::VatRate>> {
         crate::countries::setup::rates_on(&crate::countries::setup::BE_RATES, on)
+    }
+    /// Law of 2 August 2002 (interest, EUR 40) and book XIX of the Code
+    /// of Economic Law (consumers): `countries/be/late_payment.json`.
+    fn late_payment(&self) -> Option<&'static crate::countries::late_payment::LatePaymentRules> {
+        Some(&LATE_PAYMENT)
+    }
+    /// Customers 400 and bills receivable 401, suppliers 440 and bills
+    /// payable 441 of the minimum chart (MAR): the receivable and payable
+    /// accounts of Odoo's Belgian chart. Not 404/444 (invoices to issue or
+    /// receive, without partner) nor 406/446 (advances).
+    fn receivable_prefixes(&self) -> &'static [&'static str] {
+        &["400", "401"]
+    }
+    fn payable_prefixes(&self) -> &'static [&'static str] {
+        &["440", "441"]
     }
     /// The structured reference (OGM/VCS).
     fn payment_reference(&self, year: i32, number: i32) -> Option<String> {

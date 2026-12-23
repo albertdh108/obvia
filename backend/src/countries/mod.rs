@@ -35,6 +35,7 @@ pub mod dated;
 pub mod eu;
 pub mod handler;
 pub mod hu;
+pub mod late_payment;
 pub mod middleware;
 pub mod onboarding;
 #[cfg(test)]
@@ -175,6 +176,21 @@ pub trait CountryPack: Send + Sync {
     fn vat_rates(&self, _on: NaiveDate) -> Vec<&'static Dated<setup::VatRate>> {
         Vec::new()
     }
+    /// The rules on late payment (interest, fixed indemnity, limits for
+    /// consumers) of the follow-up; `None`: the follow-up shows no interest
+    /// or indemnity.
+    fn late_payment(&self) -> Option<&'static late_payment::LatePaymentRules> {
+        None
+    }
+    /// The account code prefixes of trade receivables and payables, for
+    /// the aged balances and the partner ledger (besides the accounts of
+    /// the invoicing settings).
+    fn receivable_prefixes(&self) -> &'static [&'static str] {
+        &[]
+    }
+    fn payable_prefixes(&self) -> &'static [&'static str] {
+        &[]
+    }
 }
 
 /// Every report a pack can have: the routes and menu items of the same name.
@@ -221,6 +237,12 @@ impl CountryPack for Legacy {
     }
     fn creditor_reference(&self, text: &str) -> Option<(&'static str, String)> {
         be::Belgium.creditor_reference(text)
+    }
+    fn receivable_prefixes(&self) -> &'static [&'static str] {
+        be::Belgium.receivable_prefixes()
+    }
+    fn payable_prefixes(&self) -> &'static [&'static str] {
+        be::Belgium.payable_prefixes()
     }
 }
 
@@ -618,6 +640,9 @@ mod tests {
         let mut expected = [
             "be/fiche_28150.json boxes",
             "be/fiche_28150.json threshold",
+            "be/late_payment.json commercial_rates",
+            "be/late_payment.json consumer_damages",
+            "be/late_payment.json fixed_indemnity",
             "be/legal_mentions.json legal_mentions",
             "be/versions.json annual_accounts",
             "be/versions.json chart_of_accounts",

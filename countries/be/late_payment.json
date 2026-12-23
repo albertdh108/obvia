@@ -1,0 +1,116 @@
+{
+  "commercial_rates": [
+    {
+      "key": "commercial_rate",
+      "rate": "10.5",
+      "valid_from": "2023-01-01",
+      "valid_to": "2023-06-30",
+      "source": {
+        "law": "Wet van 2 augustus 2002 betreffende de bestrijding van de betalingsachterstand bij handelstransacties, art. 5; mededeling B.S. 17/03/2023",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf",
+        "note": "ECB reference rate plus 8 percentage points, rounded up to the next half point (art. 5). From the FOD Financiën fiche 'Wettelijke rentevoeten'."
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "12",
+      "valid_from": "2023-07-01",
+      "valid_to": "2023-12-31",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 29/09/2023",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf"
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "12.5",
+      "valid_from": "2024-01-01",
+      "valid_to": "2024-06-30",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 19/02/2024",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf"
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "12.5",
+      "valid_from": "2024-07-01",
+      "valid_to": "2024-12-31",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 30/07/2024",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf"
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "11.5",
+      "valid_from": "2025-01-01",
+      "valid_to": "2025-06-30",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 04/04/2025",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf"
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "10.5",
+      "valid_from": "2025-07-01",
+      "valid_to": "2025-12-31",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5",
+        "url": "https://financien.belgium.be/sites/default/files/thesaurie/Wettelijke%20rentevoet%20tweede%20semestre%202025.pdf",
+        "note": "The fiche gives the rate without the date of the Staatsblad notice."
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "10.5",
+      "valid_from": "2026-01-01",
+      "valid_to": "2026-06-30",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 25/03/2026",
+        "note": "To verify by the accountant: taken from a secondary source (calculator of Lexgo and the e-Justice table), not yet from the fiche of the FOD Financiën."
+      }
+    },
+    {
+      "key": "commercial_rate",
+      "rate": "10.5",
+      "valid_from": "2026-07-01",
+      "valid_to": "2026-12-31",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 5; mededeling B.S. 08/09/2026",
+        "note": "To verify by the accountant: taken from a secondary source (calculator of Lexgo), not yet from the fiche of the FOD Financiën. A new entry is needed for every half year."
+      }
+    }
+  ],
+  "fixed_indemnity": [
+    {
+      "key": "fixed_indemnity",
+      "amount": "40",
+      "valid_from": "2013-03-16",
+      "source": {
+        "law": "Wet van 2 augustus 2002, art. 6, eerste lid (ingevoegd door de wet van 22 november 2013, Richtlijn 2011/7/EU art. 6)",
+        "note": "Fixed compensation of EUR 40 per late invoice between enterprises, due by law without notice; further costs only with proof."
+      }
+    }
+  ],
+  "consumer_damages": [
+    {
+      "key": "consumer_damages",
+      "waiting_days": 14,
+      "post_extra_days": 3,
+      "tiers": [
+        { "up_to": "150", "base": "20", "percent": "0", "above": "0" },
+        { "up_to": "500", "base": "30", "percent": "10", "above": "150" },
+        { "base": "65", "percent": "5", "above": "500" }
+      ],
+      "max": "2000",
+      "valid_from": "2023-09-01",
+      "source": {
+        "law": "Wetboek van economisch recht, boek XIX (wet van 4 mei 2023 inzake de minnelijke invordering van schulden van de consument), art. XIX.2 (kosteloze eerste herinnering, wachttermijn van 14 kalenderdagen) en art. XIX.4 (maximumbedragen)",
+        "url": "https://www.jubel.be/boek-xix-en-de-minnelijke-invordering-van-schulden-van-de-consument/",
+        "note": "Only when the contract (general terms) contains a damages clause. The waiting period starts the day after an e-mail, the third working day after a letter (here: three calendar days, to verify). Interest at most the rate of the law of 2 August 2002. From 1 December 2023 also for contracts made before 1 September 2023."
+      }
+    }
+  ]
+}

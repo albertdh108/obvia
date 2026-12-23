@@ -66,6 +66,7 @@ pub enum Module {
     Peppol,
     Bank,
     Payments,
+    Followup,
     JournalEntries,
     Accounts,
     Journals,
@@ -102,6 +103,7 @@ impl Module {
             Module::Peppol => "peppol",
             Module::Bank => "bank",
             Module::Payments => "payments",
+            Module::Followup => "followup",
             Module::JournalEntries => "journal_entries",
             Module::Accounts => "accounts",
             Module::Journals => "journals",
@@ -213,6 +215,10 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         Module::Payments,
         &[View, Create, Update, Delete, Approve, Post, Export],
     ),
+    // Payment follow-up (decision 28, proposed): update sends reminders,
+    // postpones, excludes and blocks; administer sets the levels and the
+    // automatic follow-up.
+    (Module::Followup, &[View, Update, Export, Administer]),
     (
         Module::JournalEntries,
         &[View, Create, Update, Delete, Post, Export],

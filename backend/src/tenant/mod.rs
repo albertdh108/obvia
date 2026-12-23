@@ -33,6 +33,7 @@ pub mod customers;
 pub mod delivery_notes;
 pub mod fiches_28150;
 pub mod fiscal_years;
+pub mod followup;
 #[cfg(test)]
 mod golden_tests;
 pub mod handover_and_acceptance;
@@ -47,6 +48,7 @@ pub mod journal_entries;
 pub mod journals;
 pub mod opening_balances;
 pub mod owner_profile;
+pub mod partner_reports;
 pub mod payments;
 pub mod peppol;
 pub mod products;
