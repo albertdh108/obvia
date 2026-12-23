@@ -90,7 +90,8 @@ sign-off and Conventional Commits on every commit. In addition:
 ### Tests and golden files
 
 - Run the checks in [AGENTS.md](./AGENTS.md) before a pull request. A change
-  in behaviour comes with a test.
+  in behaviour comes with a test. CI runs the same checks plus the database
+  tests; [docs/ci.md](./docs/ci.md) says how to run those locally.
 - A database rule (trigger, constraint) gets a case in the SQL script of its
   area in `backend/testing/sql/`.
 - The golden files in `backend/testing/golden/` record the exact output

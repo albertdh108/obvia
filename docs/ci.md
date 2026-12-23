@@ -1,0 +1,44 @@
+# Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and on every pull request to
+`main`. Three jobs run in parallel; each can be run locally with the same
+commands.
+
+| Job | What it runs |
+|---|---|
+| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests) |
+| Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container |
+| Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build` |
+
+Rust and Typst have the versions of `backend/Dockerfile`; Node 24. Cargo and
+npm downloads and builds are cached. No secrets are needed.
+
+## Database tests
+
+The tests that need PostgreSQL are marked `#[ignore]` and read
+`OBVIA_TEST_DATABASE_URL` (company database) and
+`OBVIA_TEST_MAIN_DATABASE_URL` (main database). `backend/testing/db_tests.sh`
+runs all of them, each on its own fresh scratch databases, then the SQL
+trigger scripts in `backend/testing/sql/`:
+
+1. it applies the tenant and the main migrations through sqlx, as the server
+   does, to two template databases;
+2. for every ignored test it creates a company and a main database from
+   these templates (an empty company database for the tests that apply the
+   migrations themselves), runs the test, and drops both;
+3. it runs each SQL script on a fresh copy of the tenant template.
+
+A new `#[ignore]` test is picked up automatically. Tests that are not
+database tests, or need copies of real data, are listed in `SKIP` in the
+script; tests that need an empty database in `EMPTY`.
+
+Locally, against the development database (port 5433) or any PostgreSQL
+server where the user may create databases:
+
+    OBVIA_TEST_PG_URL=postgres://user:password@127.0.0.1:5433 \
+      backend/testing/db_tests.sh
+
+With an argument, only the tests whose name contains it run (and no SQL
+scripts), e.g. `backend/testing/db_tests.sh inventory`. The script only
+creates and drops databases named `obvia_scratch_<pid>_*`; real databases
+are never touched. The full run takes about a minute after the build.
