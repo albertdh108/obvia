@@ -68,6 +68,16 @@ pub async fn create<A: AppStateInterface>(
     .into_response())
 }
 
+/// A company the user is not a member of, or one that is gone, reads as
+/// not found on the routes that show one company.
+fn not_found(refusal: crate::access::check::Refusal) -> crate::access::check::Refusal {
+    use crate::access::check::Refusal;
+    match refusal {
+        Refusal::NotAMember | Refusal::CompanyGone => Refusal::OutOfScope,
+        other => other,
+    }
+}
+
 #[utoipa::path(
     get, path = "/api/tenants/get", tag = "Tenants",
     summary = "Get a company of the user",
@@ -87,8 +97,11 @@ pub async fn get<A: AppStateInterface>(
     axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<TenantIdRequest>,
 ) -> HandlerResult {
-    // Only an active member of a company that is not deleted.
-    gate.check_member(claims.sub(), payload.uuid).await?;
+    // Only an active member of a company that is not deleted; any other
+    // company is not found (404), whether it exists or not.
+    gate.check_member(claims.sub(), payload.uuid)
+        .await
+        .map_err(not_found)?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
     Ok(map_handler_err(
@@ -124,8 +137,11 @@ pub async fn get_resolved<A: AppStateInterface>(
     axum::Extension(gate): axum::Extension<crate::access::check::Gate>,
     Query(payload): Query<TenantIdRequest>,
 ) -> HandlerResult {
-    // Only an active member of a company that is not deleted.
-    gate.check_member(claims.sub(), payload.uuid).await?;
+    // Only an active member of a company that is not deleted; any other
+    // company is not found (404), whether it exists or not.
+    gate.check_member(claims.sub(), payload.uuid)
+        .await
+        .map_err(not_found)?;
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
     Ok(map_handler_err(

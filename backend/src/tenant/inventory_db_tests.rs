@@ -367,3 +367,159 @@ async fn movement_below_reserved_is_refused() {
         (d("10"), d("8"), d("2"))
     );
 }
+
+/// Runs `second` (autocommit, on its own connection) while a transaction
+/// holding `first` is open, then commits `first` and returns the result of
+/// `second`: the trigger of `second` has to wait for the inventory row.
+async fn while_open(pool: &PgPool, first: &str, second: &str) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(first.to_string()))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    let other = pool.clone();
+    let second = second.to_string();
+    let waiting = tokio::spawn(async move {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(second))
+            .execute(&other)
+            .await
+            .map(|_| ())
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    tx.commit().await.unwrap();
+    waiting.await.unwrap()
+}
+
+/// Two out movements of 6 on 10 in stock at the same time: the second sees
+/// the first once it may write the inventory row, and is refused.
+#[tokio::test]
+#[ignore]
+async fn concurrent_movements_do_not_go_below_zero() {
+    let Some(pool) = pool().await else {
+        return;
+    };
+    let s = stock(&pool, "10").await;
+    let out = format!(
+        "INSERT INTO inventory_movements (inventory_id, movement_type, quantity, tax_id, created_by_id)
+         VALUES ('{}', 'out', -6, '{}', '{}')",
+        s.inventory, s.tax, s.user
+    );
+    let second = while_open(&pool, &out, &out).await;
+    assert!(second.is_err(), "the second movement was accepted");
+    assert_eq!(balances(&pool, s.inventory).await.0, d("4"));
+}
+
+/// A reservation deleted while another is being added: quantity_reserved
+/// counts the one added.
+#[tokio::test]
+#[ignore]
+async fn concurrent_reservation_changes_keep_the_reserved_quantity() {
+    let Some(pool) = pool().await else {
+        return;
+    };
+    let s = stock(&pool, "10").await;
+    let small = InventoryReservationsRepository::insert(
+        &pool,
+        reservation(s.inventory, None, Uuid::now_v7(), "3", "active"),
+        s.user,
+    )
+    .await
+    .unwrap();
+    let add = format!(
+        "INSERT INTO inventory_reservations (inventory_id, quantity, reference_type, reference_id, status, created_by_id)
+         VALUES ('{}', 6, 'worksheets', '{}', 'active', '{}')",
+        s.inventory,
+        Uuid::now_v7(),
+        s.user
+    );
+    let delete = format!(
+        "DELETE FROM inventory_reservations WHERE id = '{}'",
+        small.id
+    );
+    while_open(&pool, &add, &delete).await.unwrap();
+    assert_eq!(
+        balances(&pool, s.inventory).await,
+        (d("10"), d("6"), d("4"))
+    );
+}
+
+/// One active reservation per reference; cancelled ones may repeat. The
+/// database rules become 422 messages, not a 500.
+#[tokio::test]
+#[ignore]
+async fn reservation_rules_become_messages() {
+    use crate::tenant::inventory_reservations::service::{
+        InventoryReservationsServiceError, db_rule,
+    };
+    let Some(pool) = pool().await else {
+        return;
+    };
+    let s = stock(&pool, "10").await;
+    let reference = Uuid::now_v7();
+    let first = InventoryReservationsRepository::insert(
+        &pool,
+        reservation(s.inventory, None, reference, "2", "active"),
+        s.user,
+    )
+    .await
+    .unwrap();
+    let e = InventoryReservationsRepository::insert(
+        &pool,
+        reservation(s.inventory, None, reference, "1", "active"),
+        s.user,
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(
+        db_rule(e),
+        InventoryReservationsServiceError::AlreadyReserved
+    ));
+
+    // Two cancelled reservations of the same reference are fine.
+    InventoryReservationsRepository::update(
+        &pool,
+        &reservation(s.inventory, Some(first.id), reference, "2", "cancelled"),
+    )
+    .await
+    .unwrap();
+    let second = InventoryReservationsRepository::insert(
+        &pool,
+        reservation(s.inventory, None, reference, "1", "active"),
+        s.user,
+    )
+    .await
+    .unwrap();
+    InventoryReservationsRepository::update(
+        &pool,
+        &reservation(s.inventory, Some(second.id), reference, "1", "cancelled"),
+    )
+    .await
+    .unwrap();
+
+    // An end before the reservation was made. The input only takes dates
+    // after today, so this is the database rule behind it.
+    let e = sqlx::query(
+        "UPDATE inventory_reservations SET reserved_until = '2020-01-01' WHERE id = $1",
+    )
+    .bind(second.id)
+    .execute(&pool)
+    .await
+    .map(|_| ())
+    .map_err(RepositoryError::Database)
+    .unwrap_err();
+    assert!(matches!(
+        db_rule(e),
+        InventoryReservationsServiceError::ReservedUntilPast
+    ));
+    assert_eq!(
+        balances(&pool, s.inventory).await,
+        (d("10"), d("0"), d("10"))
+    );
+    // Delete takes the same locks and keeps the quantities.
+    InventoryReservationsRepository::delete_by_id(&pool, second.id)
+        .await
+        .unwrap();
+    InventoryReservationsRepository::delete_by_id(&pool, second.id)
+        .await
+        .unwrap();
+}

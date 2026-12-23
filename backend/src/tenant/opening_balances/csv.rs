@@ -39,7 +39,7 @@ pub const CONTACT_UNKNOWN: &str = "Nincs partner ezzel az adószámmal vagy név
 pub const CONTACT_AMBIGUOUS: &str =
     "Több partner felel meg ennek (azonos adószám vagy név); javítsa a partnereket";
 pub const AMOUNT_INVALID: &str = "Érvénytelen összeg (tizedesjel vagy ezres tagolás hibás): {0}";
-pub const LINE_UNREADABLE: &str = "A sor nem olvasható (idézőjelek?)";
+pub const QUOTE_UNCLOSED: &str = "Az idézőjel nincs lezárva: a fájl ettől a sortól nem olvasható";
 
 /// Separators a file may use, in order of preference when two fit equally.
 pub const SEPARATORS: [u8; 3] = *b";,\t";
@@ -167,9 +167,56 @@ fn find_contact<'a>(
 /// A record of the file with the line it starts on.
 type Record = (usize, Vec<String>);
 
-/// The records of the text with this separator, blank lines left out; Err
-/// with the line of a record that cannot be read.
-fn records(text: &str, separator: u8) -> Result<Vec<Record>, usize> {
+/// The line of a quoted field that is never closed, as the csv crate reads
+/// it: a quote at the very start of a field opens it, `""` inside is a
+/// quote, the next single quote closes it. The crate gives no error for
+/// this and reads the rest of the file into that one field.
+fn unclosed_quote(text: &str, separator: u8) -> Option<usize> {
+    let separator = char::from(separator);
+    let mut line = 1;
+    let mut opened_on = None;
+    let mut field_start = true;
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if opened_on.is_some() {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                } else {
+                    opened_on = None;
+                }
+            } else if c == '\n' {
+                line += 1;
+            }
+            continue;
+        }
+        match c {
+            '"' if field_start => opened_on = Some(line),
+            '\n' => {
+                line += 1;
+                field_start = true;
+                continue;
+            }
+            '\r' => {
+                field_start = true;
+                continue;
+            }
+            c if c == separator => {
+                field_start = true;
+                continue;
+            }
+            _ => {}
+        }
+        field_start = false;
+    }
+    opened_on
+}
+
+/// The records of the text with this separator, blank lines left out, and
+/// the line of an unclosed quote: the records from that line on are
+/// dropped (the crate would have read the rest of the file as one field).
+fn records(text: &str, separator: u8) -> (Vec<Record>, Option<usize>) {
+    let unclosed = unclosed_quote(text, separator);
     let mut reader = csv::ReaderBuilder::new()
         .delimiter(separator)
         .has_headers(false)
@@ -187,30 +234,34 @@ fn records(text: &str, separator: u8) -> Result<Vec<Record>, usize> {
         1 + bytes[..start].iter().filter(|&&b| b == b'\n').count()
     };
     let mut rows = Vec::new();
-    for record in reader.records() {
-        let record = record.map_err(|e| line_at(e.position()))?;
+    // Reading a &str with flexible records gives no errors; a record that
+    // did would be skipped.
+    for record in reader.records().flatten() {
         let line = line_at(record.position());
+        if unclosed.is_some_and(|bad| line >= bad) {
+            break;
+        }
         let fields: Vec<String> = record.iter().map(str::to_string).collect();
         if fields.iter().any(|f| !f.is_empty()) {
             rows.push((line, fields));
         }
     }
-    Ok(rows)
+    (rows, unclosed)
 }
 
-/// The separator that reads the first lines best: no stray quotes, most
-/// lines with at least three columns, then most columns; `;` first on a tie.
+/// The separator that reads the first lines best: no stray or unclosed
+/// quotes, most lines with at least three columns, then most columns; `;`
+/// first on a tie.
 fn detect_separator(text: &str) -> u8 {
-    let score = |separator: u8| match records(text, separator) {
-        Err(_) => (false, 0, 0),
-        Ok(rows) => {
-            let sample = &rows[..rows.len().min(20)];
-            let clean = sample
+    let score = |separator: u8| {
+        let (rows, unclosed) = records(text, separator);
+        let sample = &rows[..rows.len().min(20)];
+        let clean = unclosed.is_none()
+            && sample
                 .iter()
                 .all(|(_, f)| f.iter().all(|f| !f.contains('"')));
-            let wide = sample.iter().filter(|(_, f)| f.len() >= 3).count();
-            (clean, wide, sample.first().map_or(0, |(_, f)| f.len()))
-        }
+        let wide = sample.iter().filter(|(_, f)| f.len() >= 3).count();
+        (clean, wide, sample.first().map_or(0, |(_, f)| f.len()))
     };
     let mut best = SEPARATORS[0];
     let mut best_score = score(best);
@@ -268,18 +319,19 @@ pub fn read_csv(
         separator: char::from(separator).to_string(),
         ..ImportResult::default()
     };
-    let rows = match records(&text, separator) {
-        Ok(rows) => rows,
-        Err(line) => {
-            result.errors.push(ImportError {
-                line,
-                message: tr(LINE_UNREADABLE),
-            });
-            return Ok(result);
-        }
-    };
+    let (rows, unclosed) = records(&text, separator);
+    if let Some(line) = unclosed {
+        result.errors.push(ImportError {
+            line,
+            message: tr(QUOTE_UNCLOSED),
+        });
+    }
     let Some((_, first)) = rows.first() else {
-        return Err(FILE_EMPTY);
+        return if unclosed.is_some() {
+            Ok(result)
+        } else {
+            Err(FILE_EMPTY)
+        };
     };
     result.header = options.header.unwrap_or_else(|| is_header(first));
     for (index, (number, fields)) in rows.iter().enumerate() {
@@ -392,6 +444,8 @@ mod tests {
             ("1 234,56", "1234.56"),
             ("1\u{a0}234,56", "1234.56"),
             ("1.234.567,89", "1234567.89"),
+            ("1.234.567", "1234567"),
+            ("1,234,567", "1234567"),
             ("1,234,567.89", "1234567.89"),
             ("1'234.50", "1234.50"),
             ("-10,00", "-10.00"),
@@ -501,6 +555,33 @@ mod tests {
         let result = read_csv(b"550\t\t10\n", &[], AUTO).unwrap();
         assert_eq!(result.separator, "\t");
         assert_eq!(result.lines.len(), 1);
+    }
+
+    #[test]
+    fn an_unclosed_quote_is_reported_not_swallowed() {
+        let file = "550;;10\n400;\"Klant NV;100;0\n401;;5\n";
+        let result = read_csv(file.as_bytes(), &contacts(), AUTO).unwrap();
+        assert_eq!(result.separator, ";");
+        assert_eq!(result.lines.len(), 1);
+        assert_eq!(
+            result.errors,
+            vec![ImportError {
+                line: 2,
+                message: QUOTE_UNCLOSED.to_string()
+            }]
+        );
+        // On the first line: nothing read, the error only.
+        let result = read_csv(b"400;\"Klant NV;100;0\n", &[], AUTO).unwrap();
+        assert_eq!(result.lines, vec![]);
+        assert_eq!(result.errors[0].line, 1);
+        // Closed quotes, doubled quotes and a quote inside a field are fine.
+        for text in [
+            "400;\"A \"\"B\"\"\";1\n",
+            "400;A \"B;1\n",
+            "400;\"x\ny\";1\n",
+        ] {
+            assert_eq!(unclosed_quote(text, b';'), None, "{text}");
+        }
     }
 
     #[test]

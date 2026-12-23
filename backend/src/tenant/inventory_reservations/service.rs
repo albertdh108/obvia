@@ -94,17 +94,29 @@ pub enum InventoryReservationsServiceError {
 
     #[error("Nem áll rendelkezésre elegendő készlet a művelet végrehajtásához")]
     OutOfStock,
+
+    #[error("Erre a hivatkozásra már van aktív foglalás ezen a raktárkészleten")]
+    AlreadyReserved,
+
+    #[error("A foglalás lejárata nem lehet korábbi a létrehozásánál")]
+    ReservedUntilPast,
 }
 
-/// A database error that means the reservations would exceed the stock on
-/// hand (check_quantity_available on inventory) becomes OutOfStock.
-fn out_of_stock(e: RepositoryError) -> InventoryReservationsServiceError {
-    match &e {
-        RepositoryError::Database(sqlx::Error::Database(db))
-            if db.constraint() == Some("check_quantity_available") =>
-        {
-            InventoryReservationsServiceError::OutOfStock
+/// The database rules a user can break, as 422 messages: more reserved
+/// than on hand (check_quantity_available on inventory), a second active
+/// reservation of a reference (inventory_reservations_one_active), an end
+/// before the start (check_reservation_date).
+pub(crate) fn db_rule(e: RepositoryError) -> InventoryReservationsServiceError {
+    let constraint = match &e {
+        RepositoryError::Database(sqlx::Error::Database(db)) => db.constraint(),
+        _ => None,
+    };
+    match constraint {
+        Some("check_quantity_available") => InventoryReservationsServiceError::OutOfStock,
+        Some("inventory_reservations_one_active") => {
+            InventoryReservationsServiceError::AlreadyReserved
         }
+        Some("check_reservation_date") => InventoryReservationsServiceError::ReservedUntilPast,
         _ => e.into(),
     }
 }
@@ -127,7 +139,9 @@ impl From<InventoryReservationsServiceError> for AppError {
                 json!({"message": value.to_string()}),
             ),
             InventoryReservationsServiceError::UnprocessableEntry(_)
-            | InventoryReservationsServiceError::OutOfStock => Self::new(
+            | InventoryReservationsServiceError::OutOfStock
+            | InventoryReservationsServiceError::AlreadyReserved
+            | InventoryReservationsServiceError::ReservedUntilPast => Self::new(
                 Level::DEBUG,
                 StatusCode::UNPROCESSABLE_ENTITY,
                 AppErrorVisibility::UserFacing,
@@ -231,7 +245,7 @@ where
             )?
             .insert(payload.clone(), self.claims()?.sub())
             .await
-            .map_err(out_of_stock)
+            .map_err(db_rule)
     }
     async fn update(
         &self,
@@ -262,7 +276,7 @@ where
                 "A foglalás raktárkészlete nem módosítható",
             ));
         }
-        repo.update(payload).await.map_err(out_of_stock)
+        repo.update(payload).await.map_err(db_rule)
     }
     async fn get(&self, payload: Uuid) -> InventoryReservationsServiceResult<InventoryReservation> {
         Ok(self

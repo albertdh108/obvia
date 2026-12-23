@@ -4464,15 +4464,27 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Montant invalide (séparateur décimal ou groupement des milliers incorrect) : {0}",
     },
     Entry {
-        hu: "A sor nem olvasható (idézőjelek?)",
-        en: "The line cannot be read (quotes?)",
-        nl: "De regel kan niet gelezen worden (aanhalingstekens?)",
-        fr: "La ligne ne peut pas être lue (guillemets ?)",
+        hu: "Az idézőjel nincs lezárva: a fájl ettől a sortól nem olvasható",
+        en: "A quote is not closed: the file cannot be read from this line on",
+        nl: "Een aanhalingsteken is niet gesloten: het bestand kan vanaf deze regel niet gelezen worden",
+        fr: "Un guillemet n’est pas fermé : le fichier ne peut pas être lu à partir de cette ligne",
     },
     Entry {
         hu: "Érvénytelen beállítás",
         en: "Invalid setting",
         nl: "Ongeldige instelling",
         fr: "Paramètre invalide",
+    },
+    Entry {
+        hu: "Erre a hivatkozásra már van aktív foglalás ezen a raktárkészleten",
+        en: "This reference already has an active reservation on this stock item",
+        nl: "Deze referentie heeft al een actieve reservering op dit voorraaditem",
+        fr: "Cette référence a déjà une réservation active sur cet article de stock",
+    },
+    Entry {
+        hu: "A foglalás lejárata nem lehet korábbi a létrehozásánál",
+        en: "A reservation cannot end before it was made",
+        nl: "Een reservering kan niet eindigen voor ze gemaakt is",
+        fr: "Une réservation ne peut pas se terminer avant d’avoir été créée",
     },
 ];

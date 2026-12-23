@@ -321,15 +321,24 @@ impl InventoryReservationsRepository for PgPool {
         Ok(reservation)
     }
 
+    /// Locks the reservation, then its inventory (the order of update), so
+    /// quantity_reserved is summed after concurrent changes.
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
-        let _ = sqlx::query(
-            r#"
-            DELETE FROM inventory_reservations WHERE id = $1
-            "#,
+        let mut tx = self.begin().await?;
+        let inventory_id = sqlx::query_scalar::<_, Uuid>(
+            "SELECT inventory_id FROM inventory_reservations WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
-        .execute(self)
+        .fetch_optional(&mut *tx)
         .await?;
+        if let Some(inventory_id) = inventory_id {
+            lock_inventory(&mut tx, inventory_id).await?;
+            sqlx::query("DELETE FROM inventory_reservations WHERE id = $1")
+                .bind(id)
+                .execute(&mut *tx)
+                .await?;
+        }
+        tx.commit().await?;
         Ok(())
     }
 }
