@@ -6,6 +6,7 @@ DELETE /api/customers/delete contacts:delete
 DELETE /api/delivery_notes/delete deliveries:delete
 DELETE /api/fiscal_years/delete fiscal_years:delete
 DELETE /api/handover_and_acceptance/delete work:delete
+DELETE /api/import_declarations/delete purchase_invoices:delete
 DELETE /api/inventory/delete stock:delete
 DELETE /api/inventory_movements/delete stock:delete
 DELETE /api/inventory_reservations/delete stock_reservations:delete
@@ -65,6 +66,8 @@ GET    /api/handover_and_acceptance/get_full work:view
 GET    /api/handover_and_acceptance/list work:view
 GET    /api/handover_and_acceptance/print work:view
 GET    /api/handover_and_acceptance/select_list work:view
+GET    /api/import_declarations/get purchase_invoices:view
+GET    /api/import_declarations/list purchase_invoices:view
 GET    /api/inventory/get stock:view
 GET    /api/inventory/get_resolved stock:view
 GET    /api/inventory/list stock:view
@@ -167,6 +170,8 @@ POST   /api/delivery_notes/validate deliveries:post
 POST   /api/fiches_28150/beneficiary/check fiches_28150:update
 POST   /api/fiscal_years/create fiscal_years:create
 POST   /api/handover_and_acceptance/create work:create
+POST   /api/import_declarations/create purchase_invoices:create
+POST   /api/import_declarations/finalize purchase_invoices:post
 POST   /api/inventory/create stock:create
 POST   /api/inventory_movements/create stock:create
 POST   /api/inventory_reservations/create stock_reservations:create
@@ -237,6 +242,7 @@ PUT    /api/delivery_notes/update deliveries:update
 PUT    /api/fiches_28150/beneficiary fiches_28150:update
 PUT    /api/fiscal_years/update fiscal_years:update
 PUT    /api/handover_and_acceptance/update work:update
+PUT    /api/import_declarations/update purchase_invoices:update
 PUT    /api/inventory/update stock:update
 PUT    /api/inventory_movements/update stock:update
 PUT    /api/inventory_reservations/update stock_reservations:update

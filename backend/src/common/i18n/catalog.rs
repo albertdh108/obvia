@@ -24,6 +24,78 @@ use super::Entry;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry {
+        hu: "A vámokmány száma legfeljebb 100 karakter lehet",
+        en: "The customs document number can be at most 100 characters",
+        nl: "Het nummer van het douanedocument mag hoogstens 100 tekens lang zijn",
+        fr: "Le numéro du document douanier ne peut dépasser 100 caractères",
+    },
+    Entry {
+        hu: "A vámáru-nyilatkozat törölve",
+        en: "The customs declaration was deleted",
+        nl: "De douaneaangifte is verwijderd",
+        fr: "La déclaration en douane a été supprimée",
+    },
+    Entry {
+        hu: "A beszerzési számla nem található, vagy jóváíró számla",
+        en: "The purchase invoice was not found, or it is a credit note",
+        nl: "De aankoopfactuur werd niet gevonden, of het is een creditnota",
+        fr: "La facture d’achat est introuvable, ou c’est une note de crédit",
+    },
+    Entry {
+        hu: "A partner nem található",
+        en: "The contact was not found",
+        nl: "Het contact werd niet gevonden",
+        fr: "Le contact est introuvable",
+    },
+    Entry {
+        hu: "A számlázási beállítások hiányosak (beszerzési napló, szállítók számlája, levonható áfa, fizetendő áfa)",
+        en: "The invoicing settings are incomplete (purchase journal, suppliers account, deductible VAT, VAT payable)",
+        nl: "De factuurinstellingen zijn onvolledig (aankoopdagboek, rekening leveranciers, aftrekbare btw, te betalen btw)",
+        fr: "Les paramètres de facturation sont incomplets (journal des achats, compte fournisseurs, TVA déductible, TVA due)",
+    },
+    Entry {
+        hu: "Adja meg, ki fizette meg az áfát a vámhatóságnak (szállítmányozó vagy vámügynök)",
+        en: "Enter who paid the VAT to customs (forwarder or customs agent)",
+        nl: "Vul in wie de btw aan de douane betaalde (expediteur of douaneagent)",
+        fr: "Indiquez qui a payé la TVA à la douane (transitaire ou agent en douane)",
+    },
+    Entry {
+        hu: "A vámáru-nyilatkozaton nincs áfa",
+        en: "The customs declaration has no VAT",
+        nl: "De douaneaangifte heeft geen btw",
+        fr: "La déclaration en douane ne comporte pas de TVA",
+    },
+    Entry {
+        hu: "A vámáru-nyilatkozat időközben módosult, töltse be újra",
+        en: "The customs declaration changed in the meantime; reload it",
+        nl: "De douaneaangifte is intussen gewijzigd; laad ze opnieuw",
+        fr: "La déclaration en douane a été modifiée entre-temps ; rechargez-la",
+    },
+    Entry {
+        hu: "Az import áfa fordított adózására az ország áfabevallásában nincs rovat",
+        en: "The VAT return of the company’s country has no grid for reverse-charged import VAT",
+        nl: "De btw-aangifte van het land van het bedrijf heeft geen rooster voor verlegde btw bij invoer",
+        fr: "La déclaration TVA du pays de l’entreprise n’a pas de grille pour la TVA à l’importation autoliquidée",
+    },
+    Entry {
+        hu: "A különbözeti adózás alá eső tételhez meg kell adni a beszerzési árat",
+        en: "A line under the margin scheme needs its purchase price",
+        nl: "Een lijn onder de winstmargeregeling heeft een aankoopprijs nodig",
+        fr: "Une ligne sous le régime de la marge doit avoir son prix d’achat",
+    },
+    Entry {
+        hu: "Ingatlanon végzett munka csak AE kategóriánál választható",
+        en: "Works on immovable property can only be chosen for category AE",
+        nl: "Werk in onroerende staat kan alleen bij categorie AE gekozen worden",
+        fr: "Les travaux immobiliers ne sont possibles que pour la catégorie AE",
+    },
+    Entry {
+        hu: "Különbözeti adózás csak E kategóriánál választható",
+        en: "The margin scheme can only be chosen for category E",
+        nl: "De winstmargeregeling kan alleen bij categorie E gekozen worden",
+        fr: "Le régime de la marge n’est possible que pour la catégorie E",
+    },
+    Entry {
         hu: "A adókulcs csak 0 és 100 közötti érték lehet.",
         en: "The tax rate must be between 0 and 100.",
         nl: "Het tarief moet tussen 0 en 100 liggen.",
@@ -3348,10 +3420,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Certains documents de la période n’ont pas de grilles TVA (leur taux ne figure pas dans la déclaration) ; corrigez le taux et clôturez à nouveau",
     },
     Entry {
-        hu: "E kategóriánál csak az egyéb mentesség választható",
-        en: "For category E only “other exemption” can be chosen",
-        nl: "Bij categorie E kan alleen „andere vrijstelling” gekozen worden",
-        fr: "Pour la catégorie E, seule « autre exemption » est possible",
+        hu: "E kategóriánál csak az egyéb mentesség vagy a különbözeti adózás választható",
+        en: "For category E only “other exemption” or the margin scheme can be chosen",
+        nl: "Bij categorie E kan alleen „andere vrijstelling” of de winstmargeregeling gekozen worden",
+        fr: "Pour la catégorie E, seuls « autre exemption » ou le régime de la marge sont possibles",
     },
     Entry {
         hu: "Egyéb mentesség csak E kategóriánál választható",

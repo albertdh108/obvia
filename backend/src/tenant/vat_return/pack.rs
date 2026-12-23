@@ -22,6 +22,7 @@
 //! Pure functions: the database side is in `record.rs`.
 
 use crate::countries::eu;
+pub use crate::tenant::vat_regimes::margin::{MarginVat, margin_vat};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
 use serde::Deserialize;
@@ -58,6 +59,13 @@ pub enum Supply {
     /// Exempt with a right to deduct or under another article than 44
     /// (art. 39-42, 44bis): category E in grid 47 instead of 00.
     ExemptOther,
+    /// Works on immovable property under the co-contractor regime
+    /// (category AE; Belgium: art. 20 KB nr. 1, grid 45 for the seller,
+    /// 87/56 for the buyer). Only the legal mention differs from AE.
+    ImmovableWorks,
+    /// A supply under the margin scheme for second-hand goods (category E;
+    /// Belgium: art. 58 §4 WBTW): VAT on the margin, see [`MarginRule`].
+    Margin,
 }
 
 impl Supply {
@@ -67,6 +75,8 @@ impl Supply {
             "services" => Some(Supply::Services),
             "triangular" => Some(Supply::Triangular),
             "exempt_other" => Some(Supply::ExemptOther),
+            "immovable_works" => Some(Supply::ImmovableWorks),
+            "margin" => Some(Supply::Margin),
             _ => None,
         }
     }
@@ -140,6 +150,38 @@ pub struct PurchaseRules {
     pub credit_deductible_vat: Option<String>,
     pub goods_account_prefixes: Vec<String>,
     pub reverse_charge: Vec<ReverseChargeRule>,
+}
+
+/// The margin scheme for second-hand goods: the VAT is calculated on the
+/// margin (sale price minus purchase price, VAT included) at `rate`; the
+/// margin without that VAT goes to `base`, the VAT to `vat`, and the
+/// purchase price of the goods sold to `purchase` (Belgium: grid 00, "for
+/// statistical purposes"). A supply without margin adds no VAT.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarginRule {
+    pub rate: String,
+    #[serde(default)]
+    pub purchase: Option<String>,
+    pub base: String,
+    pub vat: String,
+    /// Only with [`CreditNotes::OwnGrids`].
+    #[serde(default)]
+    pub credit_base: Option<String>,
+    #[serde(default)]
+    pub credit_vat: Option<String>,
+}
+
+/// Import VAT of goods from outside the EU, recorded from the customs
+/// declaration. Paid to customs: only the deductible VAT
+/// (`purchases.deductible_vat`). Reverse-charged on the return (Belgium:
+/// licence ET 14.000, art. 5 §3 KB nr. 7): the base in `deferred_base`,
+/// the VAT due in `deferred_vat`, and the deductible VAT as well.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportRules {
+    pub deferred_base: String,
+    pub deferred_vat: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -253,6 +295,13 @@ pub struct Pack {
     pub filing: Filing,
     pub sales: Vec<SaleRule>,
     pub purchases: PurchaseRules,
+    /// The margin scheme; none: a margin line cannot be posted.
+    #[serde(default)]
+    pub margin: Option<MarginRule>,
+    /// Import VAT from customs declarations; none: only VAT paid to
+    /// customs, deferred import VAT cannot be posted.
+    #[serde(default)]
+    pub imports: Option<ImportRules>,
     pub form: Form,
 }
 
@@ -359,6 +408,9 @@ pub struct SaleLineFacts {
     pub rate: Option<BigDecimal>,
     pub supply: Option<Supply>,
     pub net: BigDecimal,
+    /// Under the margin scheme: the purchase price of the goods of the line
+    /// (quantity × purchase price); `None` elsewhere.
+    pub margin_cost: Option<BigDecimal>,
 }
 
 fn rate_matches(rule: &Option<String>, rate: &Option<BigDecimal>) -> bool {
@@ -413,6 +465,16 @@ impl Pack {
         for r in &p.reverse_charge {
             credit_fields.push(("reverse_charge.credit_base", r.credit_base.is_some()));
             credit_fields.push(("reverse_charge.credit_vat", r.credit_vat.is_some()));
+        }
+        if let Some(m) = &self.margin {
+            if BigDecimal::from_str(&m.rate).is_err() {
+                return Err(InvalidPack(format!(
+                    "{}: margin.rate {} is not a number",
+                    self.country, m.rate
+                )));
+            }
+            credit_fields.push(("margin.credit_base", m.credit_base.is_some()));
+            credit_fields.push(("margin.credit_vat", m.credit_vat.is_some()));
         }
         match self.credit_notes {
             CreditNotes::OwnGrids => {
@@ -479,6 +541,23 @@ impl Pack {
             rate: line.rate.clone(),
         };
         for line in lines {
+            if line.supply == Some(Supply::Margin) {
+                let margin = self.margin_vat(line).ok_or_else(|| unmapped(line))?;
+                let rule = self.margin.as_ref().ok_or_else(|| unmapped(line))?;
+                if !direction.own_grids
+                    && let Some(grid) = rule.purchase.as_deref()
+                {
+                    let cost = line.margin_cost.clone().unwrap_or_default();
+                    add(&mut grids, grid, &direction.signed(&cost));
+                }
+                if let Some(grid) = direction.pick(Some(&rule.base), rule.credit_base.as_deref()) {
+                    add(&mut grids, grid, &direction.signed(&margin.base));
+                }
+                if let Some(grid) = direction.pick(Some(&rule.vat), rule.credit_vat.as_deref()) {
+                    add(&mut grids, grid, &direction.signed(&margin.vat));
+                }
+                continue;
+            }
             let rule = self.sale_rule(line, region).ok_or_else(|| unmapped(line))?;
             if let Some(grid) = direction.pick(rule.base.as_deref(), rule.credit_base.as_deref()) {
                 add(&mut grids, grid, &direction.signed(&line.net));
@@ -488,7 +567,10 @@ impl Pack {
             if amount.is_zero() {
                 continue;
             }
-            let Some(line) = lines.iter().find(|l| l.tax_id == *tax_id) else {
+            let Some(line) = lines
+                .iter()
+                .find(|l| l.tax_id == *tax_id && l.supply != Some(Supply::Margin))
+            else {
                 continue;
             };
             let rule = self.sale_rule(line, region).ok_or_else(|| unmapped(line))?;
@@ -498,6 +580,32 @@ impl Pack {
             }
         }
         Ok(grids)
+    }
+
+    /// The VAT on the margin of a margin-scheme line at the pack's margin
+    /// rate; `None` when the pack has no margin scheme.
+    pub fn margin_vat(&self, line: &SaleLineFacts) -> Option<MarginVat> {
+        let rule = self.margin.as_ref()?;
+        let rate = BigDecimal::from_str(&rule.rate).ok()?;
+        let cost = line.margin_cost.clone().unwrap_or_default();
+        Some(margin_vat(&rate, &line.net, &cost))
+    }
+
+    /// Grids of the import VAT of a customs declaration; `None` when the
+    /// VAT is deferred (reverse-charged) and the pack has no rule for it.
+    pub fn import_grids(&self, facts: &ImportFacts) -> Option<Grids> {
+        let mut grids = Grids::new();
+        if facts.deferred {
+            let rule = self.imports.as_ref()?;
+            add(&mut grids, &rule.deferred_base, &facts.vat_base);
+            add(&mut grids, &rule.deferred_vat, &facts.vat);
+        }
+        add(
+            &mut grids,
+            &self.purchases.deductible_vat,
+            &facts.deductible_vat,
+        );
+        Some(grids)
     }
 
     /// The cost grid of an expense account. The Belgian rules end with the
@@ -514,7 +622,10 @@ impl Pack {
     /// kind of its tax, goods for category K, otherwise by the account
     /// (merchandise, raw materials and fixed assets are goods).
     fn purchase_supply(&self, line: &PurchaseLineFacts) -> Supply {
-        if let Some(supply) = line.supply.filter(|s| *s != Supply::ExemptOther) {
+        if let Some(supply) = line
+            .supply
+            .filter(|s| !matches!(s, Supply::ExemptOther | Supply::Margin))
+        {
             return supply;
         }
         if line.category == "K" {
@@ -584,6 +695,16 @@ impl Pack {
         }
         grids
     }
+}
+
+/// The import VAT of a final customs declaration.
+#[derive(Clone, Debug)]
+pub struct ImportFacts {
+    /// Reverse-charged on the return instead of paid to customs.
+    pub deferred: bool,
+    pub vat_base: BigDecimal,
+    pub vat: BigDecimal,
+    pub deductible_vat: BigDecimal,
 }
 
 /// A purchase line as far as VAT is concerned.
@@ -694,6 +815,7 @@ mod tests {
             rate: rate.map(d),
             supply,
             net: d(net),
+            margin_cost: None,
         }
     }
 
@@ -1006,6 +1128,8 @@ mod tests {
         form["balance_due"] = "9a".into();
         form["balance_recoverable"] = "9b".into();
         form["form_grids"] = serde_json::json!({ "X1": "4x" });
+        // The Belgian margin scheme has credit-note grids of its own.
+        pack.as_object_mut().unwrap().remove("margin");
         Pack::parse(&pack.to_string()).expect("a negative pack")
     }
 
@@ -1241,5 +1365,178 @@ mod tests {
         let before = NaiveDate::from_ymd_opt(2019, 6, 1).unwrap();
         assert_eq!(region("BE", Some("GB"), on), Region::NonEu);
         assert_eq!(region("BE", Some("GB"), before), Region::Eu);
+    }
+
+    // ------------------------------------------------ special VAT regimes
+    // Sources: FPS Finance, "Toelichting bij het invullen van de periodieke
+    // btw-aangiften" (form 625, 2019), and the page on the licence ET 14.000
+    // (https://finance.belgium.be/en/enterprises/certificates/authorisation-et14000).
+
+    /// Form 625 Kader II D, grid 45: "de werken in onroerende staat ...
+    /// artikel 20 KB nr. 1" sold to a Belgian taxable person, VAT due by
+    /// the co-contractor; credit note 49 (Kader II G).
+    #[test]
+    fn test_co_contractor_sale_art_20_kb1_grid_45() {
+        for supply in [None, Some(Supply::ImmovableWorks), Some(Supply::Services)] {
+            let lines = vec![sale("AE", Some("0"), supply, "1000.00")];
+            let pack = be_test_pack();
+            assert_eq!(
+                pack.sale_grids(false, Region::Home, &lines, &[]).unwrap(),
+                grids(&[("45", "1000.00")])
+            );
+            assert_eq!(
+                pack.sale_grids(true, Region::Home, &lines, &[]).unwrap(),
+                grids(&[("49", "1000.00")])
+            );
+        }
+    }
+
+    /// Form 625 Kader III D, grid 87 ("de werken in onroerende staat ...
+    /// artikel 20 van het K.B. nr. 1"), VAT due in 56 (Kader IV A), deducted
+    /// in 59 (Kader V A), the cost in 81-83 (Kader III A); a credit note in
+    /// 85 (Kader III B) with the VAT due back in 64 and the deduction in 63.
+    #[test]
+    fn test_co_contractor_purchase_art_51_2_5_grids_87_56_59() {
+        let mut line = pline("AE", "2210", "10000.00");
+        line.supply = Some(Supply::ImmovableWorks);
+        let g = purchase(
+            false,
+            true,
+            Region::Home,
+            vec![line.clone()],
+            &[("2210", "10000.00")],
+            "2100.00",
+            "2100.00",
+        );
+        assert_eq!(
+            g,
+            grids(&[
+                ("56", "2100.00"),
+                ("59", "2100.00"),
+                ("83", "10000.00"),
+                ("87", "10000.00")
+            ])
+        );
+        // An ordinary rate with the flag gives the same (the supply kind
+        // only chooses the mention).
+        let plain = purchase(
+            false,
+            true,
+            Region::Home,
+            vec![pline("S", "2210", "10000.00")],
+            &[("2210", "10000.00")],
+            "2100.00",
+            "2100.00",
+        );
+        assert_eq!(plain, g);
+        line.net = d("1000.00");
+        let credit = purchase(
+            true,
+            true,
+            Region::Home,
+            vec![line],
+            &[("2210", "1000.00")],
+            "210.00",
+            "210.00",
+        );
+        assert_eq!(
+            credit,
+            grids(&[("63", "210.00"), ("64", "210.00"), ("85", "1000.00")])
+        );
+    }
+
+    /// Import paid to customs: only the deductible VAT, grid 59 (Kader V A);
+    /// the goods are in 81-83 from the supplier's invoice.
+    #[test]
+    fn test_import_paid_to_customs_grid_59() {
+        let facts = ImportFacts {
+            deferred: false,
+            vat_base: d("1210.00"),
+            vat: d("254.10"),
+            deductible_vat: d("254.10"),
+        };
+        assert_eq!(
+            be_test_pack().import_grids(&facts).unwrap(),
+            grids(&[("59", "254.10")])
+        );
+    }
+
+    /// Import with reverse charge (licence ET 14.000, art. 5 §3 KB nr. 7):
+    /// base in 87 (Kader III D: "de invoer van goederen afkomstig van niet
+    /// lidstaten ... met verlegging van de heffing"), VAT in 57 (Kader IV B),
+    /// deductible in 59; FPS Finance ET 14.000: "You enter the VAT due on
+    /// imports in the grid 57", "the tax base in the grids 81/82/83 ... and
+    /// 87", "the deductible VAT in the grid 59".
+    #[test]
+    fn test_import_deferred_et_14000_grids_87_57_59() {
+        let facts = ImportFacts {
+            deferred: true,
+            vat_base: d("1210.00"),
+            vat: d("254.10"),
+            deductible_vat: d("254.10"),
+        };
+        assert_eq!(
+            be_test_pack().import_grids(&facts).unwrap(),
+            grids(&[("57", "254.10"), ("59", "254.10"), ("87", "1210.00")])
+        );
+        let totals = be_test_pack().totals(
+            &be_test_pack().import_grids(&facts).unwrap(),
+            &BTreeMap::new(),
+        );
+        assert_eq!(totals.due, d("254.10"));
+        assert_eq!(totals.deductible, d("254.10"));
+        assert_eq!(totals.grids.get("71"), Some(&d("0.00")));
+    }
+
+    /// Margin scheme (art. 58 §4 WBTW): grid 00 "het bedrag van de verkochte
+    /// goederen gewaardeerd tegen aanschaffingsprijs" (Kader II A), the
+    /// margin without VAT in 03 and the VAT in 54 (Kader II B, IV A); the
+    /// invoice itself shows no VAT.
+    #[test]
+    fn test_margin_scheme_art_58_4_grids_00_03_54() {
+        let mut line = sale("E", None, Some(Supply::Margin), "1500.00");
+        line.margin_cost = Some(d("1000.00"));
+        let lines = vec![line.clone()];
+        let vat = vec![(line.tax_id, d("0.00"))];
+        let pack = be_test_pack();
+        assert_eq!(
+            pack.sale_grids(false, Region::Home, &lines, &vat).unwrap(),
+            grids(&[("00", "1000.00"), ("03", "413.22"), ("54", "86.78")])
+        );
+        // Credit note: 49 and 64 (Kader II G, V C); no grid 00.
+        assert_eq!(
+            pack.sale_grids(true, Region::Home, &lines, &vat).unwrap(),
+            grids(&[("49", "413.22"), ("64", "86.78")])
+        );
+        // Sold at a loss: only the purchase price in 00.
+        let mut loss = line;
+        loss.net = d("900.00");
+        assert_eq!(
+            pack.sale_grids(false, Region::Home, &[loss], &[]).unwrap(),
+            grids(&[("00", "1000.00")])
+        );
+    }
+
+    /// A margin line in a pack without a margin scheme cannot be posted.
+    #[test]
+    fn test_margin_without_rule_is_unmapped() {
+        let mut pack = be_test_pack().clone();
+        pack.margin = None;
+        let mut line = sale("E", None, Some(Supply::Margin), "10.00");
+        line.margin_cost = Some(d("5.00"));
+        assert!(pack.sale_grids(false, Region::Home, &[line], &[]).is_err());
+        pack.imports = None;
+        let facts = ImportFacts {
+            deferred: true,
+            vat_base: d("1.00"),
+            vat: d("0.21"),
+            deductible_vat: d("0.21"),
+        };
+        assert!(pack.import_grids(&facts).is_none());
+        let paid = ImportFacts {
+            deferred: false,
+            ..facts
+        };
+        assert_eq!(pack.import_grids(&paid).unwrap(), grids(&[("59", "0.21")]));
     }
 }

@@ -436,7 +436,8 @@ impl JournalEntriesRepository for PgPool {
         // out of step with the books.
         let linked: (bool, bool, bool) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM invoices WHERE journal_entry_id = $1)
-                 OR EXISTS (SELECT 1 FROM purchase_invoices WHERE journal_entry_id = $1),
+                 OR EXISTS (SELECT 1 FROM purchase_invoices WHERE journal_entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM import_declarations WHERE journal_entry_id = $1),
                  EXISTS (SELECT 1 FROM vat_returns WHERE settlement_entry_id = $1),
                  EXISTS (SELECT 1 FROM accounting_entries WHERE id = $1 AND kind IS NOT NULL)",
         )

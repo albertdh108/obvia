@@ -65,6 +65,10 @@ pub struct InvoicingSettings {
     /// Nothing can be posted on or before this date (closed VAT returns).
     /// Read-only.
     pub vat_locked_until: Option<chrono::NaiveDate>,
+    /// The import VAT is reverse-charged on the VAT return (licence
+    /// ET 14.000) instead of paid to customs: the default of new customs
+    /// declarations (docs/vat-regimes.md).
+    pub import_vat_deferral: bool,
     // Year-end closing (docs/year-end.md): journals and accounts of the
     // allocation and opening entries; empty: the default of the chart.
     pub closing_journal_id: Option<Uuid>,
@@ -144,6 +148,7 @@ pub mod tests {
             vat_settlement_recoverable_account_id: None,
             vat_settlement_recoverable_account: None,
             vat_locked_until: None,
+            import_vat_deferral: false,
             closing_journal_id: None,
             closing_journal: None,
             opening_journal_id: None,

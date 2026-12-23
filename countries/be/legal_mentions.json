@@ -74,6 +74,39 @@
         "law": "outside the scope of VAT (WBTW art. 2 and 18); mention on the invoice: KB nr. 1 art. 5 §1 (to verify the article per mention)",
         "note": "Wording used by Obvia. valid_from: an early date so that older invoices get their mention, not the date of the law (to verify per mention)."
       }
+    },
+    {
+      "key": "AE_immovable_works",
+      "category": "AE",
+      "supply": "immovable_works",
+      "text": {
+        "nl": "Verlegging van heffing. Bij gebrek aan schriftelijke betwisting binnen een termijn van één maand na de ontvangst van de factuur, wordt de klant geacht te erkennen dat hij een belastingplichtige is gehouden tot het indienen van periodieke aangiften. Als die voorwaarde niet vervuld is, is de klant ten aanzien van die voorwaarde aansprakelijk voor de betaling van de verschuldigde belasting, intresten en geldboeten.",
+        "fr": "Autoliquidation. En l'absence de contestation par écrit, dans un délai d'un mois à compter de la réception de la facture, le client est présumé reconnaître qu'il est un assujetti tenu au dépôt de déclarations périodiques. Si cette condition n'est pas remplie, le client endossera, par rapport à cette condition, la responsabilité quant au paiement de la taxe, des intérêts et des amendes dus.",
+        "en": "Reverse charge. Unless disputed in writing within one month of receipt of the invoice, the customer is deemed to acknowledge that it is a taxable person required to file periodic VAT returns. If that condition is not met, the customer is liable, with respect to that condition, for the payment of the tax, interest and fines due.",
+        "hu": "Fordított adózás. Ha a vevő a számla kézhezvételétől számított egy hónapon belül írásban nem kifogásolja, úgy tekintendő, hogy elismeri: időszakos bevallásra kötelezett adóalany. Ha ez a feltétel nem teljesül, a vevő e feltétel tekintetében felel az esedékes adó, kamatok és bírságok megfizetéséért."
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "KB nr. 1 art. 20 §2 (works on immovable property, co-contractor regime; WBTW art. 51 §2 5°); grid 45 for the seller, 87/56 for the customer (form 625, Kader II D and III D)",
+        "note": "Wording as quoted by practitioners (Forum for the Future, Practicali); the official text of art. 20 §2 KB nr. 1 on Fisconetplus could not be read: to verify by the accountant. The en and hu texts are translations by Obvia. valid_from: an early date, as the other mentions."
+      }
+    },
+    {
+      "key": "E_margin",
+      "category": "E",
+      "supply": "margin",
+      "text": {
+        "nl": "Levering onderworpen aan de bijzondere regeling van belastingheffing over de winstmarge. Btw niet aftrekbaar.",
+        "fr": "Livraison soumise au régime particulier d'imposition de la marge bénéficiaire. TVA non déductible.",
+        "en": "Supply subject to the special margin scheme. VAT not deductible.",
+        "hu": "Különbözeti adózás alá eső értékesítés. Az áfa nem vonható le."
+      },
+      "valid_from": "2010-01-01",
+      "source": {
+        "law": "WBTW art. 58 §4 and KB nr. 53 (margin scheme for second-hand goods, works of art, collectors' items and antiques)",
+        "url": "https://financien.belgium.be/nl/ondernemingen/btw/btw-plicht/regeling_van_belastingheffing_over_de_marge",
+        "note": "nl and fr as on the FPS Finance pages (nl above; fr https://finances.belgium.be/fr/entreprises/tva/assujettissement-tva/regime-imposition-marge), read 23 Dec 2026; en and hu are translations by Obvia. valid_from: an early date, as the other mentions."
+      }
     }
   ]
 }

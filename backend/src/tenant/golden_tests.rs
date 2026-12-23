@@ -334,6 +334,7 @@ fn line(
         discount_value_incl: d("0"),
         net_incl: d(net),
         sales_order_line_id: None,
+        purchase_price: None,
     }
 }
 
@@ -569,6 +570,7 @@ fn sale(
         rate: rate.map(d),
         supply,
         net: d(net),
+        margin_cost: None,
     }
 }
 
@@ -665,6 +667,107 @@ fn vat_grids() -> String {
 #[test]
 fn golden_vat_grids_be() {
     assert_golden_text("be/vat_grids.txt", &vat_grids());
+}
+
+/// The special VAT regimes (docs/vat-regimes.md) as the Belgian pack maps
+/// them: co-contractor (AE, works on immovable property), margin scheme,
+/// import VAT of customs declarations. Kept apart from `vat_grids.txt`, so
+/// that file shows the existing rules did not change.
+fn vat_grids_special() -> String {
+    use crate::tenant::vat_return::pack::ImportFacts;
+    let pack = be_test_pack();
+    let mut out = String::from(
+        "# co-contractor sales: supply region credit -> grids
+",
+    );
+    for supply in [None, Some(Supply::ImmovableWorks)] {
+        for region in [Region::Home, Region::Eu, Region::NonEu] {
+            for credit in [false, true] {
+                let lines = vec![sale(1, "AE", Some("0"), supply, "100.00")];
+                let result = match pack.sale_grids(credit, region, &lines, &[]) {
+                    Ok(grids) => grids_text(&grids),
+                    Err(_) => "unmapped".into(),
+                };
+                writeln!(out, "AE {supply:?} {region:?} {credit} -> {result}").unwrap();
+            }
+        }
+    }
+    out.push_str(
+        "
+# co-contractor purchases: account region credit -> grids
+",
+    );
+    for account in ["604000", "613000", "221000"] {
+        for region in [Region::Home, Region::Eu, Region::NonEu] {
+            for credit_note in [false, true] {
+                let facts = PurchaseFacts {
+                    credit_note,
+                    reverse_charge: true,
+                    region,
+                    costs: vec![(account.to_string(), d("100.00"))],
+                    lines: vec![PurchaseLineFacts {
+                        category: "AE".into(),
+                        supply: Some(Supply::ImmovableWorks),
+                        account_code: account.into(),
+                        net: d("100.00"),
+                    }],
+                    total_vat: d("21.00"),
+                    total_deductible_vat: d("21.00"),
+                };
+                writeln!(
+                    out,
+                    "{account} {region:?} {credit_note} -> {}",
+                    grids_text(&pack.purchase_grids(&facts))
+                )
+                .unwrap();
+            }
+        }
+    }
+    out.push_str(
+        "
+# margin scheme: sale cost credit -> grids
+",
+    );
+    for (net, cost) in [
+        ("1500.00", "1000.00"),
+        ("1000.00", "1000.00"),
+        ("800.00", "1000.00"),
+        ("121.00", "0.00"),
+    ] {
+        for credit in [false, true] {
+            let mut line = sale(1, "E", None, Some(Supply::Margin), net);
+            line.margin_cost = Some(d(cost));
+            let result = match pack.sale_grids(credit, Region::Home, &[line], &[]) {
+                Ok(grids) => grids_text(&grids),
+                Err(_) => "unmapped".into(),
+            };
+            writeln!(out, "{net} {cost} {credit} -> {result}").unwrap();
+        }
+    }
+    out.push_str(
+        "
+# import (customs declaration): deferred base vat -> grids
+",
+    );
+    for deferred in [false, true] {
+        let facts = ImportFacts {
+            deferred,
+            vat_base: d("1210.00"),
+            vat: d("254.10"),
+            deductible_vat: d("254.10"),
+        };
+        let result = pack
+            .import_grids(&facts)
+            .map(|g| grids_text(&g))
+            .unwrap_or_else(|| "unmapped".into());
+        writeln!(out, "{deferred} 1210.00 254.10 -> {result}").unwrap();
+    }
+    out
+}
+
+#[test]
+fn golden_vat_grids_special_be() {
+    assert_golden_text("be/vat_grids_special.txt", &vat_grids_special());
 }
 
 #[test]

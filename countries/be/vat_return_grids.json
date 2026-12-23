@@ -32,9 +32,12 @@
       { "region": "EU", "supply": "goods", "base": "86", "vat": "55", "credit_base": "84", "credit_vat": "64" },
       { "region": "EU", "supply": "triangular", "base": "86", "vat": "55", "credit_base": "84", "credit_vat": "64" },
       { "region": "EU", "supply": "services", "base": "88", "vat": "55", "credit_base": "84", "credit_vat": "64" },
+      { "region": "BE", "base": "87", "vat": "56", "credit_base": "85", "credit_vat": "64" },
       { "base": "87", "vat": "56", "credit_base": "85", "credit_vat": "64" }
     ]
   },
+  "margin": { "rate": "21", "purchase": "00", "base": "03", "vat": "54", "credit_base": "49", "credit_vat": "64" },
+  "imports": { "deferred_base": "87", "deferred_vat": "57" },
   "form": {
     "listing_suffix": true,
     "computed": ["00", "01", "02", "03", "44", "45", "46", "47", "48", "49", "54", "55", "56", "57", "59", "63", "64", "81", "82", "83", "84", "85", "86", "87", "88"],

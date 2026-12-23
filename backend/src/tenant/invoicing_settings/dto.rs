@@ -98,6 +98,10 @@ pub struct InvoicingSettingsInputHelper {
     pub employees_account_id: Option<String>,
     #[serde(default, deserialize_with = "present")]
     pub other_beneficiaries_account_id: Option<String>,
+    /// "true" or "false": the import VAT is reverse-charged on the return
+    /// (licence ET 14.000); empty or left out: unchanged.
+    #[serde(default, deserialize_with = "text")]
+    pub import_vat_deferral: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -129,6 +133,7 @@ pub struct InvoicingSettingsInputError {
     pub directors_account_id: Option<String>,
     pub employees_account_id: Option<String>,
     pub other_beneficiaries_account_id: Option<String>,
+    pub import_vat_deferral: Option<String>,
 }
 
 impl std::fmt::Display for InvoicingSettingsInputError {
@@ -179,6 +184,8 @@ pub struct InvoicingSettingsInput {
     pub directors_account_id: Option<Option<Uuid>>,
     pub employees_account_id: Option<Option<Uuid>>,
     pub other_beneficiaries_account_id: Option<Option<Uuid>>,
+    /// None: unchanged.
+    pub import_vat_deferral: Option<bool>,
 }
 
 /// A field that was sent: `Some` (null becomes `""`); left out: `None`.
@@ -348,6 +355,16 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             &value.other_beneficiaries_account_id,
             &mut error.other_beneficiaries_account_id,
         );
+        let import_vat_deferral = match value.import_vat_deferral.trim() {
+            "" => None,
+            "true" => Some(true),
+            "false" => Some(false),
+            _ => {
+                error.import_vat_deferral =
+                    Some(crate::tenant::customers::dto::user_input::FLAG_INVALID.to_string());
+                None
+            }
+        };
         if error != InvoicingSettingsInputError::default() {
             return Err(error);
         }
@@ -378,6 +395,7 @@ impl TryFrom<InvoicingSettingsInputHelper> for InvoicingSettingsInput {
             dividend_account_id,
             directors_account_id,
             employees_account_id,
+            import_vat_deferral,
             other_beneficiaries_account_id,
         })
     }

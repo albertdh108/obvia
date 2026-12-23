@@ -749,13 +749,15 @@ impl VatReturnsRepository for PgPool {
                      as entry_display_number,
                  e.entry_date,
                  coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
-                                              WHEN 'credit_note' THEN 'purchase_credit_note' END)
+                                              WHEN 'credit_note' THEN 'purchase_credit_note' END,
+                          CASE WHEN d.id IS NOT NULL THEN 'import_declaration' END)
                      as document_kind,
-                 coalesce(i.id, p.id) as document_id,
+                 coalesce(i.id, p.id, d.id) as document_id,
                  coalesce(i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0'),
-                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'))
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'),
+                          d.document_number)
                      as document_display_number,
-                 c.name as contact_name,
+                 coalesce(c.name, dc.name) as contact_name,
                  sum(g.amount) as amount
              FROM accounting_line_vat_grids g
              JOIN accounting_entry_lines l ON l.id = g.line_id
@@ -764,10 +766,12 @@ impl VatReturnsRepository for PgPool {
              JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
              LEFT JOIN invoices i ON i.journal_entry_id = e.id
              LEFT JOIN purchase_invoices p ON p.journal_entry_id = e.id
+             LEFT JOIN import_declarations d ON d.journal_entry_id = e.id
+             LEFT JOIN customers dc ON dc.id = coalesce(d.paid_to_id, d.supplier_id)
              LEFT JOIN customers c ON c.id = l.customer_id
              WHERE e.status = 'posted' AND e.entry_date BETWEEN $1 AND $2
                AND g.grid = ANY($3)
-             GROUP BY e.id, j.code, fy.name, i.id, p.id, c.name
+             GROUP BY e.id, j.code, fy.name, i.id, p.id, d.id, c.name, dc.name
              ORDER BY e.entry_date, e.number, e.id",
         )
         .bind(row.period_start)
@@ -793,19 +797,23 @@ impl VatReturnsRepository for PgPool {
                      as entry_display_number,
                  e.entry_date,
                  coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
-                                              WHEN 'credit_note' THEN 'purchase_credit_note' END)
+                                              WHEN 'credit_note' THEN 'purchase_credit_note' END,
+                          CASE WHEN d.id IS NOT NULL THEN 'import_declaration' END)
                      as document_kind,
-                 coalesce(i.id, p.id) as document_id,
+                 coalesce(i.id, p.id, d.id) as document_id,
                  coalesce(i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0'),
-                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'))
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'),
+                          d.document_number)
                      as document_display_number,
-                 coalesce(i.customer ->> 'name', p.supplier ->> 'name') as contact_name,
+                 coalesce(i.customer ->> 'name', p.supplier ->> 'name', dc.name) as contact_name,
                  0::NUMERIC as amount
              FROM accounting_entries e
              JOIN accounting_journals j ON j.id = e.journal_id
              JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
              LEFT JOIN invoices i ON i.journal_entry_id = e.id
              LEFT JOIN purchase_invoices p ON p.journal_entry_id = e.id
+             LEFT JOIN import_declarations d ON d.journal_entry_id = e.id
+             LEFT JOIN customers dc ON dc.id = coalesce(d.paid_to_id, d.supplier_id)
              WHERE e.id IN ({ENTRIES_WITHOUT_GRIDS})
              ORDER BY e.entry_date, e.number, e.id"
         )))

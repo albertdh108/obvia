@@ -318,7 +318,7 @@ pub async fn plan(input: &OnboardingInput, on: chrono::NaiveDate) -> Result<Inst
             is_default: v.default,
             legal_text: mentions
                 .iter()
-                .find(|m| m.value.category == v.category)
+                .find(|m| m.value.category == v.category && m.value.supply.is_none())
                 .and_then(|m| m.value.text.get(&input.language).cloned()),
             exemption_reason_code: v.exemption_reason_code.clone(),
         });

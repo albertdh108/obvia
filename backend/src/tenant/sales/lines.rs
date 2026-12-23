@@ -70,6 +70,10 @@ pub struct SalesLineHelper {
     /// or credit note is saved again); ignored on other documents.
     #[serde(default)]
     pub sales_order_line_id: Option<String>,
+    /// Margin scheme only: the purchase price per unit of the goods
+    /// (art. 58 §4 WBTW); empty on other lines.
+    #[serde(default)]
+    pub purchase_price: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, utoipa::ToSchema)]
@@ -83,6 +87,7 @@ pub struct SalesLineError {
     pub discount_value: Option<String>,
     pub tax_id: Option<String>,
     pub sales_order_line_id: Option<String>,
+    pub purchase_price: Option<String>,
 }
 
 impl SalesLineError {
@@ -105,6 +110,8 @@ pub struct SalesLineInput {
     pub net: BigDecimal,
     /// Invoice lines only: the order line it invoices.
     pub sales_order_line_id: Option<Uuid>,
+    /// Margin scheme: the purchase price per unit.
+    pub purchase_price: Option<BigDecimal>,
 }
 
 fn optional_uuid(text: &Option<String>) -> Result<Option<Uuid>, String> {
@@ -162,6 +169,13 @@ pub fn parse_line(helper: &SalesLineHelper) -> Result<SalesLineInput, SalesLineE
         (Some(Discount::None) | None, _) => Some(BigDecimal::zero()),
         (_, text) => decimal(text, 11, 4, &mut error.discount_value),
     };
+    let purchase_price = match parse_decimal(&helper.purchase_price, 11, 4) {
+        Ok(value) => value,
+        Err(message) => {
+            error.purchase_price = Some(message.to_string());
+            None
+        }
+    };
     let tax_id = helper
         .tax_id
         .parse::<ValueObjectRequired<UuidVO>>()
@@ -209,6 +223,7 @@ pub fn parse_line(helper: &SalesLineHelper) -> Result<SalesLineInput, SalesLineE
             tax_id,
             net,
             sales_order_line_id,
+            purchase_price,
         }),
         _ => Err(error),
     }

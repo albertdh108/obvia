@@ -71,7 +71,7 @@ impl LineTable {
 }
 
 const ROW_COLUMNS: &str = "id, line_no, product_id, service_id, description, quantity, unit_price,
-    discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text";
+    discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text, purchase_price";
 
 pub async fn get_lines(
     conn: &mut PgConnection,
@@ -140,6 +140,8 @@ pub async fn insert_lines(
     let discount_values: Vec<BigDecimal> = lines.iter().map(|l| l.discount_value.clone()).collect();
     let taxes: Vec<Uuid> = lines.iter().map(|l| l.tax_id).collect();
     let nets: Vec<BigDecimal> = lines.iter().map(|l| l.net.clone()).collect();
+    let purchase_prices: Vec<Option<BigDecimal>> =
+        lines.iter().map(|l| l.purchase_price.clone()).collect();
     // Only invoice lines keep the order line they invoice.
     let order_lines: Vec<Option<Uuid>> = lines
         .iter()
@@ -155,14 +157,16 @@ pub async fn insert_lines(
     };
     let sql = format!(
         "INSERT INTO {} ({}, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link_column})
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text,
+             purchase_price{link_column})
          SELECT $1, t.line_no, t.product_id, t.service_id, t.description, t.quantity, t.unit_price,
              t.discount_type, t.discount_value, t.tax_id, t.net,
-             tx.vat_rate, tx.tax_label, tx.legal_text{link_value}
+             tx.vat_rate, tx.tax_label, tx.legal_text, t.purchase_price{link_value}
          FROM UNNEST($2::INT[], $3::UUID[], $4::UUID[], $5::TEXT[], $6::NUMERIC[], $7::NUMERIC[],
-                     $8::TEXT[], $9::NUMERIC[], $10::UUID[], $11::NUMERIC[], $13::UUID[])
+                     $8::TEXT[], $9::NUMERIC[], $10::UUID[], $11::NUMERIC[], $13::UUID[],
+                     $14::NUMERIC[])
              AS t(line_no, product_id, service_id, description, quantity, unit_price,
-                  discount_type, discount_value, tax_id, net, sales_order_line_id)
+                  discount_type, discount_value, tax_id, net, sales_order_line_id, purchase_price)
          JOIN (
              SELECT id as tax_id, CASE WHEN is_rate_applicable THEN rate END as vat_rate,
                  description as tax_label, coalesce(legal_text, '') as legal_text
@@ -188,6 +192,7 @@ pub async fn insert_lines(
         .bind(nets)
         .bind(copies_from)
         .bind(order_lines)
+        .bind(purchase_prices)
         .execute(&mut *conn)
         .await?;
     Ok(())
@@ -210,9 +215,11 @@ pub async fn copy_lines(
     };
     let sql = format!(
         "INSERT INTO {} ({}, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link})
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text,
+             purchase_price{link})
          SELECT $1, line_no, product_id, service_id, description, quantity, unit_price,
-             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text{link}
+             discount_type, discount_value, tax_id, net, vat_rate, tax_label, legal_text,
+             purchase_price{link}
          FROM {} WHERE {} = $2",
         to.table(),
         to.parent(),

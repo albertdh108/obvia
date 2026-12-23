@@ -390,6 +390,7 @@ where
             FinalizeOutcome::CustomerNotFound => rule(SUPPLIER_NOT_FOUND),
             FinalizeOutcome::CreditExceedsInvoice => rule(CREDIT_EXCEEDS_INVOICE),
             FinalizeOutcome::DateBeforeLastFinal => rule(DATE_BEFORE_LAST_FINAL),
+            FinalizeOutcome::MarginWithoutPurchasePrice => rule(TAX_UNUSABLE),
         }
     }
 

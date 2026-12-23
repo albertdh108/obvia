@@ -52,6 +52,8 @@ pub const CREDIT_EXCEEDS_INVOICE: &str =
     "A jóváírások ÁFA-kulcsonként nem haladhatják meg a jóváírt számla összegét";
 pub const SELLER_INCOMPLETE: &str =
     "Előbb add meg a cég nevét, címét és adószámát (Beállítások / Saját adatok)";
+pub const MARGIN_WITHOUT_PURCHASE_PRICE: &str =
+    "A különbözeti adózás alá eső tételhez meg kell adni a beszerzési árat";
 pub const DATE_BEFORE_LAST_FINAL: &str =
     "A dátum nem lehet korábbi az év utolsó végleges számlájának vagy jóváírásának dátumánál";
 pub const ONLY_FINAL_CREDITABLE: &str = "Csak végleges számlát lehet jóváírni";
@@ -237,6 +239,7 @@ where
             FinalizeOutcome::CustomerNotFound => rule(CUSTOMER_NOT_FOUND),
             FinalizeOutcome::CreditExceedsInvoice => rule(CREDIT_EXCEEDS_INVOICE),
             FinalizeOutcome::DateBeforeLastFinal => rule(DATE_BEFORE_LAST_FINAL),
+            FinalizeOutcome::MarginWithoutPurchasePrice => rule(MARGIN_WITHOUT_PURCHASE_PRICE),
             FinalizeOutcome::SellerIncomplete => rule(SELLER_INCOMPLETE),
         }
     }

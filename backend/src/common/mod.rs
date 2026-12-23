@@ -157,6 +157,18 @@ pub trait TenantRepositoryProvider: PoolManager {
     ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
+    fn import_declarations_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<
+        Arc<
+            dyn crate::tenant::vat_regimes::imports::repository::ImportDeclarationsRepository
+                + Send
+                + Sync,
+        >,
+    > {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
     fn vat_returns_repo(
         &self,
         tenant_id: Uuid,

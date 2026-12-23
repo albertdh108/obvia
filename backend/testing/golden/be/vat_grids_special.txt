@@ -1,0 +1,47 @@
+# co-contractor sales: supply region credit -> grids
+AE None Home false -> 45=100.00
+AE None Home true -> 49=100.00
+AE None Eu false -> 44=100.00
+AE None Eu true -> 48S=100.00
+AE None NonEu false -> 47=100.00
+AE None NonEu true -> 49=100.00
+AE Some(ImmovableWorks) Home false -> 45=100.00
+AE Some(ImmovableWorks) Home true -> 49=100.00
+AE Some(ImmovableWorks) Eu false -> 44=100.00
+AE Some(ImmovableWorks) Eu true -> 48S=100.00
+AE Some(ImmovableWorks) NonEu false -> 47=100.00
+AE Some(ImmovableWorks) NonEu true -> 49=100.00
+
+# co-contractor purchases: account region credit -> grids
+604000 Home false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 Home true -> 63=21.00 64=21.00 85=100.00
+604000 Eu false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 Eu true -> 63=21.00 64=21.00 85=100.00
+604000 NonEu false -> 56=21.00 59=21.00 81=100.00 87=100.00
+604000 NonEu true -> 63=21.00 64=21.00 85=100.00
+613000 Home false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 Home true -> 63=21.00 64=21.00 85=100.00
+613000 Eu false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 Eu true -> 63=21.00 64=21.00 85=100.00
+613000 NonEu false -> 56=21.00 59=21.00 82=100.00 87=100.00
+613000 NonEu true -> 63=21.00 64=21.00 85=100.00
+221000 Home false -> 56=21.00 59=21.00 83=100.00 87=100.00
+221000 Home true -> 63=21.00 64=21.00 85=100.00
+221000 Eu false -> 56=21.00 59=21.00 83=100.00 87=100.00
+221000 Eu true -> 63=21.00 64=21.00 85=100.00
+221000 NonEu false -> 56=21.00 59=21.00 83=100.00 87=100.00
+221000 NonEu true -> 63=21.00 64=21.00 85=100.00
+
+# margin scheme: sale cost credit -> grids
+1500.00 1000.00 false -> 00=1000.00 03=413.22 54=86.78
+1500.00 1000.00 true -> 49=413.22 64=86.78
+1000.00 1000.00 false -> 00=1000.00
+1000.00 1000.00 true -> 
+800.00 1000.00 false -> 00=1000.00
+800.00 1000.00 true -> 
+121.00 0.00 false -> 03=100.00 54=21.00
+121.00 0.00 true -> 49=100.00 64=21.00
+
+# import (customs declaration): deferred base vat -> grids
+false 1210.00 254.10 -> 59=254.10
+true 1210.00 254.10 -> 57=254.10 59=254.10 87=1210.00

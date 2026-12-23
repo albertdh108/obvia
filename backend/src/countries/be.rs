@@ -237,6 +237,10 @@ pub struct LegalMention {
     pub category: String,
     /// The mention per language (nl, fr, en, hu).
     pub text: BTreeMap<String, String>,
+    /// The supply kind of the tax rate it is for (`immovable_works`,
+    /// `margin`); none: any tax rate of the category.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supply: Option<String>,
 }
 
 static LEGAL_MENTIONS: LazyLock<DatedList<LegalMention>> = LazyLock::new(|| {
@@ -383,6 +387,22 @@ mod tests {
             .iter()
             .map(|m| m.value.category.as_str())
             .collect();
-        assert_eq!(categories, vec!["AE", "E", "G", "K", "O"]);
+        assert_eq!(categories, vec!["AE", "AE", "E", "E", "G", "K", "O"]);
+        let supplies: Vec<Option<&str>> = legal_mentions(on)
+            .iter()
+            .map(|m| m.value.supply.as_deref())
+            .collect();
+        assert_eq!(
+            supplies,
+            vec![
+                None,
+                Some("immovable_works"),
+                None,
+                Some("margin"),
+                None,
+                None,
+                None
+            ]
+        );
     }
 }

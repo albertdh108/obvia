@@ -35,7 +35,10 @@ use tracing::Level;
 pub const SUPPLY_KIND_INVALID: &str =
     "Válasszon: áru, szolgáltatás, háromszögügylet vagy egyéb mentesség";
 pub const SUPPLY_KIND_CATEGORY: &str = "Az ügylet fajtája csak K, AE és E kategóriánál adható meg";
-pub const SUPPLY_KIND_EXEMPT: &str = "E kategóriánál csak az egyéb mentesség választható";
+pub const SUPPLY_KIND_EXEMPT: &str =
+    "E kategóriánál csak az egyéb mentesség vagy a különbözeti adózás választható";
+pub const SUPPLY_KIND_MARGIN: &str = "Különbözeti adózás csak E kategóriánál választható";
+pub const SUPPLY_KIND_WORKS: &str = "Ingatlanon végzett munka csak AE kategóriánál választható";
 pub const SUPPLY_KIND_EXEMPT_OTHER: &str = "Egyéb mentesség csak E kategóriánál választható";
 pub const SUPPLY_KIND_TRIANGULAR: &str = "Háromszögügylet csak K kategóriánál választható";
 
@@ -222,16 +225,29 @@ impl TryFrom<TaxUserInputHelper> for TaxUserInput {
             None | Some("") => None,
             Some(kind) => {
                 let category = value.tax_category.trim();
-                if !["goods", "services", "triangular", "exempt_other"].contains(&kind) {
+                if ![
+                    "goods",
+                    "services",
+                    "triangular",
+                    "exempt_other",
+                    "immovable_works",
+                    "margin",
+                ]
+                .contains(&kind)
+                {
                     error.supply_kind = Some(SUPPLY_KIND_INVALID.to_string());
                 } else if !["K", "AE", "E"].contains(&category) {
                     error.supply_kind = Some(SUPPLY_KIND_CATEGORY.to_string());
-                } else if category == "E" && kind != "exempt_other" {
+                } else if category == "E" && !["exempt_other", "margin"].contains(&kind) {
                     error.supply_kind = Some(SUPPLY_KIND_EXEMPT.to_string());
                 } else if kind == "exempt_other" && category != "E" {
                     error.supply_kind = Some(SUPPLY_KIND_EXEMPT_OTHER.to_string());
                 } else if kind == "triangular" && category != "K" {
                     error.supply_kind = Some(SUPPLY_KIND_TRIANGULAR.to_string());
+                } else if kind == "margin" && category != "E" {
+                    error.supply_kind = Some(SUPPLY_KIND_MARGIN.to_string());
+                } else if kind == "immovable_works" && category != "AE" {
+                    error.supply_kind = Some(SUPPLY_KIND_WORKS.to_string());
                 }
                 Some(kind.to_string())
             }
@@ -380,5 +396,17 @@ mod tests {
             Some(SUPPLY_KIND_TRIANGULAR.to_string())
         );
         assert_eq!(err("K", "other"), Some(SUPPLY_KIND_INVALID.to_string()));
+        // Special VAT regimes: margin scheme (E), co-contractor works (AE).
+        assert!(ok("E", "margin"));
+        assert!(ok("AE", "immovable_works"));
+        assert_eq!(err("K", "margin"), Some(SUPPLY_KIND_MARGIN.to_string()));
+        assert_eq!(
+            err("K", "immovable_works"),
+            Some(SUPPLY_KIND_WORKS.to_string())
+        );
+        assert_eq!(
+            err("E", "immovable_works"),
+            Some(SUPPLY_KIND_EXEMPT.to_string())
+        );
     }
 }

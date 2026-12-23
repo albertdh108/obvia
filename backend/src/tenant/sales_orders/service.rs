@@ -393,6 +393,7 @@ mod decimals_tests {
             tax_id: Uuid::now_v7(),
             net: BigDecimal::from(1),
             sales_order_line_id: None,
+            purchase_price: None,
         }
     }
 

@@ -188,6 +188,12 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::purchase_invoices::handler::upload_attachment,
         crate::tenant::purchase_invoices::handler::get_attachment,
         crate::tenant::purchase_invoices::handler::delete_attachment,
+        crate::tenant::vat_regimes::imports::handler::list,
+        crate::tenant::vat_regimes::imports::handler::get,
+        crate::tenant::vat_regimes::imports::handler::create,
+        crate::tenant::vat_regimes::imports::handler::update,
+        crate::tenant::vat_regimes::imports::handler::delete,
+        crate::tenant::vat_regimes::imports::handler::finalize,
         crate::tenant::bank_statements::handler::get,
         crate::tenant::bank_statements::handler::list,
         crate::tenant::bank_statements::handler::import,
@@ -462,7 +468,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 266);
+        assert_eq!(paths.len(), 272);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -485,6 +491,7 @@ mod tests {
             ("/api/sales_orders/", 11),
             ("/api/delivery_notes/", 7),
             ("/api/invoices/", 9),
+            ("/api/import_declarations/", 6),
             ("/api/accounting_reports/", 2),
             ("/api/year_end/", 3),
             ("/api/fiches_28150/", 4),

@@ -84,6 +84,9 @@ pub enum FinalizeOutcome {
     DateBeforeLastFinal,
     /// The company's name, address or VAT number is missing.
     SellerIncomplete,
+    /// A line under the margin scheme has no purchase price, or the
+    /// company's country pack has no margin scheme (sales only).
+    MarginWithoutPurchasePrice,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -537,6 +540,42 @@ impl InvoicesRepository for PgPool {
                 .copied()
                 .unwrap_or(default_vat);
             add_to(&mut vat, account, &line.vat);
+        }
+        // Margin scheme (art. 58 §4 WBTW): the invoice shows no VAT, the
+        // VAT on the margin moves from revenue to the VAT account.
+        let margin_taxes: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM taxes WHERE id = ANY($1) AND supply_kind = 'margin'",
+        )
+        .bind(rows.iter().map(|r| r.tax_id).collect::<Vec<_>>())
+        .fetch_all(&mut *tx)
+        .await?;
+        if !margin_taxes.is_empty() {
+            let pack = crate::countries::pack_for(&mut tx)
+                .await?
+                .vat_return(head.invoice_date);
+            for row in rows.iter().filter(|r| margin_taxes.contains(&r.tax_id)) {
+                let facts = crate::tenant::vat_return::pack::SaleLineFacts {
+                    tax_id: row.tax_id,
+                    category: String::new(),
+                    rate: None,
+                    supply: Some(crate::tenant::vat_return::pack::Supply::Margin),
+                    net: row.net.clone(),
+                    margin_cost: crate::tenant::vat_return::record::margin_cost(
+                        Some(crate::tenant::vat_return::pack::Supply::Margin),
+                        row,
+                    ),
+                };
+                let margin = match (&row.purchase_price, pack.and_then(|p| p.margin_vat(&facts))) {
+                    (Some(_), Some(margin)) => margin,
+                    _ => return Ok(FinalizeOutcome::MarginWithoutPurchasePrice),
+                };
+                let account = row
+                    .product_id
+                    .and_then(|p| product_accounts.get(&p).copied())
+                    .unwrap_or(default_revenue);
+                add_to(&mut revenue, account, &-margin.vat.clone());
+                add_to(&mut vat, default_vat, &margin.vat);
+            }
         }
         let mut accounts: Vec<Uuid> = revenue.iter().chain(vat.iter()).map(|(a, _)| *a).collect();
         accounts.push(receivable);

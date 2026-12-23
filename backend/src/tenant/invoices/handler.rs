@@ -610,6 +610,7 @@ mod tests {
             discount_value_incl: "12.10".parse().unwrap(),
             net_incl: "108.90".parse().unwrap(),
             sales_order_line_id: None,
+            purchase_price: None,
         }];
         invoice.vat_breakdown = vec![VatBreakdownView {
             tax_id,

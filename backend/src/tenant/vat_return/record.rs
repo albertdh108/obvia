@@ -23,7 +23,7 @@
 
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::tenant::purchase_invoices::repository::{lines_on, totals_of};
-use crate::tenant::sales::model::document_totals;
+use crate::tenant::sales::model::{SalesLineRow, document_totals};
 use crate::tenant::sales::repository::{LineTable, get_lines};
 use crate::tenant::vat_return::pack::{
     Grids, Pack, PurchaseFacts, PurchaseLineFacts, SaleLineFacts, Supply, party_country, region,
@@ -82,6 +82,16 @@ async fn address_country(
     .await?)
 }
 
+/// The purchase price of the goods of a margin-scheme line: quantity ×
+/// purchase price per unit, in cents; `None` for other lines.
+pub fn margin_cost(supply: Option<Supply>, row: &SalesLineRow) -> Option<BigDecimal> {
+    if supply != Some(Supply::Margin) {
+        return None;
+    }
+    let price = row.purchase_price.clone().unwrap_or_default();
+    Some(crate::tenant::sales::calc::cents(&(&row.quantity * price)))
+}
+
 /// The grids of the sales document posted as `entry_id`, if it is one.
 async fn sale_grids(
     conn: &mut PgConnection,
@@ -114,7 +124,8 @@ async fn sale_grids(
     let totals = document_totals(&rows);
     let facts: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
         "SELECT l.id, t.tax_category,
-             CASE WHEN t.supply_kind IN ('triangular', 'exempt_other') THEN t.supply_kind
+             CASE WHEN t.supply_kind IN ('triangular', 'exempt_other', 'immovable_works', 'margin')
+                  THEN t.supply_kind
                   WHEN l.product_id IS NOT NULL THEN 'goods'
                   WHEN l.service_id IS NOT NULL THEN 'services'
                   ELSE t.supply_kind END
@@ -130,12 +141,14 @@ async fn sale_grids(
         .iter()
         .map(|row| {
             let (category, supply) = facts.get(&row.id).cloned().unwrap_or_default();
+            let supply = supply.as_deref().and_then(Supply::parse);
             SaleLineFacts {
                 tax_id: row.tax_id,
                 category,
                 rate: row.vat_rate.clone(),
-                supply: supply.as_deref().and_then(Supply::parse),
+                supply,
                 net: row.net.clone(),
+                margin_cost: margin_cost(supply, row),
             }
         })
         .collect();
@@ -253,12 +266,23 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
         Some(grids) => grids,
         None => match purchase_grids(conn, pack, entry_id).await? {
             Some(grids) => grids,
-            None => return Ok(()),
+            None => {
+                match crate::tenant::vat_regimes::imports::repository::entry_grids(
+                    conn, pack, entry_id,
+                )
+                .await?
+                {
+                    Some(grids) => grids,
+                    None => return Ok(()),
+                }
+            }
         },
     };
     let line: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM accounting_entry_lines WHERE entry_id = $1 AND customer_id IS NOT NULL
-         ORDER BY line_no LIMIT 1",
+        // The contact line; a customs declaration with deferred VAT has
+        // none: its first line.
+        "SELECT id FROM accounting_entry_lines WHERE entry_id = $1
+         ORDER BY customer_id IS NULL, line_no LIMIT 1",
     )
     .bind(entry_id)
     .fetch_optional(&mut *conn)
@@ -304,7 +328,8 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
 pub const ENTRIES_WITHOUT_GRIDS: &str = "SELECT e.id FROM accounting_entries e
      WHERE e.status = 'posted'
        AND (EXISTS (SELECT 1 FROM invoices i WHERE i.journal_entry_id = e.id)
-         OR EXISTS (SELECT 1 FROM purchase_invoices p WHERE p.journal_entry_id = e.id))
+         OR EXISTS (SELECT 1 FROM purchase_invoices p WHERE p.journal_entry_id = e.id)
+         OR EXISTS (SELECT 1 FROM import_declarations d WHERE d.journal_entry_id = e.id))
        AND NOT EXISTS (SELECT 1 FROM accounting_entry_vat_done d WHERE d.entry_id = e.id)
        AND e.entry_date BETWEEN coalesce($1, '-infinity'::date) AND coalesce($2, 'infinity'::date)";
 

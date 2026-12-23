@@ -43,7 +43,7 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
         vp.code || ' ' || vp.name as vat_settlement_payable_account,
         s.vat_settlement_recoverable_account_id,
         vr.code || ' ' || vr.name as vat_settlement_recoverable_account,
-        s.vat_locked_until,
+        s.vat_locked_until, s.import_vat_deferral,
         s.closing_journal_id, ye0.code || ' ' || ye0.name as closing_journal,
         s.opening_journal_id, ye1.code || ' ' || ye1.name as opening_journal,
         s.carried_forward_account_id, ye2.code || ' ' || ye2.name as carried_forward_account,
@@ -120,6 +120,7 @@ impl InvoicingSettingsRepository for PgPool {
                  directors_account_id = CASE WHEN $31 THEN $32 ELSE directors_account_id END,
                  employees_account_id = CASE WHEN $33 THEN $34 ELSE employees_account_id END,
                  other_beneficiaries_account_id = CASE WHEN $35 THEN $36 ELSE other_beneficiaries_account_id END,
+                 import_vat_deferral = coalesce($37, import_vat_deferral),
                  updated_at = now()",
         )
         .bind(input.payment_days)
@@ -158,6 +159,7 @@ impl InvoicingSettingsRepository for PgPool {
         .bind(input.employees_account_id.flatten())
         .bind(input.other_beneficiaries_account_id.is_some())
         .bind(input.other_beneficiaries_account_id.flatten())
+        .bind(input.import_vat_deferral)
         .execute(&mut *tx)
         .await?;
         let settings = settings_on(&mut tx).await?;

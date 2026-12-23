@@ -709,8 +709,8 @@ impl SalesOrdersRepository for PgPool {
             sqlx::query(
                 "INSERT INTO invoice_lines (invoice_id, line_no, product_id, service_id,
                      description, quantity, unit_price, discount_type, discount_value, tax_id, net,
-                     vat_rate, tax_label, legal_text, sales_order_line_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+                     vat_rate, tax_label, legal_text, sales_order_line_id, purchase_price)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)",
             )
             .bind(invoice_id)
             .bind(i32::try_from(line_no + 1)?)
@@ -727,6 +727,7 @@ impl SalesOrdersRepository for PgPool {
             .bind(&row.tax_label)
             .bind(&row.legal_text)
             .bind(row.id)
+            .bind(&row.purchase_price)
             .execute(&mut *tx)
             .await?;
         }

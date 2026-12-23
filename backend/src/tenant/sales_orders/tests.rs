@@ -319,6 +319,7 @@ fn redraft(full: &InvoiceFull, customer: Uuid, goods: &str) -> DocumentDraft {
                     l.net.clone()
                 },
                 sales_order_line_id: l.sales_order_line_id,
+                purchase_price: None,
             })
             .collect(),
     }
@@ -744,6 +745,7 @@ async fn sales_orders_on_a_database() {
             discount_value: d("0"),
             tax_id: TAX,
             net: d("80"),
+            purchase_price: None,
             sales_order_line_id: None,
         }],
     };

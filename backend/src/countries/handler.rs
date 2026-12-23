@@ -327,7 +327,7 @@ mod tests {
         let date = "2027-01-15".parse().unwrap();
         let found = legal_mentions(" be ", date);
         assert_eq!(found.country, "BE");
-        assert_eq!(found.legal_mentions.len(), 5);
+        assert_eq!(found.legal_mentions.len(), 7);
         let k = found
             .legal_mentions
             .iter()
