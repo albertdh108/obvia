@@ -119,6 +119,9 @@ export const legalMentionsSchema = z.looseObject({
     legal_mentions: z.array(
         z.looseObject({
             category: z.string(),
+            // Set for a mention that belongs to one kind of supply only
+            // (Belgium: works on immovable property, the margin scheme).
+            supply: z.string().nullish(),
             text: z.record(z.string(), z.string()),
         }),
     ),

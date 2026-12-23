@@ -95,6 +95,7 @@ export const nl: Translation = {
         total_net: "Totaal (excl. btw)",
     },
     nav: {
+        import_declarations: "Invoeraangiften",
         orders: "Orders",
         to_invoice: "Te factureren",
         deliveries: "Leveringen",
@@ -179,6 +180,11 @@ export const nl: Translation = {
         transition: "Leden met de overgangsrol: {{count}}",
     },
     breadcrumb: {
+        import_declaration: {
+            create: "Invoeraangifte toevoegen",
+            list: "Invoeraangiften",
+            view: "Invoeraangifte",
+        },
         order: {
             create: "Order aanmaken",
             edit: "Order wijzigen",
@@ -1038,6 +1044,9 @@ export const nl: Translation = {
         supply_kind: "Soort handeling",
         choose_supply_kind: "Kies goederen of diensten",
         supply_kinds: {
+            immovable_works:
+                "Werk in onroerende staat, medecontractant (art. 20 KB nr. 1): rooster 45",
+            margin: "Winstmargeregeling, tweedehandsgoederen (art. 58 § 4): roosters 00, 03, 54",
             goods: "Goederen",
             services: "Diensten",
             triangular: "Driehoeksverkeer (ABC)",
@@ -1172,6 +1181,7 @@ export const nl: Translation = {
         provisional: "voorlopig",
     },
     sales: {
+        purchase_price: "Aankoopprijs per stuk (winstmarge)",
         order_date: "Orderdatum",
         delivery_date: "Leverdatum",
         customer: "Klant",
@@ -1278,6 +1288,10 @@ export const nl: Translation = {
         credit_note_finalized: "De creditnota is definitief.",
     },
     invoicing_settings: {
+        import_vat_deferral:
+            "Vergunning ET 14.000 (uitstel van betaling van de invoer-btw)",
+        import_vat_deferral_hint:
+            "Aangevinkt: de invoer-btw komt in de btw-aangifte (roosters 87, 57 en 59) in plaats van aan de douane betaald te worden. Elke aangifte kan dit nog wijzigen.",
         title: "Facturatie",
         payment_days: "Betalingstermijn (dagen)",
         quote_validity_days: "Geldigheid offerte (dagen)",
@@ -1313,6 +1327,53 @@ export const nl: Translation = {
         employees_account: "Rekening winstdeelname werknemers",
         other_beneficiaries_account: "Rekening andere rechthebbenden",
     },
+    imports: {
+        title: "Invoeraangifte",
+        new: "Nieuwe invoeraangifte",
+        intro: "De douaneaangifte (enig document) van goederen van buiten de EU, ook uit het Verenigd Koninkrijk. De goederen zelf staan op de aankoopfactuur van de leverancier; hier komt de invoer-btw.",
+        document_number: "Nummer van de aangifte (MRN)",
+        document_number_hint: "Zoals op het enig document of de PLDA-aangifte.",
+        declaration_date: "Datum van de aangifte",
+        supplier: "Leverancier",
+        regime: "Regeling",
+        deferred: "Btw verlegd met vergunning ET 14.000",
+        deferred_short: "ET 14.000",
+        paid_short: "Betaald aan de douane",
+        deferred_hint:
+            "De invoer-btw komt in rooster 57 en is aftrekbaar in rooster 59; de maatstaf komt in rooster 87.",
+        paid_hint:
+            "De invoer-btw werd betaald aan de douane of de expediteur en is aftrekbaar in rooster 59.",
+        paid_to: "Betaald aan",
+        choose_paid_to: "Kies de douane of de expediteur",
+        customs_value: "Douanewaarde",
+        duties: "Douanerechten",
+        other_costs: "Andere kosten",
+        other_costs_hint:
+            "Vervoer en verzekering tot de eerste bestemming in de EU, voor zover niet in de douanewaarde (art. 34 W.btw).",
+        vat_base: "Maatstaf van heffing",
+        vat_base_hint: "Leeg: douanewaarde, rechten en andere kosten samen.",
+        vat_amount: "Invoer-btw",
+        vat_amount_hint: "Zoals op de aangifte.",
+        purchase_invoices: "Aankoopfacturen",
+        purchase_invoices_hint:
+            "De facturen van de leverancier voor de goederen van deze aangifte.",
+        total_net: "Bedrag excl. btw",
+        add_invoice: "Factuur koppelen",
+        choose_invoice: "Kies een aankoopfactuur",
+        draft_invoice: "Concept",
+        notes: "Notities",
+        none: "Nog geen invoeraangiften.",
+        status_draft: "Concept",
+        status_final: "Definitief",
+        entry: "boeking",
+        finalize: "Definitief maken",
+        finalized: "De invoeraangifte is geboekt.",
+        finalize_deferred:
+            "De invoer-btw wordt geboekt in de roosters 87, 57 en 59. Daarna kan de aangifte niet meer gewijzigd worden.",
+        finalize_paid:
+            "De invoer-btw wordt geboekt in rooster 59, als schuld aan wie ze betaald heeft. Daarna kan de aangifte niet meer gewijzigd worden.",
+        deleted: "De invoeraangifte is verwijderd.",
+    },
     purchases: {
         booked_on: "Geboekt op",
         booked_on_note:
@@ -1323,7 +1384,7 @@ export const nl: Translation = {
         own_number: "Eigen nummer",
         reverse_charge: "Btw verlegd",
         reverse_charge_hint:
-            "Intracommunautaire verwerving: de leverancier krijgt alleen het bedrag excl. btw; wij boeken de btw.",
+            "Intracommunautaire verwerving of medecontractant (werk in onroerende staat, art. 20 KB nr. 1): de leverancier krijgt alleen het bedrag excl. btw; wij boeken de btw.",
         reverse_charge_note: "Btw verlegd (art. 25ter W.btw)",
         deductible_percent: "Aftrekbaar %",
         expense_account: "Kostenrekening",

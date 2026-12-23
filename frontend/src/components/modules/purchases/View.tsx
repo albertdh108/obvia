@@ -19,6 +19,7 @@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PeppolReceivedBadge } from "@/components/modules/peppol/PeppolStatus";
 import React, { useCallback, useEffect } from "react";
+import ImportsOfPurchase from "@/components/modules/import_declarations/OfPurchase";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText, Trash, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -660,6 +661,9 @@ export default function View() {
                             </Can>
                         ) : null}
                     </div>
+                    {data.kind === "invoice" ? (
+                        <ImportsOfPurchase purchaseInvoiceId={data.id} />
+                    ) : null}
                 </CardContent>
             </Card>
         </>

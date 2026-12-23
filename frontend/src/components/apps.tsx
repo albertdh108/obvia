@@ -169,6 +169,11 @@ export const APPS: AppDefinition[] = [
                 label: "nav.peppol_inbox",
                 icon: Inbox,
             },
+            {
+                url: "/vamaru-nyilatkozat/lista",
+                label: "nav.import_declarations",
+                icon: ScrollText,
+            },
         ],
     },
     {

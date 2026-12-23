@@ -15,7 +15,6 @@ new section starts.
 | 18 Dec 2026 | Run the Intervat XSD check (`test_xml_validates_against_the_official_xsds`) in CI. The XSDs of the FPS Finance cannot go into the repository: they are published (Intervat technical documentation) without a licence that allows redistribution (`backend/testing/xsd/README.md`, `THIRD_PARTY_NOTICES.md`). Ask the FPS Finance for permission, or have CI download them from financien.belgium.be at run time (network in CI, the URLs can change) | issue #6, when the licence is settled |
 | 18 Dec 2026 | Client listing: a final sales document keeps its copy of the customer's VAT number, so a Belgian number with a wrong check number that blocks the XML (issue #6) can only be fixed by a credit note and a new invoice. Possibly: take the customer's current number when it is a valid Belgian number, shown as a correction (accountant to confirm) | when it occurs |
 | 18 Dec 2026 | Password reset (`/elfelejtett_jelszo/<id>`) and e-mail verification (`/email_megerosites/<id>`) links carry their token in the path, like the invitation link did before R4a. `Referrer-Policy: no-referrer` (API header and `index.html` meta tag) already keeps it out of the referrer; move the token to the fragment (backend link, frontend route) | with R4b or the next auth work |
-| 10 Dec 2026 | VAT: co-contractor in construction (grids 45/87), import with ET 14000 (grid 57), margin schemes | after section 8 |
 | 10 Dec 2026 | Direct filing in Intervat instead of uploading the XML | after section 8 |
 | 10 Dec 2026 | Corrections of earlier periods in the intra-Community listing | after section 8 |
 | 4 Dec 2026 | Peppol webhooks instead of polling (needs a public address) | after section 7 |
@@ -28,6 +27,6 @@ new section starts.
 | 3 Dec 2026 | Read purchase invoices automatically via Peppol | in section 7 (`docs/peppol.md`) |
 | 3 Dec 2026 | Approval of a purchase invoice before it is posted | after section 5, when needed |
 | 3 Dec 2026 | Link a purchase invoice to stock (receipt in a warehouse) | after section 5 |
-| 3 Dec 2026 | Import VAT for purchases from outside the EU (customs), with the accountant | section 5 follow-up |
+| 23 Dec 2026 | Special VAT regimes built (`docs/vat-regimes.md`); open for the accountant: wording of the co-contractor mention, deferral without licence, customs base in 81-83, margin rates other than 21 % and the global method, corrections of a customs declaration, non-deductible import VAT, stock tracking for second-hand goods | with the accountant |
 | 30 Nov 2026 | Simplified (single-entry) bookkeeping as an option | later |
 | 30 Nov 2026 | Opening balances and year-end closing | section 9 |

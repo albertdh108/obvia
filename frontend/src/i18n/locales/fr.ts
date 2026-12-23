@@ -95,6 +95,7 @@ export const fr: Translation = {
         total_net: "Total (HTVA)",
     },
     nav: {
+        import_declarations: "Déclarations d'importation",
         orders: "Commandes",
         to_invoice: "À facturer",
         deliveries: "Livraisons",
@@ -180,6 +181,11 @@ export const fr: Translation = {
         transition: "Membres avec le rôle transitoire : {{count}}",
     },
     breadcrumb: {
+        import_declaration: {
+            create: "Ajouter une déclaration d'importation",
+            list: "Déclarations d'importation",
+            view: "Déclaration d'importation",
+        },
         order: {
             create: "Nouvelle commande",
             edit: "Modifier la commande",
@@ -1043,6 +1049,9 @@ export const fr: Translation = {
         supply_kind: "Type d'opération",
         choose_supply_kind: "Choisissez biens ou services",
         supply_kinds: {
+            immovable_works:
+                "Travaux immobiliers, cocontractant (art. 20 AR n° 1) : grille 45",
+            margin: "Régime de la marge, biens d'occasion (art. 58 § 4) : grilles 00, 03, 54",
             goods: "Biens",
             services: "Services",
             triangular: "Opération triangulaire (ABC)",
@@ -1177,6 +1186,7 @@ export const fr: Translation = {
         provisional: "provisoire",
     },
     sales: {
+        purchase_price: "Prix d'achat unitaire (marge)",
         order_date: "Date de commande",
         delivery_date: "Date de livraison",
         customer: "Client",
@@ -1284,6 +1294,10 @@ export const fr: Translation = {
         credit_note_finalized: "La note de crédit est définitive.",
     },
     invoicing_settings: {
+        import_vat_deferral:
+            "Autorisation ET 14.000 (report de paiement de la TVA à l'importation)",
+        import_vat_deferral_hint:
+            "Coché : la TVA à l'importation est reprise dans la déclaration TVA (grilles 87, 57 et 59) au lieu d'être payée à la douane. Chaque déclaration peut encore le modifier.",
         title: "Facturation",
         payment_days: "Délai de paiement (jours)",
         quote_validity_days: "Validité de l'offre (jours)",
@@ -1318,6 +1332,55 @@ export const fr: Translation = {
         employees_account: "Compte de la participation des travailleurs",
         other_beneficiaries_account: "Compte des autres allocataires",
     },
+    imports: {
+        title: "Déclaration d'importation",
+        new: "Nouvelle déclaration d'importation",
+        intro: "La déclaration en douane (document administratif unique) des biens hors UE, Royaume-Uni compris. Les biens figurent sur la facture d'achat du fournisseur ; ici, la TVA à l'importation.",
+        document_number: "Numéro de la déclaration (MRN)",
+        document_number_hint:
+            "Tel que sur le document administratif unique ou la déclaration PLDA.",
+        declaration_date: "Date de la déclaration",
+        supplier: "Fournisseur",
+        regime: "Régime",
+        deferred: "TVA reportée avec l'autorisation ET 14.000",
+        deferred_short: "ET 14.000",
+        paid_short: "Payée à la douane",
+        deferred_hint:
+            "La TVA à l'importation va en grille 57 et est déductible en grille 59 ; la base va en grille 87.",
+        paid_hint:
+            "La TVA à l'importation a été payée à la douane ou au transitaire et est déductible en grille 59.",
+        paid_to: "Payée à",
+        choose_paid_to: "Choisissez la douane ou le transitaire",
+        customs_value: "Valeur en douane",
+        duties: "Droits de douane",
+        other_costs: "Autres frais",
+        other_costs_hint:
+            "Transport et assurance jusqu'au premier lieu de destination dans l'UE, s'ils ne sont pas dans la valeur en douane (art. 34 C.TVA).",
+        vat_base: "Base d'imposition",
+        vat_base_hint:
+            "Vide : valeur en douane, droits et autres frais ensemble.",
+        vat_amount: "TVA à l'importation",
+        vat_amount_hint: "Telle que sur la déclaration.",
+        purchase_invoices: "Factures d'achat",
+        purchase_invoices_hint:
+            "Les factures du fournisseur pour les biens de cette déclaration.",
+        total_net: "Montant HTVA",
+        add_invoice: "Lier la facture",
+        choose_invoice: "Choisissez une facture d'achat",
+        draft_invoice: "Brouillon",
+        notes: "Notes",
+        none: "Aucune déclaration d'importation.",
+        status_draft: "Brouillon",
+        status_final: "Définitive",
+        entry: "écriture",
+        finalize: "Finaliser",
+        finalized: "La déclaration d'importation est comptabilisée.",
+        finalize_deferred:
+            "La TVA à l'importation est comptabilisée en grilles 87, 57 et 59. La déclaration ne peut plus être modifiée ensuite.",
+        finalize_paid:
+            "La TVA à l'importation est comptabilisée en grille 59, comme dette envers celui qui l'a payée. La déclaration ne peut plus être modifiée ensuite.",
+        deleted: "La déclaration d'importation est supprimée.",
+    },
     purchases: {
         booked_on: "Comptabilisé le",
         booked_on_note:
@@ -1328,7 +1391,7 @@ export const fr: Translation = {
         own_number: "Numéro interne",
         reverse_charge: "Autoliquidation",
         reverse_charge_hint:
-            "Acquisition intracommunautaire : le fournisseur ne reçoit que le montant HTVA ; nous comptabilisons la TVA.",
+            "Acquisition intracommunautaire ou cocontractant (travaux immobiliers, art. 20 AR n° 1) : le fournisseur ne reçoit que le montant HTVA ; nous comptabilisons la TVA.",
         reverse_charge_note: "Autoliquidation (art. 25ter C.TVA)",
         deductible_percent: "% déductible",
         expense_account: "Compte de charges",

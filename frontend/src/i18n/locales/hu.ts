@@ -95,6 +95,7 @@ export const hu = {
         total_net: "Összesen (nettó)",
     },
     nav: {
+        import_declarations: "Vámáru-nyilatkozatok",
         orders: "Rendelések",
         to_invoice: "Számlázandó",
         deliveries: "Szállítások",
@@ -179,6 +180,11 @@ export const hu = {
         transition: "Átmeneti szerepkörű tagok: {{count}}",
     },
     breadcrumb: {
+        import_declaration: {
+            create: "Vámáru-nyilatkozat rögzítése",
+            list: "Vámáru-nyilatkozatok",
+            view: "Vámáru-nyilatkozat",
+        },
         order: {
             create: "Rendelés létrehozása",
             edit: "Rendelés módosítása",
@@ -1040,6 +1046,9 @@ export const hu = {
         supply_kind: "Ügylet fajtája",
         choose_supply_kind: "Válasszon terméket vagy szolgáltatást",
         supply_kinds: {
+            immovable_works:
+                "Ingatlanon végzett munka, fordított adózás (1. sz. kir. rend. 20. cikk): 45-ös rovat",
+            margin: "Különbözeti adózás, használt cikkek (58. cikk 4. §): 00, 03, 54-es rovat",
             goods: "Termék",
             services: "Szolgáltatás",
             triangular: "Háromszögügylet (ABC)",
@@ -1174,6 +1183,7 @@ export const hu = {
         provisional: "ideiglenes",
     },
     sales: {
+        purchase_price: "Beszerzési egységár (különbözet)",
         order_date: "Rendelés dátuma",
         delivery_date: "Szállítási dátum",
         customer: "Vevő",
@@ -1280,6 +1290,10 @@ export const hu = {
         credit_note_finalized: "A jóváírás végleges.",
     },
     invoicing_settings: {
+        import_vat_deferral:
+            "ET 14.000 engedély (az importáfa halasztott megfizetése)",
+        import_vat_deferral_hint:
+            "Bejelölve: az importáfa a vámnál fizetés helyett az áfabevallásba kerül (87, 57 és 59 rovat). Nyilatkozatonként módosítható.",
         title: "Számlázás",
         payment_days: "Fizetési határidő (nap)",
         quote_validity_days: "Árajánlat érvényessége (nap)",
@@ -1315,6 +1329,54 @@ export const hu = {
         employees_account: "Munkavállalói részesedés számla",
         other_beneficiaries_account: "Egyéb jogosultak számla",
     },
+    imports: {
+        title: "Vámáru-nyilatkozat",
+        new: "Új vámáru-nyilatkozat",
+        intro: "Az EU-n kívülről (az Egyesült Királyságot is beleértve) érkező áruk vámáru-nyilatkozata (egységes vámokmány). Maguk az áruk a beszállító bejövő számláján vannak; itt az importáfa kerül rögzítésre.",
+        document_number: "Nyilatkozat száma (MRN)",
+        document_number_hint:
+            "Ahogy az egységes vámokmányon vagy a PLDA-nyilatkozaton szerepel.",
+        declaration_date: "Nyilatkozat dátuma",
+        supplier: "Beszállító",
+        regime: "Eljárás",
+        deferred: "Áfa halasztva ET 14.000 engedéllyel",
+        deferred_short: "ET 14.000",
+        paid_short: "Vámnál fizetve",
+        deferred_hint:
+            "Az importáfa az 57-es rovatba kerül és az 59-esben levonható; az adóalap a 87-es rovatba.",
+        paid_hint:
+            "Az importáfát a vámnak vagy a szállítmányozónak fizették meg, az 59-es rovatban levonható.",
+        paid_to: "Kinek fizették",
+        choose_paid_to: "Válassza a vámot vagy a szállítmányozót",
+        customs_value: "Vámérték",
+        duties: "Vám",
+        other_costs: "Egyéb költségek",
+        other_costs_hint:
+            "Szállítás és biztosítás az első uniós rendeltetési helyig, ha nincs a vámértékben (belga áfatörvény 34. cikk).",
+        vat_base: "Adóalap",
+        vat_base_hint:
+            "Üresen: a vámérték, a vám és az egyéb költségek összege.",
+        vat_amount: "Importáfa",
+        vat_amount_hint: "Ahogy a nyilatkozaton szerepel.",
+        purchase_invoices: "Bejövő számlák",
+        purchase_invoices_hint: "A beszállító számlái a nyilatkozat áruiról.",
+        total_net: "Nettó összeg",
+        add_invoice: "Számla csatolása",
+        choose_invoice: "Válasszon bejövő számlát",
+        draft_invoice: "Piszkozat",
+        notes: "Megjegyzés",
+        none: "Még nincs vámáru-nyilatkozat.",
+        status_draft: "Piszkozat",
+        status_final: "Véglegesített",
+        entry: "könyvelési tétel",
+        finalize: "Véglegesítés",
+        finalized: "A vámáru-nyilatkozat könyvelve.",
+        finalize_deferred:
+            "Az importáfa a 87, 57 és 59-es rovatba kerül. Ezután a nyilatkozat nem módosítható.",
+        finalize_paid:
+            "Az importáfa az 59-es rovatba kerül, tartozásként a megfizető felé. Ezután a nyilatkozat nem módosítható.",
+        deleted: "A vámáru-nyilatkozat törölve.",
+    },
     purchases: {
         booked_on: "Könyvelés napja",
         booked_on_note:
@@ -1325,7 +1387,7 @@ export const hu = {
         own_number: "Saját sorszám",
         reverse_charge: "Fordított adózás",
         reverse_charge_hint:
-            "Közösségen belüli beszerzés: a beszállítónak csak a nettó összeg jár, az ÁFÁ-t mi számoljuk el.",
+            "Közösségen belüli beszerzés vagy ingatlanon végzett munka (1. sz. kir. rend. 20. cikk): a beszállítónak csak a nettó összeg jár, az ÁFÁ-t mi számoljuk el.",
         reverse_charge_note: "Fordított adózás (belga ÁFA-törvény 25ter cikk)",
         deductible_percent: "Levonható %",
         expense_account: "Költségszámla",

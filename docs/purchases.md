@@ -17,7 +17,8 @@ reverse charge on intra-Community acquisitions).
    per line.
 4. **Belgian, EU and non-EU suppliers.** Belgian and EU are handled now;
    imports from outside the EU are entered like a Belgian purchase without
-   VAT for now (import VAT via customs to be decided with the accountant).
+   VAT; the import VAT comes from the customs declaration linked to the
+   invoice (`docs/vat-regimes.md`).
 5. **Deductible percentage** per line, default 100 %.
 6. **Draft, then final.** No approval step (later, see open points).
 7. **No stock link** yet (later, see open points).

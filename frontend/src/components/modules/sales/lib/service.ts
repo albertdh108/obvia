@@ -357,6 +357,9 @@ export function updateSettings(
             ...(input.peppol_enabled === undefined
                 ? {}
                 : { peppol_enabled: String(input.peppol_enabled) }),
+            ...(input.import_vat_deferral === undefined
+                ? {}
+                : { import_vat_deferral: String(input.import_vat_deferral) }),
         },
     });
 }

@@ -19,6 +19,7 @@
 
 import { centsToApi, parseAmount } from "@/lib/amount";
 import { formatDate } from "@/components/modules/accounting_shared/format";
+import { IMPORT_ROUTE } from "@/components/modules/import_declarations/lib/route";
 import { PURCHASE_ROUTE } from "@/components/modules/purchases/lib/route";
 import { DOCUMENT_ROUTE } from "@/components/modules/sales/document_helpers";
 import type { GridLine } from "./schemas";
@@ -73,6 +74,8 @@ export function documentLink(line: GridLine): string | null {
         case "purchase_invoice":
         case "purchase_credit_note":
             return `${PURCHASE_ROUTE}/reszletek/${line.document_id}`;
+        case "import_declaration":
+            return `${IMPORT_ROUTE}/reszletek/${line.document_id}`;
         default:
             return null;
     }

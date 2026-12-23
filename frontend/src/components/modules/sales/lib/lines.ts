@@ -36,6 +36,8 @@ export interface LineForm {
     tax_id: string;
     /** The order line an invoice line invoices (kept when saved again). */
     sales_order_line_id: string | null;
+    /** The margin scheme (art. 58 par. 4 WBTW): the purchase price per unit. */
+    purchase_price: string;
 }
 
 let nextKey = 0;
@@ -54,6 +56,7 @@ export function emptyLine(taxId = ""): LineForm {
         discount_value: "",
         tax_id: taxId,
         sales_order_line_id: null,
+        purchase_price: "",
     };
 }
 
@@ -107,6 +110,7 @@ export function lineFromDocument(line: DocumentLine): LineForm {
                 : apiDecimalToInput(line.discount_value),
         tax_id: line.tax_id,
         sales_order_line_id: line.sales_order_line_id ?? null,
+        purchase_price: apiDecimalToInput(line.purchase_price),
     };
 }
 
@@ -134,6 +138,9 @@ export function toInputLines(lines: LineForm[]): DocumentLineInput[] {
             tax_id: line.tax_id,
             ...(line.sales_order_line_id
                 ? { sales_order_line_id: line.sales_order_line_id }
+                : {}),
+            ...(line.purchase_price.trim() !== ""
+                ? { purchase_price: priceToApi(line.purchase_price) }
                 : {}),
         }));
 }

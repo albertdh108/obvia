@@ -56,6 +56,11 @@ export function Layout({ children }: { children: ReactNode }) {
         "/bejovo-szamla/modositas": "breadcrumb.purchase_invoice.edit",
         "/bejovo-szamla/lista": "breadcrumb.purchase_invoice.list",
         "/bejovo-szamla/reszletek": "breadcrumb.purchase_invoice.view",
+        "/vamaru-nyilatkozat/letrehozas":
+            "breadcrumb.import_declaration.create",
+        "/vamaru-nyilatkozat/modositas": "breadcrumb.import_declaration.view",
+        "/vamaru-nyilatkozat/lista": "breadcrumb.import_declaration.list",
+        "/vamaru-nyilatkozat/reszletek": "breadcrumb.import_declaration.view",
         "/raktarkeszlet/letrehozas": "breadcrumb.stock.create",
         "/raktarkeszlet/modositas": "breadcrumb.stock.edit",
         "/raktarkeszlet/lista": "breadcrumb.stock.list",

@@ -994,6 +994,42 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                                                 <FieldErrorV2
                                                     error={errorsOfLine?.tax_id}
                                                 />
+                                                {taxById.get(line.tax_id)
+                                                    ?.supply_kind ===
+                                                "margin" ? (
+                                                    <div className="mt-2">
+                                                        <Input
+                                                            id={`purchase_price_${index}`}
+                                                            inputMode="decimal"
+                                                            className="text-right"
+                                                            aria-label={t(
+                                                                "sales.purchase_price",
+                                                            )}
+                                                            placeholder={t(
+                                                                "sales.purchase_price",
+                                                            )}
+                                                            value={
+                                                                line.purchase_price
+                                                            }
+                                                            onChange={(e) =>
+                                                                setLineField(
+                                                                    line.key,
+                                                                    "purchase_price",
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            aria-invalid={
+                                                                !!errorsOfLine?.purchase_price
+                                                            }
+                                                        />
+                                                        <FieldErrorV2
+                                                            error={
+                                                                errorsOfLine?.purchase_price
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : null}
                                             </TableCell>
                                             <TableCell
                                                 className="align-top text-right"

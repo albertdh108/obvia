@@ -45,6 +45,8 @@ export const documentLineInputSchema = z.looseObject({
     tax_id: z.string(),
     /** The order line an invoice line invoices; kept when saved again. */
     sales_order_line_id: z.string().nullable().optional(),
+    /** The margin scheme: the purchase price per unit. */
+    purchase_price: z.string().optional(),
 });
 
 export const quoteUserInputSchema = z.looseObject({
@@ -86,6 +88,7 @@ const lineErrorSchema = z.looseObject({
     discount_type: nullableString,
     discount_value: nullableString,
     tax_id: nullableString,
+    purchase_price: nullableString,
 });
 
 export const documentErrorSchema = z.looseObject({
@@ -120,6 +123,7 @@ export const documentLineSchema = z.looseObject({
     unit_price_incl: nullableString.optional(),
     net_incl: nullableString.optional(),
     sales_order_line_id: nullableString.optional(),
+    purchase_price: nullableString.optional(),
 });
 
 export const vatBreakdownSchema = z.looseObject({
@@ -259,6 +263,8 @@ export const invoicingSettingsSchema = z.looseObject({
     other_beneficiaries_account_id: nullableString,
     /** Read-only: the end of the last closed VAT return. */
     vat_locked_until: nullableString,
+    /** Import VAT reverse-charged on the return (licence ET 14.000). */
+    import_vat_deferral: z.boolean().nullish(),
     updated_at: nullableString,
 });
 
@@ -290,6 +296,7 @@ export const invoicingSettingsInputSchema = z.looseObject({
     directors_account_id: z.string().nullable().optional(),
     employees_account_id: z.string().nullable().optional(),
     other_beneficiaries_account_id: z.string().nullable().optional(),
+    import_vat_deferral: z.boolean().optional(),
 });
 
 export const invoicingSettingsErrorSchema = z.looseObject({
@@ -320,6 +327,7 @@ export const invoicingSettingsErrorSchema = z.looseObject({
     directors_account_id: nullableString,
     employees_account_id: nullableString,
     other_beneficiaries_account_id: nullableString,
+    import_vat_deferral: nullableString.optional(),
 });
 
 /** The customer fields a document needs when the customer is chosen. */
@@ -351,6 +359,7 @@ export const documentTaxSchema = z.looseObject({
     is_rate_applicable: z.boolean(),
     legal_text: nullableString,
     status: z.string(),
+    supply_kind: nullableString.optional(),
 });
 
 export const savedDocumentResponseSchema = successResponseSchema(

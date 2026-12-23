@@ -133,6 +133,13 @@ describe("helpers", () => {
                 document_id: "p-1",
             }),
         ).toBe("/bejovo-szamla/reszletek/p-1");
+        // Grid 57/59 of an import: the customs declaration.
+        expect(
+            documentLink({
+                document_kind: "import_declaration",
+                document_id: "d-1",
+            }),
+        ).toBe("/vamaru-nyilatkozat/reszletek/d-1");
         expect(documentLink({ document_kind: "bank", document_id: "b" })).toBe(
             null,
         );

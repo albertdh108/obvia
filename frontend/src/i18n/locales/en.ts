@@ -94,6 +94,7 @@ export const en: Translation = {
         total_net: "Total (excl. VAT)",
     },
     nav: {
+        import_declarations: "Import declarations",
         orders: "Orders",
         to_invoice: "To invoice",
         deliveries: "Deliveries",
@@ -178,6 +179,11 @@ export const en: Translation = {
         transition: "Members with the transitional role: {{count}}",
     },
     breadcrumb: {
+        import_declaration: {
+            create: "Add import declaration",
+            list: "Import declarations",
+            view: "Import declaration",
+        },
         order: {
             create: "New order",
             edit: "Edit order",
@@ -1035,6 +1041,9 @@ export const en: Translation = {
         supply_kind: "Kind of supply",
         choose_supply_kind: "Choose goods or services",
         supply_kinds: {
+            immovable_works:
+                "Works on immovable property, co-contractor (art. 20 RD no. 1): grid 45",
+            margin: "Margin scheme, second-hand goods (art. 58 § 4): grids 00, 03, 54",
             goods: "Goods",
             services: "Services",
             triangular: "Triangular trade (ABC)",
@@ -1168,6 +1177,7 @@ export const en: Translation = {
         provisional: "provisional",
     },
     sales: {
+        purchase_price: "Purchase price per unit (margin)",
         order_date: "Order date",
         delivery_date: "Delivery date",
         customer: "Customer",
@@ -1274,6 +1284,10 @@ export const en: Translation = {
         credit_note_finalized: "The credit note is final.",
     },
     invoicing_settings: {
+        import_vat_deferral:
+            "Licence ET 14.000 (deferred payment of import VAT)",
+        import_vat_deferral_hint:
+            "Ticked: import VAT goes into the VAT return (grids 87, 57 and 59) instead of being paid to customs. Each declaration can still change this.",
         title: "Invoicing",
         payment_days: "Payment term (days)",
         quote_validity_days: "Quote validity (days)",
@@ -1309,6 +1323,54 @@ export const en: Translation = {
         employees_account: "Employees' share account",
         other_beneficiaries_account: "Other beneficiaries account",
     },
+    imports: {
+        title: "Import declaration",
+        new: "New import declaration",
+        intro: "The customs declaration (single administrative document) of goods from outside the EU, the United Kingdom included. The goods themselves are on the supplier's purchase invoice; this records the import VAT.",
+        document_number: "Declaration number (MRN)",
+        document_number_hint:
+            "As on the single administrative document or the PLDA declaration.",
+        declaration_date: "Declaration date",
+        supplier: "Supplier",
+        regime: "Regime",
+        deferred: "VAT deferred under licence ET 14.000",
+        deferred_short: "ET 14.000",
+        paid_short: "Paid to customs",
+        deferred_hint:
+            "Import VAT goes into grid 57 and is deductible in grid 59; the base goes into grid 87.",
+        paid_hint:
+            "Import VAT was paid to customs or the forwarder and is deductible in grid 59.",
+        paid_to: "Paid to",
+        choose_paid_to: "Choose customs or the forwarder",
+        customs_value: "Customs value",
+        duties: "Customs duties",
+        other_costs: "Other costs",
+        other_costs_hint:
+            "Transport and insurance to the first destination in the EU, when not in the customs value (art. 34 Belgian VAT Code).",
+        vat_base: "Taxable amount",
+        vat_base_hint: "Empty: customs value, duties and other costs together.",
+        vat_amount: "Import VAT",
+        vat_amount_hint: "As on the declaration.",
+        purchase_invoices: "Purchase invoices",
+        purchase_invoices_hint:
+            "The supplier's invoices for the goods of this declaration.",
+        total_net: "Net amount",
+        add_invoice: "Link invoice",
+        choose_invoice: "Choose a purchase invoice",
+        draft_invoice: "Draft",
+        notes: "Notes",
+        none: "No import declarations yet.",
+        status_draft: "Draft",
+        status_final: "Final",
+        entry: "entry",
+        finalize: "Finalize",
+        finalized: "The import declaration is posted.",
+        finalize_deferred:
+            "Import VAT is posted in grids 87, 57 and 59. The declaration can no longer be changed afterwards.",
+        finalize_paid:
+            "Import VAT is posted in grid 59, owed to whoever paid it. The declaration can no longer be changed afterwards.",
+        deleted: "The import declaration is deleted.",
+    },
     purchases: {
         booked_on: "Booked on",
         booked_on_note:
@@ -1319,7 +1381,7 @@ export const en: Translation = {
         own_number: "Own number",
         reverse_charge: "Reverse charge",
         reverse_charge_hint:
-            "Intra-Community acquisition: the supplier is owed the net only; we account for the VAT.",
+            "Intra-Community acquisition or co-contractor (works on immovable property, art. 20 RD no. 1): the supplier is owed the net only; we account for the VAT.",
         reverse_charge_note: "Reverse charge (art. 25ter Belgian VAT Code)",
         deductible_percent: "Deductible %",
         expense_account: "Expense account",

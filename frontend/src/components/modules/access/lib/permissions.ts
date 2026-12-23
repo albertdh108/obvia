@@ -121,6 +121,7 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     szamla: "sales_invoices",
     "bejovo-szamla": "purchase_invoices",
     "peppol-postafiok": "purchase_invoices",
+    "vamaru-nyilatkozat": "purchase_invoices",
     konyveles: "journal_entries",
     bankkivonat: "bank",
     "fokonyvi-szamla": "accounts",

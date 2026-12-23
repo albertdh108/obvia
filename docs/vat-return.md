@@ -23,9 +23,10 @@ accounting core (`docs/accounting.md`).
    period, keeps its date but is booked on the first open day, so it counts
    in the next return (the right to deduct arises on receipt, KB nr. 3
    art. 3). Sales documents stay refused.
-4. **Later** (see `docs/open-points.md`): co-contractor in construction
-   (grids 45/87 domestic), import with ET 14000 licence (grid 57), margin
-   schemes (grid 00 special regimes).
+4. **Built 23 Dec 2026** (`docs/vat-regimes.md`): co-contractor in
+   construction (grids 45/87), import with the customs declaration and the
+   ET 14000 licence (grids 57/59/87), margin scheme for second-hand goods
+   (grids 00/03/54).
 5. **Advance payment** of December (grid 91): abolished (law of 2 April
    2021; FPS Finance, Intervat archive, notice of 11 January 2022). Not a
    grid of the returns from October 2021 (the pack version

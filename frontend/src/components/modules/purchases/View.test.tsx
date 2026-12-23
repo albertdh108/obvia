@@ -57,6 +57,10 @@ vi.mock("react-router", () => ({
     ),
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
+// The customs declarations of the invoice have tests of their own.
+vi.mock("@/components/modules/import_declarations/OfPurchase", () => ({
+    default: () => null,
+}));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
 vi.mock("@/hooks/use_auth", () => ({
     useAuth: () => ({ claims: { tz: "Europe/Brussels" } }),

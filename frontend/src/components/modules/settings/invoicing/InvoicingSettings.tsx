@@ -79,6 +79,7 @@ interface FormState {
     directors_account_id: string;
     employees_account_id: string;
     other_beneficiaries_account_id: string;
+    import_vat_deferral: boolean;
 }
 
 const EMPTY: FormState = {
@@ -109,6 +110,7 @@ const EMPTY: FormState = {
     directors_account_id: "",
     employees_account_id: "",
     other_beneficiaries_account_id: "",
+    import_vat_deferral: false,
 };
 
 function toForm(settings: Settings): FormState {
@@ -127,6 +129,7 @@ function toForm(settings: Settings): FormState {
         deductible_vat_account_id: settings.deductible_vat_account_id ?? "",
         suspense_account_id: settings.suspense_account_id ?? "",
         peppol_enabled: settings.peppol_enabled ?? false,
+        import_vat_deferral: settings.import_vat_deferral ?? false,
         default_expense_account_id: settings.default_expense_account_id ?? "",
         vat_period: settings.vat_period || "quarter",
         vat_settlement_payable_account_id:
@@ -239,6 +242,7 @@ export default function InvoicingSettings() {
                         form.deductible_vat_account_id || null,
                     suspense_account_id: form.suspense_account_id || null,
                     peppol_enabled: form.peppol_enabled,
+                    import_vat_deferral: form.import_vat_deferral,
                     default_expense_account_id:
                         form.default_expense_account_id || null,
                     vat_period: form.vat_period,
@@ -436,6 +440,25 @@ export default function InvoicingSettings() {
                             "invoicing_settings.vat_settlement_recoverable_account",
                         ),
                     )}
+                    <Field
+                        orientation="horizontal"
+                        data-invalid={!!errors?.import_vat_deferral}
+                    >
+                        <Checkbox
+                            id="import_vat_deferral"
+                            checked={form.import_vat_deferral}
+                            onCheckedChange={(checked) =>
+                                set("import_vat_deferral", checked === true)
+                            }
+                        />
+                        <FieldLabel htmlFor="import_vat_deferral">
+                            {t("invoicing_settings.import_vat_deferral")}
+                        </FieldLabel>
+                    </Field>
+                    <FieldDescription>
+                        {t("invoicing_settings.import_vat_deferral_hint")}
+                    </FieldDescription>
+                    <FieldErrorV2 error={errors?.import_vat_deferral} />
                     <FieldDescription data-testid="vat-locked-until">
                         {t("invoicing_settings.vat_locked_until")}:{" "}
                         {lockedUntil

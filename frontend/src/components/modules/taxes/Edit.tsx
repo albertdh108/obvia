@@ -132,12 +132,25 @@ const SUPPLY_KIND_CATEGORIES = ["K", "AE", "E"];
 // E without a supply kind is the art. 44 exemption; shown as a choice.
 const EXEMPT_44 = "exempt_44";
 type SupplyKind =
-    "goods" | "services" | "triangular" | typeof EXEMPT_44 | "exempt_other";
+    | "goods"
+    | "services"
+    | "triangular"
+    | "immovable_works"
+    | typeof EXEMPT_44
+    | "exempt_other"
+    | "margin";
+// immovable_works: the co-contractor (art. 20 KB nr. 1, grid 45);
+// margin: the margin scheme for second-hand goods (art. 58 par. 4 WBTW).
 const SUPPLY_KINDS: Record<string, readonly SupplyKind[]> = {
     K: ["goods", "services", "triangular"],
-    AE: ["goods", "services"],
-    E: [EXEMPT_44, "exempt_other"],
+    AE: ["goods", "services", "immovable_works"],
+    E: [EXEMPT_44, "exempt_other", "margin"],
 };
+
+/** The key of a legal mention: its category, or category:supply. */
+function mentionKey(category: string, supply?: string | null): string {
+    return supply ? `${category}:${supply}` : category;
+}
 
 /** The supply kind as the API reads it: "" when the category has none. */
 function supplyKindFor(category: string, supplyKind: string): string {
@@ -202,6 +215,34 @@ export default function Edit({
                     ? "true"
                     : "false",
                 legal_text: previous.legal_text || legalText,
+            };
+        });
+    };
+
+    // A supply kind with a mention of its own (co-contractor, margin
+    // scheme): its mention replaces the category's while that one is
+    // unchanged.
+    const chooseSupplyKind = (supplyKind: string) => {
+        setForm((previous) => {
+            const mentions =
+                loadedMentions?.country === previous.country_code
+                    ? loadedMentions.byCategory
+                    : {};
+            const text = (key: string) => mentions[key]?.[language] ?? "";
+            const category = previous.tax_category;
+            const standard = [
+                "",
+                text(category),
+                text(mentionKey(category, previous.supply_kind)),
+            ];
+            const wanted =
+                text(mentionKey(category, supplyKind)) || text(category);
+            return {
+                ...previous,
+                supply_kind: supplyKind,
+                legal_text: standard.includes(previous.legal_text)
+                    ? wanted
+                    : previous.legal_text,
             };
         });
     };
@@ -361,7 +402,7 @@ export default function Edit({
                             Record<string, string>
                         > = Object.fromEntries(
                             data.legal_mentions.map((m) => [
-                                m.category,
+                                mentionKey(m.category, m.supply),
                                 m.text,
                             ]),
                         );
@@ -785,7 +826,7 @@ export default function Edit({
                                         )}
                                         onValueChange={(value) => {
                                             resetError("supply_kind");
-                                            setFormField("supply_kind", value);
+                                            chooseSupplyKind(value);
                                         }}
                                     >
                                         <SelectTrigger

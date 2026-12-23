@@ -171,7 +171,7 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 | sales_orders | `sales_orders/*` | std; `confirm`, `cancel`, `send` post; `to_invoice` sales_invoices.create (and sales_orders.view in the handler); `to_delivery` deliveries.create (and sales_orders.view in the handler) |
 | deliveries | `delivery_notes/*` | std (no create route: notes are made by confirming an order, as backorder, or by `sales_orders/to_delivery`); `validate`, `cancel` post |
 | sales_invoices | `invoices/*`, `peppol/send` | std; `credit` create; `finalize` post; `send`, `peppol/send` post |
-| purchase_invoices | `purchase_invoices/*`, `peppol/inbox`, `peppol/xml`, `peppol/fetch`, `peppol/refresh`, `peppol/retry_import` | std; `credit` create; `finalize` post; `attachments/get` view, `attachments/upload` and `/delete` update; inbox and xml view; fetch, refresh, retry_import create; `approve` (R6) approve |
+| purchase_invoices | `purchase_invoices/*`, `import_declarations/*`, `peppol/inbox`, `peppol/xml`, `peppol/fetch`, `peppol/refresh`, `peppol/retry_import` | std; `credit` create; import declaration `finalize` post; `finalize` post; `attachments/get` view, `attachments/upload` and `/delete` update; inbox and xml view; fetch, refresh, retry_import create; `approve` (R6) approve |
 | peppol | `peppol/status`, `peppol/register_company` | view, administer |
 | bank | `bank_statements/*` | std; `import` create; `lines/allocate`, `unallocate`, `accept_suggestion` update; `open_documents` view; `post` post |
 | journal_entries | `journal_entries/*` | std; `post`, `reverse` post |

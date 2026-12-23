@@ -514,6 +514,15 @@ async fn vat_regimes_on_a_database() {
             .await
             .unwrap();
     assert_eq!(total_vat, "0.00");
+    // Peppol: the margin tax carries VATEX-EU-F (second-hand goods).
+    let facts = crate::tenant::peppol::repository::PeppolRepository::taxes(&pool)
+        .await
+        .unwrap();
+    let margin_facts = facts.iter().find(|t| t.id == id(TAX_MARGIN)).unwrap();
+    assert_eq!(
+        margin_facts.exemption_reason_code.as_deref(),
+        Some("VATEX-EU-F")
+    );
 
     // --- The return of the quarter: every grid, and the drill-down of 57
     // to the customs declaration.

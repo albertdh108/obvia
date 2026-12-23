@@ -70,6 +70,21 @@ describe("document lines", () => {
         ).toBe("p1");
     });
 
+    // The margin scheme (art. 58 par. 4 WBTW): the purchase price goes
+    // along only when typed in.
+    it("sends the purchase price of a margin line", () => {
+        const line = {
+            ...emptyLine("tm"),
+            description: "Velg",
+            unit_price: "1",
+        };
+        expect(toInputLines([line])[0]).not.toHaveProperty("purchase_price");
+        expect(
+            toInputLines([{ ...line, purchase_price: "40,5" }])[0]
+                .purchase_price,
+        ).toBe("40.5");
+    });
+
     it("shows API numbers in the interface language", async () => {
         await i18n.changeLanguage("nl");
         expect(apiDecimalToInput("12.5000")).toBe("12,5");

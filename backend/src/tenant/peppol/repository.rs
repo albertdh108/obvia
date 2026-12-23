@@ -337,7 +337,12 @@ impl PeppolRepository for PgPool {
         Ok(sqlx::query_as::<_, TaxFacts>(
             "SELECT id, tax_category as category,
                  CASE WHEN is_rate_applicable THEN rate END as rate,
-                 exemption_reason_code, legal_text, country_code, is_default,
+                 -- The margin scheme (art. 58 par. 4 WBTW): VATEX-EU-F,
+                 -- the Peppol code for second-hand goods.
+                 coalesce(exemption_reason_code,
+                     CASE WHEN supply_kind = 'margin' THEN 'VATEX-EU-F' END)
+                     as exemption_reason_code,
+                 legal_text, country_code, is_default,
                  (deleted_at IS NULL AND status = 'active') as usable
              FROM taxes ORDER BY created_at, id",
         )

@@ -56,6 +56,12 @@ const CustomerView = lazy(() => import("@/components/modules/customers/View"));
 const PurchaseList = lazy(() => import("@/components/modules/purchases/List"));
 const PurchaseEdit = lazy(() => import("@/components/modules/purchases/Edit"));
 const PurchaseView = lazy(() => import("@/components/modules/purchases/View"));
+const ImportList = lazy(
+    () => import("@/components/modules/import_declarations/List"),
+);
+const ImportEdit = lazy(
+    () => import("@/components/modules/import_declarations/Edit"),
+);
 const BankStatementList = lazy(
     () => import("@/components/modules/bank_statements/List"),
 );
@@ -285,6 +291,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     ...crudRoutes("bejovo-szamla", PurchaseEdit, PurchaseList, PurchaseView),
+    ...crudRoutes("vamaru-nyilatkozat", ImportEdit, ImportList, ImportEdit),
     ...crudRoutes("raktarkeszlet", InventoryEdit, InventoryList, InventoryView),
     ...crudRoutes("termek", ProductsEdit, ProductsList, ProductsView),
     ...crudRoutes("feladat", TasksEdit, TasksList, TasksView),
