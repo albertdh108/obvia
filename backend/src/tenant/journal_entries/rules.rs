@@ -57,7 +57,10 @@ pub fn next_number(current_max: Option<i32>) -> i32 {
 
 /// The number as shown, e.g. VER/2027/00001.
 pub fn display_number(journal_code: &str, fiscal_year_name: &str, number: i32) -> String {
-    format!("{journal_code}/{fiscal_year_name}/{number:05}")
+    format!(
+        "{journal_code}/{fiscal_year_name}/{}",
+        crate::common::utils::document_number(number.into())
+    )
 }
 
 #[cfg(test)]

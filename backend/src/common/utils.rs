@@ -135,6 +135,14 @@ pub fn thousand_separated_number_f64(x: f64, decimals: usize) -> String {
     }
 }
 
+/// A document number as shown: at least five digits, never cut. 1 is
+/// 00001, 100000 stays 100000. The SQL queries use the same rule:
+/// `lpad(n::TEXT, greatest(5, length(n::TEXT)), '0')` (plain `lpad(n, 5)`
+/// would cut 100000 to 10000).
+pub fn document_number(number: i64) -> String {
+    format!("{number:05}")
+}
+
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
@@ -535,5 +543,84 @@ mod tests {
             thousand_separated_number_bigdecimal(&bd("999999.995"), 2),
             "1 000 000.00"
         );
+    }
+
+    #[test]
+    fn document_number_has_at_least_five_digits_and_is_never_cut() {
+        for (n, shown) in [
+            (1, "00001"),
+            (10000, "10000"),
+            (99999, "99999"),
+            (100000, "100000"),
+            (100001, "100001"),
+        ] {
+            assert_eq!(super::document_number(n), shown);
+        }
+    }
+
+    /// Every lpad in the queries keeps longer numbers whole (issue #8).
+    #[test]
+    fn sql_lpad_never_cuts_a_number() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![root];
+        let mut wrong = Vec::new();
+        while let Some(dir) = stack.pop() {
+            for item in std::fs::read_dir(&dir).unwrap() {
+                let path = item.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let source = std::fs::read_to_string(&path).unwrap();
+                    // Outside test modules (the test below shows plain lpad).
+                    let source = source.split("#[cfg(test)]").next().unwrap();
+                    for (start, _) in source.match_indices("lpad(") {
+                        let call = &source[start..];
+                        let Some((arg, rest)) = call[5..].split_once(", ") else {
+                            continue;
+                        };
+                        if !arg.ends_with("::TEXT") {
+                            continue;
+                        }
+                        let ok = rest.starts_with("greatest(")
+                            && rest.contains(&format!("length({arg})"));
+                        if !ok {
+                            wrong.push(format!(
+                                "{}: {}",
+                                path.display(),
+                                &call[..40.min(call.len())]
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "lpad that cuts numbers:\n{}",
+            wrong.join("\n")
+        );
+    }
+
+    /// The SQL rule on PostgreSQL, next to plain lpad that cuts:
+    /// OBVIA_TEST_DATABASE_URL=... cargo test sql_document_number -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn sql_document_number_on_a_database() {
+        let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+            return;
+        };
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let rows: Vec<(i64, String, String)> = sqlx::query_as(
+            "SELECT n, lpad(n::TEXT, 5, '0'), lpad(n::TEXT, greatest(5, length(n::TEXT)), '0') \
+             FROM (VALUES (1::BIGINT), (10000), (99999), (100000), (100001)) AS sample(n) ORDER BY n",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let cut: Vec<&str> = rows.iter().map(|r| r.1.as_str()).collect();
+        assert_eq!(cut, ["00001", "10000", "99999", "10000", "10000"]);
+        for (n, _, shown) in &rows {
+            assert_eq!(shown, &super::document_number(*n));
+        }
     }
 }

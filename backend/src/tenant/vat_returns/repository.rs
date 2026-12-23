@@ -127,7 +127,7 @@ pub trait VatReturnsRepository: Send + Sync {
 const ROW_SELECT: &str = "SELECT r.id, r.period_start, r.period_end, r.status, r.grids,
         r.manual_grids, r.settlement_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
-             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
             as settlement_entry_display_number,
         r.closed_at, r.created_at, r.updated_at
     FROM vat_returns r
@@ -700,15 +700,15 @@ impl VatReturnsRepository for PgPool {
             .collect();
         let mut lines = sqlx::query_as::<_, GridLine>(
             "SELECT e.id as entry_id,
-                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
+                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0')
                      as entry_display_number,
                  e.entry_date,
                  coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
                                               WHEN 'credit_note' THEN 'purchase_credit_note' END)
                      as document_kind,
                  coalesce(i.id, p.id) as document_id,
-                 coalesce(i.year || '/' || lpad(i.number::TEXT, 5, '0'),
-                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'))
+                 coalesce(i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0'),
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'))
                      as document_display_number,
                  c.name as contact_name,
                  sum(g.amount) as amount
@@ -744,15 +744,15 @@ impl VatReturnsRepository for PgPool {
         }
         let mut lines = sqlx::query_as::<_, GridLine>(sqlx::AssertSqlSafe(format!(
             "SELECT e.id as entry_id,
-                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
+                 j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0')
                      as entry_display_number,
                  e.entry_date,
                  coalesce(i.kind, CASE p.kind WHEN 'invoice' THEN 'purchase_invoice'
                                               WHEN 'credit_note' THEN 'purchase_credit_note' END)
                      as document_kind,
                  coalesce(i.id, p.id) as document_id,
-                 coalesce(i.year || '/' || lpad(i.number::TEXT, 5, '0'),
-                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'))
+                 coalesce(i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0'),
+                          j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'))
                      as document_display_number,
                  coalesce(i.customer ->> 'name', p.supplier ->> 'name') as contact_name,
                  0::NUMERIC as amount

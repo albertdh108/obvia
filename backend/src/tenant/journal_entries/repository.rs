@@ -117,7 +117,7 @@ const RESOLVED_COLUMNS: &str = r#"
     fy.name as fiscal_year_name,
     e.number as number,
     CASE WHEN e.number IS NULL THEN NULL
-         ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END as display_number,
+         ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END as display_number,
     e.entry_date as entry_date,
     e.description as description,
     e.status as status,

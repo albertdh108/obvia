@@ -126,7 +126,7 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
     format!(
         "SELECT i.id, i.kind, i.number, i.year,
             CASE WHEN i.number IS NULL THEN NULL
-                 ELSE i.year || '/' || lpad(i.number::TEXT, 5, '0') END as display_number,
+                 ELSE i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0') END as display_number,
             i.customer_id,
             coalesce(i.customer ->> 'name', c.name) as customer_name,
             coalesce(i.customer ->> 'customer_type', c.customer_type) as customer_type,
@@ -134,14 +134,14 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             i.invoice_date, i.due_date, i.language, i.status,
             i.credited_invoice_id,
             CASE WHEN ci.number IS NULL THEN NULL
-                 ELSE ci.year || '/' || lpad(ci.number::TEXT, 5, '0') END
+                 ELSE ci.year || '/' || lpad(ci.number::TEXT, greatest(5, length(ci.number::TEXT)), '0') END
                 as credited_invoice_display_number,
             i.quote_id,
             CASE WHEN q.number IS NULL THEN NULL
-                 ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, 5, '0') END as quote_display_number,
+                 ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, greatest(5, length(q.number::TEXT)), '0') END as quote_display_number,
             i.structured_reference, i.journal_entry_id,
             CASE WHEN e.number IS NULL THEN NULL
-                 ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+                 ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
                 as journal_entry_display_number,
             i.notes, i.finalized_at,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
@@ -528,7 +528,10 @@ impl InvoicesRepository for PgPool {
         if last_date.is_some_and(|last| last > head.invoice_date) {
             return Ok(FinalizeOutcome::DateBeforeLastFinal);
         }
-        let display = format!("{year}/{number:05}");
+        let display = format!(
+            "{year}/{}",
+            crate::common::utils::document_number(number.into())
+        );
         // The payment reference of the company's pack: the Belgian
         // structured reference, none in Hungary (decision 12).
         let payment_reference = crate::countries::pack_for(&mut tx)

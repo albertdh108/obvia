@@ -87,12 +87,12 @@ static QUOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
     format!(
         "SELECT q.id, q.number, q.year,
             CASE WHEN q.number IS NULL THEN NULL
-                 ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, 5, '0') END as display_number,
+                 ELSE 'O' || q.year || '/' || lpad(q.number::TEXT, greatest(5, length(q.number::TEXT)), '0') END as display_number,
             q.customer_id, c.name as customer_name, c.customer_type as customer_type,
             c.email as customer_email, q.quote_date, q.valid_until, q.language, q.status, q.notes,
             inv.id as invoice_id,
             CASE WHEN inv.number IS NULL THEN NULL
-                 ELSE inv.year || '/' || lpad(inv.number::TEXT, 5, '0') END as invoice_display_number,
+                 ELSE inv.year || '/' || lpad(inv.number::TEXT, greatest(5, length(inv.number::TEXT)), '0') END as invoice_display_number,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
             q.created_at, q.updated_at,
             t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total

@@ -174,11 +174,11 @@ pub trait BankStatementsRepository: Send + Sync {
 
 pub const STATEMENT_SELECT: &str = "
     SELECT s.id, s.journal_id, j.code as journal_code, j.name as journal_name, s.sequence, s.year,
-        j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, 3, '0') as display_number,
+        j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, greatest(3, length(s.sequence::TEXT)), '0') as display_number,
         s.old_balance, s.old_balance_date, s.new_balance, s.new_balance_date, s.previous_gap,
         s.status, s.journal_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
-             ELSE ej.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+             ELSE ej.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
             as journal_entry_display_number,
         s.file_name,
         (SELECT count(*) FROM bank_statement_lines l WHERE l.statement_id = s.id) as line_count,
@@ -214,8 +214,8 @@ const ALLOCATION_SELECT: &str = "
     SELECT a.id, a.line_id, a.target, a.invoice_id, a.purchase_invoice_id, a.opening_item_id,
         a.account_id,
         coalesce(a.customer_id, i.customer_id, p.supplier_id, oi.customer_id) as customer_id,
-        CASE WHEN i.id IS NOT NULL THEN i.year || '/' || lpad(i.number::TEXT, 5, '0')
-             WHEN p.id IS NOT NULL THEN pj.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0')
+        CASE WHEN i.id IS NOT NULL THEN i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0')
+             WHEN p.id IS NOT NULL THEN pj.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0')
              WHEN oi.id IS NOT NULL THEN oi.document_number
         END as document_display_number,
         coalesce(i.kind, p.kind, CASE WHEN oi.id IS NOT NULL THEN 'opening_item' END)
@@ -239,7 +239,7 @@ const ALLOCATION_SELECT: &str = "
 /// Open items of the opening balance: receivables in, payables out.
 const OPEN_DOCUMENTS: &str = "
     SELECT 'invoice' as target, i.id, i.kind,
-        i.year || '/' || lpad(i.number::TEXT, 5, '0') as display_number,
+        i.year || '/' || lpad(i.number::TEXT, greatest(5, length(i.number::TEXT)), '0') as display_number,
         i.customer_id, coalesce(i.customer ->> 'name', c.name) as customer_name,
         NULL::TEXT as supplier_name, i.invoice_date, i.due_date, i.total as amount, o.open_amount,
         i.structured_reference, NULL::TEXT as supplier_number,
@@ -249,7 +249,7 @@ const OPEN_DOCUMENTS: &str = "
     JOIN customers c ON c.id = i.customer_id
     UNION ALL
     SELECT 'purchase_invoice', p.id, p.kind,
-        j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0'),
+        j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0'),
         p.supplier_id, coalesce(p.supplier ->> 'name', c.name),
         coalesce(p.supplier ->> 'name', c.name), p.invoice_date, p.due_date,
         CASE WHEN p.reverse_charge THEN p.total_net ELSE p.total END, o.open_amount,
@@ -587,7 +587,7 @@ pub async fn payments_on(
     };
     Ok(sqlx::query_as::<_, PaymentView>(AssertSqlSafe(format!(
         "SELECT a.id as allocation_id, s.id as statement_id,
-             j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, 3, '0')
+             j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, greatest(3, length(s.sequence::TEXT)), '0')
                  as statement_display_number,
              s.status as statement_status, l.entry_date, a.amount
          FROM bank_allocations a

@@ -122,7 +122,7 @@ async fn state_on(
     let header = sqlx::query_as::<_, OpeningHeader>(
         "SELECT b.id, b.status, b.entry_id,
                 CASE WHEN e.number IS NULL THEN NULL
-                     ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0')
+                     ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0')
                 END AS entry_display_number,
                 b.updated_at
          FROM opening_balances b

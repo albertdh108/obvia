@@ -109,18 +109,18 @@ pub trait PurchaseInvoicesRepository: Send + Sync {
 static SELECT: LazyLock<String> = LazyLock::new(|| {
     "SELECT p.id, p.kind, p.number, p.year,
         CASE WHEN p.number IS NULL THEN NULL
-             ELSE j.code || '/' || p.year || '/' || lpad(p.number::TEXT, 5, '0') END
+             ELSE j.code || '/' || p.year || '/' || lpad(p.number::TEXT, greatest(5, length(p.number::TEXT)), '0') END
             as display_number,
         p.supplier_id,
         coalesce(p.supplier ->> 'name', c.name) as supplier_name,
         p.supplier_number, p.invoice_date, p.due_date, p.reverse_charge, p.status,
         p.credited_invoice_id,
         CASE WHEN cp.number IS NULL THEN NULL
-             ELSE cj.code || '/' || cp.year || '/' || lpad(cp.number::TEXT, 5, '0') END
+             ELSE cj.code || '/' || cp.year || '/' || lpad(cp.number::TEXT, greatest(5, length(cp.number::TEXT)), '0') END
             as credited_invoice_display_number,
         p.journal_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
-             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, 5, '0') END
+             ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
             as journal_entry_display_number,
         e.entry_date as booking_date,
         p.notes, p.finalized_at,
@@ -594,7 +594,10 @@ impl PurchaseInvoicesRepository for PgPool {
         if last_date.is_some_and(|last| last > booking_date) {
             return Ok(FinalizeOutcome::DateBeforeLastFinal);
         }
-        let display = format!("{journal_code}/{year}/{number:05}");
+        let display = format!(
+            "{journal_code}/{year}/{}",
+            crate::common::utils::document_number(number.into())
+        );
         let description: String = format!("{display} {supplier_name} {}", head.supplier_number)
             .chars()
             .take(255)
