@@ -103,6 +103,7 @@ interface Header {
     due_date: string;
     reverse_charge: boolean;
     notes: string;
+    payment_reference: string;
 }
 
 /** What the form needs to know of the chosen supplier. */
@@ -218,6 +219,7 @@ export default function Edit() {
         due_date: "",
         reverse_charge: false,
         notes: "",
+        payment_reference: "",
     });
     const [lines, setLines] = React.useState<PurchaseLineForm[]>(() => [
         emptyPurchaseLine(),
@@ -285,6 +287,7 @@ export default function Edit() {
                 due_date: invoice.due_date,
                 reverse_charge: invoice.reverse_charge,
                 notes: invoice.notes ?? "",
+                payment_reference: invoice.payment_reference ?? "",
             });
             setLineTaxes(invoice.lines.map(taxOfLine));
             setLines(
@@ -492,6 +495,7 @@ export default function Edit() {
                             ? null
                             : header.reverse_charge,
                     notes: header.notes,
+                    payment_reference: header.payment_reference,
                     lines: toPurchaseInputLines(effectiveLines),
                 },
             }),
@@ -744,6 +748,32 @@ export default function Edit() {
                                     {t("purchases.reverse_charge_hint")}
                                 </FieldDescription>
                                 <FieldErrorV2 error={errors?.reverse_charge} />
+                            </Field>
+                            <Field
+                                data-invalid={!!errors?.payment_reference}
+                                className="md:col-span-2"
+                            >
+                                <FieldLabel htmlFor="payment_reference">
+                                    {t("purchases.payment_reference")}
+                                </FieldLabel>
+                                <Input
+                                    id="payment_reference"
+                                    maxLength={35}
+                                    placeholder="+++000/0000/00000+++"
+                                    value={header.payment_reference}
+                                    onChange={(e) =>
+                                        setField(
+                                            "payment_reference",
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <FieldDescription>
+                                    {t("purchases.payment_reference_hint")}
+                                </FieldDescription>
+                                <FieldErrorV2
+                                    error={errors?.payment_reference}
+                                />
                             </Field>
                             <Field
                                 data-invalid={!!errors?.notes}

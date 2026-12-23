@@ -46,6 +46,8 @@ export const purchaseInvoiceUserInputSchema = z.looseObject({
     // null: the server decides (supplier and invoice date).
     reverse_charge: z.boolean().nullable(),
     notes: z.string(),
+    /** The structured communication the supplier asks (payments). */
+    payment_reference: z.string().optional(),
     lines: z.array(purchaseLineInputSchema),
 });
 
@@ -66,6 +68,7 @@ export const purchaseInvoiceErrorSchema = z.looseObject({
     due_date: nullableString,
     reverse_charge: nullableString,
     notes: nullableString,
+    payment_reference: nullableString,
     lines: nullableString,
     line_errors: z.array(lineErrorSchema.nullable()).nullish(),
 });
@@ -125,6 +128,7 @@ export const purchaseInvoiceSummarySchema = z.looseObject({
     journal_entry_display_number: nullableString,
     booking_date: nullableString,
     notes: nullableString,
+    payment_reference: nullableString,
     created_by: nullableString,
     created_at: z.string(),
     updated_at: z.string(),

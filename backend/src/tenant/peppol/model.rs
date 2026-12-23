@@ -157,6 +157,8 @@ pub struct ImportDraft {
     pub due_date: chrono::NaiveDate,
     pub reverse_charge: bool,
     pub notes: String,
+    /// The PaymentID of the document: the communication of its payments.
+    pub payment_reference: Option<String>,
     pub lines: Vec<crate::tenant::peppol::build::ImportLine>,
     pub files: Vec<ImportFile>,
 }

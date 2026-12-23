@@ -230,6 +230,7 @@ describe("purchase invoice form", () => {
             // Not set by the user: the server decides by the invoice date.
             reverse_charge: null,
             notes: "",
+            payment_reference: "",
             lines: [
                 {
                     description: "Onderdelen",

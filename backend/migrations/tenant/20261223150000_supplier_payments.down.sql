@@ -74,16 +74,21 @@ DROP FUNCTION IF EXISTS customers_iban_trust();
 DROP TABLE IF EXISTS payment_events;
 DROP FUNCTION IF EXISTS payment_events_append_only();
 DROP TABLE IF EXISTS supplier_payment_items;
+DROP FUNCTION IF EXISTS supplier_payment_items_guard();
 DROP TABLE IF EXISTS supplier_payments;
 DROP FUNCTION IF EXISTS supplier_payments_guard();
 DROP TABLE IF EXISTS batch_payments;
 DROP FUNCTION IF EXISTS batch_payments_guard();
+DROP FUNCTION IF EXISTS batch_payments_conflict(uuid, uuid);
 DROP INDEX IF EXISTS idx_bank_statement_lines_end_to_end;
 ALTER TABLE bank_statement_lines DROP COLUMN IF EXISTS end_to_end_id;
 DROP TABLE IF EXISTS payment_settings;
+ALTER TABLE purchase_invoices DROP COLUMN IF EXISTS payment_reference;
 ALTER TABLE customers
     DROP CONSTRAINT IF EXISTS customers_iban_trusted_needs_iban,
     DROP CONSTRAINT IF EXISTS customers_iban_trusted_check,
+    DROP COLUMN IF EXISTS iban_changed_by_id,
+    DROP COLUMN IF EXISTS trusted_iban,
     DROP COLUMN IF EXISTS iban_trusted_by_id,
     DROP COLUMN IF EXISTS iban_trusted_at,
     DROP COLUMN IF EXISTS payment_method;

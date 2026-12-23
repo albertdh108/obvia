@@ -369,6 +369,8 @@ export default function View() {
                 {data.credited_invoice_display_number ?? t("common.details")}
             </Link>,
         ]);
+    if (data.payment_reference)
+        info.push([t("purchases.payment_reference"), data.payment_reference]);
     if (data.notes) info.push([t("sales.notes"), data.notes]);
     info.push([t("common.created_by"), data.created_by ?? ""]);
     info.push([

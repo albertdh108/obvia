@@ -144,10 +144,14 @@ export function vendor(
     });
 }
 
-/** Marks the vendor's IBAN trusted (Vertrouwd) or not. */
+/**
+ * Marks the vendor's IBAN trusted (Vertrouwd) or not. `iban` is the IBAN
+ * the user sees: the server refuses when it changed in between.
+ */
 export function trust(
     customer_id: string,
     trusted: boolean,
+    iban: string | null,
     token: string | null,
     signal?: AbortSignal,
 ) {
@@ -156,7 +160,7 @@ export function trust(
         token,
         signal,
         guard: isVendorResponse,
-        body: { customer_id, trusted },
+        body: { customer_id, trusted, iban },
     });
 }
 

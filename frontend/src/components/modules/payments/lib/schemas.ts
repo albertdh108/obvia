@@ -65,6 +65,7 @@ export const paymentSchema = z.looseObject({
     batch_id: nullableString,
     batch_reference: nullableString,
     batch_status: nullableString,
+    not_executed: z.boolean().nullish(),
     created_by: z.string(),
     created_at: z.string(),
     updated_at: z.string(),
@@ -139,6 +140,7 @@ export const vendorPaymentSchema = z.looseObject({
     bic: nullableString,
     payment_method: z.string(),
     iban_trusted: z.boolean(),
+    trusted_iban: nullableString,
     iban_trusted_by: nullableString,
     iban_trusted_at: nullableString,
 });

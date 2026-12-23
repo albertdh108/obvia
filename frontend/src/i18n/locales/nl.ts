@@ -1388,6 +1388,9 @@ export const nl: Translation = {
         deleted: "De invoeraangifte is verwijderd.",
     },
     purchases: {
+        payment_reference_hint:
+            "Wat de leverancier vraagt (Peppol PaymentID); dat wordt de mededeling van de betaling.",
+        payment_reference: "Gestructureerde mededeling",
         booked_on: "Geboekt op",
         booked_on_note:
             "(de factuurdatum valt in een afgesloten btw-periode; de factuur telt mee in de volgende aangifte)",
@@ -1482,6 +1485,13 @@ export const nl: Translation = {
         opening_item: "Beginbalans",
     },
     payments: {
+        event_payment_not_executed:
+            "Niet uitgevoerd door de bank (blijft in de batch)",
+        event_iban_trust_refused:
+            "Vertrouwen geweigerd: door dezelfde gebruiker gewijzigd",
+        not_executed_badge: "Niet uitgevoerd",
+        pick_bill: "Kiezen om te betalen",
+        nothing_to_pay: "Geen van de gekozen facturen moet nog betaald worden.",
         pay: "Betalen",
         pay_title: "Betaling registreren",
         pay_summary: "Documenten: {{count}}, samen {{amount}}",
@@ -1523,7 +1533,7 @@ export const nl: Translation = {
         reconcile_hint: "Kies de bankregel van {{amount}}.",
         bank_line: "Bankregel",
         not_executed:
-            "Betalingen die de bank niet uitvoerde (ze gaan uit de batch):",
+            "Betalingen die de bank niet uitvoerde (ze blijven in de batch, later af te stemmen of te annuleren):",
         add_payments: "Betalingen toevoegen",
         add: "Toevoegen",
         remove: "Verwijderen",

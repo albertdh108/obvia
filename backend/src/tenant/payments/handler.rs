@@ -32,7 +32,7 @@ use crate::tenant::accounting_error::AccountingServiceError as E;
 use crate::tenant::payments::dto::*;
 use crate::tenant::payments::repository::{
     self as repo, AMOUNT_INVALID, Approval, BatchChange, BatchInput, DocumentRef, PaymentChange, R,
-    RegisterInput, SAME_USER,
+    RegisterInput, SAME_USER, TRUST_SAME_USER, Trust,
 };
 use crate::tenant::sales::handler::respond;
 use axum::extract::{Query, State};
@@ -309,11 +309,28 @@ pub async fn trust<A: AppStateInterface>(
     _client_context: ClientContext,
     ValidJson(input): ValidJson<TrustInput>,
 ) -> HandlerResult {
-    run!(app_state, claims, StatusCode::OK, |tx, c| async {
-        repo::trust_iban(conn(&mut tx), input.customer_id, input.trusted, c.sub).await?;
-        repo::vendor(conn(&mut tx), input.customer_id).await
+    let result: R<_> = async {
+        let c = ctx(&claims, &app_state)?;
+        let mut tx = begin(&c).await?;
+        let trust = repo::trust_iban(
+            conn(&mut tx),
+            input.customer_id,
+            input.trusted,
+            input.iban.as_deref(),
+            c.sub,
+        )
+        .await?;
+        let vendor = repo::vendor(conn(&mut tx), input.customer_id).await?;
+        // A refusal is committed: it stays in the history and audit log.
+        tx.commit().await?;
+        match trust {
+            Trust::Done => Ok(vendor),
+            Trust::SameUser => Err(E::Forbidden(TRUST_SAME_USER)),
+        }
     }
-    .await)
+    .await;
+    let vendor = map_handler_err(result, app_state.clone()).await?;
+    respond(app_state, StatusCode::OK, vendor).await
 }
 
 #[utoipa::path(
@@ -572,8 +589,8 @@ pub async fn batch_open_bank_lines<A: AppStateInterface>(
     Query(q): Query<UuidParam>,
 ) -> HandlerResult {
     run!(app_state, claims, StatusCode::OK, |tx, c| async {
-        let _ = repo::batch(conn(&mut tx), q.uuid).await?;
-        repo::open_bank_lines(conn(&mut tx), None).await
+        let batch = repo::batch(conn(&mut tx), q.uuid).await?;
+        repo::open_bank_lines(conn(&mut tx), batch.batch.journal_id).await
     }
     .await)
 }
@@ -628,20 +645,9 @@ pub async fn batch_approve<A: AppStateInterface>(
                 tx.commit().await?;
                 Ok(batch)
             }
-            Approval::SameUser => {
+            Approval::SameUser(_) => {
                 // The refusal is kept: in the batch's history and in the
                 // audit log (segregation of duties).
-                sqlx::query(
-                    "INSERT INTO access_audit (actor_user_id, actor_kind, event, detail)
-                     VALUES ($1, 'user', 'sod_refused', $2)",
-                )
-                .bind(c.sub)
-                .bind(
-                    json!({ "route": "/api/batch_payments/approve", "method": "POST",
-                              "rule": "batch payment approved by another user" }),
-                )
-                .execute(conn(&mut tx))
-                .await?;
                 tx.commit().await?;
                 Err(E::Forbidden(SAME_USER))
             }

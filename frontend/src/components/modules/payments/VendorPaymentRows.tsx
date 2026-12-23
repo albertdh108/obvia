@@ -136,6 +136,7 @@ export function VendorPaymentRows({ customerId }: { customerId: string }) {
                                             trust({
                                                 customer_id: customerId,
                                                 trusted: !data.iban_trusted,
+                                                iban: data.iban ?? null,
                                             }),
                                         )
                                             .unwrap()

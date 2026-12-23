@@ -185,6 +185,21 @@ pub fn amount_text(amount: &BigDecimal) -> String {
         .to_string()
 }
 
+/// The countries of the European Economic Area (EU, Iceland,
+/// Liechtenstein, Norway). A SEPA account outside it (Switzerland, the
+/// United Kingdom, Monaco, ...) needs the creditor's address in the file
+/// (EPC132-08 2025, AT-E005 / the non-EEA rule).
+const EEA: [&str; 30] = [
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "HR", "HU", "IE", "IT",
+    "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK", "IS", "LI", "NO",
+];
+
+/// Whether a transfer to this (compact) IBAN needs the creditor's address.
+pub fn address_required(iban: &str) -> bool {
+    let country = iban.get(..2).unwrap_or_default().to_ascii_uppercase();
+    !EEA.contains(&country.as_str())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,6 +313,18 @@ mod tests {
             "F1341 - F1342 - A1301"
         );
         assert_eq!(grouped_communication(&["x".repeat(200)]).len(), MAX_USTRD);
+    }
+
+    #[test]
+    fn non_eea_accounts_need_an_address() {
+        assert!(!address_required("BE68539007547034"));
+        assert!(!address_required("NO9386011117947"));
+        assert!(!address_required("fr1420041010050500013m02606"));
+        assert!(address_required("CH9300762011623852957"));
+        assert!(address_required("GB29NWBK60161331926819"));
+        assert!(address_required("MC5811222000010123456789030"));
+        // A name or town in another script has no Latin letters left.
+        assert_eq!(latin_text("Москва", 35), "");
     }
 
     #[test]

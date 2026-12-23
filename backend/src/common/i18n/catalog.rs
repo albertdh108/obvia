@@ -4998,6 +4998,48 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le montant ouvert d'un document a diminué entre-temps ; lettrez-le à la main",
     },
     Entry {
+        hu: "A szállító IBAN-ja időközben megváltozott, töltse be újra",
+        en: "The vendor's IBAN has changed in the meantime; reload",
+        nl: "Het IBAN van de leverancier is intussen gewijzigd; laad opnieuw",
+        fr: "L'IBAN du fournisseur a changé entre-temps ; rechargez",
+    },
+    Entry {
+        hu: "Az IBAN-t egy másik felhasználónak kell megbízhatónak jelölnie, mint aki módosította",
+        en: "Another user than who changed the IBAN must mark it trusted",
+        nl: "Een andere gebruiker dan wie het IBAN wijzigde moet het als vertrouwd markeren",
+        fr: "Un autre utilisateur que celui qui a modifié l'IBAN doit le marquer comme fiable",
+    },
+    Entry {
+        hu: "A szállító neve latin betűkkel nem írható le a SEPA-fájlban",
+        en: "The vendor's name cannot be written in Latin letters in the SEPA file",
+        nl: "De naam van de leverancier kan niet in Latijnse letters in het SEPA-bestand",
+        fr: "Le nom du fournisseur ne peut pas être écrit en lettres latines dans le fichier SEPA",
+    },
+    Entry {
+        hu: "A szállító címe (település és ország) kötelező egy EGT-n kívüli SEPA-számlához",
+        en: "The vendor's address (town and country) is required for a SEPA account outside the EEA",
+        nl: "Het adres van de leverancier (gemeente en land) is verplicht voor een SEPA-rekening buiten de EER",
+        fr: "L'adresse du fournisseur (localité et pays) est obligatoire pour un compte SEPA hors EEE",
+    },
+    Entry {
+        hu: "A banki tétel egy másik banki naplóban van, mint a fizetés",
+        en: "The bank line is in another bank journal than the payment",
+        nl: "De bankregel staat in een ander bankdagboek dan de betaling",
+        fr: "La ligne bancaire est dans un autre journal de banque que le paiement",
+    },
+    Entry {
+        hu: "Egy fizetés egyeztetése egy könyvelt kivonaton nem vonható vissza tételenként",
+        en: "The match of a payment on a posted statement cannot be undone line by line",
+        nl: "De afstemming van een betaling op een geboekt uittreksel kan niet per regel ongedaan worden",
+        fr: "Le rapprochement d'un paiement sur un extrait comptabilisé ne peut pas être annulé ligne par ligne",
+    },
+    Entry {
+        hu: "A strukturált közlemény legfeljebb 35 karakter lehet",
+        en: "The structured communication is at most 35 characters",
+        nl: "De gestructureerde mededeling is hoogstens 35 tekens",
+        fr: "La communication structurée compte au plus 35 caractères",
+    },
+    Entry {
         hu: "Nincs megbízhatónak jelölhető IBAN",
         en: "There is no IBAN to mark trusted",
         nl: "Er is geen IBAN om als vertrouwd te markeren",

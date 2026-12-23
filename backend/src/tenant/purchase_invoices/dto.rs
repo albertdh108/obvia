@@ -74,6 +74,9 @@ pub struct PurchaseInvoiceInputHelper {
     pub reverse_charge: String,
     #[serde(default)]
     pub notes: String,
+    /// The structured communication the supplier asks (docs/payments.md).
+    #[serde(default)]
+    pub payment_reference: String,
     #[serde(default)]
     pub lines: Vec<PurchaseLineHelper>,
 }
@@ -99,6 +102,7 @@ pub struct PurchaseInvoiceInput {
     pub due_date: Option<NaiveDate>,
     pub reverse_charge: Option<bool>,
     pub notes: String,
+    pub payment_reference: Option<String>,
     pub lines: Vec<PurchaseLineInput>,
 }
 
@@ -113,6 +117,7 @@ pub struct PurchaseDraft {
     pub due_date: NaiveDate,
     pub reverse_charge: bool,
     pub notes: String,
+    pub payment_reference: Option<String>,
     pub lines: Vec<PurchaseDraftLine>,
 }
 
@@ -239,6 +244,8 @@ fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
     }
 }
 
+pub const PAYMENT_REFERENCE_TOO_LONG: &str = "A strukturált közlemény legfeljebb 35 karakter lehet";
+
 impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
     type Error = DocumentInputError;
 
@@ -291,6 +298,17 @@ impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
         if notes.chars().count() > 2000 {
             fields.insert("notes".into(), NOTES_TOO_LONG.into());
         }
+        let payment_reference =
+            Some(value.payment_reference.trim().to_string()).filter(|r| !r.is_empty());
+        if payment_reference
+            .as_ref()
+            .is_some_and(|r| r.chars().count() > 35)
+        {
+            fields.insert(
+                "payment_reference".into(),
+                PAYMENT_REFERENCE_TOO_LONG.into(),
+            );
+        }
         let lines = if value.lines.len() > MAX_LINES {
             fields.insert("lines".into(), TOO_MANY_LINES.into());
             None
@@ -332,6 +350,7 @@ impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
                     due_date,
                     reverse_charge,
                     notes,
+                    payment_reference,
                     lines,
                 })
             }
@@ -360,6 +379,29 @@ mod tests {
             }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn the_structured_communication_is_kept_and_at_most_35_long() {
+        let mut input = helper();
+        input.payment_reference = " +++090/9337/55493+++ ".into();
+        assert_eq!(
+            PurchaseInvoiceInput::try_from(input)
+                .unwrap()
+                .payment_reference
+                .as_deref(),
+            Some("+++090/9337/55493+++")
+        );
+        assert_eq!(
+            PurchaseInvoiceInput::try_from(helper())
+                .unwrap()
+                .payment_reference,
+            None
+        );
+        let mut input = helper();
+        input.payment_reference = "x".repeat(36);
+        let error = PurchaseInvoiceInput::try_from(input).unwrap_err();
+        assert_eq!(error.0["payment_reference"], PAYMENT_REFERENCE_TOO_LONG);
     }
 
     #[test]

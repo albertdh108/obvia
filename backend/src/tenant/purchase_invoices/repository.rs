@@ -123,7 +123,7 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
              ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
             as journal_entry_display_number,
         e.entry_date as booking_date,
-        p.notes, p.finalized_at,
+        p.notes, p.payment_reference, p.finalized_at,
         coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
         p.created_at, p.updated_at,
         coalesce(p.total_net, t.total_net) as total_net,
@@ -357,8 +357,8 @@ impl PurchaseInvoicesRepository for PgPool {
         let mut tx = self.begin().await?;
         let (id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
-                 due_date, reverse_charge, notes, created_by_id)
-             VALUES ('invoice', $1, $2, $3, $4, $5, $6, $7) RETURNING id",
+                 due_date, reverse_charge, notes, created_by_id, payment_reference)
+             VALUES ('invoice', $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
         )
         .bind(draft.supplier_id)
         .bind(&draft.supplier_number)
@@ -367,6 +367,7 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(draft.reverse_charge)
         .bind(&draft.notes)
         .bind(sub)
+        .bind(&draft.payment_reference)
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, id, &draft.lines, None).await?;
@@ -381,7 +382,7 @@ impl PurchaseInvoicesRepository for PgPool {
         let updated: Option<(Option<Uuid>,)> = sqlx::query_as(
             "UPDATE purchase_invoices SET supplier_id = $2, supplier_number = $3,
                  invoice_date = $4, due_date = $5, reverse_charge = $6, notes = $7,
-                 updated_at = clock_timestamp()
+                 payment_reference = $8, updated_at = clock_timestamp()
              WHERE id = $1 AND status = 'draft' RETURNING credited_invoice_id",
         )
         .bind(id)
@@ -391,6 +392,7 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(draft.due_date)
         .bind(draft.reverse_charge)
         .bind(&draft.notes)
+        .bind(&draft.payment_reference)
         .fetch_optional(&mut *tx)
         .await?;
         let Some((credited_invoice_id,)) = updated else {

@@ -31,7 +31,8 @@ use crate::tenant::payments::model::{
 };
 use crate::tenant::payments::pain001::{Address, CreditTransferFile, Debtor, Transfer, build};
 use crate::tenant::payments::sepa::{
-    MAX_NAME, bill_communication, grouped_communication, identifier_ok, latin_text, remittance,
+    MAX_ID, MAX_NAME, address_required, bill_communication, grouped_communication, identifier_ok,
+    latin_text, remittance,
 };
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{NaiveDate, Utc};
@@ -72,6 +73,13 @@ pub const OPEN_DROPPED: &str =
     "Egy dokumentum nyitott összege időközben csökkent; egyeztesse kézzel";
 pub const TRUST_NO_IBAN: &str = "Nincs megbízhatónak jelölhető IBAN";
 pub const METHOD_INVALID: &str = "Érvénytelen fizetési mód";
+pub const IBAN_CHANGED: &str = "A szállító IBAN-ja időközben megváltozott, töltse be újra";
+pub const TRUST_SAME_USER: &str =
+    "Az IBAN-t egy másik felhasználónak kell megbízhatónak jelölnie, mint aki módosította";
+pub const CREDITOR_NAME: &str = "A szállító neve latin betűkkel nem írható le a SEPA-fájlban";
+pub const CREDITOR_ADDRESS: &str =
+    "A szállító címe (település és ország) kötelező egy EGT-n kívüli SEPA-számlához";
+pub const JOURNAL_MISMATCH: &str = "A banki tétel egy másik banki naplóban van, mint a fizetés";
 
 fn rule(message: &'static str) -> E {
     E::Rule(message)
@@ -142,7 +150,9 @@ pub async fn save_settings(conn: &mut PgConnection, batch_approval: bool, sub: U
 
 const VENDOR_SELECT: &str = "
     SELECT c.id as customer_id, c.iban, c.bic, c.payment_method,
-        (c.iban_trusted_at IS NOT NULL) as iban_trusted,
+        (c.iban_trusted_at IS NOT NULL
+         AND c.trusted_iban = upper(replace(coalesce(c.iban, ''), ' ', ''))) as iban_trusted,
+        c.trusted_iban,
         CASE WHEN u.id IS NOT NULL THEN coalesce(u.last_name || ' ' || u.first_name, '') END
             as iban_trusted_by,
         c.iban_trusted_at
@@ -157,44 +167,112 @@ pub async fn vendor(conn: &mut PgConnection, id: Uuid) -> R<VendorPayment> {
     .await?)
 }
 
-/// Marks the vendor's current IBAN trusted (or no longer trusted).
-pub async fn trust_iban(conn: &mut PgConnection, id: Uuid, trusted: bool, sub: Uuid) -> R<()> {
-    let current = vendor(conn, id).await?;
-    if trusted {
-        if !current.iban.as_deref().is_some_and(iban_valid_spaced) {
-            return Err(rule(TRUST_NO_IBAN));
-        }
-        sqlx::query(
-            "UPDATE customers SET iban_trusted_at = now(), iban_trusted_by_id = $2 WHERE id = $1",
-        )
-    } else {
-        sqlx::query(
-            "UPDATE customers SET iban_trusted_at = NULL, iban_trusted_by_id = NULL
-             WHERE id = $1 AND $2::uuid IS NOT NULL",
-        )
-    }
-    .bind(id)
+/// A refusal by segregation of duties, kept in the audit log.
+pub async fn audit_sod(conn: &mut PgConnection, sub: Uuid, route: &str, rule: &str) -> R<()> {
+    sqlx::query(
+        "INSERT INTO access_audit (actor_user_id, actor_kind, event, detail)
+         VALUES ($1, 'user', 'sod_refused', $2)",
+    )
     .bind(sub)
+    .bind(json!({ "route": route, "method": "POST", "rule": rule }))
     .execute(&mut *conn)
     .await?;
-    if trusted != current.iban_trusted {
-        let name = if trusted {
-            "iban_trusted"
-        } else {
-            "iban_untrusted"
+    Ok(())
+}
+
+/// What marking an IBAN trusted gave.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Trust {
+    Done,
+    /// The user changed the IBAN himself (segregation of duties).
+    SameUser,
+}
+
+/// Marks the vendor's current IBAN trusted (or no longer trusted). `iban`
+/// is the IBAN the user saw: it must still be the vendor's, so a change
+/// in between is never trusted unseen. Who changed the IBAN last does not
+/// trust it; the refusal is kept in the history and the audit log.
+pub async fn trust_iban(
+    conn: &mut PgConnection,
+    id: Uuid,
+    trusted: bool,
+    iban: Option<&str>,
+    sub: Uuid,
+) -> R<Trust> {
+    let (current, changed_by, was_trusted): (Option<String>, Option<Uuid>, bool) = sqlx::query_as(
+        "SELECT iban, iban_changed_by_id, iban_trusted_at IS NOT NULL FROM customers
+         WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if trusted {
+        let Some(current) = current.as_deref().filter(|i| iban_valid_spaced(i)) else {
+            return Err(rule(TRUST_NO_IBAN));
         };
+        let compact = compact_iban(current);
+        if iban.map(compact_iban).as_deref() != Some(compact.as_str()) {
+            return Err(E::Conflict(IBAN_CHANGED));
+        }
+        if changed_by == Some(sub) {
+            event(
+                conn,
+                Some(sub),
+                "iban_trust_refused",
+                None,
+                None,
+                Some(id),
+                json!({ "iban": compact, "reason": "changed_by_same_user" }),
+            )
+            .await?;
+            audit_sod(
+                conn,
+                sub,
+                "/api/payments/vendor/trust",
+                "vendor IBAN trusted by another user than who changed it",
+            )
+            .await?;
+            return Ok(Trust::SameUser);
+        }
+        sqlx::query(
+            "UPDATE customers SET iban_trusted_at = now(), iban_trusted_by_id = $2, trusted_iban = $3
+             WHERE id = $1",
+        )
+        .bind(id)
+        .bind(sub)
+        .bind(&compact)
+        .execute(&mut *conn)
+        .await?;
         event(
             conn,
             Some(sub),
-            name,
+            "iban_trusted",
             None,
             None,
             Some(id),
-            json!({ "iban": current.iban }),
+            json!({ "iban": compact }),
+        )
+        .await?;
+    } else if was_trusted {
+        sqlx::query(
+            "UPDATE customers SET iban_trusted_at = NULL, iban_trusted_by_id = NULL, trusted_iban = NULL
+             WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        event(
+            conn,
+            Some(sub),
+            "iban_untrusted",
+            None,
+            None,
+            Some(id),
+            json!({ "iban": current }),
         )
         .await?;
     }
-    Ok(())
+    Ok(Trust::Done)
 }
 
 pub async fn set_vendor_method(conn: &mut PgConnection, id: Uuid, method: &str) -> R<()> {
@@ -241,7 +319,10 @@ const PAYABLES: &str = "
         d.supplier_number as own_communication,
         coalesce((SELECT array_agg(n.supplier_number ORDER BY n.number) FROM purchase_invoices n
                   WHERE n.credited_invoice_id = d.id AND n.status = 'final'), '{}') as credit_notes,
-        c.payment_method, c.iban, (c.iban_trusted_at IS NOT NULL) as iban_trusted
+        c.payment_method, c.iban,
+        (c.iban_trusted_at IS NOT NULL AND c.trusted_iban = upper(replace(coalesce(c.iban, ''), ' ', '')))
+            as iban_trusted,
+        d.payment_reference
     FROM purchase_invoices d
     JOIN purchase_invoice_open_amounts o ON o.id = d.id
     JOIN customers c ON c.id = d.supplier_id
@@ -257,7 +338,9 @@ const PAYABLES: &str = "
              THEN '+++' || substr(o.payment_reference, 1, 3) || '/' || substr(o.payment_reference, 4, 4)
                   || '/' || substr(o.payment_reference, 8, 5) || '+++'
              ELSE o.document_number END,
-        '{}'::TEXT[], c.payment_method, c.iban, (c.iban_trusted_at IS NOT NULL)
+        '{}'::TEXT[], c.payment_method, c.iban,
+        (c.iban_trusted_at IS NOT NULL AND c.trusted_iban = upper(replace(coalesce(c.iban, ''), ' ', ''))),
+        NULL::varchar
     FROM opening_items o
     JOIN opening_item_open_amounts v ON v.id = o.id
     JOIN customers c ON c.id = o.customer_id
@@ -282,13 +365,26 @@ struct PayableRow {
     payment_method: String,
     iban: Option<String>,
     iban_trusted: bool,
+    payment_reference: Option<String>,
 }
 
-impl From<PayableRow> for Payable {
-    fn from(r: PayableRow) -> Self {
+/// The communication of a bill: the structured communication the supplier
+/// asks when the country pack knows it as a creditor reference (BBA, RF),
+/// else his invoice number as free text; credit notes deducted follow.
+fn bill_own_communication(pack: &dyn CountryPack, r: &PayableRow) -> String {
+    match r.payment_reference.as_deref().map(str::trim) {
+        Some(reference) if pack.creditor_reference(reference).is_some() => reference.to_string(),
+        _ => r.own_communication.clone(),
+    }
+}
+
+impl PayableRow {
+    fn into_payable(self, pack: &dyn CountryPack) -> Payable {
+        let r = self;
+        let own = bill_own_communication(pack, &r);
         Payable {
             available: (&r.open_amount - &r.in_payment).max(BigDecimal::zero()),
-            communication: bill_communication(&r.own_communication, &r.credit_notes),
+            communication: bill_communication(&own, &r.credit_notes),
             target: r.target,
             id: r.id,
             kind: r.kind,
@@ -325,9 +421,10 @@ pub async fn payables(
     .bind(due_until)
     .fetch_all(&mut *conn)
     .await?;
+    let pack = crate::countries::pack_for(conn).await?;
     Ok(rows
         .into_iter()
-        .map(Payable::from)
+        .map(|r| r.into_payable(pack))
         .filter(|p| with_in_payment || p.available > BigDecimal::zero())
         .collect())
 }
@@ -340,7 +437,8 @@ async fn payable(conn: &mut PgConnection, target: &str, id: Uuid) -> R<Option<Pa
     .bind(id)
     .fetch_optional(&mut *conn)
     .await?;
-    Ok(row.map(Payable::from))
+    let pack = crate::countries::pack_for(conn).await?;
+    Ok(row.map(|r| r.into_payable(pack)))
 }
 
 /// Locks a document and its group (a bill with the credit notes that
@@ -409,7 +507,8 @@ fn check_bank(vendor: &VendorPayment) -> R<(String, Option<String>)> {
     let Some(iban) = vendor.iban.as_deref().filter(|i| iban_valid_spaced(i)) else {
         return Err(rule(NO_IBAN));
     };
-    if !vendor.iban_trusted {
+    let compact = compact_iban(iban);
+    if !vendor.iban_trusted || vendor.trusted_iban.as_deref() != Some(compact.as_str()) {
         return Err(rule(UNTRUSTED));
     }
     let bic = match vendor
@@ -426,7 +525,7 @@ fn check_bank(vendor: &VendorPayment) -> R<(String, Option<String>)> {
                 .ok_or_else(|| rule(BIC_INVALID))?,
         ),
     };
-    Ok((compact_iban(iban), bic))
+    Ok((compact, bic))
 }
 
 async fn next_number(conn: &mut PgConnection, table: &str, year: i32) -> R<i32> {
@@ -601,8 +700,10 @@ const PAYMENT_SELECT: &str = "
         j.code as journal_code, p.payment_method, p.payment_date, p.amount, p.communication,
         p.creditor_name, p.creditor_iban, p.creditor_bic,
         (c.iban_trusted_at IS NOT NULL AND p.creditor_iban IS NOT NULL
+         AND c.trusted_iban = p.creditor_iban
          AND upper(replace(coalesce(c.iban, ''), ' ', '')) = p.creditor_iban) as iban_trusted,
         p.status, p.batch_id, b.reference as batch_reference, b.status as batch_status,
+        p.not_executed,
         coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
         p.created_at, p.updated_at
     FROM supplier_payments p
@@ -707,13 +808,15 @@ struct PaymentLock {
     batch_status: Option<String>,
     supplier_id: Uuid,
     payment_method: String,
+    journal_id: Uuid,
+    not_executed: bool,
     updated_at: chrono::DateTime<Utc>,
 }
 
 async fn lock_payment(conn: &mut PgConnection, id: Uuid) -> R<PaymentLock> {
     Ok(sqlx::query_as::<_, PaymentLock>(
         "SELECT p.status, p.batch_id, b.status as batch_status, p.supplier_id, p.payment_method,
-             p.updated_at
+             p.journal_id, p.not_executed, p.updated_at
          FROM supplier_payments p LEFT JOIN batch_payments b ON b.id = p.batch_id
          WHERE p.id = $1 FOR UPDATE OF p",
     )
@@ -833,16 +936,24 @@ pub async fn update_payment(
     Ok(())
 }
 
+/// Cancels a payment in process: out of its open batch; a payment the bank
+/// did not execute stays in its validated batch, cancelled, so paying the
+/// bill again needs a new payment (a new end-to-end identification).
 pub async fn cancel_payment(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<()> {
     let lock = lock_payment(conn, id).await?;
-    if !changeable(&lock) {
+    let not_executed = lock.status == "in_process" && lock.not_executed;
+    if !changeable(&lock) && !not_executed {
         return Err(rule(PAYMENT_LOCKED));
     }
-    sqlx::query("UPDATE supplier_payments SET status = 'cancelled', batch_id = NULL WHERE id = $1")
-        .bind(id)
-        .execute(&mut *conn)
-        .await?;
-    if let Some(batch) = lock.batch_id {
+    sqlx::query(
+        "UPDATE supplier_payments SET status = 'cancelled',
+             batch_id = CASE WHEN not_executed THEN batch_id END
+         WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&mut *conn)
+    .await?;
+    if let (Some(batch), false) = (lock.batch_id, not_executed) {
         reset_approval(conn, batch, sub, "payment_cancelled").await?;
     }
     event(
@@ -1039,16 +1150,13 @@ struct BatchLock {
     status: String,
     journal_id: Uuid,
     execution_date: NaiveDate,
-    created_by_id: Uuid,
-    submitted_by_id: Option<Uuid>,
     updated_at: chrono::DateTime<Utc>,
     reference: String,
 }
 
 async fn lock_batch(conn: &mut PgConnection, id: Uuid) -> R<BatchLock> {
     Ok(sqlx::query_as::<_, BatchLock>(
-        "SELECT status, journal_id, execution_date, created_by_id, submitted_by_id, updated_at,
-             reference
+        "SELECT status, journal_id, execution_date, updated_at, reference
          FROM batch_payments WHERE id = $1 FOR UPDATE",
     )
     .bind(id)
@@ -1278,13 +1386,24 @@ async fn check_batch(
                 return Err(rule(NOT_OPEN));
             }
         }
+        // What the file says of the creditor must survive the Latin set.
+        if latin_text(&r.creditor_name, MAX_NAME).is_empty() {
+            return Err(rule(CREDITOR_NAME));
+        }
+        let creditor_address = address(&r.street, &r.building, &r.postal_code, &r.town, &r.country);
+        let town_ok = creditor_address
+            .as_ref()
+            .is_some_and(|a| a.country.len() == 2 && !latin_text(&a.town, MAX_ID).is_empty());
+        if (creditor_address.is_some() || address_required(&iban)) && !town_ok {
+            return Err(rule(CREDITOR_ADDRESS));
+        }
         transfers.push(Transfer {
             end_to_end_id: r.reference.clone(),
             amount: r.amount.clone(),
             creditor_name: r.creditor_name.clone(),
             creditor_iban: iban,
             creditor_bic: bic.or_else(|| r.creditor_bic.clone()),
-            creditor_address: address(&r.street, &r.building, &r.postal_code, &r.town, &r.country),
+            creditor_address,
             remittance: remittance(pack, &r.communication),
         });
         vendors.push((r.id, r.supplier_id));
@@ -1394,11 +1513,16 @@ pub async fn submit_batch(
 #[derive(Debug, PartialEq, Eq)]
 pub enum Approval {
     Approved,
-    /// The approver prepared the batch himself (segregation of duties).
-    SameUser,
+    /// The approver had a part in the batch (segregation of duties): the
+    /// reason of `batch_payments_conflict`.
+    SameUser(String),
 }
 
-/// to_approve -> approved, by another user than who made or submitted it.
+/// to_approve -> approved, by a user without a part in the batch: not who
+/// made or submitted it, registered or changed one of its payments,
+/// changed the batch, or trusted or changed the IBAN of one of its
+/// vendors (`batch_payments_conflict`, also checked by the trigger). A
+/// refusal is kept in the history and the audit log.
 pub async fn approve_batch(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<Approval> {
     let lock = lock_batch(conn, id).await?;
     if lock.status != "to_approve" {
@@ -1407,7 +1531,12 @@ pub async fn approve_batch(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<Ap
     if !settings(conn).await?.batch_approval {
         return Err(rule(APPROVAL_OFF));
     }
-    if sub == lock.created_by_id || Some(sub) == lock.submitted_by_id {
+    let conflict: Option<String> = sqlx::query_scalar("SELECT batch_payments_conflict($1, $2)")
+        .bind(id)
+        .bind(sub)
+        .fetch_one(&mut *conn)
+        .await?;
+    if let Some(reason) = conflict {
         event(
             conn,
             Some(sub),
@@ -1415,10 +1544,17 @@ pub async fn approve_batch(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<Ap
             Some(id),
             None,
             None,
-            json!({ "reason": "same_user" }),
+            json!({ "reason": reason }),
         )
         .await?;
-        return Ok(Approval::SameUser);
+        audit_sod(
+            conn,
+            sub,
+            "/api/batch_payments/approve",
+            "batch payment approved by a user without a part in it",
+        )
+        .await?;
+        return Ok(Approval::SameUser(reason));
     }
     sqlx::query(
         "UPDATE batch_payments SET status = 'approved', approved_by_id = $2, approved_at = now()
@@ -1523,22 +1659,19 @@ pub async fn batch_file(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<SepaF
 
 // ------------------------------------------------------------- matching
 
-/// Outgoing lines of draft statements, still unmatched, with this amount
-/// (negative) or any amount when `None`.
-pub async fn open_bank_lines(
-    conn: &mut PgConnection,
-    amount: Option<BigDecimal>,
-) -> R<Vec<OpenBankLine>> {
+/// Outgoing lines of draft statements of the batch's bank journal, still
+/// unmatched.
+pub async fn open_bank_lines(conn: &mut PgConnection, journal: Uuid) -> R<Vec<OpenBankLine>> {
     Ok(sqlx::query_as::<_, OpenBankLine>(
         "SELECT l.id, l.statement_id, l.entry_date, l.amount, l.counterparty_name,
              l.communication, l.end_to_end_id
          FROM bank_statement_lines l JOIN bank_statements s ON s.id = l.statement_id
          WHERE s.status = 'draft' AND l.amount < 0
            AND NOT EXISTS (SELECT 1 FROM bank_allocations a WHERE a.line_id = l.id)
-           AND ($1::numeric IS NULL OR l.amount = $1)
+           AND s.journal_id = $1
          ORDER BY l.entry_date DESC, l.line_no LIMIT 200",
     )
-    .bind(amount)
+    .bind(journal)
     .fetch_all(&mut *conn)
     .await?)
 }
@@ -1546,8 +1679,11 @@ pub async fn open_bank_lines(
 /// Reconciles a bank line with payments: one allocation per item, credit
 /// notes first, all marked with their payment. The line must be outgoing,
 /// on a draft statement, still unmatched, and carry exactly the payments'
-/// total. Payments of a validated batch left out (the bank did not execute
-/// them) leave the batch and stay in process. Returns the statement.
+/// total, in the payments' bank journal. Payments of a validated batch left
+/// out (the bank did not execute them) stay in the batch, in process,
+/// marked not executed with this line: they can be reconciled later on
+/// their own or cancelled, and undoing this match brings them back.
+/// Returns the statement.
 pub async fn reconcile(
     conn: &mut PgConnection,
     line_id: Uuid,
@@ -1594,8 +1730,12 @@ pub async fn reconcile(
         if lock.status != "validated" {
             return Err(rule(NOT_RECONCILABLE));
         }
+        if lock.journal_id != journal_id {
+            return Err(rule(JOURNAL_MISMATCH));
+        }
         let members: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT id FROM supplier_payments WHERE batch_id = $1 AND status = 'in_process'
+            "SELECT id FROM supplier_payments
+             WHERE batch_id = $1 AND status = 'in_process' AND NOT not_executed
              ORDER BY id",
         )
         .bind(batch_id)
@@ -1616,9 +1756,15 @@ pub async fn reconcile(
         let lock = lock_payment(conn, *id).await?;
         let reconcilable = lock.status == "in_process"
             && (lock.payment_method == "manual"
-                || matches!(lock.batch_status.as_deref(), Some("validated")));
+                || matches!(
+                    lock.batch_status.as_deref(),
+                    Some("validated" | "reconciled")
+                ));
         if !reconcilable {
             return Err(rule(NOT_RECONCILABLE));
+        }
+        if lock.journal_id != journal_id {
+            return Err(rule(JOURNAL_MISMATCH));
         }
         let amount: BigDecimal =
             sqlx::query_scalar("SELECT amount FROM supplier_payments WHERE id = $1")
@@ -1698,23 +1844,25 @@ pub async fn reconcile(
     }
     if let Some((batch_id, exclude)) = &batch {
         for id in exclude {
-            let removed: Option<(Uuid,)> = sqlx::query_as(
-                "UPDATE supplier_payments SET batch_id = NULL
-                 WHERE id = $1 AND batch_id = $2 AND status = 'in_process' RETURNING id",
+            let marked: Option<(Uuid,)> = sqlx::query_as(
+                "UPDATE supplier_payments SET not_executed = true, not_executed_line_id = $3
+                 WHERE id = $1 AND batch_id = $2 AND status = 'in_process' AND NOT not_executed
+                 RETURNING id",
             )
             .bind(id)
             .bind(batch_id)
+            .bind(line_id)
             .fetch_optional(&mut *conn)
             .await?;
-            if removed.is_some() {
+            if marked.is_some() {
                 event(
                     conn,
                     Some(sub),
-                    "payment_removed",
+                    "payment_not_executed",
                     Some(*batch_id),
                     Some(*id),
                     None,
-                    json!({ "reason": "not_executed" }),
+                    json!({ "line_id": line_id }),
                 )
                 .await?;
             }
@@ -1734,6 +1882,17 @@ pub async fn reconcile(
 /// change of bank allocations (also when a draft statement is deleted or a
 /// match undone, which puts them back).
 pub async fn sync_status(conn: &mut PgConnection, actor: Option<Uuid>) -> R<()> {
+    // A match undone (or its statement deleted): the payments it left out
+    // are ordinary members of their batch again.
+    sqlx::query(
+        "UPDATE supplier_payments p SET not_executed = false, not_executed_line_id = NULL
+         WHERE p.not_executed AND p.status = 'in_process'
+           AND (p.not_executed_line_id IS NULL OR NOT EXISTS (
+               SELECT 1 FROM bank_allocations a JOIN supplier_payments q ON q.id = a.supplier_payment_id
+               WHERE a.line_id = p.not_executed_line_id AND q.batch_id = p.batch_id))",
+    )
+    .execute(&mut *conn)
+    .await?;
     let changed: Vec<(Uuid, Option<Uuid>, String)> = sqlx::query_as(
         "WITH paid AS (
              SELECT p.id, coalesce(-sum(a.amount), 0) = p.amount as paid
@@ -1769,9 +1928,11 @@ pub async fn sync_status(conn: &mut PgConnection, actor: Option<Uuid>) -> R<()> 
          SET status = CASE WHEN b.status = 'validated' THEN 'reconciled' ELSE 'validated' END
          WHERE b.status IN ('validated', 'reconciled')
            AND (b.status = 'validated') = (
-               EXISTS (SELECT 1 FROM supplier_payments p WHERE p.batch_id = b.id)
+               EXISTS (SELECT 1 FROM supplier_payments p
+                       WHERE p.batch_id = b.id AND p.status = 'paid')
                AND NOT EXISTS (SELECT 1 FROM supplier_payments p
-                               WHERE p.batch_id = b.id AND p.status <> 'paid'))
+                               WHERE p.batch_id = b.id AND p.status = 'in_process'
+                                 AND NOT p.not_executed))
          RETURNING b.id, b.status",
     )
     .fetch_all(&mut *conn)

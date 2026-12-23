@@ -1395,6 +1395,9 @@ export const fr: Translation = {
         deleted: "La déclaration d'importation est supprimée.",
     },
     purchases: {
+        payment_reference_hint:
+            "Ce que demande le fournisseur (Peppol PaymentID) ; elle devient la communication du paiement.",
+        payment_reference: "Communication structurée",
         booked_on: "Comptabilisé le",
         booked_on_note:
             "(la date de facture tombe dans une période TVA clôturée ; la facture compte dans la déclaration suivante)",
@@ -1489,6 +1492,13 @@ export const fr: Translation = {
         opening_item: "Bilan d'ouverture",
     },
     payments: {
+        event_payment_not_executed:
+            "Non exécuté par la banque (reste dans le lot)",
+        event_iban_trust_refused:
+            "Confiance refusée : modifié par le même utilisateur",
+        not_executed_badge: "Non exécuté",
+        pick_bill: "Choisir pour payer",
+        nothing_to_pay: "Aucune des factures choisies n'est à payer.",
         pay: "Payer",
         pay_title: "Enregistrer un paiement",
         pay_summary: "Documents : {{count}}, total {{amount}}",
@@ -1530,7 +1540,7 @@ export const fr: Translation = {
         reconcile_hint: "Choisissez la ligne bancaire de {{amount}}.",
         bank_line: "Ligne bancaire",
         not_executed:
-            "Paiements non exécutés par la banque (ils quittent le lot) :",
+            "Paiements non exécutés par la banque (ils restent dans le lot, à rapprocher plus tard ou à annuler) :",
         add_payments: "Ajouter des paiements",
         add: "Ajouter",
         remove: "Retirer",

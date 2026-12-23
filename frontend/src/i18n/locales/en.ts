@@ -1385,6 +1385,9 @@ export const en: Translation = {
         deleted: "The import declaration is deleted.",
     },
     purchases: {
+        payment_reference_hint:
+            "What the supplier asks (Peppol PaymentID); it becomes the payment's communication.",
+        payment_reference: "Structured communication",
         booked_on: "Booked on",
         booked_on_note:
             "(the invoice date is in a closed VAT period; the invoice counts in the next return)",
@@ -1477,6 +1480,12 @@ export const en: Translation = {
         opening_item: "Opening balance",
     },
     payments: {
+        event_payment_not_executed:
+            "Not executed by the bank (stays in the batch)",
+        event_iban_trust_refused: "Trust refused: changed by the same user",
+        not_executed_badge: "Not executed",
+        pick_bill: "Select to pay",
+        nothing_to_pay: "None of the selected bills is left to pay.",
         pay: "Pay",
         pay_title: "Register payment",
         pay_summary: "Documents: {{count}}, total {{amount}}",
@@ -1516,7 +1525,7 @@ export const en: Translation = {
         reconcile_hint: "Choose the bank line of {{amount}}.",
         bank_line: "Bank line",
         not_executed:
-            "Payments the bank did not execute (they leave the batch):",
+            "Payments the bank did not execute (they stay in the batch, to reconcile later or cancel):",
         add_payments: "Add payments",
         add: "Add",
         remove: "Remove",

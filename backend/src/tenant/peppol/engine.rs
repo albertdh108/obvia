@@ -436,6 +436,12 @@ pub fn import_draft(
         due_date: doc.due_date.unwrap_or(doc.issue_date),
         reverse_charge: is_reverse_charge(doc),
         notes: import_notes(doc),
+        payment_reference: doc
+            .payment_reference
+            .as_deref()
+            .map(str::trim)
+            .filter(|r| !r.is_empty() && r.chars().count() <= 35)
+            .map(str::to_string),
         lines,
         files,
     }

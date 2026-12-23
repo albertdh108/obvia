@@ -263,6 +263,11 @@ impl CustomersRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<Customer> {
         let mut tx = self.begin().await?;
+        // Who changes the IBAN: customers_iban_trust (docs/payments.md).
+        sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
+            .bind(sub.to_string())
+            .execute(&mut *tx)
+            .await?;
         let contact_name = match &customer_user_input.contact_name {
             Some(v) => Some(v.as_str()?),
             None => None,
@@ -360,6 +365,11 @@ impl CustomersRepository for PgPool {
         };
 
         let mut tx = self.begin().await?;
+        // Who changes the IBAN: customers_iban_trust (docs/payments.md).
+        sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
+            .bind(sub.to_string())
+            .execute(&mut *tx)
+            .await?;
 
         let customer_resolved = get_resolved_by_id(&mut *tx, id, true).await?;
 

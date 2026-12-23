@@ -77,6 +77,8 @@ const EVENTS = {
     batch_reconciled: "payments.event_batch_reconciled",
     iban_trusted: "payments.event_iban_trusted",
     iban_untrusted: "payments.event_iban_untrusted",
+    iban_trust_refused: "payments.event_iban_trust_refused",
+    payment_not_executed: "payments.event_payment_not_executed",
     settings_changed: "payments.event_settings_changed",
 } as const;
 

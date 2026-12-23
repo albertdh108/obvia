@@ -87,6 +87,14 @@ export function PaymentStatusBadge({ status }: { status: string }) {
     );
 }
 
+/** The bank did not execute it when its batch was reconciled. */
+export function NotExecutedBadge({ payment }: { payment: Payment }) {
+    const { t } = useTranslation();
+    return payment.not_executed === true ? (
+        <Badge variant="destructive">{t("payments.not_executed_badge")}</Badge>
+    ) : null;
+}
+
 /** The bills still to pay, with Betalen for the ones ticked. */
 function Payables({ onPaid }: { onPaid: () => void }) {
     const { t } = useTranslation();
@@ -433,13 +441,18 @@ export default function List() {
                                         {formatAmount(p.amount)}
                                     </TableCell>
                                     <TableCell>
-                                        <PaymentStatusBadge status={p.status} />
+                                        <PaymentStatusBadge status={p.status} />{" "}
+                                        <NotExecutedBadge payment={p} />
                                     </TableCell>
                                     <TableCell>
                                         {p.status === "in_process" &&
-                                        !["validated", "reconciled"].includes(
-                                            p.batch_status ?? "",
-                                        ) ? (
+                                        (p.not_executed === true ||
+                                            ![
+                                                "validated",
+                                                "reconciled",
+                                            ].includes(
+                                                p.batch_status ?? "",
+                                            )) ? (
                                             <Can
                                                 module="payments"
                                                 action="delete"

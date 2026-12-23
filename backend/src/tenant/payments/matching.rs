@@ -72,15 +72,25 @@ pub async fn suggestions(
         line.end_to_end_id.as_deref().unwrap_or_default(),
         line.communication
     );
+    // Only payments of the line's own bank journal; a batch's amount and
+    // documents per batch (not multiplied by the join of its items).
     let candidates = sqlx::query_as::<_, Candidate>(
-        "WITH batches AS (
-             SELECT b.id, b.reference, sum(p.amount) as amount,
-                 array_agg(coalesce(i.purchase_invoice_id, i.opening_item_id)) as covers
+        "WITH line_journal AS (
+             SELECT s.journal_id FROM bank_statement_lines l
+             JOIN bank_statements s ON s.id = l.statement_id WHERE l.id = $5
+         ),
+         batches AS (
+             SELECT b.id, b.reference,
+                 (SELECT sum(p.amount) FROM supplier_payments p
+                  WHERE p.batch_id = b.id AND p.status = 'in_process' AND NOT p.not_executed)
+                     as amount,
+                 coalesce((SELECT array_agg(coalesce(i.purchase_invoice_id, i.opening_item_id))
+                           FROM supplier_payments p
+                           JOIN supplier_payment_items i ON i.payment_id = p.id
+                           WHERE p.batch_id = b.id AND p.status = 'in_process'
+                             AND NOT p.not_executed), '{}') as covers
              FROM batch_payments b
-             JOIN supplier_payments p ON p.batch_id = b.id AND p.status = 'in_process'
-             JOIN supplier_payment_items i ON i.payment_id = p.id
-             WHERE b.status = 'validated'
-             GROUP BY b.id
+             WHERE b.status = 'validated' AND b.journal_id = (SELECT journal_id FROM line_journal)
          )
          SELECT 'batch_payment' as kind, b.id, b.reference, NULL::uuid as supplier_id,
              NULL::text as supplier_name, b.amount,
@@ -91,12 +101,13 @@ pub async fn suggestions(
          SELECT 'supplier_payment', p.id, p.reference, p.supplier_id, p.creditor_name, p.amount,
              ($3::text IS NOT NULL AND p.reference = $3) OR position(p.reference in $2) > 0,
              (p.creditor_iban = $4),
-             (SELECT array_agg(coalesce(i.purchase_invoice_id, i.opening_item_id))
-              FROM supplier_payment_items i WHERE i.payment_id = p.id)
+             coalesce((SELECT array_agg(coalesce(i.purchase_invoice_id, i.opening_item_id))
+                       FROM supplier_payment_items i WHERE i.payment_id = p.id), '{}')
          FROM supplier_payments p
          LEFT JOIN batch_payments b ON b.id = p.batch_id
          WHERE p.status = 'in_process' AND p.amount = $1
-           AND (p.payment_method = 'manual' OR b.status = 'validated')
+           AND p.journal_id = (SELECT journal_id FROM line_journal)
+           AND (p.payment_method = 'manual' OR b.status IN ('validated', 'reconciled'))
            AND (($3::text IS NOT NULL AND p.reference = $3) OR position(p.reference in $2) > 0
                 OR p.creditor_iban = $4)
          ORDER BY 1, 3",
@@ -105,6 +116,7 @@ pub async fn suggestions(
     .bind(&text)
     .bind(&line.end_to_end_id)
     .bind(&line.counterparty_iban)
+    .bind(line.id)
     .fetch_all(&mut *conn)
     .await?;
     Ok(candidates

@@ -24,16 +24,25 @@
 -- bank statement books the payment.
 
 -- The vendor's preferred payment method and whether his bank account is
--- trusted. A changed IBAN is no longer trusted.
+-- trusted: which IBAN (compact), by whom, when. A changed IBAN is no
+-- longer trusted; who changed it last (`obvia.actor_user_id`, set by the
+-- contact screens) may not trust it.
 ALTER TABLE customers
     ADD COLUMN payment_method     varchar(20) NOT NULL DEFAULT 'manual'
         CHECK (payment_method IN ('manual', 'sepa_ct')),
     ADD COLUMN iban_trusted_at    timestamptz,
     ADD COLUMN iban_trusted_by_id uuid REFERENCES users (id),
+    ADD COLUMN trusted_iban       varchar(34),
+    ADD COLUMN iban_changed_by_id uuid REFERENCES users (id),
     ADD CONSTRAINT customers_iban_trusted_check
-        CHECK ((iban_trusted_at IS NULL) = (iban_trusted_by_id IS NULL)),
+        CHECK ((iban_trusted_at IS NULL) = (iban_trusted_by_id IS NULL)
+               AND (iban_trusted_at IS NULL) = (trusted_iban IS NULL)),
     ADD CONSTRAINT customers_iban_trusted_needs_iban
         CHECK (iban_trusted_at IS NULL OR iban IS NOT NULL);
+
+-- The structured communication the supplier asks (Peppol PaymentID, or
+-- typed in): the communication of a payment of the bill.
+ALTER TABLE purchase_invoices ADD COLUMN payment_reference varchar(35);
 
 CREATE TABLE payment_settings (
     id             boolean PRIMARY KEY DEFAULT true CHECK (id),
@@ -93,13 +102,20 @@ CREATE TABLE supplier_payments (
     status          varchar(20)    NOT NULL DEFAULT 'in_process'
         CHECK (status IN ('in_process', 'paid', 'cancelled')),
     batch_id        uuid REFERENCES batch_payments (id),
+    -- Left out when the batch was reconciled (the bank did not execute
+    -- it): it stays in its batch, can be reconciled later on its own or
+    -- cancelled; `not_executed_line_id` is the bank line of that match, so
+    -- undoing the match brings it back.
+    not_executed    boolean        NOT NULL DEFAULT false,
+    not_executed_line_id uuid REFERENCES bank_statement_lines (id) ON DELETE SET NULL,
     created_by_id   uuid           NOT NULL REFERENCES users (id),
     created_at      timestamptz    NOT NULL DEFAULT now(),
     updated_at      timestamptz    NOT NULL DEFAULT now(),
     UNIQUE (year, number),
     CHECK (payment_method <> 'sepa_ct' OR creditor_iban IS NOT NULL),
     CHECK (batch_id IS NULL OR payment_method = 'sepa_ct'),
-    CHECK (status <> 'cancelled' OR batch_id IS NULL)
+    CHECK (status <> 'cancelled' OR batch_id IS NULL OR not_executed),
+    CHECK (NOT not_executed OR batch_id IS NOT NULL)
 );
 CREATE INDEX idx_supplier_payments_batch ON supplier_payments (batch_id);
 CREATE INDEX idx_supplier_payments_supplier ON supplier_payments (supplier_id);
@@ -138,7 +154,8 @@ CREATE TABLE payment_events (
          'payment_removed', 'batch_created', 'batch_changed', 'batch_submitted',
          'batch_approved', 'batch_approval_reset', 'batch_approval_refused',
          'batch_validated', 'batch_downloaded', 'batch_cancelled', 'batch_reconciled',
-         'iban_trusted', 'iban_untrusted', 'settings_changed')),
+         'iban_trusted', 'iban_untrusted', 'iban_trust_refused', 'payment_not_executed',
+         'settings_changed')),
     batch_id      uuid REFERENCES batch_payments (id),
     payment_id    uuid REFERENCES supplier_payments (id),
     customer_id   uuid REFERENCES customers (id),
@@ -159,22 +176,40 @@ CREATE TRIGGER payment_events_append_only
     FOR EACH ROW EXECUTE FUNCTION payment_events_append_only();
 
 -- A new contact's bank account is not trusted; a changed IBAN no longer.
+-- Only the current IBAN is trusted, never by who changed it last.
 CREATE OR REPLACE FUNCTION customers_iban_trust() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
+DECLARE
+    actor uuid := nullif(current_setting('obvia.actor_user_id', true), '')::uuid;
 BEGIN
     IF TG_OP = 'INSERT' THEN
         NEW.iban_trusted_at := NULL;
         NEW.iban_trusted_by_id := NULL;
+        NEW.trusted_iban := NULL;
+        NEW.iban_changed_by_id := CASE WHEN NEW.iban IS NOT NULL THEN actor END;
         RETURN NEW;
     END IF;
     IF upper(replace(coalesce(NEW.iban, ''), ' ', ''))
         IS DISTINCT FROM upper(replace(coalesce(OLD.iban, ''), ' ', '')) THEN
         IF OLD.iban_trusted_at IS NOT NULL THEN
-            INSERT INTO payment_events (event, customer_id) VALUES ('iban_untrusted', NEW.id);
+            INSERT INTO payment_events (actor_user_id, event, customer_id, detail)
+            VALUES (actor, 'iban_untrusted', NEW.id, jsonb_build_object('reason', 'iban_changed'));
         END IF;
         NEW.iban_trusted_at := NULL;
         NEW.iban_trusted_by_id := NULL;
+        NEW.trusted_iban := NULL;
+        NEW.iban_changed_by_id := actor;
+        RETURN NEW;
+    END IF;
+    IF NEW.trusted_iban IS NOT NULL
+       AND NEW.trusted_iban <> upper(replace(coalesce(NEW.iban, ''), ' ', '')) THEN
+        RAISE EXCEPTION 'only the current IBAN is trusted' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.iban_trusted_by_id IS NOT NULL
+       AND NEW.iban_trusted_by_id IS DISTINCT FROM OLD.iban_trusted_by_id
+       AND NEW.iban_trusted_by_id = NEW.iban_changed_by_id THEN
+        RAISE EXCEPTION 'who changed the IBAN does not trust it' USING ERRCODE = 'check_violation';
     END IF;
     RETURN NEW;
 END;
@@ -183,8 +218,38 @@ CREATE TRIGGER customers_iban_trust
     BEFORE INSERT OR UPDATE ON customers
     FOR EACH ROW EXECUTE FUNCTION customers_iban_trust();
 
--- Whoever submitted a batch does not approve it while the setting asks
--- for approval (segregation of duties); the server checks it first.
+-- Why `actor` may not approve the batch (segregation of duties), or
+-- NULL: he made or submitted it, registered or changed one of its
+-- payments, changed the batch, or trusted or changed the IBAN of one of
+-- its vendors. The server asks the same before it approves.
+CREATE OR REPLACE FUNCTION batch_payments_conflict(batch uuid, actor uuid) RETURNS text
+    LANGUAGE sql STABLE AS
+$$
+    SELECT CASE
+        WHEN EXISTS (SELECT 1 FROM batch_payments b
+                     WHERE b.id = batch AND actor IN (b.created_by_id, b.submitted_by_id))
+            THEN 'same_user'
+        WHEN EXISTS (SELECT 1 FROM supplier_payments p
+                     WHERE p.batch_id = batch AND p.created_by_id = actor)
+            THEN 'payment_registered'
+        WHEN EXISTS (SELECT 1 FROM payment_events e
+                     WHERE e.actor_user_id = actor
+                       AND ((e.batch_id = batch
+                             AND e.event IN ('batch_created', 'batch_changed', 'batch_submitted',
+                                             'payment_changed', 'payment_cancelled'))
+                            OR (e.event IN ('payment_registered', 'payment_changed')
+                                AND e.payment_id IN (SELECT id FROM supplier_payments
+                                                     WHERE batch_id = batch))))
+            THEN 'payment_changed'
+        WHEN EXISTS (SELECT 1 FROM supplier_payments p JOIN customers c ON c.id = p.supplier_id
+                     WHERE p.batch_id = batch
+                       AND actor IN (c.iban_trusted_by_id, c.iban_changed_by_id))
+            THEN 'vendor_iban'
+    END
+$$;
+
+-- A batch is approved by a user without a part in it (while the setting
+-- asks for approval); a validated batch keeps its file and its people.
 CREATE OR REPLACE FUNCTION batch_payments_guard() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
@@ -201,14 +266,20 @@ BEGIN
         END IF;
         RETURN OLD;
     END IF;
-    IF OLD.status IN ('validated', 'reconciled') AND
-       (NEW.xml IS DISTINCT FROM OLD.xml OR NEW.journal_id <> OLD.journal_id
-        OR NEW.execution_date <> OLD.execution_date OR NEW.status NOT IN ('validated', 'reconciled')) THEN
+    IF OLD.status IN ('validated', 'reconciled') AND (
+        NEW.status NOT IN ('validated', 'reconciled')
+        OR (NEW.xml, NEW.message_id, NEW.journal_id, NEW.execution_date, NEW.reference,
+            NEW.number, NEW.year, NEW.created_by_id, NEW.submitted_by_id, NEW.submitted_at,
+            NEW.approved_by_id, NEW.approved_at, NEW.validated_by_id, NEW.validated_at)
+           IS DISTINCT FROM
+           (OLD.xml, OLD.message_id, OLD.journal_id, OLD.execution_date, OLD.reference,
+            OLD.number, OLD.year, OLD.created_by_id, OLD.submitted_by_id, OLD.submitted_at,
+            OLD.approved_by_id, OLD.approved_at, OLD.validated_by_id, OLD.validated_at)) THEN
         RAISE EXCEPTION 'a validated batch payment cannot change' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.status = 'approved' AND OLD.status <> 'approved'
        AND (SELECT batch_approval FROM payment_settings)
-       AND NEW.approved_by_id IN (NEW.created_by_id, NEW.submitted_by_id) THEN
+       AND batch_payments_conflict(NEW.id, NEW.approved_by_id) IS NOT NULL THEN
         RAISE EXCEPTION 'the batch payment is approved by another user' USING ERRCODE = 'check_violation';
     END IF;
     IF NEW.status = 'validated' AND OLD.status IN ('draft', 'to_approve')
@@ -222,7 +293,9 @@ CREATE TRIGGER batch_payments_guard
     BEFORE INSERT OR UPDATE OR DELETE ON batch_payments
     FOR EACH ROW EXECUTE FUNCTION batch_payments_guard();
 
--- A payment in a validated batch keeps its amount, account and items.
+-- A payment of a validated batch is what the file says: only its status
+-- (paid by the bank, cancelled when the bank did not execute it) and the
+-- flag of a reconciliation that left it out change. Its items never.
 CREATE OR REPLACE FUNCTION supplier_payments_guard() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
@@ -231,11 +304,18 @@ BEGIN
         RAISE EXCEPTION 'payments are cancelled, not deleted' USING ERRCODE = 'check_violation';
     END IF;
     IF EXISTS (SELECT 1 FROM batch_payments b WHERE b.id = OLD.batch_id
-               AND b.status IN ('validated', 'reconciled'))
-       AND NEW.batch_id IS NOT DISTINCT FROM OLD.batch_id
-       AND (NEW.amount <> OLD.amount OR NEW.creditor_iban IS DISTINCT FROM OLD.creditor_iban
-            OR NEW.communication <> OLD.communication OR NEW.status = 'cancelled') THEN
-        RAISE EXCEPTION 'a payment of a validated batch cannot change' USING ERRCODE = 'check_violation';
+               AND b.status IN ('validated', 'reconciled')) THEN
+        IF (NEW.batch_id, NEW.number, NEW.year, NEW.reference, NEW.supplier_id, NEW.journal_id,
+            NEW.payment_method, NEW.payment_date, NEW.amount, NEW.communication,
+            NEW.creditor_name, NEW.creditor_iban, NEW.creditor_bic, NEW.created_by_id)
+           IS DISTINCT FROM
+           (OLD.batch_id, OLD.number, OLD.year, OLD.reference, OLD.supplier_id, OLD.journal_id,
+            OLD.payment_method, OLD.payment_date, OLD.amount, OLD.communication,
+            OLD.creditor_name, OLD.creditor_iban, OLD.creditor_bic, OLD.created_by_id)
+           OR (NEW.status = 'cancelled' AND OLD.status <> 'cancelled' AND NOT NEW.not_executed)
+           OR OLD.status = 'cancelled' THEN
+            RAISE EXCEPTION 'a payment of a validated batch cannot change' USING ERRCODE = 'check_violation';
+        END IF;
     END IF;
     RETURN NEW;
 END;
@@ -243,6 +323,22 @@ $$;
 CREATE TRIGGER supplier_payments_guard
     BEFORE UPDATE OR DELETE ON supplier_payments
     FOR EACH ROW EXECUTE FUNCTION supplier_payments_guard();
+
+CREATE OR REPLACE FUNCTION supplier_payment_items_guard() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF EXISTS (SELECT 1 FROM supplier_payments p JOIN batch_payments b ON b.id = p.batch_id
+               WHERE p.id = CASE WHEN TG_OP = 'DELETE' THEN OLD.payment_id ELSE NEW.payment_id END
+                 AND b.status IN ('validated', 'reconciled')) THEN
+        RAISE EXCEPTION 'a payment of a validated batch cannot change' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+CREATE TRIGGER supplier_payment_items_guard
+    BEFORE INSERT OR UPDATE OR DELETE ON supplier_payment_items
+    FOR EACH ROW EXECUTE FUNCTION supplier_payment_items_guard();
 
 -- Bank matching of a payment: one bank line can pay the invoices of a
 -- payment (or of a whole batch) and deduct the supplier's credit notes in

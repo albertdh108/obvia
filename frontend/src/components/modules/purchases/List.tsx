@@ -79,6 +79,9 @@ import type { PurchaseInvoiceSummary } from "./lib/schemas";
 import { list, remove } from "./lib/slice";
 import { PURCHASE_ROUTE } from "./lib/route";
 import { Can } from "@/components/modules/access/Can";
+import { useCan } from "@/components/modules/access/lib/use_access";
+import { PayBillsButton } from "@/components/modules/payments/PayBillsButton";
+import { Checkbox } from "@/components/ui";
 
 const STATUSES = ["draft", "final"] as const;
 const KIND_FILTERS = ["all", "invoice", "credit_note"] as const;
@@ -93,6 +96,11 @@ export default function List() {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<PurchaseInvoiceSummary[]>([]);
+    // Bills ticked for Betalen (Odoo: select bills, Pay).
+    const canPay = useCan("payments", "create");
+    const [picked, setPicked] = React.useState<Set<string>>(new Set());
+    const payable = (item: PurchaseInvoiceSummary) =>
+        item.status === "final" && Number(item.open_amount ?? 0) > 0;
     const suppliers = useSelectOptions(
         useCallback(
             () => dispatch(selectContacts({ role: "supplier" })).unwrap(),
@@ -130,6 +138,7 @@ export default function List() {
                             setTotal(meta.total);
                         }
                         if (data) setData(data);
+                        setPicked(new Set());
                     },
                 }),
             )
@@ -253,6 +262,9 @@ export default function List() {
                             </div>
                         </PopoverContent>
                     </Popover>
+                    {canPay ? (
+                        <PayBillsButton ids={[...picked]} onPaid={refresh} />
+                    ) : null}
                     <Can module="purchase_invoices" action="create">
                         <Button
                             style={{ color: "green" }}
@@ -268,6 +280,7 @@ export default function List() {
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            {canPay ? <TableHead /> : null}
                             <TableHead />
                             <TableHead>{t("purchases.own_number")}</TableHead>
                             <SortableTableHead
@@ -300,6 +313,34 @@ export default function List() {
                                     key={item.id}
                                     data-testid="purchase-row"
                                 >
+                                    {canPay ? (
+                                        <TableCell>
+                                            {payable(item) ? (
+                                                <Checkbox
+                                                    aria-label={t(
+                                                        "payments.pick_bill",
+                                                    )}
+                                                    checked={picked.has(
+                                                        item.id,
+                                                    )}
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) => {
+                                                        const next = new Set(
+                                                            picked,
+                                                        );
+                                                        if (checked === true)
+                                                            next.add(item.id);
+                                                        else
+                                                            next.delete(
+                                                                item.id,
+                                                            );
+                                                        setPicked(next);
+                                                    }}
+                                                />
+                                            ) : null}
+                                        </TableCell>
+                                    ) : null}
                                     <TableCell>
                                         <DropdownMenu>
                                             <DropdownMenuTrigger asChild>

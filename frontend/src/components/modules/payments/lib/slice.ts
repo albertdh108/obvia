@@ -50,8 +50,11 @@ export const vendor = createApiThunk(
 );
 export const trust = createApiThunk(
     "payments/trust",
-    (args: { customer_id: string; trusted: boolean }, token, signal) =>
-        api.trust(args.customer_id, args.trusted, token, signal),
+    (
+        args: { customer_id: string; trusted: boolean; iban: string | null },
+        token,
+        signal,
+    ) => api.trust(args.customer_id, args.trusted, args.iban, token, signal),
 );
 export const setMethod = createApiThunk(
     "payments/setMethod",

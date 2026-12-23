@@ -56,6 +56,9 @@ pub struct PurchaseInvoiceResolved {
     /// booked on the first open day, in the next return.
     pub booking_date: Option<NaiveDate>,
     pub notes: String,
+    /// The structured communication the supplier asks (Peppol PaymentID
+    /// or typed in): the communication of its payments.
+    pub payment_reference: Option<String>,
     pub finalized_at: Option<DateTime<Utc>>,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
@@ -222,6 +225,7 @@ pub mod tests {
                 journal_entry_display_number: None,
                 booking_date: None,
                 notes: String::new(),
+                payment_reference: None,
                 finalized_at: final_.then_some(*TEST_TIME),
                 created_by: "Test User".to_string(),
                 created_at: *TEST_TIME,

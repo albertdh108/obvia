@@ -86,6 +86,9 @@ pub struct PaymentView {
     pub batch_id: Option<Uuid>,
     pub batch_reference: Option<String>,
     pub batch_status: Option<String>,
+    /// Left out when its batch was reconciled (the bank did not execute
+    /// it): reconciled later on its own, or cancelled.
+    pub not_executed: bool,
     pub created_by: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -189,6 +192,9 @@ pub struct VendorPayment {
     pub bic: Option<String>,
     pub payment_method: String,
     pub iban_trusted: bool,
+    /// The IBAN that was trusted (compact), also when it is no longer the
+    /// vendor's.
+    pub trusted_iban: Option<String>,
     pub iban_trusted_by: Option<String>,
     pub iban_trusted_at: Option<DateTime<Utc>>,
 }

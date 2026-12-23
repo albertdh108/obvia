@@ -95,6 +95,9 @@ pub struct StatusQuery {
 pub struct TrustInput {
     pub customer_id: Uuid,
     pub trusted: bool,
+    /// The IBAN the user saw; required to trust it.
+    #[serde(default)]
+    pub iban: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]

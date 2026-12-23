@@ -269,6 +269,7 @@ where
             due_date,
             reverse_charge,
             notes: input.notes.clone(),
+            payment_reference: input.payment_reference.clone(),
             lines,
         })
     }

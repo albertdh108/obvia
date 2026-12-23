@@ -54,6 +54,8 @@ pub const EXCEEDS_LINE: &str = "Az összeg meghaladja a tétel még nem egyeztet
 pub const EXCEEDS_OPEN: &str = "Az összeg meghaladja a dokumentum nyitott összegét";
 pub const WRONG_DIRECTION: &str = "A tétel iránya nem illik ehhez a dokumentumhoz";
 pub const DOCUMENT_NOT_FINAL: &str = "Csak végleges dokumentum egyeztethető";
+pub const PAYMENT_AS_WHOLE: &str =
+    "Egy fizetés egyeztetése egy könyvelt kivonaton nem vonható vissza tételenként";
 pub const PART_OF_POSTING: &str = "Ez az egyeztetés a könyvelt kivonat része, nem vonható vissza";
 pub const SUGGESTION_GONE: &str = "Ez a javaslat már nem érvényes, töltse be újra";
 pub const FILE_TOO_LARGE: &str = "A fájl legfeljebb 5 MB lehet";
@@ -233,6 +235,9 @@ where
             }
             UnallocateOutcome::ClosedFiscalYear => {
                 Err(AccountingServiceError::Rule(CLOSED_FISCAL_YEAR))
+            }
+            UnallocateOutcome::PaymentAsWhole => {
+                Err(AccountingServiceError::Rule(PAYMENT_AS_WHOLE))
             }
         }
     }

@@ -39,7 +39,9 @@ use uuid::Uuid;
 
 const U1: Uuid = Uuid::from_u128(1);
 const U2: Uuid = Uuid::from_u128(2);
+const U3: Uuid = Uuid::from_u128(3);
 const JOURNAL: Uuid = Uuid::from_u128(0xb);
+const JOURNAL2: Uuid = Uuid::from_u128(0xd);
 const AGROLAIT: Uuid = Uuid::from_u128(0xc00a);
 const C2C: Uuid = Uuid::from_u128(0xc00b);
 const IBAN_A: &str = "BE68539007547034";
@@ -53,7 +55,8 @@ const IBAN_B: &str = "BE62510007547061";
 const SEED: &str = r#"
 INSERT INTO users (id, email, first_name, last_name) VALUES
  ('00000000-0000-0000-0000-000000000001', 'one@example.com', 'Ann', 'Een'),
- ('00000000-0000-0000-0000-000000000002', 'two@example.com', 'Bob', 'Twee');
+ ('00000000-0000-0000-0000-000000000002', 'two@example.com', 'Bob', 'Twee'),
+ ('00000000-0000-0000-0000-000000000003', 'three@example.com', 'Cid', 'Drie');
 UPDATE owner_profile SET name = 'Obvia Test BV';
 INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
  ('00000000-0000-0000-0000-0000000a0440', '440000', 'Leveranciers', '00000000-0000-0000-0000-000000000001'),
@@ -64,7 +67,9 @@ INSERT INTO accounting_journals (id, code, name, journal_type, created_by_id) VA
  ('00000000-0000-0000-0000-00000000000a', 'AAN', 'Aankopen', 'purchase', '00000000-0000-0000-0000-000000000001');
 INSERT INTO accounting_journals (id, code, name, journal_type, account_id, iban, created_by_id) VALUES
  ('00000000-0000-0000-0000-00000000000b', 'BNK', 'Bank', 'financial', '00000000-0000-0000-0000-0000000a0550',
-  'BE71096123456769', '00000000-0000-0000-0000-000000000001');
+  'BE71096123456769', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000000d', 'BNK2', 'Bank 2', 'financial', '00000000-0000-0000-0000-0000000a0550',
+  'BE84000000005959', '00000000-0000-0000-0000-000000000001');
 INSERT INTO customers (id, name, status, customer_type, iban, is_customer, is_supplier, payment_method, created_by_id) VALUES
  ('00000000-0000-0000-0000-00000000c00a', 'Agrolait', 'active', 'company', 'BE68 5390 0754 7034', false, true, 'sepa_ct', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000c00b', 'Camptocamp', 'active', 'company', 'BE62510007547061', false, true, 'sepa_ct', '00000000-0000-0000-0000-000000000001');
@@ -153,7 +158,8 @@ async fn open_amount(conn: &mut PgConnection, n: u128) -> BigDecimal {
         .unwrap()
 }
 
-/// A draft statement with one outgoing line; its id and the line's.
+/// A draft statement of the bank journal with one outgoing line; its id
+/// and the line's.
 async fn bank_line(
     conn: &mut PgConnection,
     sequence: i32,
@@ -161,13 +167,26 @@ async fn bank_line(
     end_to_end: Option<&str>,
     iban: Option<&str>,
 ) -> (Uuid, Uuid) {
+    bank_line_in(conn, JOURNAL, sequence, amount, end_to_end, iban, "").await
+}
+
+/// The same in a given journal, with a communication.
+async fn bank_line_in(
+    conn: &mut PgConnection,
+    journal: Uuid,
+    sequence: i32,
+    amount: &str,
+    end_to_end: Option<&str>,
+    iban: Option<&str>,
+    communication: &str,
+) -> (Uuid, Uuid) {
     let statement: Uuid = sqlx::query_scalar(
         "INSERT INTO bank_statements (journal_id, sequence, year, old_balance, old_balance_date,
              new_balance, new_balance_date, file_name, created_by_id)
          VALUES ($1, $2, 2026, 1000, '2026-12-01', 1000 + $3::numeric, '2026-12-23', 'test.cod', $4)
          RETURNING id",
     )
-    .bind(JOURNAL)
+    .bind(journal)
     .bind(sequence)
     .bind(amount)
     .bind(U1)
@@ -176,13 +195,14 @@ async fn bank_line(
     .unwrap();
     let line: Uuid = sqlx::query_scalar(
         "INSERT INTO bank_statement_lines (statement_id, line_no, entry_date, amount,
-             counterparty_name, counterparty_iban, end_to_end_id)
-         VALUES ($1, 1, '2026-12-23', $2::numeric, 'Agrolait', $3, $4) RETURNING id",
+             counterparty_name, counterparty_iban, end_to_end_id, communication)
+         VALUES ($1, 1, '2026-12-23', $2::numeric, 'Agrolait', $3, $4, $5) RETURNING id",
     )
     .bind(statement)
     .bind(amount)
     .bind(iban)
     .bind(end_to_end)
+    .bind(communication)
     .fetch_one(&mut *conn)
     .await
     .unwrap();
@@ -203,7 +223,10 @@ async fn pay_approve_validate_and_reconcile() {
     // An untrusted bank account blocks a SEPA payment.
     let refused = repo::register(conn, pay(vec![doc(4)], false), today(), U1).await;
     assert_eq!(rule_of(refused), UNTRUSTED);
-    repo::trust_iban(conn, C2C, true, U2).await.unwrap();
+    // Trusted by a third user, who then takes no part in the batch.
+    repo::trust_iban(conn, C2C, true, Some(IBAN_B), U3)
+        .await
+        .unwrap();
     assert!(repo::vendor(conn, C2C).await.unwrap().iban_trusted);
 
     // A partial payment, then the rest; a third one is refused.
@@ -265,7 +288,7 @@ async fn pay_approve_validate_and_reconcile() {
     // in the history.
     assert_eq!(
         repo::approve_batch(conn, batch, U1).await.unwrap(),
-        Approval::SameUser
+        Approval::SameUser("same_user".into())
     );
     let refused: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM payment_events WHERE batch_id = $1 AND event = 'batch_approval_refused'",
@@ -406,8 +429,12 @@ async fn grouped_payments_credit_notes_and_batch_reconciliation() {
     let Some(pool) = setup().await else { return };
     let mut c = pool.acquire().await.unwrap();
     let conn = &mut *c;
-    repo::trust_iban(conn, AGROLAIT, true, U2).await.unwrap();
-    repo::trust_iban(conn, C2C, true, U2).await.unwrap();
+    repo::trust_iban(conn, AGROLAIT, true, Some(IBAN_A), U2)
+        .await
+        .unwrap();
+    repo::trust_iban(conn, C2C, true, Some(IBAN_B), U2)
+        .await
+        .unwrap();
     repo::save_settings(conn, false, U2).await.unwrap();
 
     let ids = repo::register(
@@ -459,10 +486,46 @@ async fn grouped_payments_credit_notes_and_batch_reconciliation() {
     assert!(file.xml.contains("<CtrlSum>101.00</CtrlSum>"));
     assert!(file.xml.contains("<Ustrd>F1341 - F1342 A1301</Ustrd>"));
 
+    let full = repo::batch(conn, batch).await.unwrap();
+    let batch_reference = full.batch.reference.clone();
+    let bank: &dyn BankStatementsRepository = &pool;
+
+    // A line of the whole batch is proposed with the batch's total, counted
+    // per batch: 49 (three bills) + 52 (two), not once per bill.
+    let (whole, _) = bank_line_in(conn, JOURNAL, 2, "-101.00", None, None, &batch_reference).await;
+    let lines = bank.get_full(whole).await.unwrap().lines;
+    let proposal = lines[0]
+        .suggestions
+        .iter()
+        .find(|s| s.target == "batch_payment")
+        .unwrap();
+    assert_eq!(
+        (proposal.reason.as_str(), proposal.amount.clone()),
+        ("batch_reference", money("101.00"))
+    );
+    // A line of another bank journal: not proposed, not offered, refused.
+    let (other_statement, other) =
+        bank_line_in(conn, JOURNAL2, 1, "-101.00", None, None, &batch_reference).await;
+    let lines = bank.get_full(other_statement).await.unwrap().lines;
+    assert!(
+        lines[0]
+            .suggestions
+            .iter()
+            .all(|s| s.target != "batch_payment")
+    );
+    let offered = repo::open_bank_lines(conn, JOURNAL).await.unwrap();
+    assert!(offered.iter().all(|l| l.id != other));
+    assert!(offered.iter().any(|l| l.statement_id == whole));
+    assert_eq!(
+        rule_of(repo::reconcile(conn, other, &[], Some((batch, vec![])), false, U1).await),
+        JOURNAL_MISMATCH
+    );
+
     // The bank executed only Agrolait's transfer: reconcile 49.00 with C2C
     // left out.
-    let (_, line) = bank_line(conn, 2, "-49.00", None, None).await;
+    let (statement, line) = bank_line(conn, 3, "-49.00", None, None).await;
     let c2c = payments[1].payment.id;
+    let c2c_reference = payments[1].payment.reference.clone();
     let wrong = repo::reconcile(conn, line, &[], Some((batch, vec![])), false, U1).await;
     assert_eq!(rule_of(wrong), LINE_MISMATCH);
     repo::reconcile(conn, line, &[], Some((batch, vec![c2c])), false, U1)
@@ -472,12 +535,481 @@ async fn grouped_payments_credit_notes_and_batch_reconciliation() {
     assert_eq!(open_amount(conn, 2).await, money("0.00"));
     let full = repo::batch(conn, batch).await.unwrap();
     assert_eq!(full.batch.status, "reconciled");
-    assert_eq!(full.payments.len(), 1);
+    // C2C stays in its batch, in process, marked not executed.
+    assert_eq!(full.payments.len(), 2);
     let c2c_view = repo::payment(conn, c2c).await.unwrap().payment;
     assert_eq!(
         (c2c_view.status.as_str(), c2c_view.batch_id),
-        ("in_process", None)
+        ("in_process", Some(batch))
     );
+    assert!(not_executed(conn, c2c).await);
+    // No double payment: its bills stay reserved and it joins no other
+    // batch.
+    assert_eq!(
+        rule_of(repo::register(conn, pay(vec![doc(4)], false), today(), U1).await),
+        NOT_OPEN
+    );
+    let rebatch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: vec![c2c],
+        },
+        today(),
+        U1,
+    )
+    .await;
+    assert_eq!(rule_of(rebatch), NOT_BATCHABLE);
+
+    // Undoing the match brings C2C back as an ordinary member.
+    let allocation = bank.get_full(statement).await.unwrap().lines[0].allocations[0].id;
+    bank.unallocate(allocation, U1).await.unwrap();
+    assert!(!not_executed(conn, c2c).await);
+    assert_eq!(
+        repo::batch(conn, batch).await.unwrap().batch.status,
+        "validated"
+    );
+    repo::reconcile(conn, line, &[], Some((batch, vec![c2c])), false, U1)
+        .await
+        .unwrap();
+    assert!(not_executed(conn, c2c).await);
+
+    // The bank executes C2C later: its own line, proposed by its end-to-end
+    // id although the batch is reconciled, and matched on its own.
+    let (late_statement, late) =
+        bank_line(conn, 4, "-52.00", Some(&c2c_reference), Some(IBAN_B)).await;
+    let lines = bank.get_full(late_statement).await.unwrap().lines;
+    let proposal = lines[0]
+        .suggestions
+        .iter()
+        .find(|s| s.target == "supplier_payment")
+        .unwrap();
+    assert_eq!(
+        (proposal.target_id, proposal.reason.as_str()),
+        (c2c, "payment_reference")
+    );
+    repo::reconcile(conn, late, &[c2c], None, false, U1)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo::payment(conn, c2c).await.unwrap().payment.status,
+        "paid"
+    );
+    assert_eq!(open_amount(conn, 4).await, money("0.00"));
+    assert_eq!(
+        repo::batch(conn, batch).await.unwrap().batch.status,
+        "reconciled"
+    );
+}
+
+async fn not_executed(conn: &mut PgConnection, payment: Uuid) -> bool {
+    sqlx::query_scalar("SELECT not_executed FROM supplier_payments WHERE id = $1")
+        .bind(payment)
+        .fetch_one(conn)
+        .await
+        .unwrap()
+}
+
+/// Changes a vendor's IBAN as the contact screens do: with the user who
+/// changes it.
+async fn change_iban(pool: &PgPool, vendor: Uuid, iban: &str, actor: Uuid) {
+    let mut tx = pool.begin().await.unwrap();
+    sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
+        .bind(actor.to_string())
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE customers SET iban = $2 WHERE id = $1")
+        .bind(vendor)
+        .bind(iban)
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+}
+
+async fn count(conn: &mut PgConnection, sql: &str) -> i64 {
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_string()))
+        .fetch_one(conn)
+        .await
+        .unwrap()
+}
+
+/// Segregation of duties beyond the preparer: the directeur (U1) changes
+/// Agrolait's IBAN to his own, cannot trust it himself, registers the
+/// payment; the boekhouder (U2) makes and submits the batch; the
+/// directeur's approval is refused, and so is that of who trusted the IBAN
+/// (U3). A stale IBAN is never trusted. The bill's structured
+/// communication (Peppol PaymentID) goes in the file as BBA.
+#[tokio::test]
+#[ignore]
+async fn segregation_of_duties_with_payments_and_ibans() {
+    let Some(pool) = setup().await else { return };
+    let mut c = pool.acquire().await.unwrap();
+    let conn = &mut *c;
+    const OWN: &str = "NL91ABNA0417164300";
+
+    change_iban(&pool, AGROLAIT, OWN, U1).await;
+    assert_eq!(
+        repo::trust_iban(conn, AGROLAIT, true, Some(OWN), U1)
+            .await
+            .unwrap(),
+        Trust::SameUser
+    );
+    assert_eq!(
+        count(
+            conn,
+            "SELECT count(*) FROM payment_events WHERE event = 'iban_trust_refused'"
+        )
+        .await,
+        1
+    );
+    assert_eq!(
+        count(
+            conn,
+            "SELECT count(*) FROM access_audit WHERE event = 'sod_refused'"
+        )
+        .await,
+        1
+    );
+    assert!(!repo::vendor(conn, AGROLAIT).await.unwrap().iban_trusted);
+    // The database refuses it as well.
+    let direct = sqlx::query(
+        "UPDATE customers SET iban_trusted_at = now(), iban_trusted_by_id = $2, trusted_iban = $3
+         WHERE id = $1",
+    )
+    .bind(AGROLAIT)
+    .bind(U1)
+    .bind(OWN)
+    .execute(&mut *conn)
+    .await;
+    assert!(direct.is_err());
+    // The IBAN the user saw must still be the vendor's.
+    assert_eq!(
+        rule_of(repo::trust_iban(conn, AGROLAIT, true, Some(IBAN_A), U3).await),
+        IBAN_CHANGED
+    );
+    assert_eq!(
+        repo::trust_iban(conn, AGROLAIT, true, Some("nl91 abna 0417 1643 00"), U3)
+            .await
+            .unwrap(),
+        Trust::Done
+    );
+    let vendor = repo::vendor(conn, AGROLAIT).await.unwrap();
+    assert_eq!(vendor.trusted_iban.as_deref(), Some(OWN));
+
+    // The supplier's structured communication on F1341, a free text on
+    // F1342 (falls back to its number).
+    sqlx::raw_sql(
+        "ALTER TABLE purchase_invoices DISABLE TRIGGER purchase_invoices_guard;
+         UPDATE purchase_invoices SET payment_reference = '+++090/9337/55493+++'
+             WHERE id = '00000000-0000-0000-0000-0000000d0001';
+         UPDATE purchase_invoices SET payment_reference = 'please pay'
+             WHERE id = '00000000-0000-0000-0000-0000000d0002';
+         ALTER TABLE purchase_invoices ENABLE TRIGGER purchase_invoices_guard;",
+    )
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let payables = repo::payables(conn, Some(AGROLAIT), None, false)
+        .await
+        .unwrap();
+    let f1342 = payables
+        .iter()
+        .find(|p| p.supplier_number == "F1342")
+        .unwrap();
+    assert_eq!(f1342.communication, "F1342 A1301");
+
+    // The directeur registers, the boekhouder makes and submits the batch.
+    let ids = repo::register(conn, pay(vec![doc(1)], false), today(), U1)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo::payment(conn, ids[0])
+            .await
+            .unwrap()
+            .payment
+            .communication,
+        "+++090/9337/55493+++"
+    );
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: ids.clone(),
+        },
+        today(),
+        U2,
+    )
+    .await
+    .unwrap();
+    repo::submit_batch(conn, &Belgium, batch, today(), U2)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo::approve_batch(conn, batch, U1).await.unwrap(),
+        Approval::SameUser("payment_registered".into())
+    );
+    assert_eq!(
+        repo::approve_batch(conn, batch, U3).await.unwrap(),
+        Approval::SameUser("vendor_iban".into())
+    );
+    assert_eq!(
+        count(
+            conn,
+            "SELECT count(*) FROM access_audit WHERE event = 'sod_refused'"
+        )
+        .await,
+        3
+    );
+    for user in [U1, U3] {
+        let direct = sqlx::query(
+            "UPDATE batch_payments SET status = 'approved', approved_by_id = $2, approved_at = now()
+             WHERE id = $1",
+        )
+        .bind(batch)
+        .bind(user)
+        .execute(&mut *conn)
+        .await;
+        assert!(direct.is_err());
+    }
+
+    // C2C: trusted by U3, registered and batched by U2. U3 changing the
+    // batch, or having trusted the IBAN, may not approve; U1 may.
+    repo::trust_iban(conn, C2C, true, Some(IBAN_B), U3)
+        .await
+        .unwrap();
+    let ids = repo::register(conn, pay(vec![doc(4)], false), today(), U2)
+        .await
+        .unwrap();
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: ids,
+        },
+        today(),
+        U2,
+    )
+    .await
+    .unwrap();
+    repo::submit_batch(conn, &Belgium, batch, today(), U2)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo::approve_batch(conn, batch, U3).await.unwrap(),
+        Approval::SameUser("vendor_iban".into())
+    );
+    assert_eq!(
+        repo::approve_batch(conn, batch, U1).await.unwrap(),
+        Approval::Approved
+    );
+    repo::validate_batch(conn, &Belgium, batch, today(), U2)
+        .await
+        .unwrap();
+
+    // The structured communication goes in the file as BBA.
+    repo::save_settings(conn, false, U2).await.unwrap();
+    let first = repo::batches(conn, Some("to_approve".into()))
+        .await
+        .unwrap()[0]
+        .id;
+    repo::cancel_batch(conn, first, U2).await.unwrap();
+    let agrolait = repo::payments(conn, Some("in_process".into()), None, true, None)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|p| p.supplier_id == AGROLAIT)
+        .unwrap();
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: vec![agrolait.id],
+        },
+        today(),
+        U2,
+    )
+    .await
+    .unwrap();
+    repo::validate_batch(conn, &Belgium, batch, today(), U2)
+        .await
+        .unwrap();
+    let file = repo::batch_file(conn, batch, U2).await.unwrap();
+    assert!(
+        file.xml
+            .contains("<Issr>BBA</Issr></Tp><Ref>090933755493</Ref>")
+    );
+}
+
+/// A payment the bank did not execute is cancelled, and paying the bill
+/// again makes a new payment (a new end-to-end identification). A
+/// validated batch and its payments keep what the file says.
+#[tokio::test]
+#[ignore]
+async fn not_executed_payment_cancelled_and_validated_batch_frozen() {
+    let Some(pool) = setup().await else { return };
+    let mut c = pool.acquire().await.unwrap();
+    let conn = &mut *c;
+    repo::trust_iban(conn, AGROLAIT, true, Some(IBAN_A), U2)
+        .await
+        .unwrap();
+    repo::trust_iban(conn, C2C, true, Some(IBAN_B), U2)
+        .await
+        .unwrap();
+    repo::save_settings(conn, false, U2).await.unwrap();
+    let ids = repo::register(
+        conn,
+        pay(vec![doc(1), doc(2), doc(4), doc(5)], true),
+        today(),
+        U1,
+    )
+    .await
+    .unwrap();
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: ids.clone(),
+        },
+        today(),
+        U1,
+    )
+    .await
+    .unwrap();
+    repo::validate_batch(conn, &Belgium, batch, today(), U1)
+        .await
+        .unwrap();
+    let full = repo::batch(conn, batch).await.unwrap();
+    let agrolait = full
+        .payments
+        .iter()
+        .find(|p| p.supplier_id == AGROLAIT)
+        .unwrap()
+        .id;
+    let c2c = full.payments.iter().find(|p| p.supplier_id == C2C).unwrap();
+    let (c2c, c2c_reference) = (c2c.id, c2c.reference.clone());
+
+    // What the file says cannot change, not even in the database.
+    for sql in [
+        "UPDATE supplier_payments SET amount = 1 WHERE id = $1",
+        "UPDATE supplier_payments SET communication = 'x' WHERE id = $1",
+        "UPDATE supplier_payments SET batch_id = NULL WHERE id = $1",
+        "UPDATE supplier_payment_items SET amount = 1 WHERE payment_id = $1",
+        "DELETE FROM supplier_payment_items WHERE payment_id = $1",
+    ] {
+        let refused = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(agrolait)
+            .execute(&mut *conn)
+            .await;
+        assert!(refused.is_err(), "{sql}");
+    }
+    for sql in [
+        "UPDATE batch_payments SET message_id = 'X' WHERE id = $1",
+        "UPDATE batch_payments SET approved_by_id = '00000000-0000-0000-0000-000000000003' WHERE id = $1",
+        "UPDATE batch_payments SET validated_by_id = '00000000-0000-0000-0000-000000000002' WHERE id = $1",
+    ] {
+        let refused = sqlx::query(sqlx::AssertSqlSafe(sql))
+            .bind(batch)
+            .execute(&mut *conn)
+            .await;
+        assert!(refused.is_err(), "{sql}");
+    }
+
+    let (_, line) = bank_line(conn, 2, "-49.00", None, None).await;
+    repo::reconcile(conn, line, &[], Some((batch, vec![c2c])), false, U1)
+        .await
+        .unwrap();
+    repo::cancel_payment(conn, c2c, U1).await.unwrap();
+    let view = repo::payment(conn, c2c).await.unwrap().payment;
+    assert_eq!(
+        (view.status.as_str(), view.batch_id),
+        ("cancelled", Some(batch))
+    );
+    assert_eq!(
+        repo::batch(conn, batch).await.unwrap().batch.status,
+        "reconciled"
+    );
+    let again = repo::register(conn, pay(vec![doc(4), doc(5)], true), today(), U1)
+        .await
+        .unwrap();
+    let renewed = repo::payment(conn, again[0]).await.unwrap().payment;
+    assert_eq!(renewed.amount, money("52.00"));
+    assert_ne!(renewed.reference, c2c_reference);
+    assert_eq!(renewed.batch_id, None);
+}
+
+/// The file needs a creditor name in Latin letters, and an address (town
+/// and country) for an account outside the EEA (EPC).
+#[tokio::test]
+#[ignore]
+async fn creditor_name_and_address_in_the_file() {
+    let Some(pool) = setup().await else { return };
+    let mut c = pool.acquire().await.unwrap();
+    let conn = &mut *c;
+    repo::save_settings(conn, false, U2).await.unwrap();
+    const SWISS: &str = "CH9300762011623852957";
+    change_iban(&pool, C2C, SWISS, U1).await;
+    repo::trust_iban(conn, C2C, true, Some(SWISS), U2)
+        .await
+        .unwrap();
+    let ids = repo::register(conn, pay(vec![doc(4)], false), today(), U1)
+        .await
+        .unwrap();
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: ids.clone(),
+        },
+        today(),
+        U1,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        rule_of(repo::validate_batch(conn, &Belgium, batch, today(), U1).await),
+        CREDITOR_ADDRESS
+    );
+    let address: Uuid = sqlx::query_scalar(
+        "INSERT INTO address (country_code, postal_code, settlement, created_by_id)
+         VALUES ('CH', '8001', 'Zürich', $1) RETURNING id",
+    )
+    .bind(U1)
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE customers SET billing_address = $2 WHERE id = $1")
+        .bind(C2C)
+        .bind(address)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE supplier_payments SET creditor_name = 'Москва' WHERE id = $1")
+        .bind(ids[0])
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    assert_eq!(
+        rule_of(repo::validate_batch(conn, &Belgium, batch, today(), U1).await),
+        CREDITOR_NAME
+    );
+    sqlx::query("UPDATE supplier_payments SET creditor_name = 'Camptocamp' WHERE id = $1")
+        .bind(ids[0])
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    repo::validate_batch(conn, &Belgium, batch, today(), U1)
+        .await
+        .unwrap();
+    let file = repo::batch_file(conn, batch, U1).await.unwrap();
+    assert!(file.xml.contains("<TwnNm>Zurich</TwnNm><Ctry>CH</Ctry>"));
 }
 
 /// Without a payment, every bank allocation keeps the sign of its line
@@ -523,7 +1055,9 @@ async fn allocation_signs_and_credit_note_deduction() {
         CREDIT_NOTE_ALONE
     );
     // A grouped payment F1341 42 - R1300 10 = 32, manual method.
-    repo::trust_iban(conn, AGROLAIT, true, U2).await.unwrap();
+    repo::trust_iban(conn, AGROLAIT, true, Some(IBAN_A), U2)
+        .await
+        .unwrap();
     let mut input = pay(vec![doc(1), doc(7)], true);
     input.payment_method = Some("manual".into());
     let ids = repo::register(conn, input, today(), U1).await.unwrap();
@@ -574,4 +1108,33 @@ async fn allocation_signs_and_credit_note_deduction() {
             .await
             .unwrap();
     assert_eq!(lines, vec![(money("-42.00"),), (money("10.00"),)]);
+
+    // Once the statement is posted, one allocation of the payment cannot be
+    // undone without the others.
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "SET session_replication_role = replica;
+         INSERT INTO accounting_entries (id, journal_id, fiscal_year_id, entry_date, status, number,
+             posted_at, posted_by_id, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000e0099', '{JOURNAL}', '00000000-0000-0000-0000-0000000f2026',
+                 '2026-12-23', 'posted', 1, now(), '{U1}', '{U1}');
+         UPDATE bank_statements SET status = 'posted', posted_at = now(), posted_by_id = '{U1}',
+             journal_entry_id = '00000000-0000-0000-0000-0000000e0099' WHERE id = '{statement}';
+         SET session_replication_role = origin;"
+    )))
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let allocation = bank.get_full(statement).await.unwrap().lines[0].allocations[0].id;
+    assert!(matches!(
+        bank.unallocate(allocation, U1).await.unwrap(),
+        crate::tenant::bank_statements::repository::UnallocateOutcome::PaymentAsWhole
+    ));
+    assert_eq!(
+        count(
+            conn,
+            &format!("SELECT count(*) FROM bank_allocations WHERE line_id = '{line}'")
+        )
+        .await,
+        2
+    );
 }

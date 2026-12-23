@@ -128,6 +128,9 @@ pub enum UnallocateOutcome {
     PartOfPosting,
     JournalInactive,
     ClosedFiscalYear,
+    /// One allocation of a payment matched as a whole on a posted
+    /// statement: its allocations go back together or not at all.
+    PaymentAsWhole,
 }
 
 #[cfg_attr(test, automock)]
@@ -1535,6 +1538,18 @@ impl BankStatementsRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         if status == "posted" {
+            let siblings: i64 = sqlx::query_scalar(
+                "SELECT count(*) FROM bank_allocations a
+                 JOIN bank_allocations b ON b.supplier_payment_id = a.supplier_payment_id
+                     AND b.line_id = a.line_id AND b.id <> a.id
+                 WHERE a.id = $1",
+            )
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await?;
+            if siblings > 0 {
+                return Ok(UnallocateOutcome::PaymentAsWhole);
+            }
             let Some(entry_id) = entry_id else {
                 return Ok(UnallocateOutcome::PartOfPosting);
             };

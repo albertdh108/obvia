@@ -65,7 +65,7 @@ import {
 import { BATCH_ROUTE } from "./lib/route";
 import { batchActions, eventLabel } from "./lib/helpers";
 import { BatchStatusBadge } from "./Batches";
-import { PaymentStatusBadge } from "./List";
+import { NotExecutedBadge, PaymentStatusBadge } from "./List";
 
 const DONE = {
     submit: "payments.done_submit",
@@ -99,7 +99,9 @@ function Reconcile({
             )
             .catch(() => undefined);
     }, [dispatch, data.id]);
-    const open = data.payments.filter((p) => p.status === "in_process");
+    const open = data.payments.filter(
+        (p) => p.status === "in_process" && p.not_executed !== true,
+    );
     const total = open
         .filter((p) => !exclude.has(p.id))
         .reduce((sum, p) => sum + apiToCents(p.amount), 0);
@@ -413,7 +415,8 @@ export default function BatchView() {
                                     {formatAmount(p.amount)}
                                 </TableCell>
                                 <TableCell>
-                                    <PaymentStatusBadge status={p.status} />
+                                    <PaymentStatusBadge status={p.status} />{" "}
+                                    <NotExecutedBadge payment={p} />
                                 </TableCell>
                                 <TableCell>
                                     {editable ? (

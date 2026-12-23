@@ -639,8 +639,9 @@ impl PeppolRepository for PgPool {
         }
         let purchase_id: Uuid = sqlx::query_scalar(
             "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
-                 due_date, reverse_charge, notes, credited_invoice_id, created_by_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+                 due_date, reverse_charge, notes, credited_invoice_id, created_by_id,
+                 payment_reference)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
         )
         .bind(&draft.kind)
         .bind(supplier_id)
@@ -651,6 +652,7 @@ impl PeppolRepository for PgPool {
         .bind(&draft.notes)
         .bind(credited)
         .bind(sub)
+        .bind(&draft.payment_reference)
         .fetch_one(&mut *tx)
         .await?;
         let lines: Vec<PurchaseDraftLine> = draft

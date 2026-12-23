@@ -1392,6 +1392,9 @@ export const hu = {
         deleted: "A vámáru-nyilatkozat törölve.",
     },
     purchases: {
+        payment_reference_hint:
+            "Amit a szállító kér (Peppol PaymentID); ez lesz a fizetés közleménye.",
+        payment_reference: "Strukturált közlemény",
         booked_on: "Könyvelés napja",
         booked_on_note:
             "(a számla dátuma lezárt áfaidőszakba esik; a számla a következő bevallásba kerül)",
@@ -1484,6 +1487,13 @@ export const hu = {
         opening_item: "Nyitómérleg",
     },
     payments: {
+        event_payment_not_executed:
+            "A bank nem teljesítette (a kötegben marad)",
+        event_iban_trust_refused:
+            "Megbízhatónak jelölés elutasítva: ugyanaz a felhasználó módosította",
+        not_executed_badge: "Nem teljesítve",
+        pick_bill: "Kijelölés fizetéshez",
+        nothing_to_pay: "A kijelölt számlák közül egyik sem fizetendő.",
         pay: "Fizetés",
         pay_title: "Fizetés rögzítése",
         pay_summary: "Dokumentumok: {{count}}, összesen {{amount}}",
@@ -1525,7 +1535,7 @@ export const hu = {
         reconcile_hint: "Válaszd ki a bankkivonat sorát {{amount}} összegre.",
         bank_line: "Bankkivonat sora",
         not_executed:
-            "A bank által nem teljesített kifizetések (kikerülnek a kötegből):",
+            "A bank által nem teljesített kifizetések (a kötegben maradnak, később egyeztethetők vagy törölhetők):",
         add_payments: "Kifizetések hozzáadása",
         add: "Hozzáadás",
         remove: "Eltávolítás",
