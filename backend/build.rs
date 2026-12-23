@@ -34,6 +34,9 @@ fn git_commit() {
     ]
     .into_iter()
     .flatten()
+    // A path that does not exist (refs/heads in a CI checkout) would make
+    // cargo rerun this script, and rebuild the crate, on every build.
+    .filter(|path| Path::new(path).exists())
     {
         println!("cargo:rerun-if-changed={path}");
     }
