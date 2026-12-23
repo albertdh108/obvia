@@ -50,7 +50,7 @@ Likelihood and impact: high, medium, low.
 | Float values in upstream modules round a price or rate | low | medium | values end in `numeric` columns; backlog 9 replaces the `f64` value objects |
 | JSON numbers lose decimals if `bigdecimal` stops enabling `serde_json/arbitrary_precision` | low | high | backlog 8: switch the feature on explicitly; golden files catch it |
 | A company's country is derived wrongly by the A1 migration and the wrong pack applies | low | high | `derived` flag on `company_country`; onboarding (A7) asks the owner to confirm; the country is fixed once something is posted |
-| Backups and restore are not part of the project | medium | high | deployment documentation per installation; a restore test before go-live |
+| A backup does not restore, or the secrets needed to read it are lost | low | high | `obvia_cli backup create/verify/restore` with a manifest, a restore test in CI, configuration secrets kept apart, a quarterly restore drill (docs/backup.md) |
 
 ### Security
 
