@@ -28,6 +28,13 @@ trigger scripts in `backend/testing/sql/`:
    migrations themselves), runs the test, and drops both;
 3. it runs each SQL script on a fresh copy of the tenant template.
 
+The restore test (`backup::db_tests`, docs/backup.md) also needs `pg_dump`
+and `pg_restore` of the server's major version: CI installs the PostgreSQL
+18 client and points `OBVIA_PG_BIN_DIR` at it; locally they come from
+`PATH` unless `OBVIA_PG_BIN_DIR` is set. It creates its own databases and
+login roles named `obvia_scratch_bk_*`, so the user must also be allowed
+to create roles.
+
 A new `#[ignore]` test is picked up automatically. Tests that are not
 database tests, or need copies of real data, are listed in `SKIP` in the
 script; tests that need an empty database in `EMPTY`.

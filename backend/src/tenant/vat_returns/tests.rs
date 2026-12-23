@@ -46,9 +46,9 @@ use sqlx::PgPool;
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-const USER: &str = "00000000-0000-0000-0000-000000000001";
+pub(crate) const USER: &str = "00000000-0000-0000-0000-000000000001";
 
-const SEED: &str = r#"
+pub(crate) const SEED: &str = r#"
 INSERT INTO users (id, email) VALUES ('00000000-0000-0000-0000-000000000001', 'test@example.com');
 INSERT INTO address (id, country_code, postal_code, settlement, name_of_public_space, house_number, created_by_id)
 VALUES ('00000000-0000-0000-0000-0000000ad001', 'BE', '9000', 'Gent', 'Kerkstraat', '1', '00000000-0000-0000-0000-000000000001');
@@ -94,7 +94,7 @@ INSERT INTO taxes (id, rate, description, country_code, tax_category, supply_kin
  ('00000000-0000-0000-0000-0000000000c0', 0, 'Intracommunautaire levering', 'BE', 'K', 'goods', '00000000-0000-0000-0000-000000000001');
 "#;
 
-async fn sales_draft(
+pub(crate) async fn sales_draft(
     pool: &PgPool,
     n: u128,
     customer: u128,
@@ -127,7 +127,7 @@ async fn sales_draft(
     id
 }
 
-async fn purchase_draft(
+pub(crate) async fn purchase_draft(
     pool: &PgPool,
     n: u128,
     supplier: u128,
@@ -243,7 +243,10 @@ async fn version(pool: &PgPool, table: &str, id: Uuid) -> DateTime<Utc> {
     .unwrap()
 }
 
-async fn finalize_sale(pool: &PgPool, id: Uuid) -> Result<FinalizeOutcome, RepositoryError> {
+pub(crate) async fn finalize_sale(
+    pool: &PgPool,
+    id: Uuid,
+) -> Result<FinalizeOutcome, RepositoryError> {
     let at = version(pool, "invoices", id).await;
     InvoicesRepository::finalize(pool, id, at, Uuid::parse_str(USER).unwrap()).await
 }
@@ -255,7 +258,7 @@ async fn try_finalize_purchase(pool: &PgPool, id: Uuid) -> FinalizeOutcome {
         .unwrap()
 }
 
-async fn finalize_purchase(pool: &PgPool, id: Uuid) {
+pub(crate) async fn finalize_purchase(pool: &PgPool, id: Uuid) {
     assert_eq!(
         try_finalize_purchase(pool, id).await,
         FinalizeOutcome::Finalized
@@ -287,7 +290,7 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-async fn close_return(pool: &PgPool, id: Uuid) -> CloseOutcome {
+pub(crate) async fn close_return(pool: &PgPool, id: Uuid) -> CloseOutcome {
     let at = VatReturnsRepository::get(pool, id)
         .await
         .unwrap()
@@ -297,7 +300,7 @@ async fn close_return(pool: &PgPool, id: Uuid) -> CloseOutcome {
         .unwrap()
 }
 
-async fn next_return(pool: &PgPool) -> Uuid {
+pub(crate) async fn next_return(pool: &PgPool) -> Uuid {
     let CreateOutcome::Created(id) =
         VatReturnsRepository::create(pool, None, Uuid::parse_str(USER).unwrap())
             .await
@@ -308,10 +311,10 @@ async fn next_return(pool: &PgPool) -> Uuid {
     id
 }
 
-const TAX_21: &str = "00000000-0000-0000-0000-000000000021";
+pub(crate) const TAX_21: &str = "00000000-0000-0000-0000-000000000021";
 const TAX_7: &str = "00000000-0000-0000-0000-000000000007";
 const TAX_K: &str = "00000000-0000-0000-0000-0000000000c0";
-const ACC_604: &str = "00000000-0000-0000-0000-00000000a604";
+pub(crate) const ACC_604: &str = "00000000-0000-0000-0000-00000000a604";
 const ACC_612: &str = "00000000-0000-0000-0000-00000000a612";
 
 #[tokio::test]

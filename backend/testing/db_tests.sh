@@ -24,8 +24,11 @@
 #     backend/testing/db_tests.sh [filter]
 #
 # OBVIA_TEST_PG_URL names a PostgreSQL server, without a database; the user
-# must be allowed to create databases. The script only creates and drops
-# databases named obvia_scratch_<pid>_*, never anything else. An optional
+# must be allowed to create databases (and roles, for the restore test,
+# which also needs pg_dump/pg_restore of the server's major version from
+# PATH or OBVIA_PG_BIN_DIR). The script only creates and drops databases
+# named obvia_scratch_<pid>_*, the restore test databases and roles named
+# obvia_scratch_bk_*, never anything else. An optional
 # filter runs only the tests whose name contains it (and no SQL scripts).
 #
 # How it works: the tenant and main migrations are applied once through
