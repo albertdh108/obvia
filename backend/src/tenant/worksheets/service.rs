@@ -34,6 +34,7 @@ use crate::tenant::inventory::dto::print::InventoryResolvedPrint;
 use crate::tenant::inventory::dto::print::test_inventory_resolved_print_builder;
 use crate::tenant::inventory_movements::dto::print::InventoryMovementsResolvedPrint;
 use crate::tenant::inventory_movements::dto::print::test_inventory_movement_resolved_print_builder;
+use crate::tenant::inventory_movements::model::InventoryMovementResolved;
 use crate::tenant::owner_profile::dto::print::{
     OwnerProfileFullPrint, test_owner_profile_full_print_builder,
 };
@@ -193,8 +194,13 @@ pub trait WorksheetService {
         &self,
         get_query: &ResourceQuery<WorksheetOrderBy, WorksheetFilterBy>,
     ) -> impl Future<Output = WorksheetsServiceResult<(PaginatorMeta, Vec<WorksheetResolved>)>> + Send;
-    fn print(&self, payload: Uuid)
-    -> impl Future<Output = WorksheetsServiceResult<Vec<u8>>> + Send;
+    /// `show_cost`: whether the prices of the material (stock movements,
+    /// their cost) are printed.
+    fn print(
+        &self,
+        payload: Uuid,
+        show_cost: bool,
+    ) -> impl Future<Output = WorksheetsServiceResult<Vec<u8>>> + Send;
     fn print_snapshot(
         &self,
         path: &Path,
@@ -274,7 +280,7 @@ where
     }
 
     /// Creates a pdf from Worksheet.
-    async fn print(&self, payload: Uuid) -> WorksheetsServiceResult<Vec<u8>> {
+    async fn print(&self, payload: Uuid, show_cost: bool) -> WorksheetsServiceResult<Vec<u8>> {
         let active_tenant = self.active_tenant()?;
         let tz = self.claims()?.tz()?;
 
@@ -327,11 +333,17 @@ where
         let get_materials =
             async || -> WorksheetsServiceResult<Vec<InventoryMovementsResolvedPrint>> {
                 // Collect inventory movements
-                let inventory_movements_resolved = self
+                let mut inventory_movements_resolved = self
                     .module()
                     .inventory_movements_repo(active_tenant)?
                     .get_resolved_by_worksheet_id(worksheet_resolved.id)
                     .await?;
+                // The price of a movement is its cost (decision 26).
+                if !show_cost {
+                    inventory_movements_resolved
+                        .iter_mut()
+                        .for_each(InventoryMovementResolved::hide_cost);
+                }
 
                 // Load inventory data.
                 let inventory_ids: Vec<Uuid> = inventory_movements_resolved

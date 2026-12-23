@@ -298,9 +298,19 @@ pub async fn print<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<UuidParam>,
+    axum::Extension(access): axum::Extension<crate::access::check::Access>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let pdf = map_handler_err(service.print(payload.uuid).await, app_state).await?;
+    let pdf = map_handler_err(
+        service
+            .print(
+                payload.uuid,
+                crate::tenant::inventory_movements::model::may_see_cost(&access),
+            )
+            .await,
+        app_state,
+    )
+    .await?;
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, "application/pdf".parse().unwrap());
     headers.insert(

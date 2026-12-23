@@ -110,4 +110,11 @@ pub mod tests {
 
         builder
     }
+    #[test]
+    fn test_hide_cost_leaves_the_prices_out() {
+        let mut movement = test_inventory_movement_resolved_builder().build().unwrap();
+        movement.hide_cost();
+        assert_eq!((movement.unit_price, movement.total_price), (None, None));
+        assert_eq!(movement.quantity, "10".parse::<BigDecimal>().unwrap());
+    }
 }
