@@ -246,7 +246,8 @@ async fn access_on_a_database() {
 
     changes_are_refused(&pool).await;
 
-    // Report mode by role: a boekhouder has no vat_returns:close.
+    // Report mode by role: a boekhouder closes VAT returns (decision 26,
+    // revising decision 9), an auditor does not.
     let boekhouder = member("member");
     sqlx::query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')")
         .bind(boekhouder.user_id)
@@ -267,9 +268,9 @@ async fn access_on_a_database() {
         pool.role_keys(boekhouder.user_id).await.unwrap(),
         vec!["boekhouder".to_string()]
     );
-    // Enforcement on the real tables: a boekhouder may update a VAT return,
-    // not close it; a user without any role gets nothing; refusals are
-    // written to access_audit.
+    // Enforcement on the real tables: a boekhouder may update and close a
+    // VAT return, an auditor may not close it; a user without any role gets
+    // nothing; refusals are written to access_audit.
     struct Everyone;
     #[async_trait::async_trait]
     impl super::repository::MembershipRepository for Everyone {
@@ -296,8 +297,28 @@ async fn access_on_a_database() {
     };
     let tenant = Uuid::now_v7();
     let close = Permission::Grant(Module::VatReturns, Action::Close);
+    assert!(
+        check_in(&checker, boekhouder.user_id, tenant, close)
+            .await
+            .is_ok()
+    );
+    let auditor = member("member");
+    sqlx::query("INSERT INTO users (id, email, status) VALUES ($1, $2, 'active')")
+        .bind(auditor.user_id)
+        .bind(&auditor.email)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO user_roles (user_id, role_id)
+         SELECT $1, id FROM roles WHERE key = 'auditor'",
+    )
+    .bind(auditor.user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
     assert_eq!(
-        check_in(&checker, boekhouder.user_id, tenant, close).await,
+        check_in(&checker, auditor.user_id, tenant, close).await,
         Err(Refusal::Missing(close))
     );
     assert!(
@@ -321,7 +342,7 @@ async fn access_on_a_database() {
         Err(Refusal::Missing(quotes))
     );
     pool.record_denied(
-        boekhouder.user_id,
+        auditor.user_id,
         serde_json::json!({"route": "/api/vat_returns/close"}),
     )
     .await
