@@ -26,7 +26,8 @@ use crate::tenant::purchase_invoices::repository::{lines_on, totals_of};
 use crate::tenant::sales::model::{SalesLineRow, document_totals};
 use crate::tenant::sales::repository::{LineTable, get_lines};
 use crate::tenant::vat_return::pack::{
-    Grids, Pack, PurchaseFacts, PurchaseLineFacts, SaleLineFacts, Supply, party_country, region,
+    Grids, MarginPosted, Pack, PurchaseFacts, PurchaseLineFacts, Region, SaleLineFacts, Supply,
+    party_country, region,
 };
 use bigdecimal::BigDecimal;
 use chrono::NaiveDate;
@@ -92,6 +93,27 @@ pub fn margin_cost(supply: Option<Supply>, row: &SalesLineRow) -> Option<BigDeci
     Some(crate::tenant::sales::calc::cents(&(&row.quantity * price)))
 }
 
+/// The region of the customer of a sales document, from the copy of the
+/// customer on the document (VAT number, address), else the address.
+pub async fn sale_region(
+    conn: &mut PgConnection,
+    pack: &Pack,
+    customer_id: Uuid,
+    copy: &Value,
+    on: NaiveDate,
+) -> RepositoryResult<Region> {
+    let vat_number = copy.get("vat_number").and_then(Value::as_str);
+    let mut country = copy
+        .pointer("/address_parts/country_code")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    if country.is_none() {
+        country = address_country(conn, customer_id).await?;
+    }
+    let party = party_country(vat_number, country.as_deref());
+    Ok(region(&pack.country, party.as_deref(), on))
+}
+
 /// The grids of the sales document posted as `entry_id`, if it is one.
 async fn sale_grids(
     conn: &mut PgConnection,
@@ -109,16 +131,7 @@ async fn sale_grids(
         return Ok(None);
     };
     let copy = copy.unwrap_or(Value::Null);
-    let vat_number = copy.get("vat_number").and_then(Value::as_str);
-    let mut country = copy
-        .pointer("/address_parts/country_code")
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    if country.is_none() {
-        country = address_country(conn, customer_id).await?;
-    }
-    let party = party_country(vat_number, country.as_deref());
-    let region = region(&pack.country, party.as_deref(), invoice_date);
+    let region = sale_region(conn, pack, customer_id, &copy, invoice_date).await?;
 
     let rows = get_lines(conn, LineTable::Invoice, id).await?;
     let totals = document_totals(&rows);
@@ -137,6 +150,27 @@ async fn sale_grids(
     .await?;
     let facts: HashMap<Uuid, (String, Option<String>)> =
         facts.into_iter().map(|(id, c, s)| (id, (c, s))).collect();
+    // What finalization fixed for the margin-scheme lines.
+    let posted: HashMap<Uuid, MarginPosted> =
+        sqlx::query_as::<_, (Uuid, BigDecimal, BigDecimal, BigDecimal)>(
+            "SELECT id, margin_base, margin_vat, margin_purchase FROM invoice_lines
+         WHERE invoice_id = $1 AND margin_vat IS NOT NULL",
+        )
+        .bind(id)
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
+        .map(|(line, base, vat, purchase)| {
+            (
+                line,
+                MarginPosted {
+                    base,
+                    vat,
+                    purchase,
+                },
+            )
+        })
+        .collect();
     let lines: Vec<SaleLineFacts> = rows
         .iter()
         .map(|row| {
@@ -149,6 +183,7 @@ async fn sale_grids(
                 supply,
                 net: row.net.clone(),
                 margin_cost: margin_cost(supply, row),
+                margin: posted.get(&row.id).cloned(),
             }
         })
         .collect();

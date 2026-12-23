@@ -22,7 +22,7 @@
 //! Pure functions: the database side is in `record.rs`.
 
 use crate::countries::eu;
-pub use crate::tenant::vat_regimes::margin::{MarginVat, margin_vat};
+pub use crate::tenant::vat_regimes::margin::{MarginPosted, MarginVat, margin_vat};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
 use serde::Deserialize;
@@ -156,13 +156,17 @@ pub struct PurchaseRules {
 /// margin (sale price minus purchase price, VAT included) at `rate`; the
 /// margin without that VAT goes to `base`, the VAT to `vat`, and the
 /// purchase price of the goods sold to `purchase` (Belgium: grid 00, "for
-/// statistical purposes"). A supply without margin adds no VAT.
+/// statistical purposes"). A supply without margin adds no VAT. Sold to a
+/// customer outside the EU the goods are exported: no VAT on the margin and
+/// the price in `export_base` (Belgium: art. 39 WBTW, grid 47).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MarginRule {
     pub rate: String,
     #[serde(default)]
     pub purchase: Option<String>,
+    #[serde(default)]
+    pub export_base: Option<String>,
     pub base: String,
     pub vat: String,
     /// Only with [`CreditNotes::OwnGrids`].
@@ -411,6 +415,10 @@ pub struct SaleLineFacts {
     /// Under the margin scheme: the purchase price of the goods of the line
     /// (quantity × purchase price); `None` elsewhere.
     pub margin_cost: Option<BigDecimal>,
+    /// Under the margin scheme: what the final document put in the books
+    /// (credit notes: what they take back); `None`: worked out from
+    /// `margin_cost`.
+    pub margin: Option<MarginPosted>,
 }
 
 fn rate_matches(rule: &Option<String>, rate: &Option<BigDecimal>) -> bool {
@@ -542,13 +550,34 @@ impl Pack {
         };
         for line in lines {
             if line.supply == Some(Supply::Margin) {
-                let margin = self.margin_vat(line).ok_or_else(|| unmapped(line))?;
                 let rule = self.margin.as_ref().ok_or_else(|| unmapped(line))?;
-                if !direction.own_grids
-                    && let Some(grid) = rule.purchase.as_deref()
-                {
-                    let cost = line.margin_cost.clone().unwrap_or_default();
-                    add(&mut grids, grid, &direction.signed(&cost));
+                if self.margin_export(region) {
+                    let export = rule.export_base.as_deref();
+                    if let Some(grid) = direction.pick(export, rule.credit_base.as_deref()) {
+                        add(&mut grids, grid, &direction.signed(&line.net));
+                    }
+                    continue;
+                }
+                let margin = match &line.margin {
+                    Some(posted) => posted.clone(),
+                    None => {
+                        let vat = self.margin_vat(line).ok_or_else(|| unmapped(line))?;
+                        MarginPosted {
+                            base: vat.base,
+                            vat: vat.vat,
+                            purchase: line.margin_cost.clone().unwrap_or_default(),
+                        }
+                    }
+                };
+                // Grid 00 has no credit-note grid: a credit note takes its
+                // share of the purchase price off it.
+                if let Some(grid) = rule.purchase.as_deref() {
+                    let amount = if direction.own_grids {
+                        -margin.purchase.clone()
+                    } else {
+                        direction.signed(&margin.purchase)
+                    };
+                    add(&mut grids, grid, &amount);
                 }
                 if let Some(grid) = direction.pick(Some(&rule.base), rule.credit_base.as_deref()) {
                     add(&mut grids, grid, &direction.signed(&margin.base));
@@ -580,6 +609,20 @@ impl Pack {
             }
         }
         Ok(grids)
+    }
+
+    /// A margin-scheme sale to `region` is an export (no VAT on the margin).
+    pub fn margin_export(&self, region: Region) -> bool {
+        region == Region::NonEu
+            && self
+                .margin
+                .as_ref()
+                .is_some_and(|m| m.export_base.is_some())
+    }
+
+    /// The margin rate of the pack, in percent.
+    pub fn margin_rate(&self) -> Option<BigDecimal> {
+        BigDecimal::from_str(&self.margin.as_ref()?.rate).ok()
     }
 
     /// The VAT on the margin of a margin-scheme line at the pack's margin
@@ -816,6 +859,7 @@ mod tests {
             supply,
             net: d(net),
             margin_cost: None,
+            margin: None,
         }
     }
 
@@ -1503,10 +1547,25 @@ mod tests {
             pack.sale_grids(false, Region::Home, &lines, &vat).unwrap(),
             grids(&[("00", "1000.00"), ("03", "413.22"), ("54", "86.78")])
         );
-        // Credit note: 49 and 64 (Kader II G, V C); no grid 00.
+        // Credit note: 49 and 64 (Kader II G, V C); grid 00 has no
+        // credit-note grid and is reduced.
         assert_eq!(
             pack.sale_grids(true, Region::Home, &lines, &vat).unwrap(),
-            grids(&[("49", "413.22"), ("64", "86.78")])
+            grids(&[("00", "-1000.00"), ("49", "413.22"), ("64", "86.78")])
+        );
+        // A price reduction of 100 on that sale (stored at finalization):
+        // 100 × 21/121 = 17.36 back, 00 reduced by 1000 × 100/1500.
+        let mut reduction = line.clone();
+        reduction.net = d("100.00");
+        reduction.margin = Some(MarginPosted {
+            base: d("82.64"),
+            vat: d("17.36"),
+            purchase: d("66.67"),
+        });
+        assert_eq!(
+            pack.sale_grids(true, Region::Home, &[reduction], &vat)
+                .unwrap(),
+            grids(&[("00", "-66.67"), ("49", "82.64"), ("64", "17.36")])
         );
         // Sold at a loss: only the purchase price in 00.
         let mut loss = line;
@@ -1514,6 +1573,34 @@ mod tests {
         assert_eq!(
             pack.sale_grids(false, Region::Home, &[loss], &[]).unwrap(),
             grids(&[("00", "1000.00")])
+        );
+    }
+
+    /// Art. 39 WBTW: second-hand goods sold under the margin scheme to a
+    /// customer outside the EU are exported, exempt, in grid 47 (credit
+    /// note 49); no VAT on the margin and nothing in 00. To another EU
+    /// country the margin scheme stays taxed in Belgium (no intra-Community
+    /// exemption, art. 39bis does not apply): grids 00/03/54 as at home.
+    #[test]
+    fn test_margin_scheme_export_art_39_grid_47() {
+        let mut line = sale("E", None, Some(Supply::Margin), "1500.00");
+        line.margin_cost = Some(d("1000.00"));
+        let pack = be_test_pack();
+        assert!(pack.margin_export(Region::NonEu));
+        assert_eq!(
+            pack.sale_grids(false, Region::NonEu, std::slice::from_ref(&line), &[])
+                .unwrap(),
+            grids(&[("47", "1500.00")])
+        );
+        assert_eq!(
+            pack.sale_grids(true, Region::NonEu, std::slice::from_ref(&line), &[])
+                .unwrap(),
+            grids(&[("49", "1500.00")])
+        );
+        assert!(!pack.margin_export(Region::Eu));
+        assert_eq!(
+            pack.sale_grids(false, Region::Eu, &[line], &[]).unwrap(),
+            grids(&[("00", "1000.00"), ("03", "413.22"), ("54", "86.78")])
         );
     }
 

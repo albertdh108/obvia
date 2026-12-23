@@ -36,7 +36,7 @@
       { "base": "87", "vat": "56", "credit_base": "85", "credit_vat": "64" }
     ]
   },
-  "margin": { "rate": "21", "purchase": "00", "base": "03", "vat": "54", "credit_base": "49", "credit_vat": "64" },
+  "margin": { "rate": "21", "purchase": "00", "export_base": "47", "base": "03", "vat": "54", "credit_base": "49", "credit_vat": "64" },
   "imports": { "deferred_base": "87", "deferred_vat": "57" },
   "form": {
     "listing_suffix": true,

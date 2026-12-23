@@ -27,14 +27,18 @@ import { formatDate } from "@/components/modules/accounting_shared/format";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { Can } from "@/components/modules/access/Can";
 import type { ImportDeclaration } from "./lib/schemas";
+import { looksDeductedTwice } from "./lib/form";
 import { list } from "./lib/slice";
 import { IMPORT_ROUTE } from "./lib/route";
 
 /** The customs declarations of a purchase invoice, and a new one. */
 export default function OfPurchase({
     purchaseInvoiceId,
+    deductibleVat,
 }: {
     purchaseInvoiceId: string;
+    /** The deductible VAT amounts of the purchase invoice. */
+    deductibleVat: readonly (string | null | undefined)[];
 }) {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
@@ -60,6 +64,18 @@ export default function OfPurchase({
     return (
         <section className="space-y-2" data-testid="purchase-imports">
             <h3 className="font-medium">{t("nav.import_declarations")}</h3>
+            {looksDeductedTwice(
+                data.map((d) => d.vat_amount),
+                deductibleVat,
+            ) ? (
+                <p
+                    className="text-sm text-destructive"
+                    role="alert"
+                    data-testid="import-vat-twice"
+                >
+                    {t("imports.vat_twice")}
+                </p>
+            ) : null}
             <ul className="text-sm">
                 {data.map((d) => (
                     <li key={d.id}>

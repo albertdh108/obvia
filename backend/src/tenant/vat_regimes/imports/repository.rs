@@ -95,6 +95,18 @@ pub enum ImportFinalizeOutcome {
     UnusableAccount,
 }
 
+/// Whether purchase invoices can be linked to a declaration: final
+/// invoices (not credit notes) of the declaration's supplier, each on one
+/// declaration only (docs/vat-regimes.md).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkCheck {
+    Ok,
+    /// Missing, a credit note or still a draft.
+    NotFinalInvoice,
+    OtherSupplier,
+    OnOtherDeclaration,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DraftOutcome {
     Done,
@@ -114,8 +126,17 @@ pub trait ImportDeclarationsRepository: Send + Sync {
     async fn deferral_default(&self) -> RepositoryResult<bool>;
     /// The contacts among `ids` that exist and are not deleted.
     async fn contacts_exist(&self, ids: &[Uuid]) -> RepositoryResult<bool>;
-    /// Every id is a purchase invoice (not a credit note).
-    async fn purchase_invoices_exist(&self, ids: &[Uuid]) -> RepositoryResult<bool>;
+    /// Whether the purchase invoices can be linked to the declaration `id`
+    /// (None: a new one) of `supplier_id`.
+    async fn purchase_invoices_linkable(
+        &self,
+        ids: &[Uuid],
+        supplier_id: Option<Uuid>,
+        id: Option<Uuid>,
+    ) -> RepositoryResult<LinkCheck>;
+    /// Another declaration has this number (the MRN is unique).
+    async fn document_number_taken(&self, number: &str, id: Option<Uuid>)
+    -> RepositoryResult<bool>;
     async fn insert_draft(
         &self,
         draft: &ImportDraft,
@@ -253,23 +274,74 @@ impl ImportDeclarationsRepository for PgPool {
     }
 
     async fn contacts_exist(&self, ids: &[Uuid]) -> RepositoryResult<bool> {
+        // The supplier may also be the one who paid the VAT.
+        let mut ids = ids.to_vec();
+        ids.sort();
+        ids.dedup();
         let found: i64 = sqlx::query_scalar(
             "SELECT count(*) FROM customers WHERE id = ANY($1) AND deleted_at IS NULL",
         )
-        .bind(ids)
+        .bind(&ids)
         .fetch_one(self)
         .await?;
         Ok(found as usize == ids.len())
     }
 
-    async fn purchase_invoices_exist(&self, ids: &[Uuid]) -> RepositoryResult<bool> {
-        let found: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM purchase_invoices WHERE id = ANY($1) AND kind = 'invoice'",
+    async fn purchase_invoices_linkable(
+        &self,
+        ids: &[Uuid],
+        supplier_id: Option<Uuid>,
+        id: Option<Uuid>,
+    ) -> RepositoryResult<LinkCheck> {
+        if ids.is_empty() {
+            return Ok(LinkCheck::Ok);
+        }
+        let rows: Vec<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT id, supplier_id FROM purchase_invoices
+             WHERE id = ANY($1) AND kind = 'invoice' AND status = 'final'",
         )
         .bind(ids)
+        .fetch_all(self)
+        .await?;
+        if rows.len() != ids.len() {
+            return Ok(LinkCheck::NotFinalInvoice);
+        }
+        if rows
+            .iter()
+            .any(|(_, supplier)| Some(*supplier) != supplier_id)
+        {
+            return Ok(LinkCheck::OtherSupplier);
+        }
+        let elsewhere: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM import_declaration_purchase_invoices
+                 WHERE purchase_invoice_id = ANY($1)
+                   AND import_declaration_id IS DISTINCT FROM $2)",
+        )
+        .bind(ids)
+        .bind(id)
         .fetch_one(self)
         .await?;
-        Ok(found as usize == ids.len())
+        Ok(if elsewhere {
+            LinkCheck::OnOtherDeclaration
+        } else {
+            LinkCheck::Ok
+        })
+    }
+
+    async fn document_number_taken(
+        &self,
+        number: &str,
+        id: Option<Uuid>,
+    ) -> RepositoryResult<bool> {
+        Ok(sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM import_declarations
+                 WHERE upper(btrim(document_number)) = upper(btrim($1))
+                   AND id IS DISTINCT FROM $2)",
+        )
+        .bind(number)
+        .bind(id)
+        .fetch_one(self)
+        .await?)
     }
 
     async fn insert_draft(

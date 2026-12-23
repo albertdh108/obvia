@@ -1333,6 +1333,8 @@ export const fr: Translation = {
         other_beneficiaries_account: "Compte des autres allocataires",
     },
     imports: {
+        vat_twice:
+            "Cette facture déduit de la TVA pour le même montant que la déclaration d'importation. Si le transitaire refacture la TVA à l'importation, ne comptabilisez pas cette ligne en TVA déductible (sur 440) : elle est déjà déduite via la déclaration.",
         title: "Déclaration d'importation",
         new: "Nouvelle déclaration d'importation",
         intro: "La déclaration en douane (document administratif unique) des biens hors UE, Royaume-Uni compris. Les biens figurent sur la facture d'achat du fournisseur ; ici, la TVA à l'importation.",
@@ -1363,7 +1365,7 @@ export const fr: Translation = {
         vat_amount_hint: "Telle que sur la déclaration.",
         purchase_invoices: "Factures d'achat",
         purchase_invoices_hint:
-            "Les factures du fournisseur pour les biens de cette déclaration.",
+            "Les factures définitives du fournisseur pour les biens de cette déclaration ; une facture appartient à une seule déclaration. La facture du transitaire n'est pas liée.",
         total_net: "Montant HTVA",
         add_invoice: "Lier la facture",
         choose_invoice: "Choisissez une facture d'achat",

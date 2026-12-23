@@ -1328,6 +1328,8 @@ export const nl: Translation = {
         other_beneficiaries_account: "Rekening andere rechthebbenden",
     },
     imports: {
+        vat_twice:
+            "Deze factuur trekt btw af voor hetzelfde bedrag als de invoeraangifte. Rekent de expediteur de invoer-btw door, boek die lijn dan niet als aftrekbare btw (op 440): ze is al afgetrokken via de aangifte.",
         title: "Invoeraangifte",
         new: "Nieuwe invoeraangifte",
         intro: "De douaneaangifte (enig document) van goederen van buiten de EU, ook uit het Verenigd Koninkrijk. De goederen zelf staan op de aankoopfactuur van de leverancier; hier komt de invoer-btw.",
@@ -1356,7 +1358,7 @@ export const nl: Translation = {
         vat_amount_hint: "Zoals op de aangifte.",
         purchase_invoices: "Aankoopfacturen",
         purchase_invoices_hint:
-            "De facturen van de leverancier voor de goederen van deze aangifte.",
+            "De definitieve facturen van de leverancier voor de goederen van deze aangifte; een factuur hoort bij één aangifte. De factuur van de expediteur wordt niet gekoppeld.",
         total_net: "Bedrag excl. btw",
         add_invoice: "Factuur koppelen",
         choose_invoice: "Kies een aankoopfactuur",

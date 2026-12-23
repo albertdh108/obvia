@@ -662,7 +662,15 @@ export default function View() {
                         ) : null}
                     </div>
                     {data.kind === "invoice" ? (
-                        <ImportsOfPurchase purchaseInvoiceId={data.id} />
+                        <ImportsOfPurchase
+                            purchaseInvoiceId={data.id}
+                            deductibleVat={[
+                                data.total_deductible_vat,
+                                ...(data.vat_breakdown ?? []).map(
+                                    (v) => v.deductible_vat,
+                                ),
+                            ]}
+                        />
                     ) : null}
                 </CardContent>
             </Card>

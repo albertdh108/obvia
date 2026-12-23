@@ -36,6 +36,36 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "La déclaration en douane a été supprimée",
     },
     Entry {
+        hu: "Csak végleges beszerzési számla csatolható (jóváíró számla nem)",
+        en: "Only final purchase invoices can be linked (no credit notes)",
+        nl: "Alleen definitieve aankoopfacturen kunnen gekoppeld worden (geen creditnota's)",
+        fr: "Seules les factures d’achat définitives peuvent être liées (pas de notes de crédit)",
+    },
+    Entry {
+        hu: "Csak a nyilatkozat szállítójának számlái csatolhatók",
+        en: "Only invoices of the declaration’s supplier can be linked",
+        nl: "Alleen facturen van de leverancier van de aangifte kunnen gekoppeld worden",
+        fr: "Seules les factures du fournisseur de la déclaration peuvent être liées",
+    },
+    Entry {
+        hu: "A beszerzési számla már egy másik vámáru-nyilatkozathoz tartozik",
+        en: "The purchase invoice already belongs to another customs declaration",
+        nl: "De aankoopfactuur hoort al bij een andere douaneaangifte",
+        fr: "La facture d’achat appartient déjà à une autre déclaration en douane",
+    },
+    Entry {
+        hu: "Az adókulcsot már végleges bizonylat használja: az ügylet fajtája és a kulcs nem módosítható; hozz létre új adókulcsot",
+        en: "The tax is already used on final documents: its supply kind and rate cannot change; create a new tax",
+        nl: "Het btw-tarief staat al op definitieve documenten: soort handeling en tarief kunnen niet meer wijzigen; maak een nieuw tarief",
+        fr: "Le taux est déjà utilisé sur des documents définitifs : le type d’opération et le taux ne peuvent plus changer ; créez un nouveau taux",
+    },
+    Entry {
+        hu: "Ilyen számú vámáru-nyilatkozat már létezik",
+        en: "A customs declaration with this number already exists",
+        nl: "Er bestaat al een douaneaangifte met dit nummer",
+        fr: "Une déclaration en douane avec ce numéro existe déjà",
+    },
+    Entry {
         hu: "A beszerzési számla nem található, vagy jóváíró számla",
         en: "The purchase invoice was not found, or it is a credit note",
         nl: "De aankoopfactuur werd niet gevonden, of het is een creditnota",
@@ -82,6 +112,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "A line under the margin scheme needs its purchase price",
         nl: "Een lijn onder de winstmargeregeling heeft een aankoopprijs nodig",
         fr: "Une ligne sous le régime de la marge doit avoir son prix d’achat",
+    },
+    Entry {
+        hu: "A cég országának áfabevallásában nincs különbözeti adózás",
+        en: "The VAT return of the company’s country has no margin scheme",
+        nl: "De btw-aangifte van het land van het bedrijf kent geen winstmargeregeling",
+        fr: "La déclaration TVA du pays de l’entreprise ne connaît pas le régime de la marge",
+    },
+    Entry {
+        hu: "Különbözeti adózású tétel nem állhat más adómentes (E) tétellel egy számlán; állíts ki két számlát",
+        en: "Margin-scheme lines cannot share an invoice with other exempt (E) lines; make two invoices",
+        nl: "Lijnen onder de winstmargeregeling kunnen niet op één factuur met andere vrijgestelde (E) lijnen; maak twee facturen",
+        fr: "Les lignes sous le régime de la marge ne peuvent figurer sur une facture avec d’autres lignes exonérées (E) ; faites deux factures",
     },
     Entry {
         hu: "Ingatlanon végzett munka csak AE kategóriánál választható",

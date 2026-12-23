@@ -571,6 +571,7 @@ fn sale(
         supply,
         net: d(net),
         margin_cost: None,
+        margin: None,
     }
 }
 

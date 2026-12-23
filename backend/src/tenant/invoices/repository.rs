@@ -40,6 +40,7 @@ use crate::tenant::sales::repository::{
     replace_lines,
 };
 use crate::tenant::vat_return::lock::ensure_open;
+use crate::tenant::vat_return::pack::MarginPosted;
 use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
@@ -84,9 +85,13 @@ pub enum FinalizeOutcome {
     DateBeforeLastFinal,
     /// The company's name, address or VAT number is missing.
     SellerIncomplete,
-    /// A line under the margin scheme has no purchase price, or the
-    /// company's country pack has no margin scheme (sales only).
+    /// A line under the margin scheme has no purchase price (sales only).
     MarginWithoutPurchasePrice,
+    /// The company's country pack has no margin scheme (sales only).
+    NoMarginScheme,
+    /// Margin-scheme lines next to other exempt (E) lines: one Peppol VAT
+    /// subtotal carries one exemption code (sales only).
+    MarginMixedWithExempt,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -542,7 +547,9 @@ impl InvoicesRepository for PgPool {
             add_to(&mut vat, account, &line.vat);
         }
         // Margin scheme (art. 58 §4 WBTW): the invoice shows no VAT, the
-        // VAT on the margin moves from revenue to the VAT account.
+        // VAT on the margin moves from revenue to the VAT account; what is
+        // posted is kept on the lines so the return reads the same.
+        let customer_json = customer_copy(&mut tx, &customer, &head.language).await?;
         let margin_taxes: Vec<Uuid> = sqlx::query_scalar(
             "SELECT id FROM taxes WHERE id = ANY($1) AND supply_kind = 'margin'",
         )
@@ -550,31 +557,48 @@ impl InvoicesRepository for PgPool {
         .fetch_all(&mut *tx)
         .await?;
         if !margin_taxes.is_empty() {
-            let pack = crate::countries::pack_for(&mut tx)
-                .await?
-                .vat_return(head.invoice_date);
-            for row in rows.iter().filter(|r| margin_taxes.contains(&r.tax_id)) {
-                let facts = crate::tenant::vat_return::pack::SaleLineFacts {
-                    tax_id: row.tax_id,
-                    category: String::new(),
-                    rate: None,
-                    supply: Some(crate::tenant::vat_return::pack::Supply::Margin),
-                    net: row.net.clone(),
-                    margin_cost: crate::tenant::vat_return::record::margin_cost(
-                        Some(crate::tenant::vat_return::pack::Supply::Margin),
-                        row,
-                    ),
-                };
-                let margin = match (&row.purchase_price, pack.and_then(|p| p.margin_vat(&facts))) {
-                    (Some(_), Some(margin)) => margin,
-                    _ => return Ok(FinalizeOutcome::MarginWithoutPurchasePrice),
-                };
-                let account = row
-                    .product_id
-                    .and_then(|p| product_accounts.get(&p).copied())
-                    .unwrap_or(default_revenue);
-                add_to(&mut revenue, account, &-margin.vat.clone());
-                add_to(&mut vat, default_vat, &margin.vat);
+            match margin_postings(
+                &mut tx,
+                &rows,
+                &margin_taxes,
+                MarginDocument {
+                    credit_note,
+                    credited_invoice_id: head.credited_invoice_id,
+                    customer_id: customer.id,
+                    customer: &customer_json,
+                    date: head.invoice_date,
+                    invoice_id: id,
+                },
+            )
+            .await?
+            {
+                Err(outcome) => return Ok(outcome),
+                Ok(postings) => {
+                    for (row, posted) in postings {
+                        sqlx::query(
+                            "UPDATE invoice_lines
+                             SET margin_base = $2, margin_vat = $3, margin_purchase = $4
+                             WHERE id = $1",
+                        )
+                        .bind(row.id)
+                        .bind(&posted.base)
+                        .bind(&posted.vat)
+                        .bind(&posted.purchase)
+                        .execute(&mut *tx)
+                        .await?;
+                        let account = row
+                            .product_id
+                            .and_then(|p| product_accounts.get(&p).copied())
+                            .unwrap_or(default_revenue);
+                        add_to(&mut revenue, account, &-posted.vat.clone());
+                        // The tax's own VAT account, like other VAT lines.
+                        let vat_account = tax_accounts
+                            .get(&row.tax_id)
+                            .copied()
+                            .unwrap_or(default_vat);
+                        add_to(&mut vat, vat_account, &posted.vat);
+                    }
+                }
             }
         }
         let mut accounts: Vec<Uuid> = revenue.iter().chain(vat.iter()).map(|(a, _)| *a).collect();
@@ -624,7 +648,6 @@ impl InvoicesRepository for PgPool {
         if !(filled("name") && filled("address") && filled("vat_number")) {
             return Ok(FinalizeOutcome::SellerIncomplete);
         }
-        let customer_json = customer_copy(&mut tx, &customer, &head.language).await?;
         let description: String = format!("{display} {}", customer.name)
             .chars()
             .take(255)
@@ -737,6 +760,153 @@ impl InvoicesRepository for PgPool {
         tx.commit().await?;
         Ok(CreditOutcome::Created(credit_id))
     }
+}
+
+/// The sales document a margin-scheme posting belongs to.
+struct MarginDocument<'a> {
+    credit_note: bool,
+    credited_invoice_id: Option<Uuid>,
+    customer_id: Uuid,
+    customer: &'a Value,
+    date: NaiveDate,
+    invoice_id: Uuid,
+}
+
+/// What each margin-scheme line of a document posts (docs/vat-regimes.md):
+/// the VAT on its margin; nothing when exported outside the EU (art. 39
+/// WBTW); for a credit note of an invoice, what it takes back of that
+/// invoice's margin.
+async fn margin_postings<'r>(
+    conn: &mut sqlx::PgConnection,
+    rows: &'r [SalesLineRow],
+    margin_taxes: &[Uuid],
+    doc: MarginDocument<'_>,
+) -> RepositoryResult<Result<Vec<(&'r SalesLineRow, MarginPosted)>, FinalizeOutcome>> {
+    use crate::tenant::vat_regimes::margin::{margin_credit, margin_vat};
+    // Peppol: one VAT subtotal per category carries one exemption code, so
+    // margin lines (VATEX-EU-F) cannot share an invoice with other E lines.
+    let (mixed,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM invoice_lines l JOIN taxes t ON t.id = l.tax_id
+             WHERE l.invoice_id = $1 AND t.tax_category = 'E'
+               AND t.supply_kind IS DISTINCT FROM 'margin')",
+    )
+    .bind(doc.invoice_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    if mixed {
+        return Ok(Err(FinalizeOutcome::MarginMixedWithExempt));
+    }
+    let Some(pack) = crate::countries::pack_for(&mut *conn)
+        .await?
+        .vat_return(doc.date)
+    else {
+        return Ok(Err(FinalizeOutcome::NoMarginScheme));
+    };
+    let Some(rate) = pack.margin_rate() else {
+        return Ok(Err(FinalizeOutcome::NoMarginScheme));
+    };
+    let region = crate::tenant::vat_return::record::sale_region(
+        conn,
+        pack,
+        doc.customer_id,
+        doc.customer,
+        doc.date,
+    )
+    .await?;
+    let export = pack.margin_export(region);
+    let zero = || MarginPosted {
+        base: BigDecimal::zero().with_scale(2),
+        vat: BigDecimal::zero().with_scale(2),
+        purchase: BigDecimal::zero().with_scale(2),
+    };
+    let cost_of = |row: &SalesLineRow| {
+        crate::tenant::vat_return::record::margin_cost(
+            Some(crate::tenant::vat_return::pack::Supply::Margin),
+            row,
+        )
+        .unwrap_or_default()
+    };
+    let mut postings = Vec::new();
+    for tax in margin_taxes {
+        let mine: Vec<&SalesLineRow> = rows.iter().filter(|r| r.tax_id == *tax).collect();
+        if export {
+            postings.extend(mine.into_iter().map(|row| (row, zero())));
+            continue;
+        }
+        // A credit note of an invoice: the difference against the sale.
+        if doc.credit_note
+            && let Some(credited) = doc.credited_invoice_id
+        {
+            let sold: Vec<SalesLineRow> = get_lines(&mut *conn, LineTable::Invoice, credited)
+                .await?
+                .into_iter()
+                .filter(|r| r.tax_id == *tax)
+                .collect();
+            let (base, vat, purchase): (
+                Option<BigDecimal>,
+                Option<BigDecimal>,
+                Option<BigDecimal>,
+            ) = sqlx::query_as(
+                "SELECT sum(margin_base), sum(margin_vat), sum(margin_purchase)
+                     FROM invoice_lines WHERE invoice_id = $1 AND tax_id = $2",
+            )
+            .bind(credited)
+            .bind(tax)
+            .fetch_one(&mut *conn)
+            .await?;
+            if let (false, Some(base), Some(vat), Some(purchase)) =
+                (sold.is_empty(), base, vat, purchase)
+            {
+                let sale: BigDecimal = sold.iter().map(|r| r.net.clone()).sum();
+                let cost: BigDecimal = sold.iter().map(cost_of).sum();
+                let (before,): (Option<BigDecimal>,) = sqlx::query_as(
+                    "SELECT sum(l.net) FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+                     WHERE i.credited_invoice_id = $1 AND i.status = 'final'
+                       AND i.id <> $2 AND l.tax_id = $3",
+                )
+                .bind(credited)
+                .bind(doc.invoice_id)
+                .bind(tax)
+                .fetch_one(&mut *conn)
+                .await?;
+                let amount: BigDecimal = mine.iter().map(|r| r.net.clone()).sum();
+                let back = margin_credit(
+                    &rate,
+                    &sale,
+                    &cost,
+                    &MarginPosted {
+                        base,
+                        vat,
+                        purchase,
+                    },
+                    &before.unwrap_or_default(),
+                    &amount,
+                );
+                // All on the first line of the tax: the totals are what
+                // the entry and the return use.
+                for (n, row) in mine.into_iter().enumerate() {
+                    postings.push((row, if n == 0 { back.clone() } else { zero() }));
+                }
+                continue;
+            }
+        }
+        for row in mine {
+            if row.purchase_price.is_none() {
+                return Ok(Err(FinalizeOutcome::MarginWithoutPurchasePrice));
+            }
+            let cost = cost_of(row);
+            let m = margin_vat(&rate, &row.net, &cost);
+            postings.push((
+                row,
+                MarginPosted {
+                    base: m.base,
+                    vat: m.vat,
+                    purchase: cost.with_scale(2),
+                },
+            ));
+        }
+    }
+    Ok(Ok(postings))
 }
 
 #[cfg(test)]

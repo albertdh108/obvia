@@ -32,7 +32,7 @@ use crate::tenant::journal_entries::repository::{
 use crate::tenant::purchase_invoices::repository::PurchaseInvoicesRepository;
 use crate::tenant::vat_regimes::imports::dto::ImportDeclarationInput;
 use crate::tenant::vat_regimes::imports::repository::{
-    ImportDeclarationsRepository, ImportFinalizeOutcome,
+    ImportDeclarationsRepository, ImportFinalizeOutcome, LinkCheck,
 };
 use crate::tenant::vat_returns::repository::{CreateOutcome, VatReturnsRepository};
 use bigdecimal::BigDecimal;
@@ -48,7 +48,9 @@ const SEED: &str = r#"
 INSERT INTO users (id, email) VALUES ('00000000-0000-0000-0000-000000000001', 'test@example.com');
 INSERT INTO address (id, country_code, postal_code, settlement, name_of_public_space, house_number, created_by_id) VALUES
  ('00000000-0000-0000-0000-0000000ad001', 'BE', '9000', 'Gent', 'Kerkstraat', '1', '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000ad002', 'GB', 'B1 1AA', 'Birmingham', 'High Street', '2', '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-0000000ad002', 'GB', 'B1 1AA', 'Birmingham', 'High Street', '2', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000ad003', 'US', '10001', 'New York', 'Fifth Avenue', '3', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000ad004', 'FR', '59000', 'Lille', 'Rue Nationale', '4', '00000000-0000-0000-0000-000000000001');
 UPDATE owner_profile SET name = 'Test BV', email = 'info@example.com', vat_number = 'BE0123456749',
     billing_address = '00000000-0000-0000-0000-0000000ad001', owner_profile_type = 'company';
 INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
@@ -56,6 +58,7 @@ INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
  ('00000000-0000-0000-0000-00000000a440', '440000', 'Leveranciers', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a411', '411000', 'Terug te vorderen btw', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a451', '451000', 'Te betalen btw', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-00000000a452', '451100', 'Te betalen btw winstmarge', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a604', '604000', 'Handelsgoederen', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a221', '221000', 'Gebouwen', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-00000000a700', '700000', 'Verkopen', '00000000-0000-0000-0000-000000000001');
@@ -76,13 +79,16 @@ INSERT INTO customers (id, name, status, customer_type, vat_number, billing_addr
  ('00000000-0000-0000-0000-0000000c0001', 'Parts Ltd', 'active', 'company', 'GB123456789', '00000000-0000-0000-0000-0000000ad002', false, true, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0002', 'Expediteur BV', 'active', 'company', 'BE0111222376', NULL, false, true, '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000c0003', 'Aannemer BV', 'active', 'company', 'BE0222333403', NULL, true, true, '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000c0004', 'Klant BV', 'active', 'company', 'BE0987654394', NULL, true, false, '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-0000000c0004', 'Klant BV', 'active', 'company', 'BE0987654394', NULL, true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0005', 'Buyer Inc', 'active', 'company', NULL, '00000000-0000-0000-0000-0000000ad003', true, false, '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000c0006', 'Client SARL', 'active', 'private', NULL, '00000000-0000-0000-0000-0000000ad004', true, false, '00000000-0000-0000-0000-000000000001');
 INSERT INTO taxes (id, rate, description, country_code, tax_category, created_by_id) VALUES
  ('00000000-0000-0000-0000-000000000021', 21, 'Btw 21%', 'BE', 'S', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000000000', 0, 'Btw 0%', 'BE', 'Z', '00000000-0000-0000-0000-000000000001');
 INSERT INTO taxes (id, rate, is_rate_applicable, description, country_code, tax_category, supply_kind, legal_text, created_by_id) VALUES
  ('00000000-0000-0000-0000-0000000000ae', NULL, false, 'Medecontractant', 'BE', 'AE', 'immovable_works', 'Verlegging van heffing', '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-0000000000ee', NULL, false, 'Winstmarge', 'BE', 'E', 'margin', 'Bijzondere regeling', '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-0000000000ee', NULL, false, 'Winstmarge', 'BE', 'E', 'margin', 'Bijzondere regeling', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-0000000000e0', NULL, false, 'Vrijgesteld art. 44', 'BE', 'E', NULL, 'Vrijgesteld', '00000000-0000-0000-0000-000000000001');
 "#;
 
 const UK_SUPPLIER: u128 = 0xc0000 + 1;
@@ -93,6 +99,9 @@ const TAX_21: u128 = 0x21;
 const TAX_0: u128 = 0x0;
 const TAX_AE: u128 = 0xae;
 const TAX_MARGIN: u128 = 0xee;
+const TAX_EXEMPT: u128 = 0xe0;
+const US_BUYER: u128 = 0xc0000 + 5;
+const FR_CLIENT: u128 = 0xc0000 + 6;
 const ACC_604: u128 = 0xa604;
 const ACC_221: u128 = 0xa221;
 
@@ -175,14 +184,30 @@ async fn sale(
     net: &str,
     purchase_price: Option<&str>,
 ) -> (Uuid, Result<FinalizeOutcome, RepositoryError>) {
+    document(pool, n, CUSTOMER, None, tax, net, purchase_price).await
+}
+
+/// A sales invoice, or a credit note of `credited`, with one line.
+async fn document(
+    pool: &PgPool,
+    n: u128,
+    customer: u128,
+    credited: Option<Uuid>,
+    tax: u128,
+    net: &str,
+    purchase_price: Option<&str>,
+) -> (Uuid, Result<FinalizeOutcome, RepositoryError>) {
     let invoice = id(0xd000 + n);
     sqlx::query(
-        "INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language, created_by_id)
-         VALUES ($1, 'invoice', $2, '2027-02-10', '2027-03-12', 'nl', $3::uuid)",
+        "INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language,
+             credited_invoice_id, created_by_id)
+         VALUES ($1, CASE WHEN $4::uuid IS NULL THEN 'invoice' ELSE 'credit_note' END, $2,
+             '2027-02-10', '2027-03-12', 'nl', $4, $3::uuid)",
     )
     .bind(invoice)
-    .bind(id(CUSTOMER))
+    .bind(id(customer))
     .bind(USER)
+    .bind(credited)
     .execute(pool)
     .await
     .unwrap();
@@ -567,4 +592,350 @@ async fn vat_regimes_on_a_database() {
     );
     assert_eq!(lines[0].contact_name.as_deref(), Some("Parts Ltd"));
     assert_eq!(view.entries_without_grids, 0);
+}
+
+/// The review fixes: margin credit notes, export, Peppol, the tax's VAT
+/// account, frozen taxes, and the rules of customs declarations.
+#[tokio::test]
+#[ignore]
+async fn vat_regimes_rules_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    let grids_of = |doc| {
+        let pool = pool.clone();
+        async move { entry_grids(&pool, "invoices", doc).await }
+    };
+
+    // --- 1. Margin credit notes (art. 77 §1 WBTW). Sold 1 500, bought
+    // 1 000 (VAT 86.78). A price reduction of 100 takes back
+    // 100 × 21/121 = 17.36 and 1 000 × 100/1 500 of grid 00.
+    let (sold, outcome) = document(
+        &pool,
+        10,
+        CUSTOMER,
+        None,
+        TAX_MARGIN,
+        "1500.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    let (reduction, outcome) = document(
+        &pool,
+        11,
+        CUSTOMER,
+        Some(sold),
+        TAX_MARGIN,
+        "100.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    assert_eq!(
+        grids_of(reduction).await,
+        pairs(&[("00", "-66.67"), ("49", "82.64"), ("64", "17.36")])
+    );
+    assert_eq!(
+        entry_lines(&pool, "invoices", reduction).await,
+        vec![
+            (
+                "400000".into(),
+                "0.00".into(),
+                "100.00".into(),
+                Some(id(CUSTOMER))
+            ),
+            ("451000".into(), "17.36".into(), "0.00".into(), None),
+            ("700000".into(), "82.64".into(), "0.00".into(), None),
+        ]
+    );
+    // The rest of the sale: exactly the VAT left, 86.78 - 17.36.
+    let (rest, outcome) =
+        document(&pool, 12, CUSTOMER, Some(sold), TAX_MARGIN, "1400.00", None).await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    assert_eq!(
+        grids_of(rest).await,
+        pairs(&[("00", "-933.33"), ("49", "330.58"), ("64", "69.42")])
+    );
+
+    // --- 2. Export (art. 39 WBTW): to a customer outside the EU no VAT on
+    // the margin, the price in 47; to a French private customer the margin
+    // scheme stays Belgian (00/03/54).
+    let (export, outcome) = document(
+        &pool,
+        20,
+        US_BUYER,
+        None,
+        TAX_MARGIN,
+        "1500.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    assert_eq!(grids_of(export).await, pairs(&[("47", "1500.00")]));
+    assert_eq!(
+        entry_lines(&pool, "invoices", export).await,
+        vec![
+            (
+                "400000".into(),
+                "1500.00".into(),
+                "0.00".into(),
+                Some(id(US_BUYER))
+            ),
+            ("700000".into(), "0.00".into(), "1500.00".into(), None),
+        ]
+    );
+    let (eu, outcome) = document(
+        &pool,
+        21,
+        FR_CLIENT,
+        None,
+        TAX_MARGIN,
+        "1500.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    assert_eq!(
+        grids_of(eu).await,
+        pairs(&[("00", "1000.00"), ("03", "413.22"), ("54", "86.78")])
+    );
+
+    // --- 3. Peppol: margin lines next to another E line are refused; the
+    // margin tax always carries VATEX-EU-F, whatever code is stored.
+    let (mixed, outcome) = document(
+        &pool,
+        30,
+        CUSTOMER,
+        None,
+        TAX_MARGIN,
+        "500.00",
+        Some("100.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    let _ = mixed;
+    let (two, _) = {
+        let invoice = id(0xd000 + 31);
+        sqlx::query(
+            "INSERT INTO invoices (id, kind, customer_id, invoice_date, due_date, language, created_by_id)
+             VALUES ($1, 'invoice', $2, '2027-02-10', '2027-03-12', 'nl', $3::uuid)",
+        )
+        .bind(invoice)
+        .bind(id(CUSTOMER))
+        .bind(USER)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO invoice_lines (invoice_id, line_no, description, quantity, unit_price,
+                 tax_id, net, purchase_price)
+             VALUES ($1, 1, 'Fiets', 1, 300, $2, 300, 100), ($1, 2, 'Les', 1, 50, $3, 50, NULL)",
+        )
+        .bind(invoice)
+        .bind(id(TAX_MARGIN))
+        .bind(id(TAX_EXEMPT))
+        .execute(&pool)
+        .await
+        .unwrap();
+        (invoice, ())
+    };
+    let at = version(&pool, "invoices", two).await;
+    assert_eq!(
+        InvoicesRepository::finalize(&pool, two, at, sub())
+            .await
+            .unwrap(),
+        FinalizeOutcome::MarginMixedWithExempt
+    );
+    sqlx::query("UPDATE taxes SET exemption_reason_code = 'VATEX-EU-O' WHERE id = $1")
+        .bind(id(TAX_MARGIN))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let facts = crate::tenant::peppol::repository::PeppolRepository::taxes(&pool)
+        .await
+        .unwrap();
+    let margin_facts = facts.iter().find(|t| t.id == id(TAX_MARGIN)).unwrap();
+    assert_eq!(
+        margin_facts.exemption_reason_code.as_deref(),
+        Some("VATEX-EU-F")
+    );
+
+    // --- 7. The margin VAT goes to the tax's own VAT account when set.
+    sqlx::query("UPDATE taxes SET account_id = $2 WHERE id = $1")
+        .bind(id(TAX_MARGIN))
+        .bind(id(0xa452))
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (own, outcome) = document(
+        &pool,
+        40,
+        CUSTOMER,
+        None,
+        TAX_MARGIN,
+        "1500.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::Finalized);
+    assert_eq!(
+        entry_lines(&pool, "invoices", own).await[1],
+        ("451100".into(), "0.00".into(), "86.78".into(), None)
+    );
+
+    // --- 8. A tax on final documents with grids keeps its supply kind and
+    // rate; one only on drafts can still change.
+    for change in [
+        "UPDATE taxes SET supply_kind = 'exempt_other' WHERE id = $1",
+        "UPDATE taxes SET rate = 6, is_rate_applicable = true WHERE id = $1",
+    ] {
+        assert!(
+            sqlx::query(sqlx::AssertSqlSafe(change))
+                .bind(id(TAX_MARGIN))
+                .execute(&pool)
+                .await
+                .is_err(),
+            "{change}"
+        );
+    }
+    sqlx::query("UPDATE taxes SET legal_text = 'Bijzondere regeling winstmarge' WHERE id = $1")
+        .bind(id(TAX_MARGIN))
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE taxes SET supply_kind = 'exempt_other' WHERE id = $1")
+        .bind(id(TAX_EXEMPT))
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // --- 4, 5, 6. Customs declarations.
+    let uk = purchase(
+        &pool,
+        50,
+        UK_SUPPLIER,
+        "2027-02-03",
+        false,
+        TAX_0,
+        Some("0"),
+        ACC_604,
+        "1000.00",
+    )
+    .await;
+    let local = purchase(
+        &pool,
+        51,
+        CONTRACTOR,
+        "2027-02-03",
+        false,
+        TAX_21,
+        Some("21"),
+        ACC_604,
+        "100.00",
+    )
+    .await;
+    // 4. The supplier may itself have paid the VAT.
+    assert!(
+        ImportDeclarationsRepository::contacts_exist(&pool, &[id(UK_SUPPLIER), id(UK_SUPPLIER)])
+            .await
+            .unwrap()
+    );
+    // 6. Only final invoices of the declaration's supplier, each once.
+    sqlx::query(
+        "INSERT INTO purchase_invoices (id, kind, supplier_id, supplier_number, invoice_date,
+             due_date, created_by_id)
+         VALUES ($1, 'invoice', $2, 'D1', '2027-02-03', '2027-03-05', $3::uuid)",
+    )
+    .bind(id(0xe0ff))
+    .bind(id(UK_SUPPLIER))
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let linkable = |ids: Vec<Uuid>, declaration: Option<Uuid>| {
+        let pool = pool.clone();
+        async move {
+            ImportDeclarationsRepository::purchase_invoices_linkable(
+                &pool,
+                &ids,
+                Some(id(UK_SUPPLIER)),
+                declaration,
+            )
+            .await
+            .unwrap()
+        }
+    };
+    assert_eq!(
+        linkable(vec![id(0xe0ff)], None).await,
+        LinkCheck::NotFinalInvoice
+    );
+    assert_eq!(linkable(vec![local], None).await, LinkCheck::OtherSupplier);
+    assert_eq!(linkable(vec![uk], None).await, LinkCheck::Ok);
+    let first = ImportDeclarationsRepository::insert_draft(
+        &pool,
+        &declaration("26BEH1000000000050", Some(UK_SUPPLIER), None, &[uk])
+            .parse()
+            .unwrap(),
+        false,
+        sub(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(linkable(vec![uk], Some(first)).await, LinkCheck::Ok);
+    assert_eq!(
+        linkable(vec![uk], None).await,
+        LinkCheck::OnOtherDeclaration
+    );
+    // 5. The same declaration twice: the number is taken (any case or
+    // spaces), and the database refuses it too.
+    assert!(
+        ImportDeclarationsRepository::document_number_taken(&pool, " 26beh1000000000050 ", None)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !ImportDeclarationsRepository::document_number_taken(
+            &pool,
+            "26BEH1000000000050",
+            Some(first)
+        )
+        .await
+        .unwrap()
+    );
+    assert!(
+        ImportDeclarationsRepository::insert_draft(
+            &pool,
+            &declaration("26BEH1000000000050", Some(UK_SUPPLIER), None, &[])
+                .parse()
+                .unwrap(),
+            false,
+            sub(),
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(
+        finalize_declaration(&pool, first).await,
+        ImportFinalizeOutcome::Finalized
+    );
+
+    // --- 9. A company whose pack has no margin scheme.
+    sqlx::query("INSERT INTO company_country (country_code) VALUES ('HU')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, outcome) = document(
+        &pool,
+        90,
+        CUSTOMER,
+        None,
+        TAX_MARGIN,
+        "1500.00",
+        Some("1000.00"),
+    )
+    .await;
+    assert_eq!(outcome.unwrap(), FinalizeOutcome::NoMarginScheme);
 }

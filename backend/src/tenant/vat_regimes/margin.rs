@@ -56,6 +56,67 @@ pub fn margin_vat(rate: &BigDecimal, sale: &BigDecimal, cost: &BigDecimal) -> Ma
     }
 }
 
+/// What a final margin-scheme line put in the books and the return: the
+/// margin without VAT, the VAT on it and the purchase price (grid 00). On a
+/// credit note: what it takes back.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarginPosted {
+    pub base: BigDecimal,
+    pub vat: BigDecimal,
+    pub purchase: BigDecimal,
+}
+
+/// The sale (price `sale`, purchase price `cost`, posted as `posted`) as
+/// it stands after credit notes for `credited` in all.
+fn remaining(
+    rate: &BigDecimal,
+    sale: &BigDecimal,
+    cost: &BigDecimal,
+    posted: &MarginPosted,
+    credited: &BigDecimal,
+) -> MarginPosted {
+    let zero = BigDecimal::zero();
+    if credited <= &zero {
+        return posted.clone();
+    }
+    let credited = credited.min(sale).clone();
+    let left = margin_vat(rate, &(sale - &credited), cost);
+    let purchase = if sale.is_zero() {
+        zero.clone()
+    } else {
+        &posted.purchase - cents(&(&posted.purchase * &credited / sale))
+    };
+    MarginPosted {
+        base: left.base.min(posted.base.clone()),
+        vat: left.vat.min(posted.vat.clone()),
+        purchase: purchase.max(zero),
+    }
+}
+
+/// What a credit note of `amount` takes back of a margin sale, after
+/// earlier credit notes of `before`. A price reduction lowers the margin
+/// by its amount: 100 off a sale of 1 500 bought at 1 000 takes back
+/// 100 × 21/121 = 17.36; crediting the whole sale takes back exactly the
+/// VAT posted, never more. Grid 00 is reduced in proportion to the price
+/// credited.
+pub fn margin_credit(
+    rate: &BigDecimal,
+    sale: &BigDecimal,
+    cost: &BigDecimal,
+    posted: &MarginPosted,
+    before: &BigDecimal,
+    amount: &BigDecimal,
+) -> MarginPosted {
+    let was = remaining(rate, sale, cost, posted, before);
+    let now = remaining(rate, sale, cost, posted, &(before + amount));
+    let zero = BigDecimal::zero();
+    MarginPosted {
+        base: (&was.base - &now.base).max(zero.clone()).with_scale(2),
+        vat: (&was.vat - &now.vat).max(zero.clone()).with_scale(2),
+        purchase: (&was.purchase - &now.purchase).max(zero).with_scale(2),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,6 +125,69 @@ mod tests {
 
     fn d(text: &str) -> BigDecimal {
         BigDecimal::from_str(text).unwrap()
+    }
+
+    fn posted(base: &str, vat: &str, purchase: &str) -> MarginPosted {
+        MarginPosted {
+            base: d(base),
+            vat: d(vat),
+            purchase: d(purchase),
+        }
+    }
+
+    /// Art. 58 §4 WBTW with a price reduction (art. 77 §1 WBTW): the margin
+    /// falls by the amount credited; 100 × 21/121 = 17.36.
+    #[test]
+    fn test_margin_credit_art_77_price_reduction() {
+        let sale = posted("413.22", "86.78", "1000.00");
+        let r = d("21");
+        assert_eq!(
+            margin_credit(
+                &r,
+                &d("1500.00"),
+                &d("1000.00"),
+                &sale,
+                &d("0"),
+                &d("100.00")
+            ),
+            posted("82.64", "17.36", "66.67")
+        );
+        // A second reduction of 100 after the first.
+        assert_eq!(
+            margin_credit(
+                &r,
+                &d("1500.00"),
+                &d("1000.00"),
+                &sale,
+                &d("100.00"),
+                &d("100.00")
+            ),
+            posted("82.65", "17.35", "66.66")
+        );
+    }
+
+    /// Crediting the whole sale takes back exactly what was posted, also in
+    /// steps, and never more.
+    #[test]
+    fn test_margin_credit_full_takes_back_what_was_posted() {
+        let sale = posted("413.22", "86.78", "1000.00");
+        let r = d("21");
+        let (n, c) = (d("1500.00"), d("1000.00"));
+        assert_eq!(margin_credit(&r, &n, &c, &sale, &d("0"), &n), sale);
+        // 600 (the margin is gone after 500) and then the rest.
+        let first = margin_credit(&r, &n, &c, &sale, &d("0"), &d("600.00"));
+        assert_eq!(
+            (first.vat.clone(), first.base.clone()),
+            (d("86.78"), d("413.22"))
+        );
+        let rest = margin_credit(&r, &n, &c, &sale, &d("600.00"), &d("900.00"));
+        assert_eq!(rest.vat, d("0.00"));
+        assert_eq!(&first.purchase + &rest.purchase, d("1000.00"));
+        // More than the sale: nothing more.
+        assert_eq!(
+            margin_credit(&r, &n, &c, &sale, &n, &d("10.00")),
+            posted("0.00", "0.00", "0.00")
+        );
     }
 
     /// Art. 58 §4 WBTW: VAT 21/121 of the margin, the base is the margin

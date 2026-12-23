@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { amountToApi, defaultBase } from "./form";
+import { amountToApi, defaultBase, looksDeductedTwice } from "./form";
 
 describe("import declaration form", () => {
     // Art. 34 WBTW: customs value plus duties plus transport to the first
@@ -43,5 +43,13 @@ describe("import declaration form", () => {
         expect(amountToApi("1.234,5")).toBe("1234.50");
         expect(amountToApi("")).toBe("");
         expect(amountToApi(" 12x ")).toBe("12x");
+    });
+
+    // The forwarder re-invoices the import VAT: deducted twice.
+    it("warns when the invoice deducts the declaration's VAT again", () => {
+        expect(looksDeductedTwice(["254.10"], ["254.10", null])).toBe(true);
+        expect(looksDeductedTwice(["254.10"], ["21.00"])).toBe(false);
+        expect(looksDeductedTwice(["0.00"], ["0.00"])).toBe(false);
+        expect(looksDeductedTwice([], ["254.10"])).toBe(false);
     });
 });

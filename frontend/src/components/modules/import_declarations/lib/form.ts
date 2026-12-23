@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { centsToApi, parseAmount } from "@/lib/amount";
+import { apiToCents, centsToApi, parseAmount } from "@/lib/amount";
 
 /** The amounts typed in that make up the base of the import. */
 export interface AmountFields {
@@ -40,4 +40,20 @@ export function defaultBase(form: AmountFields): number | null {
     );
     if (parts.some((p) => p === null)) return null;
     return parts.reduce<number>((sum, p) => sum + (p ?? 0), 0);
+}
+
+/**
+ * A cheap check for the forwarder risk: the forwarder re-invoices the
+ * import VAT it paid, and that line booked as deductible VAT next to the
+ * declaration deducts the VAT twice. True when a deductible VAT amount of
+ * the purchase invoice equals the VAT of one of its declarations.
+ */
+export function looksDeductedTwice(
+    declarationVat: readonly string[],
+    deductibleVat: readonly (string | null | undefined)[],
+): boolean {
+    const declared = new Set(
+        declarationVat.map((v) => apiToCents(v)).filter((c) => c !== 0),
+    );
+    return deductibleVat.some((v) => declared.has(apiToCents(v)));
 }

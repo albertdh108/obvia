@@ -30,7 +30,7 @@ use crate::tenant::sales::document::{ONLY_DRAFT, VersionInput};
 use crate::tenant::vat_regimes::imports::dto::ImportDeclarationInput;
 use crate::tenant::vat_regimes::imports::model::ImportDeclarationView;
 use crate::tenant::vat_regimes::imports::repository::{
-    DraftOutcome, ImportFinalizeOutcome, UNMAPPED_IMPORT,
+    DraftOutcome, ImportFinalizeOutcome, LinkCheck, UNMAPPED_IMPORT,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -42,7 +42,12 @@ pub const IMPORT_PAID_TO_MISSING: &str =
 pub const IMPORT_SETTINGS_INCOMPLETE: &str = "A számlázási beállítások hiányosak (beszerzési napló, szállítók számlája, levonható áfa, fizetendő áfa)";
 pub const IMPORT_CONTACT_NOT_FOUND: &str = "A partner nem található";
 pub const IMPORT_PURCHASE_NOT_FOUND: &str =
-    "A beszerzési számla nem található, vagy jóváíró számla";
+    "Csak végleges beszerzési számla csatolható (jóváíró számla nem)";
+pub const IMPORT_PURCHASE_OTHER_SUPPLIER: &str =
+    "Csak a nyilatkozat szállítójának számlái csatolhatók";
+pub const IMPORT_PURCHASE_LINKED: &str =
+    "A beszerzési számla már egy másik vámáru-nyilatkozathoz tartozik";
+pub const IMPORT_NUMBER_TAKEN: &str = "Ilyen számú vámáru-nyilatkozat már létezik";
 pub const IMPORT_DELETED: &str = "A vámáru-nyilatkozat törölve";
 
 fn not_found() -> AccountingServiceError {
@@ -110,12 +115,26 @@ where
         if !repo.contacts_exist(&contacts).await? {
             return Err(AccountingServiceError::Rule(IMPORT_CONTACT_NOT_FOUND));
         }
-        if !repo
-            .purchase_invoices_exist(&draft.purchase_invoice_ids)
+        if repo
+            .document_number_taken(&draft.document_number, input.id)
             .await?
         {
             return Err(AccountingServiceError::Fields(
-                json!({"purchase_invoice_ids": IMPORT_PURCHASE_NOT_FOUND}),
+                json!({"document_number": IMPORT_NUMBER_TAKEN}),
+            ));
+        }
+        let link_error = match repo
+            .purchase_invoices_linkable(&draft.purchase_invoice_ids, draft.supplier_id, input.id)
+            .await?
+        {
+            LinkCheck::Ok => None,
+            LinkCheck::NotFinalInvoice => Some(IMPORT_PURCHASE_NOT_FOUND),
+            LinkCheck::OtherSupplier => Some(IMPORT_PURCHASE_OTHER_SUPPLIER),
+            LinkCheck::OnOtherDeclaration => Some(IMPORT_PURCHASE_LINKED),
+        };
+        if let Some(message) = link_error {
+            return Err(AccountingServiceError::Fields(
+                json!({"purchase_invoice_ids": message}),
             ));
         }
         let deferred = match draft.deferred {

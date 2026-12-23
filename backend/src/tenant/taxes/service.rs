@@ -102,6 +102,12 @@ impl From<TaxesServiceError> for AppError {
                     json!({"message": value.to_string()}),
                 )
             }
+            TaxesServiceError::Repository(RepositoryError::VatRule(message)) => Self::new(
+                Level::DEBUG,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                AppErrorVisibility::UserFacing,
+                json!({"message": message}),
+            ),
             TaxesServiceError::Repository(RepositoryError::Database(sqlx::Error::RowNotFound)) => {
                 Self::new(
                     Level::DEBUG,

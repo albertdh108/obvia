@@ -1324,6 +1324,8 @@ export const en: Translation = {
         other_beneficiaries_account: "Other beneficiaries account",
     },
     imports: {
+        vat_twice:
+            "This invoice deducts VAT for the same amount as the import declaration. If the forwarder re-invoices the import VAT, do not book that line as deductible VAT (book it on 440): it is already deducted through the declaration.",
         title: "Import declaration",
         new: "New import declaration",
         intro: "The customs declaration (single administrative document) of goods from outside the EU, the United Kingdom included. The goods themselves are on the supplier's purchase invoice; this records the import VAT.",
@@ -1353,7 +1355,7 @@ export const en: Translation = {
         vat_amount_hint: "As on the declaration.",
         purchase_invoices: "Purchase invoices",
         purchase_invoices_hint:
-            "The supplier's invoices for the goods of this declaration.",
+            "The supplier's final invoices for the goods of this declaration; an invoice belongs to one declaration. The forwarder's invoice is not linked.",
         total_net: "Net amount",
         add_invoice: "Link invoice",
         choose_invoice: "Choose a purchase invoice",

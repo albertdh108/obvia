@@ -30,6 +30,9 @@ use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
+/// The tax is on final documents whose VAT return grids are recorded.
+pub const TAX_VAT_FACTS_FIXED: &str = "Az adókulcsot már végleges bizonylat használja: az ügylet fajtája és a kulcs nem módosítható; hozz létre új adókulcsot";
+
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait TaxesRepository: Send + Sync {
@@ -282,6 +285,25 @@ impl TaxesRepository for PgPool {
             Some(v) => Some(v.as_f64()?),
             None => None,
         };
+        // The supply kind and the rate decide the VAT return grids: fixed
+        // once a final document with recorded grids uses the tax, so the
+        // return cannot drift from the books (the taxes_vat_facts_guard
+        // trigger enforces the same).
+        let fixed: Option<bool> = sqlx::query_scalar(
+            "SELECT (supply_kind IS DISTINCT FROM $2 OR rate IS DISTINCT FROM $3::numeric
+                     OR is_rate_applicable IS DISTINCT FROM $4)
+                    AND tax_vat_facts_fixed(id)
+             FROM taxes WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .bind(&tax_user_input.supply_kind)
+        .bind(tax_rate)
+        .bind(tax_user_input.is_rate_applicable)
+        .fetch_optional(self)
+        .await?;
+        if fixed == Some(true) {
+            return Err(RepositoryError::VatRule(TAX_VAT_FACTS_FIXED));
+        }
         Ok(sqlx::query_as::<_, Tax>(
             r#"
             UPDATE taxes

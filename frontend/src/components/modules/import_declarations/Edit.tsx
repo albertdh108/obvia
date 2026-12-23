@@ -211,7 +211,14 @@ function Edit() {
                 handleApiResult(result, {
                     onSuccess: ({ data }) => {
                         const options = data
-                            .filter((p) => p.kind === "invoice")
+                            // Final invoices of the declaration's supplier
+                            // (the server checks the same).
+                            .filter(
+                                (p) =>
+                                    p.kind === "invoice" &&
+                                    p.status === "final" &&
+                                    p.supplier_id === form.supplier_id,
+                            )
                             .map((p) => ({
                                 id: p.id,
                                 display_number: p.display_number ?? null,

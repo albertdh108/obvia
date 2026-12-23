@@ -1330,6 +1330,8 @@ export const hu = {
         other_beneficiaries_account: "Egyéb jogosultak számla",
     },
     imports: {
+        vat_twice:
+            "Ez a számla ugyanannyi áfát von le, mint a vámáru-nyilatkozat. Ha a szállítmányozó továbbszámlázza az importáfát, azt a tételt ne könyvelje levonható áfaként (440-re): az már a nyilatkozaton keresztül levonásra került.",
         title: "Vámáru-nyilatkozat",
         new: "Új vámáru-nyilatkozat",
         intro: "Az EU-n kívülről (az Egyesült Királyságot is beleértve) érkező áruk vámáru-nyilatkozata (egységes vámokmány). Maguk az áruk a beszállító bejövő számláján vannak; itt az importáfa kerül rögzítésre.",
@@ -1359,7 +1361,8 @@ export const hu = {
         vat_amount: "Importáfa",
         vat_amount_hint: "Ahogy a nyilatkozaton szerepel.",
         purchase_invoices: "Bejövő számlák",
-        purchase_invoices_hint: "A beszállító számlái a nyilatkozat áruiról.",
+        purchase_invoices_hint:
+            "A beszállító végleges számlái a nyilatkozat áruiról; egy számla egy nyilatkozathoz tartozik. A szállítmányozó számláját nem kell csatolni.",
         total_net: "Nettó összeg",
         add_invoice: "Számla csatolása",
         choose_invoice: "Válasszon bejövő számlát",
