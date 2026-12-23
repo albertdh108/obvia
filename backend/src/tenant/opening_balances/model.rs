@@ -126,6 +126,10 @@ pub struct ImportError {
 pub struct ImportResult {
     pub lines: Vec<ImportedLine>,
     pub errors: Vec<ImportError>,
+    /// The separator used: given, or detected (`;`, `,` or a tab).
+    pub separator: String,
+    /// Whether the first line was read as a header and skipped.
+    pub header: bool,
 }
 
 /// An open item of a posted opening balance.

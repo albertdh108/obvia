@@ -21,7 +21,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link, useParams } from "react-router";
 import { CircleX, Lock, Plus, Save, Trash, Upload, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, Label } from "@/components/ui";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
     AlertDialog,
@@ -77,6 +77,10 @@ import type {
     OpeningErrors,
 } from "./lib/schemas";
 import { get, importCsv, post, remove, save } from "./lib/slice";
+import type { CsvOptions } from "./lib/service";
+
+const SELECT =
+    "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
 import { Can } from "@/components/modules/access/Can";
 
 type Confirm = "post" | "delete" | null;
@@ -90,6 +94,12 @@ export default function OpeningBalance() {
     const [data, setData] = React.useState<Balance | null>(null);
     const [lines, setLines] = React.useState<LineForm[]>([]);
     const [importErrors, setImportErrors] = React.useState<ImportError[]>([]);
+    /** The last file read and how it was read, to read it again otherwise. */
+    const [csv, setCsv] = React.useState<{
+        file: File;
+        separator: string;
+        header: boolean;
+    } | null>(null);
     const [dirty, setDirty] = React.useState(false);
     const [confirm, setConfirm] = React.useState<Confirm>(null);
     const [busy, setBusy] = React.useState(false);
@@ -237,10 +247,10 @@ export default function OpeningBalance() {
         });
     };
 
-    const handleImport = async (file: File) => {
+    const handleImport = async (file: File, options?: CsvOptions) => {
         setBusy(true);
         const result = await dispatch(
-            importCsv({ fiscal_year_id: id, file }),
+            importCsv({ fiscal_year_id: id, file, options }),
         ).unwrap();
         setBusy(false);
         handleApiResult(result, {
@@ -254,6 +264,14 @@ export default function OpeningBalance() {
                 });
                 setLines(read.length > 0 ? read : [emptyLine()]);
                 setImportErrors(imported.errors ?? []);
+                setCsv({
+                    file,
+                    separator:
+                        imported.separator === "\t"
+                            ? "tab"
+                            : (imported.separator ?? ";"),
+                    header: imported.header ?? false,
+                });
                 setDirty(true);
                 toast.add({
                     type: "success",
@@ -383,6 +401,56 @@ export default function OpeningBalance() {
                             <p className="text-xs text-muted-foreground">
                                 {t("opening_balance.csv_columns")}
                             </p>
+                            {csv ? (
+                                <div
+                                    className="flex flex-wrap items-center gap-4 text-sm"
+                                    data-testid="csv-options"
+                                >
+                                    <span className="text-muted-foreground">
+                                        {t("opening_balance.csv_read_as")}
+                                    </span>
+                                    <Label className="gap-2">
+                                        {t("opening_balance.csv_separator")}
+                                        <select
+                                            className={SELECT}
+                                            value={csv.separator}
+                                            disabled={busy}
+                                            onChange={(e) => {
+                                                handleImport(csv.file, {
+                                                    separator: e.target.value,
+                                                    header: csv.header,
+                                                }).catch(() => undefined);
+                                            }}
+                                        >
+                                            <option value=";">
+                                                {t(
+                                                    "opening_balance.csv_semicolon",
+                                                )}
+                                            </option>
+                                            <option value=",">
+                                                {t("opening_balance.csv_comma")}
+                                            </option>
+                                            <option value="tab">
+                                                {t("opening_balance.csv_tab")}
+                                            </option>
+                                        </select>
+                                    </Label>
+                                    <Label className="gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={csv.header}
+                                            disabled={busy}
+                                            onChange={(e) => {
+                                                handleImport(csv.file, {
+                                                    separator: csv.separator,
+                                                    header: e.target.checked,
+                                                }).catch(() => undefined);
+                                            }}
+                                        />
+                                        {t("opening_balance.csv_header")}
+                                    </Label>
+                                </div>
+                            ) : null}
                         </>
                     ) : null}
 

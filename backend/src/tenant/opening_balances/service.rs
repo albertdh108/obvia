@@ -22,7 +22,7 @@ use crate::common::error::RepositoryError;
 use crate::common::i18n::tr;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
-use crate::tenant::opening_balances::csv::read_csv;
+use crate::tenant::opening_balances::csv::{CsvOptions, read_csv};
 use crate::tenant::opening_balances::dto::{
     LineData, LineDraft, OpenItemsQuery, PostInput, SaveInput, parse_id, parse_version,
 };
@@ -98,6 +98,7 @@ pub trait OpeningBalancesService {
     fn import(
         &self,
         data: Vec<u8>,
+        options: CsvOptions,
     ) -> impl Future<Output = AccountingServiceResult<ImportResult>> + Send;
     fn post(
         &self,
@@ -239,14 +240,18 @@ where
         }
     }
 
-    async fn import(&self, data: Vec<u8>) -> AccountingServiceResult<ImportResult> {
+    async fn import(
+        &self,
+        data: Vec<u8>,
+        options: CsvOptions,
+    ) -> AccountingServiceResult<ImportResult> {
         let tenant = self.active_tenant()?;
         let contacts = self
             .module()
             .opening_balances_repo(tenant)?
             .import_contacts()
             .await?;
-        read_csv(&data, &contacts).map_err(|e| field("file", e))
+        read_csv(&data, &contacts, options).map_err(|e| field("file", e))
     }
 
     async fn post(&self, input: &PostInput) -> AccountingServiceResult<OpeningBalanceView> {

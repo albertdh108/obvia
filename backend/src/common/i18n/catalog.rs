@@ -4457,4 +4457,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Het voorraaditem van een reservering kan niet gewijzigd worden",
         fr: "L’article de stock d’une réservation ne peut pas être modifié",
     },
+    Entry {
+        hu: "Érvénytelen összeg (tizedesjel vagy ezres tagolás hibás): {0}",
+        en: "Invalid amount (wrong decimal separator or thousands grouping): {0}",
+        nl: "Ongeldig bedrag (verkeerd decimaalteken of verkeerde groepering per duizend): {0}",
+        fr: "Montant invalide (séparateur décimal ou groupement des milliers incorrect) : {0}",
+    },
+    Entry {
+        hu: "A sor nem olvasható (idézőjelek?)",
+        en: "The line cannot be read (quotes?)",
+        nl: "De regel kan niet gelezen worden (aanhalingstekens?)",
+        fr: "La ligne ne peut pas être lue (guillemets ?)",
+    },
+    Entry {
+        hu: "Érvénytelen beállítás",
+        en: "Invalid setting",
+        nl: "Ongeldige instelling",
+        fr: "Paramètre invalide",
+    },
 ];

@@ -1698,6 +1698,12 @@ export const en: Translation = {
         hint: "Enter the balances from your previous accounts. Enter open invoices of customers and suppliers one by one, with their number: they can then be matched with a bank payment.",
         import: "Import CSV",
         add_line: "Add line",
+        csv_read_as: "Read with:",
+        csv_separator: "Separator",
+        csv_semicolon: "Semicolon (;)",
+        csv_comma: "Comma (,)",
+        csv_tab: "Tab",
+        csv_header: "First line is a header (skipped)",
         csv_columns:
             "Columns of the CSV file: account; VAT number or name of the customer or supplier; debit; credit; invoice number; invoice date; due date; structured reference.",
         import_errors: "These lines of the file could not be read:",

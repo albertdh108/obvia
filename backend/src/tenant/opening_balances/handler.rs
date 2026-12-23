@@ -24,8 +24,8 @@ use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::accounting_error::AccountingServiceError;
-use crate::tenant::bank_statements::dto::ImportForm;
 use crate::tenant::bank_statements::service::FILE_TOO_LARGE;
+use crate::tenant::opening_balances::csv::CsvOptions;
 use crate::tenant::opening_balances::dto::{
     OpenItemsQuery, PostInput, REQUIRED, SaveInput, YearQuery,
 };
@@ -96,7 +96,39 @@ pub async fn save<A: AppStateInterface>(
     respond(app_state, StatusCode::OK, result).await
 }
 
-async fn read_file(mut multipart: Multipart) -> Result<Vec<u8>, AccountingServiceError> {
+/// The form of `/import` (multipart/form-data).
+#[allow(dead_code)]
+#[derive(utoipa::ToSchema)]
+pub struct OpeningImportForm {
+    /// The CSV file.
+    #[schema(value_type = String, format = Binary)]
+    pub file: Vec<u8>,
+    /// `;`, `,` or `tab`; detected when left out.
+    pub separator: Option<String>,
+    /// `true`: the first line is a header and is skipped; `false`: it is a
+    /// line; detected when left out.
+    pub header: Option<bool>,
+}
+
+/// Separator and header chosen on the screen, if any.
+fn csv_option(options: &mut CsvOptions, name: &str, value: &str) -> Result<(), &'static str> {
+    match (name, value.trim()) {
+        (_, "") => {}
+        ("separator", ";") => options.separator = Some(b';'),
+        ("separator", ",") => options.separator = Some(b','),
+        ("separator", "tab" | "\t") => options.separator = Some(b'\t'),
+        ("header", "true") => options.header = Some(true),
+        ("header", "false") => options.header = Some(false),
+        _ => return Err(OPTION_INVALID),
+    }
+    Ok(())
+}
+
+pub const OPTION_INVALID: &str = "Érvénytelen beállítás";
+
+async fn read_file(
+    mut multipart: Multipart,
+) -> Result<(Vec<u8>, CsvOptions), AccountingServiceError> {
     let file_error = |message: &str| AccountingServiceError::Fields(json!({ "file": message }));
     let upload_error = |e: axum::extract::multipart::MultipartError| {
         if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
@@ -106,19 +138,27 @@ async fn read_file(mut multipart: Multipart) -> Result<Vec<u8>, AccountingServic
         }
     };
     let mut file = None;
+    let mut options = CsvOptions::default();
     while let Some(field) = multipart.next_field().await.map_err(upload_error)? {
-        if field.name() == Some("file") {
-            file = Some(field.bytes().await.map_err(upload_error)?.to_vec());
+        match field.name() {
+            Some("file") => file = Some(field.bytes().await.map_err(upload_error)?.to_vec()),
+            Some(name @ ("separator" | "header")) => {
+                let name = name.to_string();
+                let value = field.text().await.map_err(upload_error)?;
+                csv_option(&mut options, &name, &value)
+                    .map_err(|message| AccountingServiceError::Fields(json!({ name: message })))?;
+            }
+            _ => {}
         }
     }
-    file.ok_or_else(|| file_error(REQUIRED))
+    Ok((file.ok_or_else(|| file_error(REQUIRED))?, options))
 }
 
 #[utoipa::path(
     post, path = "/api/opening_balances/import", tag = "Accounting",
     summary = "Read opening balance lines from a CSV file (at most 5 MB); nothing is saved",
-    description = "multipart/form-data with the field `file`. Columns: account; contact (VAT number or exact name); debit; credit; document number; document date; due date; payment reference. Separator `;` or `,`, optional header line. Returns the lines read and the errors per line number.",
-    request_body(content = ImportForm, content_type = "multipart/form-data"),
+    description = "multipart/form-data with the field `file`, optionally `separator` (`;`, `,` or `tab`) and `header` (`true`/`false`). Columns: account; contact (VAT number or exact name); debit; credit; document number; document date; due date; payment reference. Fields may be quoted (RFC 4180). Separator and header are detected when not given; the result gives the ones used. UTF-8 (BOM allowed) or Windows-1252. Amounts with a wrong grouping (e.g. `12.34,56`) are refused per line with the text of the file. Returns the lines read and the errors per line number.",
+    request_body(content = OpeningImportForm, content_type = "multipart/form-data"),
     security(("bearer_auth" = [])),
     responses(
         (status = 200, description = "Lines and errors", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::opening_balances::model::ImportResult>),
@@ -136,9 +176,9 @@ pub async fn import<A: AppStateInterface>(
     _client_context: ClientContext,
     multipart: Multipart,
 ) -> HandlerResult {
-    let data = map_handler_err(read_file(multipart).await, app_state.clone()).await?;
+    let (data, options) = map_handler_err(read_file(multipart).await, app_state.clone()).await?;
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.import(data).await, app_state.clone()).await?;
+    let result = map_handler_err(service.import(data, options).await, app_state.clone()).await?;
     respond(app_state, StatusCode::OK, result).await
 }
 

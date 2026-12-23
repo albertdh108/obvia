@@ -61,6 +61,16 @@ export const remove = createApiThunk(
 );
 export const importCsv = createApiThunk(
     "opening_balances/import",
-    (args: { fiscal_year_id: string; file: File }, token, signal) =>
-        api.importCsv(args.fiscal_year_id, args.file, token, signal),
+    (
+        args: { fiscal_year_id: string; file: File; options?: api.CsvOptions },
+        token,
+        signal,
+    ) =>
+        api.importCsv(
+            args.fiscal_year_id,
+            args.file,
+            token,
+            signal,
+            args.options,
+        ),
 );

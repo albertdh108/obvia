@@ -1710,6 +1710,12 @@ export const fr: Translation = {
         hint: "Saisissez les soldes de votre comptabilité précédente. Saisissez les factures ouvertes des clients et fournisseurs une par une, avec leur numéro : elles pourront ensuite être lettrées avec un paiement bancaire.",
         import: "Importer un CSV",
         add_line: "Ajouter une ligne",
+        csv_read_as: "Lu avec :",
+        csv_separator: "Séparateur",
+        csv_semicolon: "Point-virgule (;)",
+        csv_comma: "Virgule (,)",
+        csv_tab: "Tabulation",
+        csv_header: "La première ligne est un en-tête (ignorée)",
         csv_columns:
             "Colonnes du fichier CSV : compte ; numéro de TVA ou nom du client ou fournisseur ; débit ; crédit ; numéro de facture ; date de facture ; échéance ; communication structurée.",
         import_errors: "Ces lignes du fichier n'ont pas pu être lues :",

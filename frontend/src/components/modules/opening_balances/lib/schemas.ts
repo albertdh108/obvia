@@ -71,6 +71,10 @@ export const importErrorSchema = z.looseObject({
 export const openingImportSchema = z.looseObject({
     lines: z.array(openingLineSchema),
     errors: z.array(importErrorSchema).nullish(),
+    /** The separator used (given or detected): ";", "," or a tab. */
+    separator: z.string().nullish(),
+    /** Whether the first line was read as a header and skipped. */
+    header: z.boolean().nullish(),
 });
 
 /** An open item of the posted opening balance (receivable or payable). */

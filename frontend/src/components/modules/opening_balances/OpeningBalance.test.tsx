@@ -24,6 +24,7 @@ import {
     render,
     screen,
     waitFor,
+    within,
 } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -260,6 +261,31 @@ describe("opening balance", () => {
         });
         expect(screen.getByTestId("total-credit")).toHaveTextContent("50,00");
         expect(screen.getByLabelText("1. sor követel")).toHaveValue("50,00");
+    });
+
+    it("shows how the file was read and reads it again with other settings", async () => {
+        mocks.imported = {
+            lines: [],
+            errors: [{ line: 1, message: "Ismeretlen számla" }],
+            separator: ";",
+            header: true,
+        };
+        render(<OpeningBalance />);
+        await screen.findByTestId("total-debit");
+        const file = new File([";;100;0"], "open.csv", { type: "text/csv" });
+        fireEvent.change(screen.getByTestId("opening-csv"), {
+            target: { files: [file] },
+        });
+        const options = await screen.findByTestId("csv-options");
+        const header = within(options).getByRole("checkbox");
+        expect(header).toBeChecked();
+        expect(within(options).getByRole("combobox")).toHaveValue(";");
+        fireEvent.click(header);
+        await waitFor(() => expect(calls("import")).toHaveLength(2));
+        expect(calls("import")[1].payload).toMatchObject({
+            file,
+            options: { separator: ";", header: false },
+        });
     });
 
     it("shows a posted opening balance read-only with its entry", async () => {

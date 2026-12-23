@@ -19,11 +19,15 @@
 
 //! Reading an opening balance from a CSV file. Columns: account;
 //! contact (VAT number or exact name); debit; credit; document number;
-//! document date; due date; payment reference. Separator `;` or `,`,
-//! fields may be in double quotes, an optional header line. UTF-8, else
-//! read as Windows-1252 (Excel on Windows).
+//! document date; due date; payment reference. Separator `;`, `,` or tab,
+//! fields may be in double quotes (RFC 4180, the `csv` crate), an optional
+//! header line. Separator and header are given by the caller or detected;
+//! the result says which were used, so the screen can show them and read
+//! the file again with others. UTF-8 (with or without BOM), else read as
+//! Windows-1252 (Excel on Windows). Amounts are checked strictly: a
+//! grouping that is not in threes is refused with the text of the file.
 
-use crate::common::i18n::tr;
+use crate::common::i18n::{tr, tr_format};
 use crate::tenant::opening_balances::dto::LineInput;
 use crate::tenant::opening_balances::model::{
     ImportContact, ImportError, ImportResult, ImportedLine,
@@ -34,36 +38,86 @@ pub const TOO_FEW_COLUMNS: &str = "Legalább három oszlop szükséges: számla,
 pub const CONTACT_UNKNOWN: &str = "Nincs partner ezzel az adószámmal vagy névvel";
 pub const CONTACT_AMBIGUOUS: &str =
     "Több partner felel meg ennek (azonos adószám vagy név); javítsa a partnereket";
+pub const AMOUNT_INVALID: &str = "Érvénytelen összeg (tizedesjel vagy ezres tagolás hibás): {0}";
+pub const LINE_UNREADABLE: &str = "A sor nem olvasható (idézőjelek?)";
 
-/// Splits a line on the separator; double quotes keep separators in a field.
-fn split(line: &str, separator: char) -> Vec<String> {
-    let mut fields = Vec::new();
-    let mut field = String::new();
-    let mut quoted = false;
-    let mut chars = line.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' if quoted && chars.peek() == Some(&'"') => {
-                field.push('"');
-                chars.next();
-            }
-            '"' => quoted = !quoted,
-            c if c == separator && !quoted => fields.push(std::mem::take(&mut field)),
-            c => field.push(c),
-        }
-    }
-    fields.push(field);
-    fields.into_iter().map(|f| f.trim().to_string()).collect()
+/// Separators a file may use, in order of preference when two fit equally.
+pub const SEPARATORS: [u8; 3] = [b';', b',', b'\t'];
+
+/// How to read the file; `None` is detected from the file.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CsvOptions {
+    pub separator: Option<u8>,
+    pub header: Option<bool>,
 }
 
-/// `1.234,56`, `1,234.56`, `1234,56` and `1234.56` as `1234.56`.
-pub fn normalize_amount(text: &str) -> String {
-    let text: String = text.chars().filter(|c| !c.is_whitespace()).collect();
-    match (text.rfind('.'), text.rfind(',')) {
-        (Some(dot), Some(comma)) if comma > dot => text.replace('.', "").replace(',', "."),
-        (Some(_), Some(_)) => text.replace(',', ""),
-        _ => text,
+/// An amount as the database reads it (`1234.56`), or Err when the text is
+/// not an amount. Decimal separator `,` or `.`; grouping by `.`, `,`, a
+/// space or `'` only in threes (`1.234.567,89`, `1,234.56`, `1 234,56`).
+/// `12.34,56` and `10 20` are refused, not guessed. One `.` or `,` alone is
+/// the decimal separator (`1234,56`); empty stays empty.
+pub fn normalize_amount(text: &str) -> Result<String, ()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(String::new());
     }
+    let (sign, body) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text),
+    };
+    let grouping_space = |c: char| matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\'');
+    if !body
+        .chars()
+        .all(|c| c.is_ascii_digit() || c == '.' || c == ',' || grouping_space(c))
+    {
+        return Err(());
+    }
+    let dots = body.matches('.').count();
+    let commas = body.matches(',').count();
+    let decimal = match (dots, commas) {
+        (0, 0) => None,
+        (1, 0) => Some('.'),
+        (0, 1) => Some(','),
+        (_, 0) | (0, _) => None,
+        _ => {
+            let last = if body.rfind('.') > body.rfind(',') {
+                '.'
+            } else {
+                ','
+            };
+            if body.matches(last).count() != 1 {
+                return Err(());
+            }
+            Some(last)
+        }
+    };
+    let (integer, fraction) = match decimal.and_then(|d| body.rsplit_once(d)) {
+        Some((integer, fraction)) => (integer, Some(fraction)),
+        None => (body, None),
+    };
+    if fraction.is_some_and(|f| f.is_empty() || !f.chars().all(|c| c.is_ascii_digit())) {
+        return Err(());
+    }
+    let digits: String = integer.chars().filter(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        return Err(());
+    }
+    if let Some(group) = integer.chars().find(|c| !c.is_ascii_digit()) {
+        if integer.chars().any(|c| !c.is_ascii_digit() && c != group) {
+            return Err(());
+        }
+        let mut groups = integer.split(group);
+        let first = groups.next().unwrap_or_default();
+        let in_threes = (1..=3).contains(&first.len())
+            && groups.all(|g| g.len() == 3 && g.chars().all(|c| c.is_ascii_digit()));
+        if !in_threes {
+            return Err(());
+        }
+    }
+    Ok(match fraction {
+        Some(fraction) => format!("{sign}{digits}.{fraction}"),
+        None => format!("{sign}{digits}"),
+    })
 }
 
 /// A VAT number to compare: letters and digits, upper case, a Belgian one
@@ -110,43 +164,126 @@ fn find_contact<'a>(
     }
 }
 
-/// A header line: its first field does not start with a digit.
-fn is_header(fields: &[String]) -> bool {
-    !fields
-        .first()
-        .and_then(|f| f.chars().next())
-        .is_some_and(|c| c.is_ascii_digit())
+/// A record of the file with the line it starts on.
+type Record = (usize, Vec<String>);
+
+/// The records of the text with this separator, blank lines left out; Err
+/// with the line of a record that cannot be read.
+fn records(text: &str, separator: u8) -> Result<Vec<Record>, usize> {
+    let mut reader = csv::ReaderBuilder::new()
+        .delimiter(separator)
+        .has_headers(false)
+        .flexible(true)
+        .trim(csv::Trim::All)
+        .from_reader(text.as_bytes());
+    // The line a record starts on, from its byte offset: the position the
+    // reader gives includes the blank lines skipped before the record.
+    let line_at = |position: Option<&csv::Position>| {
+        let start = position.map_or(0, |p| usize::try_from(p.byte()).unwrap_or(0));
+        let bytes = text.as_bytes();
+        let start = (start..bytes.len())
+            .find(|&i| !matches!(bytes[i], b'\r' | b'\n'))
+            .unwrap_or(bytes.len());
+        1 + bytes[..start].iter().filter(|&&b| b == b'\n').count()
+    };
+    let mut rows = Vec::new();
+    for record in reader.records() {
+        let record = record.map_err(|e| line_at(e.position()))?;
+        let line = line_at(record.position());
+        let fields: Vec<String> = record.iter().map(str::to_string).collect();
+        if fields.iter().any(|f| !f.is_empty()) {
+            rows.push((line, fields));
+        }
+    }
+    Ok(rows)
 }
 
-/// The lines of the file, or why the file cannot be read at all.
-pub fn read_csv(data: &[u8], contacts: &[ImportContact]) -> Result<ImportResult, &'static str> {
-    let text = match std::str::from_utf8(data) {
+/// The separator that reads the first lines best: no stray quotes, most
+/// lines with at least three columns, then most columns; `;` first on a tie.
+fn detect_separator(text: &str) -> u8 {
+    let score = |separator: u8| match records(text, separator) {
+        Err(_) => (false, 0, 0),
+        Ok(rows) => {
+            let sample = &rows[..rows.len().min(20)];
+            let clean = sample
+                .iter()
+                .all(|(_, f)| f.iter().all(|f| !f.contains('"')));
+            let wide = sample.iter().filter(|(_, f)| f.len() >= 3).count();
+            (clean, wide, sample.first().map_or(0, |(_, f)| f.len()))
+        }
+    };
+    let mut best = SEPARATORS[0];
+    let mut best_score = score(best);
+    for separator in &SEPARATORS[1..] {
+        let candidate = score(*separator);
+        if candidate > best_score {
+            best = *separator;
+            best_score = candidate;
+        }
+    }
+    best
+}
+
+/// A header line: no account number first and text, not an amount, in the
+/// debit column (and in the credit column if there is one). `;;100;0` is a
+/// line with a missing account, not a header.
+fn is_header(fields: &[String]) -> bool {
+    let account_first = fields
+        .first()
+        .and_then(|f| f.chars().next())
+        .is_some_and(|c| c.is_ascii_digit());
+    let not_amount = |f: &String| normalize_amount(f).is_err();
+    let debit_text = fields
+        .get(2)
+        .is_some_and(|f| !f.is_empty() && not_amount(f));
+    let credit_not_amount = fields.get(3).is_none_or(|f| f.is_empty() || not_amount(f));
+    !account_first && debit_text && credit_not_amount
+}
+
+/// The text of the file: UTF-8 (a BOM is dropped), else Windows-1252.
+fn decode(data: &[u8]) -> std::borrow::Cow<'_, str> {
+    let data = data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(data);
+    match std::str::from_utf8(data) {
         Ok(text) => std::borrow::Cow::Borrowed(text),
         Err(_) => {
             encoding_rs::WINDOWS_1252
                 .decode_without_bom_handling(data)
                 .0
         }
+    }
+}
+
+/// The lines of the file, or why the file cannot be read at all.
+pub fn read_csv(
+    data: &[u8],
+    contacts: &[ImportContact],
+    options: CsvOptions,
+) -> Result<ImportResult, &'static str> {
+    let text = decode(data);
+    if text.trim().is_empty() {
+        return Err(FILE_EMPTY);
+    }
+    let separator = options.separator.unwrap_or_else(|| detect_separator(&text));
+    let mut result = ImportResult {
+        separator: char::from(separator).to_string(),
+        ..ImportResult::default()
     };
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let rows: Vec<(usize, &str)> = text
-        .lines()
-        .enumerate()
-        .map(|(i, line)| (i + 1, line))
-        .filter(|(_, line)| !line.trim().is_empty())
-        .collect();
+    let rows = match records(&text, separator) {
+        Ok(rows) => rows,
+        Err(line) => {
+            result.errors.push(ImportError {
+                line,
+                message: tr(LINE_UNREADABLE),
+            });
+            return Ok(result);
+        }
+    };
     let Some((_, first)) = rows.first() else {
         return Err(FILE_EMPTY);
     };
-    let separator = if first.matches(';').count() >= first.matches(',').count() {
-        ';'
-    } else {
-        ','
-    };
-    let mut result = ImportResult::default();
-    for (index, (number, line)) in rows.iter().enumerate() {
-        let fields = split(line, separator);
-        if index == 0 && is_header(&fields) {
+    result.header = options.header.unwrap_or_else(|| is_header(first));
+    for (index, (number, fields)) in rows.iter().enumerate() {
+        if index == 0 && result.header {
             continue;
         }
         let mut problem = |message: String| {
@@ -160,6 +297,17 @@ pub fn read_csv(data: &[u8], contacts: &[ImportContact]) -> Result<ImportResult,
             continue;
         }
         let field = |i: usize| fields.get(i).cloned().unwrap_or_default();
+        let debit = normalize_amount(&field(2));
+        let credit = normalize_amount(&field(3));
+        if debit.is_err() || credit.is_err() {
+            let wrong: Vec<String> = [(2, debit.is_err()), (3, credit.is_err())]
+                .into_iter()
+                .filter(|(_, wrong)| *wrong)
+                .map(|(i, _)| tr_format(AMOUNT_INVALID, field(i)))
+                .collect();
+            problem(wrong.join("; "));
+            continue;
+        }
         let contact = match field(1) {
             text if text.is_empty() => None,
             text => match find_contact(&text, contacts) {
@@ -173,8 +321,8 @@ pub fn read_csv(data: &[u8], contacts: &[ImportContact]) -> Result<ImportResult,
         let input = LineInput {
             account_code: field(0),
             contact_id: contact.map(|c| c.id.to_string()).unwrap_or_default(),
-            debit: normalize_amount(&field(2)),
-            credit: normalize_amount(&field(3)),
+            debit: debit.unwrap_or_default(),
+            credit: credit.unwrap_or_default(),
             document_number: field(4),
             document_date: field(5),
             due_date: field(6),
@@ -228,12 +376,149 @@ mod tests {
         ]
     }
 
+    const AUTO: CsvOptions = CsvOptions {
+        separator: None,
+        header: None,
+    };
+
     #[test]
     fn amounts() {
-        assert_eq!(normalize_amount("1.234,56"), "1234.56");
-        assert_eq!(normalize_amount("1,234.56"), "1234.56");
-        assert_eq!(normalize_amount("1234,56"), "1234,56");
-        assert_eq!(normalize_amount(" 12 "), "12");
+        for (text, amount) in [
+            ("1.234,56", "1234.56"),
+            ("1,234.56", "1234.56"),
+            ("1234,56", "1234.56"),
+            ("1234.56", "1234.56"),
+            (" 12 ", "12"),
+            ("1 234,56", "1234.56"),
+            ("1\u{a0}234,56", "1234.56"),
+            ("1.234.567,89", "1234567.89"),
+            ("1,234,567.89", "1234567.89"),
+            ("1'234.50", "1234.50"),
+            ("-10,00", "-10.00"),
+            ("", ""),
+        ] {
+            assert_eq!(normalize_amount(text), Ok(amount.to_string()), "{text}");
+        }
+        for text in [
+            "12.34,56",
+            "10 20",
+            "1.23.456",
+            "1,234,56",
+            "12,3456.7",
+            "1.2.3",
+            "1,",
+            ",5",
+            "1 234 5",
+            "12a",
+            "+5",
+            "1.234,5.6",
+            "1  234",
+        ] {
+            assert_eq!(normalize_amount(text), Err(()), "{text}");
+        }
+    }
+
+    /// The cases of issue #8.
+    #[test]
+    fn invalid_grouping_is_reported_with_the_original_text() {
+        let result = read_csv(b"400;;12.34,56\n400;;10 20\n", &[], AUTO).unwrap();
+        assert_eq!(result.lines, vec![]);
+        let errors: Vec<(usize, &str)> = result
+            .errors
+            .iter()
+            .map(|e| (e.line, e.message.as_str()))
+            .collect();
+        assert_eq!(
+            errors,
+            vec![
+                (
+                    1,
+                    "Érvénytelen összeg (tizedesjel vagy ezres tagolás hibás): 12.34,56"
+                ),
+                (
+                    2,
+                    "Érvénytelen összeg (tizedesjel vagy ezres tagolás hibás): 10 20"
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_first_line_without_account_is_a_line_not_a_header() {
+        let result = read_csv(b";;100;0\n550;;;100\n", &[], AUTO).unwrap();
+        assert!(!result.header);
+        assert_eq!(result.lines.len(), 1);
+        assert_eq!(result.errors.len(), 1);
+        assert_eq!(result.errors[0].line, 1);
+    }
+
+    #[test]
+    fn quoted_commas_stay_in_their_field() {
+        let mut contacts = contacts();
+        contacts.push(ImportContact {
+            id: Uuid::from_u128(9),
+            name: "Atelier, Brussel, Noord".into(),
+            vat_number: None,
+        });
+        let result = read_csv(b"400;\"Atelier, Brussel, Noord\";10,00\n", &contacts, AUTO).unwrap();
+        assert_eq!(result.separator, ";");
+        assert!(!result.header);
+        assert_eq!(result.errors, vec![]);
+        assert_eq!(result.lines[0].contact_id, Some(Uuid::from_u128(9)));
+        assert_eq!(format!("{:.2}", result.lines[0].debit), "10.00");
+    }
+
+    #[test]
+    fn us_file_with_commas_and_quotes() {
+        let file = "account,contact,debit,credit\n\
+                    550,,\"1,210.00\",\n\
+                    100,,,\"1,210.00\"\n";
+        let result = read_csv(file.as_bytes(), &[], AUTO).unwrap();
+        assert_eq!(result.separator, ",");
+        assert!(result.header);
+        assert_eq!(result.errors, vec![]);
+        assert_eq!(format!("{:.2}", result.lines[0].debit), "1210.00");
+        assert_eq!(format!("{:.2}", result.lines[1].credit), "1210.00");
+    }
+
+    #[test]
+    fn separator_and_header_can_be_given() {
+        // Detected: header skipped. Given: the first line is a line (and
+        // wrong), the line numbers stay those of the file.
+        let file = "rekening;klant;debet\n550;;10\n";
+        let auto = read_csv(file.as_bytes(), &[], AUTO).unwrap();
+        assert!(auto.header);
+        assert_eq!(auto.lines.len(), 1);
+        let given = CsvOptions {
+            separator: Some(b';'),
+            header: Some(false),
+        };
+        let result = read_csv(file.as_bytes(), &[], given).unwrap();
+        assert!(!result.header);
+        assert_eq!(result.lines.len(), 1);
+        assert_eq!(result.errors[0].line, 1);
+        // A tab-separated file.
+        let result = read_csv(b"550\t\t10\n", &[], AUTO).unwrap();
+        assert_eq!(result.separator, "\t");
+        assert_eq!(result.lines.len(), 1);
+    }
+
+    #[test]
+    fn utf8_bom_is_dropped() {
+        let mut file = b"\xef\xbb\xbf".to_vec();
+        file.extend_from_slice("rekening;klant;debet\n550;;1.210,00\n".as_bytes());
+        let result = read_csv(&file, &[], AUTO).unwrap();
+        assert!(result.header);
+        assert_eq!(result.errors, vec![]);
+        assert_eq!(result.lines[0].account_code, "550");
+    }
+
+    #[test]
+    fn line_numbers_count_blank_and_multi_line_records() {
+        let file = "550;;10\n\n400;\"Twee\nregels\";5\n499;;x\n";
+        let result = read_csv(file.as_bytes(), &contacts(), AUTO).unwrap();
+        let lines: Vec<usize> = result.errors.iter().map(|e| e.line).collect();
+        assert_eq!(lines, vec![3, 5]);
     }
 
     #[test]
@@ -243,7 +528,7 @@ mod tests {
                     \n\
                     400;0123456749;121;;F-17;15/11/2026;;+++090/9337/55493+++\n\
                     100;;;\"1.331,00\"\n";
-        let result = read_csv(file.as_bytes(), &contacts()).unwrap();
+        let result = read_csv(file.as_bytes(), &contacts(), AUTO).unwrap();
         assert_eq!(result.errors, vec![]);
         assert_eq!(result.lines.len(), 3);
         assert_eq!(format!("{:.2}", result.lines[0].debit), "1210.00");
@@ -259,7 +544,7 @@ mod tests {
     #[test]
     fn reports_lines_with_errors() {
         let file = "550,,10.00\n400,Twee,5\n400,Niemand,5\n499,,x\n12\n";
-        let result = read_csv(file.as_bytes(), &contacts()).unwrap();
+        let result = read_csv(file.as_bytes(), &contacts(), AUTO).unwrap();
         assert_eq!(result.lines.len(), 1);
         let lines: Vec<usize> = result.errors.iter().map(|e| e.line).collect();
         assert_eq!(lines, vec![2, 3, 4, 5]);
@@ -270,7 +555,7 @@ mod tests {
 
     #[test]
     fn refuses_empty_files() {
-        assert_eq!(read_csv(b"\n \n", &[]), Err(FILE_EMPTY));
+        assert_eq!(read_csv(b"\n \n", &[], AUTO), Err(FILE_EMPTY));
     }
 
     #[test]
@@ -287,12 +572,12 @@ mod tests {
         file.extend_from_slice(b" No");
         file.push(0xeb);
         file.extend_from_slice(b"l;10\n");
-        let result = read_csv(&file, &contacts).unwrap();
+        let result = read_csv(&file, &contacts, AUTO).unwrap();
         assert_eq!(result.errors, vec![]);
         assert_eq!(result.lines[0].contact_id, Some(Uuid::from_u128(4)));
         assert_eq!(result.lines[0].contact_name.as_deref(), Some("Café Noël"));
         // The same file in UTF-8.
-        let result = read_csv("400;café noël;10\n".as_bytes(), &contacts).unwrap();
+        let result = read_csv("400;café noël;10\n".as_bytes(), &contacts, AUTO).unwrap();
         assert_eq!(result.lines[0].contact_id, Some(Uuid::from_u128(4)));
     }
 
@@ -316,7 +601,7 @@ mod tests {
             },
         ];
         let file = "400;BE 0123.456.749;10\n400;0123456749;10\n400;BE0987654321;10\n";
-        let result = read_csv(file.as_bytes(), &contacts).unwrap();
+        let result = read_csv(file.as_bytes(), &contacts, AUTO).unwrap();
         assert_eq!(result.lines.len(), 2);
         assert!(
             result

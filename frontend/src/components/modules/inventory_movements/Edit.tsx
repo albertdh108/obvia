@@ -453,9 +453,7 @@ export default function Edit({
                             >
                                 {t("common.cancel")}
                             </Button>
-                            <Button type="submit">
-                                {t("common.create")}
-                            </Button>
+                            <Button type="submit">{t("common.create")}</Button>
                         </div>
                     </Field>
                 </form>

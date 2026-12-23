@@ -1701,6 +1701,12 @@ export const hu = {
         hint: "Adja meg az előző könyvelés egyenlegeit. A vevők és szállítók nyitott számláit egyenként adja meg, a számlaszámmal: ezeket később banki fizetéssel lehet párosítani.",
         import: "CSV beolvasása",
         add_line: "Sor hozzáadása",
+        csv_read_as: "Beolvasás:",
+        csv_separator: "Elválasztó",
+        csv_semicolon: "Pontosvessző (;)",
+        csv_comma: "Vessző (,)",
+        csv_tab: "Tabulátor",
+        csv_header: "Az első sor fejléc (kihagyva)",
         csv_columns:
             "A CSV-fájl oszlopai: főkönyvi számla; a vevő vagy szállító adószáma vagy neve; tartozik; követel; számlaszám; számla kelte; fizetési határidő; strukturált közlemény.",
         import_errors: "A fájl alábbi sorai nem olvashatók:",

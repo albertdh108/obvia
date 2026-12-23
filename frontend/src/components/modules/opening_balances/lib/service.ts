@@ -118,15 +118,27 @@ export function remove(
 
 const noFieldErrors = (_value: unknown): _value is never => false;
 
+/** How to read the file; left out, the server detects it. */
+export interface CsvOptions {
+    /** ";", "," or "tab". */
+    separator?: string;
+    header?: boolean;
+}
+
 /** Reads a CSV file into lines with errors per line; nothing is saved. */
 export async function importCsv(
     fiscalYearId: string,
     file: File,
     token: string | null,
     signal?: AbortSignal,
+    options: CsvOptions = {},
 ): Promise<ApiResult<{ data: OpeningImport }>> {
     const form = new FormData();
     form.append("fiscal_year_id", fiscalYearId);
+    if (options.separator !== undefined)
+        form.append("separator", options.separator);
+    if (options.header !== undefined)
+        form.append("header", options.header ? "true" : "false");
     form.append("file", file, file.name);
     let response: Response;
     try {

@@ -1707,6 +1707,12 @@ export const nl: Translation = {
         hint: "Vul de saldi in uit je vorige boekhouding. Openstaande facturen van klanten en leveranciers vul je per factuur in, met het factuurnummer: die kun je later afpunten met een bankbetaling.",
         import: "CSV inlezen",
         add_line: "Regel toevoegen",
+        csv_read_as: "Gelezen met:",
+        csv_separator: "Scheidingsteken",
+        csv_semicolon: "Puntkomma (;)",
+        csv_comma: "Komma (,)",
+        csv_tab: "Tab",
+        csv_header: "Eerste regel is een kop (overgeslagen)",
         csv_columns:
             "Kolommen van het CSV-bestand: rekening; btw-nummer of naam van de klant of leverancier; debet; credit; factuurnummer; factuurdatum; vervaldag; gestructureerde mededeling.",
         import_errors:
