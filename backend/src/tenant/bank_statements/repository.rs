@@ -911,10 +911,30 @@ async fn insert_allocation(
     Ok(())
 }
 
-/// Matches the lines of a new statement that need no choice: a structured
-/// reference of an invoice with exactly the open amount, or one purchase
-/// invoice of a supplier with this IBAN and exactly this amount.
-async fn auto_match(
+/// The proposal a new statement may book without asking: the only
+/// structured reference with exactly the open amount, or the only purchase
+/// invoice of a supplier with this IBAN and exactly this amount. When both
+/// kinds of evidence are there they point to different documents (and may
+/// be different contacts: a reference of A, the IBAN and amount of B), so
+/// the line is left for the user to choose (issue #8).
+pub(crate) fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion> {
+    let by_reference: Vec<&Suggestion> = suggestions
+        .iter()
+        .filter(|s| s.reason == "structured_reference")
+        .collect();
+    let by_iban: Vec<&Suggestion> = suggestions
+        .iter()
+        .filter(|s| s.reason == "supplier_iban")
+        .collect();
+    match (by_reference.as_slice(), by_iban.as_slice()) {
+        ([one], []) | ([], [one]) => Some(one),
+        _ => None,
+    }
+}
+
+/// Matches the lines of a new statement that need no choice (see
+/// [`automatic_choice`]).
+pub(crate) async fn auto_match(
     conn: &mut PgConnection,
     statement_id: Uuid,
     sub: Uuid,
@@ -922,32 +942,18 @@ async fn auto_match(
     let mut matched = 0;
     for line in lines_on(conn, statement_id).await? {
         let suggestions = suggestions_for(conn, &line, &[]).await?;
-        let by_reference: Vec<&Suggestion> = suggestions
-            .iter()
-            .filter(|s| s.reason == "structured_reference")
-            .collect();
-        let by_iban: Vec<&Suggestion> = suggestions
-            .iter()
-            .filter(|s| s.reason == "supplier_iban")
-            .collect();
-        let chosen = match (by_reference.as_slice(), by_iban.as_slice()) {
-            ([one], _) => Some(AllocationRequest {
-                line_id: line.id,
-                target: if one.target == "opening_item" {
-                    AllocationTarget::OpeningItem(one.target_id)
-                } else {
-                    AllocationTarget::Invoice(one.target_id)
-                },
-                amount: one.amount.clone(),
-            }),
-            ([], [one]) => Some(AllocationRequest {
-                line_id: line.id,
-                target: AllocationTarget::PurchaseInvoice(one.target_id),
-                amount: one.amount.clone(),
-            }),
-            _ => None,
+        let Some(one) = automatic_choice(&suggestions) else {
+            continue;
         };
-        let Some(request) = chosen else { continue };
+        let request = AllocationRequest {
+            line_id: line.id,
+            target: match one.target.as_str() {
+                "opening_item" => AllocationTarget::OpeningItem(one.target_id),
+                "purchase_invoice" => AllocationTarget::PurchaseInvoice(one.target_id),
+                _ => AllocationTarget::Invoice(one.target_id),
+            },
+            amount: one.amount.clone(),
+        };
         lock_group(conn, &request.target).await?;
         let line = line_on(conn, line.id).await?;
         if check_allocation(conn, &line, &request).await?.is_none() {
