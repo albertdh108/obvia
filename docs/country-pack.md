@@ -262,6 +262,25 @@ derived country (no VAT number, no address) gets no stored country: the
 server derives it at run time as before (legacy pack while nothing is
 known), until the owner chooses it in onboarding (step A7).
 
+Since issue #7 the `legacy` pack is only for a company whose country is not
+known at all (no stored country, none derivable: onboarding state
+`Legacy`). A company whose country is known but has no pack (e.g. NL on
+`main`) gets the `unsupported` pack: no reports, no bank formats, no chart
+template, no payment reference, never Belgian rules. `GET
+/api/countries/company` names what is missing (`unavailable_reports`, and
+`legacy: true` for the legacy pack), so the screens say "not available for
+your country" instead of showing a Belgian form. Final invoices of such a
+company (and of a Hungarian one, decision 12) have no structured reference;
+migration `20261223120100_payment_reference_by_pack` allows that.
+
+A VAT return carries the country of the pack it was made with
+(`vat_returns.country`, migration `20261223120000_vat_return_country`; the
+returns from before are Belgian, the only grids Obvia had). It is shown,
+checked, closed and filed with that pack only: there is no fallback to the
+Belgian grids. A Belgian return of a company that is no longer on the
+Belgian pack stays viewable with its Belgian grids, but cannot be closed or
+filed (`NoPack`).
+
 ### Interfaces
 
 ```rust
@@ -289,6 +308,45 @@ pub trait CountryPack: Send + Sync {
 | `account_reference_scheme` | the scheme of the optional reference code on accounts (`accounting_accounts.reference_code`): the chart template fills it per account (`reference_code` in the template JSON), a user can set it on own accounts, an export reads it (XAF in NL) | none | none |
 | `ReportKind` | reports and their routes | VAT return, listings, 281.50, annual account | none |
 | `BankStatementFormat` | read a statement file | CODA | none |
+
+### Manual fields of the VAT return
+
+The grids typed in by hand are declared by the pack, per dated version of
+the VAT return (`countries/<cc>/vat_return_grids*.json`, `form`):
+
+```json
+"manual": ["61", "62", "91"],
+"not_booked": ["61", "62"],
+"manual_fields": [
+  { "code": "61", "label": { "nl": "...", "fr": "...", "en": "...", "hu": "..." } },
+  { "code": "91", "editable": false, "label": { "nl": "..." } }
+]
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `manual` | the grids typed in; they count in the totals | required |
+| `manual_fields[].code` | one of `manual` (anything else is refused when the pack loads) | |
+| `manual_fields[].label` | label per language; the screen falls back to its own | none |
+| `manual_fields[].editable` | `false`: kept from an older form, shown and counted as stored, never changed (Belgium: 91 before October 2021) | `true` |
+| `manual_fields[].signed` | negative amounts allowed (a correction) | `false` |
+| `not_booked` | typed-in grids the settlement entry does not book, left out of the balance compared with the books (Belgium: 61, 62) | none |
+
+A grid of `manual` without an entry in `manual_fields` gets the defaults, so
+a pack only lists the grids that need a label or a rule. The server serves
+the definition of the return's period as `manual_fields` on every return
+(`GET /api/vat_returns/get`), checks `PUT /api/vat_returns/update`
+against the same definition (an unknown grid: "Unknown grid"; a read-only
+one: "This grid cannot be changed in this return"; the draft is not
+touched), and the screen renders its input fields from it. The update takes
+`{ id, updated_at, grids: { "<code>": "<amount>" } }`; only the grids named
+change, "" clears one. Older clients that send `grid_61` and `grid_62` (or
+any `grid_<code>`) are read the same way.
+
+The Belgian screen keeps its own layout of the form (`GRID_SECTIONS` in the
+frontend); a return of another pack is shown as a list of its grids with
+the typed-in fields from the definition, until the pack brings a layout of
+its own.
 
 The Belgian modules (`vat_return`, `vat_listings`, `fiches_28150`,
 `annual_accounts`, `year_end`) stay modules with their own tables; their

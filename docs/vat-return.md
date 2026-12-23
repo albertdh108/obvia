@@ -114,8 +114,13 @@ periodieke btw-aangifte") and listed with its source in the "As built" part.
 - XX = 54 + 55 + 56 + 57 + 61 + 63; YY = 59 + 62 + 64.
 - XX > YY: grid 71 = XX − YY; otherwise grid 72 = YY − XX.
 - Grids 61 and 62 (corrections) are typed in on the return; all others are
-  computed and read-only. Grid 91 is no longer taken (see above); saving
-  61 and 62 keeps a grid 91 stored earlier (merged, not replaced).
+  computed and read-only. Which grids are typed in, and whether they can
+  still be changed, comes from the pack version of the period
+  (`manual_fields`, `docs/country-pack.md`, "Manual fields of the VAT
+  return"). Grid 91 is no longer taken: writing it is refused without
+  changing the draft (on a return before October 2021 it is a read-only
+  field); saving 61 and 62 keeps a grid 91 stored earlier (merged, not
+  replaced).
 
 ### Supply kind
 
@@ -359,9 +364,9 @@ scratch database validated too.
 | Call | Input | Output (`data`) |
 |---|---|---|
 | GET `/api/vat_returns/list` | | list of returns (fields as `get`) |
-| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
+| GET `/api/vat_returns/get?uuid=` | | `id, period_start, period_end, status, grids {"00": "0.00", ...}, manual_grids {"61": ...}, country ("BE"), manual_fields [{code, label, editable, signed}], total_due (71), total_refund (72), total_xx, total_yy, ledger_balance, return_balance, balance_difference (text, positive: to pay), entries_without_grids (number), settlement_entry_id, settlement_entry_display_number, closed_at, created_at, updated_at` |
 | POST `/api/vat_returns/create` | `{period_start: ""}` (empty: next period) | the return (201) |
-| PUT `/api/vat_returns/update` | `{id, updated_at, grid_61, grid_62}` text | the return; 409 when `updated_at` differs |
+| PUT `/api/vat_returns/update` | `{id, updated_at, grids: {"61": "12.50", "62": ""}}` text; older clients: `grid_61`, `grid_62` | the return; 409 when `updated_at` differs; 422 `grid_<code>` for a grid that is not an editable field of the return |
 | POST `/api/vat_returns/close` | `{id, updated_at}` | the closed return |
 | GET `/api/vat_returns/lines?id=&grid=` | grid "03", "46", ... | `entry_id, entry_display_number, entry_date, document_kind (invoice, credit_note, purchase_invoice, purchase_credit_note), document_id, document_display_number, contact_name, amount` |
 | GET `/api/vat_returns/without_grids?id=` | | as `lines`, amount "0.00": the posted documents of the period without grids |
