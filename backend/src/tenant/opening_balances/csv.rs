@@ -42,7 +42,7 @@ pub const AMOUNT_INVALID: &str = "Érvénytelen összeg (tizedesjel vagy ezres t
 pub const LINE_UNREADABLE: &str = "A sor nem olvasható (idézőjelek?)";
 
 /// Separators a file may use, in order of preference when two fit equally.
-pub const SEPARATORS: [u8; 3] = [b';', b',', b'\t'];
+pub const SEPARATORS: [u8; 3] = *b";,\t";
 
 /// How to read the file; `None` is detected from the file.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -51,15 +51,15 @@ pub struct CsvOptions {
     pub header: Option<bool>,
 }
 
-/// An amount as the database reads it (`1234.56`), or Err when the text is
-/// not an amount. Decimal separator `,` or `.`; grouping by `.`, `,`, a
+/// An amount as the database reads it (`1234.56`), or None when the text
+/// is not an amount. Decimal separator `,` or `.`; grouping by `.`, `,`, a
 /// space or `'` only in threes (`1.234.567,89`, `1,234.56`, `1 234,56`).
 /// `12.34,56` and `10 20` are refused, not guessed. One `.` or `,` alone is
 /// the decimal separator (`1234,56`); empty stays empty.
-pub fn normalize_amount(text: &str) -> Result<String, ()> {
+pub fn normalize_amount(text: &str) -> Option<String> {
     let text = text.trim();
     if text.is_empty() {
-        return Ok(String::new());
+        return Some(String::new());
     }
     let (sign, body) = match text.strip_prefix('-') {
         Some(rest) => ("-", rest),
@@ -70,7 +70,7 @@ pub fn normalize_amount(text: &str) -> Result<String, ()> {
         .chars()
         .all(|c| c.is_ascii_digit() || c == '.' || c == ',' || grouping_space(c))
     {
-        return Err(());
+        return None;
     }
     let dots = body.matches('.').count();
     let commas = body.matches(',').count();
@@ -86,7 +86,7 @@ pub fn normalize_amount(text: &str) -> Result<String, ()> {
                 ','
             };
             if body.matches(last).count() != 1 {
-                return Err(());
+                return None;
             }
             Some(last)
         }
@@ -96,25 +96,25 @@ pub fn normalize_amount(text: &str) -> Result<String, ()> {
         None => (body, None),
     };
     if fraction.is_some_and(|f| f.is_empty() || !f.chars().all(|c| c.is_ascii_digit())) {
-        return Err(());
+        return None;
     }
     let digits: String = integer.chars().filter(char::is_ascii_digit).collect();
     if digits.is_empty() {
-        return Err(());
+        return None;
     }
     if let Some(group) = integer.chars().find(|c| !c.is_ascii_digit()) {
         if integer.chars().any(|c| !c.is_ascii_digit() && c != group) {
-            return Err(());
+            return None;
         }
         let mut groups = integer.split(group);
         let first = groups.next().unwrap_or_default();
         let in_threes = (1..=3).contains(&first.len())
             && groups.all(|g| g.len() == 3 && g.chars().all(|c| c.is_ascii_digit()));
         if !in_threes {
-            return Err(());
+            return None;
         }
     }
-    Ok(match fraction {
+    Some(match fraction {
         Some(fraction) => format!("{sign}{digits}.{fraction}"),
         None => format!("{sign}{digits}"),
     })
@@ -232,7 +232,7 @@ fn is_header(fields: &[String]) -> bool {
         .first()
         .and_then(|f| f.chars().next())
         .is_some_and(|c| c.is_ascii_digit());
-    let not_amount = |f: &String| normalize_amount(f).is_err();
+    let not_amount = |f: &String| normalize_amount(f).is_none();
     let debit_text = fields
         .get(2)
         .is_some_and(|f| !f.is_empty() && not_amount(f));
@@ -299,8 +299,8 @@ pub fn read_csv(
         let field = |i: usize| fields.get(i).cloned().unwrap_or_default();
         let debit = normalize_amount(&field(2));
         let credit = normalize_amount(&field(3));
-        if debit.is_err() || credit.is_err() {
-            let wrong: Vec<String> = [(2, debit.is_err()), (3, credit.is_err())]
+        if debit.is_none() || credit.is_none() {
+            let wrong: Vec<String> = [(2, debit.is_none()), (3, credit.is_none())]
                 .into_iter()
                 .filter(|(_, wrong)| *wrong)
                 .map(|(i, _)| tr_format(AMOUNT_INVALID, field(i)))
@@ -397,7 +397,7 @@ mod tests {
             ("-10,00", "-10.00"),
             ("", ""),
         ] {
-            assert_eq!(normalize_amount(text), Ok(amount.to_string()), "{text}");
+            assert_eq!(normalize_amount(text), Some(amount.to_string()), "{text}");
         }
         for text in [
             "12.34,56",
@@ -414,7 +414,7 @@ mod tests {
             "1.234,5.6",
             "1  234",
         ] {
-            assert_eq!(normalize_amount(text), Err(()), "{text}");
+            assert_eq!(normalize_amount(text), None, "{text}");
         }
     }
 

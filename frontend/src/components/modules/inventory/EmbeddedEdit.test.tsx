@@ -213,97 +213,120 @@ describe("inventory editor mode", () => {
     });
 });
 
+// A booked movement is never edited (only created); a reservation is
+// edited and saved with update.
 describe.each([
-    { label: "movement", Component: MovementsEdit },
-    { label: "reservation", Component: ReservationsEdit },
-])("$label inventory dialog", ({ label, Component }) => {
-    it("creates inventory without inheriting the parent ID and selects it", async () => {
-        mocks.id = parentId;
-        const { container } = render(<Component />);
-        await waitFor(() =>
-            expect(screen.getByLabelText("Mennyiség")).toHaveValue("3,00"),
-        );
-        fireEvent.change(screen.getByLabelText("Mennyiség"), {
-            target: { value: "42" },
-        });
-        fireEvent.click(
-            container.querySelector("button:has(svg.lucide-plus)")!,
-        );
-        const modal = screen.getByRole("dialog", {
-            name: "Raktárkészlet létrehozása",
-        });
-        fireEvent.click(
-            within(modal).getByRole("button", { name: "Létrehozás" }),
-        );
-        await waitFor(() =>
-            expect(
-                screen.queryByRole("dialog", {
-                    name: "Raktárkészlet létrehozása",
-                }),
-            ).not.toBeInTheDocument(),
-        );
-        expect(mocks.dispatch).toHaveBeenCalledWith({
-            kind: "inventory/create",
-            payload: { input: expect.objectContaining({ id: null }) },
-        });
-        expect(mocks.dispatch).not.toHaveBeenCalledWith(
-            expect.objectContaining({ kind: "inventory/get" }),
-        );
-        expect(mocks.dispatch).not.toHaveBeenCalledWith(
-            expect.objectContaining({ kind: "inventory/update" }),
-        );
-        expect(
-            mocks.dispatch.mock.calls.filter(
-                ([action]) =>
-                    action.kind === `${label}/list` &&
-                    action.payload.list === "inventory",
-            ),
-        ).toHaveLength(2);
-        expect(screen.getByLabelText("Mennyiség")).toHaveValue("42,00");
-        expect(mocks.navigate).not.toHaveBeenCalled();
-        await act(async () => {
-            await new Promise((resolve) => setTimeout(resolve, 0));
-        });
-        fireEvent.click(screen.getByRole("button", { name: "Módosítás" }));
-        await waitFor(() =>
-            expect(mocks.dispatch).toHaveBeenCalledWith({
-                kind: `${label}/create`,
-                payload: {
-                    input: expect.objectContaining({
-                        inventory_id: "new-inventory",
+    {
+        label: "movement",
+        Component: MovementsEdit,
+        id: undefined,
+        start: "",
+        save: "Létrehozás",
+        saved: "movement/create",
+    },
+    {
+        label: "reservation",
+        Component: ReservationsEdit,
+        id: parentId,
+        start: "3,00",
+        save: "Módosítás",
+        saved: "reservation/update",
+    },
+])(
+    "$label inventory dialog",
+    ({ label, Component, id, start, save, saved }) => {
+        it("creates inventory without inheriting the parent ID and selects it", async () => {
+            mocks.id = id;
+            const { container } = render(<Component />);
+            await waitFor(() =>
+                expect(screen.getByLabelText("Mennyiség")).toHaveValue(start),
+            );
+            fireEvent.change(screen.getByLabelText("Mennyiség"), {
+                target: { value: "42" },
+            });
+            fireEvent.click(
+                container.querySelector("button:has(svg.lucide-plus)")!,
+            );
+            const modal = screen.getByRole("dialog", {
+                name: "Raktárkészlet létrehozása",
+            });
+            fireEvent.click(
+                within(modal).getByRole("button", { name: "Létrehozás" }),
+            );
+            await waitFor(() =>
+                expect(
+                    screen.queryByRole("dialog", {
+                        name: "Raktárkészlet létrehozása",
                     }),
-                },
-            }),
-        );
-    });
-
-    it("cancels without losing parent changes", async () => {
-        mocks.id = parentId;
-        const { container } = render(<Component />);
-        await waitFor(() =>
-            expect(screen.getByLabelText("Mennyiség")).toHaveValue("3,00"),
-        );
-        fireEvent.change(screen.getByLabelText("Mennyiség"), {
-            target: { value: "42" },
-        });
-        fireEvent.click(
-            container.querySelector("button:has(svg.lucide-plus)")!,
-        );
-        const modal = screen.getByRole("dialog", {
-            name: "Raktárkészlet létrehozása",
-        });
-        fireEvent.click(within(modal).getByRole("button", { name: "Mégse" }));
-        await waitFor(() =>
+                ).not.toBeInTheDocument(),
+            );
+            expect(mocks.dispatch).toHaveBeenCalledWith({
+                kind: "inventory/create",
+                payload: { input: expect.objectContaining({ id: null }) },
+            });
+            expect(mocks.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "inventory/get" }),
+            );
+            expect(mocks.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "inventory/update" }),
+            );
             expect(
-                screen.queryByRole("dialog", {
-                    name: "Raktárkészlet létrehozása",
+                mocks.dispatch.mock.calls.filter(
+                    ([action]) =>
+                        action.kind === `${label}/list` &&
+                        action.payload.list === "inventory",
+                ),
+            ).toHaveLength(2);
+            expect(screen.getByLabelText("Mennyiség")).toHaveValue("42,00");
+            expect(mocks.navigate).not.toHaveBeenCalled();
+            await act(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 0));
+            });
+            // The dialog's own button is gone; the form's save button is the last.
+            const buttons = screen.getAllByRole("button", { name: save });
+            fireEvent.click(buttons[buttons.length - 1]);
+            await waitFor(() =>
+                expect(mocks.dispatch).toHaveBeenCalledWith({
+                    kind: saved,
+                    payload: {
+                        input: expect.objectContaining({
+                            inventory_id: "new-inventory",
+                        }),
+                    },
                 }),
-            ).not.toBeInTheDocument(),
-        );
-        expect(screen.getByLabelText("Mennyiség")).toHaveValue("42,00");
-        expect(mocks.dispatch).not.toHaveBeenCalledWith(
-            expect.objectContaining({ kind: "inventory/create" }),
-        );
-        expect(mocks.navigate).not.toHaveBeenCalled();
-    });
-});
+            );
+        });
+
+        it("cancels without losing parent changes", async () => {
+            mocks.id = id;
+            const { container } = render(<Component />);
+            await waitFor(() =>
+                expect(screen.getByLabelText("Mennyiség")).toHaveValue(start),
+            );
+            fireEvent.change(screen.getByLabelText("Mennyiség"), {
+                target: { value: "42" },
+            });
+            fireEvent.click(
+                container.querySelector("button:has(svg.lucide-plus)")!,
+            );
+            const modal = screen.getByRole("dialog", {
+                name: "Raktárkészlet létrehozása",
+            });
+            fireEvent.click(
+                within(modal).getByRole("button", { name: "Mégse" }),
+            );
+            await waitFor(() =>
+                expect(
+                    screen.queryByRole("dialog", {
+                        name: "Raktárkészlet létrehozása",
+                    }),
+                ).not.toBeInTheDocument(),
+            );
+            expect(screen.getByLabelText("Mennyiség")).toHaveValue("42,00");
+            expect(mocks.dispatch).not.toHaveBeenCalledWith(
+                expect.objectContaining({ kind: "inventory/create" }),
+            );
+            expect(mocks.navigate).not.toHaveBeenCalled();
+        });
+    },
+);

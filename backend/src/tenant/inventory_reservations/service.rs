@@ -223,8 +223,7 @@ where
         &self,
         payload: &InventoryReservationUserInput,
     ) -> InventoryReservationsServiceResult<InventoryReservation> {
-        Ok(self
-            .module()
+        self.module()
             .inventory_reservations_repo(
                 self.claims()?
                     .active_tenant()
@@ -232,7 +231,7 @@ where
             )?
             .insert(payload.clone(), self.claims()?.sub())
             .await
-            .map_err(out_of_stock)?)
+            .map_err(out_of_stock)
     }
     async fn update(
         &self,
@@ -263,7 +262,7 @@ where
                 "A foglalás raktárkészlete nem módosítható",
             ));
         }
-        Ok(repo.update(payload).await.map_err(out_of_stock)?)
+        repo.update(payload).await.map_err(out_of_stock)
     }
     async fn get(&self, payload: Uuid) -> InventoryReservationsServiceResult<InventoryReservation> {
         Ok(self
