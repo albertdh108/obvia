@@ -228,7 +228,7 @@ catalogue. Empty = none.
 
 | Module | bedrijfs-beheerder | financieel directeur | boekhouder | verkoper | aankoper | magazijn-medewerker | auditor | externe accountant |
 |---|---|---|---|---|---|---|---|---|
-| company | all | V | all | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
+| company | all | V | all but AD (decision 26) | V (decision 21) | V (decision 21) | V (decision 21) | V | V |
 | users | all | V | | | | | V | |
 | audit_log | all | V E | all (decision 26) | | | | V E | V E |
 | contacts | all | V C U | all | V C U | V C U | | V E | V E |
@@ -267,9 +267,12 @@ Notes:
 - **boekhouder** (decision 26, owner 19 Dec 2026): may do and see
   everything except user and role administration (module users), which
   stays with the bedrijfsbeheerder (security, two-factor). Coded as every
-  catalogue pair except users.view and users.administer, so modules added
-  later reach him too. He closes VAT returns and the year: this revises
-  decision 9 for him.
+  catalogue pair except users.view, users.administer and company.administer,
+  so modules added later reach him too. He closes VAT returns and the year:
+  this revises decision 9 for him. Deleting the company and its settings
+  (company.administer: invoicing settings, onboarding, country pack) stay
+  with the bedrijfsbeheerder, who has two-factor (to be confirmed by the
+  owner).
 - **verkoper** (decision 26): customers, quotes, orders and the invoices of
   his orders (sales_invoices up to final and sending, decision 8),
   reservations of stock. No view of the accounting: no accounts, journals,
@@ -278,8 +281,12 @@ Notes:
   with accounts.view; the quote, order and invoice forms need no account
   or journal (the server takes them from the invoicing settings). Purchase
   prices: products have no cost price field today and the verkoper has no
-  purchase_invoices access; a future cost price or margin gets its own
-  permission that verkoper and magazijnmedewerker do not get.
+  purchase_invoices access. The price of a stock movement is what the goods
+  cost: the server leaves `unit_price` and `total_price` out (screen, list
+  and PDF of the movement) for users without purchase_invoices.view, the
+  stand-in for "may see cost prices" until a cost price permission exists.
+  That future cost price or margin permission is not given to the verkoper
+  or the magazijnmedewerker.
 - **aankoper**: suppliers, products, registers purchase invoices as drafts;
   does not make them final.
 - **magazijnmedewerker** (decision 26): only the delivery work. Delivery
@@ -292,9 +299,9 @@ Notes:
   without a link. The Leveringen list is his agenda (planned day; today,
   this week, all open). His start page shows the Voorraad app and the
   Instellingen tile with the company list (as for every user).
-  The services list page (Werk app) asks work.view in the screens since
-  decision 26 (it asked products.view); the forms still read the services
-  with products.view.
+  The services list stands in the Voorraad app (a shortcut in Werk) and
+  asks products.view, as the server does; so the aankoper and the externe
+  accountant reach it, and the magazijnmedewerker sees no Werk app.
 - **auditor**: read-only and export everywhere, no declaration files, sees
   the user list and the audit log.
 - **externe accountant**: reads and exports, does the VAT returns and
@@ -749,4 +756,4 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 23 | Is an account registered through an invitation active at once? | Yes: the company admin who invited the address vouches for it, and the link confirms the address (approved 18 Dec 2026) |
 | 24 | What does revoking roles from, suspending or removing a member need? | All of that member's permissions (else a user with users.administer could strip a bedrijfsbeheerder who is not the last) (approved 18 Dec 2026) |
 | 25 | May a member be left without a role? | No: a member always keeps at least one role (approved 18 Dec 2026) |
-| 26 | Rights for orders and deliveries, and the roles around them | Approved by the owner, 19 Dec 2026. Verkoper: customers, quotes, orders (all but administer) and the invoices of his orders; no view of purchase prices or the accounting (accounts and journals removed). Magazijnmedewerker: only the delivery work (deliveries V U P, products V, warehouses V, stock V C U D, reservations V C U D, company V; contacts and work removed); no orders. Boekhouder: everything except the module users, also closing VAT returns and the year (revises decision 9). Bedrijfsbeheerder unchanged. Financieel directeur V on orders and deliveries; auditor and externe accountant V E; aankoper V. Two-factor stays required for bedrijfsbeheerder and systeembeheerder (decision 17); with these rights it is advisable for the boekhouder too (not changed, for the owner) |
+| 26 | Rights for orders and deliveries, and the roles around them | Approved by the owner, 19 Dec 2026. Verkoper: customers, quotes, orders (all but administer) and the invoices of his orders; no view of purchase prices or the accounting (accounts and journals removed). Magazijnmedewerker: only the delivery work (deliveries V U P, products V, warehouses V, stock V C U D, reservations V C U D, company V; contacts and work removed); no orders. Boekhouder: everything except the module users and company administration (deleting the company and its settings stay with the bedrijfsbeheerder; to be confirmed by the owner), also closing VAT returns and the year (revises decision 9). Prices of stock movements (the cost) only with purchase_invoices.view until a cost price permission exists. Bedrijfsbeheerder unchanged. Financieel directeur V on orders and deliveries; auditor and externe accountant V E; aankoper V. Two-factor stays required for bedrijfsbeheerder and systeembeheerder (decision 17); with these rights it is advisable for the boekhouder too (not changed, for the owner) |

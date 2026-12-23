@@ -18,7 +18,7 @@
  */
 
 use crate::common::dto::PaginatorMeta;
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::delivery_notes::dto::DeliveryNoteInput;
 use crate::tenant::delivery_notes::model::{
@@ -56,6 +56,8 @@ pub enum ValidateOutcome {
     NotDraft,
     Changed,
     NoWarehouse,
+    /// The warehouse is deleted or not active.
+    WarehouseNotActive,
     /// The order is no longer confirmed (cancelled).
     OrderNotConfirmed,
     /// Every line is zero.
@@ -103,6 +105,8 @@ pub trait DeliveryNotesRepository: Send + Sync {
 
 /// The reference of the stock movements of a delivery note.
 pub const MOVEMENT_REFERENCE: &str = "delivery_notes";
+/// Cancelling needs the stock record the goods left from.
+pub const NO_STOCK_RECORD: &str = "A termék készletnyilvántartása ebben a raktárban már nem létezik; a szállítólevél nem sztornózható";
 
 static NOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
     "SELECT n.id, n.number, n.year,
@@ -183,6 +187,32 @@ struct NoteHead {
     warehouse_id: Option<Uuid>,
     sales_order_id: Uuid,
     planned_date: NaiveDate,
+}
+
+/// Locks the order of note `id` (before the note itself, the order every
+/// change of an order and its notes keeps) and gives its status.
+async fn lock_order_of(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<String> {
+    let (status,): (String,) = sqlx::query_as(
+        "SELECT o.status FROM sales_orders o
+         WHERE o.id = (SELECT sales_order_id FROM delivery_notes WHERE id = $1)
+         FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(status)
+}
+
+/// Whether the warehouse exists and is active.
+async fn warehouse_active(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<bool> {
+    let (active,): (bool,) = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM warehouses
+                        WHERE id = $1 AND deleted_at IS NULL AND status = 'active')",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(active)
 }
 
 async fn lock_note(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<NoteHead> {
@@ -279,19 +309,13 @@ impl DeliveryNotesRepository for PgPool {
         if head.status != "draft" {
             return Ok(UpdateOutcome::NotDraft);
         }
-        if input.updated_at.is_some_and(|at| at != head.updated_at) {
+        if input.updated_at != head.updated_at {
             return Ok(UpdateOutcome::Changed);
         }
-        if let Some(warehouse_id) = input.warehouse_id {
-            let (found,): (bool,) = sqlx::query_as(
-                "SELECT EXISTS (SELECT 1 FROM warehouses WHERE id = $1 AND deleted_at IS NULL)",
-            )
-            .bind(warehouse_id)
-            .fetch_one(&mut *tx)
-            .await?;
-            if !found {
-                return Ok(UpdateOutcome::WarehouseNotFound);
-            }
+        if let Some(warehouse_id) = input.warehouse_id
+            && !warehouse_active(&mut tx, warehouse_id).await?
+        {
+            return Ok(UpdateOutcome::WarehouseNotFound);
         }
         let open: HashMap<Uuid, OpenLine> = open_lines(&mut tx, input.id)
             .await?
@@ -345,6 +369,9 @@ impl DeliveryNotesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<ValidateOutcome> {
         let mut tx = self.begin().await?;
+        // The order first, then the note, as when the order is cancelled:
+        // two notes of one order are validated one after the other.
+        let order_status = lock_order_of(&mut tx, id).await?;
         let head = lock_note(&mut tx, id).await?;
         if head.status != "draft" {
             return Ok(ValidateOutcome::NotDraft);
@@ -355,12 +382,9 @@ impl DeliveryNotesRepository for PgPool {
         let Some(warehouse_id) = head.warehouse_id else {
             return Ok(ValidateOutcome::NoWarehouse);
         };
-        // Locked: two notes of one order are validated one after the other.
-        let (order_status,): (String,) =
-            sqlx::query_as("SELECT status FROM sales_orders WHERE id = $1 FOR UPDATE")
-                .bind(head.sales_order_id)
-                .fetch_one(&mut *tx)
-                .await?;
+        if !warehouse_active(&mut tx, warehouse_id).await? {
+            return Ok(ValidateOutcome::WarehouseNotActive);
+        }
         if order_status != "confirmed" {
             return Ok(ValidateOutcome::OrderNotConfirmed);
         }
@@ -462,14 +486,11 @@ impl DeliveryNotesRepository for PgPool {
 
     async fn cancel(&self, id: Uuid, sub: Uuid) -> RepositoryResult<CancelOutcome> {
         let mut tx = self.begin().await?;
+        lock_order_of(&mut tx, id).await?;
         let head = lock_note(&mut tx, id).await?;
         if head.status != "validated" {
             return Ok(CancelOutcome::NotValidated);
         }
-        sqlx::query("SELECT id FROM sales_orders WHERE id = $1 FOR UPDATE")
-            .bind(head.sales_order_id)
-            .execute(&mut *tx)
-            .await?;
         let lines = open_lines(&mut tx, id).await?;
         // What stays delivered must still cover what is invoiced.
         if let Some(line) = lines.iter().find(|line| line.invoiced > line.delivered) {
@@ -477,7 +498,7 @@ impl DeliveryNotesRepository for PgPool {
         }
         let warehouse_id = head.warehouse_id.ok_or(sqlx::Error::RowNotFound)?;
         for line in &lines {
-            sqlx::query(
+            let inserted = sqlx::query(
                 "INSERT INTO inventory_movements (inventory_id, movement_type, quantity,
                      reference_type, reference_id, tax_id, created_by_id)
                  SELECT i.id, 'in', $3, $4, $5, $6, $7 FROM inventory i
@@ -492,6 +513,11 @@ impl DeliveryNotesRepository for PgPool {
             .bind(sub)
             .execute(&mut *tx)
             .await?;
+            // Without its stock record the goods cannot go back: nothing
+            // is cancelled (the transaction is dropped).
+            if inserted.rows_affected() != 1 {
+                return Err(RepositoryError::VatRule(NO_STOCK_RECORD));
+            }
         }
         sqlx::query(
             "UPDATE delivery_notes SET status = 'cancelled', cancelled_at = now(),

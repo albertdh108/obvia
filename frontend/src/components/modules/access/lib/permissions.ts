@@ -105,7 +105,7 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     termek: "products",
     // In the Work app; the forms read the services with products.view
     // (decision 26: not in the menu of the magazijnmedewerker).
-    szolgaltatas: "work",
+    szolgaltatas: "products",
     ado: "taxes",
     raktar: "warehouses",
     raktarkeszlet: "stock",

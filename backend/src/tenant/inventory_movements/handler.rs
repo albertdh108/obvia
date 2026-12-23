@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::access::check::Access;
 use crate::common::AppStateInterface;
 use crate::common::dto::{EmptyType, SimpleMessageResponse, SuccessResponseBuilder, UuidParam};
 use crate::common::extractors::{ClientContext, UserInput};
@@ -27,6 +28,7 @@ use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::inventory_movements::dto::user_input::{
     InventoryMovementUserInput, InventoryMovementUserInputHelper, InventoryMovementsRawQuery,
 };
+use crate::tenant::inventory_movements::model::{InventoryMovementResolved, may_see_cost};
 use crate::tenant::inventory_movements::service::InventoryMovementService;
 use crate::tenant::inventory_movements::types::{
     InventoryMovementFilterBy, InventoryMovementOrderBy,
@@ -59,9 +61,13 @@ pub async fn get<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<UuidParam>,
+    axum::Extension(access): axum::Extension<Access>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
+    let mut result = map_handler_err(service.get(payload.uuid).await, app_state.clone()).await?;
+    if !may_see_cost(&access) {
+        result.hide_cost();
+    }
     Ok(map_handler_err(
         SuccessResponseBuilder::<EmptyType, _>::new()
             .status_code(StatusCode::OK)
@@ -93,10 +99,14 @@ pub async fn get_resolved<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<UuidParam>,
+    axum::Extension(access): axum::Extension<Access>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
-    let result =
+    let mut result =
         map_handler_err(service.get_resolved(payload.uuid).await, app_state.clone()).await?;
+    if !may_see_cost(&access) {
+        result.hide_cost();
+    }
     Ok(map_handler_err(
         SuccessResponseBuilder::<EmptyType, _>::new()
             .status_code(StatusCode::OK)
@@ -240,6 +250,7 @@ pub async fn list<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<InventoryMovementsRawQuery>,
+    axum::Extension(access): axum::Extension<Access>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
     let resource_query = map_handler_err(
@@ -247,13 +258,17 @@ pub async fn list<A: AppStateInterface>(
         app_state.clone(),
     )
     .await?;
-    let (meta, data) = map_handler_err(
+    let (meta, mut data) = map_handler_err(
         service
             .get_paged(&resource_query, payload.inventory_id())
             .await,
         app_state.clone(),
     )
     .await?;
+    if !may_see_cost(&access) {
+        data.iter_mut()
+            .for_each(InventoryMovementResolved::hide_cost);
+    }
 
     Ok(map_handler_err(
         SuccessResponseBuilder::new()
@@ -333,10 +348,15 @@ pub async fn print<A: AppStateInterface>(
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
     Query(payload): Query<UuidParam>,
+    axum::Extension(access): axum::Extension<Access>,
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
 
-    let pdf = map_handler_err(service.print(payload.uuid).await, app_state).await?;
+    let pdf = map_handler_err(
+        service.print(payload.uuid, may_see_cost(&access)).await,
+        app_state,
+    )
+    .await?;
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, "application/pdf".parse().unwrap());
     headers.insert(
@@ -2094,6 +2114,66 @@ mod tests {
         });
 
         assert_eq!(response_body, expected_body);
+    }
+
+    #[tokio::test]
+    async fn test_delete_refuses_a_document_movement() {
+        let active_tenant_id = Uuid::now_v7();
+        let user_id = Uuid::now_v7();
+        let inventory_movement_id = Uuid::now_v7();
+        let mut repo = MockInventoryMovementsRepository::new();
+
+        repo.expect_delete_by_id()
+            .times(1)
+            .with(eq(inventory_movement_id))
+            .returning(move |_| {
+                Err(RepositoryError::VatRule(
+                    crate::tenant::inventory_movements::repository::DOCUMENT_MOVEMENT,
+                ))
+            });
+
+        let mut app_state = MockAppState::new();
+        let repo = Arc::new(repo);
+        let test_config = test_app_config_builder().build().unwrap();
+        app_state
+            .expect_inventory_movements_repo()
+            .with(eq(active_tenant_id))
+            .times(1)
+            .returning(move |_| Ok(repo.clone()));
+        app_state
+            .expect_config()
+            .times(1)
+            .return_const(test_config.clone());
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    generate_valid_jwt(Some(user_id), Some(active_tenant_id))
+                ),
+            )
+            .header("Content-Type", "application/json")
+            .method("DELETE")
+            .uri(format!(
+                "/api/inventory_movements/delete?uuid={inventory_movement_id}"
+            ))
+            .body("".to_string())
+            .unwrap();
+
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(inventory_movements::routes::routes(Arc::new(app_state))),
+        );
+
+        let response = app.oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+        let response_body = extract_json_response(response).await;
+        assert_eq!(
+            response_body["error"]["message"],
+            crate::tenant::inventory_movements::repository::DOCUMENT_MOVEMENT
+        );
     }
 
     #[tokio::test]

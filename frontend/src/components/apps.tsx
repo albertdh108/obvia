@@ -250,6 +250,13 @@ export const APPS: AppDefinition[] = [
         icon: Boxes,
         items: [
             { url: "/termek/lista", label: "nav.products", icon: Package },
+            // Services are sold like products (and need products.view, as
+            // the server); in Work they are a shortcut.
+            {
+                url: "/szolgaltatas/lista",
+                label: "nav.services",
+                icon: HandPlatter,
+            },
             {
                 url: "/raktarkeszlet/lista",
                 label: "nav.stock",
@@ -273,6 +280,7 @@ export const APPS: AppDefinition[] = [
                 url: "/szolgaltatas/lista",
                 label: "nav.services",
                 icon: HandPlatter,
+                link: true,
             },
             { url: "/feladat/lista", label: "nav.tasks", icon: ListTodo },
             {

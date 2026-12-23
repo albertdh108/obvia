@@ -4673,4 +4673,58 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Leverdatum",
         fr: "Date de livraison",
     },
+    Entry {
+        hu: "A számlasor rendeléssorra hivatkozik, de a számla nem rendelésből készült",
+        en: "An invoice line refers to an order line, but the invoice does not come from an order",
+        nl: "Een factuurregel verwijst naar een orderregel, maar de factuur komt niet van een order",
+        fr: "Une ligne de facture renvoie à une ligne de commande, mais la facture ne provient pas d’une commande",
+    },
+    Entry {
+        hu: "A számlasor egy másik rendelés sorára hivatkozik",
+        en: "An invoice line refers to a line of another order",
+        nl: "Een factuurregel verwijst naar een regel van een andere order",
+        fr: "Une ligne de facture renvoie à une ligne d’une autre commande",
+    },
+    Entry {
+        hu: "Több, mint amennyi a rendelésből még számlázható",
+        en: "More than is still to invoice on the order",
+        nl: "Meer dan er van de order nog te factureren is",
+        fr: "Plus que ce qui reste à facturer sur la commande",
+    },
+    Entry {
+        hu: "Több, mint amennyi a jóváírt számlán szerepel",
+        en: "More than is on the credited invoice",
+        nl: "Meer dan er op de gecrediteerde factuur staat",
+        fr: "Plus que ce qui figure sur la facture créditée",
+    },
+    Entry {
+        hu: "Rendelésből készült számla vevője nem módosítható",
+        en: "The customer of an invoice made from an order cannot be changed",
+        nl: "De klant van een factuur uit een order kan niet worden gewijzigd",
+        fr: "Le client d’une facture issue d’une commande ne peut pas être modifié",
+    },
+    Entry {
+        hu: "Ez a készletmozgás egy bizonylathoz tartozik; csak a bizonylaton keresztül módosítható",
+        en: "This stock movement belongs to a document; it can only be changed through that document",
+        nl: "Deze voorraadbeweging hoort bij een document; ze kan alleen via dat document worden gewijzigd",
+        fr: "Ce mouvement de stock appartient à un document ; il ne peut être modifié que par ce document",
+    },
+    Entry {
+        hu: "A termék készletnyilvántartása ebben a raktárban már nem létezik; a szállítólevél nem sztornózható",
+        en: "The product no longer has a stock record in this warehouse; the delivery note cannot be cancelled",
+        nl: "Het product heeft geen voorraadregel meer in dit magazijn; de leveringsbon kan niet worden geannuleerd",
+        fr: "Le produit n’a plus de fiche de stock dans cet entrepôt ; le bon de livraison ne peut pas être annulé",
+    },
+    Entry {
+        hu: "A raktár nem található vagy nem aktív",
+        en: "The warehouse does not exist or is not active",
+        nl: "Het magazijn bestaat niet of is niet actief",
+        fr: "L’entrepôt n’existe pas ou n’est pas actif",
+    },
+    Entry {
+        hu: "Az árajánlatban egy termék mennyisége több mint 2 tizedesjegy; javítsa az árajánlatot",
+        en: "A product quantity on the quote has more than 2 decimals; correct the quote",
+        nl: "Een producthoeveelheid op de offerte heeft meer dan 2 decimalen; pas de offerte aan",
+        fr: "Une quantité de produit sur le devis a plus de 2 décimales ; corrigez le devis",
+    },
 ];

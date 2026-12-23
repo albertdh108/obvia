@@ -294,6 +294,7 @@ async fn sample_routes_per_role() {
         ("boekhouder", YearEnd, Close, true),
         ("boekhouder", Users, Administer, false),
         ("boekhouder", Users, View, false),
+        ("boekhouder", Company, Administer, false),
         ("verkoper", SalesOrders, Post, true),
         ("verkoper", Accounts, View, false),
         ("verkoper", Journals, View, false),

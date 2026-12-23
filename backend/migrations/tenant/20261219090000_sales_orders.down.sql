@@ -17,6 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+-- The stock movements of validated delivery notes stay (reference_type
+-- 'delivery_notes'): the stock they changed is real. Only the numbering
+-- of the two documents goes.
+DELETE FROM document_counters WHERE document_type IN ('sales_order', 'delivery_note');
 DROP VIEW sales_order_line_quantities;
 DROP TABLE delivery_note_lines;
 DROP TABLE delivery_notes;

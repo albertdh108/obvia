@@ -29,11 +29,18 @@
 //!
 //! It commits; recreate the scratch database before running it again.
 
+use crate::common::error::RepositoryError;
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::delivery_notes::dto::DeliveryNoteInput;
 use crate::tenant::delivery_notes::repository::{
-    CancelOutcome as NoteCancel, DeliveryNotesRepository, UpdateOutcome, ValidateOutcome,
+    CancelOutcome as NoteCancel, DeliveryNotesRepository, NO_STOCK_RECORD, UpdateOutcome,
+    ValidateOutcome,
 };
+use crate::tenant::inventory_movements::repository::{
+    DOCUMENT_MOVEMENT, InventoryMovementsRepository,
+};
+use crate::tenant::invoices::model::InvoiceFull;
+use crate::tenant::invoices::order_links;
 use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome, InvoicesRepository};
 use crate::tenant::quotes::repository::{
     IssueOutcome, QuotesRepository, ToInvoiceOutcome as QuoteInvoice,
@@ -280,6 +287,43 @@ fn il(
     )
 }
 
+/// The draft of invoice `full` for `customer`, with `goods` of its product
+/// line; the other lines as they are.
+fn redraft(full: &InvoiceFull, customer: Uuid, goods: &str) -> DocumentDraft {
+    DocumentDraft {
+        id: Some(full.invoice.id),
+        customer_id: customer,
+        date: date("2027-03-20"),
+        second_date: date("2027-04-20"),
+        language: "nl".to_string(),
+        notes: String::new(),
+        lines: full
+            .lines
+            .iter()
+            .map(|l| SalesLineInput {
+                product_id: l.product_id,
+                service_id: l.service_id,
+                description: l.description.clone(),
+                quantity: if l.product_id.is_some() {
+                    d(goods)
+                } else {
+                    l.quantity.clone()
+                },
+                unit_price: l.unit_price.clone(),
+                discount: Discount::None,
+                discount_value: d("0"),
+                tax_id: TAX,
+                net: if l.product_id.is_some() {
+                    l.unit_price.clone() * d(goods)
+                } else {
+                    l.net.clone()
+                },
+                sales_order_line_id: l.sales_order_line_id,
+            })
+            .collect(),
+    }
+}
+
 #[tokio::test]
 #[ignore]
 async fn sales_orders_on_a_database() {
@@ -397,9 +441,9 @@ async fn sales_orders_on_a_database() {
             .unwrap(),
         ToDeliveryOutcome::NothingToDeliver
     );
-    let input = |id: Uuid, line: Uuid, quantity: &str| DeliveryNoteInput {
+    let input = |id: Uuid, at: DateTime<Utc>, line: Uuid, quantity: &str| DeliveryNoteInput {
         id,
-        updated_at: None,
+        updated_at: at,
         warehouse_id: Some(Uuid::from_u128(0xa0001)),
         planned_date: date("2027-03-02"),
         notes: "Achterdeur".to_string(),
@@ -407,11 +451,27 @@ async fn sales_orders_on_a_database() {
     };
     let line1 = note.lines[0].id;
     assert_eq!(
-        notes.update_draft(input(note1, line1, "6")).await.unwrap(),
+        notes
+            .update_draft(input(
+                note1,
+                version(&pool, "delivery_notes", note1).await,
+                line1,
+                "6",
+            ))
+            .await
+            .unwrap(),
         UpdateOutcome::TooMuch("Oliefilter".to_string())
     );
     assert_eq!(
-        notes.update_draft(input(note1, line1, "3")).await.unwrap(),
+        notes
+            .update_draft(input(
+                note1,
+                version(&pool, "delivery_notes", note1).await,
+                line1,
+                "3",
+            ))
+            .await
+            .unwrap(),
         UpdateOutcome::Updated
     );
     let stale = version(&pool, "delivery_notes", note1).await;
@@ -451,7 +511,15 @@ async fn sales_orders_on_a_database() {
     assert_eq!(movements, 1);
     // A validated note does not change.
     assert_eq!(
-        notes.update_draft(input(note1, line1, "1")).await.unwrap(),
+        notes
+            .update_draft(input(
+                note1,
+                version(&pool, "delivery_notes", note1).await,
+                line1,
+                "1",
+            ))
+            .await
+            .unwrap(),
         UpdateOutcome::NotDraft
     );
 
@@ -543,6 +611,33 @@ async fn sales_orders_on_a_database() {
         NoteCancel::Invoiced("Oliefilter".to_string())
     );
     invoices.delete_draft(invoice2).await.unwrap();
+    // The movement of a delivery note is not deleted on its own.
+    let (movement,): (Uuid,) =
+        sqlx::query_as("SELECT id FROM inventory_movements WHERE reference_id = $1 LIMIT 1")
+            .bind(note2)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let movements: &dyn InventoryMovementsRepository = &pool;
+    assert!(matches!(
+        movements.delete_by_id(movement).await,
+        Err(RepositoryError::VatRule(m)) if m == DOCUMENT_MOVEMENT
+    ));
+    // Without the stock record the goods left from, nothing is cancelled.
+    let hide = |deleted: bool| {
+        sqlx::query("UPDATE inventory SET deleted_at = CASE WHEN $1 THEN now() END").bind(deleted)
+    };
+    hide(true).execute(&pool).await.unwrap();
+    assert!(matches!(
+        notes.cancel(note2, sub).await,
+        Err(RepositoryError::VatRule(m)) if m == NO_STOCK_RECORD
+    ));
+    hide(false).execute(&pool).await.unwrap();
+    assert_eq!(
+        notes.get_full(note2).await.unwrap().note.status,
+        "validated"
+    );
+    assert_eq!(on_hand(&pool).await, d("5"));
     assert_eq!(
         notes.cancel(note2, sub).await.unwrap(),
         NoteCancel::Cancelled
@@ -578,6 +673,12 @@ async fn sales_orders_on_a_database() {
     };
     let order = orders.get_full(order_id).await.unwrap();
     assert_eq!(progress(&order)[0], p(["3", "3", "2", "0"]));
+    // A credit note cannot hold more than the invoice it credits.
+    let full = invoices.get_full(credit).await.unwrap();
+    assert!(matches!(
+        invoices.update_draft(redraft(&full, CUSTOMER, "4")).await,
+        Err(RepositoryError::VatRule(m)) if m == order_links::CREDIT_TOO_MUCH
+    ));
     let at = version(&pool, "invoices", credit).await;
     assert_eq!(
         invoices.finalize(credit, at, sub).await.unwrap(),
@@ -594,38 +695,29 @@ async fn sales_orders_on_a_database() {
     // --- Saving a draft invoice again keeps its order lines ---
     let invoice3 = invoice(&pool, order_id, sub).await;
     let full = invoices.get_full(invoice3).await.unwrap();
-    let draft = DocumentDraft {
-        id: Some(invoice3),
-        customer_id: CUSTOMER,
-        date: date("2027-03-20"),
-        second_date: date("2027-04-20"),
-        language: "nl".to_string(),
-        notes: String::new(),
-        lines: full
-            .lines
-            .iter()
-            .map(|l| SalesLineInput {
-                product_id: l.product_id,
-                service_id: l.service_id,
-                description: l.description.clone(),
-                quantity: if l.product_id.is_some() {
-                    d("1")
-                } else {
-                    l.quantity.clone()
-                },
-                unit_price: l.unit_price.clone(),
-                discount: Discount::None,
-                discount_value: d("0"),
-                tax_id: TAX,
-                net: if l.product_id.is_some() {
-                    d("10")
-                } else {
-                    l.net.clone()
-                },
-                sales_order_line_id: l.sales_order_line_id,
-            })
-            .collect(),
+    let rule = |r: Result<InvoiceFull, RepositoryError>| match r {
+        Err(RepositoryError::VatRule(m)) => m,
+        other => panic!("expected a rule, got {other:?}"),
     };
+    assert_eq!(
+        rule(invoices.update_draft(redraft(&full, CUSTOMER, "4")).await),
+        order_links::LINK_TOO_MUCH
+    );
+    assert_eq!(
+        rule(
+            invoices
+                .update_draft(redraft(&full, Uuid::now_v7(), "1"))
+                .await
+        ),
+        order_links::ORDER_CUSTOMER
+    );
+    let mut new_invoice = redraft(&full, CUSTOMER, "1");
+    new_invoice.id = None;
+    assert_eq!(
+        rule(invoices.insert_draft(new_invoice, sub).await),
+        order_links::LINK_WITHOUT_ORDER
+    );
+    let draft = redraft(&full, CUSTOMER, "1");
     invoices.update_draft(draft).await.unwrap();
     let order = orders.get_full(order_id).await.unwrap();
     assert_eq!(

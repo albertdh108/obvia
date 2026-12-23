@@ -100,10 +100,12 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
     StandardRole {
         key: "boekhouder",
         name: "Boekhouder",
-        description: "Alles doen en zien, behalve gebruikers en rollen beheren",
+        description: "Alles doen en zien, behalve gebruikers, rollen en het bedrijf beheren",
         // Decision 26 (owner, 19 Dec 2026): everything but the users module,
-        // also of modules added later; revises decision 9 for him.
-        grants: Grants::AllExcept(&[(Users, V), (Users, AD)]),
+        // also of modules added later; revises decision 9 for him. Company
+        // administration (deleting the company, its settings) stays with
+        // the bedrijfsbeheerder, who has two-factor (to confirm by the owner).
+        grants: Grants::AllExcept(&[(Users, V), (Users, AD), (Company, AD)]),
     },
     StandardRole {
         key: "verkoper",
@@ -388,7 +390,9 @@ mod tests {
         // Decision 26 (owner, 19 Dec 2026).
         // The boekhouder: everything except user and role administration.
         let boekhouder = pairs("boekhouder");
-        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 2);
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 3);
+        assert!(!boekhouder.contains(&(Company, AD)));
+        assert!(boekhouder.contains(&(Company, V)));
         assert!(!boekhouder.contains(&(Users, V)));
         assert!(!boekhouder.contains(&(Users, AD)));
         assert!(boekhouder.contains(&(AuditLog, V)));

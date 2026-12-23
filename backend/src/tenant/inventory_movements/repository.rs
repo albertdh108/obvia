@@ -31,6 +31,18 @@ use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
+/// The movement of a document (a delivery note) changes only through it.
+pub const DOCUMENT_MOVEMENT: &str =
+    "Ez a készletmozgás egy bizonylathoz tartozik; csak a bizonylaton keresztül módosítható";
+
+/// The references of movements that a document makes and undoes itself.
+pub const DOCUMENT_REFERENCES: &[&str] = &["delivery_notes"];
+
+/// Whether a movement with this reference belongs to a document.
+pub fn is_document_reference(reference_type: Option<&str>) -> bool {
+    reference_type.is_some_and(|r| DOCUMENT_REFERENCES.contains(&r))
+}
+
 #[cfg_attr(test, automock)]
 #[async_trait]
 pub trait InventoryMovementsRepository: Send + Sync {
@@ -310,14 +322,36 @@ impl InventoryMovementsRepository for PgPool {
     }
 
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
-        let _ = sqlx::query(
-            r#"
-            DELETE FROM inventory_movements WHERE id = $1
-            "#,
+        let mut tx = self.begin().await?;
+        let reference: Option<(Option<String>,)> = sqlx::query_as(
+            "SELECT reference_type FROM inventory_movements WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
-        .execute(self)
+        .fetch_optional(&mut *tx)
         .await?;
+        let Some((reference_type,)) = reference else {
+            return Err(sqlx::Error::RowNotFound.into());
+        };
+        if is_document_reference(reference_type.as_deref()) {
+            return Err(RepositoryError::VatRule(DOCUMENT_MOVEMENT));
+        }
+        sqlx::query("DELETE FROM inventory_movements WHERE id = $1")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod document_tests {
+    use super::*;
+
+    #[test]
+    fn test_only_movements_of_a_document_are_locked() {
+        assert!(is_document_reference(Some("delivery_notes")));
+        assert!(!is_document_reference(Some("worksheets")));
+        assert!(!is_document_reference(None));
     }
 }

@@ -58,6 +58,32 @@ pub struct InventoryMovementResolved {
     pub created_at: DateTime<Utc>,
 }
 
+/// The price of a movement is what the goods cost (purchase price). Until a
+/// cost price permission exists, only users who may see purchase invoices
+/// see it (decision 26).
+pub fn may_see_cost(access: &crate::access::check::Access) -> bool {
+    access.allows(
+        crate::access::Module::PurchaseInvoices,
+        crate::access::Action::View,
+    )
+}
+
+impl InventoryMovement {
+    /// Leaves the cost out (see [`may_see_cost`]).
+    pub fn hide_cost(&mut self) {
+        self.unit_price = None;
+        self.total_price = None;
+    }
+}
+
+impl InventoryMovementResolved {
+    /// Leaves the cost out (see [`may_see_cost`]).
+    pub fn hide_cost(&mut self) {
+        self.unit_price = None;
+        self.total_price = None;
+    }
+}
+
 #[cfg(test)]
 pub mod tests {
     use crate::common::TEST_TIME;

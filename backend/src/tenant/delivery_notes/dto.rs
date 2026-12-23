@@ -61,7 +61,7 @@ pub struct DeliveryNoteInputHelper {
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeliveryNoteInput {
     pub id: Uuid,
-    pub updated_at: Option<DateTime<Utc>>,
+    pub updated_at: DateTime<Utc>,
     pub warehouse_id: Option<Uuid>,
     pub planned_date: NaiveDate,
     pub notes: String,
@@ -127,15 +127,20 @@ impl TryFrom<DeliveryNoteInputHelper> for DeliveryNoteInput {
         if line_errors.iter().any(|e| !e.is_null()) {
             fields.insert("line_errors".into(), Value::Array(line_errors));
         }
-        match (id, planned_date) {
-            (Some(id), Some(planned_date)) if fields.is_empty() => Ok(DeliveryNoteInput {
-                id,
-                updated_at: value.updated_at,
-                warehouse_id,
-                planned_date,
-                notes,
-                lines,
-            }),
+        if value.updated_at.is_none() {
+            fields.insert("updated_at".into(), REQUIRED.into());
+        }
+        match (id, planned_date, value.updated_at) {
+            (Some(id), Some(planned_date), Some(updated_at)) if fields.is_empty() => {
+                Ok(DeliveryNoteInput {
+                    id,
+                    updated_at,
+                    warehouse_id,
+                    planned_date,
+                    notes,
+                    lines,
+                })
+            }
             _ => Err(DeliveryInputError(Value::Object(fields))),
         }
     }
@@ -151,6 +156,7 @@ mod tests {
         let line = Uuid::now_v7();
         let input = DeliveryNoteInput::try_from(DeliveryNoteInputHelper {
             id: Uuid::now_v7().to_string(),
+            updated_at: Some(chrono::Utc::now()),
             planned_date: "2027-01-20".into(),
             lines: vec![DeliveryLineHelper {
                 id: line.to_string(),
@@ -174,5 +180,7 @@ mod tests {
         };
         assert_eq!(error.0["line_errors"][0]["quantity"], QUANTITY_DECIMALS);
         assert!(error.0.get("planned_date").is_some());
+        // The version read is required (409 on a later change).
+        assert_eq!(error.0["updated_at"], REQUIRED);
     }
 }

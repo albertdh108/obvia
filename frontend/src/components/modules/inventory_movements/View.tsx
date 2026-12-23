@@ -43,9 +43,13 @@ import ActivityFeed from "@/components/modules/activity_feed/ActivityFeed";
 import { useAuth } from "@/hooks/use_auth";
 import MovementType from "@/components/modules/inventory_movements/MovementType";
 import { useTranslation } from "react-i18next";
+import { useCan } from "@/components/modules/access/lib/use_access";
 
 export default function View() {
     const { t } = useTranslation();
+    // The price of a movement is its cost: only for who may see purchase
+    // invoices (decision 26); the server leaves it out for the others.
+    const showCost = useCan("purchase_invoices", "view");
     const [data, setData] = React.useState<InventoryMovementResolved | null>(
         null,
     );
@@ -124,24 +128,30 @@ export default function View() {
                                                 : "N/A"}
                                         </TableCell>
                                     </TableRow>
-                                    <TableRow>
-                                        <TableCell>
-                                            {t(
-                                                "inventory_movements.unit_price",
-                                            )}
-                                        </TableCell>
-                                        <TableCell>
-                                            {data.unit_price ?? "N/A"}
-                                        </TableCell>
-                                    </TableRow>
-                                    <TableRow>
-                                        <TableCell>
-                                            {t("inventory_movements.amount")}
-                                        </TableCell>
-                                        <TableCell>
-                                            {data.total_price ?? "N/A"}
-                                        </TableCell>
-                                    </TableRow>
+                                    {showCost && (
+                                        <>
+                                            <TableRow>
+                                                <TableCell>
+                                                    {t(
+                                                        "inventory_movements.unit_price",
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {data.unit_price ?? "N/A"}
+                                                </TableCell>
+                                            </TableRow>
+                                            <TableRow>
+                                                <TableCell>
+                                                    {t(
+                                                        "inventory_movements.amount",
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    {data.total_price ?? "N/A"}
+                                                </TableCell>
+                                            </TableRow>
+                                        </>
+                                    )}
                                     <TableRow>
                                         <TableCell>{t("entity.tax")}</TableCell>
                                         <TableCell>

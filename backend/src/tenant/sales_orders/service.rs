@@ -23,12 +23,13 @@ use crate::common::i18n;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
+use crate::tenant::delivery_notes::dto::QUANTITY_DECIMALS;
 use crate::tenant::delivery_notes::model::DeliveryNoteFull;
 use crate::tenant::invoices::model::InvoiceFull;
 use crate::tenant::sales::document::{
     IdInput, NO_LINES, NOT_ISSUED, ONLY_DRAFT, SendInput, VersionInput,
 };
-use crate::tenant::sales::lines::REQUIRED;
+use crate::tenant::sales::lines::{REQUIRED, SalesLineInput};
 use crate::tenant::sales::print::{
     PrintSource, document_lang, file_name, print_document, render, subject,
 };
@@ -48,6 +49,9 @@ pub const NOT_CONFIRMED: &str = "Ez csak visszaigazolt rendelésnél lehetséges
 pub const NOTHING_TO_INVOICE: &str = "A rendelésen nincs számlázandó tétel";
 pub const NOTHING_TO_DELIVER: &str = "A rendelésen nincs több szállítandó termék";
 pub const QUOTE_NOT_CONFIRMABLE: &str = "Csak kiadott vagy elfogadott árajánlat igazolható vissza";
+/// A quote with a product quantity in thousandths is not confirmed.
+pub const QUOTE_GOODS_DECIMALS: &str =
+    "Az árajánlatban egy termék mennyisége több mint 2 tizedesjegy; javítsa az árajánlatot";
 pub const ALREADY_ORDERED: &str = "Ebből az árajánlatból már készült rendelés";
 pub const CANCEL_DELIVERED: &str =
     "A rendeléshez érvényesített szállítólevél tartozik; előbb azt kell sztornózni";
@@ -99,6 +103,26 @@ pub trait SalesOrdersService {
         id: Uuid,
     ) -> impl Future<Output = AccountingServiceResult<(Vec<u8>, String)>> + Send;
     fn send(&self, input: &SendInput) -> impl Future<Output = AccountingServiceResult<()>> + Send;
+}
+
+/// Goods are delivered in hundredths (delivery notes take 2 decimals), so
+/// a product line of an order has at most 2: with more, a rest under 0.01
+/// would stay open for ever. The line errors as the form shows them.
+pub fn goods_decimals(lines: &[SalesLineInput]) -> Option<Value> {
+    let errors: Vec<Value> = lines
+        .iter()
+        .map(|line| {
+            if line.product_id.is_some() && line.quantity != line.quantity.round(2) {
+                json!({"quantity": QUANTITY_DECIMALS})
+            } else {
+                Value::Null
+            }
+        })
+        .collect();
+    errors
+        .iter()
+        .any(|e| !e.is_null())
+        .then(|| json!({"line_errors": errors}))
 }
 
 impl<'a, T> BaseService<'a, T>
@@ -173,6 +197,9 @@ where
         let (draft, _) = self
             .complete_draft(&input.0, SecondDate::SameDay, TaxRule::Usable)
             .await?;
+        if let Some(errors) = goods_decimals(&draft.lines) {
+            return Err(AccountingServiceError::Fields(errors));
+        }
         Ok(self
             .module()
             .sales_orders_repo(self.active_tenant()?)?
@@ -191,6 +218,9 @@ where
         let (draft, _) = self
             .complete_draft(&input.0, SecondDate::SameDay, TaxRule::Usable)
             .await?;
+        if let Some(errors) = goods_decimals(&draft.lines) {
+            return Err(AccountingServiceError::Fields(errors));
+        }
         Ok(repo.update_draft(draft).await?)
     }
 
@@ -242,6 +272,9 @@ where
             }
             ConfirmQuoteOutcome::AlreadyOrdered => {
                 Err(AccountingServiceError::Rule(ALREADY_ORDERED))
+            }
+            ConfirmQuoteOutcome::GoodsDecimals => {
+                Err(AccountingServiceError::Rule(QUOTE_GOODS_DECIMALS))
             }
         }
     }
@@ -338,5 +371,40 @@ where
             pdf,
         )
         .await
+    }
+}
+
+#[cfg(test)]
+mod decimals_tests {
+    use super::*;
+    use crate::tenant::sales::calc::Discount;
+    use bigdecimal::BigDecimal;
+    use std::str::FromStr;
+
+    fn line(product: bool, quantity: &str) -> SalesLineInput {
+        SalesLineInput {
+            product_id: product.then(Uuid::now_v7),
+            service_id: (!product).then(Uuid::now_v7),
+            description: "x".to_string(),
+            quantity: BigDecimal::from_str(quantity).unwrap(),
+            unit_price: BigDecimal::from(1),
+            discount: Discount::None,
+            discount_value: BigDecimal::from(0),
+            tax_id: Uuid::now_v7(),
+            net: BigDecimal::from(1),
+            sales_order_line_id: None,
+        }
+    }
+
+    #[test]
+    fn test_goods_take_at_most_two_decimals() {
+        assert_eq!(
+            goods_decimals(&[line(true, "1.25"), line(false, "1.125")]),
+            None
+        );
+        assert_eq!(
+            goods_decimals(&[line(false, "1"), line(true, "1.005")]),
+            Some(json!({"line_errors": [null, {"quantity": QUANTITY_DECIMALS}]}))
+        );
     }
 }

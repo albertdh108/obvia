@@ -73,6 +73,8 @@ pub enum ConfirmQuoteOutcome {
     NotConfirmable,
     /// The quote already has an order that is not cancelled.
     AlreadyOrdered,
+    /// A product line has more than 2 decimals.
+    GoodsDecimals,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -615,6 +617,17 @@ impl SalesOrdersRepository for PgPool {
         .await?;
         if ordered {
             return Ok(ConfirmQuoteOutcome::AlreadyOrdered);
+        }
+        // Goods are delivered in hundredths (see `goods_decimals`).
+        let (fine,): (bool,) = sqlx::query_as(
+            "SELECT NOT EXISTS (SELECT 1 FROM quote_lines WHERE quote_id = $1
+                 AND product_id IS NOT NULL AND quantity <> round(quantity, 2))",
+        )
+        .bind(quote_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !fine {
+            return Ok(ConfirmQuoteOutcome::GoodsDecimals);
         }
         let (id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO sales_orders (customer_id, quote_id, order_date, delivery_date, language,

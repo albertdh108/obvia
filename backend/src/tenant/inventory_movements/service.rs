@@ -128,6 +128,15 @@ impl From<InventoryMovementsServiceError> for AppError {
                 AppErrorVisibility::UserFacing,
                 json!({"message": "Nem található"}),
             ),
+            // A rule of the repository (a movement of a document).
+            InventoryMovementsServiceError::Repository(RepositoryError::VatRule(message)) => {
+                Self::new(
+                    Level::DEBUG,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    AppErrorVisibility::UserFacing,
+                    json!({"message": message}),
+                )
+            }
             InventoryMovementsServiceError::OutOfStock => Self::new(
                 Level::DEBUG,
                 StatusCode::UNPROCESSABLE_ENTITY,
@@ -203,9 +212,11 @@ pub trait InventoryMovementService {
     ) -> impl Future<
         Output = InventoryMovementsServiceResult<(PaginatorMeta, Vec<InventoryMovementResolved>)>,
     > + Send;
+    /// `show_cost`: whether the unit and total price (the cost) are printed.
     fn print(
         &self,
         payload: Uuid,
+        show_cost: bool,
     ) -> impl Future<Output = InventoryMovementsServiceResult<Vec<u8>>> + Send;
     fn print_snapshot(
         &self,
@@ -366,11 +377,18 @@ where
         )
     }
 
-    async fn print(&self, payload: Uuid) -> InventoryMovementsServiceResult<Vec<u8>> {
+    async fn print(
+        &self,
+        payload: Uuid,
+        show_cost: bool,
+    ) -> InventoryMovementsServiceResult<Vec<u8>> {
         let active_tenant = self.active_tenant()?;
         let tz = self.claims()?.tz()?;
 
-        let inventory_movement_resolved = self.get_resolved(payload).await?;
+        let mut inventory_movement_resolved = self.get_resolved(payload).await?;
+        if !show_cost {
+            inventory_movement_resolved.hide_cost();
+        }
 
         let inventory_resolved = self
             .module()

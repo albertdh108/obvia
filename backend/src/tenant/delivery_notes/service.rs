@@ -36,7 +36,7 @@ use uuid::Uuid;
 
 pub const DELIVERY_CHANGED: &str = "A szállítólevél időközben módosult, töltse be újra";
 pub const NO_WAREHOUSE: &str = "Válasszon raktárt";
-pub const WAREHOUSE_NOT_FOUND: &str = "A raktár nem található";
+pub const WAREHOUSE_NOT_ACTIVE: &str = "A raktár nem található vagy nem aktív";
 pub const NO_QUANTITY: &str = "Legalább egy sorban adjon meg mennyiséget";
 pub const UNKNOWN_LINE: &str = "Ez a sor nem szerepel a szállítólevélen";
 pub const NOT_VALIDATED: &str = "Csak érvényesített szállítólevél sztornózható";
@@ -110,7 +110,7 @@ where
             UpdateOutcome::NotDraft => Err(AccountingServiceError::Rule(ONLY_DRAFT)),
             UpdateOutcome::Changed => Err(AccountingServiceError::Conflict(DELIVERY_CHANGED)),
             UpdateOutcome::WarehouseNotFound => Err(AccountingServiceError::Fields(
-                json!({"warehouse_id": WAREHOUSE_NOT_FOUND}),
+                json!({"warehouse_id": WAREHOUSE_NOT_ACTIVE}),
             )),
             UpdateOutcome::UnknownLine => Err(AccountingServiceError::Rule(UNKNOWN_LINE)),
             UpdateOutcome::TooMuch(description) => Err(with(TOO_MUCH, &description)),
@@ -141,6 +141,9 @@ where
             ValidateOutcome::Changed => Err(AccountingServiceError::Conflict(DELIVERY_CHANGED)),
             ValidateOutcome::NoWarehouse => Err(AccountingServiceError::Fields(
                 json!({"warehouse_id": NO_WAREHOUSE}),
+            )),
+            ValidateOutcome::WarehouseNotActive => Err(AccountingServiceError::Fields(
+                json!({"warehouse_id": WAREHOUSE_NOT_ACTIVE}),
             )),
             ValidateOutcome::OrderNotConfirmed => Err(AccountingServiceError::Rule(NOT_CONFIRMED)),
             ValidateOutcome::NoQuantity => Err(AccountingServiceError::Rule(NO_QUANTITY)),

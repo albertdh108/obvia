@@ -63,7 +63,9 @@ CREATE TABLE sales_order_lines (
     legal_text     text           NOT NULL DEFAULT '',
     UNIQUE (sales_order_id, line_no),
     CHECK (discount_type <> 'percent' OR discount_value <= 100),
-    CHECK (discount_type <> 'none' OR discount_value = 0)
+    CHECK (discount_type <> 'none' OR discount_value = 0),
+    -- Goods are delivered in hundredths (delivery note lines).
+    CHECK (product_id IS NULL OR quantity = round(quantity, 2))
 );
 
 -- An invoice made from an order, and per invoice line the order line it

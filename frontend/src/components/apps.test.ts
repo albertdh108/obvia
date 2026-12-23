@@ -152,8 +152,12 @@ describe("the apps", () => {
     });
 
     it("mark the item of the page shown, not one with a similar path", () => {
-        const stock = appById("inventory").items[1];
-        const warehouses = appById("inventory").items[2];
+        const stock = appById("inventory").items.find(
+            (i) => i.url === "/raktarkeszlet/lista",
+        )!;
+        const warehouses = appById("inventory").items.find(
+            (i) => i.url === "/raktar/lista",
+        )!;
         expect(isItemActive(stock, "/raktarkeszlet-mozgas/reszletek/1")).toBe(
             true,
         );
@@ -244,6 +248,20 @@ describe("the tiles", () => {
                 (item) => item.url,
             ),
         ).toContain("/szallitolevel/lista");
+    });
+
+    it("show the services to whoever may see products, in the stock app", () => {
+        // The aankoper and the externe accountant have products, not work.
+        const buyer = ["products:view", "purchase_invoices:view"];
+        expect(tiles(buyer)).toContain("inventory");
+        expect(tiles(buyer)).not.toContain("work");
+        expect(
+            visibleAppItems(appById("inventory"), context(buyer)).map(
+                (item) => item.url,
+            ),
+        ).toContain("/szolgaltatas/lista");
+        expect(appOfPath("/szolgaltatas/reszletek/1")).toBe("inventory");
+        expect(tiles(["work:view"])).not.toContain("inventory");
     });
 
     it("hide the reports the pack does not have", () => {

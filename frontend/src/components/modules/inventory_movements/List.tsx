@@ -68,10 +68,14 @@ import { useAuth } from "@/hooks/use_auth";
 import MovementType from "@/components/modules/inventory_movements/MovementType";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useTranslation } from "react-i18next";
+import { useCan } from "@/components/modules/access/lib/use_access";
 import { Can } from "@/components/modules/access/Can";
 
 export default function InventoryMovementsList() {
     const { t } = useTranslation();
+    // The price of a movement is its cost: only for who may see purchase
+    // invoices (decision 26); the server leaves it out for the others.
+    const showCost = useCan("purchase_invoices", "view");
     const dispatch = useAppDispatch();
     const [data, setData] = React.useState<InventoryMovementResolvedList>([]);
     const params = useParams();
@@ -196,22 +200,28 @@ export default function InventoryMovementsList() {
                                 >
                                     {t("common.quantity")}
                                 </SortableTableHead>
-                                <SortableTableHead
-                                    field="unit_price"
-                                    orderBy={orderBy}
-                                    order={order}
-                                    onOrderSelect={orderSelect}
-                                >
-                                    {t("inventory_movements.unit_price")}
-                                </SortableTableHead>
-                                <SortableTableHead
-                                    field="total_price"
-                                    orderBy={orderBy}
-                                    order={order}
-                                    onOrderSelect={orderSelect}
-                                >
-                                    {t("inventory_movements.amount")}
-                                </SortableTableHead>
+                                {showCost && (
+                                    <>
+                                        <SortableTableHead
+                                            field="unit_price"
+                                            orderBy={orderBy}
+                                            order={order}
+                                            onOrderSelect={orderSelect}
+                                        >
+                                            {t(
+                                                "inventory_movements.unit_price",
+                                            )}
+                                        </SortableTableHead>
+                                        <SortableTableHead
+                                            field="total_price"
+                                            orderBy={orderBy}
+                                            order={order}
+                                            onOrderSelect={orderSelect}
+                                        >
+                                            {t("inventory_movements.amount")}
+                                        </SortableTableHead>
+                                    </>
+                                )}
                                 <TableHead>{t("entity.tax")}</TableHead>
                                 <SortableTableHead
                                     field="movement_date"
@@ -306,16 +316,24 @@ export default function InventoryMovementsList() {
                                               )
                                             : "N/A"}
                                     </TableCell>
-                                    <TableCell>
-                                        {item.unit_price
-                                            ? formatNumber(item.unit_price)
-                                            : "N/A"}
-                                    </TableCell>
-                                    <TableCell>
-                                        {item.total_price
-                                            ? formatNumber(item.total_price)
-                                            : "N/A"}
-                                    </TableCell>
+                                    {showCost && (
+                                        <>
+                                            <TableCell>
+                                                {item.unit_price
+                                                    ? formatNumber(
+                                                          item.unit_price,
+                                                      )
+                                                    : "N/A"}
+                                            </TableCell>
+                                            <TableCell>
+                                                {item.total_price
+                                                    ? formatNumber(
+                                                          item.total_price,
+                                                      )
+                                                    : "N/A"}
+                                            </TableCell>
+                                        </>
+                                    )}
                                     <TableCell>
                                         <NavLink
                                             to={`/ado/reszletek/${item.tax_id}`}

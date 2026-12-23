@@ -45,6 +45,14 @@ deliveries and invoices; its draft notes are deleted.
   credit note gives the quantity back; it can then be invoiced again.
 - An amount discount is shared in proportion on a partial invoice (in cents).
 - The link survives saving a draft invoice again (the screen keeps it).
+  The server checks it on every save: the order line belongs to the order
+  of the invoice (a new invoice has no order, so no links), the order is
+  locked and a line holds at most what is still to invoice besides other
+  documents; a credit note line at most what the credited invoice line
+  holds. The customer of an invoice from an order does not change.
+- Product lines of an order take at most 2 decimals (delivery notes count
+  in hundredths), checked in the form, at quote confirmation and in the
+  database.
 
 ## Agenda of the warehouse
 
@@ -59,6 +67,16 @@ quantities, without prices; so does its PDF.
 Decision 26 in `access-control.md`: verkoper makes orders and invoices them,
 sees deliveries; magazijnmedewerker works the delivery notes without seeing
 orders; boekhouder everything except users.
+
+## Stock movements
+
+Validating a note makes `out` movements (reference `delivery_notes`),
+cancelling makes `in` movements for the same stock record; without that
+record the cancel is refused and nothing changes. These movements cannot
+be changed or deleted on their own (only through the note). Changes lock
+the order first, then the note. Rolling the migration back removes the
+numbering of orders and notes but keeps the movements: the stock they
+changed is real.
 
 ## Why not the reservations
 

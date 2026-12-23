@@ -18,10 +18,11 @@
  */
 
 use crate::common::dto::PaginatorMeta;
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
+use crate::tenant::invoices::order_links;
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
     JournalEntryLineInput, JournalEntryUserInput,
@@ -275,6 +276,11 @@ impl InvoicesRepository for PgPool {
     }
 
     async fn insert_draft(&self, draft: DocumentDraft, sub: Uuid) -> RepositoryResult<InvoiceFull> {
+        // A new invoice does not come from an order (those are made by
+        // the order), so its lines cannot refer to order lines.
+        if draft.lines.iter().any(|l| l.sales_order_line_id.is_some()) {
+            return Err(RepositoryError::VatRule(order_links::LINK_WITHOUT_ORDER));
+        }
         let mut tx = self.begin().await?;
         let (id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO invoices (kind, customer_id, invoice_date, due_date, language, notes,
@@ -298,6 +304,25 @@ impl InvoicesRepository for PgPool {
     async fn update_draft(&self, draft: DocumentDraft) -> RepositoryResult<InvoiceFull> {
         let id = draft.id.ok_or(sqlx::Error::RowNotFound)?;
         let mut tx = self.begin().await?;
+        let current: Option<(Uuid, Option<Uuid>)> =
+            sqlx::query_as("SELECT customer_id, sales_order_id FROM invoices WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        let Some((customer_id, sales_order_id)) = current else {
+            return Err(sqlx::Error::RowNotFound.into());
+        };
+        if let Some(order_id) = sales_order_id {
+            // The order first, as when the order makes an invoice: what is
+            // invoiced of its lines cannot change while this draft is checked.
+            sqlx::query("SELECT id FROM sales_orders WHERE id = $1 FOR UPDATE")
+                .bind(order_id)
+                .execute(&mut *tx)
+                .await?;
+            if customer_id != draft.customer_id {
+                return Err(RepositoryError::VatRule(order_links::ORDER_CUSTOMER));
+            }
+        }
         let updated: Option<(Option<Uuid>,)> = sqlx::query_as(
             "UPDATE invoices SET customer_id = $2, invoice_date = $3, due_date = $4, language = $5,
                  notes = $6, updated_at = clock_timestamp()
@@ -314,6 +339,14 @@ impl InvoicesRepository for PgPool {
         let Some((credited_invoice_id,)) = updated else {
             return Err(sqlx::Error::RowNotFound.into());
         };
+        order_links::check(
+            &mut tx,
+            Some(id),
+            sales_order_id,
+            credited_invoice_id,
+            &draft.lines,
+        )
+        .await?;
         // A credit note keeps the VAT copies of the invoice it credits.
         replace_lines(
             &mut tx,
