@@ -306,9 +306,30 @@ pub async fn company_country(conn: &mut PgConnection) -> RepositoryResult<Option
     Ok(row.and_then(|(vat, country)| derive_country(vat.as_deref(), country.as_deref())))
 }
 
-/// The pack of a company country, the legacy pack when it is unknown.
-pub fn pack_of(country: Option<&str>) -> &'static dyn CountryPack {
-    country.map_or(LEGACY, pack)
+/// The pack of a company country: the country's own pack; without one,
+/// the legacy pack while the country is unknown or only derived from the
+/// owner profile (`confirmed` false: it may still be corrected, e.g. a
+/// Belgian company with a foreign address), the unsupported pack once the
+/// country is confirmed or chosen.
+pub fn pack_of(country: Option<&str>, confirmed: bool) -> &'static dyn CountryPack {
+    match country.map(pack) {
+        Some(p) if p.country() != "" => p,
+        Some(_) if confirmed => UNSUPPORTED,
+        _ => LEGACY,
+    }
+}
+
+/// The country of the company and whether it is confirmed: from the
+/// stored row (`derived` false: chosen or confirmed), else derived (not
+/// confirmed).
+fn resolve(
+    stored: Option<(String, bool)>,
+    derived: impl FnOnce() -> Option<String>,
+) -> (Option<String>, bool) {
+    match stored {
+        Some((country, derived_row)) => (Some(country), !derived_row),
+        None => (derived(), false),
+    }
 }
 
 /// The pack of the company of a tenant.
@@ -316,16 +337,38 @@ pub async fn company_pack<A: crate::common::TenantRepositoryProvider + ?Sized>(
     app_state: &A,
     tenant_id: uuid::Uuid,
 ) -> RepositoryResult<&'static dyn CountryPack> {
-    let country = app_state
-        .countries_repo(tenant_id)?
-        .company_country()
-        .await?;
-    Ok(pack_of(country.as_deref()))
+    let (country, confirmed) = company_country_state(app_state, tenant_id).await?;
+    Ok(pack_of(country.as_deref(), confirmed))
+}
+
+/// The company's country of a tenant and whether it is confirmed.
+pub async fn company_country_state<A: crate::common::TenantRepositoryProvider + ?Sized>(
+    app_state: &A,
+    tenant_id: uuid::Uuid,
+) -> RepositoryResult<(Option<String>, bool)> {
+    let repo = app_state.countries_repo(tenant_id)?;
+    let stored = repo.stored_country().await?;
+    let derived = if stored.is_none() {
+        repo.company_country().await?
+    } else {
+        None
+    };
+    Ok(resolve(stored, || derived))
 }
 
 /// The pack of the company.
 pub async fn pack_for(conn: &mut PgConnection) -> RepositoryResult<&'static dyn CountryPack> {
-    Ok(pack_of(company_country(conn).await?.as_deref()))
+    let stored: Option<(String, bool)> =
+        sqlx::query_as("SELECT country_code, derived FROM company_country WHERE id")
+            .fetch_optional(&mut *conn)
+            .await?;
+    let derived = if stored.is_none() {
+        company_country(conn).await?
+    } else {
+        None
+    };
+    let (country, confirmed) = resolve(stored, || derived);
+    Ok(pack_of(country.as_deref(), confirmed))
 }
 
 #[cfg(test)]
@@ -401,7 +444,29 @@ mod tests {
             assert_eq!(p.payment_reference(2027, 1), None, "{country}");
         }
         // Unknown: as before the packs.
-        assert!(is_legacy(pack_of(None)) && is_legacy(pack("")));
+        assert!(is_legacy(pack_of(None, false)) && is_legacy(pack("")));
+        // A country without a pack: legacy while only derived (it may be
+        // corrected), unsupported once confirmed or chosen.
+        assert!(is_legacy(pack_of(Some("NL"), false)));
+        assert!(!is_legacy(pack_of(Some("NL"), true)));
+        assert!(pack_of(Some("NL"), true).bank_formats().is_empty());
+        // A country with a pack has it either way.
+        for confirmed in [false, true] {
+            assert_eq!(pack_of(Some("BE"), confirmed).country(), "BE");
+            assert_eq!(pack_of(Some("HU"), confirmed).country(), "HU");
+        }
+        assert_eq!(
+            resolve(Some(("NL".into(), true)), || None),
+            (Some("NL".into()), false)
+        );
+        assert_eq!(
+            resolve(Some(("NL".into(), false)), || None),
+            (Some("NL".into()), true)
+        );
+        assert_eq!(
+            resolve(None, || Some("BE".into())),
+            (Some("BE".into()), false)
+        );
         assert_eq!(LEGACY.bank_formats(), &[CODA]);
         assert!(LEGACY.payment_reference(2027, 1).is_some());
         assert!(LEGACY.reports().is_empty());

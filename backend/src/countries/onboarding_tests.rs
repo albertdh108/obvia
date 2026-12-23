@@ -268,6 +268,13 @@ async fn onboarding_state_on_a_database() {
         Some(("NL".to_string(), true))
     );
     assert_eq!(crate::countries::pack("NL").country(), "");
+    // Only derived, it may still be corrected: the legacy pack (OGM, CODA,
+    // the MAR chart as before), not the unsupported one.
+    let mut conn = pool.acquire().await.unwrap();
+    let derived = crate::countries::pack_for(&mut conn).await.unwrap();
+    assert!(crate::countries::is_legacy(derived));
+    assert!(derived.payment_reference(2027, 1).is_some());
+    drop(conn);
 
     // Corrected before the confirmation: the derived row follows.
     pool.update_derived_country("BE").await.unwrap();
@@ -283,4 +290,16 @@ async fn onboarding_state_on_a_database() {
         pool.stored_country().await.unwrap(),
         Some(("BE".to_string(), false))
     );
+
+    // A confirmed country without a pack: the unsupported pack, nothing
+    // Belgian.
+    sqlx::query("UPDATE company_country SET country_code = 'NL', derived = false")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    let confirmed = crate::countries::pack_for(&mut conn).await.unwrap();
+    assert!(!crate::countries::is_legacy(confirmed));
+    assert_eq!(confirmed.payment_reference(2027, 1), None);
+    assert!(confirmed.bank_formats().is_empty());
 }

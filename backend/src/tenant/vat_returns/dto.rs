@@ -63,8 +63,9 @@ pub struct UpdateInput {
     pub id: String,
     #[serde(default, deserialize_with = "text")]
     pub updated_at: String,
-    /// The grids typed in by form grid ("61"); "" clears one.
-    #[serde(default)]
+    /// The grids typed in by form grid ("61"); "" clears one. A JSON
+    /// number is read as its text.
+    #[serde(default, deserialize_with = "amount_map")]
     pub grids: BTreeMap<String, String>,
     /// Deprecated: `grids["61"]`.
     #[serde(
@@ -86,13 +87,40 @@ pub struct UpdateInput {
     pub other: BTreeMap<String, Value>,
 }
 
-/// A legacy grid field: present (`null` counts as empty) or absent.
+/// An amount sent as text, as a JSON number or as `null` (empty).
+fn amount_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        Value::Null => Some(String::new()),
+        _ => None,
+    }
+}
+
+/// A legacy grid field: present (text, number; `null` counts as empty) or
+/// absent.
 fn legacy_text<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<String>, D::Error> {
-    Ok(Some(
-        Option::<String>::deserialize(deserializer)?.unwrap_or_default(),
-    ))
+    let value = Value::deserialize(deserializer)?;
+    amount_text(&value)
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom(AMOUNT_INVALID))
+}
+
+/// The grids by code, each amount as [`amount_text`] reads it.
+fn amount_map<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<String, String>, D::Error> {
+    Option::<BTreeMap<String, Value>>::deserialize(deserializer)?
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(code, value)| {
+            amount_text(&value)
+                .map(|text| (code, text))
+                .ok_or_else(|| serde::de::Error::custom(AMOUNT_INVALID))
+        })
+        .collect()
 }
 
 impl UpdateInput {
@@ -104,17 +132,11 @@ impl UpdateInput {
             let Some(code) = key.strip_prefix("grid_") else {
                 continue;
             };
-            match value {
-                Value::String(text) => {
-                    named.insert(code.to_string(), text.clone());
+            match amount_text(value) {
+                Some(text) => {
+                    named.insert(code.to_string(), text);
                 }
-                Value::Null => {
-                    named.insert(code.to_string(), String::new());
-                }
-                Value::Number(n) => {
-                    named.insert(code.to_string(), n.to_string());
-                }
-                _ => {
+                None => {
                     errors.insert(key.clone(), AMOUNT_INVALID.into());
                 }
             }
@@ -327,6 +349,40 @@ mod tests {
             ManualGrids::parse(&one, &current()).unwrap().grids,
             BTreeMap::from([("62".to_string(), "1.50".to_string())])
         );
+    }
+
+    /// Amounts may come as JSON numbers, in every shape of the request.
+    #[test]
+    fn amounts_as_numbers() {
+        for json in [
+            serde_json::json!({"grids": {"61": 10.5, "62": null}}),
+            serde_json::json!({"grid_61": 10.5, "grid_62": null}),
+        ] {
+            assert_eq!(
+                ManualGrids::parse(&input(json.clone()), &current())
+                    .unwrap()
+                    .grids,
+                BTreeMap::from([
+                    ("61".to_string(), "10.50".to_string()),
+                    ("62".to_string(), String::new())
+                ]),
+                "{json}"
+            );
+        }
+        // Anything else is refused.
+        for json in [
+            serde_json::json!({"grids": {"61": [1]}}),
+            serde_json::json!({"grid_61": {"a": 1}}),
+        ] {
+            let mut base = serde_json::json!({"id": "", "updated_at": ""});
+            base.as_object_mut()
+                .unwrap()
+                .extend(json.as_object().unwrap().clone());
+            assert!(
+                serde_json::from_value::<UpdateInput>(base).is_err(),
+                "{json}"
+            );
+        }
     }
 
     /// Grid 91 is abolished: on a current return it is no field, on an

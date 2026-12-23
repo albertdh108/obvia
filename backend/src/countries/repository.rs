@@ -101,7 +101,9 @@ impl CountriesRepository for PgPool {
 ///
 /// - a country derived from the owner profile is stored as derived, to
 ///   confirm, when the company has data or no pack can be chosen for that
-///   country (a company of a country without a pack keeps the legacy pack);
+///   country (a company of a country without a pack keeps the legacy pack
+///   while the country is only derived; once confirmed it gets the
+///   unsupported pack, `countries::pack_of`);
 /// - an empty company whose country has a pack gets the onboarding, which
 ///   installs that pack;
 /// - a company with data and no country works on as before (legacy).

@@ -380,6 +380,23 @@ scratch database validated too.
 | `/api/taxes` | `supply_kind`: goods, services (K, AE), triangular (K), exempt_other (E) | `supply_kind` |
 | `/api/purchase_invoices/get` | | also `booking_date` (date of the entry) |
 
+API changes of issue #7 (23 Dec 2026):
+
+- `update` takes `grids: {code: amount}`; only the grids named change, ""
+  (or `null`) clears one, an amount may be text or a JSON number.
+  `grid_61`, `grid_62` and any `grid_<code>` of older clients are read as
+  `grids`. Difference for older clients: a request with only `grid_61`
+  used to clear 62, it now keeps the stored 62 (send `grid_62: ""` to
+  clear it). A grid that is not an editable field of the return's period
+  (91 on a current return, 91 on an older one) is refused with 422 and the
+  draft is not changed; before, `grid_91` was ignored.
+- `get` and `list` also give `country` and `manual_fields`.
+- `list`, `get`, `lines` and `without_grids` need only the permission
+  `vat_returns:view`: a company whose pack has no VAT return still reads
+  the returns it made. `create`, `update`, `close`, `xml` and `delete`
+  also need the pack's VAT return ("not available in the company's
+  country" otherwise).
+
 ### Tests
 
 - Pack rules per grid (sales and purchases, invoice and credit note,

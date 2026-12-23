@@ -264,8 +264,10 @@ known), until the owner chooses it in onboarding (step A7).
 
 Since issue #7 the `legacy` pack is only for a company whose country is not
 known at all (no stored country, none derivable: onboarding state
-`Legacy`). A company whose country is known but has no pack (e.g. NL on
-`main`) gets the `unsupported` pack: no reports, no bank formats, no chart
+`Legacy`) or whose country without a pack is only derived from the owner
+profile, not yet confirmed (it may still be corrected, e.g. a Belgian
+company with a foreign address). A company whose country without a pack
+(e.g. NL on `main`) is confirmed or chosen gets the `unsupported` pack: no reports, no bank formats, no chart
 template, no payment reference, never Belgian rules. `GET
 /api/countries/company` names what is missing (`unavailable_reports`, and
 `legacy: true` for the legacy pack), so the screens say "not available for
@@ -278,8 +280,9 @@ A VAT return carries the country of the pack it was made with
 returns from before are Belgian, the only grids Obvia had). It is shown,
 checked, closed and filed with that pack only: there is no fallback to the
 Belgian grids. A Belgian return of a company that is no longer on the
-Belgian pack stays viewable with its Belgian grids, but cannot be closed or
-filed (`NoPack`).
+Belgian pack stays viewable with its Belgian grids (list, get, lines need
+only `vat_returns:view`), but cannot be made, changed, closed or filed
+(those routes need the pack's VAT return).
 
 ### Interfaces
 

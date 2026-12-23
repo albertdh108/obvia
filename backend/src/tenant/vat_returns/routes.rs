@@ -27,27 +27,29 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post, put};
 use std::sync::Arc;
 
+/// Reading (list, get, lines, without_grids) needs only the permission: a
+/// company whose pack has no VAT return (any more) still sees the returns it
+/// made, each with the grids of its own pack. Making, changing, closing,
+/// filing and deleting need the pack's VAT return as well.
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
     Router::new().nest(
         "/vat_returns",
         Router::new()
             .route(
                 "/list",
-                get(handler::list::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_returns")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+                get(handler::list::<A>).route_layer(permission(
+                    &module,
+                    Module::VatReturns,
+                    Action::View,
+                )),
             )
             .route(
                 "/get",
-                get(handler::get::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_returns")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+                get(handler::get::<A>).route_layer(permission(
+                    &module,
+                    Module::VatReturns,
+                    Action::View,
+                )),
             )
             .route(
                 "/create",
@@ -78,21 +80,19 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             )
             .route(
                 "/lines",
-                get(handler::lines::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_returns")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+                get(handler::lines::<A>).route_layer(permission(
+                    &module,
+                    Module::VatReturns,
+                    Action::View,
+                )),
             )
             .route(
                 "/without_grids",
-                get(handler::without_grids::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_returns")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::View)),
+                get(handler::without_grids::<A>).route_layer(permission(
+                    &module,
+                    Module::VatReturns,
+                    Action::View,
+                )),
             )
             .route(
                 "/xml",

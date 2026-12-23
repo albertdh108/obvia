@@ -907,6 +907,21 @@ async fn vat_return_on_a_database() {
         .execute(&pool)
         .await
         .unwrap();
+    // The invoice constraint no longer asks for a reference (Hungary, no
+    // pack): every invoice finalized here under the Belgian or the legacy
+    // pack (the derived Dutch number at the start) still got one.
+    let without: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM invoices WHERE status = 'final' AND structured_reference IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let finals: i64 = sqlx::query_scalar("SELECT count(*) FROM invoices WHERE status = 'final'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(finals > 0);
+    assert_eq!(without, 0);
     assert_eq!(
         format!(
             "{:?}",
@@ -1048,18 +1063,37 @@ async fn vat_return_country_migration_on_a_database() {
     before.run(&pool).await.unwrap();
     sqlx::raw_sql(
         "INSERT INTO users (id, email) VALUES ('00000000-0000-0000-0000-000000000001', 'test@example.com');
-         INSERT INTO vat_returns (period_start, period_end, created_by_id)
-         VALUES ('2027-01-01', '2027-03-31', '00000000-0000-0000-0000-000000000001')",
+         INSERT INTO vat_returns (period_start, period_end, created_by_id, status, closed_at,
+                                  closed_by_id, xml)
+         VALUES ('2026-10-01', '2026-12-31', '00000000-0000-0000-0000-000000000001', 'closed',
+                 now(), '00000000-0000-0000-0000-000000000001', '<xml/>');
+         INSERT INTO vat_returns (period_start, period_end, created_by_id, updated_at)
+         VALUES ('2027-01-01', '2027-03-31', '00000000-0000-0000-0000-000000000001',
+                 '2027-01-02T10:00:00Z')",
     )
     .execute(&pool)
     .await
     .unwrap();
+    let before: Vec<(String, DateTime<Utc>)> =
+        sqlx::query_as("SELECT status::TEXT, updated_at FROM vat_returns ORDER BY period_start")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    // A closed return cannot be changed (trigger): the migration must not
+    // touch the rows, nor a draft's version.
     all.run(&pool).await.unwrap();
-    let countries: Vec<String> = sqlx::query_scalar("SELECT country FROM vat_returns")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-    assert_eq!(countries, ["BE"]);
+    let after: Vec<(String, DateTime<Utc>, String)> = sqlx::query_as(
+        "SELECT status::TEXT, updated_at, country FROM vat_returns ORDER BY period_start",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(after.len(), 2);
+    for ((status, at), (status_after, at_after, country)) in before.iter().zip(&after) {
+        assert_eq!((status, at), (status_after, at_after));
+        assert_eq!(country, "BE");
+    }
+    assert_eq!(after[0].0, "closed");
     // New rows name their country.
     assert!(
         sqlx::query(
@@ -1070,4 +1104,132 @@ async fn vat_return_country_migration_on_a_database() {
         .await
         .is_err()
     );
+}
+
+/// Issue #7: a company whose pack has no VAT return (here: a confirmed
+/// Dutch company, the unsupported pack) still lists and opens the returns
+/// it made before (marked BE), but cannot make or close one.
+mod routes_without_a_pack {
+    use crate::common::config::tests::test_app_config_builder;
+    use crate::common::handler::tests::{extract_json_response, generate_valid_jwt};
+    use crate::common::tests::MockAppState;
+    use crate::tenant::vat_returns::model::VatReturnView;
+    use crate::tenant::vat_returns::repository::MockVatReturnsRepository;
+    use axum::Router;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use chrono::Utc;
+    use pretty_assertions::assert_eq;
+    use serde_json::json;
+    use std::collections::BTreeMap;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+    use uuid::Uuid;
+
+    fn old_return(id: Uuid) -> VatReturnView {
+        VatReturnView {
+            id,
+            period_start: "2026-10-01".parse().unwrap(),
+            period_end: "2026-12-31".parse().unwrap(),
+            status: "closed".into(),
+            grids: BTreeMap::from([("03".to_string(), "100.00".to_string())]),
+            manual_grids: BTreeMap::new(),
+            country: "BE".into(),
+            manual_fields: Vec::new(),
+            total_due: "21.00".into(),
+            total_refund: "0.00".into(),
+            total_xx: "21.00".into(),
+            total_yy: "0.00".into(),
+            ledger_balance: "0.00".into(),
+            return_balance: "0.00".into(),
+            balance_difference: "0.00".into(),
+            entries_without_grids: 0,
+            settlement_entry_id: None,
+            settlement_entry_display_number: None,
+            closed_at: Some(Utc::now()),
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        }
+    }
+
+    fn app(repo: MockVatReturnsRepository, country: &str) -> Router {
+        let mut state = MockAppState::new();
+        crate::countries::repository::tests::with_country(&mut state, Some(country));
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let repo = Arc::new(repo);
+        state
+            .expect_vat_returns_repo()
+            .returning(move |_| Ok(repo.clone()));
+        Router::new().nest(
+            "/api",
+            crate::tenant::vat_returns::routes::routes(Arc::new(state)),
+        )
+    }
+
+    fn request(method: &str, uri: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+            )
+            .header("Content-Type", "application/json")
+            .method(method)
+            .uri(uri)
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn older_returns_stay_readable_without_a_pack() {
+        let id = Uuid::now_v7();
+        let mut repo = MockVatReturnsRepository::new();
+        repo.expect_list()
+            .returning(move || Ok(vec![old_return(id)]));
+        repo.expect_get().returning(move |_| Ok(old_return(id)));
+        repo.expect_create().never();
+        repo.expect_close().never();
+        repo.expect_xml().never();
+        let app = app(repo, "NL");
+        let response = app
+            .clone()
+            .oneshot(request("GET", "/api/vat_returns/list", json!({})))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        assert_eq!(body["data"][0]["country"], "BE");
+        let response = app
+            .clone()
+            .oneshot(request(
+                "GET",
+                &format!("/api/vat_returns/get?uuid={id}"),
+                json!({}),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        for (method, uri, body) in [
+            ("POST", "/api/vat_returns/create".to_string(), json!({})),
+            (
+                "POST",
+                "/api/vat_returns/close".to_string(),
+                json!({"id": id.to_string(), "updated_at": Utc::now().to_rfc3339()}),
+            ),
+            ("GET", format!("/api/vat_returns/xml?id={id}"), json!({})),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(request(method, &uri, body))
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+            assert_eq!(
+                extract_json_response(response).await["error"]["message"],
+                json!(crate::countries::middleware::UNAVAILABLE),
+                "{uri}"
+            );
+        }
+    }
 }

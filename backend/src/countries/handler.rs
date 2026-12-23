@@ -257,9 +257,10 @@ pub struct CompanyPack {
     pub languages: Vec<String>,
 }
 
-/// The pack of a company in `country`.
-pub fn company_pack_view(country: Option<String>) -> CompanyPack {
-    let pack = crate::countries::pack_of(country.as_deref());
+/// The pack of a company in `country` (`confirmed`: see
+/// [`crate::countries::pack_of`]).
+pub fn company_pack_view(country: Option<String>, confirmed: bool) -> CompanyPack {
+    let pack = crate::countries::pack_of(country.as_deref(), confirmed);
     let owned = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect();
     CompanyPack {
         country,
@@ -303,15 +304,17 @@ pub async fn get_company<A: AppStateInterface>(
             .active_tenant()
             .ok_or(AccountingServiceError::Unauthorized)?;
         Ok::<_, AccountingServiceError>(
-            app_state
-                .countries_repo(tenant_id)?
-                .company_country()
-                .await?,
+            crate::countries::company_country_state(&*app_state, tenant_id).await?,
         )
     }
     .await;
-    let country = map_handler_err(country, app_state.clone()).await?;
-    respond(app_state, StatusCode::OK, company_pack_view(country)).await
+    let (country, confirmed) = map_handler_err(country, app_state.clone()).await?;
+    respond(
+        app_state,
+        StatusCode::OK,
+        company_pack_view(country, confirmed),
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -469,7 +472,7 @@ mod tests {
 
     #[test]
     fn company_pack_per_country() {
-        let be = company_pack_view(Some("BE".into()));
+        let be = company_pack_view(Some("BE".into()), true);
         assert_eq!(be.pack, "BE");
         assert_eq!(be.reports.len(), 4);
         assert_eq!(be.vat_return_due_days, Some(20));
@@ -478,7 +481,7 @@ mod tests {
         assert_eq!(be.account_reference_scheme, None);
         assert_eq!(be.currency.as_deref(), Some("EUR"));
         assert_eq!(be.languages, ["nl", "fr"]);
-        let hu = company_pack_view(Some("HU".into()));
+        let hu = company_pack_view(Some("HU".into()), true);
         assert!(hu.reports.is_empty() && hu.bank_formats.is_empty());
         assert_eq!(hu.vat_return_due_days, None);
         assert!(hu.chart_templates.is_empty());
@@ -488,13 +491,16 @@ mod tests {
         assert!(!hu.legacy);
         // Unknown country: no reports, but CODA and the Belgian chart as
         // before the packs.
-        let legacy = company_pack_view(None);
+        let legacy = company_pack_view(None, false);
         assert_eq!(legacy.pack, "");
         assert!(legacy.reports.is_empty() && legacy.legacy);
         assert_eq!(legacy.bank_formats, ["coda"]);
-        // A known country without a pack (issue #7): nothing Belgian, and
-        // the screens are told what is not available.
-        let nl = company_pack_view(Some("NL".to_string()));
+        // A derived country without a pack, not yet confirmed: legacy.
+        let derived = company_pack_view(Some("NL".to_string()), false);
+        assert!(derived.legacy && derived.bank_formats == ["coda"]);
+        // A confirmed country without a pack (issue #7): nothing Belgian,
+        // and the screens are told what is not available.
+        let nl = company_pack_view(Some("NL".to_string()), true);
         assert_eq!(nl.pack, "");
         assert!(!nl.legacy);
         assert!(nl.reports.is_empty() && nl.bank_formats.is_empty());

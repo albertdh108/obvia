@@ -23,8 +23,10 @@
 -- the packs Obvia had only those; since, only the Belgian pack has a VAT
 -- return), so the existing ones are marked as Belgian here. New returns
 -- get the country of the company's pack on creation.
-ALTER TABLE vat_returns ADD COLUMN country TEXT;
-UPDATE vat_returns SET country = 'BE';
-ALTER TABLE vat_returns ALTER COLUMN country SET NOT NULL;
+-- No UPDATE: closed returns cannot be changed (trigger vat_returns_guard)
+-- and drafts would get a new updated_at. The default fills the existing
+-- rows and is dropped at once, so a new row must name its country.
+ALTER TABLE vat_returns ADD COLUMN country TEXT NOT NULL DEFAULT 'BE';
+ALTER TABLE vat_returns ALTER COLUMN country DROP DEFAULT;
 ALTER TABLE vat_returns ADD CONSTRAINT vat_returns_country_check
     CHECK (country ~ '^[A-Z]{2}$');
