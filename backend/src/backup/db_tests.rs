@@ -28,8 +28,8 @@
 //! roles, and pg_dump/pg_restore of the server's major version (PATH or
 //! OBVIA_PG_BIN_DIR). It takes the server from OBVIA_TEST_DATABASE_URL
 //! (backend/testing/db_tests.sh) and creates and drops only databases and
-//! roles named `obvia_scratch_bk_*` (at the start also those a failed
-//! earlier run left):
+//! roles named `obvia_scratch_bk_<pid>_*` of its own run (a failed run
+//! leaves them; drop them by hand):
 //!
 //!   OBVIA_TEST_DATABASE_URL=postgres://user:password@127.0.0.1:5433/x \
 //!     cargo test backup_and_restore_on_a_database -- --ignored
@@ -325,6 +325,37 @@ async fn call(
     )
 }
 
+/// Run between the reading of the sequences and pg_dump of every database:
+/// moves the probe sequence where there is one.
+const PROBE: &str = "DO $$ BEGIN IF to_regclass('public.bk_probe') IS NOT NULL THEN \
+    PERFORM nextval('public.bk_probe'); END IF; END $$";
+
+/// Restore options with the temporary databases under the run's prefix.
+fn options_in(prefix: &str) -> RestoreOptions {
+    RestoreOptions {
+        scratch_prefix: format!("{prefix}_r"),
+        ..RestoreOptions::default()
+    }
+}
+
+/// A copy of a backup whose manifest is changed by `change`, with a
+/// matching manifest.sha256.
+fn tampered(
+    dir: &Path,
+    manifest: &Manifest,
+    change: impl FnOnce(&mut Manifest),
+) -> tempfile::TempDir {
+    let copy = tempfile::tempdir().unwrap();
+    std::fs::create_dir(copy.path().join("tenants")).unwrap();
+    for f in &manifest.files {
+        std::fs::copy(dir.join(&f.path), copy.path().join(&f.path)).unwrap();
+    }
+    let mut changed = manifest.clone();
+    change(&mut changed);
+    write_manifest(copy.path(), &changed).unwrap();
+    copy
+}
+
 #[tokio::test]
 #[ignore]
 async fn backup_and_restore_on_a_database() {
@@ -334,8 +365,7 @@ async fn backup_and_restore_on_a_database() {
     let server = server_of(&url);
     let prefix = format!("obvia_scratch_bk_{}", std::process::id());
     let admin = pool(&server).await;
-    // What a failed earlier run left behind (this test only).
-    clean(&admin, "obvia_scratch_bk").await;
+    clean(&admin, &prefix).await;
     let main_name = format!("{prefix}_main");
     let main_config = with_database(&server, &main_name);
 
@@ -403,14 +433,42 @@ async fn backup_and_restore_on_a_database() {
     assert_eq!(before.0.vat_returns[0].1, "closed");
     assert_eq!(before.0.attachments.len(), 2);
     assert!(before.0.attachments.iter().all(|a| a.3));
+    // A sequence that moves while the backup runs: once before, and once
+    // between the reading of the sequences and pg_dump (PROBE).
+    sqlx::raw_sql("CREATE SEQUENCE bk_probe; SELECT nextval('bk_probe')")
+        .execute(&two)
+        .await
+        .unwrap();
     one.close().await;
     two.close().await;
 
     // Backup.
     let parent = tempfile::tempdir().unwrap();
-    let outcome = backup(&main_config, parent.path()).await.unwrap();
+    // An unfinished backup of a killed earlier run is removed when older
+    // than a day; a younger one is left.
+    let stale = parent.path().join(".obvia-backup-20000101T000000Z.partial");
+    let young = parent.path().join(".obvia-backup-20990101T000000Z.partial");
+    for dir in [&stale, &young] {
+        std::fs::create_dir(dir).unwrap();
+    }
+    std::fs::File::open(&stale)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 86400))
+        .unwrap();
+    let outcome = backup_with(&main_config, parent.path(), Some(PROBE))
+        .await
+        .unwrap();
+    assert_eq!(outcome.removed_partials, std::slice::from_ref(&stale));
+    assert!(!stale.exists() && young.exists());
     let manifest = &outcome.manifest;
-    assert_eq!(read_manifest(&outcome.dir).unwrap(), *manifest);
+    assert_eq!(
+        read_manifest(&outcome.dir, Some(&outcome.manifest_sha256)).unwrap(),
+        *manifest
+    );
+    assert_eq!(
+        manifest.tenants[1].database.state.sequences["public.bk_probe"],
+        Some(1)
+    );
     assert_eq!(manifest.tenants.len(), 2);
     assert_eq!(manifest.files.len(), 3);
     assert!(manifest.skipped.is_empty());
@@ -438,6 +496,7 @@ async fn backup_and_restore_on_a_database() {
         files_only: false,
         scratch_prefix: format!("{prefix}_v"),
         maintenance_db: "postgres".into(),
+        manifest_sha256: None,
     };
     let verified = verify(&main_config, &outcome.dir, &options).await.unwrap();
     assert!(verified.is_good(), "{:?}", verified.problems);
@@ -445,7 +504,10 @@ async fn backup_and_restore_on_a_database() {
     // A damaged copy is found.
     let damaged = tempfile::tempdir().unwrap();
     std::fs::create_dir(damaged.path().join("tenants")).unwrap();
-    for f in std::iter::once(MANIFEST).chain(manifest.files.iter().map(|f| f.path.as_str())) {
+    for f in [MANIFEST, MANIFEST_SHA256]
+        .into_iter()
+        .chain(manifest.files.iter().map(|f| f.path.as_str()))
+    {
         std::fs::copy(outcome.dir.join(f), damaged.path().join(f)).unwrap();
     }
     let file = damaged.path().join(&manifest.tenants[1].database.file);
@@ -464,7 +526,7 @@ async fn backup_and_restore_on_a_database() {
         )]
     );
     assert!(
-        restore(&main_config, damaged.path(), &RestoreOptions::default())
+        restore(&main_config, damaged.path(), &options_in(&prefix))
             .await
             .unwrap_err()
             .to_string()
@@ -472,12 +534,36 @@ async fn backup_and_restore_on_a_database() {
     );
 
     // A restore onto the live databases is refused and changes nothing.
-    let refused = restore(&main_config, &outcome.dir, &RestoreOptions::default())
+    let refused = restore(&main_config, &outcome.dir, &options_in(&prefix))
         .await
         .unwrap_err()
         .to_string();
     assert!(refused.contains("exist already"), "{refused}");
     assert!(refused.contains(&main_name), "{refused}");
+
+    // A manifest that names another role or database is refused before
+    // anything is touched (manifest.sha256 made to match).
+    for (role, database) in [("postgres", db2.as_str()), (db2.as_str(), "template1")] {
+        let copy = tampered(&outcome.dir, manifest, |m| {
+            m.tenants[1].role = role.to_string();
+            m.tenants[1].database.database = database.to_string();
+        });
+        let refused = restore(
+            &main_config,
+            copy.path(),
+            &RestoreOptions {
+                overwrite: true,
+                ..options_in(&prefix)
+            },
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+        assert!(
+            refused.contains("is not the name of a company"),
+            "{refused}"
+        );
+    }
 
     // The disaster: databases and company roles gone.
     main.close().await;
@@ -504,7 +590,7 @@ async fn backup_and_restore_on_a_database() {
     }
 
     // Restore into the empty server.
-    let restored = restore(&main_config, &outcome.dir, &RestoreOptions::default())
+    let restored = restore(&main_config, &outcome.dir, &options_in(&prefix))
         .await
         .unwrap();
     assert_eq!(
@@ -519,6 +605,66 @@ async fn backup_and_restore_on_a_database() {
             .unwrap()
             .is_empty()
     );
+    // The sequence moved during the dump: the restored value is ahead of
+    // the manifest, which is no problem.
+    let probe = pool(&with_database(&server, &db2)).await;
+    let last: i64 = sqlx::query_scalar("SELECT last_value FROM bk_probe")
+        .fetch_one(&probe)
+        .await
+        .unwrap();
+    probe.close().await;
+    assert_eq!(last, 2);
+
+    // An overwrite whose checks fail leaves the live databases as they are:
+    // a dump pg_restore cannot read (refused before anything is created),
+    // and a manifest that differs from what the dumps hold (found after
+    // restoring under temporary names, which are removed again).
+    let unreadable = tampered(&outcome.dir, manifest, |_| {});
+    let dump = unreadable.path().join(&manifest.tenants[1].database.file);
+    std::fs::write(&dump, b"not a dump").unwrap();
+    let mut m = read_manifest(unreadable.path(), None).unwrap();
+    let (size, sha256) = sha256_file(&dump).unwrap();
+    m.files[2].size = size;
+    m.files[2].sha256 = sha256;
+    write_manifest(unreadable.path(), &m).unwrap();
+    let differing = tampered(&outcome.dir, manifest, |m| {
+        m.tenants[1]
+            .database
+            .state
+            .tables
+            .get_mut("public.customers")
+            .unwrap()
+            .checksum = "0".repeat(32);
+    });
+    for (copy, expected) in [
+        (&unreadable, "pg_restore --list"),
+        (&differing, "public.customers: other content"),
+    ] {
+        let failed = restore(
+            &main_config,
+            copy.path(),
+            &RestoreOptions {
+                overwrite: true,
+                ..options_in(&prefix)
+            },
+        )
+        .await
+        .unwrap_err();
+        assert!(format!("{failed:#}").contains(expected), "{failed:#}");
+        assert!(
+            compare_restored(&main_config, manifest)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let left: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM pg_database WHERE datname LIKE $1")
+                .bind(format!("{prefix}\\_r\\_%"))
+                .fetch_one(&admin)
+                .await
+                .unwrap();
+        assert_eq!(left, 0, "temporary databases left");
+    }
 
     // A change after the restore is seen by the comparison (the server
     // below changes more: logins, sessions, access setup).
@@ -593,22 +739,37 @@ async fn backup_and_restore_on_a_database() {
     assert_eq!(key.open(user, &sealed), Some(secret.clone()));
     assert_eq!(other.open(user, &sealed), None);
 
-    // A second restore replaces the databases only with --overwrite; the
-    // roles exist and keep their password.
-    one.close().await;
-    two.close().await;
-    restored_main.close().await;
-    drop(app);
+    // A second restore replaces the databases only with --overwrite, and
+    // while the server is connected only with --force; the roles exist and
+    // get the password of the backup.
+    let overwrite = RestoreOptions {
+        overwrite: true,
+        ..options_in(&prefix)
+    };
+    let refused = restore(&main_config, &outcome.dir, &overwrite)
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("session(s) are connected"), "{refused}");
+    assert!(
+        !compare_restored(&main_config, manifest)
+            .await
+            .unwrap()
+            .is_empty(),
+        "the server's changes are still there"
+    );
     let again = restore(
         &main_config,
         &outcome.dir,
         &RestoreOptions {
-            overwrite: true,
-            ..RestoreOptions::default()
+            force: true,
+            ..overwrite
         },
     )
     .await
     .unwrap();
+    assert!(again.disconnected > 0);
+    assert_eq!(again.replaced.len(), 3);
     assert!(again.roles_created.is_empty());
     assert_eq!(again.roles_updated, [db1.clone(), db2.clone()]);
     assert!(
@@ -617,6 +778,10 @@ async fn backup_and_restore_on_a_database() {
             .unwrap()
             .is_empty()
     );
+    one.close().await;
+    two.close().await;
+    restored_main.close().await;
+    drop(app);
 
     clean(&admin, &prefix).await;
 }

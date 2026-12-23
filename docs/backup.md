@@ -43,12 +43,18 @@ plain text. `backup create` makes the directory readable by its owner only
 (0700/0600). Encrypt every copy that leaves the server, for example with
 [age](https://age-encryption.org):
 
-    tar -C /var/backups/obvia -cf - obvia-backup-20261223T020000Z \
+    tar -C /var/backups/obvia/daily -cf - obvia-backup-20261223T020000Z \
       | age -r age1...recipient... > obvia-backup-20261223T020000Z.tar.age
 
 Keep the age private key with the configuration secrets, not with the
 backups. Decrypt with `age -d -i key.txt ... | tar -xf -` before `verify` or
 `restore`.
+
+Restore sends the company passwords to PostgreSQL as SCRAM verifiers, so
+they do not appear in the server's statement log. The server itself still
+sends the password in plain text when it creates a company (`CREATE USER
+... PASSWORD`); with `log_statement = ddl` or `all` it is then in the
+PostgreSQL log (open point).
 
 ## Requirements
 
@@ -76,20 +82,43 @@ It creates `/var/backups/obvia/obvia-backup-<UTC time>/` with:
 |---|---|
 | `main.dump` | the main database, `pg_dump` custom format |
 | `tenants/<company id>.dump` | each company database |
-| `manifest.json` | Obvia version and git commit, PostgreSQL and `pg_dump` versions, start and end time; per database the applied migrations, the row count and a checksum of every table and the value of every sequence; the list of files with size and sha256; the companies not in the backup and why |
+| `manifest.json` | Obvia version and git commit, PostgreSQL and `pg_dump` versions, start and end time; per database the applied migrations, the row count and a checksum of every table, the value of every sequence (a lower bound, see below) and the sequences already behind their column; the list of files with size and sha256; the companies not in the backup and why |
+| `manifest.sha256` | the sha256 of `manifest.json`; `verify` and `restore` refuse a manifest that does not match it |
+
+`create` also prints the manifest's sha256. Record it apart from the backup
+(the backup log, a password manager): `verify` and `restore` take it as
+`--manifest-sha256` and then refuse a manifest that was changed together
+with `manifest.sha256`.
 
 The directory appears only when everything succeeded (it is written as
-`.obvia-backup-....partial` first). Deleted companies (their database is
-dropped) and self-hosted companies (their database runs elsewhere; back it
-up there) are listed under `skipped`.
+`.obvia-backup-....partial` first). A `.partial` directory of a killed run
+that is older than a day and belongs to the same user is removed at the
+next `create`. Deleted companies (their database is dropped) and
+self-hosted companies (their database runs elsewhere; back it up there) are
+listed under `skipped`.
+
+The checksum of a table is an md5 over the md5 hashes of its rows (text
+form, fixed session settings), sorted byte-wise in groups, so it does not
+depend on the physical order of the rows and has no size limit for the
+table; one row must stay below PostgreSQL's 1 GB text limit in its text
+form (an attachment is at most 10 MB).
 
 ### Consistency
 
 Each database is dumped from an exported snapshot (`pg_export_snapshot`,
 `pg_dump --snapshot`), and the counts and checksums of the manifest are read
 in that same snapshot. Each dump is therefore internally consistent and the
-manifest describes exactly what it holds, even while the server keeps
-working; no downtime is needed.
+manifest describes exactly what its tables hold, even while the server
+keeps working; no downtime is needed. The snapshot session has no statement,
+lock or idle-in-transaction timeout, whatever the role or server sets.
+
+Sequences are not transactional: `pg_dump` reads their values when it
+starts, not in the snapshot. The manifest records them just before
+`pg_dump` starts, so a sequence that moves in between (a new document
+number) is restored with a higher value. Verify and restore accept a value
+that is at least the manifest's, and check that no sequence is behind the
+largest value of the column that owns it (unless it already was in the
+backup).
 
 PostgreSQL has no snapshot across databases. The main database is dumped
 first, then the companies one after the other, from the company list of the
@@ -107,8 +136,15 @@ during the backup; it takes seconds to minutes for a small installation.
 1. Every file against the manifest: present, size, sha256.
 2. Every dump restored into a scratch database (`obvia_verify_<pid>_0`,
    `_1`, ...) on the configured server, its content compared with the
-   manifest (migrations, row count and checksum of every table, sequences),
-   and the scratch database dropped again.
+   manifest (migrations, row count and checksum of every table, sequences
+   at least the manifest's value and not behind their column), and the
+   scratch database dropped again.
+
+What is not compared: the schema itself (functions, triggers, indexes,
+constraints, comments, grants). `pg_restore --single-transaction
+--exit-on-error` fails on any object it cannot create, and the migration
+versions must match, but a changed trigger body with the same migration
+history would not be noticed.
 
 It ends with `backup good` or lists every problem and exits with an error.
 `--files-only` does only step 1 (no database needed, e.g. on the off-site
@@ -121,22 +157,46 @@ Into an empty PostgreSQL server (after a loss, or onto a new server):
 
     obvia_cli backup restore /var/backups/obvia/obvia-backup-20261223T020000Z
 
-1. Checks the files against the manifest, and that this Obvia version knows
-   every migration of the backup (else: use the version of the manifest or
+Every check runs before anything existing is touched:
+
+1. The manifest against `manifest.sha256` (and `--manifest-sha256`), the
+   files against the manifest, and that this Obvia version knows every
+   migration of the backup (else: use the version of the manifest or
    newer).
-2. Refuses if the main database (the name in the configuration) or a
-   company database exists already, and changes nothing. `--overwrite`
-   drops and replaces them.
-3. Creates the main database and restores it; for each company creates the
-   login role with the password from the restored main database (or sets
-   that password if the role exists), grants it to the configured user,
-   creates the database owned by it and restores it as that role.
-4. Compares every restored database with the manifest, the companies
-   through their own login, as the server connects. A difference is an
-   error; the databases are left as restored for inspection.
-5. Reports companies whose stored host and port (`tenants.db_host`,
+2. The names: each company role and database must be `tenant_` followed by
+   the 32 hex digits of the company id, as the server names them; never
+   `postgres`, `template0`, `template1`, the maintenance database or the
+   main database; an existing role must not be a superuser or the
+   restoring user.
+3. `pg_restore --list` of every dump (the archive is readable by this
+   `pg_restore`), and the rights of the user (`CREATEDB`, `CREATEROLE`, and
+   admin rights on existing company roles).
+4. Existing databases: refused without `--overwrite`. With `--overwrite`,
+   refused while other sessions are connected to them (stop the server
+   first), unless `--force`, which disconnects them.
+
+Then:
+
+5. Everything is restored under temporary names (`obvia_restore_<pid>_0`,
+   ...): the main database, and for each company its login role (created
+   with the password from the restored main database, sent as a SCRAM
+   verifier so the password is not in the server's statement log), granted
+   to the configured user, and its database owned by that role, restored as
+   that role. Every database is compared with the manifest. A failure here
+   drops the temporary databases and the roles just created: the server is
+   as before.
+6. The swap: existing databases are renamed away, the new ones renamed to
+   their names, the old ones dropped. If a rename fails (a session
+   connected in between), the renames are undone.
+7. Roles that existed get the password of the backup; every company is
+   opened through its own login, as the server connects.
+8. Reports companies whose stored host and port (`tenants.db_host`,
    `db_port`) differ from the configured server. If the server must reach
    them at the configured address, give `--repoint-tenants`.
+
+Stop the server (maintenance page) before a restore with `--overwrite`:
+what it writes after the backup is lost by the restore anyway, and its
+connections block the swap.
 
 Then start the server of the same (or a newer) version: it applies newer
 migrations, if any. Restore the configuration file from its safe copy
@@ -153,11 +213,20 @@ reset (see the table above).
 | Verify | `verify` after every backup (it restores into scratch databases); alert when it fails |
 | Restore drill | quarterly, see below |
 
-A cron line that backs up, verifies and keeps 14 days (example):
+A cron line that backs up and verifies into `daily/`, keeps 14 days there,
+and copies the backup of the first of the month to `monthly/` (example; a
+`%` must be escaped in crontab):
 
-    15 2 * * * cd /opt/obvia && ./obvia_cli backup create --dir /var/backups/obvia \
-      && ./obvia_cli backup verify "$(ls -d /var/backups/obvia/obvia-backup-* | tail -1)" \
-      && find /var/backups/obvia -maxdepth 1 -name 'obvia-backup-*' -mtime +14 -exec rm -rf {} +
+    15 2 * * * cd /opt/obvia && ./obvia_cli backup create --dir /var/backups/obvia/daily \
+      && b="$(ls -d /var/backups/obvia/daily/obvia-backup-* | tail -1)" \
+      && ./obvia_cli backup verify "$b" \
+      && { [ "$(date +\%d)" != 01 ] || cp -a "$b" /var/backups/obvia/monthly/; } \
+      && find /var/backups/obvia/daily -maxdepth 1 -name 'obvia-backup-*' -mtime +14 -exec rm -rf {} +
+
+The retention rule touches only `daily/`. Thin out `monthly/` by hand or
+with its own rule (12 months), and copy the backup taken after each
+year-end closing to a `yearly/` directory (and off-site) that no rule
+touches, for the legal retention period.
 
 ## Restore drill
 
@@ -188,7 +257,12 @@ PostgreSQL server it
 - backs up and checks the manifest (companies, files, migrations, rows);
 - verifies the backup (scratch restore and comparison), and finds a damaged
   copy (one byte changed) by its sha256; restore refuses the damaged copy;
-- checks that restore refuses to overwrite existing databases;
+- moves a sequence between the reading of the sequences and `pg_dump`, and
+  checks that verify and restore accept the higher restored value;
+- removes a stale `.partial` directory of a killed run, keeps a young one;
+- checks the manifest against its sha256, also the one kept apart;
+- checks that restore refuses to overwrite existing databases, and refuses
+  a manifest that names role `postgres` or database `template1`;
 - drops the databases and the company roles (the loss), restores, and
   compares with the manifest;
 - starts the server state on the restored data (migrations, one pool per
@@ -197,15 +271,23 @@ PostgreSQL server it
   the backup, logs in through the API with password and second factor,
   opens a company and reads its VAT returns;
 - shows that another two-factor key cannot open the restored secret;
+- shows that an `--overwrite` whose checks fail leaves the live databases
+  untouched: a dump `pg_restore` cannot read (refused before anything is
+  created), and a manifest that differs from the dumps (found under the
+  temporary names, which are removed);
 - shows that a change after the restore is found by the comparison;
-- restores a second time with `--overwrite` over the existing databases and
-  roles.
+- with the server still connected, refuses `--overwrite`, then restores
+  with `--overwrite --force` over the existing databases and roles.
 
 It does not cover: the HTTP server process and the frontend (the API
 router is called directly); self-hosted companies; a restore onto another
 PostgreSQL major version; the off-site copy and its encryption; the cron
 job and its alerting; a backup taken while users are working (the snapshot
-guarantees are PostgreSQL's). The restore drill covers the rest.
+guarantees are PostgreSQL's); the schema objects themselves (see Verifying).
+The restore drill covers the rest.
+
+A failed run leaves its databases and roles (`obvia_scratch_bk_<pid>_*`)
+on the test server; drop them by hand.
 
 ## Replaced scripts
 

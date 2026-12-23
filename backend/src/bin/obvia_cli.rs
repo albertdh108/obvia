@@ -90,6 +90,9 @@ enum BackupCommands {
         /// The database to connect to for CREATE DATABASE
         #[arg(long, default_value = "postgres")]
         maintenance_db: String,
+        /// The sha256 of manifest.json recorded apart from the backup
+        #[arg(long)]
+        manifest_sha256: Option<String>,
     },
     /// Restore a backup onto the configured server: the main database under
     /// the configured name, the company databases and their login roles;
@@ -97,9 +100,15 @@ enum BackupCommands {
     Restore {
         /// The backup directory (obvia-backup-...)
         path: PathBuf,
-        /// Drop and replace databases that exist already
+        /// Replace databases that exist already: everything is restored and
+        /// checked under temporary names first, then swapped in. Stop the
+        /// server before.
         #[arg(long)]
         overwrite: bool,
+        /// With --overwrite: disconnect sessions still connected to the
+        /// databases that are replaced (else the restore refuses)
+        #[arg(long)]
+        force: bool,
         /// Point the managed companies at the configured database host and
         /// port (when the new server is reached at another address)
         #[arg(long)]
@@ -107,6 +116,9 @@ enum BackupCommands {
         /// The database to connect to for CREATE DATABASE
         #[arg(long, default_value = "postgres")]
         maintenance_db: String,
+        /// The sha256 of manifest.json recorded apart from the backup
+        #[arg(long)]
+        manifest_sha256: Option<String>,
     },
 }
 
@@ -333,6 +345,17 @@ async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
                 m.started_at.format("%Y-%m-%d %H:%M:%S UTC"),
                 m.finished_at.format("%H:%M:%S UTC")
             );
+            println!(
+                "manifest sha256: {} (record it apart from the backup; verify and restore \
+                 take it as --manifest-sha256)",
+                outcome.manifest_sha256
+            );
+            for dir in &outcome.removed_partials {
+                println!(
+                    "removed an unfinished backup of an earlier run: {}",
+                    dir.display()
+                );
+            }
             for s in &m.skipped {
                 println!(
                     "not in the backup: company {} ({}): {}",
@@ -349,8 +372,10 @@ async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
             files_only,
             scratch_prefix,
             maintenance_db,
+            manifest_sha256,
         } => {
             let options = backup::VerifyOptions {
+                manifest_sha256: manifest_sha256.clone(),
                 files_only: *files_only,
                 scratch_prefix: scratch_prefix
                     .clone()
@@ -382,19 +407,30 @@ async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
         BackupCommands::Restore {
             path,
             overwrite,
+            force,
             repoint_tenants,
             maintenance_db,
+            manifest_sha256,
         } => {
             let options = backup::RestoreOptions {
                 overwrite: *overwrite,
+                force: *force,
                 repoint_tenants: *repoint_tenants,
                 maintenance_db: maintenance_db.clone(),
+                manifest_sha256: manifest_sha256.clone(),
+                ..backup::RestoreOptions::default()
             };
             let outcome = backup::restore(config.main_database(), path, &options).await?;
             println!(
                 "restored and equal to the manifest: {}",
                 outcome.databases.join(", ")
             );
+            if !outcome.replaced.is_empty() {
+                println!("replaced: {}", outcome.replaced.join(", "));
+            }
+            if outcome.disconnected > 0 {
+                println!("sessions disconnected: {}", outcome.disconnected);
+            }
             if !outcome.roles_created.is_empty() {
                 println!("roles created: {}", outcome.roles_created.join(", "));
             }

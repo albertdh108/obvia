@@ -21,12 +21,14 @@
 //!
 //! A backup is one directory: `main.dump` (the main database),
 //! `tenants/<id>.dump` (one per company database), both in the custom
-//! format of `pg_dump`, and `manifest.json`. Every dump is taken in an
-//! exported snapshot, and the row count and checksum of every table, the
-//! migration versions and the sequence values are read in that same
-//! snapshot: they describe exactly what the dump holds, also while the
-//! server keeps working. Restore and verify restore the dumps and compare
-//! the result with the manifest.
+//! format of `pg_dump`, `manifest.json` and `manifest.sha256`. Every dump
+//! is taken in an exported snapshot, and the row count and checksum of
+//! every table and the migration versions are read in that same snapshot:
+//! they describe exactly what the dump holds, also while the server keeps
+//! working. Sequences are not transactional: their values are read just
+//! before the dump starts, so they are a lower bound of what the dump
+//! holds. Restore and verify restore the dumps and compare the result with
+//! the manifest.
 //!
 //! The databases are dumped one after the other (main first, then the
 //! companies in the order of the main database); PostgreSQL has no
@@ -54,13 +56,18 @@ use uuid::Uuid;
 
 #[cfg(test)]
 mod db_tests;
+mod scram;
 
 /// The version of the backup layout and of `manifest.json`.
 pub const FORMAT: u32 = 1;
 /// The manifest in the backup directory.
 pub const MANIFEST: &str = "manifest.json";
+/// The sha256 of the manifest (`sha256sum` format), next to it.
+pub const MANIFEST_SHA256: &str = "manifest.sha256";
 /// The dump of the main database in the backup directory.
 pub const MAIN_DUMP: &str = "main.dump";
+/// Databases a restore never creates or replaces.
+const RESERVED_DATABASES: [&str; 3] = ["postgres", "template0", "template1"];
 
 /// What a backup holds, written last (`manifest.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -79,7 +86,7 @@ pub struct Manifest {
     pub tenants: Vec<TenantEntry>,
     /// Companies in the main database whose database is not in the backup.
     pub skipped: Vec<SkippedTenant>,
-    /// Every file of the backup except the manifest.
+    /// Every file of the backup except the manifest and its checksum.
     pub files: Vec<FileEntry>,
 }
 
@@ -121,20 +128,27 @@ pub struct FileEntry {
     pub sha256: String,
 }
 
-/// The content of a database, read in the snapshot of its dump.
+/// The content of a database.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DbState {
     /// The applied sqlx migrations (`_sqlx_migrations`), in order.
     pub migrations: Vec<i64>,
-    /// Every table (`schema.table`): rows and checksum.
+    /// Every table (`schema.table`): rows and checksum, in the snapshot.
     pub tables: BTreeMap<String, TableState>,
-    /// Every sequence (`schema.sequence`): its last value.
+    /// Every sequence (`schema.sequence`): its last value, read before the
+    /// dump; the dump holds this value or a higher one.
     pub sequences: BTreeMap<String, Option<i64>>,
+    /// Sequences whose last value is below the largest value of the column
+    /// that owns them (the next value would collide).
+    #[serde(default)]
+    pub sequences_behind: BTreeSet<String>,
 }
 
-/// Rows and checksum of one table. The checksum is the md5 of the sorted
-/// md5 hashes of the rows in their text form (with fixed session settings),
-/// so it does not depend on the physical order of the rows.
+/// Rows and checksum of one table. The checksum is the md5 over the
+/// md5 hashes of the rows in their text form (fixed session settings),
+/// sorted byte-wise and grouped by their first three hex digits, so it does
+/// not depend on the physical order and stays far below the size limits of
+/// a text value.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct TableState {
     pub rows: i64,
@@ -146,27 +160,43 @@ pub struct TableState {
 pub struct BackupOutcome {
     pub dir: PathBuf,
     pub manifest: Manifest,
+    /// The sha256 of `manifest.json`; kept apart from the backup, it
+    /// proves the manifest unchanged (`--manifest-sha256`).
+    pub manifest_sha256: String,
+    /// Unfinished backup directories of earlier runs that were removed.
+    pub removed_partials: Vec<PathBuf>,
 }
 
 /// How a restore may treat the target server.
 #[derive(Debug, Clone)]
 pub struct RestoreOptions {
-    /// Drop and replace databases that exist already. Without it the
-    /// restore refuses and changes nothing.
+    /// Replace databases that exist already (after everything is restored
+    /// and checked under temporary names). Without it the restore refuses
+    /// and changes nothing.
     pub overwrite: bool,
+    /// With `overwrite`: disconnect other sessions of the databases that
+    /// are replaced. Without it the restore refuses while there are any.
+    pub force: bool,
     /// Set `db_host`/`db_port` of the restored managed companies to the
     /// host and port of the target main database.
     pub repoint_tenants: bool,
     /// The database to connect to for `CREATE DATABASE` (`postgres`).
     pub maintenance_db: String,
+    /// The temporary names: `<prefix>_0`, ... and `<prefix>_old_0`, ...
+    pub scratch_prefix: String,
+    /// The sha256 of `manifest.json` kept apart from the backup.
+    pub manifest_sha256: Option<String>,
 }
 
 impl Default for RestoreOptions {
     fn default() -> Self {
         Self {
             overwrite: false,
+            force: false,
             repoint_tenants: false,
             maintenance_db: "postgres".to_string(),
+            scratch_prefix: format!("obvia_restore_{}", std::process::id()),
+            manifest_sha256: None,
         }
     }
 }
@@ -174,11 +204,15 @@ impl Default for RestoreOptions {
 /// What a restore did.
 #[derive(Debug, Default)]
 pub struct RestoreOutcome {
-    /// The databases created, main first.
+    /// The databases restored, main first.
     pub databases: Vec<String>,
+    /// Databases that existed and were replaced (`overwrite`).
+    pub replaced: Vec<String>,
     pub roles_created: Vec<String>,
     /// Roles that existed: their password is set to the one in the backup.
     pub roles_updated: Vec<String>,
+    /// Sessions disconnected (`force`).
+    pub disconnected: i64,
     /// Companies whose `db_host`/`db_port` was changed (`repoint_tenants`).
     pub repointed: u64,
     /// Companies whose stored host/port differ from the target (without
@@ -196,6 +230,8 @@ pub struct VerifyOptions {
     /// they must not exist and are dropped afterwards.
     pub scratch_prefix: String,
     pub maintenance_db: String,
+    /// The sha256 of `manifest.json` kept apart from the backup.
+    pub manifest_sha256: Option<String>,
 }
 
 /// What verify found: no problems is a good backup.
@@ -265,13 +301,16 @@ impl Pg {
                 PgSslMode::from_str(mode).map_err(|_| anyhow!("invalid ssl_mode {mode:?}"))?,
             );
         }
-        PgConnection::connect_with(&options)
+        let mut conn = PgConnection::connect_with(&options)
             .await
-            .with_context(|| format!("connecting to {self:?}"))
+            .with_context(|| format!("connecting to {self:?}"))?;
+        sqlx::raw_sql(SESSION).execute(&mut conn).await?;
+        Ok(conn)
     }
 
     /// A PostgreSQL client tool for this target: connection in the
-    /// environment, password included, never on the command line.
+    /// environment, password included, never on the command line; no
+    /// timeouts of the role or the server apply.
     fn command(&self, tool: &Path) -> tokio::process::Command {
         let mut command = tokio::process::Command::new(tool);
         command
@@ -281,8 +320,11 @@ impl Pg {
             .env("PGPASSWORD", &self.password)
             .env("PGDATABASE", &self.database)
             .env("PGAPPNAME", "obvia_backup")
+            .env(
+                "PGOPTIONS",
+                "-c statement_timeout=0 -c lock_timeout=0 -c idle_in_transaction_session_timeout=0",
+            )
             .env_remove("PGSERVICE")
-            .env_remove("PGOPTIONS")
             .stdin(Stdio::null())
             .kill_on_drop(true);
         match &self.ssl_mode {
@@ -339,6 +381,17 @@ impl Tools {
         }
         Ok(line)
     }
+
+    /// Whether `pg_restore` can read a dump (its table of contents).
+    async fn list(&self, dump: &Path) -> Result<()> {
+        let mut command = tokio::process::Command::new(&self.restore);
+        command
+            .arg("--list")
+            .arg(dump)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null());
+        run(command, &format!("pg_restore --list {}", dump.display())).await
+    }
 }
 
 /// The major version in `pg_dump (PostgreSQL) 18.7 (...)`.
@@ -371,9 +424,12 @@ async fn run(mut command: tokio::process::Command, what: &str) -> Result<()> {
     Ok(())
 }
 
-/// Fixed settings for the text form of the rows (checksums).
+/// Every session of these commands: fixed settings for the text form of
+/// the rows (checksums), and no timeouts (a long dump keeps its snapshot
+/// transaction open).
 const SESSION: &str = "SET TimeZone = 'UTC'; SET DateStyle = 'ISO, YMD'; \
-    SET IntervalStyle = 'postgres'; SET extra_float_digits = 1; SET bytea_output = 'hex'";
+    SET IntervalStyle = 'postgres'; SET extra_float_digits = 1; SET bytea_output = 'hex'; \
+    SET statement_timeout = 0; SET lock_timeout = 0; SET idle_in_transaction_session_timeout = 0";
 
 async fn server_major(conn: &mut PgConnection) -> Result<u32> {
     let number: String = sqlx::query_scalar("SHOW server_version_num")
@@ -382,10 +438,24 @@ async fn server_major(conn: &mut PgConnection) -> Result<u32> {
     Ok(number.parse::<u32>()? / 10000)
 }
 
-/// The content of the database `conn` is connected to, in its current
-/// transaction (snapshot).
-async fn db_state(conn: &mut PgConnection) -> Result<DbState> {
-    sqlx::raw_sql(SESSION).execute(&mut *conn).await?;
+/// Every sequence and its last value.
+async fn read_sequences(conn: &mut PgConnection) -> Result<BTreeMap<String, Option<i64>>> {
+    let sequences: Vec<(String, Option<i64>)> = sqlx::query_as(
+        "SELECT schemaname || '.' || sequencename, last_value FROM pg_sequences
+         WHERE schemaname <> 'information_schema' AND schemaname NOT LIKE 'pg\\_%'
+         ORDER BY 1",
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(sequences.into_iter().collect())
+}
+
+/// The migrations, tables and sequences behind their column, in the
+/// current transaction (snapshot); `sequences` as given.
+async fn read_state(
+    conn: &mut PgConnection,
+    sequences: BTreeMap<String, Option<i64>>,
+) -> Result<DbState> {
     let has_migrations: bool =
         sqlx::query_scalar("SELECT to_regclass('public._sqlx_migrations') IS NOT NULL")
             .fetch_one(&mut *conn)
@@ -410,30 +480,67 @@ async fn db_state(conn: &mut PgConnection) -> Result<DbState> {
     .await?;
     let mut state = DbState {
         migrations,
+        sequences,
         ..DbState::default()
     };
     for (name, quoted) in tables {
+        // Row hashes grouped by their first three hex digits (4096 groups
+        // at most), each group hashed in byte order, then the groups in
+        // order: deterministic, and no text value grows with the table.
         let (rows, checksum): (i64, String) = sqlx::query_as(AssertSqlSafe(format!(
-            "SELECT count(*), md5(coalesce(string_agg(h, '' ORDER BY h), ''))
-             FROM (SELECT md5(t::text) AS h FROM {quoted} t) s"
+            r#"SELECT coalesce(sum(n), 0)::bigint,
+                      md5(coalesce(string_agg(g || c, '' ORDER BY g COLLATE "C"), ''))
+               FROM (SELECT left(h, 3) AS g, count(*) AS n,
+                            md5(string_agg(h, '' ORDER BY h COLLATE "C")) AS c
+                     FROM (SELECT md5((obvia_row.*)::text) AS h FROM {quoted} obvia_row) r
+                     GROUP BY 1) s"#
         )))
         .fetch_one(&mut *conn)
         .await
         .with_context(|| format!("reading {name}"))?;
         state.tables.insert(name, TableState { rows, checksum });
     }
-    let sequences: Vec<(String, Option<i64>)> = sqlx::query_as(
-        "SELECT schemaname || '.' || sequencename, last_value FROM pg_sequences
-         WHERE schemaname <> 'information_schema' AND schemaname NOT LIKE 'pg\\_%'
+    // Sequences owned by a column (serial, identity), counting up.
+    let owned: Vec<(String, String, String, Option<i64>)> = sqlx::query_as(
+        "SELECT ps.schemaname || '.' || ps.sequencename, format('%I.%I', tn.nspname, t.relname),
+                quote_ident(a.attname), ps.last_value
+         FROM pg_depend d
+         JOIN pg_class s ON s.oid = d.objid AND s.relkind = 'S'
+         JOIN pg_namespace sn ON sn.oid = s.relnamespace
+         JOIN pg_sequences ps ON ps.schemaname = sn.nspname AND ps.sequencename = s.relname
+         JOIN pg_class t ON t.oid = d.refobjid
+         JOIN pg_namespace tn ON tn.oid = t.relnamespace
+         JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = d.refobjsubid
+         WHERE d.classid = 'pg_class'::regclass AND d.refclassid = 'pg_class'::regclass
+           AND d.deptype IN ('a', 'i') AND d.refobjsubid > 0 AND ps.increment_by > 0
+           AND sn.nspname <> 'information_schema' AND sn.nspname NOT LIKE 'pg\\_%'
          ORDER BY 1",
     )
     .fetch_all(&mut *conn)
     .await?;
-    state.sequences = sequences.into_iter().collect();
+    for (sequence, table, column, last) in owned {
+        let max: Option<i64> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT max({column})::bigint FROM {table}"
+        )))
+        .fetch_one(&mut *conn)
+        .await
+        .with_context(|| format!("reading {table}"))?;
+        if max.is_some_and(|max| last.unwrap_or(0) < max) {
+            state.sequences_behind.insert(sequence);
+        }
+    }
     Ok(state)
 }
 
+/// The content of a restored database (no concurrent changes).
+async fn db_state(conn: &mut PgConnection) -> Result<DbState> {
+    let sequences = read_sequences(conn).await?;
+    read_state(conn, sequences).await
+}
+
 /// What differs between the manifest (`expected`) and a restored database.
+/// Tables must be equal; a sequence may be ahead of the manifest (it moved
+/// while the dump started), never behind it or behind its column.
 pub fn differences(what: &str, expected: &DbState, actual: &DbState) -> Vec<String> {
     let mut problems = Vec::new();
     if expected.migrations != actual.migrations {
@@ -462,39 +569,53 @@ pub fn differences(what: &str, expected: &DbState, actual: &DbState) -> Vec<Stri
         .chain(actual.sequences.keys())
         .collect();
     for name in names {
-        let (e, a) = (expected.sequences.get(name), actual.sequences.get(name));
-        if e != a {
-            let show = |v: Option<&Option<i64>>| match v {
-                None => "missing".to_string(),
-                Some(None) => "unused".to_string(),
-                Some(Some(n)) => n.to_string(),
-            };
-            problems.push(format!(
-                "{what}: sequence {name} is {}, the backup {}",
-                show(a),
-                show(e)
-            ));
+        match (expected.sequences.get(name), actual.sequences.get(name)) {
+            (Some(_), None) => problems.push(format!("{what}: sequence {name} is missing")),
+            (None, Some(_)) => {
+                problems.push(format!("{what}: sequence {name} is not in the backup"))
+            }
+            (Some(Some(e)), Some(a)) if a.is_none_or(|a| a < *e) => problems.push(format!(
+                "{what}: sequence {name} is at {}, the backup at least {e}",
+                a.map_or("unused".to_string(), |a| a.to_string())
+            )),
+            _ => {}
         }
+    }
+    for name in actual
+        .sequences_behind
+        .difference(&expected.sequences_behind)
+    {
+        problems.push(format!(
+            "{what}: sequence {name} is behind the largest value of its column"
+        ));
     }
     problems
 }
 
-/// Dumps the database `conn` is connected to into `file`, and reads its
-/// state in the same snapshot. Returns with the snapshot transaction still
-/// open, so the caller can read more in it; it ends with the connection.
+/// Dumps the database `conn` is connected to into `file`: the sequences
+/// first, then (after `between`, a test hook run on another connection)
+/// pg_dump in the exported snapshot, then the tables in that snapshot.
+/// Returns with the snapshot transaction still open, so the caller can read
+/// more in it; it ends with the connection.
 async fn dump_in_snapshot(
     conn: &mut PgConnection,
     target: &Pg,
     tools: &Tools,
     file: &Path,
+    between: Option<&'static str>,
 ) -> Result<DbState> {
-    sqlx::raw_sql(SESSION).execute(&mut *conn).await?;
     sqlx::raw_sql("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY")
         .execute(&mut *conn)
         .await?;
     let snapshot: String = sqlx::query_scalar("SELECT pg_export_snapshot()")
         .fetch_one(&mut *conn)
         .await?;
+    let sequences = read_sequences(conn).await?;
+    if let Some(sql) = between {
+        let mut other = target.connect().await?;
+        sqlx::raw_sql(sql).execute(&mut other).await?;
+        other.close().await?;
+    }
     let mut command = target.command(&tools.dump);
     command
         .arg("--format=custom")
@@ -504,7 +625,7 @@ async fn dump_in_snapshot(
         .arg(file);
     run(command, &format!("pg_dump of {}", target.database)).await?;
     private_file(file)?;
-    db_state(conn).await
+    read_state(conn, sequences).await
 }
 
 #[cfg(unix)]
@@ -521,6 +642,19 @@ fn private_file(_path: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Makes a rename or a new file in `dir` durable.
+fn sync_dir(dir: &Path) -> Result<()> {
+    #[cfg(unix)]
+    std::fs::File::open(dir)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = dir;
+    Ok(())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn sha256_file(path: &Path) -> Result<(u64, String)> {
     let mut file =
         std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
@@ -535,12 +669,7 @@ fn sha256_file(path: &Path) -> Result<(u64, String)> {
         size += n as u64;
         hasher.update(&buffer[..n]);
     }
-    let hex = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    Ok((size, hex))
+    Ok((size, hex(&hasher.finalize())))
 }
 
 /// A company row of the main database, as the backup needs it.
@@ -558,12 +687,62 @@ struct TenantRow {
     deleted: bool,
 }
 
+/// Removes unfinished backup directories (`.obvia-backup-*.partial`) of
+/// this user under `parent` that are older than a day: a backup that was
+/// killed. A younger one may belong to a backup that is still running.
+fn remove_stale_partials(parent: &Path) -> Vec<PathBuf> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let Ok(me) = std::fs::metadata("/proc/self").map(|m| m.uid()) else {
+            return Vec::new();
+        };
+        let Ok(entries) = std::fs::read_dir(parent) else {
+            return Vec::new();
+        };
+        let day = std::time::Duration::from_secs(24 * 3600);
+        entries
+            .flatten()
+            .filter(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                name.starts_with(".obvia-backup-") && name.ends_with(".partial")
+            })
+            .filter(|e| {
+                e.metadata().is_ok_and(|m| {
+                    m.is_dir()
+                        && m.uid() == me
+                        && m.modified()
+                            .ok()
+                            .and_then(|t| t.elapsed().ok())
+                            .is_some_and(|age| age > day)
+                })
+            })
+            .map(|e| e.path())
+            .filter(|path| std::fs::remove_dir_all(path).is_ok())
+            .collect()
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = parent;
+        Vec::new()
+    }
+}
+
 /// Backs up the whole instance into a new directory
 /// `obvia-backup-<UTC time>` under `parent`: the main database (from
 /// `main`), then every company database that is not deleted and not
 /// self-hosted, with the credentials stored in the main database. The
 /// directory appears only when everything succeeded.
 pub async fn backup(main: &BasicDatabaseConfig, parent: &Path) -> Result<BackupOutcome> {
+    backup_with(main, parent, None).await
+}
+
+async fn backup_with(
+    main: &BasicDatabaseConfig,
+    parent: &Path,
+    between: Option<&'static str>,
+) -> Result<BackupOutcome> {
+    let removed_partials = remove_stale_partials(parent);
     let started_at = Utc::now();
     let name = format!("obvia-backup-{}", started_at.format("%Y%m%dT%H%M%SZ"));
     let dir = parent.join(&name);
@@ -575,10 +754,16 @@ pub async fn backup(main: &BasicDatabaseConfig, parent: &Path) -> Result<BackupO
         .with_context(|| format!("creating {}", work.display()))?;
     private_file(&work)?;
     private_file(&work.join("tenants"))?;
-    match backup_into(main, &work, started_at).await {
-        Ok(manifest) => {
+    match backup_into(main, &work, started_at, between).await {
+        Ok((manifest, manifest_sha256)) => {
             std::fs::rename(&work, &dir)?;
-            Ok(BackupOutcome { dir, manifest })
+            sync_dir(parent)?;
+            Ok(BackupOutcome {
+                dir,
+                manifest,
+                manifest_sha256,
+                removed_partials,
+            })
         }
         Err(e) => {
             let _ = std::fs::remove_dir_all(&work);
@@ -591,7 +776,8 @@ async fn backup_into(
     main_config: &BasicDatabaseConfig,
     work: &Path,
     started_at: DateTime<Utc>,
-) -> Result<Manifest> {
+    between: Option<&'static str>,
+) -> Result<(Manifest, String)> {
     let tools = Tools::find();
     let main = Pg::from_config(main_config);
     let mut conn = main.connect().await?;
@@ -601,7 +787,8 @@ async fn backup_into(
         .fetch_one(&mut conn)
         .await?;
 
-    let main_state = dump_in_snapshot(&mut conn, &main, &tools, &work.join(MAIN_DUMP)).await?;
+    let main_state =
+        dump_in_snapshot(&mut conn, &main, &tools, &work.join(MAIN_DUMP), between).await?;
     // The companies as the main dump has them.
     let rows: Vec<TenantRow> = sqlx::query_as(
         "SELECT id, name, is_self_hosted, db_host, db_port, db_name, db_user, db_password,
@@ -641,14 +828,12 @@ async fn backup_into(
             ssl_mode: Some(row.db_ssl_mode),
         };
         let file = format!("tenants/{}.dump", row.id);
-        let mut conn = target
-            .connect()
-            .await
-            .with_context(|| format!("company {} ({})", row.id, row.name))?;
+        let context = || format!("company {} ({})", row.id, row.name);
+        let mut conn = target.connect().await.with_context(context)?;
         Tools::check(&tools.dump, server_major(&mut conn).await?).await?;
-        let state = dump_in_snapshot(&mut conn, &target, &tools, &work.join(&file))
+        let state = dump_in_snapshot(&mut conn, &target, &tools, &work.join(&file), between)
             .await
-            .with_context(|| format!("company {} ({})", row.id, row.name))?;
+            .with_context(context)?;
         conn.close().await?;
         tenants.push(TenantEntry {
             id: row.id,
@@ -686,17 +871,45 @@ async fn backup_into(
         skipped,
         files,
     };
-    let path = work.join(MANIFEST);
-    std::fs::write(&path, serde_json::to_vec_pretty(&manifest)?)?;
-    private_file(&path)?;
-    std::fs::File::open(&path)?.sync_all()?;
-    Ok(manifest)
+    let sha256 = write_manifest(work, &manifest)?;
+    Ok((manifest, sha256))
 }
 
-/// Reads `manifest.json` of a backup directory.
-pub fn read_manifest(dir: &Path) -> Result<Manifest> {
+/// Writes `manifest.json` and `manifest.sha256`; returns the sha256.
+fn write_manifest(dir: &Path, manifest: &Manifest) -> Result<String> {
+    let bytes = serde_json::to_vec_pretty(manifest)?;
+    let sha256 = hex(&Sha256::digest(&bytes));
+    for (name, content) in [
+        (MANIFEST, bytes),
+        (
+            MANIFEST_SHA256,
+            format!("{sha256}  {MANIFEST}\n").into_bytes(),
+        ),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, content)?;
+        private_file(&path)?;
+        std::fs::File::open(&path)?.sync_all()?;
+    }
+    Ok(sha256)
+}
+
+/// Reads `manifest.json` of a backup directory, after checking it against
+/// `manifest.sha256` and, when given, against the sha256 kept apart.
+pub fn read_manifest(dir: &Path, expected_sha256: Option<&str>) -> Result<Manifest> {
     let path = dir.join(MANIFEST);
     let bytes = std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+    let sha256 = hex(&Sha256::digest(&bytes));
+    let recorded = std::fs::read_to_string(dir.join(MANIFEST_SHA256))
+        .with_context(|| format!("reading {MANIFEST_SHA256}"))?;
+    if recorded.split_whitespace().next() != Some(sha256.as_str()) {
+        bail!("{MANIFEST} does not match {MANIFEST_SHA256}: the backup is damaged");
+    }
+    if let Some(expected) = expected_sha256
+        && !expected.trim().eq_ignore_ascii_case(&sha256)
+    {
+        bail!("{MANIFEST} does not match the sha256 kept apart from the backup");
+    }
     let manifest: Manifest =
         serde_json::from_slice(&bytes).with_context(|| format!("reading {}", path.display()))?;
     if manifest.format != FORMAT {
@@ -775,6 +988,44 @@ fn check_migrations_known(manifest: &Manifest) -> Result<()> {
     Ok(())
 }
 
+/// The name of a company's role and database, as the server makes them:
+/// `tenant_` and the 32 hex digits of its id. The restore test uses its
+/// own scratch names.
+fn is_company_name(id: Uuid, name: &str) -> bool {
+    name == format!("tenant_{}", id.simple())
+        || (cfg!(test) && name.starts_with("obvia_scratch_bk_"))
+}
+
+/// The names a restore would create, before anything is touched: company
+/// roles and databases as the server names them, none of them reserved,
+/// the maintenance database or the main database, no name twice.
+fn check_names(manifest: &Manifest, main: &str, maintenance_db: &str) -> Result<()> {
+    let reserved = |name: &str| RESERVED_DATABASES.contains(&name) || name == maintenance_db;
+    if reserved(main) {
+        bail!("the main database cannot be named {main}");
+    }
+    let mut seen = BTreeSet::from([main.to_string()]);
+    for t in &manifest.tenants {
+        for (what, name) in [("role", &t.role), ("database", &t.database.database)] {
+            if !is_company_name(t.id, name) {
+                bail!(
+                    "company {}: {what} {name:?} is not the name of a company {what} \
+                     (tenant_<id>); nothing was changed",
+                    t.id
+                );
+            }
+        }
+        let db = &t.database.database;
+        if reserved(db) || !seen.insert(db.clone()) {
+            bail!(
+                "company {}: database {db} cannot be restored; nothing was changed",
+                t.id
+            );
+        }
+    }
+    Ok(())
+}
+
 /// `pg_restore` of a dump into an existing empty database.
 async fn pg_restore(tools: &Tools, target: &Pg, dump: &Path, role: Option<&str>) -> Result<()> {
     let mut command = target.command(&tools.restore);
@@ -808,6 +1059,65 @@ async fn ddl(conn: &mut PgConnection, template: &'static str, args: &[&str]) -> 
     Ok(())
 }
 
+async fn create_database(conn: &mut PgConnection, name: &str, owner: Option<&str>) -> Result<()> {
+    match owner {
+        Some(owner) => {
+            ddl(
+                conn,
+                "SELECT format('CREATE DATABASE %I OWNER %I', $1::text, $2::text)",
+                &[name, owner],
+            )
+            .await
+        }
+        None => {
+            ddl(
+                conn,
+                "SELECT format('CREATE DATABASE %I', $1::text)",
+                &[name],
+            )
+            .await
+        }
+    }
+}
+
+async fn drop_database(conn: &mut PgConnection, name: &str) -> Result<()> {
+    ddl(
+        conn,
+        "SELECT format('DROP DATABASE IF EXISTS %I WITH (FORCE)', $1::text)",
+        &[name],
+    )
+    .await
+}
+
+async fn rename_database(conn: &mut PgConnection, from: &str, to: &str) -> Result<()> {
+    ddl(
+        conn,
+        "SELECT format('ALTER DATABASE %I RENAME TO %I', $1::text, $2::text)",
+        &[from, to],
+    )
+    .await
+    .with_context(|| format!("renaming database {from} to {to}"))
+}
+
+/// Creates a login role, or sets its password; the password goes as a
+/// SCRAM verifier when it can, so it is not in the server's statement log.
+async fn set_login(
+    conn: &mut PgConnection,
+    role: &str,
+    password: &str,
+    create: bool,
+) -> Result<()> {
+    let secret = scram::verifier(password).unwrap_or_else(|| password.to_string());
+    let template = if create {
+        "SELECT format('CREATE ROLE %I WITH LOGIN PASSWORD %L', $1::text, $2::text)"
+    } else {
+        "SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', $1::text, $2::text)"
+    };
+    ddl(conn, template, &[role, &secret])
+        .await
+        .with_context(|| format!("setting the login of role {role}"))
+}
+
 async fn existing_databases(admin: &mut PgConnection, names: &[String]) -> Result<Vec<String>> {
     Ok(sqlx::query_scalar(
         "SELECT datname::text FROM pg_database WHERE datname = ANY($1) ORDER BY 1",
@@ -817,18 +1127,46 @@ async fn existing_databases(admin: &mut PgConnection, names: &[String]) -> Resul
     .await?)
 }
 
+/// Sessions of other clients in these databases.
+async fn other_sessions(admin: &mut PgConnection, names: &[String]) -> Result<i64> {
+    Ok(sqlx::query_scalar(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE datname = ANY($1) AND pid <> pg_backend_pid()",
+    )
+    .bind(names)
+    .fetch_one(&mut *admin)
+    .await?)
+}
+
+/// What the restoring user may do.
+#[derive(sqlx::FromRow)]
+struct Me {
+    name: String,
+    superuser: bool,
+    create_role: bool,
+    create_db: bool,
+}
+
 /// Restores a backup onto the server of `target`: the main database under
 /// the name `target.database`, the companies under their own names, their
 /// login roles created (or their password set) from the restored main
-/// database. Checks the files first and the restored content against the
-/// manifest after. Refuses when a database exists, unless
-/// `options.overwrite`.
+/// database.
+///
+/// Every check runs before anything existing is touched: the manifest and
+/// the files, the names, that `pg_restore` reads every dump, the rights of
+/// the user, existing databases (refused without `overwrite`) and their
+/// sessions (refused without `force`). Then everything is restored under
+/// temporary names and compared with the manifest; only then the existing
+/// databases are renamed away, the new ones renamed into place, and the old
+/// ones dropped. A failure before the swap leaves the server as it was
+/// (temporary databases and new roles removed).
 pub async fn restore(
     target_config: &BasicDatabaseConfig,
     dir: &Path,
     options: &RestoreOptions,
 ) -> Result<RestoreOutcome> {
-    let manifest = read_manifest(dir)?;
+    // Checks on the backup, without the server.
+    let manifest = read_manifest(dir, options.manifest_sha256.as_deref())?;
     let problems = check_files(dir, &manifest);
     if !problems.is_empty() {
         bail!(
@@ -837,154 +1175,196 @@ pub async fn restore(
         );
     }
     check_migrations_known(&manifest)?;
-
-    let tools = Tools::find();
     let target = Pg::from_config(target_config);
+    check_names(&manifest, &target.database, &options.maintenance_db)?;
+    let tools = Tools::find();
     let mut admin = target.database(&options.maintenance_db).connect().await?;
     Tools::check(&tools.restore, server_major(&mut admin).await?).await?;
-
-    let mut names = vec![target.database.clone()];
-    names.extend(manifest.tenants.iter().map(|t| t.database.database.clone()));
-    if names.iter().collect::<BTreeSet<_>>().len() != names.len() {
-        bail!("the main database and a company database would have the same name");
+    for entry in std::iter::once(&manifest.main).chain(manifest.tenants.iter().map(|t| &t.database))
+    {
+        tools.list(&dir.join(&entry.file)).await?;
     }
-    let existing = existing_databases(&mut admin, &names).await?;
+
+    // Checks on the server.
+    let me: Me = sqlx::query_as(
+        "SELECT rolname::text AS name, rolsuper AS superuser, rolcreaterole AS create_role,
+                rolcreatedb AS create_db
+         FROM pg_roles WHERE rolname = current_user",
+    )
+    .fetch_one(&mut admin)
+    .await?;
+    if !me.superuser && !(me.create_db && me.create_role) {
+        bail!(
+            "user {} needs CREATEDB and CREATEROLE to restore; nothing was changed",
+            me.name
+        );
+    }
+    let mut existing_roles = BTreeSet::new();
+    for t in &manifest.tenants {
+        if t.role == me.name {
+            bail!("company {}: role {} is the restoring user", t.id, t.role);
+        }
+        let role: Option<(bool, bool)> = sqlx::query_as(
+            "SELECT rolsuper, pg_has_role(current_user, oid, 'MEMBER WITH ADMIN OPTION')
+             FROM pg_roles WHERE rolname = $1",
+        )
+        .bind(&t.role)
+        .fetch_optional(&mut admin)
+        .await?;
+        match role {
+            Some((true, _)) => bail!("company {}: role {} is a superuser", t.id, t.role),
+            Some((_, admin_option)) if !me.superuser && !admin_option => bail!(
+                "company {}: role {} exists and {} may not change it; nothing was changed",
+                t.id,
+                t.role,
+                me.name
+            ),
+            Some(_) => {
+                existing_roles.insert(t.role.clone());
+            }
+            None => {}
+        }
+    }
+    let mut targets = vec![target.database.clone()];
+    targets.extend(manifest.tenants.iter().map(|t| t.database.database.clone()));
+    let existing = existing_databases(&mut admin, &targets).await?;
     if !existing.is_empty() {
         if !options.overwrite {
             bail!(
                 "these databases exist already: {}; nothing was changed. Restore into an empty \
-                 server, or give --overwrite to drop and replace them",
+                 server, or give --overwrite to replace them",
                 existing.join(", ")
             );
         }
-        for name in &existing {
-            ddl(
-                &mut admin,
-                "SELECT format('DROP DATABASE %I WITH (FORCE)', $1::text)",
-                &[name],
-            )
-            .await?;
-        }
-    }
-
-    let mut outcome = RestoreOutcome::default();
-    // The main database, owned by the user of the target configuration.
-    ddl(
-        &mut admin,
-        "SELECT format('CREATE DATABASE %I', $1::text)",
-        &[&target.database],
-    )
-    .await?;
-    outcome.databases.push(target.database.clone());
-    pg_restore(&tools, &target, &dir.join(&manifest.main.file), None).await?;
-
-    let mut main = target.connect().await?;
-    let ids: Vec<Uuid> = manifest.tenants.iter().map(|t| t.id).collect();
-    let credentials: BTreeMap<Uuid, (String, String)> =
-        sqlx::query_as::<_, (Uuid, String, String)>(
-            "SELECT id, db_user, db_password FROM tenants WHERE id = ANY($1)",
-        )
-        .bind(&ids)
-        .fetch_all(&mut main)
-        .await?
-        .into_iter()
-        .map(|(id, user, password)| (id, (user, password)))
-        .collect();
-    let superuser: bool =
-        sqlx::query_scalar("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
-            .fetch_one(&mut admin)
-            .await?;
-
-    for tenant in &manifest.tenants {
-        let (role, password) = credentials
-            .get(&tenant.id)
-            .ok_or_else(|| anyhow!("company {} is not in the restored main database", tenant.id))?;
-        if *role != tenant.role {
+        let sessions = other_sessions(&mut admin, &existing).await?;
+        if sessions > 0 && !options.force {
             bail!(
-                "company {}: role {role} in the main database, {} in the manifest",
-                tenant.id,
-                tenant.role
+                "{sessions} session(s) are connected to {}; stop the server first, or give \
+                 --force to disconnect them; nothing was changed",
+                existing.join(", ")
             );
         }
-        let exists: bool =
-            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
-                .bind(role)
-                .fetch_one(&mut admin)
-                .await?;
-        if exists {
-            ddl(
-                &mut admin,
-                "SELECT format('ALTER ROLE %I WITH LOGIN PASSWORD %L', $1::text, $2::text)",
-                &[role, password],
-            )
-            .await
-            .with_context(|| format!("setting the password of role {role}"))?;
-            outcome.roles_updated.push(role.clone());
-        } else {
-            ddl(
-                &mut admin,
-                "SELECT format('CREATE ROLE %I WITH LOGIN PASSWORD %L', $1::text, $2::text)",
-                &[role, password],
-            )
-            .await
-            .with_context(|| format!("creating role {role}"))?;
-            outcome.roles_created.push(role.clone());
-        }
-        // As the server does when it creates a company: the main user may
-        // act as the company role.
-        if !superuser {
-            ddl(
-                &mut admin,
-                "SELECT format('GRANT %I TO %I', $1::text, current_user)",
-                &[role],
-            )
-            .await
-            .with_context(|| format!("granting role {role}"))?;
-        }
-        let database = &tenant.database.database;
-        ddl(
-            &mut admin,
-            "SELECT format('CREATE DATABASE %I OWNER %I', $1::text, $2::text)",
-            &[database, role],
-        )
-        .await?;
-        outcome.databases.push(database.clone());
-        pg_restore(
-            &tools,
-            &target.database(database),
-            &dir.join(&tenant.database.file),
-            Some(role),
-        )
-        .await?;
+    }
+    let scratch: Vec<String> = (0..targets.len())
+        .map(|i| format!("{}_{i}", options.scratch_prefix))
+        .collect();
+    let old: Vec<String> = (0..targets.len())
+        .map(|i| format!("{}_old_{i}", options.scratch_prefix))
+        .collect();
+    let mut temporary = scratch.clone();
+    temporary.extend(old.iter().cloned());
+    let taken = existing_databases(&mut admin, &temporary).await?;
+    if !taken.is_empty() {
+        bail!(
+            "temporary databases exist already: {}; nothing was changed",
+            taken.join(", ")
+        );
     }
 
-    // The restored content against the manifest; the companies through
-    // their own login, as the server connects.
-    let mut problems = differences("main", &manifest.main.state, &db_state(&mut main).await?);
+    // Restore under the temporary names and compare.
+    let mut outcome = RestoreOutcome {
+        databases: targets.clone(),
+        ..RestoreOutcome::default()
+    };
+    let staged = stage(
+        &mut admin,
+        &target,
+        &tools,
+        dir,
+        &manifest,
+        &me,
+        &existing_roles,
+        &scratch,
+        &mut outcome,
+    )
+    .await;
+    let credentials = match staged {
+        Ok(credentials) => credentials,
+        Err(e) => {
+            for name in &scratch {
+                let _ = drop_database(&mut admin, name).await;
+            }
+            for role in &outcome.roles_created {
+                let _ = ddl(
+                    &mut admin,
+                    "SELECT format('DROP ROLE %I', $1::text)",
+                    &[role],
+                )
+                .await;
+            }
+            return Err(e.context("nothing was changed"));
+        }
+    };
+
+    // The swap.
+    if !existing.is_empty() && options.force {
+        outcome.disconnected = sqlx::query_scalar(
+            "SELECT count(*) FROM (SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+             WHERE datname = ANY($1) AND pid <> pg_backend_pid()) t",
+        )
+        .bind(&existing)
+        .fetch_one(&mut admin)
+        .await?;
+    }
+    let mut done: Vec<(String, String)> = Vec::new();
+    let mut swapped = Ok(());
+    for (i, name) in targets.iter().enumerate() {
+        if existing.contains(name) {
+            swapped = rename_database(&mut admin, name, &old[i]).await;
+            if swapped.is_err() {
+                break;
+            }
+            done.push((name.clone(), old[i].clone()));
+        }
+        swapped = rename_database(&mut admin, &scratch[i], name).await;
+        if swapped.is_err() {
+            break;
+        }
+        done.push((scratch[i].clone(), name.clone()));
+    }
+    if let Err(e) = swapped {
+        for (from, to) in done.iter().rev() {
+            let _ = rename_database(&mut admin, to, from).await;
+        }
+        for name in &scratch {
+            let _ = drop_database(&mut admin, name).await;
+        }
+        return Err(e.context(
+            "the databases could not be swapped (a session connected?); the existing ones were \
+             renamed back",
+        ));
+    }
+    outcome.replaced = existing.clone();
+    for (i, name) in targets.iter().enumerate() {
+        if existing.contains(name) {
+            drop_database(&mut admin, &old[i]).await?;
+        }
+    }
+
+    // The logins: roles that existed get the password of the backup; then
+    // each company is opened through its own login, as the server does.
     for tenant in &manifest.tenants {
         let (role, password) = &credentials[&tenant.id];
+        if existing_roles.contains(role) {
+            set_login(&mut admin, role, password, false).await?;
+            outcome.roles_updated.push(role.clone());
+        }
         let login = Pg {
             user: role.clone(),
             password: password.clone(),
             database: tenant.database.database.clone(),
             ..target.clone()
         };
-        let mut conn = login.connect().await?;
-        problems.extend(differences(
-            &format!("company {}", tenant.id),
-            &tenant.database.state,
-            &db_state(&mut conn).await?,
-        ));
-        conn.close().await?;
-    }
-    if !problems.is_empty() {
-        bail!(
-            "the restored databases differ from the backup (they are left as restored for \
-             inspection):\n  {}",
-            problems.join("\n  ")
-        );
+        login
+            .connect()
+            .await
+            .with_context(|| format!("company {}: its login does not work", tenant.id))?
+            .close()
+            .await?;
     }
 
+    let mut main = target.connect().await?;
+    let ids: Vec<Uuid> = manifest.tenants.iter().map(|t| t.id).collect();
     let port = i32::from(target.port);
     if options.repoint_tenants {
         outcome.repointed = sqlx::query(
@@ -1012,6 +1392,97 @@ pub async fn restore(
     Ok(outcome)
 }
 
+/// Restores every dump under its temporary name (main first, then the
+/// companies with their roles) and compares with the manifest. Returns the
+/// company credentials of the restored main database.
+#[allow(clippy::too_many_arguments)]
+async fn stage(
+    admin: &mut PgConnection,
+    target: &Pg,
+    tools: &Tools,
+    dir: &Path,
+    manifest: &Manifest,
+    me: &Me,
+    existing_roles: &BTreeSet<String>,
+    scratch: &[String],
+    outcome: &mut RestoreOutcome,
+) -> Result<BTreeMap<Uuid, (String, String)>> {
+    create_database(admin, &scratch[0], None).await?;
+    let main = target.database(&scratch[0]);
+    pg_restore(tools, &main, &dir.join(&manifest.main.file), None).await?;
+    let mut conn = main.connect().await?;
+    let ids: Vec<Uuid> = manifest.tenants.iter().map(|t| t.id).collect();
+    let credentials: BTreeMap<Uuid, (String, String, String)> =
+        sqlx::query_as::<_, (Uuid, String, String, String)>(
+            "SELECT id, db_user, db_name, db_password FROM tenants WHERE id = ANY($1)",
+        )
+        .bind(&ids)
+        .fetch_all(&mut conn)
+        .await?
+        .into_iter()
+        .map(|(id, user, name, password)| (id, (user, name, password)))
+        .collect();
+    let mut problems = differences("main", &manifest.main.state, &db_state(&mut conn).await?);
+    conn.close().await?;
+
+    for (i, tenant) in manifest.tenants.iter().enumerate() {
+        let (role, name, password) = credentials
+            .get(&tenant.id)
+            .ok_or_else(|| anyhow!("company {} is not in the restored main database", tenant.id))?;
+        if *role != tenant.role || *name != tenant.database.database {
+            bail!(
+                "company {}: the main database has role {role} and database {name}, the \
+                 manifest {} and {}",
+                tenant.id,
+                tenant.role,
+                tenant.database.database
+            );
+        }
+        if !existing_roles.contains(role) {
+            set_login(admin, role, password, true).await?;
+            outcome.roles_created.push(role.clone());
+        }
+        // As the server does when it creates a company: the main user may
+        // act as the company role.
+        if !me.superuser {
+            ddl(
+                admin,
+                "SELECT format('GRANT %I TO %I', $1::text, current_user)",
+                &[role],
+            )
+            .await
+            .with_context(|| format!("granting role {role}"))?;
+        }
+        let name = &scratch[i + 1];
+        create_database(admin, name, Some(role)).await?;
+        let company = target.database(name);
+        pg_restore(
+            tools,
+            &company,
+            &dir.join(&tenant.database.file),
+            Some(role),
+        )
+        .await?;
+        let mut conn = company.connect().await?;
+        problems.extend(differences(
+            &format!("company {}", tenant.id),
+            &tenant.database.state,
+            &db_state(&mut conn).await?,
+        ));
+        conn.close().await?;
+    }
+    if !problems.is_empty() {
+        bail!(
+            "the restored databases differ from the backup:\n  {}",
+            problems.join("\n  ")
+        );
+    }
+    Ok(credentials
+        .into_iter()
+        .map(|(id, (role, _, password))| (id, (role, password)))
+        .collect())
+}
+
 /// Compares databases restored earlier (by [`restore`], under the names
 /// of the manifest, main under `target.database`) with the manifest, as
 /// the user of `target`. Returns the problems.
@@ -1035,15 +1506,15 @@ pub async fn compare_restored(
     Ok(problems)
 }
 
-/// Proves a backup: the files against the manifest, then (unless
-/// `files_only`) every dump restored into a scratch database on the server
-/// of `server`, compared with the manifest and dropped again.
+/// Proves a backup: the manifest and the files, then (unless `files_only`)
+/// every dump restored into a scratch database on the server of `server`,
+/// compared with the manifest and dropped again.
 pub async fn verify(
     server_config: &BasicDatabaseConfig,
     dir: &Path,
     options: &VerifyOptions,
 ) -> Result<VerifyOutcome> {
-    let manifest = read_manifest(dir)?;
+    let manifest = read_manifest(dir, options.manifest_sha256.as_deref())?;
     let mut outcome = VerifyOutcome {
         files_checked: manifest.files.len(),
         problems: check_files(dir, &manifest),
@@ -1077,12 +1548,7 @@ pub async fn verify(
         );
     }
     for ((what, entry), name) in entries.iter().zip(&names) {
-        ddl(
-            &mut admin,
-            "SELECT format('CREATE DATABASE %I', $1::text)",
-            &[name],
-        )
-        .await?;
+        create_database(&mut admin, name, None).await?;
         let scratch = server.database(name);
         let result = async {
             pg_restore(&tools, &scratch, &dir.join(&entry.file), None).await?;
@@ -1092,12 +1558,7 @@ pub async fn verify(
             Ok::<_, anyhow::Error>(state)
         }
         .await;
-        ddl(
-            &mut admin,
-            "SELECT format('DROP DATABASE %I WITH (FORCE)', $1::text)",
-            &[name],
-        )
-        .await?;
+        drop_database(&mut admin, name).await?;
         match result {
             Ok(state) => outcome
                 .problems
@@ -1135,6 +1596,7 @@ mod tests {
                 },
             )]),
             sequences: BTreeMap::from([("public.s".to_string(), Some(3))]),
+            sequences_behind: BTreeSet::new(),
         }
     }
 
@@ -1153,22 +1615,55 @@ mod tests {
         other.migrations.pop();
         other.tables.clear();
         other.sequences.insert("public.s".into(), None);
+        other.sequences_behind.insert("public.s".into());
         assert_eq!(
             differences("x", &state(1, "a"), &other),
             [
                 "x: migrations differ (backup 2, restored 1)",
                 "x: table public.t is missing",
-                "x: sequence public.s is unused, the backup 3",
+                "x: sequence public.s is at unused, the backup at least 3",
+                "x: sequence public.s is behind the largest value of its column",
             ]
         );
     }
 
     #[test]
-    fn a_path_outside_the_backup_is_refused() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("main.dump"), b"x").unwrap();
-        let (size, sha256) = sha256_file(&dir.path().join("main.dump")).unwrap();
-        let mut manifest = Manifest {
+    fn a_sequence_may_be_ahead_of_the_manifest() {
+        let mut ahead = state(1, "a");
+        ahead.sequences.insert("public.s".into(), Some(7));
+        assert!(differences("x", &state(1, "a"), &ahead).is_empty());
+        let mut behind = state(1, "a");
+        behind.sequences.insert("public.s".into(), Some(2));
+        assert_eq!(
+            differences("x", &state(1, "a"), &behind),
+            ["x: sequence public.s is at 2, the backup at least 3"]
+        );
+        // Behind its column already in the backup: not a restore problem.
+        let mut both = state(1, "a");
+        both.sequences_behind.insert("public.s".into());
+        assert!(differences("x", &both, &both).is_empty());
+    }
+
+    #[test]
+    fn company_names_are_those_of_the_server() {
+        let id = Uuid::from_u128(0xab);
+        let good = format!("tenant_{}", id.simple());
+        assert!(is_company_name(id, &good));
+        for bad in [
+            "postgres",
+            "template1",
+            "tenant_000000000000000000000000000000ac",
+            "TENANT_000000000000000000000000000000ab",
+            "tenant_000000000000000000000000000000ab ",
+        ] {
+            assert!(!is_company_name(id, bad), "{bad}");
+        }
+    }
+
+    fn manifest_with(dir: &Path) -> Manifest {
+        std::fs::write(dir.join("main.dump"), b"x").unwrap();
+        let (size, sha256) = sha256_file(&dir.join("main.dump")).unwrap();
+        Manifest {
             format: FORMAT,
             obvia_version: String::new(),
             git_commit: String::new(),
@@ -1188,7 +1683,13 @@ mod tests {
                 size,
                 sha256,
             }],
-        };
+        }
+    }
+
+    #[test]
+    fn a_path_outside_the_backup_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = manifest_with(dir.path());
         assert!(check_files(dir.path(), &manifest).is_empty());
         manifest.files[0].sha256 = "0".repeat(64);
         assert_eq!(
@@ -1201,5 +1702,55 @@ mod tests {
             sha256: String::new(),
         });
         assert!(check_files(dir.path(), &manifest)[1].contains("not a path inside"));
+    }
+
+    #[test]
+    fn the_manifest_is_checked_against_its_sha256() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = manifest_with(dir.path());
+        let sha256 = write_manifest(dir.path(), &manifest).unwrap();
+        assert_eq!(read_manifest(dir.path(), None).unwrap(), manifest);
+        assert_eq!(read_manifest(dir.path(), Some(&sha256)).unwrap(), manifest);
+        assert!(read_manifest(dir.path(), Some(&"0".repeat(64))).is_err());
+        let path = dir.path().join(MANIFEST);
+        let changed = std::fs::read_to_string(&path)
+            .unwrap()
+            .replace("\"m\"", "\"n\"");
+        std::fs::write(&path, changed).unwrap();
+        assert!(
+            read_manifest(dir.path(), None)
+                .unwrap_err()
+                .to_string()
+                .contains("damaged")
+        );
+        std::fs::remove_file(dir.path().join(MANIFEST_SHA256)).unwrap();
+        assert!(read_manifest(dir.path(), None).is_err());
+    }
+
+    #[test]
+    fn names_are_checked_before_anything_is_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut manifest = manifest_with(dir.path());
+        let id = Uuid::from_u128(1);
+        let name = format!("tenant_{}", id.simple());
+        manifest.tenants.push(TenantEntry {
+            id,
+            name: "A".into(),
+            role: name.clone(),
+            database: DatabaseEntry {
+                database: name.clone(),
+                file: "tenants/a.dump".into(),
+                state: DbState::default(),
+            },
+        });
+        assert!(check_names(&manifest, "obvia_main", "postgres").is_ok());
+        assert!(check_names(&manifest, "postgres", "postgres").is_err());
+        assert!(check_names(&manifest, "template1", "maintenance").is_err());
+        assert!(check_names(&manifest, &name, "postgres").is_err());
+        manifest.tenants[0].role = "postgres".into();
+        assert!(check_names(&manifest, "obvia_main", "postgres").is_err());
+        manifest.tenants[0].role = name.clone();
+        manifest.tenants[0].database.database = "template1".into();
+        assert!(check_names(&manifest, "obvia_main", "postgres").is_err());
     }
 }
