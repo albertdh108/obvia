@@ -81,7 +81,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (PurchaseInvoices, &[V, A, P, E]),
             (Peppol, &[V]),
             (Bank, &[V, C, U, D, P, A, E]),
-            // Decision 27 (proposed): approves batch payments.
+            // Decision 27: approves batch payments.
             (Payments, &[V, C, U, D, A, P, E]),
             (JournalEntries, &[V, C, U, D, P, E]),
             (Accounts, &[V, C, U, D]),
@@ -108,7 +108,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         // also of modules added later; revises decision 9 for him. Company
         // administration (deleting the company, its settings) stays with
         // the bedrijfsbeheerder, who has two-factor (to confirm by the owner).
-        // Decision 27 (proposed): he prepares, validates and downloads batch
+        // Decision 27: he prepares, validates and downloads batch
         // payments but does not approve them, nor trust vendor bank accounts.
         grants: Grants::AllExcept(&[
             (Users, V),
@@ -437,7 +437,7 @@ mod tests {
         }
     }
 
-    /// Decision 27 (proposed, waiting for the owner): payments.
+    /// Decision 27 (approved by the owner, 24 Dec 2026): payments.
     #[test]
     fn payment_rights() {
         let pairs = |key: &str| standard_role(key).unwrap().pairs();

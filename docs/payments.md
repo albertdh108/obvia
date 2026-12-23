@@ -164,7 +164,7 @@ routes), screens in `frontend/src/components/modules/payments/`.
 
 ## Rights
 
-Module `payments` (decision 27, proposed): see `docs/access-control.md`.
+Module `payments` (decision 27, approved by the owner on 24 Dec 2026): see `docs/access-control.md`.
 
 ## Tests
 
