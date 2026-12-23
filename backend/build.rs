@@ -5,6 +5,39 @@ fn main() {
     // trigger recompilation when a new migration is added
     println!("cargo:rerun-if-changed=migrations");
     country_packs();
+    git_commit();
+}
+
+/// `OBVIA_GIT_COMMIT`: the commit the binary is built from, written into
+/// the backup manifest (docs/backup.md). Taken from the environment when
+/// set (a build without `.git`, such as the Docker image), else from git;
+/// `unknown` without either.
+fn git_commit() {
+    println!("cargo:rerun-if-env-changed=OBVIA_GIT_COMMIT");
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    };
+    let commit = std::env::var("OBVIA_GIT_COMMIT")
+        .ok()
+        .filter(|c| !c.is_empty())
+        .or_else(|| git(&["rev-parse", "HEAD"]))
+        .unwrap_or_else(|| "unknown".to_string());
+    for path in [
+        git(&["rev-parse", "--git-path", "HEAD"]),
+        git(&["rev-parse", "--git-path", "refs/heads"]),
+        git(&["rev-parse", "--git-path", "packed-refs"]),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        println!("cargo:rerun-if-changed={path}");
+    }
+    println!("cargo:rustc-env=OBVIA_GIT_COMMIT={commit}");
 }
 
 /// `PACK_FILES`: the `pack.json` of every country folder in `countries/`,

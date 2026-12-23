@@ -35,7 +35,10 @@ use obvia::{
         warehouses::service::WarehouseService, worksheets::service::WorksheetService,
     },
 };
-use std::{path::Path, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 use uuid::Uuid;
 
 #[derive(Parser, Debug)]
@@ -56,6 +59,54 @@ enum CliCommands {
     Access {
         #[command(subcommand)]
         command: AccessCommands,
+    },
+    /// Backup, restore and verify of the whole instance (docs/backup.md)
+    Backup {
+        #[command(subcommand)]
+        command: BackupCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum BackupCommands {
+    /// Dump the main database and every company database into a new
+    /// directory obvia-backup-<UTC time> under --dir, with a manifest
+    Create {
+        /// The directory that receives the backup directory
+        #[arg(long)]
+        dir: PathBuf,
+    },
+    /// Prove a backup: check its files, restore every dump into a scratch
+    /// database on the configured server, compare with the manifest, drop
+    Verify {
+        /// The backup directory (obvia-backup-...)
+        path: PathBuf,
+        /// Only check the files (size and sha256), restore nothing
+        #[arg(long)]
+        files_only: bool,
+        /// Names of the scratch databases: <prefix>_0, <prefix>_1, ...
+        #[arg(long)]
+        scratch_prefix: Option<String>,
+        /// The database to connect to for CREATE DATABASE
+        #[arg(long, default_value = "postgres")]
+        maintenance_db: String,
+    },
+    /// Restore a backup onto the configured server: the main database under
+    /// the configured name, the company databases and their login roles;
+    /// refuses when a database exists, unless --overwrite
+    Restore {
+        /// The backup directory (obvia-backup-...)
+        path: PathBuf,
+        /// Drop and replace databases that exist already
+        #[arg(long)]
+        overwrite: bool,
+        /// Point the managed companies at the configured database host and
+        /// port (when the new server is reached at another address)
+        #[arg(long)]
+        repoint_tenants: bool,
+        /// The database to connect to for CREATE DATABASE
+        #[arg(long, default_value = "postgres")]
+        maintenance_db: String,
     },
 }
 
@@ -265,6 +316,112 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Backup commands use the main database of the configuration; they do not
+/// migrate and need pg_dump/pg_restore (docs/backup.md).
+async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
+    use obvia::backup;
+    let config = AppConfig::from_env()?;
+    match command {
+        BackupCommands::Create { dir } => {
+            let outcome = backup::backup(config.main_database(), dir).await?;
+            let m = &outcome.manifest;
+            let size: u64 = m.files.iter().map(|f| f.size).sum();
+            println!("backup: {}", outcome.dir.display());
+            println!(
+                "main database and {} company database(s), {size} bytes, {} to {}",
+                m.tenants.len(),
+                m.started_at.format("%Y-%m-%d %H:%M:%S UTC"),
+                m.finished_at.format("%H:%M:%S UTC")
+            );
+            for s in &m.skipped {
+                println!(
+                    "not in the backup: company {} ({}): {}",
+                    s.id, s.name, s.reason
+                );
+            }
+            println!(
+                "keep the configuration secrets (auth.two_factor_key, auth.jwt_secret) apart \
+                 from the backup; see docs/backup.md"
+            );
+        }
+        BackupCommands::Verify {
+            path,
+            files_only,
+            scratch_prefix,
+            maintenance_db,
+        } => {
+            let options = backup::VerifyOptions {
+                files_only: *files_only,
+                scratch_prefix: scratch_prefix
+                    .clone()
+                    .unwrap_or_else(|| format!("obvia_verify_{}", std::process::id())),
+                maintenance_db: maintenance_db.clone(),
+            };
+            let outcome = backup::verify(config.main_database(), path, &options).await?;
+            for problem in &outcome.problems {
+                println!("PROBLEM: {problem}");
+            }
+            if !outcome.is_good() {
+                return Err(anyhow!(
+                    "the backup is NOT good: {} problem(s)",
+                    outcome.problems.len()
+                ));
+            }
+            if *files_only {
+                println!(
+                    "files good: {} file(s) match the manifest",
+                    outcome.files_checked
+                );
+            } else {
+                println!(
+                    "backup good: {} file(s) match, {} database(s) restored and equal to the manifest",
+                    outcome.files_checked, outcome.databases_checked
+                );
+            }
+        }
+        BackupCommands::Restore {
+            path,
+            overwrite,
+            repoint_tenants,
+            maintenance_db,
+        } => {
+            let options = backup::RestoreOptions {
+                overwrite: *overwrite,
+                repoint_tenants: *repoint_tenants,
+                maintenance_db: maintenance_db.clone(),
+            };
+            let outcome = backup::restore(config.main_database(), path, &options).await?;
+            println!(
+                "restored and equal to the manifest: {}",
+                outcome.databases.join(", ")
+            );
+            if !outcome.roles_created.is_empty() {
+                println!("roles created: {}", outcome.roles_created.join(", "));
+            }
+            if !outcome.roles_updated.is_empty() {
+                println!(
+                    "roles that existed, password set from the backup: {}",
+                    outcome.roles_updated.join(", ")
+                );
+            }
+            if outcome.repointed > 0 {
+                println!(
+                    "companies pointed at the configured host: {}",
+                    outcome.repointed
+                );
+            }
+            for company in &outcome.elsewhere {
+                println!(
+                    "note: company {company} is stored with another host/port than the \
+                     configured one; use --repoint-tenants if the server cannot reach it there"
+                );
+            }
+            println!("start the server of this version once: it applies newer migrations, if any");
+        }
+    }
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
@@ -276,6 +433,7 @@ async fn main() -> anyhow::Result<()> {
             }
         },
         CliCommands::Access { command } => access(command).await?,
+        CliCommands::Backup { command } => backup(command).await?,
     }
     Ok(())
 }
