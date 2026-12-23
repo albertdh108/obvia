@@ -292,4 +292,26 @@ mod migration_versions {
                 .unwrap();
         assert_eq!(applied as usize, names("tenant").len());
     }
+
+    /// The same for the main migrations, on another empty scratch database:
+    /// the main database the `*_on_databases` tests need.
+    ///
+    ///   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_scratch_main \
+    ///     cargo test main_migrations_on_a_database -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn main_migrations_on_a_database() {
+        let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+            return;
+        };
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let migrator = sqlx::migrate!("./migrations/main");
+        migrator.run(&pool).await.unwrap();
+        let applied: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert_eq!(applied as usize, names("main").len());
+    }
 }
