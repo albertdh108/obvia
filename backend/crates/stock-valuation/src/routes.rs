@@ -104,6 +104,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     "/count",
                     get(handler::count::<A>).route_layer(p(Action::View)),
                 )
+                // ADR 0017: 404 while the module is not active for the company.
+                .route_layer(from_fn_with_state(
+                    (module.clone(), "stock_valuation"),
+                    obvia::modules::gate::require_module::<A>,
+                ))
                 .layer(from_fn_with_state(module.clone(), require_auth))
                 .with_state(module.clone()),
         )
@@ -138,6 +143,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     "/validate",
                     post(handler::validate_landed_cost::<A>).route_layer(p(Action::Post)),
                 )
+                // ADR 0017: 404 while the module is not active for the company.
+                .route_layer(from_fn_with_state(
+                    (module.clone(), "stock_valuation"),
+                    obvia::modules::gate::require_module::<A>,
+                ))
                 .layer(from_fn_with_state(module.clone(), require_auth))
                 .with_state(module.clone()),
         )

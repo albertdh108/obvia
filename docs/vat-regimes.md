@@ -14,7 +14,7 @@ margin scheme for second-hand goods. Built 23 Dec 2026 on branch
 | Grid rules (data) | `countries/be/vat_return_grids.json` and `_2010.json`: a reverse-charge rule for a Belgian supplier, `margin`, `imports` |
 | Legal mentions (data) | `countries/be/legal_mentions.json`: `AE_immovable_works`, `E_margin` (field `supply`) |
 | Pack engine | `backend/src/tenant/vat_return/pack.rs`: `Supply::ImmovableWorks`, `Supply::Margin`, `MarginRule`, `ImportRules`, `Pack::import_grids` |
-| Regime module | `backend/src/tenant/vat_regimes/`: `margin.rs` (VAT on the margin), `imports/` (customs declarations: model, dto, repository, service, handler, routes). No Belgian grid code in it: the grids come from the pack. It only depends on the pack and the journal tables, so it can become its own crate |
+| Regime module | `backend/crates/vat-regimes/src/`: `margin.rs` (VAT on the margin), `imports/` (customs declarations: model, dto, repository, service, handler, routes). No Belgian grid code in it: the grids come from the pack. It only depends on the pack and the journal tables, so it can become its own crate |
 | Migration | `backend/migrations/tenant/20261223131700_vat_regimes.*.sql` (also: one tax per rate, country, category **and supply kind**, so a margin tax can exist next to the art. 44 exemption; supply kind and rate of a tax fixed once used, see below) |
 | Screens | `frontend/src/components/modules/import_declarations/` (list, form, the block on a purchase invoice); the supply kind in the tax form; the purchase price on a sales line; the setting in invoicing settings |
 

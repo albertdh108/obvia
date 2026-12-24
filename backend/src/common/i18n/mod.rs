@@ -392,7 +392,15 @@ mod tests {
                 missing.push(format!("{}: {text}", file.display()));
             }
         };
+        // The core and every crate of the workspace (ADR 0017): their
+        // messages are translated here too.
         let mut stack = vec![root.join("src")];
+        for item in std::fs::read_dir(root.join("crates")).unwrap() {
+            let src = item.unwrap().path().join("src");
+            if src.is_dir() {
+                stack.push(src);
+            }
+        }
         while let Some(dir) = stack.pop() {
             for item in std::fs::read_dir(&dir).unwrap() {
                 let path = item.unwrap().path();
@@ -400,6 +408,8 @@ mod tests {
                     stack.push(path);
                 } else if path.extension().is_some_and(|e| e == "rs")
                     && !path.ends_with("catalog.rs")
+                    // The module catalogue carries its own four languages.
+                    && !path.ends_with("modules/catalogue.rs")
                 {
                     let source = std::fs::read_to_string(&path).unwrap();
                     let code = source.split("#[cfg(test)]").next().unwrap();

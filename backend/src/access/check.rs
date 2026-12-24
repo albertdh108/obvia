@@ -163,13 +163,16 @@ pub enum Refusal {
     /// The second factor is set up, but this token's login did not pass it
     /// (a token from before the setup): log in again with a code.
     TwoFactorLogin,
+    /// The module (an app, ADR 0017) is not active for the company: 404,
+    /// as for a route that does not exist.
+    ModuleInactive(&'static str),
 }
 
 impl Refusal {
     pub fn status(&self) -> StatusCode {
         match self {
             Refusal::NotLoggedIn => StatusCode::UNAUTHORIZED,
-            Refusal::OutOfScope => StatusCode::NOT_FOUND,
+            Refusal::OutOfScope | Refusal::ModuleInactive(_) => StatusCode::NOT_FOUND,
             Refusal::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
             _ => StatusCode::FORBIDDEN,
         }
@@ -188,6 +191,7 @@ impl Refusal {
             Refusal::Unavailable(_) => UNAVAILABLE,
             Refusal::TwoFactorSetup => TWO_FACTOR_SETUP,
             Refusal::TwoFactorLogin => TWO_FACTOR_LOGIN,
+            Refusal::ModuleInactive(_) => crate::modules::MODULE_INACTIVE,
         }
     }
 
@@ -205,6 +209,7 @@ impl Refusal {
             Refusal::Unavailable(_) => "unavailable",
             Refusal::TwoFactorSetup => "two_factor_setup_required",
             Refusal::TwoFactorLogin => "two_factor_login_required",
+            Refusal::ModuleInactive(_) => "module_inactive",
         }
     }
 }
@@ -217,6 +222,10 @@ impl From<Refusal> for AppError {
         }
         if matches!(refusal, Refusal::TwoFactorSetup | Refusal::TwoFactorLogin) {
             body["code"] = json!(refusal.reason());
+        }
+        if let Refusal::ModuleInactive(module) = &refusal {
+            body["code"] = json!(refusal.reason());
+            body["module"] = json!(module);
         }
         AppError::new(
             tracing::Level::INFO,
@@ -594,6 +603,19 @@ pub async fn check_in(
         && !granted.allows(needed)
     {
         return Err(Refusal::Missing(permission));
+    }
+    // Role AND module (ADR 0017): a permission of an access module that
+    // only an inactive app uses is refused, whatever the roles.
+    if let Some(Permission::Grant(module, _)) = needed
+        && let Some(owner) = crate::modules::owner_of(module)
+        && repo
+            .inactive_modules()
+            .await
+            .map_err(unavailable)?
+            .iter()
+            .any(|m| m == owner.id)
+    {
+        return Err(Refusal::ModuleInactive(owner.id));
     }
     Ok(Access {
         user,

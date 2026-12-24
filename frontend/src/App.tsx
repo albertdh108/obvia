@@ -259,6 +259,7 @@ const Invitations = lazy(
     () => import("@/components/modules/access/admin/Invitations"),
 );
 const Roles = lazy(() => import("@/components/modules/access/admin/Roles"));
+const Apps = lazy(() => import("@/components/modules/apps_admin/Apps"));
 const AuditLog = lazy(
     () => import("@/components/modules/access/admin/AuditLog"),
 );
@@ -323,6 +324,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/meghivok", element: Invitations, isPrivate: true },
     { path: "/szerepkorok", element: Roles, isPrivate: true },
     { path: "/hozzaferesi-naplo", element: AuditLog, isPrivate: true },
+    { path: "/alkalmazasok", element: Apps, isPrivate: true },
     { path: "/vezerlopult", element: Dashboard, isPrivate: true },
     { path: ONBOARDING_PATH, element: Onboarding, isPrivate: true },
 

@@ -104,6 +104,9 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     meghivok: "users",
     szerepkorok: "users",
     "hozzaferesi-naplo": "audit_log",
+    // The Apps screen: read with company:view; only the bedrijfsbeheerder
+    // changes it (decision 30, company:administer on the server).
+    alkalmazasok: "company",
     vevo: "contacts",
     beszallito: "contacts",
     termek: "products",

@@ -129,8 +129,10 @@ migration gap. No released migration is moved, reordered or changed.
 - The effective permission is the role's permission and the module being
   active: the access check refuses a permission of an access module owned
   by an inactive app, and `/api/access` leaves it out.
-- Only the bedrijfsbeheerder manages apps (decision 30 in
-  `access-control.md`): the route needs `company:administer`.
+- Decision 30 (approved by the owner, 24 Dec 2026, in
+  `access-control.md`): only the bedrijfsbeheerder manages apps
+  (activates or deactivates modules per company); the routes need
+  `company:administer`.
 
 **Deviation from Odoo.** Deactivating never deletes data. Odoo's uninstall
 drops the module's tables and records; Obvia only hides the module and

@@ -157,6 +157,7 @@ export const nl: Translation = {
         invitations: "Uitnodigingen",
         roles: "Rollen",
         audit_log: "Toegangslogboek",
+        modules: "Apps",
         company_settings: "Bedrijf",
     },
     apps: {
@@ -2515,5 +2516,24 @@ export const nl: Translation = {
             depreciation_end: "Afschrijvingen einde",
             book_end: "Nettoboekwaarde",
         },
+    },
+    modules: {
+        title: "Apps",
+        intro: "De modules die dit bedrijf gebruikt. Een uitgeschakelde module verdwijnt uit de menu's en de startpagina; de gegevens blijven en zijn terug als de module weer geactiveerd wordt.",
+        module: "Module",
+        state: "Toestand",
+        active: "Actief",
+        inactive: "Niet actief",
+        activate: "Activeren",
+        deactivate: "Uitschakelen",
+        depends: "Heeft nodig: {{names}}",
+        required_by: "Nodig voor: {{names}}",
+        country_only: "Alleen voor bedrijven in {{country}}",
+        not_available: "Niet voor het land van dit bedrijf",
+        activated: "Geactiveerd: {{names}}",
+        deactivated: "Uitgeschakeld: {{name}}",
+        only_admin:
+            "Alleen de bedrijfsbeheerder activeert of schakelt modules uit.",
+        empty: "Geen modules op deze server",
     },
 };

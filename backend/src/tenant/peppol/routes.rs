@@ -100,6 +100,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 // View on sales or purchase invoices, after the document.
                 get(handler::xml::<A>).route_layer(requires(&module, Permission::Derived)),
             )
+            // ADR 0017: 404 while the module is not active for the company.
+            .route_layer(from_fn_with_state(
+                (module.clone(), "peppol"),
+                crate::modules::gate::require_module::<A>,
+            ))
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
     )

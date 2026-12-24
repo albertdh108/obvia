@@ -55,6 +55,11 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 "/partner_ledger/pdf",
                 get(handler::partner_ledger_pdf::<A>).route_layer(export()),
             )
+            // ADR 0017: 404 while the module is not active for the company.
+            .route_layer(from_fn_with_state(
+                (module.clone(), "partner_reports"),
+                obvia::modules::gate::require_module::<A>,
+            ))
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module.clone()),
     )

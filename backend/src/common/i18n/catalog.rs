@@ -3834,6 +3834,36 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le module pays de l’entreprise ne produit pas de fichier XML Intervat",
     },
     Entry {
+        hu: "A modul nincs bekapcsolva ennél a cégnél",
+        en: "The module is not active for this company",
+        nl: "De module is niet actief voor dit bedrijf",
+        fr: "Le module n’est pas actif pour cette entreprise",
+    },
+    Entry {
+        hu: "Ismeretlen modul",
+        en: "Unknown module",
+        nl: "Onbekende module",
+        fr: "Module inconnu",
+    },
+    Entry {
+        hu: "Ez a modul nincs benne ebben a szerverben",
+        en: "This module is not in this server",
+        nl: "Deze module zit niet in deze server",
+        fr: "Ce module n’est pas inclus dans ce serveur",
+    },
+    Entry {
+        hu: "Ez a modul a cég országában nem érhető el",
+        en: "This module is not available in the company's country",
+        nl: "Deze module is niet beschikbaar in het land van het bedrijf",
+        fr: "Ce module n’est pas disponible dans le pays de l’entreprise",
+    },
+    Entry {
+        hu: "A modul nem kapcsolható ki: egy bekapcsolt modul használja",
+        en: "The module cannot be deactivated: an active module depends on it",
+        nl: "De module kan niet worden uitgeschakeld: een actieve module hangt ervan af",
+        fr: "Le module ne peut pas être désactivé : un module actif en dépend",
+    },
+    Entry {
         hu: "Ez a szerver Intervat XML nélkül készült",
         en: "This server is built without the Intervat XML",
         nl: "Deze server is gebouwd zonder de Intervat-XML",

@@ -157,6 +157,7 @@ export const fr: Translation = {
         invitations: "Invitations",
         roles: "Rôles",
         audit_log: "Journal des accès",
+        modules: "Applications",
         company_settings: "Entreprise",
     },
     apps: {
@@ -2521,5 +2522,24 @@ export const fr: Translation = {
             depreciation_end: "Amort. fin",
             book_end: "Valeur nette",
         },
+    },
+    modules: {
+        title: "Applications",
+        intro: "Les modules que cette société utilise. Un module désactivé disparaît des menus et de la page d'accueil ; ses données restent et reviennent quand il est réactivé.",
+        module: "Module",
+        state: "État",
+        active: "Actif",
+        inactive: "Inactif",
+        activate: "Activer",
+        deactivate: "Désactiver",
+        depends: "Nécessite : {{names}}",
+        required_by: "Nécessaire pour : {{names}}",
+        country_only: "Uniquement pour les sociétés en {{country}}",
+        not_available: "Pas pour le pays de cette société",
+        activated: "Activé : {{names}}",
+        deactivated: "Désactivé : {{name}}",
+        only_admin:
+            "Seul l'administrateur de la société active ou désactive les modules.",
+        empty: "Aucun module sur ce serveur",
     },
 };

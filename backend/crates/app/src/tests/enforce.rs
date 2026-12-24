@@ -55,6 +55,8 @@ struct CompanyDb {
     setup_heals: bool,
     prepares: AtomicUsize,
     denied: Mutex<Vec<Value>>,
+    /// The modules (apps) that are not active for the company.
+    inactive: Vec<String>,
 }
 
 impl CompanyDb {
@@ -65,6 +67,17 @@ impl CompanyDb {
             setup_heals: false,
             prepares: AtomicUsize::new(0),
             denied: Mutex::new(Vec::new()),
+            inactive: Vec::new(),
+        })
+    }
+    fn without(granted: Granted, inactive: &[&str]) -> Arc<Self> {
+        Arc::new(CompanyDb {
+            granted,
+            complete: Mutex::new(Some(true)),
+            setup_heals: false,
+            prepares: AtomicUsize::new(0),
+            denied: Mutex::new(Vec::new()),
+            inactive: inactive.iter().map(|m| m.to_string()).collect(),
         })
     }
     fn not_set_up(granted: Granted, setup_heals: bool) -> Arc<Self> {
@@ -74,6 +87,7 @@ impl CompanyDb {
             setup_heals,
             prepares: AtomicUsize::new(0),
             denied: Mutex::new(Vec::new()),
+            inactive: Vec::new(),
         })
     }
 }
@@ -107,6 +121,9 @@ impl AccessRepository for CompanyDb {
     async fn record_denied(&self, _user_id: Uuid, detail: Value) -> RepositoryResult<()> {
         self.denied.lock().unwrap().push(detail);
         Ok(())
+    }
+    async fn inactive_modules(&self) -> RepositoryResult<Vec<String>> {
+        Ok(self.inactive.clone())
     }
 }
 
@@ -238,7 +255,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 338);
+    assert_eq!(refused, 340);
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -364,6 +381,8 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
             "POST /api/invitations/revoke",
             "POST /api/members/reactivate",
             "POST /api/members/suspend",
+            "POST /api/modules/activate",
+            "POST /api/modules/deactivate",
             "POST /api/onboarding",
             "POST /api/onboarding/confirm",
             "POST /api/roles/create",
@@ -1658,4 +1677,70 @@ async fn a_new_bedrijfsbeheerder_works_on_within_the_grace() {
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["data"]["two_factor"]["needed"], Value::Null, "{body}");
     assert_eq!(*world.marked.lock().unwrap(), vec![owner]);
+}
+
+/// ADR 0017: the routes of an inactive module answer 404 "module not
+/// active" (before their permission or handler), also for the
+/// bedrijfsbeheerder; the effective permission is role AND module; the
+/// other routes keep their permissions.
+#[tokio::test]
+async fn an_inactive_module_refuses_its_routes_with_404() {
+    let app = app();
+    let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let inactive = ["followup", "stock_valuation", "peppol", "be_intervat"];
+    let owner = CompanyDb::without(role(BEDRIJFSBEHEERDER), &inactive);
+    let mut gated = 0;
+    for (method, path, permission) in routes().await {
+        let owned = match permission {
+            Permission::Grant(module, _) => obvia::modules::owner_of(module).map(|m| m.id),
+            _ => None,
+        };
+        let refused = check_in(
+            &checker(owner.clone(), &[(user, tenant)]),
+            user,
+            tenant,
+            permission,
+        )
+        .await;
+        let by_path = path.starts_with("/api/followup/")
+            || path.starts_with("/api/stock_valuation/")
+            || path.starts_with("/api/landed_costs/")
+            || path.starts_with("/api/peppol/")
+            || path.ends_with("_xml")
+            || path == "/api/vat_returns/xml";
+        match owned.filter(|id| inactive.contains(id)) {
+            Some(id) => assert!(
+                matches!(refused, Err(Refusal::ModuleInactive(m)) if m == id),
+                "{path}"
+            ),
+            None if matches!(permission, Permission::Grant(..)) => {
+                assert!(refused.is_ok(), "{path}")
+            }
+            None => {}
+        }
+        if !by_path {
+            continue;
+        }
+        let (status, body) = send(
+            &app,
+            checker(owner.clone(), &[(user, tenant)]),
+            &method.to_uppercase(),
+            &path,
+            user,
+            Some(tenant),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{method} {path}");
+        assert_eq!(body["error"]["code"], "module_inactive", "{method} {path}");
+        assert_eq!(
+            body["error"]["message"],
+            obvia::modules::MODULE_INACTIVE,
+            "{method} {path}"
+        );
+        gated += 1;
+    }
+    // follow-up 14, stock valuation 14, landed costs 7, Peppol, and the
+    // three Intervat XML files.
+    assert!(gated > 38, "{gated}");
 }

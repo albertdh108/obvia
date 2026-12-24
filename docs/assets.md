@@ -110,9 +110,9 @@ is corrected with Modify.
 
 | What | Where |
 |---|---|
-| Ported OCA cases `test_01_nonprorata_basic`, `test_05_degressive_linear`; constant periods (monthly, middle of the year), degressive with the rest in the last year, a partial line per day, fiscal years ending in June | `backend/src/tenant/assets/board.rs` |
-| Exact whole years with a leap year, a takeover with a date (10 000 over 5 years from 2022, 8 000 up to 31/12/2025: one line of 2 000 in 2026), degressive again in the middle of the year | `backend/src/tenant/assets/board.rs` |
-| On a database: purchase in the middle of the year, the job, a sale with a gain; entries under a VAT lock, a modification, a closed asset disposed of; an invoice of 15/11/2026 with the VAT locked to 31/12/2026, confirmed in 2027, then pause, modify and sell; a takeover with a date | `backend/src/tenant/assets/db_tests.rs` |
+| Ported OCA cases `test_01_nonprorata_basic`, `test_05_degressive_linear`; constant periods (monthly, middle of the year), degressive with the rest in the last year, a partial line per day, fiscal years ending in June | `backend/crates/assets/src/board.rs` |
+| Exact whole years with a leap year, a takeover with a date (10 000 over 5 years from 2022, 8 000 up to 31/12/2025: one line of 2 000 in 2026), degressive again in the middle of the year | `backend/crates/assets/src/board.rs` |
+| On a database: purchase in the middle of the year, the job, a sale with a gain; entries under a VAT lock, a modification, a closed asset disposed of; an invoice of 15/11/2026 with the VAT locked to 31/12/2026, confirmed in 2027, then pause, modify and sell; a takeover with a date | `backend/crates/assets/src/db_tests.rs` |
 | Rights | `access/roles.rs` (`valuation_and_asset_rights`), `enforce_tests`, `testing/permissions.txt` |
 
 ## Open questions for the accountant

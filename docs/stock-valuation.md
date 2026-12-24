@@ -105,10 +105,10 @@ companies, which close with 34 / 6094 once a year).
 
 | What | Where |
 |---|---|
-| FIFO, AVCO, standard, negative stock, returns; ported Odoo cases `test_fifo_perpetual_1`, `test_fifo_perpetual_3`, `test_fifo_negative_1`, `test_average_perpetual_1` | `backend/src/tenant/stock_valuation/engine.rs` |
-| Landed cost split methods, the two-receipt case of Odoo's landed cost tests | `backend/src/tenant/stock_valuation/landed.rs` |
-| AVCO negative stock (out 5 at 10, in 5 at 12: quantity 0, value 0), out beyond the stock | `backend/src/tenant/stock_valuation/engine.rs` |
-| End to end on a database: start date, opening (once), receipts and deliveries, entries, price difference, landed cost, report equal to the books, closing, the reversal guard, configuration locked with stock, AVCO negative stock and a receipt in another currency, a negative landed cost | `backend/src/tenant/stock_valuation/db_tests.rs` |
+| FIFO, AVCO, standard, negative stock, returns; ported Odoo cases `test_fifo_perpetual_1`, `test_fifo_perpetual_3`, `test_fifo_negative_1`, `test_average_perpetual_1` | `backend/crates/stock-valuation/src/engine.rs` |
+| Landed cost split methods, the two-receipt case of Odoo's landed cost tests | `backend/crates/stock-valuation/src/landed.rs` |
+| AVCO negative stock (out 5 at 10, in 5 at 12: quantity 0, value 0), out beyond the stock | `backend/crates/stock-valuation/src/engine.rs` |
+| End to end on a database: start date, opening (once), receipts and deliveries, entries, price difference, landed cost, report equal to the books, closing, the reversal guard, configuration locked with stock, AVCO negative stock and a receipt in another currency, a negative landed cost | `backend/crates/stock-valuation/src/db_tests.rs` |
 | Rights | `access/roles.rs` (`valuation_and_asset_rights`), `enforce_tests`, `testing/permissions.txt` |
 
 ## Open questions for the accountant

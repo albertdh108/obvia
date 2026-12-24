@@ -60,6 +60,10 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         key: BEDRIJFSBEHEERDER,
         name: "Bedrijfsbeheerder",
         description: "Alle rechten in het bedrijf, ook gebruikers en rollen",
+        // Decision 30 (approved by the owner, 24 Dec 2026): only the
+        // bedrijfsbeheerder manages apps (activates or deactivates modules
+        // per company), through company:administer, which no other
+        // standard role holds.
         grants: Grants::All,
     },
     StandardRole {
@@ -382,6 +386,19 @@ mod tests {
         let keys: BTreeSet<_> = STANDARD_ROLES.iter().map(|role| role.key).collect();
         assert_eq!(keys.len(), STANDARD_ROLES.len());
         assert_eq!(keys.len(), 9);
+    }
+
+    /// Decision 30 (approved by the owner, 24 Dec 2026): only the
+    /// bedrijfsbeheerder manages apps (`/api/modules/activate` and
+    /// `deactivate` need company:administer).
+    #[test]
+    fn only_bedrijfsbeheerder_manages_apps() {
+        let managers: Vec<_> = STANDARD_ROLES
+            .iter()
+            .filter(|role| role.all_permissions() || role.pairs().contains(&(Company, AD)))
+            .map(|role| role.key)
+            .collect();
+        assert_eq!(managers, [BEDRIJFSBEHEERDER]);
     }
 
     #[test]

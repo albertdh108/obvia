@@ -11,7 +11,7 @@ tests; file paths are given so it can be checked again. Plans are in
 
 | Part | Technology | Where |
 |---|---|---|
-| Server | Rust 2024, axum 0.8, sqlx 0.9 (runtime queries, no compile-time macros), tokio, utoipa (OpenAPI, Swagger UI at `/api/swagger-ui`), lettre (SMTP), typst (PDF, external process) | `backend/` (one crate `obvia`, binaries `obvia_server` and `obvia_cli`) |
+| Server | Rust 2024, axum 0.8, sqlx 0.9 (runtime queries, no compile-time macros), tokio, utoipa (OpenAPI, Swagger UI at `/api/swagger-ui`), lettre (SMTP), typst (PDF, external process) | `backend/`: a Cargo workspace since ADR 0017 (core crate `obvia`, functional crates in `backend/crates/`, binaries `obvia_server` and `obvia_cli` in `obvia-app`) |
 | Database | PostgreSQL 18 (`uuidv7()`), one main database and one database per company (tenant) | `backend/migrations/main`, `backend/migrations/tenant` |
 | Screens | React 19, TypeScript, Vite, Redux Toolkit with redux-persist, react-router 8, zod 4, shadcn/radix, Tailwind 4, react-i18next | `frontend/` |
 | Country data | JSON, embedded in the server at compile time (`include_str!`) | `countries/` (new in A1), still also in the modules |

@@ -67,3 +67,17 @@ pub mod routes;
     crate::handler::overview_csv,
 ))]
 pub struct ApiDoc;
+
+/// The install step of the module (ADR 0017): the tables and the default
+/// levels come with the migrations for every company; activating makes
+/// sure the settings row is there again.
+pub fn install(
+    conn: &mut sqlx::PgConnection,
+) -> futures_util::future::BoxFuture<'_, obvia::common::error::RepositoryResult<()>> {
+    Box::pin(async move {
+        sqlx::query("INSERT INTO followup_settings (id) VALUES (true) ON CONFLICT DO NOTHING")
+            .execute(conn)
+            .await?;
+        Ok(())
+    })
+}

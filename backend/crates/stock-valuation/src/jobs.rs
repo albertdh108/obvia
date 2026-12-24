@@ -102,6 +102,10 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
         let Ok(pool) = app_state.get_tenant_pool(tenant.id) else {
             continue;
         };
+        // ADR 0017: the job skips a company where the module is not active.
+        if !obvia::modules::repository::is_active(&pool, "stock_valuation").await {
+            continue;
+        }
         let Some(sub) = job_user(&pool).await else {
             continue;
         };

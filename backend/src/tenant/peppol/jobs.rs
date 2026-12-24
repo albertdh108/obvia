@@ -43,6 +43,11 @@ pub async fn run_once<A: AppStateInterface>(app_state: &A, with_inbox: bool) {
     };
     let provider = provider(app_state.config());
     for tenant in tenants {
+        // ADR 0017: the job skips a company where Peppol is not active.
+        match app_state.get_tenant_pool(tenant.id) {
+            Ok(pool) if crate::modules::repository::is_active(&pool, "peppol").await => {}
+            _ => continue,
+        }
         let Ok(repo) = app_state.peppol_repo(tenant.id) else {
             continue;
         };

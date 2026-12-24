@@ -119,6 +119,7 @@ GET    /api/landed_costs/get stock_valuation:view
 GET    /api/landed_costs/list stock_valuation:view
 GET    /api/landed_costs/receipts stock_valuation:view
 GET    /api/members/list users:view
+GET    /api/modules/list member
 GET    /api/onboarding company:view
 GET    /api/opening_balances/get opening_balances:view
 GET    /api/opening_balances/open_items opening_balances:view
@@ -266,6 +267,8 @@ POST   /api/landed_costs/save stock_valuation:create
 POST   /api/landed_costs/validate stock_valuation:post
 POST   /api/members/reactivate users:administer
 POST   /api/members/suspend users:administer
+POST   /api/modules/activate company:administer
+POST   /api/modules/deactivate company:administer
 POST   /api/onboarding company:administer
 POST   /api/onboarding/confirm company:administer
 POST   /api/opening_balances/import opening_balances:create

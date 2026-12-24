@@ -101,9 +101,28 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc
 }
 
-/// Registers the hooks of the module crates in the core (ADR 0017);
-/// both binaries call it before anything else.
+/// Registers the module crates in the core (ADR 0017): which modules are
+/// built in, their install steps and their hooks. Both binaries call it
+/// before anything else.
 pub fn register_hooks() {
+    obvia::modules::register_built(&[
+        #[cfg(feature = "partner-reports")]
+        "partner_reports",
+        #[cfg(feature = "followup")]
+        "followup",
+        #[cfg(feature = "payments")]
+        "payments",
+        #[cfg(feature = "stock-valuation")]
+        "stock_valuation",
+        #[cfg(feature = "assets")]
+        "assets",
+        #[cfg(feature = "sales-orders")]
+        "sales_orders",
+        #[cfg(feature = "vat-regimes")]
+        "vat_regimes",
+    ]);
+    #[cfg(feature = "followup")]
+    obvia::modules::register_install("followup", obvia_followup::install);
     #[cfg(feature = "payments")]
     obvia_payments::register_hooks();
     #[cfg(feature = "stock-valuation")]

@@ -182,6 +182,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/meghivok": "nav.invitations",
         "/szerepkorok": "nav.roles",
         "/hozzaferesi-naplo": "nav.audit_log",
+        "/alkalmazasok": "nav.modules",
         "/meghivas": "access.landing.title",
         "/": "nav.home",
     } as const satisfies Record<string, ParseKeys>;

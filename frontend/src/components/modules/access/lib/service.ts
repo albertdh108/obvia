@@ -37,6 +37,10 @@ export const accessSchema = z.looseObject({
             needed: z.string().nullable(),
         })
         .optional(),
+    /** The modules (apps) not active for the company (ADR 0017). */
+    inactive_modules: z.array(z.string()).optional(),
+    /** The access modules whose permissions are off with them. */
+    hidden_modules: z.array(z.string()).optional(),
 });
 
 export type AccessData = z.infer<typeof accessSchema>;

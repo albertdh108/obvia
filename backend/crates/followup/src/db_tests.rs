@@ -987,3 +987,42 @@ async fn interest_invoices_outbox_credits_and_levels() {
     .unwrap();
     assert_eq!(status, "failed");
 }
+
+/// ADR 0017: the job does nothing for a company where the follow-up is
+/// not active, and runs again once it is activated.
+#[tokio::test]
+#[ignore]
+async fn the_job_skips_a_company_without_the_followup() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    obvia::modules::register_built(&["partner_reports", "followup"]);
+    let pool = PgPool::connect(&url).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    let sent = Arc::new(AtomicUsize::new(0));
+    let send = |_: String, _: repo::Prepared| {
+        let sent = sent.clone();
+        async move {
+            sent.fetch_add(1, Ordering::SeqCst);
+            Ok::<(), E>(())
+        }
+    };
+    let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+    obvia::modules::repository::deactivate(&mut conn, "followup", None)
+        .await
+        .unwrap()
+        .unwrap();
+    let outcome = jobs::run_company_if_active(&pool, today, send)
+        .await
+        .unwrap();
+    assert!(outcome.is_none());
+    obvia::modules::repository::activate(&mut conn, "followup", None)
+        .await
+        .unwrap()
+        .unwrap();
+    let outcome = jobs::run_company_if_active(&pool, today, send)
+        .await
+        .unwrap();
+    assert!(outcome.is_some());
+    assert_eq!(sent.load(Ordering::SeqCst), 0);
+}

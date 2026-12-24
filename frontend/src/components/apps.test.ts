@@ -336,6 +336,68 @@ describe("the tiles", () => {
     });
 });
 
+describe("the modules (ADR 0017)", () => {
+    it("hide the items and tiles of an inactive module", () => {
+        const all = [
+            "sales_invoices:view",
+            "sales_orders:view",
+            "followup:view",
+            "accounting_reports:view",
+            "assets:view",
+        ];
+        const ctx = context(all);
+        const inactive = {
+            ...ctx,
+            access: {
+                ...ctx.access,
+                data: {
+                    tenant: "t",
+                    all: false,
+                    permissions: all,
+                    roles: [],
+                    instance_admin: false,
+                    can_create_company: false,
+                    inactive_modules: [
+                        "followup",
+                        "sales_orders",
+                        "partner_reports",
+                    ],
+                },
+            },
+        };
+        const sales = (c: typeof ctx) =>
+            visibleAppItems(appById("sales"), c).map((item) => item.url);
+        expect(sales(ctx)).toContain("/fizetesi-felszolitas/lista");
+        expect(sales(ctx)).toContain("/rendeles/lista");
+        expect(sales(inactive)).toEqual(["/szamla/lista"]);
+        const reports = visibleAppItems(appById("reports"), inactive).map(
+            (item) => item.url,
+        );
+        expect(reports).toEqual([
+            "/fokonyvi-kivonat",
+            "/targyi-eszkoz-nyilvantartas",
+        ]);
+        // Assets is still active: its items stay.
+        expect(
+            visibleAppItems(appById("accounting"), inactive).map(
+                (item) => item.url,
+            ),
+        ).toContain("/targyi-eszkoz/lista");
+    });
+
+    it("show the Apps screen with company:view", () => {
+        expect(pagePermission("/alkalmazasok")).toEqual({
+            module: "company",
+            action: "view",
+        });
+        expect(
+            visibleAppItems(appById("settings"), context(["company:view"])).map(
+                (item) => item.url,
+            ),
+        ).toContain("/alkalmazasok");
+    });
+});
+
 describe("the top menu", () => {
     it("keeps short menus flat and puts groups of long ones in a dropdown", () => {
         const all = [
@@ -352,6 +414,7 @@ describe("the top menu", () => {
             "item",
             "item",
             "group",
+            "item",
         ]);
         const group = entries[3];
         expect(group.kind === "group" && group.items.length).toBe(4);

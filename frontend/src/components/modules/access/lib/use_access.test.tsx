@@ -42,6 +42,7 @@ vi.mock("./slice", () => ({
 
 import {
     clearAccess,
+    moduleActive,
     noteRefusal,
     noteSession,
     refreshAccess,
@@ -134,6 +135,23 @@ describe("useCan", () => {
         answer([], true);
         const { result } = renderHook(() => useCan("year_end", "close"));
         await waitFor(() => expect(result.current).toBe(true));
+    });
+
+    it("turns off the permissions of an inactive app, also for the bedrijfsbeheerder", async () => {
+        // ADR 0017: role AND module.
+        answer([], true, {
+            inactive_modules: ["followup"],
+            hidden_modules: ["followup"],
+        });
+        const { result } = renderHook(() => ({
+            followup: useCan("followup", "view"),
+            invoices: useCan("sales_invoices", "view"),
+            access: useAccess(),
+        }));
+        await waitFor(() => expect(result.current.invoices).toBe(true));
+        expect(result.current.followup).toBe(false);
+        expect(moduleActive(result.current.access, "followup")).toBe(false);
+        expect(moduleActive(result.current.access, "payments")).toBe(true);
     });
 
     it("reads again after a contradicting refusal, keeping the page", async () => {

@@ -98,7 +98,17 @@ export function accessChanged() {
 }
 
 function holds(data: AccessData, key: string): boolean {
+    // Role AND module (ADR 0017): the permissions of an inactive app are
+    // off, also for a role with all permissions.
+    if (data.hidden_modules?.includes(key.split(":")[0]) === true) {
+        return false;
+    }
     return data.all || data.permissions.includes(key);
+}
+
+/** Whether the module (app) is active for the company (ADR 0017). */
+export function moduleActive(access: AccessView, module: string): boolean {
+    return access.data?.inactive_modules?.includes(module) !== true;
 }
 
 /**

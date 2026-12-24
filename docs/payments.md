@@ -158,7 +158,7 @@ Tenant migration `20261223150000_supplier_payments`:
 | `bank_statement_lines` | `end_to_end_id` |
 | `bank_allocations` | `supplier_payment_id` |
 
-Code: `backend/src/tenant/payments/` (`sepa.rs` and `pain001.rs` are pure
+Code: `backend/crates/payments/src/` (`sepa.rs` and `pain001.rs` are pure
 and tested without a database; `repository.rs`, `matching.rs`, handlers and
 routes), screens in `frontend/src/components/modules/payments/`.
 

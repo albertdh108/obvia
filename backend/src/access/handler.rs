@@ -55,6 +55,12 @@ pub struct AccessView {
     pub can_create_company: bool,
     /// The second factor (R4c).
     pub two_factor: TwoFactorView,
+    /// The modules (apps) not active for the company (ADR 0017): their
+    /// menu items, tiles and "to do" lines are hidden.
+    pub inactive_modules: Vec<String>,
+    /// The access modules whose permissions are off because the only app
+    /// that uses them is inactive (role AND module).
+    pub hidden_modules: Vec<String>,
 }
 
 /// The second factor of the user, for the screens.
@@ -113,6 +119,8 @@ pub async fn get<A: AppStateInterface>(
                 && claims.mfa_epoch() == state.two_factor_epoch,
             needed: None,
         },
+        inactive_modules: Vec::new(),
+        hidden_modules: Vec::new(),
     };
     let needed = |refusal: &Refusal| match refusal {
         Refusal::TwoFactorSetup => Some("setup".to_string()),
@@ -150,6 +158,18 @@ pub async fn get<A: AppStateInterface>(
         };
         let repo = (gate.checker.company)(tenant).map_err(unavailable)?;
         view.roles = repo.role_keys(claims.sub()).await.map_err(unavailable)?;
+        view.inactive_modules = repo.inactive_modules().await.map_err(unavailable)?;
+        view.hidden_modules = crate::modules::CATALOGUE
+            .iter()
+            .filter(|m| view.inactive_modules.iter().any(|id| id == m.id))
+            .flat_map(|m| m.owns.iter().map(|module| module.key().to_string()))
+            .collect();
+        let hidden = view.hidden_modules.clone();
+        view.permissions.retain(|pair| {
+            !hidden
+                .iter()
+                .any(|key| pair.split(':').next() == Some(key.as_str()))
+        });
     }
     respond(app_state, view).await
 }

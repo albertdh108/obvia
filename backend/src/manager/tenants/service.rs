@@ -181,6 +181,13 @@ where
             created_by: member.user_id,
             members: vec![member],
         };
+        // The default set of modules of a new company (ADR 0017); a
+        // failure leaves every module active, as for an existing company.
+        if let Ok(repo) = self.module().access_repo(tenant.id)
+            && let Err(e) = repo.new_company_modules().await
+        {
+            tracing::error!("modules of new company {} not set: {e}", tenant.id);
+        }
         let prepared = match self.module().access_repo(tenant.id) {
             Ok(repo) => repo.prepare(&company).await,
             Err(e) => Err(e),

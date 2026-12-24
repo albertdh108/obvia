@@ -157,6 +157,7 @@ export const hu = {
         invitations: "Meghívók",
         roles: "Szerepkörök",
         audit_log: "Hozzáférési napló",
+        modules: "Alkalmazások",
         company_settings: "Cégadatok",
     },
     apps: {
@@ -2506,6 +2507,24 @@ export const hu = {
             depreciation_end: "ÉCS vége",
             book_end: "Nettó érték",
         },
+    },
+    modules: {
+        title: "Alkalmazások",
+        intro: "A cég által használt modulok. A kikapcsolt modul eltűnik a menükből és a kezdőlapról; az adatai megmaradnak, és újra bekapcsoláskor visszatérnek.",
+        module: "Modul",
+        state: "Állapot",
+        active: "Bekapcsolva",
+        inactive: "Kikapcsolva",
+        activate: "Bekapcsolás",
+        deactivate: "Kikapcsolás",
+        depends: "Szükséges hozzá: {{names}}",
+        required_by: "Ehhez kell: {{names}}",
+        country_only: "Csak a(z) {{country}} cégeinek",
+        not_available: "Nem a cég országához",
+        activated: "Bekapcsolva: {{names}}",
+        deactivated: "Kikapcsolva: {{name}}",
+        only_admin: "Modulokat csak a cégadminisztrátor kapcsolhat be vagy ki.",
+        empty: "Nincs modul ezen a szerveren",
     },
 };
 

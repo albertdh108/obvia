@@ -160,6 +160,26 @@ where
     Ok(result)
 }
 
+/// The module of this crate (ADR 0017).
+pub const MODULE: &str = "followup";
+
+/// [`run_company`] for a company where the follow-up is active; `None`
+/// (nothing done) where it is not.
+pub async fn run_company_if_active<F, Fut>(
+    pool: &PgPool,
+    today: NaiveDate,
+    send: F,
+) -> Result<Option<RunResult>, E>
+where
+    F: Fn(String, repo::Prepared) -> Fut,
+    Fut: std::future::Future<Output = Result<(), E>>,
+{
+    if !obvia::modules::repository::is_active(pool, MODULE).await {
+        return Ok(None);
+    }
+    run_company(pool, today, send).await.map(Some)
+}
+
 /// One run over all companies.
 pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
     let tenants = match app_state.tenants_repo().get_all().await {
@@ -194,8 +214,8 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
                     .map_err(|e| E::Internal(e.to_string()))
             }
         };
-        match run_company(&pool, today, send).await {
-            Ok(r) if r.sent + r.failed > 0 => tracing::info!(
+        match run_company_if_active(&pool, today, send).await {
+            Ok(Some(r)) if r.sent + r.failed > 0 => tracing::info!(
                 "Follow-up task {}: {} sent, {} failed, {} skipped",
                 tenant.id,
                 r.sent,

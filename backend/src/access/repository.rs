@@ -106,6 +106,15 @@ pub trait AccessRepository: Send + Sync {
     async fn role_keys(&self, _user_id: Uuid) -> RepositoryResult<Vec<String>> {
         Ok(Vec::new())
     }
+    /// The modules (apps) that are not effective for the company
+    /// (ADR 0017); none by default, as in the tests.
+    async fn inactive_modules(&self) -> RepositoryResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// A new company gets the default set of modules.
+    async fn new_company_modules(&self) -> RepositoryResult<()> {
+        Ok(())
+    }
 }
 
 /// Membership in the main database, read per request (R2).
@@ -281,6 +290,14 @@ pub trait AccessRepositoryProvider: PoolManager {
 
 #[async_trait]
 impl AccessRepository for PgPool {
+    async fn inactive_modules(&self) -> RepositoryResult<Vec<String>> {
+        let mut conn = self.acquire().await?;
+        crate::modules::repository::inactive(&mut conn).await
+    }
+    async fn new_company_modules(&self) -> RepositoryResult<()> {
+        let mut conn = self.acquire().await?;
+        crate::modules::repository::apply_defaults(&mut conn).await
+    }
     async fn role_keys(&self, user_id: Uuid) -> RepositoryResult<Vec<String>> {
         Ok(sqlx::query_scalar(
             "SELECT r.key FROM user_roles ur JOIN roles r ON r.id = ur.role_id

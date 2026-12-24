@@ -20,6 +20,7 @@
 import type { ParseKeys } from "i18next";
 import {
     Banknote,
+    Blocks,
     BellRing,
     BookUser,
     Hourglass,
@@ -75,6 +76,7 @@ import type {
 import {
     type AccessView,
     canOpen,
+    moduleActive,
 } from "@/components/modules/access/lib/use_access";
 
 /**
@@ -120,6 +122,11 @@ export interface AppItem {
     group?: ParseKeys;
     /** Other paths that belong to this item (detail pages of another URL). */
     also?: string[];
+    /**
+     * The module (app, ADR 0017) the page belongs to: hidden while that
+     * module is not active for the company.
+     */
+    module?: string;
 }
 
 export interface AppDefinition {
@@ -141,17 +148,20 @@ export const APPS: AppDefinition[] = [
             { url: "/arajanlat/lista", label: "nav.quotes", icon: FileText },
             {
                 url: "/rendeles/lista",
+                module: "sales_orders",
                 label: "nav.orders",
                 icon: ClipboardList,
             },
             {
                 url: "/szamlazando-rendeles",
+                module: "sales_orders",
                 label: "nav.to_invoice",
                 icon: ReceiptEuro,
             },
             { url: "/szamla/lista", label: "nav.invoices", icon: Receipt },
             {
                 url: "/fizetesi-felszolitas/lista",
+                module: "followup",
                 label: "nav.followup",
                 icon: BellRing,
             },
@@ -163,6 +173,7 @@ export const APPS: AppDefinition[] = [
             },
             {
                 url: "/vevo-korosites",
+                module: "partner_reports",
                 label: "nav.aged_receivable",
                 icon: Hourglass,
                 link: true,
@@ -188,26 +199,31 @@ export const APPS: AppDefinition[] = [
             },
             {
                 url: "/kifizetes/lista",
+                module: "payments",
                 label: "nav.payments",
                 icon: Banknote,
             },
             {
                 url: "/kifizetes-koteg/lista",
+                module: "payments",
                 label: "nav.batch_payments",
                 icon: Layers,
             },
             {
                 url: "/peppol-postafiok/lista",
+                module: "peppol",
                 label: "nav.peppol_inbox",
                 icon: Inbox,
             },
             {
                 url: "/vamaru-nyilatkozat/lista",
+                module: "vat_regimes",
                 label: "nav.import_declarations",
                 icon: ScrollText,
             },
             {
                 url: "/szallito-korosites",
+                module: "partner_reports",
                 label: "nav.aged_payable",
                 icon: Hourglass,
                 link: true,
@@ -248,9 +264,15 @@ export const APPS: AppDefinition[] = [
                 label: "nav.fiscal_years",
                 icon: CalendarRange,
             },
-            { url: "/targyi-eszkoz/lista", label: "nav.assets", icon: Factory },
+            {
+                url: "/targyi-eszkoz/lista",
+                module: "assets",
+                label: "nav.assets",
+                icon: Factory,
+            },
             {
                 url: "/eszkozmodell/lista",
+                module: "assets",
                 label: "nav.asset_models",
                 icon: Shapes,
             },
@@ -316,17 +338,20 @@ export const APPS: AppDefinition[] = [
             { url: "/raktar/lista", label: "nav.warehouses", icon: Warehouse },
             {
                 url: "/szallitolevel/lista",
+                module: "sales_orders",
                 label: "nav.deliveries",
                 icon: PackageCheck,
             },
             {
                 url: "/keszletertekeles",
+                module: "stock_valuation",
                 label: "nav.stock_valuation",
                 icon: Coins,
                 group: "nav.valuation",
             },
             {
                 url: "/beszerzesi-mellekkoltseg/lista",
+                module: "stock_valuation",
                 label: "nav.landed_costs",
                 icon: PackagePlus,
                 group: "nav.valuation",
@@ -379,16 +404,19 @@ export const APPS: AppDefinition[] = [
             },
             {
                 url: "/vevo-korosites",
+                module: "partner_reports",
                 label: "nav.aged_receivable",
                 icon: Hourglass,
             },
             {
                 url: "/szallito-korosites",
+                module: "partner_reports",
                 label: "nav.aged_payable",
                 icon: Hourglass,
             },
             {
                 url: "/partnerkarton",
+                module: "partner_reports",
                 label: "nav.partner_ledger",
                 icon: BookUser,
             },
@@ -400,6 +428,7 @@ export const APPS: AppDefinition[] = [
             },
             {
                 url: "/keszletertekeles",
+                module: "stock_valuation",
                 label: "nav.stock_valuation",
                 icon: Coins,
                 link: true,
@@ -407,6 +436,7 @@ export const APPS: AppDefinition[] = [
             },
             {
                 url: "/targyi-eszkoz-nyilvantartas",
+                module: "assets",
                 label: "nav.asset_register",
                 icon: TableProperties,
                 group: "nav.valuation",
@@ -447,6 +477,11 @@ export const APPS: AppDefinition[] = [
                 label: "nav.roles",
                 icon: ShieldCheck,
                 group: "nav.users_and_roles",
+            },
+            {
+                url: "/alkalmazasok",
+                label: "nav.modules",
+                icon: Blocks,
             },
             {
                 url: "/hozzaferesi-naplo",
@@ -546,6 +581,7 @@ export function visibleAppItems(
             (item.report === undefined ||
                 companyPack === null ||
                 companyPack.reports.includes(item.report)) &&
+            (item.module === undefined || moduleActive(access, item.module)) &&
             canOpen(access, item.url),
     );
 }

@@ -47,7 +47,12 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         (module.clone(), Feature::Report("vat_listings")),
                         require_feature::<A>,
                     ))
-                    .route_layer(permission(&module, Module::VatListings, Action::File)),
+                    .route_layer(permission(&module, Module::VatListings, Action::File))
+                    // ADR 0017: outermost, before the permission.
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), "be_intervat"),
+                        crate::modules::gate::require_module::<A>,
+                    )),
             )
             .route(
                 "/intra",
@@ -65,7 +70,12 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         (module.clone(), Feature::Report("vat_listings")),
                         require_feature::<A>,
                     ))
-                    .route_layer(permission(&module, Module::VatListings, Action::File)),
+                    .route_layer(permission(&module, Module::VatListings, Action::File))
+                    // ADR 0017: outermost, before the permission.
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), "be_intervat"),
+                        crate::modules::gate::require_module::<A>,
+                    )),
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),

@@ -99,7 +99,7 @@ fn backend_openapi_contract() {
     let document = serde_json::to_value(crate::api_doc()).unwrap();
     assert_local_references_resolve(&document, &document);
     let paths = document["paths"].as_object().unwrap();
-    assert_eq!(paths.len(), 356);
+    assert_eq!(paths.len(), 359);
     for (prefix, expected_count) in [
         ("/api/auth/", 8),
         ("/api/users/", 6),
@@ -107,6 +107,7 @@ fn backend_openapi_contract() {
         ("/api/members/", 5),
         ("/api/invitations/", 7),
         ("/api/roles/", 4),
+        ("/api/modules/", 3),
         ("/api/audit_log/", 2),
         ("/api/tenants/", 6),
         ("/api/accounts/", 7),

@@ -72,6 +72,9 @@ pub mod sepa;
 ))]
 pub struct ApiDoc;
 
+/// The module of this crate (ADR 0017).
+pub const MODULE: &str = "payments";
+
 /// The bank matching the core calls through its hook (ADR 0017).
 struct Matching;
 
@@ -84,6 +87,11 @@ impl obvia::modules::hooks::BankMatching for Matching {
     ) -> obvia::common::error::RepositoryResult<
         Vec<obvia::tenant::bank_statements::model::Suggestion>,
     > {
+        // ADR 0017: no payment proposals where payments is not active.
+        let inactive = obvia::modules::repository::inactive(&mut *conn).await?;
+        if inactive.iter().any(|m| m == MODULE) {
+            return Ok(Vec::new());
+        }
         matching::suggestions(conn, line).await
     }
     async fn auto_reconcile(
@@ -117,5 +125,6 @@ impl obvia::modules::hooks::BankMatching for Matching {
 /// Registers the hooks of payments in the core; the application calls it
 /// at start, the database tests before they use the bank statements.
 pub fn register_hooks() {
+    obvia::modules::register_built(&[MODULE]);
     obvia::modules::hooks::register_bank_matching(Box::new(Matching));
 }

@@ -83,6 +83,9 @@ struct Movements;
 #[async_trait::async_trait]
 impl obvia::modules::hooks::StockMovements for Movements {
     async fn after_movement(&self, pool: &sqlx::PgPool, user: uuid::Uuid) {
+        if !obvia::modules::repository::is_active(pool, "stock_valuation").await {
+            return;
+        }
         if let Err(e) = jobs::run_company(pool, user).await {
             tracing::warn!("Stock valuation: {e}");
         }
@@ -92,5 +95,6 @@ impl obvia::modules::hooks::StockMovements for Movements {
 /// Registers the hooks of the stock valuation in the core; the application
 /// calls it at start.
 pub fn register_hooks() {
+    obvia::modules::register_built(&["stock_valuation"]);
     obvia::modules::hooks::register_stock_movements(Box::new(Movements));
 }

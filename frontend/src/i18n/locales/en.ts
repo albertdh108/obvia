@@ -156,6 +156,7 @@ export const en: Translation = {
         invitations: "Invitations",
         roles: "Roles",
         audit_log: "Access log",
+        modules: "Apps",
         company_settings: "Company",
     },
     apps: {
@@ -2497,5 +2498,24 @@ export const en: Translation = {
             depreciation_end: "Depreciation at end",
             book_end: "Net book value",
         },
+    },
+    modules: {
+        title: "Apps",
+        intro: "The modules this company uses. A deactivated module disappears from the menus and the start page; its data stays and is there again when it is activated.",
+        module: "Module",
+        state: "State",
+        active: "Active",
+        inactive: "Not active",
+        activate: "Activate",
+        deactivate: "Deactivate",
+        depends: "Needs: {{names}}",
+        required_by: "Needed by: {{names}}",
+        country_only: "Only for companies in {{country}}",
+        not_available: "Not for this company's country",
+        activated: "Activated: {{names}}",
+        deactivated: "Deactivated: {{name}}",
+        only_admin:
+            "Only the company administrator activates or deactivates modules.",
+        empty: "No modules in this server",
     },
 };
