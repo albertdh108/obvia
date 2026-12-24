@@ -42,6 +42,8 @@ pub mod handler;
 pub mod jobs;
 pub mod landed;
 pub mod model;
+#[cfg(test)]
+mod proptests;
 pub mod repository;
 pub mod routes;
 

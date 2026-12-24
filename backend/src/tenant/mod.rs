@@ -21,6 +21,8 @@ use clap::ValueEnum;
 use std::fmt::Display;
 
 pub mod accounting_error;
+#[cfg(test)]
+mod accounting_proptests;
 pub mod accounting_reports;
 pub mod accounts;
 pub mod activity_feed;

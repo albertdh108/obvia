@@ -171,3 +171,22 @@ decision 13).
 
 Keep every key in the safe copy of the configuration (`backup.md`, "What
 must be kept apart").
+
+## Accounting integrity
+
+The database refuses an unbalanced posting: the trigger
+`accounting_entries_guard` (`20261202090000_accounting_safeguards`)
+checks, when an entry is posted, that it has two lines or more and that
+debit equals credit; a posted entry and its lines cannot change
+(`architecture.md`, "Rules enforced by the database";
+`backend/testing/sql/accounting_triggers.sql` tries it). No new check was
+needed.
+
+Property-based tests (proptest, 384 to 512 random cases per run, more
+with `PROPTEST_CASES`) state the invariants of the pure calculations:
+
+| Where | Invariants |
+|---|---|
+| `backend/src/tenant/accounting_proptests.rs` | `cents` rounds half away from zero, is idempotent, is symmetric and within half a cent; a line net is in cents, never negative and at most the undiscounted amount; document totals: total = net + VAT, net = sum of the lines, VAT per rate on its base, independent of the line order, within half a cent per line of per-line VAT; a sales invoice or credit note entry and a purchase entry (deductible percentages, reverse charge) are balanced, with debit or credit per line, and costs + deductible VAT = the VAT-inclusive total |
+| `backend/crates/stock-valuation/src/proptests.rs` | FIFO without negative stock: the open layers hold exactly the quantity and value on hand; FIFO and AVCO with negative stock: the value is the booked receipts, issues, value layers and corrections, and the quantity is the open minus the negative layers; AVCO: issuing everything leaves zero value |
+| `backend/crates/assets/src/proptests.rs` | the depreciation board (linear, degressive, degressive then linear; monthly or yearly; prorata or not; four fiscal year ends) sums to the depreciable base, in cents, never negative, periods back to back; a board from a later residual sums to that residual |

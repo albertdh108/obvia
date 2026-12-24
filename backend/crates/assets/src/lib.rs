@@ -6,6 +6,8 @@ pub mod export;
 pub mod handler;
 pub mod jobs;
 pub mod model;
+#[cfg(test)]
+mod proptests;
 pub mod repository;
 pub mod routes;
 
