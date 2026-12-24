@@ -76,7 +76,7 @@ import {
     removeAttachment,
     uploadAttachment,
 } from "./lib/slice";
-import { Can } from "@/components/modules/access/Can";
+import { AppOn, Can } from "@/components/modules/access/Can";
 import { PayButton } from "@/components/modules/payments/PayButton";
 import { useCan } from "@/components/modules/access/lib/use_access";
 
@@ -674,15 +674,17 @@ export default function View() {
                         ) : null}
                     </div>
                     {data.kind === "invoice" ? (
-                        <ImportsOfPurchase
-                            purchaseInvoiceId={data.id}
-                            deductibleVat={[
-                                data.total_deductible_vat,
-                                ...(data.vat_breakdown ?? []).map(
-                                    (v) => v.deductible_vat,
-                                ),
-                            ]}
-                        />
+                        <AppOn app="vat_regimes">
+                            <ImportsOfPurchase
+                                purchaseInvoiceId={data.id}
+                                deductibleVat={[
+                                    data.total_deductible_vat,
+                                    ...(data.vat_breakdown ?? []).map(
+                                        (v) => v.deductible_vat,
+                                    ),
+                                ]}
+                            />
+                        </AppOn>
                     ) : null}
                 </CardContent>
             </Card>

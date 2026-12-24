@@ -101,6 +101,27 @@ pub fn owner_of(module: Module) -> Option<&'static Manifest> {
 /// run again (Odoo's `data` files).
 pub type Install = for<'c> fn(&'c mut PgConnection) -> BoxFuture<'c, RepositoryResult<()>>;
 
+/// Whether module `id` is effective for the company of `tenant`, read
+/// through its access repository as the route gate does. On an error the
+/// module counts as not active (nothing is done that it would do).
+pub async fn active_for<A: crate::access::repository::AccessRepositoryProvider + ?Sized>(
+    app_state: &A,
+    tenant: uuid::Uuid,
+    id: &str,
+) -> bool {
+    let inactive = match app_state.access_repo(tenant) {
+        Ok(repo) => repo.inactive_modules().await,
+        Err(e) => Err(e),
+    };
+    match inactive {
+        Ok(list) => !list.iter().any(|m| m == id),
+        Err(e) => {
+            tracing::warn!("module state of {tenant} not readable: {e}");
+            false
+        }
+    }
+}
+
 /// The modules of the core that are in this build (Cargo features).
 const CORE_BUILT: &[&str] = &[
     #[cfg(feature = "peppol")]
@@ -149,20 +170,53 @@ pub(crate) fn install_of(id: &str) -> Option<Install> {
 
 /// The modules `id` needs, directly or not, dependencies first; `id` last.
 pub fn with_dependencies(id: &'static str) -> Vec<&'static str> {
-    fn visit(id: &'static str, out: &mut Vec<&'static str>) {
-        if out.contains(&id) {
+    dependencies_in(CATALOGUE, id)
+}
+
+/// [`with_dependencies`] in a given catalogue. A cycle (which the
+/// catalogue test refuses) is cut where it closes, so this always ends.
+fn dependencies_in(catalogue: &[Manifest], id: &'static str) -> Vec<&'static str> {
+    fn visit(
+        catalogue: &[Manifest],
+        id: &'static str,
+        path: &mut Vec<&'static str>,
+        out: &mut Vec<&'static str>,
+    ) {
+        if out.contains(&id) || path.contains(&id) {
             return;
         }
-        if let Some(m) = manifest(id) {
+        path.push(id);
+        if let Some(m) = catalogue.iter().find(|m| m.id == id) {
             for dep in m.depends {
-                visit(dep, out);
+                visit(catalogue, dep, path, out);
             }
         }
+        path.pop();
         out.push(id);
     }
     let mut out = Vec::new();
-    visit(id, &mut out);
+    visit(catalogue, id, &mut Vec::new(), &mut out);
     out
+}
+
+/// Whether a module of the catalogue needs itself, directly or not.
+#[cfg(test)]
+fn has_cycle(catalogue: &[Manifest]) -> bool {
+    fn reaches(catalogue: &[Manifest], from: &str, to: &str, seen: &mut Vec<String>) -> bool {
+        let Some(m) = catalogue.iter().find(|m| m.id == from) else {
+            return false;
+        };
+        m.depends.iter().any(|dep| {
+            *dep == to
+                || (!seen.iter().any(|s| s == dep) && {
+                    seen.push(dep.to_string());
+                    reaches(catalogue, dep, to, seen)
+                })
+        })
+    }
+    catalogue
+        .iter()
+        .any(|m| reaches(catalogue, m.id, m.id, &mut Vec::new()))
 }
 
 /// The modules that need `id`, directly or not.
@@ -177,6 +231,32 @@ pub fn dependents(id: &str) -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fake(id: &'static str, depends: &'static [&'static str]) -> Manifest {
+        Manifest {
+            depends,
+            id,
+            ..CATALOGUE[0]
+        }
+    }
+
+    #[test]
+    fn the_catalogue_has_no_dependency_cycle() {
+        assert!(!has_cycle(CATALOGUE));
+    }
+
+    /// A cycle is found, and resolving dependencies in it still ends.
+    #[test]
+    fn a_dependency_cycle_is_cut() {
+        let cyclic = [fake("a", &["b"]), fake("b", &["c"]), fake("c", &["a"])];
+        assert!(has_cycle(&cyclic));
+        assert_eq!(dependencies_in(&cyclic, "a"), ["c", "b", "a"]);
+        let acyclic = [fake("a", &["b", "c"]), fake("b", &["c"]), fake("c", &[])];
+        assert!(!has_cycle(&acyclic));
+        assert_eq!(dependencies_in(&acyclic, "a"), ["c", "b", "a"]);
+        assert!(!has_cycle(&[fake("a", &["a2"])]));
+        assert!(has_cycle(&[fake("a", &["a"])]));
+    }
 
     #[test]
     fn the_catalogue_is_consistent() {

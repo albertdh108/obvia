@@ -71,7 +71,7 @@ import {
 import { manualToApi, periodLabel, saveBlob } from "./lib/helpers";
 import { GridLinesDialog } from "./GridLinesDialog";
 import { ReturnStatus } from "./ReturnStatus";
-import { Can } from "@/components/modules/access/Can";
+import { AppOn, Can } from "@/components/modules/access/Can";
 
 type ManualForm = Record<string, string>;
 
@@ -322,14 +322,16 @@ export default function View() {
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <ButtonGroup orientation="responsive" className="ml-auto">
-                        <Can module="vat_returns" action="file">
-                            <Button
-                                variant="outline"
-                                onClick={() => void handleDownload()}
-                            >
-                                {t("vat.download_xml")} <Download />
-                            </Button>
-                        </Can>
+                        <AppOn app="be_intervat">
+                            <Can module="vat_returns" action="file">
+                                <Button
+                                    variant="outline"
+                                    onClick={() => void handleDownload()}
+                                >
+                                    {t("vat.download_xml")} <Download />
+                                </Button>
+                            </Can>
+                        </AppOn>
                         {draft ? (
                             <>
                                 <Can module="vat_returns" action="update">

@@ -24,6 +24,7 @@ use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::sales::handler::respond;
 use crate::tenant::vat_listings::service::{PeriodQuery, VatListingsService, YearQuery};
+#[cfg(feature = "be-intervat")]
 use crate::tenant::vat_returns::handler::xml_response;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -56,6 +57,7 @@ pub async fn clients<A: AppStateInterface>(
     respond(app_state, StatusCode::OK, result).await
 }
 
+#[cfg(feature = "be-intervat")]
 #[utoipa::path(
     get, path = "/api/vat_listings/clients_xml", tag = "Accounting",
     summary = "Client listing as Intervat XML",
@@ -105,6 +107,7 @@ pub async fn intra<A: AppStateInterface>(
     respond(app_state, StatusCode::OK, result).await
 }
 
+#[cfg(feature = "be-intervat")]
 #[utoipa::path(
     get, path = "/api/vat_listings/intra_xml", tag = "Accounting",
     summary = "Intra-Community listing as Intervat XML (a whole month or quarter)",

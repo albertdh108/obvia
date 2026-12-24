@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
     pdf: vi.fn(),
     document: null as unknown,
     peppol: { enabled: false } as unknown,
+    inactive: [] as string[],
     customer: { id: "cust-1", email: "info@example.test" } as unknown,
 }));
 
@@ -45,6 +46,13 @@ vi.mock("react-router", () => ({
     Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
         <a href={to}>{children}</a>
     ),
+}));
+vi.mock("@/components/modules/access/lib/modules", async (original) => ({
+    ...(await original<
+        typeof import("@/components/modules/access/lib/modules")
+    >()),
+    moduleActive: (_: unknown, module: string) =>
+        !mocks.inactive.includes(module),
 }));
 vi.mock("@/store/hooks.ts", () => ({ useAppDispatch: () => mocks.dispatch }));
 vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
@@ -194,6 +202,7 @@ describe("document view", () => {
         mocks.toast.mockReset();
         mocks.pdf.mockReset();
         mocks.peppol = { enabled: false };
+        mocks.inactive = [];
         mocks.customer = { id: "cust-1", email: "info@example.test" };
         mocks.dispatch.mockImplementation((action: { kind: string }) => ({
             unwrap: async () => respond(action),
@@ -341,6 +350,42 @@ describe("document view", () => {
             updated_at: "version-5",
             send_peppol: true,
         });
+    });
+
+    it("neither asks nor sends via Peppol when the Peppol app is not active", async () => {
+        // ADR 0017: the server ignores the request too.
+        mocks.inactive = ["peppol"];
+        mocks.peppol = { enabled: true };
+        mocks.customer = {
+            id: "cust-1",
+            name: "Voorbeeld bv",
+            customer_type: "legal",
+            on_peppol: true,
+        };
+        mocks.document = invoice({
+            status: "draft",
+            number: null,
+            display_number: null,
+            updated_at: "version-6",
+        });
+        render(<DocumentView kind="invoice" />);
+        fireEvent.click(
+            await screen.findByRole("button", { name: "Véglegesítés" }),
+        );
+        const buttons = await screen.findAllByRole("button", {
+            name: "Véglegesítés",
+        });
+        expect(
+            screen.queryByRole("checkbox", { name: "Küldés Peppolon" }),
+        ).not.toBeInTheDocument();
+        fireEvent.click(last(buttons));
+        await waitFor(() => expect(calls("finalize")).toHaveLength(1));
+        expect(calls("finalize")[0].payload).toEqual({
+            kind: "invoice",
+            id: "doc-1",
+            updated_at: "version-6",
+        });
+        expect(calls("peppolStatus")).toHaveLength(0);
     });
 
     it("does not ask about Peppol when Peppol is off", async () => {

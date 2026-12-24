@@ -98,6 +98,10 @@ fn customer_and_activity_lists_have_distinct_operations() {
 fn backend_openapi_contract() {
     let document = serde_json::to_value(crate::api_doc()).unwrap();
     assert_local_references_resolve(&document, &document);
+    // The counts pin the full build.
+    if !cfg!(feature = "full") {
+        return;
+    }
     let paths = document["paths"].as_object().unwrap();
     assert_eq!(paths.len(), 359);
     for (prefix, expected_count) in [

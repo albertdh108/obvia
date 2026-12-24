@@ -43,6 +43,8 @@ import type { GridLine } from "./lib/schemas";
 import { lines as fetchLines, withoutGrids } from "./lib/slice";
 import { type GridCode, isLayoutGrid } from "./lib/grids";
 import { documentLink } from "./lib/helpers";
+import { useAccess } from "@/components/modules/access/lib/use_access";
+import { moduleActive } from "@/components/modules/access/lib/modules";
 
 /** The lines behind one grid of a return, or (grid "none") the
  * documents of the period that have no grids. */
@@ -56,6 +58,7 @@ export function GridLinesDialog({
     onClose: () => void;
 }) {
     const { t } = useTranslation();
+    const imports = moduleActive(useAccess(), "vat_regimes");
     const dispatch = useAppDispatch();
     const [rows, setRows] = React.useState<GridLine[] | null>(null);
 
@@ -119,7 +122,13 @@ export function GridLinesDialog({
                             </TableHeader>
                             <TableBody>
                                 {rows.map((line, index) => {
-                                    const link = documentLink(line);
+                                    // ADR 0017: no link to an import
+                                    // declaration while that app is off.
+                                    const link =
+                                        line.document_kind ===
+                                            "import_declaration" && !imports
+                                            ? null
+                                            : documentLink(line);
                                     return (
                                         <TableRow
                                             key={`${line.entry_id ?? ""}-${index}`}

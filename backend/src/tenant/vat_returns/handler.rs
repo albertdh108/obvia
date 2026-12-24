@@ -25,16 +25,17 @@ use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::sales::handler::respond;
 use crate::tenant::vat_returns::dto::{CloseInput, CreateInput, IdQuery, LinesQuery, UpdateInput};
-use crate::tenant::vat_returns::model::XmlFile;
 use crate::tenant::vat_returns::service::{DELETED, VatReturnsService};
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::IntoResponse;
+use axum::http::StatusCode;
 use std::sync::Arc;
 use tracing::instrument;
 
 /// An XML file to download.
-pub fn xml_response(file: XmlFile) -> HandlerResult {
+#[cfg(feature = "be-intervat")]
+pub fn xml_response(file: crate::tenant::vat_returns::model::XmlFile) -> HandlerResult {
+    use axum::http::{HeaderMap, HeaderValue, header};
+    use axum::response::IntoResponse;
     let mut headers = HeaderMap::new();
     headers.insert(
         header::CONTENT_TYPE,
@@ -220,6 +221,7 @@ pub async fn without_grids<A: AppStateInterface>(
     respond(app_state, StatusCode::OK, result).await
 }
 
+#[cfg(feature = "be-intervat")]
 #[utoipa::path(
     get, path = "/api/vat_returns/xml", tag = "Accounting",
     summary = "The Intervat XML file of a return (frozen once closed)",

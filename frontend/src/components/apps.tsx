@@ -76,8 +76,8 @@ import type {
 import {
     type AccessView,
     canOpen,
-    moduleActive,
 } from "@/components/modules/access/lib/use_access";
+import { moduleActive } from "@/components/modules/access/lib/modules";
 
 /**
  * The apps of the start page and the menu inside each app: the one place

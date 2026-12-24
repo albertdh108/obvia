@@ -1041,6 +1041,45 @@ async fn vat_return_on_a_database() {
     );
 }
 
+/// ADR 0017: a Belgian company with the module be_intervat deactivated
+/// closes its return without the Intervat XML (here the XML could not even
+/// be made: the declarant's VAT number is invalid), and asking for the XML
+/// of the closed return says none was stored.
+#[tokio::test]
+#[ignore]
+async fn vat_return_closes_without_intervat_on_a_database() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    crate::modules::register_built(&["be_intervat"]);
+    sqlx::query("INSERT INTO company_country (country_code, derived) VALUES ('BE', false)")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE owner_profile SET vat_number = 'BE0000000000'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let id = next_return(&pool).await;
+    assert!(crate::modules::repository::is_active(&pool, "be_intervat").await);
+    assert!(
+        matches!(close_return(&pool, id).await, CloseOutcome::Xml(_)),
+        "with Intervat active the XML is required"
+    );
+    let mut conn = pool.acquire().await.unwrap();
+    crate::modules::repository::deactivate(&mut conn, "be_intervat", None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(close_return(&pool, id).await, CloseOutcome::Closed);
+    assert!(matches!(
+        VatReturnsRepository::xml(&pool, id).await.unwrap(),
+        XmlOutcome::Xml(crate::tenant::vat_return::xml::XmlError::NotStored)
+    ));
+}
+
 /// Issue #7: the returns made before the country column are marked as
 /// Belgian (the only grids Obvia had), so they keep their grids. Needs its
 /// own empty scratch database:

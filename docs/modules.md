@@ -12,18 +12,20 @@ defaults and how the state is enforced.
 | `partner_reports` | Aged balances and partner ledger | – | – | active | feature `partner-reports` (crate `obvia-partner-reports`) |
 | `followup` | Payment follow-up | `partner_reports` | – | active | `followup` (crate `obvia-followup`) |
 | `payments` | Supplier payments (SEPA) | – | – | active | `payments` (crate `obvia-payments`) |
-| `stock_valuation` | Stock valuation and landed costs | – | – | not active | `stock-valuation` (crate `obvia-stock-valuation`) |
-| `assets` | Fixed assets | – | – | not active | `assets` (crate `obvia-assets`, needs `stock-valuation` in the build) |
-| `sales_orders` | Sales orders and delivery notes | – | – | not active | `sales-orders` (crate `obvia-sales-orders`) |
-| `vat_regimes` | Import declarations (VAT regimes) | – | – | not active | `vat-regimes` (crate `obvia-vat-regimes`) |
+| `stock_valuation` | Stock valuation and landed costs | – | – | active | `stock-valuation` (crate `obvia-stock-valuation`) |
+| `assets` | Fixed assets | – | – | active | `assets` (crate `obvia-assets`, needs `stock-valuation` in the build) |
+| `sales_orders` | Sales orders and delivery notes | – | – | active | `sales-orders` (crate `obvia-sales-orders`) |
+| `vat_regimes` | Import declarations (VAT regimes) | – | – | active | `vat-regimes` (crate `obvia-vat-regimes`) |
 | `peppol` | Peppol sending and receiving | – | – | active | core feature `peppol` |
 | `be_intervat` | Intervat XML (VAT return, listings) | – | BE | active | core feature `be-intervat` |
 
 The list is the catalogue in `backend/src/modules/catalogue.rs`; the
 names in nl, en, fr and hu are there too. The default set for a new
-company is the column "New company": the modules most small companies
-use from the start; stock valuation, fixed assets, orders and import
-declarations are activated when the company starts using them.
+company is the column "New company": every module is active, as for the
+companies that existed before (decided by the owner, 24 Dec 2026). A
+company switches off on this screen what it does not need. A country
+module (`be_intervat`) is active too but only takes effect for a company
+of its country.
 
 Companies that existed before this change keep every module: the
 migration `20261226090000_company_modules` marks all of them active.

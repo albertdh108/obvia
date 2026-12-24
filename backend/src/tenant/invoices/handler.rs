@@ -204,10 +204,14 @@ pub async fn finalize<A: AppStateInterface>(
     };
     #[cfg_attr(not(feature = "peppol"), allow(unused_mut))]
     let mut result = map_handler_err(service.finalize(&version).await, app_state.clone()).await?;
-    // Without Peppol in the build (ADR 0017) the request to send is
-    // ignored: the invoice is final, as with a failed send.
+    // Without Peppol in the build, or with Peppol not active for the
+    // company (ADR 0017), the request to send is ignored: the invoice is
+    // final, as with a failed send.
     #[cfg(feature = "peppol")]
-    if payload.send_peppol.trim() == "true" {
+    if payload.send_peppol.trim() == "true"
+        && let Some(tenant) = claims.active_tenant()
+        && crate::modules::active_for(&*app_state, tenant, "peppol").await
+    {
         match service.send_after_finalize(payload.id).await {
             Ok(()) => {
                 result =
@@ -566,6 +570,48 @@ mod tests {
         let (status, body) = finalize(FinalizeOutcome::SellerIncomplete).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(body["error"]["message"], json!(SELLER_INCOMPLETE));
+    }
+
+    /// ADR 0017: with Peppol not active for the company, "send over
+    /// Peppol" is ignored; the invoice is made final and nothing is sent
+    /// (a send would call the Peppol repository, which has no expectation).
+    #[cfg(feature = "peppol")]
+    #[tokio::test]
+    async fn test_finalize_does_not_send_when_peppol_is_inactive() {
+        crate::access::repository::ALLOW_ALL_INACTIVE
+            .with(|m| *m.borrow_mut() = vec!["peppol".to_string()]);
+        let draft = test_invoice("invoice", "draft");
+        let final_invoice = test_invoice("invoice", "final");
+        let id = draft.invoice.id;
+        let mut repo = MockInvoicesRepository::new();
+        let mut first = true;
+        repo.expect_get_full().returning(move |_| {
+            let result = if first {
+                draft.clone()
+            } else {
+                final_invoice.clone()
+            };
+            first = false;
+            Ok(result)
+        });
+        repo.expect_finalize()
+            .times(1)
+            .returning(|_, _, _| Ok(FinalizeOutcome::Finalized));
+        let mut state = app_state();
+        with_invoices(&mut state, repo);
+        state.expect_peppol_repo().never();
+        let response = app(state)
+            .oneshot(request(
+                "POST",
+                "/api/invoices/finalize",
+                json!({"id": id, "updated_at": *TEST_TIME, "send_peppol": "true"}),
+            ))
+            .await
+            .unwrap();
+        crate::access::repository::ALLOW_ALL_INACTIVE.with(|m| m.borrow_mut().clear());
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = extract_json_response(response).await;
+        assert_eq!(body["data"]["status"], json!("final"));
     }
 
     #[tokio::test]

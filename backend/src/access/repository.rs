@@ -227,6 +227,13 @@ impl MembershipRepository for PgPool {
 pub struct AllowAll;
 
 #[cfg(any(test, feature = "test-support"))]
+thread_local! {
+    /// Test only: the modules `AllowAll` reports as inactive (ADR 0017).
+    pub static ALLOW_ALL_INACTIVE: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+#[cfg(any(test, feature = "test-support"))]
 #[async_trait]
 impl AccessRepository for AllowAll {
     async fn granted(&self, _user_id: Uuid) -> RepositoryResult<Granted> {
@@ -250,6 +257,9 @@ impl AccessRepository for AllowAll {
         _detail: serde_json::Value,
     ) -> RepositoryResult<()> {
         Ok(())
+    }
+    async fn inactive_modules(&self) -> RepositoryResult<Vec<String>> {
+        Ok(ALLOW_ALL_INACTIVE.with(|m| m.borrow().clone()))
     }
 }
 

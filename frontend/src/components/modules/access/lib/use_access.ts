@@ -106,10 +106,7 @@ function holds(data: AccessData, key: string): boolean {
     return data.all || data.permissions.includes(key);
 }
 
-/** Whether the module (app) is active for the company (ADR 0017). */
-export function moduleActive(access: AccessView, module: string): boolean {
-    return access.data?.inactive_modules?.includes(module) !== true;
-}
+export { moduleActive } from "./modules";
 
 /**
  * A 403 for a permission the cache says the user holds: the roles changed

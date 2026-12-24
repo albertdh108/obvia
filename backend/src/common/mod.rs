@@ -653,10 +653,12 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>>;
+            #[cfg(feature = "be")]
             fn fiches_28150_repo(
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn crate::tenant::fiches_28150::repository::Fiches28150Repository + Send + Sync>>;
+            #[cfg(feature = "be")]
             fn annual_accounts_repo(
                 &self,
                 tenant_id: Uuid,
@@ -737,6 +739,7 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn OwnerProfileRepository + Send + Sync>>;
+            #[cfg(feature = "peppol")]
             fn peppol_repo(
                 &self,
                 tenant_id: Uuid,

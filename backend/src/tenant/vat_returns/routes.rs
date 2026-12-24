@@ -31,8 +31,9 @@ use std::sync::Arc;
 /// company whose pack has no VAT return (any more) still sees the returns it
 /// made, each with the grids of its own pack. Making, changing, closing,
 /// filing and deleting need the pack's VAT return as well.
+#[cfg_attr(not(feature = "be-intervat"), allow(clippy::let_and_return))]
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    Router::new().nest(
+    let router = Router::new().nest(
         "/vat_returns",
         Router::new()
             .route(
@@ -95,6 +96,24 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 )),
             )
             .route(
+                "/delete",
+                delete(handler::delete::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report("vat_returns")),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(&module, Module::VatReturns, Action::Delete)),
+            )
+            .layer(from_fn_with_state(module.clone(), require_auth))
+            .with_state(module.clone()),
+    );
+    // Only in builds with the Intervat files (ADR 0017), like their
+    // operations in the API document.
+    #[cfg(feature = "be-intervat")]
+    let router = router.nest(
+        "/vat_returns",
+        Router::new()
+            .route(
                 "/xml",
                 get(handler::xml::<A>)
                     .route_layer(from_fn_with_state(
@@ -108,16 +127,8 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         crate::modules::gate::require_module::<A>,
                     )),
             )
-            .route(
-                "/delete",
-                delete(handler::delete::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_returns")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatReturns, Action::Delete)),
-            )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
-    )
+    );
+    router
 }

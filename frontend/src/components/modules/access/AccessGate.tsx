@@ -29,6 +29,7 @@ import {
     CardTitle,
 } from "@/components/ui/card.tsx";
 import { canOpen, useAccess } from "./lib/use_access";
+import { moduleActive, pageApp } from "./lib/modules";
 import { pagePermission } from "./lib/permissions";
 
 /**
@@ -69,6 +70,10 @@ export function AccessGate({ children }: { children: ReactNode }) {
     const { t } = useTranslation();
     const access = useAccess();
     const { pathname } = useLocation();
+    const app = pageApp(pathname);
+    if (app !== undefined && !moduleActive(access, app)) {
+        return <NoAccess inactive />;
+    }
     if (canOpen(access, pathname)) return children;
     if (access.status === "loading") return <div>{t("common.loading")}</div>;
     const module = pagePermission(pathname)?.module;

@@ -1137,3 +1137,68 @@ async fn allocation_signs_and_credit_note_deduction() {
         2
     );
 }
+
+/// ADR 0017: with payments not active for the company the bank matching
+/// proposes, matches and syncs nothing, and refuses a chosen proposal;
+/// active again, it proposes as before.
+#[tokio::test]
+#[ignore]
+async fn bank_matching_does_nothing_while_payments_is_inactive() {
+    let Some(pool) = setup().await else { return };
+    let mut conn = pool.acquire().await.unwrap();
+    let hook = obvia::modules::hooks::bank_matching().expect("registered");
+    let (_, line_id) = bank_line(&mut conn, 900, "-10.00", None, None).await;
+    let line = obvia::tenant::bank_statements::repository::line_on(&mut conn, line_id)
+        .await
+        .unwrap();
+    let suggestion = obvia::tenant::bank_statements::model::Suggestion {
+        index: 0,
+        target: "supplier_payment".into(),
+        target_id: Uuid::now_v7(),
+        label: "x".into(),
+        customer_id: None,
+        customer_name: None,
+        amount: money("10"),
+        reason: "payment_reference".into(),
+        covers: Vec::new(),
+    };
+    obvia::modules::repository::deactivate(&mut conn, crate::MODULE, None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(hook.suggestions(&mut conn, &line).await.unwrap().is_empty());
+    assert!(
+        !hook
+            .auto_reconcile(&mut conn, line_id, &suggestion, U1)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        rule_of(
+            hook.accept(&mut conn, line_id, &suggestion, false, U1)
+                .await
+        ),
+        obvia::modules::MODULE_INACTIVE
+    );
+    hook.sync(&mut conn, Some(U1)).await.unwrap();
+    let allocations: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM bank_allocations WHERE line_id = $1")
+            .bind(line_id)
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+    assert_eq!(allocations, 0);
+    obvia::modules::repository::activate(&mut conn, crate::MODULE, None)
+        .await
+        .unwrap()
+        .unwrap();
+    // Active again: the accept is no longer refused for the module (it
+    // fails on the made-up target instead).
+    let again = hook
+        .accept(&mut conn, line_id, &suggestion, false, U1)
+        .await;
+    assert!(
+        !matches!(again, Err(E::Rule(m)) if m == obvia::modules::MODULE_INACTIVE),
+        "{again:?}"
+    );
+}

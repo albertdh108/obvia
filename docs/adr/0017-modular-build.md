@@ -83,18 +83,35 @@ test build; the SDK (below) is the route for new countries, and the
 fictional pack proves a pack can be a crate of its own. Peppol is the
 core feature `peppol`. `unsupported` and `legacy` stay in the core.
 
+A pack left out of the build never gets another pack's rules in its
+place. A company whose confirmed or derived country has a pack (a complete
+country folder) that is not built in gets the `unsupported` pack: no
+reports, bank formats, chart or payment reference, and the screens say so.
+The `legacy` pack has the Belgian rules, so a build without `be` never
+gives it: a company of unknown country gets `unsupported` there as well.
+At startup the server logs a warning for each such company, with the
+reason, so the operator can build it with the missing pack. In a full
+build nothing changes: a derived country without a pack anywhere (e.g.
+NL) keeps the legacy pack until it is confirmed, as before.
+
 Features of `obvia-app` (default: all):
 
 | Feature | Brings |
 |---|---|
 | `be`, `hu` | the pack and its reports |
-| `be-intervat` | Intervat XML; without it a Belgian company calculates and views its VAT return, closes it, but gets no XML |
+| `be-intervat` | Intervat XML; without it a Belgian company calculates and views its VAT return, closes it, but gets no XML, and the XML routes and their operations in the API document are left out |
 | `peppol` | Peppol sending, receiving and polling |
 | `followup`, `payments`, `stock-valuation`, `assets`, `sales-orders`, `partner-reports`, `vat-regimes` | the crate of that name |
 
 `cargo build -p obvia-app --no-default-features` is the core only;
 `--no-default-features --features be` a Belgian accounting server. CI
-builds both.
+builds both, and `be,be-intervat`, with clippy, and runs the tests of
+`obvia-app` in the Belgian build. The application tests check in every
+build that the routes and the API document agree: a route in the source
+that the document of the build leaves out is not served. The tests that
+pin the whole API (`permissions.txt`, the API contract, the screens of
+every role) run in the full build (`obvia-app` feature `full`, the
+default).
 
 ### Migrations
 
@@ -108,12 +125,25 @@ them. Keeping one folder means a reduced build creates tables it never
 uses, which is harmless, and an operator can add a crate later without a
 migration gap. No released migration is moved, reordered or changed.
 
-The only new migration is `tenant/20261226090000_company_modules`: it
+Two migrations are new. `tenant/20261226090000_company_modules`
 creates `company_modules` (module id, active, changed at, changed by) and
 inserts every module of today as active, so an existing company sees no
 change after the upgrade. A new company then gets the default set
-(`docs/modules.md`) when it is created. The down migration drops the
+(`docs/modules.md`) when it is created: every module, as the existing
+companies (decided by the owner, 24 Dec 2026). The down migration drops the
 table; the modules' own tables are untouched either way.
+
+`tenant/20261226100000_vat_return_xml_optional` lets a VAT return close
+without its Intervat XML: a company with `be_intervat` inactive, or a
+build without `be-intervat`, closes the return without a file. The check
+that a closed return has its XML is replaced by one that it has its
+closing time and user. Its down migration restores the old check and fails
+while a closed return without XML exists.
+
+Activating and deactivating take `LOCK TABLE company_modules IN SHARE ROW
+EXCLUSIVE MODE` first, so two concurrent changes cannot leave an active
+module whose dependency is inactive. Activating keeps the changed at and
+changed by of a dependency that was already active.
 
 ### Apps per company
 
@@ -125,7 +155,9 @@ table; the modules' own tables are untouched either way.
 - The state per company is stored in the company database
   (`company_modules`). The migration that creates the table marks every
   module of today active, so existing companies keep all modules. A new
-  company gets the default set (`docs/modules.md`).
+  company gets the default set (`docs/modules.md`): every module
+  (decided by the owner, 24 Dec 2026); it switches off later what it does
+  not need. A country module only takes effect in its country.
 - Activating a module activates its dependencies first (as Odoo installs
   them) and runs its activation step (idempotent). Deactivating is refused
   while an active module depends on it.

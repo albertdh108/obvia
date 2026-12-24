@@ -93,7 +93,7 @@ peppol = ["dep:roxmltree"]
 be-intervat = ["be"]
 # Test helpers (mocks, test configuration) for the tests of the other
 # crates of the workspace; never in a release build.
-test-support = ["dep:mockall", "dep:lopdf", "full"]
+test-support = ["dep:mockall", "dep:lopdf"]
 
 [dependencies]
 axum = { workspace = true }

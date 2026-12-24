@@ -80,7 +80,8 @@ pub async fn init_default_app_state(
 pub fn spawn_core_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     #[cfg(feature = "peppol")]
     crate::tenant::peppol::jobs::spawn(app_state.clone());
-    let _ = app_state;
+    // Once at startup: the companies whose pack is not in this build.
+    tokio::spawn(async move { crate::countries::warn_left_out_packs(&*app_state).await });
 }
 
 /// The routes of the core and its layers, without the `/api` prefix and

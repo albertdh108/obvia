@@ -356,6 +356,11 @@ async fn xml_on(
     if pack.filing != Filing::Intervat {
         return Ok(Err(XmlError::NoFiling));
     }
+    // Before any other check: a build without the writer refuses whatever
+    // the period or the declarant (ADR 0017).
+    if !cfg!(feature = "be-intervat") {
+        return Ok(Err(XmlError::NotInBuild));
+    }
     let declarant = declarant_on(conn).await?;
     let Some(period) = file_period(row.period_start, row.period_end) else {
         return Ok(Err(XmlError::Period));
@@ -581,13 +586,22 @@ impl VatReturnsRepository for PgPool {
         }
         let computed = grid_sums(&mut tx, row.period_start, row.period_end).await?;
         let totals = pack.totals(&computed, &decimal_map(&row.manual_grids));
-        // Without the Intervat XML in the build the return closes without a
-        // stored file (ADR 0017): the frozen grids and the settlement entry
-        // are the record of the closed period.
-        let xml = match xml_on(&mut tx, pack, &row, &totals).await? {
-            Ok(xml) => Some(xml),
-            Err(XmlError::NotInBuild) => None,
-            Err(e) => return Ok(CloseOutcome::Xml(e)),
+        // Without the Intervat XML in the build, or with the module
+        // be_intervat not active for the company, the return closes without
+        // a stored file (ADR 0017): the frozen grids and the settlement
+        // entry are the record of the closed period.
+        let filing = crate::modules::repository::company_states(&mut tx)
+            .await?
+            .iter()
+            .any(|s| s.id == "be_intervat" && s.effective);
+        let xml = if !filing {
+            None
+        } else {
+            match xml_on(&mut tx, pack, &row, &totals).await? {
+                Ok(xml) => Some(xml),
+                Err(XmlError::NotInBuild) => None,
+                Err(e) => return Ok(CloseOutcome::Xml(e)),
+            }
         };
 
         // The settlement entry: the balances of the VAT accounts up to the

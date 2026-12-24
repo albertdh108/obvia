@@ -171,6 +171,10 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
         missing.join("\n")
     );
 
+    // The table and the modules with routes are those of the full build.
+    if !cfg!(feature = "full") {
+        return;
+    }
     for (module, _) in CATALOGUE {
         assert_eq!(
             modules.contains(module),
@@ -185,9 +189,13 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
 }
 
 /// A route missing from the OpenAPI document would escape the test above:
-/// the routes in the source (method and path) must be the operations.
-#[test]
-fn every_route_in_the_source_is_in_the_api_document() {
+/// the routes in the source (method and path) must be the operations. The
+/// source holds the routes of every build; in a build without some modules
+/// or features (ADR 0017), a route of the source that the document leaves
+/// out must not be served either, so the routes and the document agree in
+/// each build.
+#[tokio::test]
+async fn every_route_in_the_source_is_in_the_api_document() {
     let mut in_source = BTreeSet::new();
     for dir in source_dirs() {
         let routes = crate::tests::route_source::routes_in(&dir)
@@ -197,13 +205,76 @@ fn every_route_in_the_source_is_in_the_api_document() {
         }
     }
     let documented: BTreeSet<(String, String)> = operations().into_iter().collect();
-    let undocumented: Vec<_> = in_source.difference(&documented).collect();
     let not_in_source: Vec<_> = documented.difference(&in_source).collect();
     assert!(
-        undocumented.is_empty() && not_in_source.is_empty(),
-        "routes not in the OpenAPI document: {undocumented:?}\n\
-         operations without a route in the source: {not_in_source:?}"
+        not_in_source.is_empty(),
+        "operations without a route in the source: {not_in_source:?}"
     );
+    let undocumented: Vec<_> = in_source.difference(&documented).collect();
+    if cfg!(feature = "full") {
+        assert!(
+            undocumented.is_empty(),
+            "routes not in the OpenAPI document: {undocumented:?}"
+        );
+    }
+    let app = app();
+    let mut served = Vec::new();
+    for (method, path) in undocumented {
+        if served_by(&app, method, path).await {
+            served.push(format!("{method} {path}"));
+        }
+    }
+    assert!(
+        served.is_empty(),
+        "routes served but not in the OpenAPI document of this build:\n{}",
+        served.join("\n")
+    );
+}
+
+/// Whether the router has the route: axum answers 404 (no path) or 405
+/// (the path, but not this method) to a route it does not have.
+async fn served_by(app: &Router, method: &str, path: &str) -> bool {
+    let mut request = Request::builder()
+        .method(Method::from_bytes(method.to_uppercase().as_bytes()).unwrap())
+        .uri(path)
+        .header(
+            "Authorization",
+            format!("Bearer {}", generate_valid_jwt(None, Some(Uuid::now_v7()))),
+        )
+        .body(Body::empty())
+        .unwrap();
+    request.extensions_mut().insert(Probe);
+    match tokio::spawn(app.clone().oneshot(request)).await {
+        // The handler ran (and its mocks panicked): served.
+        Err(_) => true,
+        Ok(response) => !matches!(
+            response.unwrap().status(),
+            StatusCode::NOT_FOUND | StatusCode::METHOD_NOT_ALLOWED
+        ),
+    }
+}
+
+/// The test above sees a route left out of a build: the Intervat XML files
+/// are served exactly in the builds with `be-intervat`.
+#[tokio::test]
+async fn the_intervat_files_are_served_only_with_be_intervat() {
+    let app = app();
+    for path in [
+        "/api/vat_returns/xml",
+        "/api/vat_listings/clients_xml",
+        "/api/vat_listings/intra_xml",
+    ] {
+        assert_eq!(
+            served_by(&app, "get", path).await,
+            cfg!(feature = "be-intervat"),
+            "{path}"
+        );
+        assert_eq!(
+            operations().contains(&("get".to_string(), path.to_string())),
+            cfg!(feature = "be-intervat"),
+            "{path}"
+        );
+    }
 }
 
 #[test]

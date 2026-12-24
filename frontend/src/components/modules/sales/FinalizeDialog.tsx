@@ -34,6 +34,8 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { peppolStatus } from "@/components/modules/peppol/lib/slice";
 import { lookUpQuietly } from "@/components/modules/peppol/lib/lookup";
+import { useAccess } from "@/components/modules/access/lib/use_access";
+import { moduleActive } from "@/components/modules/access/lib/modules";
 import { getCustomer } from "./lib/slice";
 import type { DocumentKind } from "./lib/service";
 
@@ -84,9 +86,13 @@ export function FinalizeDialog({
     const dispatch = useAppDispatch();
     const [choice, setChoice] = React.useState<PeppolChoice | null>(null);
     const [send, setSend] = React.useState(false);
+    // ADR 0017: Peppol not active for the company: no box, nothing sent.
+    const peppolOn = moduleActive(useAccess(), "peppol");
 
     useEffect(() => {
-        if (!open || kind !== "invoice" || customerId === "") return;
+        if (!open || kind !== "invoice" || customerId === "" || !peppolOn) {
+            return;
+        }
         let active = true;
         void (async () => {
             const setup = await dispatch(peppolStatus({ silent: true }))
@@ -121,9 +127,10 @@ export function FinalizeDialog({
         return () => {
             active = false;
         };
-    }, [dispatch, open, kind, customerId]);
+    }, [dispatch, open, kind, customerId, peppolOn]);
 
-    const showPeppol = kind === "invoice" && choice?.available === true;
+    const showPeppol =
+        peppolOn && kind === "invoice" && choice?.available === true;
     const texts = DIALOG_TEXTS[kind];
 
     return (

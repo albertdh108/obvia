@@ -17,6 +17,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+// The screens of the roles are checked in the full build only.
+#![cfg_attr(not(feature = "full"), allow(dead_code))]
+
 //! Enforcement (R2): deny by default, membership per request, roles,
 //! companies that are not set up, the audit of refusals, cross-tenant
 //! requests and every standard role against every route.
@@ -255,7 +258,12 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 340);
+    // The count pins the full build; a reduced build has fewer routes.
+    if cfg!(feature = "full") {
+        assert_eq!(refused, 340);
+    } else {
+        assert!(refused > 0);
+    }
 }
 
 /// Every standard role against every route: allowed exactly when the role
@@ -371,29 +379,37 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
             lid_refused.push(format!("{} {path}", method.to_uppercase()));
         }
     }
-    assert_eq!(
-        lid_refused,
-        [
-            "DELETE /api/members/delete",
-            "DELETE /api/roles/delete",
-            "POST /api/invitations/create",
-            "POST /api/invitations/resend",
-            "POST /api/invitations/revoke",
-            "POST /api/members/reactivate",
-            "POST /api/members/suspend",
-            "POST /api/modules/activate",
-            "POST /api/modules/deactivate",
-            "POST /api/onboarding",
-            "POST /api/onboarding/confirm",
-            "POST /api/roles/create",
-            "POST /api/tenants/delete",
-            "PUT /api/invoicing_settings/update",
-            "PUT /api/members/roles",
-            "PUT /api/owner_profile/update",
-            "PUT /api/payments/settings",
-            "PUT /api/roles/update",
-        ]
-    );
+    let expected = [
+        "DELETE /api/members/delete",
+        "DELETE /api/roles/delete",
+        "POST /api/invitations/create",
+        "POST /api/invitations/resend",
+        "POST /api/invitations/revoke",
+        "POST /api/members/reactivate",
+        "POST /api/members/suspend",
+        "POST /api/modules/activate",
+        "POST /api/modules/deactivate",
+        "POST /api/onboarding",
+        "POST /api/onboarding/confirm",
+        "POST /api/roles/create",
+        "POST /api/tenants/delete",
+        "PUT /api/invoicing_settings/update",
+        "PUT /api/members/roles",
+        "PUT /api/owner_profile/update",
+        "PUT /api/payments/settings",
+        "PUT /api/roles/update",
+    ];
+    // A reduced build lacks the routes of the modules left out.
+    let expected: Vec<&str> = expected
+        .into_iter()
+        .filter(|e| {
+            cfg!(feature = "full")
+                || routes
+                    .iter()
+                    .any(|(m, p, _)| *e == format!("{} {p}", m.to_uppercase()))
+        })
+        .collect();
+    assert_eq!(lid_refused, expected);
     // Escalation: the routes that grant roles or change members need
     // users:administer, which no standard role but the bedrijfsbeheerder
     // holds (the rules inside those routes: `admin.rs`, `db_tests.rs`).
@@ -837,6 +853,7 @@ async fn refusals_in_handlers_are_audited() {
 
 /// The UBL of a Peppol document needs view on sales invoices when it was
 /// sent, on purchase invoices when it was received.
+#[cfg(feature = "peppol")]
 #[tokio::test]
 async fn peppol_xml_needs_view_on_the_module_of_the_document() {
     use obvia::tenant::peppol::model::PeppolDocument;
@@ -1096,6 +1113,8 @@ const BOOKKEEPING_SCREENS: &[(&str, &str)] = &[
 /// Per standard role, every request of its main screens is permitted: the
 /// forms work without a refusal (owner, 17 Dec 2026). Finalizing a purchase
 /// invoice is not among the aankoper's (drafts only, by design).
+// The screens name routes of every module: the full build only.
+#[cfg(feature = "full")]
 #[tokio::test]
 async fn the_main_screens_of_every_role_are_permitted() {
     let routes = routes().await;
@@ -1742,5 +1761,7 @@ async fn an_inactive_module_refuses_its_routes_with_404() {
     }
     // follow-up 14, stock valuation 14, landed costs 7, Peppol, and the
     // three Intervat XML files.
-    assert!(gated > 38, "{gated}");
+    if cfg!(feature = "full") {
+        assert!(gated > 38, "{gated}");
+    }
 }

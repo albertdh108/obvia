@@ -75,6 +75,15 @@ pub struct ApiDoc;
 /// The module of this crate (ADR 0017).
 pub const MODULE: &str = "payments";
 
+/// Whether payments is effective for the company of `conn` (ADR 0017):
+/// every entry of the bank matching checks it, as the routes do.
+async fn active(conn: &mut sqlx::PgConnection) -> obvia::common::error::RepositoryResult<bool> {
+    Ok(!obvia::modules::repository::inactive(&mut *conn)
+        .await?
+        .iter()
+        .any(|m| m == MODULE))
+}
+
 /// The bank matching the core calls through its hook (ADR 0017).
 struct Matching;
 
@@ -88,8 +97,7 @@ impl obvia::modules::hooks::BankMatching for Matching {
         Vec<obvia::tenant::bank_statements::model::Suggestion>,
     > {
         // ADR 0017: no payment proposals where payments is not active.
-        let inactive = obvia::modules::repository::inactive(&mut *conn).await?;
-        if inactive.iter().any(|m| m == MODULE) {
+        if !active(conn).await? {
             return Ok(Vec::new());
         }
         matching::suggestions(conn, line).await
@@ -101,6 +109,9 @@ impl obvia::modules::hooks::BankMatching for Matching {
         suggestion: &obvia::tenant::bank_statements::model::Suggestion,
         sub: uuid::Uuid,
     ) -> obvia::common::error::RepositoryResult<bool> {
+        if !active(conn).await? {
+            return Ok(false);
+        }
         matching::auto_reconcile(conn, line_id, suggestion, sub).await
     }
     async fn accept(
@@ -111,6 +122,13 @@ impl obvia::modules::hooks::BankMatching for Matching {
         auto: bool,
         sub: uuid::Uuid,
     ) -> Result<uuid::Uuid, obvia::tenant::accounting_error::AccountingServiceError> {
+        if !active(conn).await? {
+            return Err(
+                obvia::tenant::accounting_error::AccountingServiceError::Rule(
+                    obvia::modules::MODULE_INACTIVE,
+                ),
+            );
+        }
         matching::accept(conn, line_id, suggestion, auto, sub).await
     }
     async fn sync(
@@ -118,6 +136,9 @@ impl obvia::modules::hooks::BankMatching for Matching {
         conn: &mut sqlx::PgConnection,
         actor: Option<uuid::Uuid>,
     ) -> obvia::common::error::RepositoryResult<()> {
+        if !active(conn).await? {
+            return Ok(());
+        }
         matching::sync(conn, actor).await
     }
 }

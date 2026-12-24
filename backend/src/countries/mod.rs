@@ -373,11 +373,87 @@ pub async fn company_country(conn: &mut PgConnection) -> RepositoryResult<Option
 /// owner profile (`confirmed` false: it may still be corrected, e.g. a
 /// Belgian company with a foreign address), the unsupported pack once the
 /// country is confirmed or chosen.
+///
+/// In a build without some packs (ADR 0017) the legacy pack, which has the
+/// Belgian rules, is never given in their place: a derived country whose
+/// pack was left out of the build, and any company while the Belgian pack
+/// is left out, get the unsupported pack. [`warn_left_out_packs`] names
+/// those companies at startup.
 pub fn pack_of(country: Option<&str>, confirmed: bool) -> &'static dyn CountryPack {
     match country.map(pack) {
-        Some(p) if p.country() != "" => p,
+        Some(p) if !p.country().is_empty() => p,
         Some(_) if confirmed => UNSUPPORTED,
+        Some(_) if country.is_some_and(pack_left_out) => UNSUPPORTED,
+        _ if !legacy_built() => UNSUPPORTED,
         _ => LEGACY,
+    }
+}
+
+/// Whether the country has a pack (a complete country folder) that is not
+/// built into this server (ADR 0017).
+pub fn pack_left_out(country: &str) -> bool {
+    pack(country).country() != country
+        && infos()
+            .iter()
+            .any(|info| info.country == country && info.complete)
+}
+
+/// Whether the legacy pack can be given: it has the Belgian rules, so only
+/// in a build with the Belgian pack.
+fn legacy_built() -> bool {
+    pack("BE").country() == "BE"
+}
+
+/// Why a company gets the unsupported pack in this build where a build
+/// with every pack would give it its own or the legacy pack; `None` when
+/// the build is not the reason.
+pub fn left_out_reason(country: Option<&str>, confirmed: bool) -> Option<String> {
+    let state = if confirmed { "confirmed" } else { "derived" };
+    match country {
+        Some(c) if pack_left_out(c) => Some(format!(
+            "the pack of its country {c} ({state}) is not in this build"
+        )),
+        Some(c) if !c.is_empty() && confirmed => None,
+        Some(c) if !pack(c).country().is_empty() => None,
+        _ if !legacy_built() => Some(
+            "its country is unknown or has no pack, and the legacy pack (Belgian rules) \
+             is not in this build"
+                .into(),
+        ),
+        _ => None,
+    }
+}
+
+/// ADR 0017: logs a warning at startup for every company whose pack is not
+/// built into this server; such a company runs without country rules (the
+/// unsupported pack), never with another country's.
+pub async fn warn_left_out_packs<A: crate::common::AppStateInterface + ?Sized>(app_state: &A) {
+    let tenants = match app_state.tenants_repo().get_all().await {
+        Ok(tenants) => tenants,
+        Err(e) => {
+            tracing::warn!("country packs: companies not read: {e}");
+            return;
+        }
+    };
+    for tenant in tenants {
+        let (country, confirmed) = match company_country_state(app_state, tenant.id).await {
+            Ok(state) => state,
+            Err(e) => {
+                tracing::warn!(
+                    "country packs: company {}: country not read: {e}",
+                    tenant.id
+                );
+                continue;
+            }
+        };
+        if let Some(reason) = left_out_reason(country.as_deref(), confirmed) {
+            tracing::warn!(
+                "country packs: company {} ({}): {reason}; it gets no country rules \
+                 (unsupported) until the server is built with that pack",
+                tenant.id,
+                tenant.name
+            );
+        }
     }
 }
 

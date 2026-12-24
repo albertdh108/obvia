@@ -43,7 +43,7 @@ import type { IntraListingRow } from "./lib/schemas";
 import { download, intraListing } from "./lib/slice";
 import { xmlPath } from "./lib/service";
 import { previousQuarter, saveBlob } from "./lib/helpers";
-import { Can } from "@/components/modules/access/Can";
+import { AppOn, Can } from "@/components/modules/access/Can";
 
 const CODES = ["L", "T", "S"] as const;
 type Code = (typeof CODES)[number];
@@ -141,17 +141,21 @@ export default function IntraListing({ today = new Date() }: { today?: Date }) {
                     <Button type="submit" variant="outline">
                         {t("vat.show")}
                     </Button>
-                    <Can module="vat_listings" action="file">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="ml-auto"
-                            disabled={rows.length === 0 || invalid.length > 0}
-                            onClick={() => void handleDownload()}
-                        >
-                            {t("vat.download_xml")} <Download />
-                        </Button>
-                    </Can>
+                    <AppOn app="be_intervat">
+                        <Can module="vat_listings" action="file">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="ml-auto"
+                                disabled={
+                                    rows.length === 0 || invalid.length > 0
+                                }
+                                onClick={() => void handleDownload()}
+                            >
+                                {t("vat.download_xml")} <Download />
+                            </Button>
+                        </Can>
+                    </AppOn>
                 </form>
                 {invalid.length > 0 ? (
                     <Alert variant="destructive" data-testid="listing-invalid">

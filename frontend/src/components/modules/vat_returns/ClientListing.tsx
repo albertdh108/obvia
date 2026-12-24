@@ -43,7 +43,7 @@ import type { ClientListingRow } from "./lib/schemas";
 import { clientListing, download } from "./lib/slice";
 import { xmlPath } from "./lib/service";
 import { saveBlob } from "./lib/helpers";
-import { Can } from "@/components/modules/access/Can";
+import { AppOn, Can } from "@/components/modules/access/Can";
 
 const text = (value: string | number | null | undefined) =>
     value == null ? null : String(value);
@@ -130,17 +130,21 @@ export default function ClientListing({
                     <Button type="submit" variant="outline">
                         {t("vat.show")}
                     </Button>
-                    <Can module="vat_listings" action="file">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="ml-auto"
-                            disabled={listed.length === 0 || invalid.length > 0}
-                            onClick={() => void handleDownload()}
-                        >
-                            {t("vat.download_xml")} <Download />
-                        </Button>
-                    </Can>
+                    <AppOn app="be_intervat">
+                        <Can module="vat_listings" action="file">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="ml-auto"
+                                disabled={
+                                    listed.length === 0 || invalid.length > 0
+                                }
+                                onClick={() => void handleDownload()}
+                            >
+                                {t("vat.download_xml")} <Download />
+                            </Button>
+                        </Can>
+                    </AppOn>
                 </form>
                 {invalid.length > 0 ? (
                     <Alert variant="destructive" data-testid="listing-invalid">

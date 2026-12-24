@@ -27,8 +27,9 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::get;
 use std::sync::Arc;
 
+#[cfg_attr(not(feature = "be-intervat"), allow(clippy::let_and_return))]
 pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
-    Router::new().nest(
+    let router = Router::new().nest(
         "/vat_listings",
         Router::new()
             .route(
@@ -40,6 +41,24 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     ))
                     .route_layer(permission(&module, Module::VatListings, Action::View)),
             )
+            .route(
+                "/intra",
+                get(handler::intra::<A>)
+                    .route_layer(from_fn_with_state(
+                        (module.clone(), Feature::Report("vat_listings")),
+                        require_feature::<A>,
+                    ))
+                    .route_layer(permission(&module, Module::VatListings, Action::View)),
+            )
+            .layer(from_fn_with_state(module.clone(), require_auth))
+            .with_state(module.clone()),
+    );
+    // Only in builds with the Intervat files (ADR 0017), like their
+    // operations in the API document.
+    #[cfg(feature = "be-intervat")]
+    let router = router.nest(
+        "/vat_listings",
+        Router::new()
             .route(
                 "/clients_xml",
                 get(handler::clients_xml::<A>)
@@ -53,15 +72,6 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                         (module.clone(), "be_intervat"),
                         crate::modules::gate::require_module::<A>,
                     )),
-            )
-            .route(
-                "/intra",
-                get(handler::intra::<A>)
-                    .route_layer(from_fn_with_state(
-                        (module.clone(), Feature::Report("vat_listings")),
-                        require_feature::<A>,
-                    ))
-                    .route_layer(permission(&module, Module::VatListings, Action::View)),
             )
             .route(
                 "/intra_xml",
@@ -79,5 +89,6 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
             )
             .layer(from_fn_with_state(module.clone(), require_auth))
             .with_state(module),
-    )
+    );
+    router
 }

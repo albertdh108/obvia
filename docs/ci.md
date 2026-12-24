@@ -1,12 +1,13 @@
 # Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and on every pull request to
-`main`. Three jobs run in parallel; each can be run locally with the same
+`main`. Four jobs run in parallel; each can be run locally with the same
 commands.
 
 | Job | What it runs |
 |---|---|
 | Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests) |
+| Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `cargo test -p obvia-app --lib --no-default-features --features be` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build); the reduced builds hold no module crate |
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container |
 | Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build` |
 

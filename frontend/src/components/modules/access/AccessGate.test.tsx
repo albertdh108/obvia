@@ -91,6 +91,28 @@ describe("AccessGate", () => {
         expect(screen.queryByTestId("module-inactive")).toBeNull();
     });
 
+    it("closes a page of an app without permissions of its own when it is off", () => {
+        access("ready", ["accounting_reports:view", "purchase_invoices:view"]);
+        mocks.access = {
+            ...mocks.access,
+            data: {
+                tenant: "t",
+                all: false,
+                permissions: [],
+                roles: [],
+                instance_admin: false,
+                can_create_company: false,
+                inactive_modules: ["partner_reports"],
+                hidden_modules: [],
+            },
+        };
+        open("/partnerkarton");
+        expect(screen.getByTestId("module-inactive")).toBeInTheDocument();
+        cleanup();
+        open("/vamaru-nyilatkozat/lista");
+        expect(screen.getByText("page")).toBeInTheDocument();
+    });
+
     it("waits while the permissions load and opens free pages at once", () => {
         access("loading", []);
         open("/bankkivonat/lista");

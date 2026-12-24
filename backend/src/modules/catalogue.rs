@@ -103,7 +103,7 @@ pub const CATALOGUE: &[Manifest] = &[
         category: "inventory",
         depends: &[],
         country: None,
-        default_active: false,
+        default_active: true,
         owns: &[Module::StockValuation],
     },
     Manifest {
@@ -123,7 +123,7 @@ pub const CATALOGUE: &[Manifest] = &[
         category: "accounting",
         depends: &[],
         country: None,
-        default_active: false,
+        default_active: true,
         owns: &[Module::Assets],
     },
     Manifest {
@@ -143,7 +143,7 @@ pub const CATALOGUE: &[Manifest] = &[
         category: "sales",
         depends: &[],
         country: None,
-        default_active: false,
+        default_active: true,
         owns: &[Module::SalesOrders, Module::Deliveries],
     },
     Manifest {
@@ -163,7 +163,7 @@ pub const CATALOGUE: &[Manifest] = &[
         category: "accounting",
         depends: &[],
         country: None,
-        default_active: false,
+        default_active: true,
         owns: &[],
     },
     Manifest {

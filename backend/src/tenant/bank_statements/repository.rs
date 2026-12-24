@@ -303,7 +303,7 @@ async fn lines_on(
     .await?)
 }
 
-async fn line_on(conn: &mut PgConnection, line_id: Uuid) -> RepositoryResult<BankLineView> {
+pub async fn line_on(conn: &mut PgConnection, line_id: Uuid) -> RepositoryResult<BankLineView> {
     Ok(
         sqlx::query_as::<_, BankLineView>(AssertSqlSafe(format!("{LINE_SELECT} WHERE l.id = $1")))
             .bind(line_id)

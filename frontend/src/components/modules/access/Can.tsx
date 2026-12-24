@@ -19,7 +19,8 @@
 
 import type { ReactNode } from "react";
 import type { AccessAction, AccessModule } from "./lib/permissions";
-import { useCan } from "./lib/use_access";
+import { useAccess, useCan } from "./lib/use_access";
+import { moduleActive } from "./lib/modules";
 
 /**
  * Shows its children only with the permission (buttons, menu entries). The
@@ -35,4 +36,12 @@ export function Can({
     children: ReactNode;
 }) {
     return useCan(module, action) ? children : null;
+}
+
+/**
+ * Shows its children only while the app is active for the company: the
+ * parts of an app that owns no permission of its own (ADR 0017).
+ */
+export function AppOn({ app, children }: { app: string; children: ReactNode }) {
+    return moduleActive(useAccess(), app) ? children : null;
 }

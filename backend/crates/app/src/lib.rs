@@ -101,9 +101,13 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc
 }
 
-/// Registers the module crates in the core (ADR 0017): which modules are
-/// built in, their install steps and their hooks. Both binaries call it
-/// before anything else.
+/// Registers the module crates in the core (ADR 0017), in this order:
+/// first which modules are built in, then their install steps, then their
+/// hooks. The `register_hooks` of a crate marks its own module as built as
+/// well (the database tests call it without this function), so the order
+/// does not change the outcome; each registration is idempotent. Both
+/// binaries call it before anything else, before a request or a job can
+/// ask whether a module is built or reach a hook.
 pub fn register_hooks() {
     obvia::modules::register_built(&[
         #[cfg(feature = "partner-reports")]

@@ -110,6 +110,27 @@ async fn dependencies_block_deactivation_and_reactivation_keeps_data() {
     assert!(active(&pool, "partner_reports").await);
     assert_eq!(levels().await, before);
 
+    // Activating again changes nothing: who switched a module on stays.
+    let changed = |id: &'static str| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<Uuid>>(
+                "SELECT changed_by_id FROM company_modules WHERE module = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap()
+        }
+    };
+    let other = Some(Uuid::now_v7());
+    assert_eq!(
+        repo::activate(&mut conn, "followup", other).await.unwrap(),
+        Ok(vec![])
+    );
+    assert_eq!(changed("followup").await, user);
+    assert_eq!(changed("partner_reports").await, user);
+
     assert_eq!(
         repo::activate(&mut conn, "nope", user).await.unwrap(),
         Err(Refused::Unknown)
@@ -120,7 +141,7 @@ async fn dependencies_block_deactivation_and_reactivation_keeps_data() {
     );
 }
 
-/// A new company gets the default set of the catalogue.
+/// A new company gets the default set of the catalogue: every module.
 #[tokio::test]
 #[ignore]
 async fn a_new_company_gets_the_default_set() {
@@ -131,7 +152,11 @@ async fn a_new_company_gets_the_default_set() {
     for m in CATALOGUE {
         assert_eq!(stored.get(m.id), Some(&m.default_active), "{}", m.id);
     }
-    assert!(!active(&pool, "stock_valuation").await);
+    // Every module (owner, 24 Dec 2026).
+    for m in CATALOGUE {
+        assert_eq!(stored.get(m.id), Some(&true), "{}", m.id);
+    }
+    assert!(active(&pool, "stock_valuation").await);
     assert!(active(&pool, "payments").await);
 }
 

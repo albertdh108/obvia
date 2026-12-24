@@ -51,7 +51,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The ISO 20022 schema of the SEPA credit transfer file, for the XSD
-      # test of src/tenant/payments/pain001.rs (not kept in git:
+      # test of crates/payments/src/pain001.rs (not kept in git:
       # backend/testing/xsd/README.md).
       - name: pain.001.001.09 schema
         run: |
@@ -85,6 +85,12 @@ jobs:
         run: cargo clippy -p obvia-app --no-default-features --features be -- -D warnings
       - name: Belgian, with Intervat XML
         run: cargo clippy -p obvia-app --no-default-features --features be,be-intervat -- -D warnings
+      # The tests of the application in the Belgian build: routes and API
+      # document agree, every route declares a permission, the packs left
+      # out give no country rules. The full build runs them in the job
+      # above; one reduced build keeps this job short.
+      - name: Tests, Belgian without Intervat XML
+        run: cargo test -p obvia-app --lib --no-default-features --features be
       # No module crate comes back through another dependency.
       - name: Dependency tree of the reduced builds
         run: |

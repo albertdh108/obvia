@@ -130,6 +130,17 @@ pub enum Refused {
     RequiredBy(Vec<&'static str>),
 }
 
+/// Serialises the changes of one company: without it, deactivating a
+/// dependency and activating a module that needs it at the same time
+/// could both pass their checks (SHARE ROW EXCLUSIVE conflicts with
+/// itself; reading the state stays possible meanwhile).
+async fn lock(conn: &mut PgConnection) -> RepositoryResult<()> {
+    sqlx::query("LOCK TABLE company_modules IN SHARE ROW EXCLUSIVE MODE")
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
 async fn set(
     conn: &mut PgConnection,
     id: &str,
@@ -162,6 +173,7 @@ pub async fn activate(
         return Ok(Err(Refused::Unknown));
     };
     let mut tx = conn.begin().await?;
+    lock(&mut tx).await?;
     let stored = stored(&mut tx).await?;
     let country = country(&mut tx).await?;
     let states = states(&stored, &country);
@@ -180,10 +192,11 @@ pub async fn activate(
     for dep in needed {
         // The activation step runs every time (it is idempotent), so a
         // module activated before its data existed gets it now.
+        // A module that is already on keeps who switched it on and when.
         if !state(dep).active || !stored.contains_key(dep) {
             switched.push(dep);
+            set(&mut tx, dep, true, user).await?;
         }
-        set(&mut tx, dep, true, user).await?;
         if let Some(install) = install_of(dep) {
             install(&mut tx).await?;
         }
@@ -203,6 +216,7 @@ pub async fn deactivate(
         return Ok(Err(Refused::Unknown));
     };
     let mut tx = conn.begin().await?;
+    lock(&mut tx).await?;
     let stored = stored(&mut tx).await?;
     let country = country(&mut tx).await?;
     let states = states(&stored, &country);
@@ -249,7 +263,26 @@ mod tests {
         let followup = states.iter().find(|s| s.id == "followup").unwrap();
         assert!(followup.active && followup.effective);
         let stock = states.iter().find(|s| s.id == "stock_valuation").unwrap();
-        assert!(!stock.active && !stock.effective);
+        assert!(stock.active && stock.effective);
+    }
+
+    /// Decision of the owner (24 Dec 2026): a new company gets every module
+    /// active, as the companies that existed; a module of a country pack
+    /// only takes effect in its country.
+    #[test]
+    fn every_module_is_active_by_default_and_country_modules_stay_in_their_country() {
+        all_built();
+        assert!(CATALOGUE.iter().all(|m| m.default_active));
+        let be = states(&BTreeMap::new(), "BE");
+        assert!(be.iter().all(|s| s.active && s.effective), "{be:?}");
+        let hu = states(&BTreeMap::new(), "HU");
+        for s in &hu {
+            let own_country = CATALOGUE
+                .iter()
+                .find(|m| m.id == s.id)
+                .is_some_and(|m| m.country.is_none_or(|c| c == "HU"));
+            assert_eq!(s.effective, own_country, "{}", s.id);
+        }
     }
 
     #[test]

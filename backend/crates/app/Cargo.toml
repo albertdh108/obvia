@@ -18,8 +18,11 @@ name = "obvia_cli"
 path = "src/bin/obvia_cli.rs"
 
 [features]
-# Everything: the behaviour of the single crate before ADR 0017.
-default = [
+default = ["full"]
+# Everything: the behaviour of the single crate before ADR 0017. The tests
+# that pin the whole API (permissions.txt, the API contract, every role
+# against every route) run only with it.
+full = [
     "be",
     "hu",
     "peppol",
