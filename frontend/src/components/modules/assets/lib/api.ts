@@ -173,6 +173,11 @@ export const purchaseLines = createApiThunk(
     (_a: object, token, signal) =>
         get("purchase_lines", s.isCandidates, token, signal),
 );
+export const dismissPurchaseLine = createApiThunk(
+    "assets/dismissPurchaseLine",
+    (a: { line_id: string }, token, signal) =>
+        send("POST", "purchase_lines/dismiss", a, s.isAny, token, signal),
+);
 export const fromPurchase = createApiThunk(
     "assets/fromPurchase",
     (a: { line_id: string; model_id: string | null }, token, signal) =>

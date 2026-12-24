@@ -46,6 +46,12 @@ pub struct IdInput {
 }
 
 #[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
+pub struct LineInput {
+    /// The purchase invoice line.
+    pub line_id: Uuid,
+}
+
+#[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]
 pub struct SettingsInput {
     pub expense_threshold: String,
     pub auto_post: bool,
@@ -95,6 +101,9 @@ pub struct AssetInput {
     pub salvage_value: String,
     #[serde(default)]
     pub already_depreciated: String,
+    /// Required with an amount already depreciated: the last day it covers.
+    #[serde(default)]
+    pub depreciated_until: Option<NaiveDate>,
     pub method: String,
     pub method_number: i32,
     pub method_period: i32,

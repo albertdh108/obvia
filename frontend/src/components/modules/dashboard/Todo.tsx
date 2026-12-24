@@ -159,6 +159,7 @@ function useValuationTodo(allowed: boolean): TodoFacts["stockValuation"] {
                     setTodo({
                         pending: result.data.data.pending_movements,
                         waiting: result.data.data.waiting_entries,
+                        failed: result.data.data.failed,
                     });
                 }
             })

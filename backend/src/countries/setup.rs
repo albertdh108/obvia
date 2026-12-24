@@ -58,6 +58,10 @@ pub struct Setup {
     pub accounts: BTreeMap<String, String>,
     /// The account of the bank journal made with the IBAN.
     pub bank_account: Option<String>,
+    /// The IANA time zone of the country: the day of a stock movement and
+    /// of the jobs (e.g. Europe/Brussels).
+    #[serde(default)]
+    pub time_zone: Option<String>,
     pub source: Source,
 }
 

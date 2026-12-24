@@ -104,6 +104,9 @@ CREATE TABLE stock_valuation_layers (
     -- yet: waiting for an open fiscal year.
     needs_entry     boolean        NOT NULL DEFAULT false,
     entry_id        uuid REFERENCES accounting_entries (id),
+    -- Why the last attempt to post the entry failed (shown on the report);
+    -- cleared when it is posted.
+    entry_error     varchar(255),
     purchase_invoice_id uuid REFERENCES purchase_invoices (id),
     landed_cost_id  uuid,
     created_by_id   uuid           NOT NULL REFERENCES users (id),
@@ -196,7 +199,8 @@ CREATE TABLE landed_cost_lines (
     landed_cost_id uuid           NOT NULL REFERENCES landed_costs (id) ON DELETE CASCADE,
     line_no        integer        NOT NULL,
     description    varchar(255)   NOT NULL,
-    amount         numeric(15, 2) NOT NULL CHECK (amount > 0),
+    -- Negative: a correction of a validated landed cost (as in Odoo).
+    amount         numeric(15, 2) NOT NULL CHECK (amount <> 0),
     split_method   varchar(20)    NOT NULL DEFAULT 'equal'
         CHECK (split_method IN ('equal', 'by_quantity', 'by_current_cost', 'by_weight', 'by_volume')),
     -- Where the cost was booked (the vendor bill line); credited when the
@@ -239,9 +243,21 @@ CREATE TABLE stock_valuation_closings (
     created_at    timestamptz    NOT NULL DEFAULT now()
 );
 
--- The closing entry of a periodic valuation carries no VAT: like the
--- year-end entries it may be dated in a closed VAT period (the last day of
--- the year). Its kind lets the VAT lock through.
+-- A movement the valuation could not value (e.g. a receipt priced in
+-- another currency than the company's). Tried again at every run; the
+-- later movements of the product wait (the order matters for FIFO).
+CREATE TABLE stock_valuation_failures (
+    movement_id uuid PRIMARY KEY REFERENCES inventory_movements (id) ON DELETE CASCADE,
+    product_id  uuid         NOT NULL REFERENCES products (id),
+    error       varchar(255) NOT NULL,
+    failed_at   timestamptz  NOT NULL DEFAULT now()
+);
+
+-- The valuation entries carry no VAT: like the year-end entries they keep
+-- their date in a closed VAT period (Odoo's tax lock date only stops
+-- entries with taxes); an open fiscal year is still needed. Their kind
+-- lets the VAT lock through: stock_valuation (a layer, a price difference,
+-- a landed cost), stock_closing (the periodic closing).
 ALTER TABLE accounting_entries DROP CONSTRAINT accounting_entries_kind_check;
 ALTER TABLE accounting_entries ADD CONSTRAINT accounting_entries_kind_check
-    CHECK (kind IN ('allocation', 'opening', 'opening_balance', 'stock_closing'));
+    CHECK (kind IN ('allocation', 'opening', 'opening_balance', 'stock_closing', 'stock_valuation'));

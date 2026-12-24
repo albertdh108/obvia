@@ -230,6 +230,23 @@ export default function StockValuationReport() {
                             })}
                         </p>
                     ))}
+                    {report !== null && report.failures.length > 0 ? (
+                        <ul className="list-disc space-y-1 pl-5 text-sm text-destructive">
+                            {report.failures.map((failure, i) => (
+                                <li key={i}>
+                                    {formatDate(failure.date)}{" "}
+                                    {failure.product_name}:{" "}
+                                    {t(
+                                        `stock_valuation.failure.${failure.kind}`,
+                                        {
+                                            defaultValue: failure.kind,
+                                        },
+                                    )}{" "}
+                                    - {failure.error}
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
                     {report !== null && report.rows.length === 0 ? (
                         <p className="text-muted-foreground">
                             {t("stock_valuation.nothing")}

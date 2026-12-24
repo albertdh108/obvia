@@ -26,7 +26,6 @@
 
 use crate::common::AppStateInterface;
 use crate::tenant::assets::repository;
-use chrono::Utc;
 use sqlx::PgPool;
 use std::sync::Arc;
 use std::time::Duration;
@@ -49,14 +48,14 @@ async fn job_user(pool: &PgPool) -> Option<Uuid> {
     .flatten()
 }
 
-/// One company: posts what is due up to `today`. Returns the lines
-/// posted, the assets made and the assets that wait.
-pub async fn run_company(
-    pool: &PgPool,
-    sub: Uuid,
-    today: chrono::NaiveDate,
-) -> Result<(usize, usize, usize), String> {
+/// One company: posts what is due up to today (in the company's time
+/// zone). Returns the lines posted, the assets made and the assets that
+/// wait.
+pub async fn run_company(pool: &PgPool, sub: Uuid) -> Result<(usize, usize, usize), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    let today = crate::countries::company_today(&mut tx)
+        .await
+        .map_err(|e| e.to_string())?;
     let auto: bool = sqlx::query_scalar("SELECT auto_post FROM asset_settings")
         .fetch_one(&mut *tx)
         .await
@@ -67,7 +66,7 @@ pub async fn run_company(
     let made = repository::auto_create(&mut tx, sub)
         .await
         .map_err(|e| e.to_string())?;
-    let result = repository::post_until(&mut tx, None, today, sub)
+    let result = repository::post_until(&mut tx, None, today, today, sub)
         .await
         .map_err(|e| e.to_string())?;
     tx.commit().await.map_err(|e| e.to_string())?;
@@ -82,7 +81,6 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
             return;
         }
     };
-    let today = Utc::now().date_naive();
     for tenant in tenants {
         let Ok(pool) = app_state.get_tenant_pool(tenant.id) else {
             continue;
@@ -91,7 +89,7 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
             continue;
         };
         let lang = crate::tenant::stock_valuation::jobs::company_lang(&pool).await;
-        match crate::common::i18n::scope(lang, run_company(&pool, sub, today)).await {
+        match crate::common::i18n::scope(lang, run_company(&pool, sub)).await {
             Ok((posted, made, waiting)) if posted + made + waiting > 0 => tracing::info!(
                 "Depreciation task {}: {posted} posted, {made} assets made, {waiting} waiting",
                 tenant.id

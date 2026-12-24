@@ -102,6 +102,10 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 post(handler::from_purchase::<A>).route_layer(p(Action::Create)),
             )
             .route(
+                "/purchase_lines/dismiss",
+                post(handler::dismiss_purchase_line::<A>).route_layer(p(Action::Delete)),
+            )
+            .route(
                 "/register",
                 get(handler::register::<A>).route_layer(p(Action::View)),
             )

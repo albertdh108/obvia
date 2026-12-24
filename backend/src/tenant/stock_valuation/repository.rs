@@ -26,7 +26,7 @@
 #![allow(clippy::type_complexity)]
 
 use crate::common::error::RepositoryError;
-use crate::common::i18n::tr_format;
+use crate::common::i18n::{tr, tr_format};
 use crate::tenant::accounting_error::AccountingServiceError as E;
 use crate::tenant::journal_entries::dto::user_input::JournalEntryLineInput;
 use crate::tenant::journal_entries::repository::{GeneratedEntry, post_generated_entry};
@@ -43,6 +43,11 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 pub type R<T> = Result<T, E>;
+
+/// The entry kind of the valuation entries (layers, price differences,
+/// landed costs): no VAT, so the VAT lock lets them through and they keep
+/// their date (Odoo's tax lock date only stops entries with taxes).
+pub const STOCK_KIND: &str = "stock_valuation";
 
 pub const NOT_STARTED: &str = "A készletértékelés nincs elindítva; adja meg a kezdő dátumot";
 pub const START_FIXED: &str = "A kezdő dátum már nem módosítható: vannak értékelési rétegek";
@@ -65,7 +70,7 @@ pub const ALREADY_DIFFERENCE: &str = "Ehhez a beérkezéshez már van árkülön
 pub const NO_FISCAL_YEAR: &str = "Nincs nyitott üzleti év erre a dátumra";
 pub const NOT_DRAFT: &str = "Csak tervezet módosítható";
 pub const NO_RECEIPTS: &str = "Válasszon legalább egy beérkezést";
-pub const NO_COST_LINES: &str = "Adjon meg legalább egy költségsort pozitív összeggel";
+pub const NO_COST_LINES: &str = "Adjon meg legalább egy költségsort nem nulla összeggel";
 pub const RECEIPT_NOT_VALUED: &str =
     "Csak FIFO vagy átlagár szerint értékelt termék beérkezése választható";
 pub const CLOSING_EXISTS: &str = "Erre a dátumra már van zárótétel";
@@ -73,6 +78,13 @@ pub const CLOSING_ACCOUNTS: &str =
     "A manuális kategóriákhoz készlet- és bevételezési (változás) számla szükséges";
 pub const NOTHING_TO_BOOK: &str = "Nincs könyvelendő különbözet";
 pub const OPENING_QUANTITY: &str = "A nyitókészlet mennyisége pozitív legyen";
+pub const ALREADY_OPENED: &str = "Ennek a terméknek már van nyitókészlete";
+pub const CONFIGURATION_FIXED: &str = "Az értékelés módja és a számlák nem változtathatók, amíg a kategória termékeinek van készlete vagy könyvelésre váró tétele";
+pub const PRODUCT_CATEGORY_FIXED: &str = "A termék nem tehető át más értékelésű kategóriába, amíg van készlete vagy könyvelésre váró tétele";
+pub const OTHER_CURRENCY: &str =
+    "A beérkezés ára nem a cég pénznemében van: a mozgás nem értékelhető";
+pub const LANDED_TOO_LOW: &str =
+    "A negatív mellékköltség nagyobb, mint a beérkezés készleten lévő értéke";
 pub const DESC_VALUATION: &str = "Készletértékelés: {0}";
 pub const DESC_PRICE_DIFFERENCE: &str = "Árkülönbözet: {0}";
 pub const DESC_LANDED_COST: &str = "Beszerzési mellékköltség: {0}";
@@ -82,6 +94,37 @@ pub const DESC_NEGATIVE: &str = "Negatív készlet korrekciója";
 
 fn db(e: sqlx::Error) -> E {
     E::Repository(RepositoryError::from(e))
+}
+
+/// A decimal from the screen (`,` or `.`), of any sign.
+fn signed_amount(text: &str, field: &'static str) -> R<BigDecimal> {
+    text.trim()
+        .replace(',', ".")
+        .parse::<BigDecimal>()
+        .map_err(|_| E::Fields(serde_json::json!({ field: INVALID_NUMBER })))
+}
+
+/// The day of a stock movement in SQL (`m` is the movement): in the
+/// company's time zone. The name comes from chrono_tz (letters, `/`, `_`,
+/// `-`, `+`), safe to put in the query.
+async fn movement_day(conn: &mut PgConnection) -> R<String> {
+    let tz = crate::countries::company_time_zone(conn)
+        .await
+        .map_err(E::Repository)?;
+    Ok(format!(
+        "(m.movement_date AT TIME ZONE '{}')::date",
+        tz.name()
+    ))
+}
+
+/// The text of an error kept for the report: a rule in the current
+/// language, else the error itself.
+fn error_text(e: &E) -> String {
+    let text = match e {
+        E::Rule(message) => tr(message),
+        other => other.to_string(),
+    };
+    text.chars().take(255).collect()
 }
 
 /// A decimal from the screen (`,` or `.`), zero or more.
@@ -99,16 +142,22 @@ pub fn amount(text: &str, field: &'static str) -> R<BigDecimal> {
 
 // ------------------------------------------------------------------ settings
 
-async fn counts(conn: &mut PgConnection) -> R<(i64, i64, bool)> {
-    let row: (i64, i64, bool) = sqlx::query_as(
+/// Movements not valued yet, layers waiting for an entry, whether any
+/// layer exists, and how many movements or entries failed.
+async fn counts(conn: &mut PgConnection) -> R<(i64, i64, bool, i64)> {
+    let day = movement_day(conn).await?;
+    let row: (i64, i64, bool, i64) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT
            (SELECT count(*) FROM inventory_movements m, stock_valuation_settings s
             WHERE s.start_date IS NOT NULL
-              AND (m.movement_date AT TIME ZONE 'UTC')::date >= s.start_date
+              AND {day} >= s.start_date
               AND NOT EXISTS (SELECT 1 FROM stock_valuation_movements v WHERE v.movement_id = m.id)),
            (SELECT count(*) FROM stock_valuation_layers WHERE needs_entry AND entry_id IS NULL),
-           EXISTS (SELECT 1 FROM stock_valuation_layers)",
-    )
+           EXISTS (SELECT 1 FROM stock_valuation_layers),
+           (SELECT count(*) FROM stock_valuation_failures)
+             + (SELECT count(*) FROM stock_valuation_layers
+                WHERE needs_entry AND entry_id IS NULL AND entry_error IS NOT NULL)"
+    )))
     .fetch_one(&mut *conn)
     .await
     .map_err(db)?;
@@ -124,7 +173,7 @@ pub async fn settings(conn: &mut PgConnection) -> R<Settings> {
         .fetch_one(&mut *conn)
         .await
         .map_err(db)?;
-    let (pending_movements, waiting_entries, has_layers) = counts(conn).await?;
+    let (pending_movements, waiting_entries, has_layers, _) = counts(conn).await?;
     let pack = crate::countries::pack_for(conn).await?;
     Ok(Settings {
         start_date,
@@ -241,6 +290,45 @@ async fn category_has_layers(conn: &mut PgConnection, id: Uuid, is_default: bool
     .map_err(db)
 }
 
+/// How a category values: method, valuation, stock, input and output
+/// accounts.
+type Configuration = (String, String, Option<Uuid>, Option<Uuid>, Option<Uuid>);
+
+async fn configuration(conn: &mut PgConnection, id: Uuid) -> R<(Configuration, bool)> {
+    let row: (String, String, Option<Uuid>, Option<Uuid>, Option<Uuid>, bool) = sqlx::query_as(
+        "SELECT cost_method, valuation, stock_account_id, input_account_id, output_account_id, is_default
+         FROM stock_valuation_categories WHERE id = $1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(((row.0, row.1, row.2, row.3, row.4), row.5))
+}
+
+/// Whether products of the category (for the default category also the
+/// products without one; with `only_without`, only those) have stock (a
+/// quantity or a value) or a layer waiting for its entry. Their valuation
+/// and accounts then stay as they are: the books hold their value on the
+/// category's accounts (Odoo books a transfer between the accounts; Obvia
+/// refuses, docs/stock-valuation.md).
+async fn category_in_stock(conn: &mut PgConnection, id: Option<Uuid>, is_default: bool) -> R<bool> {
+    sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM stock_valuation_layers l
+             LEFT JOIN stock_valuation_products p ON p.product_id = l.product_id
+             WHERE p.category_id IS NOT DISTINCT FROM $1 OR ($2 AND p.category_id IS NULL)
+             GROUP BY l.product_id
+             HAVING sum(l.quantity) <> 0 OR sum(l.value) <> 0
+                 OR bool_or(l.needs_entry AND l.entry_id IS NULL))",
+    )
+    .bind(id)
+    .bind(is_default)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)
+}
+
 pub async fn save_category(
     conn: &mut PgConnection,
     input: &CategoryInput,
@@ -262,7 +350,29 @@ pub async fn save_category(
     {
         return Err(E::Rule(CATEGORY_ACCOUNTS));
     }
+    let wanted: Configuration = (
+        input.cost_method.clone(),
+        input.valuation.clone(),
+        input.stock_account_id,
+        input.input_account_id,
+        input.output_account_id,
+    );
+    // A new default category takes the products without a category: only
+    // when they have no stock or it values them the same way.
     if input.is_default {
+        let current: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM stock_valuation_categories WHERE is_default AND id IS DISTINCT FROM $1",
+        )
+        .bind(input.id)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(db)?;
+        if let Some(current) = current {
+            let (config, _) = configuration(conn, current).await?;
+            if config != wanted && category_in_stock(conn, None, true).await? {
+                return Err(E::Rule(PRODUCT_CATEGORY_FIXED));
+            }
+        }
         sqlx::query("UPDATE stock_valuation_categories SET is_default = false WHERE is_default AND id IS DISTINCT FROM $1")
             .bind(input.id)
             .execute(&mut *conn)
@@ -271,15 +381,12 @@ pub async fn save_category(
     }
     let id = match input.id {
         Some(id) => {
-            let (method, was_default): (String, bool) = sqlx::query_as(
-                "SELECT cost_method, is_default FROM stock_valuation_categories WHERE id = $1 FOR UPDATE",
-            )
-            .bind(id)
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(db)?;
-            if method != input.cost_method && category_has_layers(conn, id, was_default).await? {
+            let (config, was_default) = configuration(conn, id).await?;
+            if config.0 != input.cost_method && category_has_layers(conn, id, was_default).await? {
                 return Err(E::Rule(METHOD_FIXED));
+            }
+            if config != wanted && category_in_stock(conn, Some(id), was_default).await? {
+                return Err(E::Rule(CONFIGURATION_FIXED));
             }
             sqlx::query(
                 "UPDATE stock_valuation_categories SET name = $2, cost_method = $3, valuation = $4,
@@ -371,24 +478,58 @@ pub async fn products(conn: &mut PgConnection) -> R<Vec<ProductValuation>> {
     .map_err(db)
 }
 
-pub async fn save_product(conn: &mut PgConnection, input: &ProductInput) -> R<()> {
+/// The valuation data of one product (the row of [`products`]).
+async fn product(conn: &mut PgConnection, product_id: Uuid) -> R<ProductValuation> {
+    products(conn)
+        .await?
+        .into_iter()
+        .find(|p| p.product_id == product_id)
+        .ok_or_else(|| E::Repository(RepositoryError::from(sqlx::Error::RowNotFound)))
+}
+
+pub async fn save_product(conn: &mut PgConnection, input: &ProductInput) -> R<ProductValuation> {
     let cost = amount(&input.cost, "cost")?;
     let weight = amount(&input.weight, "weight")?;
     let volume = amount(&input.volume, "volume")?;
     let state = load_state(conn, input.product_id).await?;
-    let method = match input.category_id {
-        Some(id) => {
-            let m: String = sqlx::query_scalar(
-                "SELECT cost_method FROM stock_valuation_categories WHERE id = $1",
-            )
-            .bind(id)
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(db)?;
-            CostMethod::parse(&m).unwrap_or(CostMethod::Fifo)
-        }
-        None => state.product.method,
-    };
+    // The category the product goes to (none: the default one).
+    let target: Option<Configuration> = sqlx::query_as(
+        "SELECT cost_method, valuation, stock_account_id, input_account_id, output_account_id
+         FROM stock_valuation_categories
+         WHERE id = coalesce($1, (SELECT id FROM stock_valuation_categories WHERE is_default))",
+    )
+    .bind(input.category_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db)?;
+    let method = target
+        .as_ref()
+        .and_then(|t| CostMethod::parse(&t.0))
+        .unwrap_or(state.product.method);
+    let current: Configuration = (
+        state.product.method.key().to_string(),
+        if state.valuation.perpetual {
+            "perpetual".to_string()
+        } else {
+            "periodic".to_string()
+        },
+        state.valuation.stock,
+        state.valuation.input,
+        state.valuation.output,
+    );
+    let waiting: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM stock_valuation_layers
+                        WHERE product_id = $1 AND needs_entry AND entry_id IS NULL)",
+    )
+    .bind(input.product_id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    let in_stock = !state.product.quantity.is_zero()
+        || !state.product.value.is_zero()
+        || !state.product.open.is_empty()
+        || !state.product.negatives.is_empty()
+        || waiting;
     // Odoo creates a revaluation layer when the standard price changes
     // with stock on hand; Obvia refuses (docs/stock-valuation.md).
     let cost_changed = unit(&cost) != unit(&state.product.cost);
@@ -396,10 +537,10 @@ pub async fn save_product(conn: &mut PgConnection, input: &ProductInput) -> R<()
         return Err(E::Rule(COST_ONLY_STANDARD));
     }
     if input.category_id != state.category_id
-        && state.product.method != method
-        && (!state.product.quantity.is_zero() || !state.product.open.is_empty())
+        && in_stock
+        && target.as_ref().is_some_and(|t| *t != current)
     {
-        return Err(E::Rule(METHOD_FIXED));
+        return Err(E::Rule(PRODUCT_CATEGORY_FIXED));
     }
     sqlx::query(
         "UPDATE stock_valuation_products SET category_id = $2, cost = $3, weight = $4,
@@ -414,7 +555,7 @@ pub async fn save_product(conn: &mut PgConnection, input: &ProductInput) -> R<()
     .execute(&mut *conn)
     .await
     .map_err(db)?;
-    Ok(())
+    product(conn, input.product_id).await
 }
 
 // ------------------------------------------------------------- product state
@@ -841,6 +982,20 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<RunResult> {
             .map_err(db)?;
     let mut valued = 0;
     if start.is_some() {
+        let day = movement_day(conn).await?;
+        // The company's currency: the pack's; a company of unknown country
+        // (before the packs) counts in euro, as its bank statements do.
+        let currency = Some(
+            crate::countries::pack_for(conn)
+                .await
+                .map_err(E::Repository)?
+                .setup()
+                .map(|s| s.currency.clone())
+                .unwrap_or_else(|| "EUR".to_string()),
+        );
+        // Products whose movement failed: their later movements wait (the
+        // order matters for FIFO), the other products go on.
+        let mut blocked: Vec<Uuid> = Vec::new();
         loop {
             let batch: Vec<(
                 Uuid,
@@ -852,18 +1007,20 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<RunResult> {
                 Option<String>,
                 Option<Uuid>,
                 NaiveDate,
-            )> = sqlx::query_as(
+                String,
+            )> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
                 "SELECT m.id, i.product_id, i.warehouse_id, m.movement_type, m.quantity,
-                        m.unit_price, m.reference_type, m.reference_id,
-                        (m.movement_date AT TIME ZONE 'UTC')::date
+                        m.unit_price, m.reference_type, m.reference_id, {day}, i.currency_code
                  FROM inventory_movements m
                  JOIN inventory i ON i.id = m.inventory_id
                  CROSS JOIN stock_valuation_settings s
-                 WHERE (m.movement_date AT TIME ZONE 'UTC')::date >= s.start_date
+                 WHERE {day} >= s.start_date
                    AND NOT EXISTS (SELECT 1 FROM stock_valuation_movements v WHERE v.movement_id = m.id)
+                   AND NOT (i.product_id = ANY($1))
                  ORDER BY m.movement_date, m.created_at, m.id
-                 LIMIT 500",
-            )
+                 LIMIT 500"
+            )))
+            .bind(&blocked)
             .fetch_all(&mut *conn)
             .await
             .map_err(db)?;
@@ -871,6 +1028,9 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<RunResult> {
                 break;
             }
             for row in batch {
+                if blocked.contains(&row.1) {
+                    continue;
+                }
                 let m = Movement {
                     id: row.0,
                     product_id: row.1,
@@ -882,23 +1042,72 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<RunResult> {
                     reference_id: row.7,
                     date: row.8,
                 };
-                value_movement(conn, &m, sub).await?;
-                sqlx::query("INSERT INTO stock_valuation_movements (movement_id) VALUES ($1)")
-                    .bind(m.id)
-                    .execute(&mut *conn)
-                    .await
-                    .map_err(db)?;
-                valued += 1;
+                // Each movement in a savepoint: one that fails is kept
+                // with its reason and tried again at the next run.
+                let mut savepoint = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+                let result = value_one(&mut savepoint, &m, &row.9, currency.as_deref(), sub).await;
+                match result {
+                    Ok(()) => {
+                        savepoint.commit().await.map_err(db)?;
+                        valued += 1;
+                    }
+                    Err(e) => {
+                        savepoint.rollback().await.map_err(db)?;
+                        sqlx::query(
+                            "INSERT INTO stock_valuation_failures (movement_id, product_id, error)
+                             VALUES ($1, $2, $3)
+                             ON CONFLICT (movement_id) DO UPDATE SET error = $3, failed_at = now()",
+                        )
+                        .bind(m.id)
+                        .bind(m.product_id)
+                        .bind(error_text(&e))
+                        .execute(&mut *conn)
+                        .await
+                        .map_err(db)?;
+                        blocked.push(m.product_id);
+                    }
+                }
             }
         }
     }
     let posted = post_waiting(conn, sub).await?;
-    let (_, waiting, _) = counts(conn).await?;
+    let (_, waiting, _, _) = counts(conn).await?;
     Ok(RunResult {
         valued,
         posted,
         waiting,
     })
+}
+
+/// Values one movement and marks it valued. A receipt priced in another
+/// currency than the company's is refused: its price cannot be compared
+/// with the others (no conversion; docs/stock-valuation.md).
+async fn value_one(
+    conn: &mut PgConnection,
+    m: &Movement,
+    movement_currency: &str,
+    company_currency: Option<&str>,
+    sub: Uuid,
+) -> R<()> {
+    if m.quantity > BigDecimal::zero()
+        && m.unit_price.is_some()
+        && m.reference_type.as_deref() != Some("delivery_notes")
+        && company_currency.is_some_and(|c| c != movement_currency)
+    {
+        return Err(E::Rule(OTHER_CURRENCY));
+    }
+    value_movement(conn, m, sub).await?;
+    sqlx::query("INSERT INTO stock_valuation_movements (movement_id) VALUES ($1)")
+        .bind(m.id)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
+    sqlx::query("DELETE FROM stock_valuation_failures WHERE movement_id = $1")
+        .bind(m.id)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
+    Ok(())
 }
 
 fn line(
@@ -974,8 +1183,10 @@ async fn journal(conn: &mut PgConnection) -> R<Option<Uuid>> {
 }
 
 /// Posts the entries of the layers waiting for one (automated
-/// categories). A layer whose date has no open fiscal year waits; one in
-/// a closed VAT period is booked on the first open day.
+/// categories), each in a savepoint: one that fails keeps its reason
+/// (shown on the report) and waits, the others go on. A layer whose date
+/// has no open fiscal year waits; in a closed VAT period it keeps its
+/// date (no VAT).
 pub async fn post_waiting(conn: &mut PgConnection, sub: Uuid) -> R<usize> {
     let Some(journal_id) = journal(conn).await? else {
         return Ok(0);
@@ -1021,20 +1232,43 @@ pub async fn post_waiting(conn: &mut PgConnection, sub: Uuid) -> R<usize> {
                 .map_err(db)?;
             continue;
         }
-        match post_generated_entry(conn, journal_id, date, &description, lines, None, true, sub)
-            .await?
-        {
-            GeneratedEntry::Posted(entry, _) => {
-                sqlx::query("UPDATE stock_valuation_layers SET entry_id = $2 WHERE id = $1")
-                    .bind(id)
-                    .bind(entry)
-                    .execute(&mut *conn)
-                    .await
-                    .map_err(db)?;
+        let mut savepoint = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+        let result = post_generated_entry(
+            &mut savepoint,
+            journal_id,
+            date,
+            &description,
+            lines,
+            Some(STOCK_KIND),
+            false,
+            sub,
+        )
+        .await
+        .map_err(E::Repository);
+        let error = match result {
+            Ok(GeneratedEntry::Posted(entry, _)) => {
+                sqlx::query(
+                    "UPDATE stock_valuation_layers SET entry_id = $2, entry_error = NULL WHERE id = $1",
+                )
+                .bind(id)
+                .bind(entry)
+                .execute(&mut *savepoint)
+                .await
+                .map_err(db)?;
+                savepoint.commit().await.map_err(db)?;
                 posted += 1;
+                continue;
             }
-            GeneratedEntry::Locked | GeneratedEntry::NoFiscalYear => {}
-        }
+            Ok(GeneratedEntry::Locked | GeneratedEntry::NoFiscalYear) => tr(NO_FISCAL_YEAR),
+            Err(e) => error_text(&e),
+        };
+        savepoint.rollback().await.map_err(db)?;
+        sqlx::query("UPDATE stock_valuation_layers SET entry_error = $2 WHERE id = $1")
+            .bind(id)
+            .bind(error)
+            .execute(&mut *conn)
+            .await
+            .map_err(db)?;
     }
     Ok(posted)
 }
@@ -1051,7 +1285,18 @@ async fn post_now(
         return Ok(None);
     }
     let journal_id = journal(conn).await?.ok_or(E::Rule(JOURNAL_REQUIRED))?;
-    match post_generated_entry(conn, journal_id, date, description, lines, None, true, sub).await? {
+    match post_generated_entry(
+        conn,
+        journal_id,
+        date,
+        description,
+        lines,
+        Some(STOCK_KIND),
+        false,
+        sub,
+    )
+    .await?
+    {
         GeneratedEntry::Posted(id, _) => Ok(Some(id)),
         _ => Err(E::Rule(NO_FISCAL_YEAR)),
     }
@@ -1071,18 +1316,19 @@ async fn start_date(conn: &mut PgConnection) -> R<NaiveDate> {
 /// Per product in stock: what was on hand on the start date.
 pub async fn opening_proposal(conn: &mut PgConnection) -> R<Vec<OpeningProposal>> {
     let start = start_date(conn).await?;
-    let rows: Vec<(Uuid, String, BigDecimal, BigDecimal, bool)> = sqlx::query_as(
+    let day = movement_day(conn).await?;
+    let rows: Vec<(Uuid, String, BigDecimal, BigDecimal, bool)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT pr.id, pr.name,
                 coalesce((SELECT sum(m.quantity) FROM inventory_movements m JOIN inventory i ON i.id = m.inventory_id
                           WHERE i.product_id = pr.id AND m.movement_type <> 'transfer'
-                            AND (m.movement_date AT TIME ZONE 'UTC')::date < $1), 0),
+                            AND {day} < $1), 0),
                 coalesce(vp.cost, 0),
                 EXISTS (SELECT 1 FROM stock_valuation_layers l WHERE l.product_id = pr.id AND l.kind = 'opening')
          FROM products pr
          LEFT JOIN stock_valuation_products vp ON vp.product_id = pr.id
          WHERE pr.deleted_at IS NULL
-         ORDER BY lower(pr.name)",
-    )
+         ORDER BY lower(pr.name)"
+    )))
     .bind(start)
     .fetch_all(&mut *conn)
     .await
@@ -1118,6 +1364,17 @@ pub async fn opening(conn: &mut PgConnection, input: &OpeningInput, sub: Uuid) -
             return Err(E::Rule(OPENING_QUANTITY));
         }
         let mut loaded = load_state(conn, l.product_id).await?;
+        // Once per product (also twice in the same request).
+        let opened: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM stock_valuation_layers WHERE product_id = $1 AND kind = 'opening')",
+        )
+        .bind(l.product_id)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)?;
+        if opened {
+            return Err(E::Rule(ALREADY_OPENED));
+        }
         receive(
             conn,
             &mut loaded,
@@ -1437,9 +1694,11 @@ pub async fn save_landed_cost(
 ) -> R<LandedCost> {
     let mut lines = Vec::new();
     for (i, l) in input.lines.iter().enumerate() {
-        let value = amount(&l.amount, "amount")?;
+        // Negative: a correction of a validated landed cost (Odoo allows
+        // it too).
+        let value = signed_amount(&l.amount, "amount")?;
         let method = SplitMethod::parse(&l.split_method).ok_or(E::Rule(INVALID_METHOD))?;
-        if value <= BigDecimal::zero() || l.description.trim().is_empty() {
+        if money(&value).is_zero() || l.description.trim().is_empty() {
             return Err(E::Rule(NO_COST_LINES));
         }
         lines.push((
@@ -1558,8 +1817,9 @@ pub async fn cancel_landed_cost(conn: &mut PgConnection, id: Uuid) -> R<LandedCo
 /// Validates a landed cost (Odoo `button_validate`): the shares of each
 /// cost line per receipt are kept; the part of each receipt still in
 /// stock becomes a value-only layer on it; automated products get one
-/// entry: stock against the cost accounts, the part already delivered
-/// on to stock output.
+/// entry: the cost accounts against stock (the part still in stock, the
+/// same amount as the layer) and stock output (the part delivered). A
+/// negative landed cost lowers the layers, never below zero.
 pub async fn validate_landed_cost(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<LandedCost> {
     let (status, date): (String, NaiveDate) =
         sqlx::query_as("SELECT status, cost_date FROM landed_costs WHERE id = $1 FOR UPDATE")
@@ -1600,6 +1860,7 @@ pub async fn validate_landed_cost(conn: &mut PgConnection, id: Uuid, sub: Uuid) 
     let description = tr_format(DESC_LANDED_COST, &number);
     let mut entry_lines = Vec::new();
     let mut per_receipt: BTreeMap<Uuid, BigDecimal> = BTreeMap::new();
+    let zero = BigDecimal::zero();
     for (l, r, t, share) in &split.rows {
         sqlx::query(
             "INSERT INTO landed_cost_adjustments (landed_cost_id, cost_line_id, movement_id, product_id,
@@ -1621,30 +1882,50 @@ pub async fn validate_landed_cost(conn: &mut PgConnection, id: Uuid, sub: Uuid) 
         *per_receipt
             .entry(r.layer_id)
             .or_insert_with(BigDecimal::zero) += share;
-        // The entry per adjustment line.
+        // The cost account of the line is credited by its share.
         let loaded = load_state(conn, r.product_id).await?;
         if loaded.valuation.perpetual
-            && let (Some(stock), Some(input), Some(output)) = (
+            && let (Some(_), Some(input), Some(_)) = (
                 loaded.valuation.stock,
                 loaded.valuation.input,
                 loaded.valuation.output,
             )
         {
-            let remaining: BigDecimal = sqlx::query_scalar(
-                "SELECT remaining_qty FROM stock_valuation_layers WHERE id = $1",
-            )
-            .bind(r.layer_id)
-            .fetch_one(&mut *conn)
-            .await
-            .map_err(db)?;
-            let (_, out) = landed::in_stock_share(share, &r.quantity, &remaining);
-            entry_lines.extend(stock_lines(
-                stock,
+            entry_lines.push(line(
                 l.account_id.unwrap_or(input),
-                share,
+                zero.clone(),
+                share.clone(),
                 &description,
             ));
-            entry_lines.extend(stock_lines(stock, output, &-out, &description));
+        }
+    }
+    // Per receipt: stock gets exactly what its layer gets, output the rest
+    // (one rounding per receipt, so the stock account equals the layers).
+    for r in &split.receipts {
+        let Some(total) = per_receipt.get(&r.layer_id) else {
+            continue;
+        };
+        let loaded = load_state(conn, r.product_id).await?;
+        let (remaining_qty, remaining_value): (BigDecimal, BigDecimal) = sqlx::query_as(
+            "SELECT remaining_qty, remaining_value FROM stock_valuation_layers WHERE id = $1",
+        )
+        .bind(r.layer_id)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)?;
+        let (in_stock, out) = landed::in_stock_share(total, &r.quantity, &remaining_qty);
+        if &remaining_value + &in_stock < zero {
+            return Err(E::Rule(LANDED_TOO_LOW));
+        }
+        if loaded.valuation.perpetual
+            && let (Some(stock), Some(_), Some(output)) = (
+                loaded.valuation.stock,
+                loaded.valuation.input,
+                loaded.valuation.output,
+            )
+        {
+            entry_lines.push(line(stock, in_stock, zero.clone(), &description));
+            entry_lines.push(line(output, out, zero.clone(), &description));
         }
     }
     let entry = post_now(
@@ -1732,13 +2013,14 @@ pub async fn report(conn: &mut PgConnection, as_of: NaiveDate) -> R<ValuationRep
             .fetch_one(&mut *conn)
             .await
             .map_err(db)?;
+    let day = movement_day(conn).await?;
     let products: Vec<(Uuid, String, String, String, String, BigDecimal, BigDecimal, BigDecimal)> =
-        sqlx::query_as(
+        sqlx::query_as(sqlx::AssertSqlSafe(format!(
             "SELECT pr.id, pr.name, coalesce(c.name, ''), coalesce(c.cost_method, 'fifo'),
                     coalesce(c.valuation, 'periodic'),
                     coalesce(sum(l.quantity), 0), coalesce(sum(l.value), 0),
                     coalesce((SELECT sum(m.quantity) FROM inventory_movements m JOIN inventory i ON i.id = m.inventory_id
-                              WHERE i.product_id = pr.id AND (m.movement_date AT TIME ZONE 'UTC')::date <= $1), 0)
+                              WHERE i.product_id = pr.id AND {day} <= $1), 0)
              FROM products pr
              LEFT JOIN stock_valuation_layers l ON l.product_id = pr.id AND l.layer_date <= $1
              LEFT JOIN stock_valuation_products vp ON vp.product_id = pr.id
@@ -1747,21 +2029,21 @@ pub async fn report(conn: &mut PgConnection, as_of: NaiveDate) -> R<ValuationRep
              GROUP BY pr.id, pr.name, c.name, c.cost_method, c.valuation
              HAVING coalesce(sum(l.quantity), 0) <> 0 OR coalesce(sum(l.value), 0) <> 0
                  OR (SELECT coalesce(sum(m.quantity), 0) FROM inventory_movements m JOIN inventory i ON i.id = m.inventory_id
-                     WHERE i.product_id = pr.id AND (m.movement_date AT TIME ZONE 'UTC')::date <= $1) <> 0
-             ORDER BY lower(pr.name)",
-        )
+                     WHERE i.product_id = pr.id AND {day} <= $1) <> 0
+             ORDER BY lower(pr.name)"
+        )))
         .bind(as_of)
         .fetch_all(&mut *conn)
         .await
         .map_err(db)?;
-    let locations: Vec<(Uuid, String, BigDecimal)> = sqlx::query_as(
+    let locations: Vec<(Uuid, String, BigDecimal)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT i.product_id, w.name, sum(m.quantity)
          FROM inventory_movements m JOIN inventory i ON i.id = m.inventory_id
          JOIN warehouses w ON w.id = i.warehouse_id
-         WHERE (m.movement_date AT TIME ZONE 'UTC')::date <= $1
+         WHERE {day} <= $1
          GROUP BY i.product_id, w.name HAVING sum(m.quantity) <> 0
-         ORDER BY w.name",
-    )
+         ORDER BY w.name"
+    )))
     .bind(as_of)
     .fetch_all(&mut *conn)
     .await
@@ -1844,8 +2126,25 @@ pub async fn report(conn: &mut PgConnection, as_of: NaiveDate) -> R<ValuationRep
             },
         )
         .collect();
-    let (pending_movements, waiting_entries, _) = counts(conn).await?;
+    let (pending_movements, waiting_entries, _, _) = counts(conn).await?;
+    let failures: Vec<ValuationFailure> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT 'movement' AS kind, pr.name AS product_name, {day} AS date, f.error
+         FROM stock_valuation_failures f
+         JOIN inventory_movements m ON m.id = f.movement_id
+         JOIN products pr ON pr.id = f.product_id
+         UNION ALL
+         SELECT 'entry', pr.name, l.layer_date, l.entry_error
+         FROM stock_valuation_layers l JOIN products pr ON pr.id = l.product_id
+         WHERE l.needs_entry AND l.entry_id IS NULL AND l.entry_error IS NOT NULL
+         ORDER BY 3, 2"
+    )))
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
     let mut warnings = Vec::new();
+    if !failures.is_empty() {
+        warnings.push("failures".to_string());
+    }
     if start.is_none() {
         warnings.push("not_started".to_string());
     }
@@ -1881,6 +2180,7 @@ pub async fn report(conn: &mut PgConnection, as_of: NaiveDate) -> R<ValuationRep
         warnings,
         pending_movements,
         waiting_entries,
+        failures,
     })
 }
 
@@ -1911,6 +2211,12 @@ pub async fn closings(conn: &mut PgConnection) -> R<Vec<Closing>> {
 /// and the books goes against the stock variation account (Belgian
 /// practice for small companies: 34 / 6094).
 pub async fn closing(conn: &mut PgConnection, date: NaiveDate, sub: Uuid) -> R<Closing> {
+    // The valuation's lock: no run, opening or landed cost between the
+    // report and the entry.
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtext('obvia_stock_valuation'))")
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM stock_valuation_closings WHERE closing_date = $1)",
     )
@@ -1996,9 +2302,9 @@ pub async fn closing(conn: &mut PgConnection, date: NaiveDate, sub: Uuid) -> R<C
     })
 }
 
-/// The number of things to do for the start page: movements not valued
-/// and entries waiting.
-pub async fn todo(conn: &mut PgConnection) -> R<(i64, i64)> {
-    let (pending, waiting, _) = counts(conn).await?;
-    Ok((pending, waiting))
+/// The number of things to do for the start page: movements not valued,
+/// entries waiting, and movements or entries that failed.
+pub async fn todo(conn: &mut PgConnection) -> R<(i64, i64, i64)> {
+    let (pending, waiting, _, failed) = counts(conn).await?;
+    Ok((pending, waiting, failed))
 }

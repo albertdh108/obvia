@@ -45,7 +45,13 @@ import {
     formatDate,
     today,
 } from "@/components/modules/accounting_shared/format";
-import { fromPurchase, list, postUntil, purchaseLines } from "./lib/api";
+import {
+    dismissPurchaseLine,
+    fromPurchase,
+    list,
+    postUntil,
+    purchaseLines,
+} from "./lib/api";
 import { ASSET_STATUSES, type AssetRow, type Candidate } from "./lib/schemas";
 import { assetStatusVariant } from "./lib/helpers";
 
@@ -64,6 +70,7 @@ export default function AssetList() {
     const navigate = useNavigate();
     const canCreate = useCan("assets", "create");
     const canPost = useCan("assets", "post");
+    const canDelete = useCan("assets", "delete");
     const [filter, setFilter] = React.useState<string>("");
     const [rows, setRows] = React.useState<AssetRow[] | null>(null);
     const [candidates, setCandidates] = React.useState<Candidate[]>([]);
@@ -126,6 +133,17 @@ export default function AssetList() {
                 handleApiResult(result, {
                     onSuccess: ({ data }) =>
                         navigate(`${ASSETS_ROUTE}/reszletek/${data.id}`),
+                }),
+            )
+            .catch(() => undefined);
+    };
+
+    const dismiss = (candidate: Candidate) => {
+        dispatch(dismissPurchaseLine({ line_id: candidate.line_id }))
+            .unwrap()
+            .then((result) =>
+                handleApiResult(result, {
+                    onSuccess: () => reload(),
                 }),
             )
             .catch(() => undefined);
@@ -331,6 +349,16 @@ export default function AssetList() {
                                                     onClick={() => make(c)}
                                                 >
                                                     {t("assets.make_asset")}
+                                                </Button>
+                                            ) : null}
+                                            {canDelete ? (
+                                                <Button
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    className="ml-2"
+                                                    onClick={() => dismiss(c)}
+                                                >
+                                                    {t("assets.dismiss_line")}
                                                 </Button>
                                             ) : null}
                                         </TableCell>

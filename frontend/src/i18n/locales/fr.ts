@@ -183,6 +183,7 @@ export const fr: Translation = {
     todo: {
         assets_to_confirm: "Immobilisations à confirmer : {{count}}",
         depreciation_due: "Amortissements à comptabiliser : {{count}}",
+        stock_valuation_failed: "Échecs de valorisation du stock : {{count}}",
         stock_valuation_waiting:
             "Mouvements de stock en attente de valorisation ou de comptabilisation : {{count}}",
         followup_due: "Relances à envoyer : {{count}}",
@@ -2329,7 +2330,10 @@ export const fr: Translation = {
             landed_cost: "Frais d'approche",
             negative_correction: "Correction de stock négatif",
         },
+        failure: { movement: "Mouvement", entry: "Écriture" },
         warning: {
+            failures:
+                "Certains mouvements ou écritures ont échoué (voir ci-dessous).",
             not_started: "La valorisation du stock n'a pas démarré.",
             pending_movements:
                 "Des mouvements de stock ne sont pas encore valorisés.",
@@ -2399,6 +2403,8 @@ export const fr: Translation = {
         original_value: "Valeur d'origine",
         salvage_value: "Valeur résiduelle",
         already_depreciated: "Amortissements antérieurs",
+        dismiss_line: "Pas une immobilisation",
+        depreciated_until: "Amorti jusqu'au",
         book_value: "Valeur comptable",
         next: "Prochain amortissement",
         post_until: "Comptabiliser jusqu'au",

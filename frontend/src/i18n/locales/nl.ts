@@ -183,6 +183,7 @@ export const nl: Translation = {
     todo: {
         assets_to_confirm: "Te bevestigen activa: {{count}}",
         depreciation_due: "Te boeken afschrijvingen: {{count}}",
+        stock_valuation_failed: "Mislukte voorraadwaarderingen: {{count}}",
         stock_valuation_waiting:
             "Voorraadbewegingen die wachten op waardering of boeking: {{count}}",
         followup_due: "Aanmaningen te versturen: {{count}}",
@@ -2325,7 +2326,10 @@ export const nl: Translation = {
             landed_cost: "Bijkomende kosten",
             negative_correction: "Correctie negatieve voorraad",
         },
+        failure: { movement: "Beweging", entry: "Boeking" },
         warning: {
+            failures:
+                "Sommige bewegingen of boekingen zijn mislukt (zie hieronder).",
             not_started: "De voorraadwaardering is niet gestart.",
             pending_movements:
                 "Er zijn nog niet gewaardeerde voorraadbewegingen.",
@@ -2395,6 +2399,8 @@ export const nl: Translation = {
         original_value: "Aanschafwaarde",
         salvage_value: "Restwaarde",
         already_depreciated: "Eerdere afschrijvingen",
+        dismiss_line: "Geen vast actief",
+        depreciated_until: "Afgeschreven tot",
         book_value: "Boekwaarde",
         next: "Volgende afschrijving",
         post_until: "Boeken tot",

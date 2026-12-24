@@ -40,6 +40,17 @@ use uuid::Uuid;
 
 pub type R<T> = Result<T, E>;
 
+/// The entry kind of depreciation, Modify and Sell or Dispose entries: no
+/// VAT, so the VAT lock lets them through (they keep their date).
+pub const ASSET_KIND: &str = "asset";
+
+fn not_future(date: NaiveDate, today: NaiveDate) -> R<()> {
+    if date > today {
+        return Err(E::Rule(FUTURE_DATE));
+    }
+    Ok(())
+}
+
 pub const NAME_REQUIRED: &str = "Adja meg a nevet";
 pub const DUPLICATE_MODEL: &str = "Ilyen nevű eszközmodell már létezik";
 pub const INVALID_METHOD: &str = "Ismeretlen értékcsökkenési módszer vagy időarányosítás";
@@ -53,8 +64,12 @@ pub const NOT_DRAFT: &str = "Csak tervezet módosítható";
 pub const NOT_RUNNING: &str = "Csak futó eszközzel lehetséges";
 pub const NOT_PAUSED: &str = "Az eszköz nincs felfüggesztve";
 pub const JOURNAL_REQUIRED: &str = "Válasszon naplót az értékcsökkenési tételekhez";
-pub const PERIOD_CLOSED: &str =
-    "Erre a dátumra nem lehet könyvelni: lezárt áfaidőszak vagy nincs nyitott üzleti év";
+pub const PERIOD_CLOSED: &str = "Erre a dátumra nem lehet könyvelni: nincs nyitott üzleti év";
+pub const FUTURE_DATE: &str = "A dátum nem lehet a mai napnál későbbi";
+pub const DEPRECIATED_UNTIL: &str =
+    "Adja meg, meddig tart a korábbi értékcsökkenés (a beszerzés és a leírás vége között)";
+pub const NOTHING_LEFT: &str = "A korábbi értékcsökkenés után nem marad leírási időszak";
+pub const ALREADY_DISPOSED: &str = "Az eszközt már kivezették";
 pub const BEFORE_POSTED: &str = "A dátum nem lehet korábbi a legutóbb könyvelt értékcsökkenésnél";
 pub const SALE_ACCOUNT: &str = "Az eladáshoz adja meg az eladási összeget és a számlát";
 pub const GAIN_LOSS_ACCOUNTS: &str = "Adja meg a beállításokban a nyereség- és veszteségszámlát";
@@ -342,10 +357,10 @@ pub async fn delete_model(conn: &mut PgConnection, id: Uuid) -> R<()> {
 // -------------------------------------------------------------------- assets
 
 const HEAD: &str = "SELECT id, name, model_id, status, disposal, acquisition_date, prorata_date,
-    end_date, original_value, salvage_value, already_depreciated, method, method_number,
-    method_period, degressive_factor, prorata, asset_account_id, depreciation_account_id,
-    expense_account_id, journal_id, purchase_invoice_id, purchase_invoice_line_id, paused_on,
-    resumed_on, disposal_date, sale_amount, sale_account_id, sale_invoice_id, disposal_entry_id,
+    end_date, original_value, salvage_value, already_depreciated, depreciated_until, method,
+    method_number, method_period, degressive_factor, prorata, asset_account_id,
+    depreciation_account_id, expense_account_id, journal_id, purchase_invoice_id,
+    purchase_invoice_line_id, paused_on, resumed_on, paused_days, disposal_date, sale_amount, sale_account_id, sale_invoice_id, disposal_entry_id,
     note, updated_at FROM assets";
 
 async fn head(conn: &mut PgConnection, id: Uuid, lock: bool) -> R<AssetHead> {
@@ -404,11 +419,12 @@ fn params(h: &AssetHead, year_end: (u32, u32), linear_annual: BigDecimal) -> Par
     }
 }
 
-/// The base over the number of years (OCA: the linear amount of a year).
+/// The base over the number of years (OCA: the linear amount of a year,
+/// on the depreciation base: the value less the salvage value).
 fn linear_annual(h: &AssetHead) -> BigDecimal {
     let years =
         BigDecimal::from(h.method_number as i64 * h.method_period as i64) / BigDecimal::from(12);
-    let base = &h.original_value - &h.salvage_value - &h.already_depreciated;
+    let base = &h.original_value - &h.salvage_value;
     if years.is_zero() { base } else { base / years }
 }
 
@@ -434,33 +450,73 @@ async fn posted(conn: &mut PgConnection, asset: Uuid) -> R<Posted> {
     })
 }
 
+/// The last day of depreciation: the duration from the prorata date,
+/// moved by the days of the pauses.
+fn end_of(h: &AssetHead, method_number: i32, year_end: (u32, u32)) -> NaiveDate {
+    let p = params(h, year_end, BigDecimal::zero());
+    board::end_date(h.prorata_date, method_number as u32, &p)
+        + chrono::Duration::days(h.paused_days as i64)
+}
+
 /// The lines not posted yet: from the day after the last posted line (or
-/// the first day of depreciation, or the day of resuming) to the end, on
-/// the residual value.
-fn plan(h: &AssetHead, done: &Posted, year_end: (u32, u32), end: NaiveDate) -> Vec<board::Line> {
-    let fresh = done.sum.is_zero();
-    let base_params = params(h, year_end, BigDecimal::zero());
+/// after the depreciation taken over, or the first day of depreciation,
+/// or the day of resuming) to the end, on the residual value. Linear: the
+/// residual over the duration left (the duration less what posted lines
+/// and the depreciation taken over cover). Degressive: the first year on
+/// its residual at the start of the year.
+async fn plan(
+    conn: &mut PgConnection,
+    h: &AssetHead,
+    done: &Posted,
+    year_end: (u32, u32),
+    end: NaiveDate,
+) -> R<Vec<board::Line>> {
+    let p = params(h, year_end, linear_annual(h));
+    let first = board::first_day(h.prorata_date, &p);
     let mut from = match done.last_date {
         Some(d) => d.succ_opt().unwrap(),
-        None => board::first_day(h.prorata_date, &base_params),
+        None => first,
     };
+    let mut start_of_board = first;
+    if let Some(until) = h.depreciated_until
+        && until >= from
+    {
+        from = until.succ_opt().unwrap();
+        start_of_board = from;
+    }
     if let Some(resumed) = h.resumed_on
         && resumed > from
     {
         from = resumed;
     }
     let residual = &h.original_value - &h.salvage_value - &h.already_depreciated - &done.sum;
-    let annual = if fresh {
-        linear_annual(h)
-    } else {
-        let days = (end - from).num_days() + 1;
-        if days > 0 {
-            &residual * BigDecimal::from(365) / BigDecimal::from(days)
-        } else {
-            residual.clone()
-        }
+    let mut consumed = match h.depreciated_until {
+        Some(until) if until >= first => board::units(first, until, &p),
+        _ => BigDecimal::zero(),
     };
-    board::board(from, end, &residual, &params(h, year_end, annual))
+    let lines: Vec<(NaiveDate, NaiveDate, BigDecimal)> = sqlx::query_as(
+        "SELECT period_start, line_date, amount FROM asset_depreciation_lines
+         WHERE asset_id = $1 AND entry_id IS NOT NULL AND kind = 'depreciation'",
+    )
+    .bind(h.id)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    let year_start = board::fiscal_year_start(from, year_end);
+    let mut done_in_year = BigDecimal::zero();
+    for (start, date, amount) in &lines {
+        consumed += board::units(*start, *date, &p);
+        if *date >= year_start && *date < from {
+            done_in_year += amount;
+        }
+    }
+    let units = BigDecimal::from(h.method_number) - consumed;
+    let year = board::YearStart {
+        residual: &residual + &done_in_year,
+        done: done_in_year,
+        first: start_of_board.max(year_start),
+    };
+    Ok(board::board(from, end, &residual, &units, &year, &p))
 }
 
 /// Computes the lines not posted again.
@@ -476,7 +532,11 @@ async fn recompute(conn: &mut PgConnection, id: Uuid) -> R<()> {
     };
     let done = posted(conn, id).await?;
     let ye = year_end(conn).await?;
-    for (i, l) in plan(&h, &done, ye, end).into_iter().enumerate() {
+    for (i, l) in plan(conn, &h, &done, ye, end)
+        .await?
+        .into_iter()
+        .enumerate()
+    {
         if l.amount.is_zero() {
             continue;
         }
@@ -529,6 +589,21 @@ async fn rule_problems(conn: &mut PgConnection, h: &AssetHead) -> R<Vec<&'static
     if rule.prorata_required && h.prorata != "daily" {
         out.push(RULE_PRORATA);
     }
+    // Degressive: at most a multiple of the linear rate (Belgium: twice
+    // 1 / years), besides the pack's maximum.
+    if h.method != "linear"
+        && rule.degressive_allowed
+        && let Some(multiple) = rule
+            .degressive_max_linear_multiple
+            .as_deref()
+            .and_then(|m| m.parse::<BigDecimal>().ok())
+    {
+        let years = BigDecimal::from(h.method_number.max(1) as i64 * h.method_period as i64)
+            / BigDecimal::from(12);
+        if h.degressive_factor > multiple / years && !out.contains(&RULE_FACTOR) {
+            out.push(RULE_FACTOR);
+        }
+    }
     Ok(out)
 }
 
@@ -550,14 +625,14 @@ pub async fn get(conn: &mut PgConnection, id: Uuid) -> R<Asset> {
     .map_err(db)?;
     if h.status == "draft" {
         let ye = year_end(conn).await?;
-        let p = params(&h, ye, BigDecimal::zero());
-        let end = board::end_date(h.prorata_date, h.method_number as u32, &p);
+        let end = end_of(&h, h.method_number, ye);
         let none = Posted {
             sum: BigDecimal::zero(),
             last_date: None,
             last_no: 0,
         };
-        lines = plan(&h, &none, ye, end)
+        lines = plan(conn, &h, &none, ye, end)
+            .await?
             .into_iter()
             .enumerate()
             .map(|(i, l)| BoardLine {
@@ -615,6 +690,18 @@ pub async fn save(conn: &mut PgConnection, input: &AssetInput, sub: Uuid) -> R<A
     if &salvage + &already > original {
         return Err(E::Rule(INVALID_VALUES));
     }
+    let depreciated_until = if already > BigDecimal::zero() {
+        match input.depreciated_until {
+            Some(d) if d >= input.acquisition_date => Some(d),
+            _ => {
+                return Err(E::Fields(
+                    serde_json::json!({ "depreciated_until": DEPRECIATED_UNTIL }),
+                ));
+            }
+        }
+    } else {
+        None
+    };
     let f = factor(&input.degressive_factor)?;
     check_method(
         &input.method,
@@ -635,7 +722,7 @@ pub async fn save(conn: &mut PgConnection, input: &AssetInput, sub: Uuid) -> R<A
                      original_value = $6, salvage_value = $7, already_depreciated = $8, method = $9,
                      method_number = $10, method_period = $11, degressive_factor = $12, prorata = $13,
                      asset_account_id = $14, depreciation_account_id = $15, expense_account_id = $16,
-                     journal_id = $17, note = $18
+                     journal_id = $17, note = $18, depreciated_until = $19
                  WHERE id = $1 RETURNING id",
             )
             .bind(id)
@@ -644,8 +731,8 @@ pub async fn save(conn: &mut PgConnection, input: &AssetInput, sub: Uuid) -> R<A
             "INSERT INTO assets (created_by_id, name, model_id, acquisition_date, prorata_date,
                  original_value, salvage_value, already_depreciated, method, method_number,
                  method_period, degressive_factor, prorata, asset_account_id,
-                 depreciation_account_id, expense_account_id, journal_id, note)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+                 depreciation_account_id, expense_account_id, journal_id, note, depreciated_until)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
              RETURNING id",
         )
         .bind(sub),
@@ -667,13 +754,14 @@ pub async fn save(conn: &mut PgConnection, input: &AssetInput, sub: Uuid) -> R<A
     .bind(input.expense_account_id)
     .bind(input.journal_id)
     .bind(input.note.trim())
+    .bind(depreciated_until)
     .fetch_one(&mut *conn)
     .await
     .map_err(db)?;
     get(conn, id).await
 }
 
-pub async fn delete(conn: &mut PgConnection, id: Uuid) -> R<()> {
+pub async fn delete(conn: &mut PgConnection, id: Uuid, sub: Uuid) -> R<()> {
     let h = head(conn, id, true).await?;
     if h.status != "draft" {
         return Err(E::Rule(NOT_DRAFT));
@@ -683,7 +771,40 @@ pub async fn delete(conn: &mut PgConnection, id: Uuid) -> R<()> {
         .execute(&mut *conn)
         .await
         .map_err(db)?;
+    // The purchase line is not made into an asset again by itself.
+    if let Some(line) = h.purchase_invoice_line_id {
+        dismiss_line(conn, line, sub).await?;
+    }
     Ok(())
+}
+
+/// A purchase line that is not to become an asset (Odoo: the line is no
+/// asset); also for the line of a deleted draft.
+async fn dismiss_line(conn: &mut PgConnection, line: Uuid, sub: Uuid) -> R<()> {
+    sqlx::query(
+        "INSERT INTO asset_purchase_dismissals (purchase_invoice_line_id, dismissed_by_id)
+         VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(line)
+    .bind(sub)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
+pub async fn dismiss_purchase_line(conn: &mut PgConnection, line: Uuid, sub: Uuid) -> R<()> {
+    let taken: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM assets WHERE purchase_invoice_line_id = $1)",
+    )
+    .bind(line)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    if taken {
+        return Err(E::Rule(ALREADY_AN_ASSET));
+    }
+    dismiss_line(conn, line, sub).await
 }
 
 async fn journal_of(conn: &mut PgConnection, h: &AssetHead) -> R<Uuid> {
@@ -720,12 +841,11 @@ pub async fn confirm(conn: &mut PgConnection, id: Uuid) -> R<Asset> {
     }
     journal_of(conn, &h).await?;
     let ye = year_end(conn).await?;
-    let end = board::end_date(
-        h.prorata_date,
-        h.method_number as u32,
-        &params(&h, ye, BigDecimal::zero()),
-    );
+    let end = end_of(&h, h.method_number, ye);
     let fully = &h.salvage_value + &h.already_depreciated >= h.original_value;
+    if !fully && h.depreciated_until.is_some_and(|d| d >= end) {
+        return Err(E::Rule(NOTHING_LEFT));
+    }
     sqlx::query("UPDATE assets SET status = $2, end_date = $3 WHERE id = $1")
         .bind(id)
         .bind(if fully { "close" } else { "open" })
@@ -762,7 +882,18 @@ async fn post_line(
             &description,
         ),
     ];
-    match post_generated_entry(conn, journal, date, &description, lines, None, false, sub).await? {
+    match post_generated_entry(
+        conn,
+        journal,
+        date,
+        &description,
+        lines,
+        Some(ASSET_KIND),
+        false,
+        sub,
+    )
+    .await?
+    {
         GeneratedEntry::Posted(entry, _) => {
             sqlx::query(
                 "UPDATE asset_depreciation_lines SET entry_id = $2, posted_at = now() WHERE id = $1",
@@ -779,8 +910,8 @@ async fn post_line(
 }
 
 /// Posts the lines of a running asset dated up to `until`, in order; stops
-/// at the first that cannot be posted (a closed VAT period, no open
-/// fiscal year). Returns how many were posted and whether it stopped.
+/// at the first that cannot be posted (no open fiscal year). Returns how
+/// many were posted and whether it stopped.
 async fn post_asset(
     conn: &mut PgConnection,
     id: Uuid,
@@ -831,8 +962,10 @@ pub async fn post_until(
     conn: &mut PgConnection,
     id: Option<Uuid>,
     until: NaiveDate,
+    today: NaiveDate,
     sub: Uuid,
 ) -> R<PostResult> {
+    not_future(until, today)?;
     let ids: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT id, name FROM assets WHERE status = 'open' AND ($1::uuid IS NULL OR id = $1) ORDER BY acquisition_date, id",
     )
@@ -913,7 +1046,14 @@ async fn post_through(conn: &mut PgConnection, id: Uuid, date: NaiveDate, sub: U
 
 /// Pause (Odoo: Pause, Running to Paused): the depreciation up to the day
 /// is posted, nothing after it until resumed.
-pub async fn pause(conn: &mut PgConnection, id: Uuid, date: NaiveDate, sub: Uuid) -> R<Asset> {
+pub async fn pause(
+    conn: &mut PgConnection,
+    id: Uuid,
+    date: NaiveDate,
+    today: NaiveDate,
+    sub: Uuid,
+) -> R<Asset> {
+    not_future(date, today)?;
     let h = head(conn, id, true).await?;
     if h.status != "open" {
         return Err(E::Rule(NOT_RUNNING));
@@ -952,14 +1092,17 @@ pub async fn resume(conn: &mut PgConnection, id: Uuid, date: NaiveDate, sub: Uui
     if date <= paused {
         return Err(E::Rule(BEFORE_POSTED));
     }
-    let gap = (date - paused).num_days() - 1;
-    let new_end = end + chrono::Duration::days(gap.max(0));
+    let gap = ((date - paused).num_days() - 1).max(0);
+    let new_end = end + chrono::Duration::days(gap);
     sqlx::query(
-        "UPDATE assets SET status = 'open', paused_on = NULL, resumed_on = $2, end_date = $3 WHERE id = $1",
+        "UPDATE assets SET status = 'open', paused_on = NULL, resumed_on = $2, end_date = $3,
+             paused_days = paused_days + $4
+         WHERE id = $1",
     )
     .bind(id)
     .bind(date)
     .bind(new_end)
+    .bind(gap as i32)
     .execute(&mut *conn)
     .await
     .map_err(db)?;
@@ -983,7 +1126,13 @@ pub async fn resume(conn: &mut PgConnection, id: Uuid, date: NaiveDate, sub: Uui
 /// new book value and duration. A decrease is posted as depreciation on
 /// the day; an increase raises the gross value against the counter
 /// account; the rest of the board is computed again.
-pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> R<Asset> {
+pub async fn modify(
+    conn: &mut PgConnection,
+    input: &ModifyInput,
+    today: NaiveDate,
+    sub: Uuid,
+) -> R<Asset> {
+    not_future(input.date, today)?;
     let h = head(conn, input.id, true).await?;
     if h.status != "open" {
         return Err(E::Rule(NOT_RUNNING));
@@ -1002,8 +1151,8 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
     if diff < BigDecimal::zero() {
         let down = -diff.clone();
         let line_id: Uuid = sqlx::query_scalar(
-            "INSERT INTO asset_depreciation_lines (asset_id, line_no, period_start, line_date, amount)
-             VALUES ($1, $2, $3, $3, $4) RETURNING id",
+            "INSERT INTO asset_depreciation_lines (asset_id, line_no, period_start, line_date, amount, kind)
+             VALUES ($1, $2, $3, $3, $4, 'decrease') RETURNING id",
         )
         .bind(input.id)
         .bind(done.last_no + 1)
@@ -1037,7 +1186,7 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
             input.date,
             &description,
             lines,
-            None,
+            Some(ASSET_KIND),
             false,
             sub,
         )
@@ -1054,12 +1203,8 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
             .map_err(db)?;
     }
     let ye = year_end(conn).await?;
-    let new_end = board::end_date(
-        h.prorata_date,
-        input.method_number as u32,
-        &params(&h, ye, BigDecimal::zero()),
-    );
-    let new_end = new_end.max(input.date);
+    // The pauses keep moving the end (paused_days).
+    let new_end = end_of(&h, input.method_number, ye).max(input.date);
     sqlx::query("UPDATE assets SET method_number = $2, end_date = $3 WHERE id = $1")
         .bind(input.id)
         .bind(input.method_number)
@@ -1069,8 +1214,8 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
         .map_err(db)?;
     sqlx::query(
         "INSERT INTO asset_modifications (asset_id, modify_date, kind, old_value, new_value,
-             old_end_date, new_end_date, entry_id, note, created_by_id)
-         VALUES ($1, $2, 'modify', $3, $4, $5, $6, $7, $8, $9)",
+             old_end_date, new_end_date, entry_id, note, created_by_id, gross_increase)
+         VALUES ($1, $2, 'modify', $3, $4, $5, $6, $7, $8, $9, $10)",
     )
     .bind(input.id)
     .bind(input.date)
@@ -1081,6 +1226,11 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
     .bind(entry)
     .bind(input.note.trim())
     .bind(sub)
+    .bind(if diff > BigDecimal::zero() {
+        diff.clone()
+    } else {
+        BigDecimal::zero()
+    })
     .execute(&mut *conn)
     .await
     .map_err(db)?;
@@ -1092,9 +1242,20 @@ pub async fn modify(conn: &mut PgConnection, input: &ModifyInput, sub: Uuid) -> 
 /// (per day), then the asset leaves the books: the accumulated
 /// depreciation and the sale (on the account its sales invoice credited)
 /// against the gross value, the difference a gain (7630) or a loss (6630).
-pub async fn dispose(conn: &mut PgConnection, input: &DisposeInput, sub: Uuid) -> R<Asset> {
+pub async fn dispose(
+    conn: &mut PgConnection,
+    input: &DisposeInput,
+    today: NaiveDate,
+    sub: Uuid,
+) -> R<Asset> {
+    not_future(input.date, today)?;
     let h = head(conn, input.id, true).await?;
-    if !matches!(h.status.as_str(), "open" | "paused") {
+    if h.disposal.is_some() {
+        return Err(E::Rule(ALREADY_DISPOSED));
+    }
+    // Running, paused, or closed because fully depreciated (Odoo: a fully
+    // depreciated asset can still be sold or disposed).
+    if !matches!(h.status.as_str(), "open" | "paused" | "close") {
         return Err(E::Rule(NOT_RUNNING));
     }
     let sold = match input.kind.as_str() {
@@ -1112,8 +1273,12 @@ pub async fn dispose(conn: &mut PgConnection, input: &DisposeInput, sub: Uuid) -
     }
     if h.status == "open" {
         post_through(conn, input.id, input.date, sub).await?;
-    } else if h.paused_on.is_some_and(|p| input.date < p) {
-        return Err(E::Rule(BEFORE_POSTED));
+    } else {
+        // Paused or closed: not before what is posted.
+        let last = posted(conn, input.id).await?.last_date;
+        if h.paused_on.or(last).is_some_and(|p| input.date < p) {
+            return Err(E::Rule(BEFORE_POSTED));
+        }
     }
     sqlx::query("DELETE FROM asset_depreciation_lines WHERE asset_id = $1 AND entry_id IS NULL")
         .bind(input.id)
@@ -1182,7 +1347,7 @@ pub async fn dispose(conn: &mut PgConnection, input: &DisposeInput, sub: Uuid) -
             input.date,
             &description,
             lines,
-            None,
+            Some(ASSET_KIND),
             false,
             sub,
         )
@@ -1232,6 +1397,7 @@ pub async fn purchase_candidates(conn: &mut PgConnection) -> R<Vec<PurchaseCandi
          CROSS JOIN asset_settings s
          WHERE pi.status = 'final' AND pi.kind = 'invoice'
            AND NOT EXISTS (SELECT 1 FROM assets x WHERE x.purchase_invoice_line_id = l.id)
+           AND NOT EXISTS (SELECT 1 FROM asset_purchase_dismissals d WHERE d.purchase_invoice_line_id = l.id)
          ORDER BY l.id, m.auto_create DESC, m.name",
     )
     .fetch_all(&mut *conn)
@@ -1280,6 +1446,7 @@ pub async fn from_purchase(
             original_value: candidate.value.to_string(),
             salvage_value: String::new(),
             already_depreciated: String::new(),
+            depreciated_until: None,
             method: m.method.clone(),
             method_number: m.method_number,
             method_period: m.method_period,
@@ -1321,16 +1488,28 @@ pub async fn auto_create(conn: &mut PgConnection, sub: Uuid) -> R<usize> {
         if c.below_threshold || !auto.contains(&c.model_id) {
             continue;
         }
-        from_purchase(
-            conn,
+        // Each in a savepoint: a line that cannot become an asset is
+        // logged and skipped, the others go on.
+        let mut savepoint = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+        let result = from_purchase(
+            &mut savepoint,
             &FromPurchaseInput {
                 line_id: c.line_id,
                 model_id: Some(c.model_id),
             },
             sub,
         )
-        .await?;
-        made += 1;
+        .await;
+        match result {
+            Ok(_) => {
+                savepoint.commit().await.map_err(db)?;
+                made += 1;
+            }
+            Err(e) => {
+                savepoint.rollback().await.map_err(db)?;
+                tracing::warn!("Assets: purchase line {} skipped: {e:?}", c.line_id);
+            }
+        }
     }
     Ok(made)
 }
@@ -1354,6 +1533,7 @@ pub async fn register(conn: &mut PgConnection, from: NaiveDate, to: NaiveDate) -
         BigDecimal,
         BigDecimal,
         BigDecimal,
+        BigDecimal,
     )> = sqlx::query_as(
         "SELECT a.id, a.name, m.name, a.acquisition_date, a.status, a.original_value,
                 a.already_depreciated, a.disposal_date,
@@ -1361,9 +1541,10 @@ pub async fn register(conn: &mut PgConnection, from: NaiveDate, to: NaiveDate) -
                           WHERE l.asset_id = a.id AND l.entry_id IS NOT NULL AND l.line_date < $1), 0),
                 coalesce((SELECT sum(amount) FROM asset_depreciation_lines l
                           WHERE l.asset_id = a.id AND l.entry_id IS NOT NULL AND l.line_date BETWEEN $1 AND $2), 0),
-                coalesce((SELECT sum(new_value - old_value) FROM asset_modifications x
-                          WHERE x.asset_id = a.id AND x.kind = 'modify' AND x.new_value > x.old_value
-                            AND x.modify_date BETWEEN $1 AND $2), 0)
+                coalesce((SELECT sum(gross_increase) FROM asset_modifications x
+                          WHERE x.asset_id = a.id AND x.modify_date >= $1), 0),
+                coalesce((SELECT sum(gross_increase) FROM asset_modifications x
+                          WHERE x.asset_id = a.id AND x.modify_date > $2), 0)
          FROM assets a LEFT JOIN asset_models m ON m.id = a.model_id
          WHERE a.status NOT IN ('draft', 'cancelled') AND a.acquisition_date <= $2
            AND (a.disposal_date IS NULL OR a.disposal_date >= $1)
@@ -1387,20 +1568,23 @@ pub async fn register(conn: &mut PgConnection, from: NaiveDate, to: NaiveDate) -
         disposed,
         before,
         during,
-        increase,
+        increase_from,
+        increase_after,
     ) in rows
     {
-        let gross_now = original.clone();
+        // The gross value as it was: today's less the increases (Modify)
+        // made after the day.
+        let gross_now = &original - &increase_after;
         let new = acquired >= from;
         let gross_start = if new {
             BigDecimal::zero()
         } else {
-            &gross_now - &increase
+            &original - &increase_from
         };
         let additions = if new {
             gross_now.clone()
         } else {
-            increase.clone()
+            &increase_from - &increase_after
         };
         let out_in_period = disposed.is_some_and(|d| d >= from && d <= to);
         let disposals = if out_in_period {

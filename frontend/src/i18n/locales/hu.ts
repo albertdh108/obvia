@@ -183,6 +183,7 @@ export const hu = {
     todo: {
         assets_to_confirm: "Jóváhagyandó tárgyi eszközök: {{count}}",
         depreciation_due: "Könyvelendő értékcsökkenés: {{count}}",
+        stock_valuation_failed: "Sikertelen készletértékelés: {{count}}",
         stock_valuation_waiting:
             "Értékelésre vagy könyvelésre váró készletmozgások: {{count}}",
         followup_due: "Kiküldendő fizetési felszólítások: {{count}}",
@@ -2319,7 +2320,9 @@ export const hu = {
             landed_cost: "Mellékköltség",
             negative_correction: "Negatív készlet korrekciója",
         },
+        failure: { movement: "Mozgás", entry: "Könyvelés" },
         warning: {
+            failures: "Néhány mozgás vagy könyvelés nem sikerült (lásd alább).",
             not_started: "A készletértékelés nincs elindítva.",
             pending_movements: "Vannak még nem értékelt készletmozgások.",
             waiting_entries:
@@ -2387,6 +2390,8 @@ export const hu = {
         original_value: "Bekerülési érték",
         salvage_value: "Maradványérték",
         already_depreciated: "Korábbi értékcsökkenés",
+        dismiss_line: "Nem tárgyi eszköz",
+        depreciated_until: "Értékcsökkentve eddig",
         book_value: "Könyv szerinti érték",
         next: "Következő értékcsökkenés",
         post_until: "Könyvelés eddig",

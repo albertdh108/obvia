@@ -83,6 +83,7 @@ const EMPTY: AssetInput = {
     original_value: "",
     salvage_value: "",
     already_depreciated: "",
+    depreciated_until: null,
     method: "linear",
     method_number: 5,
     method_period: 12,
@@ -105,6 +106,7 @@ function toInput(a: Asset): AssetInput {
         original_value: a.original_value,
         salvage_value: a.salvage_value,
         already_depreciated: a.already_depreciated,
+        depreciated_until: a.depreciated_until ?? null,
         method: a.method,
         method_number: a.method_number,
         method_period: a.method_period,
@@ -428,6 +430,16 @@ export default function AssetEdit() {
                                   </Button>
                               ))
                             : null}
+                        {canPost && status === "close" && !record?.disposal ? (
+                            <Button
+                                variant={
+                                    action === "dispose" ? "default" : "outline"
+                                }
+                                onClick={() => setAction("dispose")}
+                            >
+                                {t("assets.action.dispose")}
+                            </Button>
+                        ) : null}
                         {canPost && status === "paused"
                             ? (["resume", "dispose"] as const).map((key) => (
                                   <Button
@@ -641,6 +653,28 @@ export default function AssetEdit() {
                         {text("original_value")}
                         {text("salvage_value")}
                         {text("already_depreciated")}
+                        {Number(input.already_depreciated.replace(",", ".")) >
+                        0 ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="depreciated-until">
+                                    {t("assets.depreciated_until")}
+                                </Label>
+                                <Input
+                                    id="depreciated-until"
+                                    type="date"
+                                    value={input.depreciated_until ?? ""}
+                                    disabled={!editable}
+                                    onChange={(e) =>
+                                        set({
+                                            depreciated_until:
+                                                e.target.value === ""
+                                                    ? null
+                                                    : e.target.value,
+                                        })
+                                    }
+                                />
+                            </div>
+                        ) : null}
                         <div className="space-y-1">
                             <Label htmlFor="method">{t("assets.method")}</Label>
                             <OptionSelect

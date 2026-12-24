@@ -19,7 +19,8 @@
 
 //! The fixed assets on a real database: a board from a purchase in the
 //! middle of the year, the job that posts once, a sale with a gain, a
-//! modification, a closed VAT period. Needs a scratch database with all
+//! modification, a closed VAT period that does not stop asset entries,
+//! the disposal of a fully depreciated asset. Needs a scratch database with all
 //! tenant migrations and nothing else (`backend/testing/db_tests.sh`).
 
 use crate::tenant::assets::dto::*;
@@ -35,6 +36,9 @@ const ASSET: Uuid = Uuid::from_u128(0x240);
 const DEPRECIATION: Uuid = Uuid::from_u128(0x249);
 const EXPENSE: Uuid = Uuid::from_u128(0x6302);
 const GAIN: Uuid = Uuid::from_u128(0x7630);
+const CAPITAL: Uuid = Uuid::from_u128(0x1000);
+/// The day the tests run on: after every date they post.
+const TODAY: &str = "2030-12-31";
 
 const SEED: &str = r#"
 INSERT INTO users (id, email, first_name, last_name) VALUES
@@ -48,7 +52,8 @@ INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
  ('00000000-0000-0000-0000-000000000249', '249', 'Geboekte afschrijvingen meubilair', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000006302', '6302', 'Afschrijvingen materiële vaste activa', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-000000007630', '7630', 'Meerwaarden op materiële vaste activa', '00000000-0000-0000-0000-000000000001'),
- ('00000000-0000-0000-0000-000000006630', '6630', 'Minderwaarden op materiële vaste activa', '00000000-0000-0000-0000-000000000001');
+ ('00000000-0000-0000-0000-000000006630', '6630', 'Minderwaarden op materiële vaste activa', '00000000-0000-0000-0000-000000000001'),
+ ('00000000-0000-0000-0000-000000001000', '1000', 'Geplaatst kapitaal', '00000000-0000-0000-0000-000000000001');
 INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id) VALUES
  ('00000000-0000-0000-0000-0000000f2026', '2026', '2026-01-01', '2026-12-31', '00000000-0000-0000-0000-000000000001'),
  ('00000000-0000-0000-0000-0000000f2027', '2027', '2027-01-01', '2027-12-31', '00000000-0000-0000-0000-000000000001');
@@ -96,6 +101,7 @@ fn input(
         original_value: value.into(),
         salvage_value: String::new(),
         already_depreciated: String::new(),
+        depreciated_until: None,
         method: "linear".into(),
         method_number: number,
         method_period: period,
@@ -111,7 +117,7 @@ fn input(
 
 async fn post(pool: &PgPool, until: &str) -> crate::tenant::assets::model::PostResult {
     let mut tx = pool.begin().await.unwrap();
-    let r = repo::post_until(&mut tx, None, d(until), USER)
+    let r = repo::post_until(&mut tx, None, d(until), d(TODAY), USER)
         .await
         .unwrap();
     tx.commit().await.unwrap();
@@ -138,7 +144,7 @@ async fn a_purchase_in_the_middle_of_the_year_the_job_and_a_sale_with_a_gain() {
     let draft = repo::save(&mut conn, &degressive, USER).await.unwrap();
     assert_eq!(draft.rule_problems.len(), 1);
     assert!(repo::confirm(&mut conn, draft.head.id).await.is_err());
-    repo::delete(&mut conn, draft.head.id).await.unwrap();
+    repo::delete(&mut conn, draft.head.id, USER).await.unwrap();
 
     // Bought 15 April 2026, 3000, 3 years linear, prorata per day.
     let mut i = input("Server", "2026-04-15", "3000", 3, 12, "daily");
@@ -191,6 +197,7 @@ async fn a_purchase_in_the_middle_of_the_year_the_job_and_a_sale_with_a_gain() {
             sale_account_id: None,
             sale_invoice_id: None,
         },
+        d(TODAY),
         USER,
     )
     .await
@@ -233,7 +240,7 @@ async fn a_purchase_in_the_middle_of_the_year_the_job_and_a_sale_with_a_gain() {
 
 #[tokio::test]
 #[ignore]
-async fn a_closed_vat_period_waits_and_a_modification() {
+async fn a_closed_vat_period_does_not_stop_asset_entries_and_a_modification() {
     let Some(pool) = setup().await else { return };
     let mut conn = pool.acquire().await.unwrap();
 
@@ -255,21 +262,22 @@ async fn a_closed_vat_period_waits_and_a_modification() {
     let total: BigDecimal = asset.lines.iter().map(|l| l.amount.clone()).sum();
     assert_eq!(total, m("1200.00"));
 
-    // The VAT period up to March is closed: nothing is posted.
+    // The VAT period up to March is closed: depreciation carries no VAT,
+    // the six months are posted on their own dates all the same, once.
     sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2026-03-31'")
         .execute(&mut *conn)
         .await
         .unwrap();
     let r = post(&pool, "2026-06-30").await;
-    assert_eq!((r.posted, r.blocked.len()), (0, 1));
-    assert_eq!(balance(&mut conn, EXPENSE, "2026-12-31").await, m("0"));
-
-    // Open again: the six months, once.
-    sqlx::query("UPDATE invoicing_settings SET vat_locked_until = NULL")
-        .execute(&mut *conn)
-        .await
-        .unwrap();
-    assert_eq!(post(&pool, "2026-06-30").await.posted, 6);
+    assert_eq!((r.posted, r.blocked.len()), (6, 0));
+    let dated: Vec<chrono::NaiveDate> = sqlx::query_scalar(
+        "SELECT e.entry_date FROM asset_depreciation_lines l
+         JOIN accounting_entries e ON e.id = l.entry_id ORDER BY e.entry_date LIMIT 1",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(dated, vec![d("2026-01-31")]);
     assert_eq!(post(&pool, "2026-06-30").await.posted, 0);
     let six = balance(&mut conn, EXPENSE, "2026-06-30").await;
 
@@ -286,6 +294,7 @@ async fn a_closed_vat_period_waits_and_a_modification() {
             counter_account_id: None,
             note: String::new(),
         },
+        d(TODAY),
         USER,
     )
     .await
@@ -312,6 +321,27 @@ async fn a_closed_vat_period_waits_and_a_modification() {
     assert_eq!(
         (done.head.status.as_str(), done.book_value.clone()),
         ("close", m("0.00"))
+    );
+
+    // Fully depreciated and closed: it can still be disposed of, once.
+    let dispose = |kind: &str| DisposeInput {
+        id: asset.head.id,
+        date: d("2026-12-31"),
+        kind: kind.into(),
+        sale_amount: String::new(),
+        sale_account_id: None,
+        sale_invoice_id: None,
+    };
+    let disposed = repo::dispose(&mut conn, &dispose("disposed"), d(TODAY), USER)
+        .await
+        .unwrap();
+    assert_eq!(disposed.head.disposal.as_deref(), Some("disposed"));
+    assert_eq!(balance(&mut conn, ASSET, "2026-12-31").await, m("-1200.00"));
+    assert_eq!(balance(&mut conn, DEPRECIATION, "2026-12-31").await, m("0"));
+    assert!(
+        repo::dispose(&mut conn, &dispose("disposed"), d(TODAY), USER)
+            .await
+            .is_err()
     );
 
     // A posted depreciation entry cannot be reversed in the journal.
@@ -344,5 +374,159 @@ async fn a_closed_vat_period_waits_and_a_modification() {
             .execute(&mut *conn)
             .await
             .is_err()
+    );
+}
+
+/// Bought on 15 November 2026 (the date of the purchase invoice); the VAT
+/// is filed and locked through 31 December 2026; the asset is confirmed in
+/// 2027. The line of 31 December 2026 is posted on that day (no VAT on a
+/// depreciation entry), and pause, modify and sell work in a locked period
+/// too. A date after today is refused.
+#[tokio::test]
+#[ignore]
+async fn an_asset_of_a_filed_vat_period() {
+    let Some(pool) = setup().await else { return };
+    let mut conn = pool.acquire().await.unwrap();
+    sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2026-12-31'")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let today = d("2027-02-15");
+    let draft = repo::save(
+        &mut conn,
+        &input("Heftruck", "2026-11-15", "3000", 3, 12, "daily"),
+        USER,
+    )
+    .await
+    .unwrap();
+    let asset = repo::confirm(&mut conn, draft.head.id).await.unwrap();
+    // 47 of 365 days of 1000.
+    assert_eq!(asset.lines[0].line_date, d("2026-12-31"));
+    assert_eq!(asset.lines[0].amount, m("128.77"));
+
+    // Not after today.
+    assert!(
+        repo::post_until(&mut conn, None, d("2027-03-01"), today, USER)
+            .await
+            .is_err()
+    );
+    let r = repo::post_until(&mut conn, None, d("2027-01-31"), today, USER)
+        .await
+        .unwrap();
+    assert_eq!((r.posted, r.blocked.len()), (1, 0));
+    assert_eq!(balance(&mut conn, EXPENSE, "2026-12-31").await, m("128.77"));
+
+    // January 2027 is filed too: pause on its last day (31 of 365 days
+    // posted on that day), resume, modify upwards, sell.
+    sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2027-01-31'")
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let paused = repo::pause(&mut conn, asset.head.id, d("2027-01-31"), today, USER)
+        .await
+        .unwrap();
+    assert_eq!(paused.head.status, "paused");
+    assert_eq!(&paused.depreciated - m("128.77"), m("84.93"));
+    assert!(
+        repo::pause(&mut conn, asset.head.id, d("2027-03-01"), today, USER)
+            .await
+            .is_err()
+    );
+    let resumed = repo::resume(&mut conn, asset.head.id, d("2027-02-01"), USER)
+        .await
+        .unwrap();
+    assert_eq!(resumed.head.status, "open");
+    let modified = repo::modify(
+        &mut conn,
+        &ModifyInput {
+            id: asset.head.id,
+            date: d("2027-01-31"),
+            new_value: (&resumed.book_value + m("500")).to_string(),
+            method_number: 3,
+            counter_account_id: Some(CAPITAL),
+            note: String::new(),
+        },
+        today,
+        USER,
+    )
+    .await
+    .unwrap();
+    assert_eq!(modified.head.original_value, m("3500.00"));
+    assert_eq!(modified.modifications.len(), 3);
+    let sold = repo::dispose(
+        &mut conn,
+        &DisposeInput {
+            id: asset.head.id,
+            date: d("2027-01-31"),
+            kind: "sold".into(),
+            sale_amount: "3400".into(),
+            sale_account_id: None,
+            sale_invoice_id: None,
+        },
+        today,
+        USER,
+    )
+    .await
+    .unwrap();
+    assert_eq!(sold.head.disposal.as_deref(), Some("sold"));
+    assert_eq!(balance(&mut conn, DEPRECIATION, "2027-12-31").await, m("0"));
+    // Gain: 3400 for a book value of 3500 - 213.70.
+    assert_eq!(balance(&mut conn, GAIN, "2027-12-31").await, m("-113.70"));
+    // A date after today is refused for a sale too.
+    let other = repo::save(
+        &mut conn,
+        &input("Kast", "2026-11-15", "900", 3, 12, "daily"),
+        USER,
+    )
+    .await
+    .unwrap();
+    repo::confirm(&mut conn, other.head.id).await.unwrap();
+    assert!(
+        repo::dispose(
+            &mut conn,
+            &DisposeInput {
+                id: other.head.id,
+                date: d("2027-02-16"),
+                kind: "disposed".into(),
+                sale_amount: String::new(),
+                sale_account_id: None,
+                sale_invoice_id: None,
+            },
+            today,
+            USER,
+        )
+        .await
+        .is_err()
+    );
+}
+
+/// An asset taken over from earlier software: 10000 over 5 years from 1
+/// January 2022, 8000 depreciated up to 31 December 2025. One line of 2000
+/// in 2026, none before. Without the date it is refused.
+#[tokio::test]
+#[ignore]
+async fn an_asset_taken_over_with_depreciation_up_to_a_date() {
+    let Some(pool) = setup().await else { return };
+    let mut conn = pool.acquire().await.unwrap();
+    let mut i = input("Machine", "2022-01-01", "10000", 5, 12, "daily");
+    i.already_depreciated = "8000".into();
+    assert!(repo::save(&mut conn, &i, USER).await.is_err());
+    i.depreciated_until = Some(d("2025-12-31"));
+    let draft = repo::save(&mut conn, &i, USER).await.unwrap();
+    let asset = repo::confirm(&mut conn, draft.head.id).await.unwrap();
+    let lines: Vec<_> = asset
+        .lines
+        .iter()
+        .map(|l| (l.period_start, l.line_date, l.amount.clone()))
+        .collect();
+    assert_eq!(
+        lines,
+        vec![(d("2026-01-01"), d("2026-12-31"), m("2000.00"))]
+    );
+    assert_eq!(post(&pool, "2026-12-31").await.posted, 1);
+    let done = repo::get(&mut conn, asset.head.id).await.unwrap();
+    assert_eq!(
+        (done.head.status.as_str(), done.book_value.clone()),
+        ("close", m("0.00"))
     );
 }

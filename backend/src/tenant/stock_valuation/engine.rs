@@ -68,7 +68,7 @@ pub struct OpenLayer {
     pub remaining_value: BigDecimal,
 }
 
-/// An outgoing layer that took more than the layers held (FIFO only):
+/// An outgoing layer that took more than the layers held (FIFO and AVCO):
 /// `remaining_qty` is negative, `unit_cost` the estimate it was valued at.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NegativeLayer {
@@ -251,27 +251,46 @@ impl ProductState {
                 }
             }
             CostMethod::Average | CostMethod::Standard => {
-                let price = match self.method {
-                    CostMethod::Average => self.average(),
-                    _ => self.cost.clone(),
+                let average = self.method == CostMethod::Average;
+                let price = if average {
+                    self.average()
+                } else {
+                    self.cost.clone()
+                };
+                let on_hand = if self.quantity > BigDecimal::zero() {
+                    self.quantity.clone()
+                } else {
+                    BigDecimal::zero()
+                };
+                // AVCO: what is not on hand is negative stock, valued at
+                // the average now and corrected at the next receipt (Odoo
+                // runs `_run_fifo_vacuum` for AVCO as for FIFO).
+                let missing = if average && *quantity > on_hand {
+                    quantity - &on_hand
+                } else {
+                    BigDecimal::zero()
                 };
                 // The last units on hand take the whole value left (no
                 // rounding rest stays behind).
-                let value = if self.method == CostMethod::Average
-                    && *quantity == self.quantity
-                    && self.quantity > BigDecimal::zero()
-                {
-                    self.value.clone()
+                let value = if average && on_hand > BigDecimal::zero() && *quantity >= on_hand {
+                    &self.value + money(&(&price * &missing))
                 } else {
                     money(&(&price * quantity))
                 };
                 let (takes, _, _) = self.take_fifo(quantity);
+                if missing > BigDecimal::zero() {
+                    self.negatives.push(NegativeLayer {
+                        id,
+                        remaining_qty: -missing.clone(),
+                        unit_cost: price.clone(),
+                    });
+                }
                 // What is left of the layers is worth the new unit value.
                 Outgoing {
                     value,
                     unit_cost: price,
                     takes,
-                    missing: BigDecimal::zero(),
+                    missing,
                 }
             }
         };
@@ -305,7 +324,9 @@ impl ProductState {
     }
 
     /// An incoming movement of `quantity` at `unit_cost` (standard: the
-    /// standard price). A FIFO receipt first covers negative layers.
+    /// standard price). A FIFO or AVCO receipt first covers negative
+    /// layers: the difference between their estimate and the receipt's
+    /// price is a correction on them (to the cost of goods sold).
     pub fn incoming(
         &mut self,
         id: Uuid,
@@ -320,7 +341,7 @@ impl ProductState {
         let mut remaining_qty = quantity.clone();
         let mut remaining_value = value.clone();
         let mut vacuum = Vec::new();
-        if self.method == CostMethod::Fifo {
+        if self.method != CostMethod::Standard {
             for negative in self.negatives.iter_mut() {
                 if remaining_qty <= BigDecimal::zero() {
                     break;
@@ -429,6 +450,47 @@ mod tests {
         assert_eq!(p.value, d("35.00"));
         assert_eq!(p.open[0].id, id(2));
         assert_eq!(p.cost, d("7.0000"));
+    }
+
+    /// AVCO with negative stock (Odoo `_run_fifo_vacuum` for average cost):
+    /// out 5 with nothing on hand at the cost 10 (value -50), then in 5 at
+    /// 12 (+60): the out is corrected by -10 to the cost of goods sold, and
+    /// the product ends at quantity 0, value 0.
+    #[test]
+    fn average_negative_stock_corrected_at_the_next_receipt() {
+        let mut p = ProductState::new(CostMethod::Average, d("10"));
+        let out = p.outgoing(id(1), &d("5"));
+        assert_eq!(out.value, d("50.00"));
+        assert_eq!(out.missing, d("5"));
+        assert_eq!(p.negatives.len(), 1);
+        let incoming = p.incoming(id(2), &d("5"), &d("12"));
+        assert_eq!(incoming.value, d("60.00"));
+        assert_eq!(incoming.vacuum.len(), 1);
+        assert_eq!(incoming.vacuum[0].negative_id, id(1));
+        assert_eq!(incoming.vacuum[0].correction, d("-10.00"));
+        assert_eq!(incoming.remaining_qty, d("0"));
+        assert!(p.negatives.is_empty());
+        assert!(p.open.is_empty());
+        assert_eq!(p.quantity, d("0"));
+        assert_eq!(p.value, d("0.00"));
+    }
+
+    /// AVCO: 3 on hand at 10, 5 out: the 3 take their value (30), the 2
+    /// missing the average (20); a receipt of 4 at 11 corrects the 2 by -2
+    /// and keeps 2 at 22.
+    #[test]
+    fn average_out_beyond_the_stock_on_hand() {
+        let mut p = ProductState::new(CostMethod::Average, d("0"));
+        p.incoming(id(1), &d("3"), &d("10"));
+        let out = p.outgoing(id(2), &d("5"));
+        assert_eq!(out.value, d("50.00"));
+        assert_eq!(out.missing, d("2"));
+        assert_eq!(p.quantity, d("-2"));
+        let incoming = p.incoming(id(3), &d("4"), &d("11"));
+        assert_eq!(incoming.vacuum[0].correction, d("-2.00"));
+        assert_eq!(p.quantity, d("2"));
+        assert_eq!(p.value, d("22.00"));
+        assert_eq!(p.cost, d("11.0000"));
     }
 
     /// Odoo `test_fifo_perpetual_3` (stock_account, LGPL-3.0): 10 at 100,

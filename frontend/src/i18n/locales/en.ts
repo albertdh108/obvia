@@ -182,6 +182,7 @@ export const en: Translation = {
     todo: {
         assets_to_confirm: "Assets to confirm: {{count}}",
         depreciation_due: "Depreciation entries to post: {{count}}",
+        stock_valuation_failed: "Stock valuation failures: {{count}}",
         stock_valuation_waiting:
             "Stock moves waiting for valuation or posting: {{count}}",
         followup_due: "Follow-ups to send: {{count}}",
@@ -2309,7 +2310,9 @@ export const en: Translation = {
             landed_cost: "Landed cost",
             negative_correction: "Negative stock correction",
         },
+        failure: { movement: "Move", entry: "Entry" },
         warning: {
+            failures: "Some moves or entries failed (see below).",
             not_started: "Stock valuation has not started.",
             pending_movements: "There are stock moves not valued yet.",
             waiting_entries:
@@ -2378,6 +2381,8 @@ export const en: Translation = {
         original_value: "Original value",
         salvage_value: "Not depreciable value",
         already_depreciated: "Depreciation before Obvia",
+        dismiss_line: "Not an asset",
+        depreciated_until: "Depreciated up to",
         book_value: "Book value",
         next: "Next depreciation",
         post_until: "Post up to",

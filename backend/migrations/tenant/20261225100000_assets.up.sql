@@ -82,8 +82,11 @@ CREATE TABLE assets (
     end_date                 date,
     original_value           numeric(15, 2) NOT NULL CHECK (original_value > 0),
     salvage_value            numeric(15, 2) NOT NULL DEFAULT 0 CHECK (salvage_value >= 0),
-    -- Depreciation booked before Obvia (Odoo: already depreciated amount).
+    -- Depreciation booked before Obvia (OCA: depreciation lines marked as
+    -- booked in an earlier software), up to and including
+    -- depreciated_until: the board starts the day after.
     already_depreciated      numeric(15, 2) NOT NULL DEFAULT 0 CHECK (already_depreciated >= 0),
+    depreciated_until        date,
     method                   varchar(30)    NOT NULL
         CHECK (method IN ('linear', 'degressive', 'degressive_then_linear')),
     method_number            integer        NOT NULL CHECK (method_number BETWEEN 1 AND 1200),
@@ -99,6 +102,8 @@ CREATE TABLE assets (
     paused_on                date,
     -- Depreciation goes on from this day after a pause.
     resumed_on               date,
+    -- The days of all pauses: the end date moves by them.
+    paused_days              integer        NOT NULL DEFAULT 0 CHECK (paused_days >= 0),
     disposal_date            date,
     sale_amount              numeric(15, 2),
     sale_account_id          uuid REFERENCES accounting_accounts (id),
@@ -109,6 +114,7 @@ CREATE TABLE assets (
     created_at               timestamptz    NOT NULL DEFAULT now(),
     updated_at               timestamptz    NOT NULL DEFAULT now(),
     CHECK (salvage_value + already_depreciated <= original_value),
+    CHECK (already_depreciated = 0 OR depreciated_until IS NOT NULL),
     CHECK ((status = 'draft' OR status = 'cancelled') OR end_date IS NOT NULL),
     CHECK ((disposal IS NOT NULL) = (disposal_date IS NOT NULL)),
     CHECK (disposal IS NULL OR status = 'close')
@@ -128,6 +134,8 @@ CREATE TABLE asset_depreciation_lines (
     period_start date         NOT NULL,
     line_date  date           NOT NULL,
     amount     numeric(15, 2) NOT NULL,
+    -- depreciation: a line of the board; decrease: a lower value by Modify.
+    kind       varchar(20)    NOT NULL DEFAULT 'depreciation' CHECK (kind IN ('depreciation', 'decrease')),
     entry_id   uuid UNIQUE REFERENCES accounting_entries (id),
     posted_at  timestamptz,
     CHECK ((entry_id IS NULL) = (posted_at IS NULL)),
@@ -162,8 +170,27 @@ CREATE TABLE asset_modifications (
     new_value     numeric(15, 2),
     old_end_date  date,
     new_end_date  date,
+    -- The rise of the gross value (an increase by Modify), for the register.
+    gross_increase numeric(15, 2) NOT NULL DEFAULT 0,
     entry_id      uuid REFERENCES accounting_entries (id),
     note          text           NOT NULL DEFAULT '',
     created_by_id uuid           NOT NULL REFERENCES users (id),
     created_at    timestamptz    NOT NULL DEFAULT now()
 );
+
+-- Purchase lines that are not to become an asset: dismissed by a user, or
+-- the line of a draft asset that was deleted (the automatic creation does
+-- not make it again).
+CREATE TABLE asset_purchase_dismissals (
+    purchase_invoice_line_id uuid PRIMARY KEY REFERENCES purchase_invoice_lines (id) ON DELETE CASCADE,
+    dismissed_by_id          uuid        NOT NULL REFERENCES users (id),
+    dismissed_at             timestamptz NOT NULL DEFAULT now()
+);
+
+-- Depreciation, Modify and Sell or Dispose entries carry no VAT (a sale
+-- keeps its VAT on the sales invoice): they keep their date in a closed
+-- VAT period, as the year-end entries do; an open fiscal year is still
+-- needed.
+ALTER TABLE accounting_entries DROP CONSTRAINT accounting_entries_kind_check;
+ALTER TABLE accounting_entries ADD CONSTRAINT accounting_entries_kind_check
+    CHECK (kind IN ('allocation', 'opening', 'opening_balance', 'stock_closing', 'stock_valuation', 'asset'));

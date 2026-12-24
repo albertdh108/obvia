@@ -213,10 +213,22 @@ pub struct ValuationReport {
     pub total: BigDecimal,
     pub accounts: Vec<Reconciliation>,
     /// Codes: not_started, pending_movements, waiting_entries,
-    /// accounts_differ, quantity_differs.
+    /// accounts_differ, quantity_differs, failures.
     pub warnings: Vec<String>,
     pub pending_movements: i64,
     pub waiting_entries: i64,
+    /// What the valuation could not do, with the reason.
+    pub failures: Vec<ValuationFailure>,
+}
+
+/// A movement not valued or an entry not posted, with the reason.
+#[derive(Clone, Debug, Serialize, FromRow, ToSchema)]
+pub struct ValuationFailure {
+    /// movement or entry.
+    pub kind: String,
+    pub product_name: String,
+    pub date: NaiveDate,
+    pub error: String,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -248,6 +260,9 @@ pub struct RunResult {
 pub struct TodoCount {
     pub pending_movements: i64,
     pub waiting_entries: i64,
+    /// Movements that could not be valued and entries that could not be
+    /// posted (the reasons are on the report).
+    pub failed: i64,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]

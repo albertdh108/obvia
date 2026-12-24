@@ -416,6 +416,24 @@ pub async fn pack_for(conn: &mut PgConnection) -> RepositoryResult<&'static dyn 
     Ok(pack_of(country.as_deref(), confirmed))
 }
 
+/// The company's time zone: the pack's, else Europe/Brussels (the
+/// companies without a known country are the Belgian ones of before the
+/// packs). The day of a stock movement and of the jobs is taken in it.
+pub async fn company_time_zone(conn: &mut PgConnection) -> RepositoryResult<chrono_tz::Tz> {
+    let pack = pack_for(conn).await?;
+    Ok(pack
+        .setup()
+        .and_then(|s| s.time_zone.as_deref())
+        .and_then(|tz| tz.parse().ok())
+        .unwrap_or(chrono_tz::Europe::Brussels))
+}
+
+/// Today in the company's time zone.
+pub async fn company_today(conn: &mut PgConnection) -> RepositoryResult<NaiveDate> {
+    let tz = company_time_zone(conn).await?;
+    Ok(chrono::Utc::now().with_timezone(&tz).date_naive())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

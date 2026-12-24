@@ -26,10 +26,16 @@
 //! its board cases. The names are Odoo's (`linear`, `degressive`,
 //! `degressive_then_linear`).
 //!
-//! A board starts on `from` (the prorata date, or the day after the last
-//! posted line) and ends on `end`; the amount to spread is the residual
-//! value. Lines are dated on the last day of each period (month or fiscal
-//! year), the last line takes what rounding left.
+//! A board starts on `from` (the prorata date, the day after the last
+//! posted line or after the depreciation taken over) and ends on `end`;
+//! the amount to spread is the residual value. Lines are dated on the last
+//! day of each period (month or fiscal year).
+//!
+//! Linear follows Odoo's "constant periods": the residual over the
+//! remaining duration (`units`, in whole periods) is the amount of a whole
+//! period; the first period gets its part per day, the last line takes
+//! what is left. So every whole year is exactly the base over the number
+//! of years, also in a leap year.
 
 use crate::tenant::stock_valuation::engine::money;
 use bigdecimal::{BigDecimal, Zero};
@@ -185,6 +191,18 @@ fn weight(period: (NaiveDate, NaiveDate), params: &Params) -> BigDecimal {
     BigDecimal::from(days(period.0, period.1)) / BigDecimal::from(full)
 }
 
+/// The duration from `from` to `to` in whole periods (a partial period
+/// by its days, see [`weight`]).
+pub fn units(from: NaiveDate, to: NaiveDate, params: &Params) -> BigDecimal {
+    if from > to {
+        return BigDecimal::zero();
+    }
+    periods(from, to, params)
+        .into_iter()
+        .map(|p| weight(p, params))
+        .sum()
+}
+
 /// The part of a fiscal year the periods cover (1: the whole year).
 fn year_fraction(periods: &[(NaiveDate, NaiveDate)], params: &Params) -> BigDecimal {
     match params.prorata {
@@ -228,14 +246,81 @@ fn spread(amount: &BigDecimal, periods: &[(NaiveDate, NaiveDate)], params: &Para
     out
 }
 
-/// The board from `from` to `end` for a residual value of `residual`.
-pub fn board(from: NaiveDate, end: NaiveDate, residual: &BigDecimal, params: &Params) -> Vec<Line> {
+/// Linear: a whole period carries `amount / units`, a partial one its part
+/// of it; the last period takes the rest (never more than what is left).
+fn spread_linear(
+    amount: &BigDecimal,
+    periods: &[(NaiveDate, NaiveDate)],
+    units: &BigDecimal,
+    params: &Params,
+) -> Vec<Line> {
+    let weights: Vec<BigDecimal> = periods.iter().map(|p| weight(*p, params)).collect();
+    let units = if *units > BigDecimal::zero() {
+        units.clone()
+    } else {
+        weights.iter().sum()
+    };
+    let mut left = amount.clone();
+    let mut out = Vec::new();
+    for (i, (p, w)) in periods.iter().zip(&weights).enumerate() {
+        let value = if i + 1 == periods.len() || units.is_zero() {
+            left.clone()
+        } else {
+            let v = money(&(amount * w / &units));
+            if v > left { left.clone() } else { v }
+        };
+        left -= &value;
+        out.push(Line {
+            start: p.0,
+            date: p.1,
+            amount: value,
+        });
+    }
+    out
+}
+
+/// Where the board starts within its first fiscal year, for degressive
+/// depreciation: the year's amount is computed on the residual at the
+/// start of that year (or of the depreciation, when it began in it), not
+/// on what is left at `from`.
+#[derive(Clone, Debug)]
+pub struct YearStart {
+    /// The residual value at the start of the year (or of depreciation).
+    pub residual: BigDecimal,
+    /// The depreciation of this year already posted before `from`.
+    pub done: BigDecimal,
+    /// The first day of depreciation in this year.
+    pub first: NaiveDate,
+}
+
+impl YearStart {
+    /// A board that starts on `from` with nothing posted in the year.
+    pub fn fresh(from: NaiveDate, residual: &BigDecimal) -> Self {
+        YearStart {
+            residual: residual.clone(),
+            done: BigDecimal::zero(),
+            first: from,
+        }
+    }
+}
+
+/// The board from `from` to `end` for a residual value of `residual`;
+/// `units` is the remaining duration in whole periods (linear), `year` the
+/// state of the first fiscal year (degressive).
+pub fn board(
+    from: NaiveDate,
+    end: NaiveDate,
+    residual: &BigDecimal,
+    units: &BigDecimal,
+    year_start: &YearStart,
+    params: &Params,
+) -> Vec<Line> {
     if *residual <= BigDecimal::zero() || from > end {
         return Vec::new();
     }
     let all = periods(from, end, params);
     match params.method {
-        Method::Linear => spread(residual, &all, params),
+        Method::Linear => spread_linear(residual, &all, units, params),
         Method::Degressive | Method::DegressiveThenLinear => {
             // Per fiscal year: the year's amount on the residual at its
             // start, spread over its periods.
@@ -256,8 +341,28 @@ pub fn board(from: NaiveDate, end: NaiveDate, residual: &BigDecimal, params: &Pa
                 if left <= BigDecimal::zero() {
                     break;
                 }
-                let fraction = year_fraction(year, params);
-                let degressive = &left * &params.factor * &fraction;
+                // The first year: on its residual at the start, for the
+                // whole part of the year depreciated, minus what is
+                // posted already.
+                let (base, fraction, done) = if i == 0 {
+                    let first = year_start
+                        .first
+                        .max(fiscal_year_start(year[0].0, params.year_end))
+                        .min(year[0].0);
+                    let covered = periods(first, year[year.len() - 1].1, params);
+                    (
+                        year_start.residual.clone(),
+                        year_fraction(&covered, params),
+                        year_start.done.clone(),
+                    )
+                } else {
+                    (
+                        left.clone(),
+                        year_fraction(year, params),
+                        BigDecimal::zero(),
+                    )
+                };
+                let degressive = &base * &params.factor * &fraction;
                 let amount = if i + 1 == count {
                     left.clone()
                 } else {
@@ -272,9 +377,11 @@ pub fn board(from: NaiveDate, end: NaiveDate, residual: &BigDecimal, params: &Pa
                         }
                         _ => degressive,
                     };
-                    let candidate = money(&candidate);
+                    let candidate = money(&(candidate - done));
                     if candidate > left {
                         left.clone()
+                    } else if candidate < BigDecimal::zero() {
+                        BigDecimal::zero()
                     } else {
                         candidate
                     }
@@ -331,6 +438,19 @@ mod tests {
         }
     }
 
+    /// A new board of `n` periods.
+    fn new_board(from: NaiveDate, end: NaiveDate, residual: &str, n: u32, p: &Params) -> Vec<Line> {
+        let residual = m(residual);
+        board(
+            from,
+            end,
+            &residual,
+            &BigDecimal::from(n),
+            &YearStart::fresh(from, &residual),
+            p,
+        )
+    }
+
     fn amounts(lines: &[Line]) -> Vec<BigDecimal> {
         lines.iter().map(|l| l.amount.clone()).collect()
     }
@@ -342,10 +462,10 @@ mod tests {
     fn oca_nonprorata_basic() {
         let p = params(Method::Linear, 12, Prorata::None, "0", "0");
         let start = first_day(d("2026-01-01"), &p);
-        let laptop = board(start, end_date(d("2026-01-01"), 3, &p), &m("1500"), &p);
+        let laptop = new_board(start, end_date(d("2026-01-01"), 3, &p), "1500", 3, &p);
         assert_eq!(amounts(&laptop), [m("500.00"), m("500.00"), m("500.00")]);
         assert_eq!(laptop[0].date, d("2026-12-31"));
-        let car = board(start, end_date(d("2026-01-01"), 5, &p), &m("10000"), &p);
+        let car = new_board(start, end_date(d("2026-01-01"), 5, &p), "10000", 5, &p);
         assert_eq!(car.len(), 5);
         assert!(car.iter().all(|l| l.amount == m("2000.00")));
     }
@@ -363,7 +483,7 @@ mod tests {
         );
         let start = first_day(d("2026-07-07"), &p);
         assert_eq!(start, d("2026-01-01"));
-        let lines = board(start, end_date(d("2026-07-07"), 5, &p), &m("1000"), &p);
+        let lines = new_board(start, end_date(d("2026-07-07"), 5, &p), "1000", 5, &p);
         assert_eq!(
             amounts(&lines),
             [m("400.00"), m("240.00"), m("200.00"), m("160.00")]
@@ -378,7 +498,7 @@ mod tests {
         let p = params(Method::Linear, 1, Prorata::Daily, "0", "0");
         let end = end_date(d("2019-07-07"), 60, &p);
         assert_eq!(end, d("2024-07-06"));
-        let lines = board(d("2019-07-07"), end, &m("3333"), &p);
+        let lines = new_board(d("2019-07-07"), end, "3333", 60, &p);
         assert_eq!(lines.len(), 61);
         assert_eq!(lines[0].amount, m("44.80"));
         assert!(lines[1..60].iter().all(|l| l.amount == m("55.55")));
@@ -395,7 +515,7 @@ mod tests {
         let p = params(Method::Linear, 12, Prorata::Daily, "0", "0");
         let end = end_date(d("2026-04-01"), 5, &p);
         assert_eq!(end, d("2031-03-31"));
-        let lines = board(d("2026-04-01"), end, &m("10000"), &p);
+        let lines = new_board(d("2026-04-01"), end, "10000", 5, &p);
         assert_eq!(
             amounts(&lines),
             [
@@ -411,11 +531,89 @@ mod tests {
         assert_eq!(lines[5].date, d("2031-03-31"));
     }
 
+    /// Bought on 1 April 2027: the first year is not a leap year, the last
+    /// (2032) is. Every whole year is still exactly 10000 / 5 = 2000; the
+    /// last line takes the rest.
+    #[test]
+    fn whole_years_are_exact_also_with_a_leap_year_at_the_end() {
+        let p = params(Method::Linear, 12, Prorata::Daily, "0", "0");
+        let end = end_date(d("2027-04-01"), 5, &p);
+        assert_eq!(end, d("2032-03-31"));
+        let lines = new_board(d("2027-04-01"), end, "10000", 5, &p);
+        assert_eq!(
+            amounts(&lines),
+            [
+                m("1506.85"),
+                m("2000.00"),
+                m("2000.00"),
+                m("2000.00"),
+                m("2000.00"),
+                m("493.15")
+            ]
+        );
+        // Without the fixed duration the weights add up to more than 5
+        // (91 of 366 days in 2032): a whole year would be 1999.18.
+        assert!(units(d("2027-04-01"), end, &p) > 5);
+    }
+
+    /// An asset taken over: 10000 over 5 years from 1 January 2022, 8000
+    /// depreciated up to 31 December 2025 in the earlier software. The
+    /// board starts the day after, on the residual 2000 over the remaining
+    /// year: one line of 2000 in 2026.
+    #[test]
+    fn taken_over_with_depreciation_up_to_a_date() {
+        let p = params(Method::Linear, 12, Prorata::Daily, "0", "0");
+        let first = first_day(d("2022-01-01"), &p);
+        let end = end_date(d("2022-01-01"), 5, &p);
+        let done = units(first, d("2025-12-31"), &p);
+        assert_eq!(done, BigDecimal::from(4));
+        let remaining = BigDecimal::from(5) - done;
+        let residual = m("2000");
+        let lines = board(
+            d("2026-01-01"),
+            end,
+            &residual,
+            &remaining,
+            &YearStart::fresh(d("2026-01-01"), &residual),
+            &p,
+        );
+        assert_eq!(amounts(&lines), [m("2000.00")]);
+        assert_eq!(lines[0].start, d("2026-01-01"));
+        assert_eq!(lines[0].date, d("2026-12-31"));
+    }
+
+    /// Degressive, computed again in the middle of a year (after a pause
+    /// or a modification): the year's amount is on the residual at the
+    /// start of the year (1000 at 40 % = 400), minus the 200 posted in the
+    /// first half, not 40 % of what is left at the day.
+    #[test]
+    fn degressive_again_in_the_middle_of_the_year() {
+        let p = params(Method::Degressive, 12, Prorata::None, "0.40", "200");
+        let end = end_date(d("2026-01-01"), 5, &p);
+        let residual = m("800");
+        let lines = board(
+            d("2026-07-01"),
+            end,
+            &residual,
+            &BigDecimal::zero(),
+            &YearStart {
+                residual: m("1000"),
+                done: m("200"),
+                first: d("2026-01-01"),
+            },
+            &p,
+        );
+        assert_eq!(lines[0].amount, m("200.00"));
+        assert_eq!(lines[0].date, d("2026-12-31"));
+        // 2027: 40 % of 600.
+        assert_eq!(lines[1].amount, m("240.00"));
+    }
+
     #[test]
     fn degressive_prorata_and_the_last_year_takes_the_rest() {
         let p = params(Method::Degressive, 12, Prorata::Daily, "0.40", "0");
         let end = end_date(d("2019-07-01"), 5, &p);
-        let lines = board(d("2019-07-01"), end, &m("1000"), &p);
+        let lines = new_board(d("2019-07-01"), end, "1000", 5, &p);
         // 184 of 365 days at 40 %.
         assert_eq!(lines[0].amount, m("201.64"));
         assert_eq!(lines[1].amount, m("319.34"));

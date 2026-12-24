@@ -225,6 +225,7 @@ mod tests {
             warnings: vec!["accounts_differ".into()],
             pending_movements: 0,
             waiting_entries: 0,
+            failures: Vec::new(),
         };
         let csv = crate::common::i18n::scope(Lang::En, async { table(&report, true).csv() }).await;
         assert!(csv.contains("'=cmd;Alles;FIFO;5.00;7.0000;35.00"));

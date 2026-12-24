@@ -235,7 +235,7 @@ pub async fn products<A: AppStateInterface>(
     summary = "Save the valuation data of a product",
     request_body = ProductInput,
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::tenant::stock_valuation::model::ProductValuation>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
 )]
 pub async fn save_product<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
@@ -412,10 +412,11 @@ pub async fn count<A: AppStateInterface>(
         let _ = &c;
         repo::todo(conn(&mut tx))
             .await
-            .map(|(pending_movements, waiting_entries)| {
+            .map(|(pending_movements, waiting_entries, failed)| {
                 crate::tenant::stock_valuation::model::TodoCount {
                     pending_movements,
                     waiting_entries,
+                    failed,
                 }
             })
     })

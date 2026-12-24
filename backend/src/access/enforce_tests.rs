@@ -236,7 +236,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
         assert_eq!(body["error"]["permission"], permission.to_string());
         refused += 1;
     }
-    assert_eq!(refused, 337);
+    assert_eq!(refused, 338);
 }
 
 /// Every standard role against every route: allowed exactly when the role

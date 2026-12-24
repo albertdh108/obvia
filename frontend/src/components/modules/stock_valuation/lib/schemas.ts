@@ -177,6 +177,14 @@ export const reportSchema = z.looseObject({
         }),
     ),
     warnings: z.array(z.string()),
+    failures: z.array(
+        z.looseObject({
+            kind: z.string(),
+            product_name: z.string(),
+            date: z.string(),
+            error: z.string(),
+        }),
+    ),
 });
 
 export const openingSchema = z.looseObject({
@@ -203,6 +211,7 @@ export const runResultSchema = z.looseObject({
 export const todoCountSchema = z.looseObject({
     pending_movements: z.number(),
     waiting_entries: z.number(),
+    failed: z.number(),
 });
 
 const response = <T extends z.ZodType>(data: T) =>

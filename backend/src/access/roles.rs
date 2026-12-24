@@ -99,7 +99,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V]),
-            // Decision 29 (proposed): stock valuation and fixed assets.
+            // Decision 29: stock valuation and fixed assets.
             (StockValuation, &[V, C, U, D, P, CL, E, AD]),
             (Assets, &[V, C, D, P, E, AD]),
             (Work, &[V]),
@@ -166,7 +166,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V]),
-            // Decision 29 (proposed): draft landed costs and the product
+            // Decision 29: draft landed costs and the product
             // data of the valuation; validating is post.
             (StockValuation, &[V, C, U, D]),
         ]),
@@ -454,7 +454,7 @@ mod tests {
         }
     }
 
-    /// Decision 29 (proposed, waiting for the owner): stock valuation and
+    /// Decision 29 (approved by the owner, 24 Dec 2026): stock valuation and
     /// fixed assets.
     #[test]
     fn valuation_and_asset_rights() {

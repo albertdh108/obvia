@@ -276,6 +276,7 @@ pub(crate) struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::assets::handler::dispose,
         crate::tenant::assets::handler::purchase_lines,
         crate::tenant::assets::handler::from_purchase,
+        crate::tenant::assets::handler::dismiss_purchase_line,
         crate::tenant::assets::handler::register,
         crate::tenant::assets::handler::count,
         crate::tenant::assets::handler::register_csv,
@@ -561,7 +562,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 355);
+        assert_eq!(paths.len(), 356);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -595,7 +596,7 @@ mod tests {
             ("/api/followup/", 14),
             ("/api/stock_valuation/", 14),
             ("/api/landed_costs/", 7),
-            ("/api/assets/", 20),
+            ("/api/assets/", 21),
             ("/api/partner_reports/", 6),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),

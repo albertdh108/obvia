@@ -214,6 +214,7 @@ POST   /api/assets/models/from_template assets:administer
 POST   /api/assets/modify assets:post
 POST   /api/assets/pause assets:post
 POST   /api/assets/post_until assets:post
+POST   /api/assets/purchase_lines/dismiss assets:delete
 POST   /api/assets/resume assets:post
 POST   /api/assets/save assets:create
 POST   /api/bank_statements/import bank:create

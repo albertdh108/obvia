@@ -253,7 +253,7 @@ describe("the lines of to do", () => {
                 vat: null,
                 transitional: 0,
                 assets: { toConfirm: 2, dueLines: 5 },
-                stockValuation: { pending: 1, waiting: 2 },
+                stockValuation: { pending: 1, waiting: 2, failed: 4 },
             },
             (date) => date,
         );
@@ -261,6 +261,7 @@ describe("the lines of to do", () => {
             ["assets_to_confirm", "/targyi-eszkoz/lista", { count: 2 }],
             ["depreciation_due", "/targyi-eszkoz/lista", { count: 5 }],
             ["stock_valuation", "/keszletertekeles", { count: 3 }],
+            ["stock_valuation_failed", "/keszletertekeles", { count: 4 }],
         ]);
         expect(
             todoLines(
@@ -269,7 +270,7 @@ describe("the lines of to do", () => {
                     vat: null,
                     transitional: 0,
                     assets: { toConfirm: 0, dueLines: 0 },
-                    stockValuation: { pending: 0, waiting: 0 },
+                    stockValuation: { pending: 0, waiting: 0, failed: 0 },
                 },
                 (date) => date,
             ),

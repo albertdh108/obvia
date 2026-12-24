@@ -235,8 +235,7 @@ pub async fn delete<A: AppStateInterface>(
     ValidJson(input): ValidJson<IdInput>,
 ) -> HandlerResult {
     run!(app_state, claims, StatusCode::OK, |tx, c| {
-        let _ = &c;
-        repo::delete(conn(&mut tx), input.id).await
+        repo::delete(conn(&mut tx), input.id, c.sub).await
     })
 }
 
@@ -276,6 +275,7 @@ pub async fn pause<A: AppStateInterface>(
         conn(&mut tx),
         input.id,
         input.date,
+        c.today,
         c.sub
     )
     .await)
@@ -320,6 +320,7 @@ pub async fn post_until<A: AppStateInterface>(
         conn(&mut tx),
         input.id,
         input.date,
+        c.today,
         c.sub
     )
     .await)
@@ -341,6 +342,7 @@ pub async fn modify<A: AppStateInterface>(
     run!(app_state, claims, StatusCode::OK, |tx, c| repo::modify(
         conn(&mut tx),
         &input,
+        c.today,
         c.sub
     )
     .await)
@@ -362,6 +364,7 @@ pub async fn dispose<A: AppStateInterface>(
     run!(app_state, claims, StatusCode::OK, |tx, c| repo::dispose(
         conn(&mut tx),
         &input,
+        c.today,
         c.sub
     )
     .await)
@@ -381,6 +384,24 @@ pub async fn purchase_lines<A: AppStateInterface>(
     run!(app_state, claims, StatusCode::OK, |tx, c| {
         let _ = &c;
         repo::purchase_candidates(conn(&mut tx)).await
+    })
+}
+
+#[utoipa::path(
+    post, path = "/api/assets/purchase_lines/dismiss", tag = "Assets",
+    summary = "Dismiss a purchase invoice line: it does not become an asset (also not automatically)",
+    request_body = LineInput,
+    security(("bearer_auth" = [])),
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+)]
+pub async fn dismiss_purchase_line<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    ValidJson(input): ValidJson<LineInput>,
+) -> HandlerResult {
+    run!(app_state, claims, StatusCode::OK, |tx, c| {
+        repo::dismiss_purchase_line(conn(&mut tx), input.line_id, c.sub).await
     })
 }
 

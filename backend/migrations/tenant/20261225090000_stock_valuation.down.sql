@@ -18,6 +18,7 @@
  */
 
 DROP TABLE IF EXISTS stock_valuation_closings;
+DROP TABLE IF EXISTS stock_valuation_failures;
 -- Posted closing entries keep their kind (posted entries do not change).
 ALTER TABLE accounting_entries DROP CONSTRAINT accounting_entries_kind_check;
 ALTER TABLE accounting_entries ADD CONSTRAINT accounting_entries_kind_check

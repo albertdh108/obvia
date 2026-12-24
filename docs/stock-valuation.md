@@ -44,6 +44,16 @@ made, under one lock per company; repeating it does nothing
 price, or the product's cost when it has none. A valued movement can no
 longer be deleted.
 
+Each movement and each entry is done in its own savepoint: one that fails
+(for example a receipt in another currency) is stored in
+`stock_valuation_failures` (or `entry_error` on the layer) and tried again
+at each run; the later movements of that product wait, the other products
+go on. The report and the dashboard show the failures.
+
+A movement's day is its date in the company's time zone (the pack's
+`time_zone`, Europe/Brussels for Belgium), for the layers, the report and
+the opening.
+
 ## Starting
 
 Nothing changes for a company until it sets a start date in the settings:
@@ -52,7 +62,8 @@ that day comes in through the opening stock screen (proposed per product
 with the quantity on hand, the unit cost filled in by the user): one layer
 per product on the start date. For automated categories the opening is
 booked only when asked: usually the stock account already holds the
-balance. Nothing is back-filled automatically.
+balance. Nothing is back-filled automatically. The opening is done once
+per product: a product with an opening layer is refused.
 
 ## Entries
 
@@ -62,7 +73,11 @@ balance. Nothing is back-filled automatically.
 | Delivery | Dr output (6094), Cr stock (340) | none |
 | Price difference | Dr/Cr stock for the part in stock, output for the part sold, against the input account | the layer only |
 | Landed cost (validate) | Dr stock, Cr the account of each cost line (or the input account); the part already delivered on to output | the layers only |
-| Closing at a date | not needed | one entry per stock account: report value minus book balance, against the stock variation account (kind `stock_closing`) |
+| Closing at a date | not needed | one entry per stock account: report value minus book balance, against the stock variation account (kind `stock_closing`), under the valuation lock |
+
+Stock entries carry no VAT (kind `stock_valuation`): they keep their date in
+a closed VAT period and need an open fiscal year; without one the layer
+waits.
 
 The vendor bill stays on 604 as today. With 340 and 6094 on both sides,
 604 + 6094 is the cost of goods sold (the usual Belgian practice of small
@@ -76,7 +91,12 @@ companies, which close with 34 / 6094 once a year).
 | Value per location (FIFO per location in some versions) | value per warehouse = quantity in the warehouse x the product's average unit value | the layers are per product, as in Odoo 18; enough for the report |
 | Price difference automatic when the bill is posted | a manual action, once per receipt | purchase invoices are not linked to receipts yet (open point of 3 Dec 2026) |
 | Landed costs on any receipt | only on FIFO and AVCO receipts | a standard price does not change (Odoo adds landed costs only to FIFO and AVCO products too) |
-| Stock entries in a locked period | moved to the first open day; with no open fiscal year the layer waits | as the other generated entries (VAT lock) |
+| Lock dates: the tax lock date blocks only entries with taxes | the VAT lock lets stock entries through (no VAT); a closed fiscal year makes the layer wait | as Odoo's tax lock |
+| AVCO with negative stock: Odoo's vacuum corrects it at the next receipt | the same: the part delivered beyond the stock is valued at the average and corrected at the next receipt (`_run_fifo_vacuum`), for FIFO and AVCO | |
+| Changing the costing method, valuation or accounts with stock: Odoo books a revaluation and transfer | refused while the category has stock; moving a product with stock to another category is refused too | no automatic transfer entry; empty the stock or ask the accountant |
+| A receipt in a foreign currency: converted at the rate of the day | refused (the movement fails and is shown); a company without a pack counts in EUR | no exchange rates in the stock module yet |
+| Landed costs: positive amounts | amounts may be negative (a credit note on a cost) but not zero (`CHECK amount <> 0`), and not below the receipt's remaining value | a refund of transport is common |
+| Rounding of a landed cost | one rounding per receipt; the stock entry is the sum of the receipt parts | the books equal the layers to the cent |
 | Reversing a valuation entry in the journal | refused: module entries are corrected in their module (`REVERSE_MODULE_ENTRY`) | keeps the layers and the books equal |
 | Anglo-Saxon accounting (stock output to cost of goods sold at invoice time) | not built | the Belgian MAR books the variation on 6094 |
 | Lots and serial numbers, consignment, multi-company | not built | not used |
@@ -87,7 +107,8 @@ companies, which close with 34 / 6094 once a year).
 |---|---|
 | FIFO, AVCO, standard, negative stock, returns; ported Odoo cases `test_fifo_perpetual_1`, `test_fifo_perpetual_3`, `test_fifo_negative_1`, `test_average_perpetual_1` | `backend/src/tenant/stock_valuation/engine.rs` |
 | Landed cost split methods, the two-receipt case of Odoo's landed cost tests | `backend/src/tenant/stock_valuation/landed.rs` |
-| End to end on a database: start date, opening, receipts and deliveries, entries, price difference, landed cost, report equal to the books, closing, the reversal guard | `backend/src/tenant/stock_valuation/db_tests.rs` |
+| AVCO negative stock (out 5 at 10, in 5 at 12: quantity 0, value 0), out beyond the stock | `backend/src/tenant/stock_valuation/engine.rs` |
+| End to end on a database: start date, opening (once), receipts and deliveries, entries, price difference, landed cost, report equal to the books, closing, the reversal guard, configuration locked with stock, AVCO negative stock and a receipt in another currency, a negative landed cost | `backend/src/tenant/stock_valuation/db_tests.rs` |
 | Rights | `access/roles.rs` (`valuation_and_asset_rights`), `enforce_tests`, `testing/permissions.txt` |
 
 ## Open questions for the accountant

@@ -459,6 +459,9 @@ is missing; a second request changes nothing, another country is refused
 confirms it once (`POST /api/onboarding/confirm`); nothing is installed. The
 default currency of new records is the pack's (`GET /api/countries/company`),
 forint while unknown. Tested on a new tenant in the dev environment.
+`setup.json` also gives the company's `time_zone` (Europe/Brussels,
+Europe/Budapest): the stock valuation and the fixed assets take the day of a
+movement and "today" in it; Europe/Brussels when the pack has none.
 
 A6 is built (12 Dec 2026): the Hungarian code is in the HU pack
 (`backend/src/countries/hu.rs`, `hu/address.rs`, data in `countries/hu/`):

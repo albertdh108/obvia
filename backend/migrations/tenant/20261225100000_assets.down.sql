@@ -17,6 +17,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+-- Posted asset entries keep their kind (posted entries do not change).
+ALTER TABLE accounting_entries DROP CONSTRAINT accounting_entries_kind_check;
+ALTER TABLE accounting_entries ADD CONSTRAINT accounting_entries_kind_check
+    CHECK (kind IN ('allocation', 'opening', 'opening_balance', 'stock_closing', 'stock_valuation')) NOT VALID;
+DROP TABLE IF EXISTS asset_purchase_dismissals;
 DROP TABLE IF EXISTS asset_modifications;
 DROP TABLE IF EXISTS asset_depreciation_lines;
 DROP FUNCTION IF EXISTS asset_depreciation_lines_guard();

@@ -202,7 +202,7 @@ export interface TodoFacts {
     /** Assets to confirm and depreciation lines due (assets:view). */
     assets?: { toConfirm: number; dueLines: number };
     /** Stock movements not valued and layers waiting (stock_valuation:view). */
-    stockValuation?: { pending: number; waiting: number };
+    stockValuation?: { pending: number; waiting: number; failed: number };
 }
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
@@ -296,6 +296,14 @@ export function todoLines(
                 count:
                     facts.stockValuation.pending + facts.stockValuation.waiting,
             },
+        });
+    }
+    if (facts.stockValuation !== undefined && facts.stockValuation.failed > 0) {
+        lines.push({
+            key: "stock_valuation_failed",
+            to: "/keszletertekeles",
+            text: "todo.stock_valuation_failed",
+            values: { count: facts.stockValuation.failed },
         });
     }
     if (facts.transitional > 0) {

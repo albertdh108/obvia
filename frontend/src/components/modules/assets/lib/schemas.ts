@@ -113,6 +113,7 @@ export const assetSchema = z.looseObject({
     original_value: amount,
     salvage_value: amount,
     already_depreciated: amount,
+    depreciated_until: nullableDate,
     method: z.string(),
     method_number: z.number(),
     method_period: z.number(),
@@ -247,6 +248,7 @@ export interface AssetInput {
     original_value: string;
     salvage_value: string;
     already_depreciated: string;
+    depreciated_until: string | null;
     method: string;
     method_number: number;
     method_period: number;

@@ -89,6 +89,8 @@ pub struct AssetHead {
     pub original_value: BigDecimal,
     pub salvage_value: BigDecimal,
     pub already_depreciated: BigDecimal,
+    /// The last day the depreciation taken over covers.
+    pub depreciated_until: Option<NaiveDate>,
     pub method: String,
     pub method_number: i32,
     pub method_period: i32,
@@ -102,6 +104,7 @@ pub struct AssetHead {
     pub purchase_invoice_line_id: Option<Uuid>,
     pub paused_on: Option<NaiveDate>,
     pub resumed_on: Option<NaiveDate>,
+    pub paused_days: i32,
     pub disposal_date: Option<NaiveDate>,
     pub sale_amount: Option<BigDecimal>,
     pub sale_account_id: Option<Uuid>,

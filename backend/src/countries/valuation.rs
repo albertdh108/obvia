@@ -59,6 +59,10 @@ pub struct AssetRule {
     pub degressive_allowed: bool,
     /// The highest degressive factor (e.g. 0.40: 40 % a year).
     pub degressive_max_factor: String,
+    /// The degressive factor at most this multiple of the linear rate
+    /// (e.g. 2: twice 1 / years); none: no such limit.
+    #[serde(default)]
+    pub degressive_max_linear_multiple: Option<String>,
     pub prorata_required: bool,
 }
 

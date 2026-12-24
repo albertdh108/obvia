@@ -333,6 +333,23 @@ async fn fifo_price_difference_return_negative_stock_and_the_report() {
     .await
     .unwrap();
     tx.commit().await.unwrap();
+    // Once per product.
+    let mut tx = pool.begin().await.unwrap();
+    let again = repo::opening(
+        &mut tx,
+        &OpeningInput {
+            lines: vec![OpeningLineInput {
+                product_id: B,
+                quantity: "5".into(),
+                unit_cost: "4".into(),
+            }],
+            book: true,
+        },
+        USER,
+    )
+    .await;
+    assert!(again.is_err());
+    drop(tx);
     let report = repo::report(&mut conn, d("2026-03-31")).await.unwrap();
     assert!(
         !report.warnings.contains(&"quantity_differs".to_string()),
@@ -451,8 +468,9 @@ async fn landed_costs_by_weight() {
 }
 
 /// A manual (periodic) valuation books nothing until its closing entry,
-/// which may be dated in a closed VAT period; an automated layer in a
-/// closed VAT period is booked on the first open day.
+/// which may be dated in a closed VAT period; its category cannot turn
+/// automated while it holds stock; an automated layer in a closed VAT
+/// period keeps its date (no VAT on it).
 #[tokio::test]
 #[ignore]
 async fn periodic_closing_and_a_locked_period() {
@@ -486,29 +504,46 @@ async fn periodic_closing_and_a_locked_period() {
     assert!(repo::closing(&mut tx, d("2026-12-31"), USER).await.is_err());
     drop(tx);
 
-    // Automated now, with the VAT period up to June closed: a receipt of
-    // 15 June is booked on 1 July.
+    // The category holds stock: it cannot become automated (the books
+    // hold its value as a manual one).
     sqlx::query("UPDATE invoicing_settings SET vat_locked_until = '2026-06-30'")
         .execute(&mut *conn)
         .await
         .unwrap();
     let default = repo::categories(&mut conn).await.unwrap()[0].clone();
-    repo::save_category(
-        &mut conn,
-        &CategoryInput {
-            id: Some(default.id),
-            name: default.name.clone(),
-            cost_method: "fifo".into(),
-            valuation: "perpetual".into(),
-            stock_account_id: Some(STOCK),
-            input_account_id: Some(VARIATION),
-            output_account_id: Some(VARIATION),
-            is_default: true,
-        },
-        USER,
-    )
-    .await
-    .unwrap();
+    let automated = |id: Option<Uuid>, name: &str| CategoryInput {
+        id,
+        name: name.into(),
+        cost_method: "fifo".into(),
+        valuation: "perpetual".into(),
+        stock_account_id: Some(STOCK),
+        input_account_id: Some(VARIATION),
+        output_account_id: Some(VARIATION),
+        is_default: id.is_some(),
+    };
+    assert!(
+        repo::save_category(&mut conn, &automated(Some(default.id), "Alles"), USER)
+            .await
+            .is_err()
+    );
+    // A product with stock cannot move to it either; the oven (no stock)
+    // can, and the answer is its row.
+    let category = repo::save_category(&mut conn, &automated(None, "Ovens"), USER)
+        .await
+        .unwrap();
+    let product = |id: Uuid| ProductInput {
+        product_id: id,
+        category_id: Some(category.id),
+        cost: "0".into(),
+        weight: "0".into(),
+        volume: "0".into(),
+    };
+    assert!(repo::save_product(&mut conn, &product(A)).await.is_err());
+    let oven = repo::save_product(&mut conn, &product(C)).await.unwrap();
+    assert_eq!(oven.category_id, Some(category.id));
+
+    // The VAT period up to June is closed: a receipt of 15 June keeps its
+    // date.
     let late = movement(&pool, C, W1, "in", "1", Some("100"), None, "2026-06-15").await;
     run(&pool).await;
     let date: NaiveDate = sqlx::query_scalar(
@@ -519,5 +554,170 @@ async fn periodic_closing_and_a_locked_period() {
     .fetch_one(&mut *conn)
     .await
     .unwrap();
-    assert_eq!(date, d("2026-07-01"));
+    assert_eq!(date, d("2026-06-15"));
+}
+
+/// AVCO with negative stock (Odoo `_run_fifo_vacuum` for average cost):
+/// 5 on hand from before the start (not valued, no opening), 5 in at 10,
+/// 10 out (5 of them negative in the valuation, at 10), 5 in at 12: the 5
+/// negative are corrected by -10 to stock output, and the product ends at
+/// quantity 0, value 0, as account 340. A receipt priced in dollars is not
+/// valued: the reason is on the report, the product's later movements
+/// wait, the others go on; with the currency fixed it is valued.
+#[tokio::test]
+#[ignore]
+async fn average_negative_stock_and_a_receipt_in_another_currency() {
+    let Some(pool) = setup(true).await else {
+        return;
+    };
+    let mut conn = pool.acquire().await.unwrap();
+    let average = repo::save_category(
+        &mut conn,
+        &CategoryInput {
+            id: None,
+            name: "Gemiddeld".into(),
+            cost_method: "average".into(),
+            valuation: "perpetual".into(),
+            stock_account_id: Some(STOCK),
+            input_account_id: Some(VARIATION),
+            output_account_id: Some(VARIATION),
+            is_default: false,
+        },
+        USER,
+    )
+    .await
+    .unwrap();
+    repo::save_product(
+        &mut conn,
+        &ProductInput {
+            product_id: B,
+            category_id: Some(average.id),
+            cost: "0".into(),
+            weight: "0".into(),
+            volume: "0".into(),
+        },
+    )
+    .await
+    .unwrap();
+    movement(&pool, B, W1, "in", "5", Some("9"), None, "2025-12-20").await;
+    movement(&pool, B, W1, "in", "5", Some("10"), None, "2026-04-01").await;
+    let out = movement(&pool, B, W1, "out", "-10", None, None, "2026-04-02").await;
+    run(&pool).await;
+    let (_, value, remaining) = layer_of(&mut conn, out).await;
+    assert_eq!((value, remaining), (m("-100.00"), m("-5.00")));
+    movement(&pool, B, W1, "in", "5", Some("12"), None, "2026-04-03").await;
+    run(&pool).await;
+    let correction: BigDecimal = sqlx::query_scalar(
+        "SELECT value FROM stock_valuation_layers WHERE kind = 'negative_correction'",
+    )
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(correction, m("-10.00"));
+    let row = repo::products(&mut conn)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|p| p.product_id == B)
+        .unwrap();
+    assert_eq!((row.quantity, row.value), (m("0.00"), m("0.00")));
+    reconciles(&mut conn, "2026-04-30", "0.00").await;
+    // 6094 (input and output): +50 receipt, -100 out, +60 receipt, -10
+    // correction: 0, the other side of 340.
+    assert_eq!(balance(&mut conn, VARIATION, "2026-04-30").await, m("0.00"));
+
+    // A receipt of bolts in dollars (the inventory of Brugge counts in
+    // USD): not valued; the next bolt movement waits; the oven goes on.
+    sqlx::query("UPDATE inventory SET currency_code = 'USD' WHERE id = $1")
+        .bind(inventory(A, W2))
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let dollars = movement(&pool, A, W2, "in", "2", Some("3"), None, "2026-05-01").await;
+    let after = movement(&pool, A, W1, "in", "1", Some("4"), None, "2026-05-02").await;
+    let oven = movement(&pool, C, W1, "in", "1", Some("50"), None, "2026-05-03").await;
+    run(&pool).await;
+    let valued = |id: Uuid| {
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM stock_valuation_movements WHERE movement_id = $1)",
+        )
+        .bind(id)
+    };
+    assert!(!valued(dollars).fetch_one(&mut *conn).await.unwrap());
+    assert!(!valued(after).fetch_one(&mut *conn).await.unwrap());
+    assert!(valued(oven).fetch_one(&mut *conn).await.unwrap());
+    let report = repo::report(&mut conn, d("2026-05-31")).await.unwrap();
+    assert!(report.warnings.contains(&"failures".to_string()));
+    assert_eq!(report.failures.len(), 1);
+    assert_eq!(
+        (
+            report.failures[0].kind.as_str(),
+            report.failures[0].product_name.as_str()
+        ),
+        ("movement", "Bout")
+    );
+    assert_eq!(repo::todo(&mut conn).await.unwrap().2, 1);
+    // Fixed: valued in order, the failure is gone.
+    sqlx::query("UPDATE inventory SET currency_code = 'EUR' WHERE id = $1")
+        .bind(inventory(A, W2))
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    run(&pool).await;
+    assert!(valued(dollars).fetch_one(&mut *conn).await.unwrap());
+    assert!(valued(after).fetch_one(&mut *conn).await.unwrap());
+    assert_eq!(repo::todo(&mut conn).await.unwrap().2, 0);
+    reconciles(&mut conn, "2026-05-31", "60.00").await;
+}
+
+/// A negative landed cost corrects a validated one (Odoo allows it): the
+/// layer and account 340 go down by the same amount; one larger than what
+/// is in stock is refused.
+#[tokio::test]
+#[ignore]
+async fn a_negative_landed_cost() {
+    let Some(pool) = setup(true).await else {
+        return;
+    };
+    let mut conn = pool.acquire().await.unwrap();
+    let receipt = movement(&pool, C, W1, "in", "3", Some("100"), None, "2026-03-01").await;
+    run(&pool).await;
+    let landed = |amount: &str| LandedCostInput {
+        id: None,
+        cost_date: d("2026-03-10"),
+        description: "Transport".into(),
+        purchase_invoice_id: None,
+        lines: vec![LandedCostLineInput {
+            description: "Transport".into(),
+            amount: amount.into(),
+            split_method: "equal".into(),
+            account_id: None,
+        }],
+        receipts: vec![receipt],
+    };
+    let mut tx = pool.begin().await.unwrap();
+    for amount in ["30", "-10"] {
+        let draft = repo::save_landed_cost(&mut tx, &landed(amount), USER)
+            .await
+            .unwrap();
+        repo::validate_landed_cost(&mut tx, draft.head.id, USER)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    reconciles(&mut conn, "2026-03-31", "320.00").await;
+    let mut tx = pool.begin().await.unwrap();
+    let draft = repo::save_landed_cost(&mut tx, &landed("-400"), USER)
+        .await
+        .unwrap();
+    assert!(
+        repo::validate_landed_cost(&mut tx, draft.head.id, USER)
+            .await
+            .is_err()
+    );
+    assert!(
+        repo::save_landed_cost(&mut tx, &landed("0"), USER)
+            .await
+            .is_err()
+    );
 }
