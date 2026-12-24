@@ -55,7 +55,6 @@ use axum_extra::extract::cookie::{Cookie, SameSite};
 use chrono::{Duration, Utc};
 use chrono_tz::Tz;
 use handlebars::Handlebars;
-use jsonwebtoken::{EncodingKey, Header, encode};
 use lettre::{
     Message,
     address::AddressError,
@@ -505,7 +504,7 @@ where
             user.locale.clone(),
             user.timezone()?,
             active_tenant_id,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             None,
             second_factor,
         ) {
@@ -561,7 +560,7 @@ where
             user.locale.clone(),
             user.timezone()?,
             active_tenant_id,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             Some(Uuid::now_v7()),
             second_factor,
         ) {
@@ -673,7 +672,7 @@ where
             .to_string();
         let current_refresh_token_claims = match Claims::from_token(
             &current_refresh_token,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             self.module().config().auth().jwt_issuer(),
             &format!("{}-auth", self.module().config().auth().jwt_audience()),
         ) {
@@ -681,7 +680,7 @@ where
             Err(e) => {
                 match Claims::dangerous_from_token_allow_expired(
                     &current_refresh_token,
-                    self.module().config().auth().jwt_secret().as_bytes(),
+                    self.module().config().auth(),
                     self.module().config().auth().jwt_issuer(),
                     &format!("{}-auth", self.module().config().auth().jwt_audience()),
                 ) {
@@ -925,7 +924,7 @@ where
             user.locale.clone(),
             user.timezone()?,
             active_tenant_id,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             None,
             current_refresh_token_claims.passed_epoch(),
         ) {
@@ -957,7 +956,7 @@ where
             user.locale.clone(),
             user.timezone()?,
             active_tenant_id,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             current_refresh_token_claims.family_id(),
             current_refresh_token_claims.passed_epoch(),
         ) {
@@ -1071,7 +1070,7 @@ where
             .to_string();
         let dangerous_refresh_claims = match Claims::dangerous_from_token_allow_expired(
             &refresh_token,
-            self.module().config().auth().jwt_secret().as_bytes(),
+            self.module().config().auth(),
             self.module().config().auth().jwt_issuer(),
             &format!("{}-auth", self.module().config().auth().jwt_audience()),
         ) {
@@ -1679,7 +1678,7 @@ fn gen_jwt(
     loc: String,
     tz: Tz,
     active_tenant_id: Option<Uuid>,
-    encoding_key: &[u8],
+    keys: &crate::common::config::AuthConfig,
     family_id: Option<Uuid>,
     mfa: Option<i32>,
 ) -> AuthServiceResult<(String, Claims)> {
@@ -1703,12 +1702,7 @@ fn gen_jwt(
     .with_mfa_epoch(mfa.unwrap_or(0));
 
     Ok((
-        encode(
-            &Header::default(),
-            &claims,
-            &EncodingKey::from_secret(encoding_key),
-        )
-        .map_err(|e| AuthServiceError::Token(e.to_string()))?,
+        claims.to_token(keys).map_err(AuthServiceError::Token)?,
         claims,
     ))
 }

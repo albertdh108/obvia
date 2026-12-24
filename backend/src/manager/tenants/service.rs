@@ -242,7 +242,7 @@ where
 
         Ok(NewTokenResponse {
             token: claims
-                .to_token(self.module().config().auth().jwt_secret().as_bytes())
+                .to_token(self.module().config().auth())
                 .map_err(TenantsServiceError::Token)?,
             claims,
         })
@@ -266,7 +266,7 @@ where
 
         Ok(NewTokenResponse {
             token: claims
-                .to_token(self.module().config().auth().jwt_secret().as_bytes())
+                .to_token(self.module().config().auth())
                 .map_err(TenantsServiceError::Token)?,
             claims,
         })

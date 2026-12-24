@@ -26,7 +26,82 @@ use thiserror::Error;
 use tracing::Level;
 use uuid::Uuid;
 
+use crate::common::config::AuthConfig;
 use crate::common::error::v2::{AppError, AppErrorVisibility};
+
+/// The keys that sign and verify login tokens: one secret (the tests, an
+/// instance without key ids) or the configured key with its id and the
+/// earlier keys still accepted (docs/security.md, "Rotating the JWT key").
+pub struct Keyring<'a> {
+    signing: (Option<&'a str>, &'a [u8]),
+    previous: Vec<(&'a str, &'a [u8])>,
+}
+
+impl<'a> From<&'a [u8]> for Keyring<'a> {
+    fn from(secret: &'a [u8]) -> Self {
+        Keyring {
+            signing: (None, secret),
+            previous: Vec::new(),
+        }
+    }
+}
+
+impl<'a, const N: usize> From<&'a [u8; N]> for Keyring<'a> {
+    fn from(secret: &'a [u8; N]) -> Self {
+        Keyring::from(&secret[..])
+    }
+}
+
+impl<'a> From<&'a AuthConfig> for Keyring<'a> {
+    fn from(auth: &'a AuthConfig) -> Self {
+        Keyring {
+            signing: (auth.jwt_key_id(), auth.jwt_secret().as_bytes()),
+            previous: auth
+                .jwt_previous_keys()
+                .map(|k| (k.key_id.as_str(), k.secret.as_bytes()))
+                .collect(),
+        }
+    }
+}
+
+impl<'a> Keyring<'a> {
+    /// The secrets to try for a token with this `kid`: the key with that
+    /// id; a token without `kid` (from before key ids) the current key,
+    /// then the earlier ones.
+    fn candidates(&self, kid: Option<&str>) -> Vec<&'a [u8]> {
+        match kid {
+            Some(kid) => {
+                let mut found: Vec<&'a [u8]> = Vec::new();
+                if self.signing.0 == Some(kid) {
+                    found.push(self.signing.1);
+                }
+                found.extend(
+                    self.previous
+                        .iter()
+                        .filter(|(id, _)| *id == kid)
+                        .map(|(_, secret)| *secret),
+                );
+                if found.is_empty() && self.signing.0.is_none() {
+                    found.push(self.signing.1);
+                }
+                found
+            }
+            None => std::iter::once(self.signing.1)
+                .chain(self.previous.iter().map(|(_, secret)| *secret))
+                .collect(),
+        }
+    }
+
+    fn decode(&self, s: &str, validator: &Validation) -> Result<Claims, String> {
+        let header = jsonwebtoken::decode_header(s).map_err(|_| String::from("Invalid token"))?;
+        for secret in self.candidates(header.kid.as_deref()) {
+            if let Ok(data) = decode::<Claims>(s, &DecodingKey::from_secret(secret), validator) {
+                return Ok(data.claims);
+            }
+        }
+        Err(String::from("Invalid token"))
+    }
+}
 
 #[derive(Error, Debug)]
 pub enum ClaimsError {
@@ -205,23 +280,24 @@ impl Claims {
     /// # Errors
     ///
     /// Returns an error with the message `"Invalid token"` if decoding fails or the token is invalid.
-    pub fn from_token(s: &str, decoding_key: &[u8], iss: &str, aud: &str) -> Result<Self, String> {
+    pub fn from_token<'k>(
+        s: &str,
+        decoding_key: impl Into<Keyring<'k>>,
+        iss: &str,
+        aud: &str,
+    ) -> Result<Self, String> {
         let mut validator = Validation::new(Algorithm::HS256);
         validator.validate_nbf = true;
         validator.set_issuer(&[iss]);
         validator.set_audience(&[aud]);
         validator.set_required_spec_claims(&["sub", "exp", "iat", "nbf", "iss", "aud", "jti"]);
-        Ok(
-            decode::<Claims>(s, &DecodingKey::from_secret(decoding_key), &validator)
-                .map_err(|_| String::from("Invalid token"))?
-                .claims,
-        )
+        decoding_key.into().decode(s, &validator)
     }
 
     // WARNING: Do not use this function unless you explicitly need some data from an expired token!
-    pub fn dangerous_from_token_allow_expired(
+    pub fn dangerous_from_token_allow_expired<'k>(
         s: &str,
-        decoding_key: &[u8],
+        decoding_key: impl Into<Keyring<'k>>,
         iss: &str,
         aud: &str,
     ) -> Result<Self, String> {
@@ -231,11 +307,7 @@ impl Claims {
         validator.set_issuer(&[iss]);
         validator.set_audience(&[aud]);
         validator.set_required_spec_claims(&["sub", "exp", "iat", "nbf", "iss", "aud", "jti"]);
-        Ok(
-            decode::<Claims>(s, &DecodingKey::from_secret(decoding_key), &validator)
-                .map_err(|_| String::from("Invalid token"))?
-                .claims,
-        )
+        decoding_key.into().decode(s, &validator)
     }
 
     /// Converts the current instance of the object into a valid token string using a provided encoding key.
@@ -253,13 +325,14 @@ impl Claims {
     /// # Errors
     ///
     /// Returns an `Err` with the message `"Could not encode token"` if the token encoding fails.
-    pub fn to_token(&self, encoding_key: &[u8]) -> Result<String, String> {
-        encode(
-            &Header::default(),
-            &self,
-            &EncodingKey::from_secret(encoding_key),
-        )
-        .map_err(|_| String::from("Could not encode token"))
+    pub fn to_token<'k>(&self, encoding_key: impl Into<Keyring<'k>>) -> Result<String, String> {
+        let keys = encoding_key.into();
+        let header = Header {
+            kid: keys.signing.0.map(str::to_string),
+            ..Header::default()
+        };
+        encode(&header, &self, &EncodingKey::from_secret(keys.signing.1))
+            .map_err(|_| String::from("Could not encode token"))
     }
 
     /// Returns a reference to the `sub` field of the object.
@@ -623,5 +696,109 @@ mod tests {
             .active_tenant(),
             Some(active_tenant_uuid)
         );
+    }
+
+    fn rotation_claims() -> Claims {
+        let now = Utc::now().timestamp() as usize;
+        Claims::new(
+            Uuid::now_v7(),
+            now + 300,
+            now,
+            now,
+            "obvia".into(),
+            "obvia-api".into(),
+            Uuid::now_v7(),
+            "hu".into(),
+            chrono_tz::Europe::Brussels,
+            None,
+            None,
+        )
+    }
+
+    fn auth_with(
+        kid: Option<&str>,
+        secret: &str,
+        previous: Vec<crate::common::config::auth_config::PreviousJwtKey>,
+    ) -> AuthConfig {
+        crate::common::config::auth_config::tests::test_auth_config_builder()
+            .jwt_secret(secret.to_string())
+            .jwt_key_id(kid.map(str::to_string))
+            .jwt_previous_keys(previous)
+            .build()
+            .unwrap()
+    }
+
+    fn previous(
+        kid: &str,
+        secret: &str,
+        hours: i64,
+    ) -> crate::common::config::auth_config::PreviousJwtKey {
+        crate::common::config::auth_config::PreviousJwtKey {
+            key_id: kid.into(),
+            secret: secret.into(),
+            accept_until: Utc::now() + chrono::Duration::hours(hours),
+        }
+    }
+
+    #[test]
+    fn a_token_carries_the_key_id_and_survives_a_rotation_until_the_date() {
+        let claims = rotation_claims();
+        let old = auth_with(Some("k1"), "old-secret-0123456789", vec![]);
+        let token = claims.to_token(&old).unwrap();
+        assert_eq!(
+            jsonwebtoken::decode_header(&token).unwrap().kid.as_deref(),
+            Some("k1")
+        );
+        // Rotated: k2 signs, k1 is still accepted for a day.
+        let rotated = auth_with(
+            Some("k2"),
+            "new-secret-0123456789",
+            vec![previous("k1", "old-secret-0123456789", 24)],
+        );
+        assert_eq!(
+            Claims::from_token(&token, &rotated, "obvia", "obvia-api").unwrap(),
+            claims
+        );
+        let new_token = claims.to_token(&rotated).unwrap();
+        assert_eq!(
+            jsonwebtoken::decode_header(&new_token)
+                .unwrap()
+                .kid
+                .as_deref(),
+            Some("k2")
+        );
+        // The old key no longer verifies the new token.
+        assert!(Claims::from_token(&new_token, &old, "obvia", "obvia-api").is_err());
+        // After the date the old key is gone.
+        let expired = auth_with(
+            Some("k2"),
+            "new-secret-0123456789",
+            vec![previous("k1", "old-secret-0123456789", -1)],
+        );
+        assert!(Claims::from_token(&token, &expired, "obvia", "obvia-api").is_err());
+        assert!(
+            Claims::dangerous_from_token_allow_expired(&token, &expired, "obvia", "obvia-api")
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn a_token_from_before_key_ids_is_accepted_by_the_current_and_earlier_keys() {
+        let claims = rotation_claims();
+        let legacy = claims.to_token(b"legacy-secret-0123456789").unwrap();
+        assert!(jsonwebtoken::decode_header(&legacy).unwrap().kid.is_none());
+        let first_id = auth_with(Some("k1"), "legacy-secret-0123456789", vec![]);
+        assert!(Claims::from_token(&legacy, &first_id, "obvia", "obvia-api").is_ok());
+        let rotated = auth_with(
+            Some("k2"),
+            "new-secret-0123456789",
+            vec![previous("k1", "legacy-secret-0123456789", 24)],
+        );
+        assert!(Claims::from_token(&legacy, &rotated, "obvia", "obvia-api").is_ok());
+        // A kid the server does not know is refused.
+        let unknown = claims
+            .to_token(&auth_with(Some("k9"), "legacy-secret-0123456789", vec![]))
+            .unwrap();
+        assert!(Claims::from_token(&unknown, &rotated, "obvia", "obvia-api").is_err());
     }
 }

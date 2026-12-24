@@ -23,9 +23,38 @@ use std::fmt::Debug;
 
 use crate::common::types::Password;
 
+/// A signing key of the login tokens that was replaced: tokens signed with
+/// it are still accepted until `accept_until` (docs/security.md, "Rotating
+/// the JWT key").
+#[derive(Clone, Deserialize)]
+pub struct PreviousJwtKey {
+    pub key_id: String,
+    pub secret: String,
+    pub accept_until: chrono::DateTime<chrono::Utc>,
+}
+
+impl Debug for PreviousJwtKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PreviousJwtKey")
+            .field("key_id", &self.key_id)
+            .field("secret", &Password::HIDDEN_PASSWORD)
+            .field("accept_until", &self.accept_until)
+            .finish()
+    }
+}
+
 #[derive(Clone, Deserialize, Builder)]
 pub struct AuthConfig {
     jwt_secret: String,
+    /// The id of `jwt_secret`, written in the `kid` header of every token;
+    /// needed to rotate the key. Without it tokens carry no `kid`.
+    #[serde(default)]
+    #[builder(default)]
+    jwt_key_id: Option<String>,
+    /// Earlier signing keys, accepted until their date.
+    #[serde(default)]
+    #[builder(default)]
+    jwt_previous_keys: Vec<PreviousJwtKey>,
     jwt_issuer: String,
     jwt_audience: String,
     access_token_expiration_mins: u64,
@@ -47,6 +76,16 @@ pub struct AuthConfig {
 impl AuthConfig {
     pub fn jwt_secret(&self) -> &str {
         &self.jwt_secret
+    }
+    pub fn jwt_key_id(&self) -> Option<&str> {
+        self.jwt_key_id.as_deref()
+    }
+    /// The earlier keys still accepted now.
+    pub fn jwt_previous_keys(&self) -> impl Iterator<Item = &PreviousJwtKey> {
+        let now = chrono::Utc::now();
+        self.jwt_previous_keys
+            .iter()
+            .filter(move |k| k.accept_until > now)
     }
     pub fn jwt_issuer(&self) -> &str {
         &self.jwt_issuer
@@ -72,6 +111,8 @@ impl Debug for AuthConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AuthConfig")
             .field("jwt_secret", &Password::HIDDEN_PASSWORD)
+            .field("jwt_key_id", &self.jwt_key_id)
+            .field("jwt_previous_keys", &self.jwt_previous_keys)
             .field("jwt_issuer", &self.jwt_issuer)
             .field("jwt_audience", &self.jwt_audience)
             .field(

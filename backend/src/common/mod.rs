@@ -97,6 +97,7 @@ pub mod peppol;
 pub mod query_parser;
 pub mod report_table;
 pub mod scram;
+pub mod secrets;
 pub mod security;
 pub mod service;
 pub mod types;

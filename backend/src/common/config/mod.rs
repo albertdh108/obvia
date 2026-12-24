@@ -54,6 +54,10 @@ pub struct AppConfig {
     #[serde(default)]
     #[builder(default)]
     security: SecurityConfig,
+    /// Optional: the key that seals secrets stored in the main database.
+    #[serde(default)]
+    #[builder(default)]
+    secrets: crate::common::secrets::SecretsConfig,
 }
 
 impl AppConfig {
@@ -85,6 +89,9 @@ impl AppConfig {
     }
     pub fn security(&self) -> &SecurityConfig {
         &self.security
+    }
+    pub fn secrets(&self) -> &crate::common::secrets::SecretsConfig {
+        &self.secrets
     }
 }
 

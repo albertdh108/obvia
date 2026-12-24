@@ -189,7 +189,7 @@ async fn create_company(
     .bind(&server.host)
     .bind(i32::from(server.port))
     .bind(db)
-    .bind(&password)
+    .bind(crate::common::secrets::installed().seal(id, &password))
     .bind(vat::USER)
     .execute(main)
     .await
@@ -363,6 +363,14 @@ async fn backup_and_restore_on_a_database() {
         return;
     };
     let server = server_of(&url);
+    // The company passwords are stored sealed (docs/security.md, "Secrets"):
+    // backup and restore open them with the configured key.
+    crate::common::secrets::install(&crate::common::secrets::SecretsConfig {
+        key: Some(crate::common::secrets::new_key()),
+        key_id: Some("test".into()),
+        previous: Vec::new(),
+    })
+    .unwrap();
     let prefix = format!("obvia_scratch_bk_{}", std::process::id());
     let admin = pool(&server).await;
     clean(&admin, &prefix).await;

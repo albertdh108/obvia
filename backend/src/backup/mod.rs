@@ -822,7 +822,9 @@ async fn backup_into(
             port: u16::try_from(row.db_port)
                 .map_err(|_| anyhow!("company {}: invalid db_port", row.id))?,
             user: row.db_user.clone(),
-            password: row.db_password,
+            password: crate::common::secrets::installed()
+                .open(row.id, &row.db_password)
+                .with_context(|| format!("company {}: its database password", row.id))?,
             database: row.db_name.clone(),
             ssl_mode: Some(row.db_ssl_mode),
         };
@@ -1417,16 +1419,21 @@ async fn stage(
     pg_restore(tools, &main, &dir.join(&manifest.main.file), None).await?;
     let mut conn = main.connect().await?;
     let ids: Vec<Uuid> = manifest.tenants.iter().map(|t| t.id).collect();
-    let credentials: BTreeMap<Uuid, (String, String, String)> =
+    let rows: Vec<(Uuid, String, String, String)> =
         sqlx::query_as::<_, (Uuid, String, String, String)>(
             "SELECT id, db_user, db_name, db_password FROM tenants WHERE id = ANY($1)",
         )
         .bind(&ids)
         .fetch_all(&mut conn)
-        .await?
-        .into_iter()
-        .map(|(id, user, name, password)| (id, (user, name, password)))
-        .collect();
+        .await?;
+    // A sealed password opens with the configured keys (docs/security.md).
+    let mut credentials: BTreeMap<Uuid, (String, String, String)> = BTreeMap::new();
+    for (id, user, name, stored) in rows {
+        let password = crate::common::secrets::installed()
+            .open(id, &stored)
+            .with_context(|| format!("company {id}: its database password"))?;
+        credentials.insert(id, (user, name, password));
+    }
     let mut problems = differences("main", &manifest.main.state, &db_state(&mut conn).await?);
     conn.close().await?;
 

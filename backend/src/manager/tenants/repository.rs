@@ -315,7 +315,10 @@ async fn insert_and_connect_with_user(
     db_config: &BasicDatabaseConfig,
     claims: &Claims,
 ) -> RepositoryResult<Tenant> {
-    let tenant = sqlx::query_as::<_, Tenant>(
+    // The password is stored sealed (docs/security.md, "Secrets"); the
+    // returned row carries it in plain text for the steps that follow.
+    let sealed_password = crate::common::secrets::installed().seal(uuid, &db_config.password);
+    let mut tenant = sqlx::query_as::<_, Tenant>(
         "INSERT INTO tenants (
             id, name, is_self_hosted, db_host, db_port, db_name, db_user, db_password, db_max_pool_size, db_ssl_mode, created_by
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *",
@@ -327,7 +330,7 @@ async fn insert_and_connect_with_user(
     .bind(i32::from(db_config.port))
     .bind(&db_config.database)
     .bind(&db_config.username)
-    .bind(&db_config.password)
+    .bind(&sealed_password)
     .bind(
         i32::try_from(db_config.max_pool_size())
             .map_err(|e| RepositoryError::InvalidInput(e.to_string()))?,
@@ -336,6 +339,7 @@ async fn insert_and_connect_with_user(
     .bind(claims.sub())
     .fetch_one(&mut *conn)
     .await?;
+    tenant.db_password = db_config.password.clone();
 
     let _connect = sqlx::query_as::<_, UserTenant>(
         "INSERT INTO user_tenants (

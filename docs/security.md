@@ -134,3 +134,40 @@ and downloads), and `frame-ancestors 'none'`; further `X-Frame-Options`,
 `nosniff`, `no-referrer`, a `Permissions-Policy` without camera,
 microphone, location and payment, and HSTS. HSTS is ignored over plain
 HTTP; with `includeSubDomains` or preload only after the operator decides.
+
+## Secrets
+
+Where each secret lives (audit of 24 Dec 2026):
+
+| Secret | Where | Protection |
+|---|---|---|
+| `auth.jwt_secret` (signs login tokens) | `config/default.toml` | not in git (`.gitignore`, `.example` only); redacted in `Debug`; rotation below |
+| `auth.two_factor_key` (seals TOTP secrets, keys recovery-code hashes) | `config/default.toml` | as above; without it derived from `jwt_secret` |
+| TOTP secrets, recovery codes | main database | AES-256-GCM per user (`mfa_secret_enc`); recovery codes as HMAC |
+| Passwords of users | main database | Argon2id hashes |
+| Passwords of the company databases (`tenants.db_password`) | main database | **sealed with `[secrets] key` since 24 Dec 2026** (AES-256-GCM, the company id as associated data, `enc:v1:<key id>:...`); before: plain text. Without a key: plain text with a warning at start. Never serialised, redacted in `Debug` |
+| SMTP password (`[mail]`) | `config/default.toml` | redacted in `Debug` |
+| Peppol access point key and secret (`[peppol]`, one account per instance) | `config/default.toml` | redacted in `Debug`; not stored per company |
+| Main database password | `config/default.toml` | redacted in `Debug` |
+| Invitation tokens | main database | stored as a SHA-256 hash (R4a), single use, expire |
+| Password-reset and e-mail verification tokens | main database | the row id (random UUID v4, 122 bits) in plain text, single use, expire (upstream design); open point: store a hash instead |
+
+No secret is written to the log: the configuration types redact their
+secrets in `Debug`, the request span names the path without the query
+string (the e-mail verification link carries its token there), and the
+account event log stores no password or token (`access-control.md`,
+decision 13).
+
+## Rotating secrets
+
+| Secret | How | Effect |
+|---|---|---|
+| `auth.jwt_secret` | `obvia_cli secrets new-jwt-secret --key-id 2027-01` prints the new `jwt_key_id` and `jwt_secret` and a `[[auth.jwt_previous_keys]]` block for the current key with `accept_until` (default 24 hours, at least the refresh-token lifetime). Paste, restart. After the date, remove the block | nobody is logged out: tokens of the old key are accepted until the date (a token without `kid` from before key ids is accepted by the current and earlier keys). Set `two_factor_key` first if it is not set: the command warns, because the derived two-factor key would change |
+| `[secrets] key` | `obvia_cli secrets new-key`; move the current `key`/`key_id` to a `[[secrets.previous]]` entry, put the new one in `key`/`key_id`, restart, run `obvia_cli secrets rotate` (one transaction), check `obvia_cli secrets status` shows no earlier-key value, then remove the previous entry | the company databases stay reachable throughout |
+| First time `[secrets] key` | `new-key`, set `key` and `key_id`, restart, `secrets rotate` seals the plain passwords | as above |
+| `auth.two_factor_key` | no rotation command: a new key makes the existing second factors unreadable; reset each user with `obvia_cli access reset-2fa` | users set up their second factor again |
+| SMTP, Peppol, main database password | change at the provider (or `ALTER ROLE`), then in `config/default.toml`, restart | short interruption of mail, Peppol polling or the server |
+| A company database password | `ALTER ROLE tenant_<id> PASSWORD ...` and the same value sealed in `tenants.db_password` (no command yet) | open point |
+
+Keep every key in the safe copy of the configuration (`backup.md`, "What
+must be kept apart").

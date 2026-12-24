@@ -65,6 +65,37 @@ enum CliCommands {
         #[command(subcommand)]
         command: BackupCommands,
     },
+    /// Keys and secrets: new keys, sealing the company database passwords
+    /// (docs/security.md, "Rotating secrets")
+    Secrets {
+        #[command(subcommand)]
+        command: SecretsCommands,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum SecretsCommands {
+    /// Print a new random 32-byte key (base64) for `[secrets] key` or
+    /// `auth.two_factor_key`. It is shown once; put it in the configuration
+    /// and the safe copy of it, nowhere else
+    NewKey,
+    /// Print a new random secret for `auth.jwt_secret`, with the lines to
+    /// keep the current one accepted for a grace period
+    NewJwtSecret {
+        /// The id of the new key (e.g. the date, `2027-01`)
+        #[arg(long)]
+        key_id: String,
+        /// Hours the current key stays accepted (at least the refresh token
+        /// lifetime)
+        #[arg(long, default_value_t = 24)]
+        grace_hours: i64,
+    },
+    /// How the company database passwords are stored: plain, sealed with
+    /// the current key, sealed with an earlier key (no values shown)
+    Status,
+    /// Seal every company database password with the current `[secrets]
+    /// key` (plain ones and those of an earlier key), in one transaction
+    Rotate,
 }
 
 #[derive(Subcommand, Debug)]
@@ -265,7 +296,7 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
         reset_two_factor, set_instance_admin,
     };
     use obvia::common::database::{PgPoolManager, PoolManager};
-    let config = AppConfig::from_env()?;
+    let config = load_config()?;
     let pools = PgPoolManager::new(config.main_database()).await?;
     let main = pools.get_main_pool();
     refuse_pending(&main, &obvia::common::database::MAIN_MIGRATOR, "main").await?;
@@ -333,11 +364,78 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The configuration file, with its keys installed (the company database
+/// passwords open with `[secrets]`).
+fn load_config() -> anyhow::Result<AppConfig> {
+    let config = AppConfig::from_env()?;
+    obvia::common::secrets::install(config.secrets())?;
+    Ok(config)
+}
+
+async fn secrets(command: &SecretsCommands) -> anyhow::Result<()> {
+    use obvia::common::database::{PgPoolManager, PoolManager};
+    use obvia::common::secrets::{
+        installed, new_jwt_secret, new_key, reseal_tenant_passwords, tenant_password_counts,
+    };
+    match command {
+        SecretsCommands::NewKey => {
+            println!("{}", new_key());
+            return Ok(());
+        }
+        SecretsCommands::NewJwtSecret {
+            key_id,
+            grace_hours,
+        } => {
+            let config = AppConfig::from_env()?;
+            let until = chrono::Utc::now() + chrono::Duration::hours(*grace_hours);
+            let current_id = config.auth().jwt_key_id().unwrap_or("previous");
+            if config.auth().two_factor_key().is_none() {
+                eprintln!(
+                    "warning: auth.two_factor_key is not set, so the two-factor key is derived \
+                     from jwt_secret; set two_factor_key to `obvia_cli secrets new-key` before \
+                     changing jwt_secret, or every second factor stops working"
+                );
+            }
+            println!("# In [auth]: the new key signs, the current one is accepted until {until}.");
+            println!("jwt_key_id = \"{key_id}\"");
+            println!("jwt_secret = \"{}\"", new_jwt_secret());
+            println!();
+            println!("[[auth.jwt_previous_keys]]");
+            println!("key_id = \"{current_id}\"");
+            println!("secret = \"<the current jwt_secret>\"");
+            println!("accept_until = \"{}\"", until.to_rfc3339());
+            return Ok(());
+        }
+        SecretsCommands::Status | SecretsCommands::Rotate => {}
+    }
+    let config = load_config()?;
+    let pools = PgPoolManager::new(config.main_database()).await?;
+    let main = pools.get_main_pool();
+    let secret_box = installed();
+    if let SecretsCommands::Rotate = command {
+        let changed = reseal_tenant_passwords(&main, secret_box).await?;
+        println!(
+            "{changed} company database password(s) sealed with key {}",
+            secret_box.current_key_id().unwrap_or("-")
+        );
+    }
+    let counts = tenant_password_counts(&main, secret_box).await?;
+    println!(
+        "company database passwords: {} plain, {} sealed with the current key ({}), {} with an \
+         earlier key",
+        counts.plain,
+        counts.current,
+        secret_box.current_key_id().unwrap_or("none set"),
+        counts.earlier
+    );
+    Ok(())
+}
+
 /// Backup commands use the main database of the configuration; they do not
 /// migrate and need pg_dump/pg_restore (docs/backup.md).
 async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
     use obvia::backup;
-    let config = AppConfig::from_env()?;
+    let config = load_config()?;
     match command {
         BackupCommands::Create { dir } => {
             let outcome = backup::backup(config.main_database(), dir).await?;
@@ -476,6 +574,7 @@ async fn main() -> anyhow::Result<()> {
         },
         CliCommands::Access { command } => access(command).await?,
         CliCommands::Backup { command } => backup(command).await?,
+        CliCommands::Secrets { command } => secrets(command).await?,
     }
     Ok(())
 }

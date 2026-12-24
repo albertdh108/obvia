@@ -35,6 +35,14 @@ pool_size = 10
 # === Auth module settings ===
 [auth]
 jwt_secret = "your_super_secret_jwt_key"
+# The id of jwt_secret, written in each token's kid header; needed to
+# rotate the key (docs/security.md, "Rotating secrets"):
+# jwt_key_id = "2027-01"
+# Earlier keys, still accepted until their date:
+# [[auth.jwt_previous_keys]]
+# key_id = "2026-12"
+# secret = "the previous jwt_secret"
+# accept_until = "2027-01-02T00:00:00Z"
 jwt_issuer = "obvia"
 jwt_audience = "obvia_users"
 access_token_expiration_mins = 5
@@ -64,6 +72,17 @@ default_notification_email = "default_notification_email"
 # secret = "api_key_secret"
 # base_url = "https://app.recommand.eu"
 # playground = true
+
+# Optional but recommended: the key that seals the company database
+# passwords in the main database (docs/security.md, "Secrets"). Generate it
+# with `obvia_cli secrets new-key`, then run `obvia_cli secrets rotate`.
+# Keep it with the configuration secrets (docs/backup.md).
+# [secrets]
+# key_id = "s1"
+# key = ""
+# [[secrets.previous]]   # an earlier key, until `secrets rotate` has run
+# key_id = "s0"
+# key = ""
 
 # Optional: request security (docs/security.md). Every key has a default.
 # [security]

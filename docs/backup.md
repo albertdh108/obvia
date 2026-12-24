@@ -28,18 +28,20 @@ copy it again after every change.
 |---|---|---|
 | `auth.two_factor_key` | decrypts the two-factor (TOTP) secrets and checks the recovery codes | every user with two-factor login is locked out of it; reset each one with `obvia_cli access reset-2fa --email ...`, after which they set it up again. The data is not lost. |
 | `auth.jwt_secret` | signs the login tokens; without `two_factor_key` it is also the two-factor key | a new secret logs everybody out (harmless). Without `two_factor_key` the two-factor secrets are lost as above. |
+| `[secrets] key` (and `[[secrets.previous]]`) | opens the company database passwords sealed in the main database (`docs/security.md`, "Secrets") | **restore cannot open the company databases.** Set a new password on each `tenant_<id>` role by hand and store it with `obvia_cli secrets rotate` after editing the row; keep the key safe instead. |
 | `main_database` user and password | the server and these commands connect with it | set a new password on the PostgreSQL role and in the configuration |
 | `[peppol]` key and secret | the Peppol access point | request new credentials from the access point |
 | `[mail]` SMTP credentials | sending mail | request new credentials from the mail provider |
 
-The password of every company database is in the main database, so it is
-in the backup and restore needs nothing else for it.
+The password of every company database is in the main database, sealed
+with `[secrets] key` when that is set (else in plain text), so it is in the
+backup; restore needs the same key in its configuration to open it.
 
 ## The backup is confidential
 
 The dumps hold all business data, the password hashes of the users, the
-encrypted two-factor secrets and the passwords of the company databases in
-plain text. `backup create` makes the directory readable by its owner only
+encrypted two-factor secrets and the passwords of the company databases
+(sealed when `[secrets] key` is set, else in plain text). `backup create` makes the directory readable by its owner only
 (0700/0600). Encrypt every copy that leaves the server, for example with
 [age](https://age-encryption.org):
 

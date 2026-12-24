@@ -119,8 +119,9 @@ impl TryFrom<&Tenant> for TenantDatabaseConfig {
                 .db_user
                 .parse()
                 .map_err(|e: ValueObjectError| e.to_string())?,
-            password: value
-                .db_password
+            password: crate::common::secrets::installed()
+                .open(value.id, &value.db_password)
+                .map_err(|e| e.to_string())?
                 .parse()
                 .map_err(|e: ValueObjectError| e.to_string())?,
             database: value
@@ -144,7 +145,9 @@ impl TryFrom<&Tenant> for BasicDatabaseConfig {
             host: value.db_host.clone(),
             port: value.db_port as u16,
             username: value.db_user.clone(),
-            password: value.db_password.clone(),
+            password: crate::common::secrets::installed()
+                .open(value.id, &value.db_password)
+                .map_err(|e| e.to_string())?,
             database: value.db_name.clone(),
             max_pool_size: Some(
                 u32::try_from(value.db_max_pool_size)

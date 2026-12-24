@@ -41,7 +41,7 @@ pub async fn require_auth<M: ConfigProvider<Cfg = AppConfig>>(
     req.extensions_mut().insert(
         Claims::from_token(
             bearer.token(),
-            auth_cfg.jwt_secret().as_bytes(),
+            auth_cfg,
             auth_cfg.jwt_issuer(),
             &format!("{}-api", auth_cfg.jwt_audience()),
         )

@@ -21,7 +21,7 @@ use serde::Serialize;
 use sqlx::FromRow;
 use uuid::Uuid;
 
-#[derive(Serialize, FromRow, Debug, Clone, Default)]
+#[derive(Serialize, FromRow, Clone, Default)]
 pub struct Tenant {
     pub id: Uuid,
     pub name: String,
@@ -30,12 +30,35 @@ pub struct Tenant {
     pub db_port: i32,
     pub db_name: String,
     pub db_user: String,
+    /// Sealed with `[secrets] key` (docs/security.md); never serialised or
+    /// printed.
+    #[serde(skip_serializing)]
     pub db_password: String,
     pub db_max_pool_size: i32,
     pub db_ssl_mode: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
     pub deleted_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+impl std::fmt::Debug for Tenant {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tenant")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("is_self_hosted", &self.is_self_hosted)
+            .field("db_host", &self.db_host)
+            .field("db_port", &self.db_port)
+            .field("db_name", &self.db_name)
+            .field("db_user", &self.db_user)
+            .field("db_password", &"[REDACTED]")
+            .field("db_max_pool_size", &self.db_max_pool_size)
+            .field("db_ssl_mode", &self.db_ssl_mode)
+            .field("created_at", &self.created_at)
+            .field("updated_at", &self.updated_at)
+            .field("deleted_at", &self.deleted_at)
+            .finish()
+    }
 }
 
 #[derive(Serialize, FromRow, Debug, Clone, Default)]

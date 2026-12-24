@@ -55,6 +55,7 @@ pub async fn init_default_app_state(
     config: AppConfig,
 ) -> Result<AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>> {
     crate::common::security::install(&config);
+    crate::common::secrets::install(config.secrets())?;
     let pg_pool_manager = PgPoolManager::new(config.main_database()).await?;
     let smtp_transport =
         AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(config.mail().smtp_host())?
@@ -101,7 +102,17 @@ pub fn with_layers(router: Router) -> Router {
         .layer(axum::middleware::map_response(
             crate::common::security::headers,
         ))
-        .layer(TraceLayer::new_for_http())
+        // The span names the path only: a query string can carry a token
+        // (e-mail verification), which stays out of the log.
+        .layer(TraceLayer::new_for_http().make_span_with(
+            |request: &axum::http::Request<axum::body::Body>| {
+                tracing::debug_span!(
+                    "request",
+                    method = %request.method(),
+                    path = %request.uri().path(),
+                )
+            },
+        ))
 }
 
 /// The routes of the modules in the core, without layers.
