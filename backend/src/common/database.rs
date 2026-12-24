@@ -322,4 +322,35 @@ mod migration_versions {
                 .unwrap();
         assert_eq!(applied as usize, names("main").len());
     }
+
+    /// The migrations of an older release, read from a directory at run
+    /// time (`git archive <tag> backend/migrations`), through sqlx, so the
+    /// server of this version later sees them as applied: the start of the
+    /// upgrade test (docs/ci.md, "Migration"). Not in db_tests.sh, which
+    /// has no older release at hand.
+    ///
+    ///   OBVIA_TEST_DATABASE_URL=postgres://.../obvia_mig_main \
+    ///   OBVIA_TEST_OLD_MIGRATIONS=/tmp/old/backend/migrations/main \
+    ///     cargo test old_release_migrations_on_a_database -- --ignored
+    #[tokio::test]
+    #[ignore]
+    async fn old_release_migrations_on_a_database() {
+        let (Ok(url), Ok(dir)) = (
+            std::env::var("OBVIA_TEST_DATABASE_URL"),
+            std::env::var("OBVIA_TEST_OLD_MIGRATIONS"),
+        ) else {
+            return;
+        };
+        let pool = sqlx::PgPool::connect(&url).await.unwrap();
+        let migrator = sqlx::migrate::Migrator::new(std::path::Path::new(&dir))
+            .await
+            .unwrap();
+        migrator.run(&pool).await.unwrap();
+        let applied: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM _sqlx_migrations WHERE success")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(applied > 0, "no migrations in {dir}");
+    }
 }

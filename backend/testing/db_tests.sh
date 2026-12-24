@@ -50,6 +50,9 @@ SKIP=(
   access::db_tests::access_on_copies_of_a_company
   # writes Peppol fixtures to a directory; a generator, not a test
   tenant::peppol::tests::write_fixtures
+  # the start of the upgrade test of the migration job (ci.yml), which
+  # brings the migrations of an older release
+  common::database::migration_versions::old_release_migrations_on_a_database
   # upstream test, ignored because it fails (query parser, no database)
   common::query_parser::tests::test_filtering_can_handle_strangely_placed_pipes
 )

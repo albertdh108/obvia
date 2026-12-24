@@ -53,6 +53,10 @@ jobs:
       - name: npm audit
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=low --package-lock-only
+      # The E2E suite's own packages (Playwright), all of them dev.
+      - name: npm audit (E2E)
+        working-directory: e2e
+        run: npm audit --audit-level=low --package-lock-only
       # Secrets in any commit of the history; allowlist in .gitleaks.toml.
       - name: gitleaks
         run: |
@@ -179,6 +183,127 @@ jobs:
         with:
           workspaces: backend
       - run: backend/testing/db_tests.sh
+
+  migration:
+    name: Upgrade from an older release (migrations with data)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: obvia
+          POSTGRES_PASSWORD: obvia
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U obvia"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      OBVIA_TEST_PG_URL: postgres://obvia:obvia@127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The migrations of the older release come from git.
+          fetch-depth: 0
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: backend
+      # docs/ci.md, "Migration".
+      - run: backend/testing/migration/upgrade_test.sh
+
+  e2e:
+    name: E2E (Playwright, one Belgian company through its first year)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: obvia
+          POSTGRES_PASSWORD: obvia
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U obvia"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      E2E_PG_HOST: 127.0.0.1
+      E2E_PG_PORT: 5432
+      E2E_PG_USER: obvia
+      E2E_PG_PASSWORD: obvia
+      E2E_MAIN_DB: obvia_e2e_main
+      E2E_BACKEND_PORT: 4000
+      E2E_API_URL: http://127.0.0.1:4000
+      E2E_BASE_URL: http://127.0.0.1:5183
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: backend
+      - name: Typst
+        run: |
+          curl -fsSL -o /tmp/typst.tar.xz \
+            "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"
+          echo "${TYPST_SHA256}  /tmp/typst.tar.xz" | sha256sum -c -
+          mkdir -p /tmp/typst && tar -xJf /tmp/typst.tar.xz -C /tmp/typst --strip-components=1
+          sudo install -m 0755 /tmp/typst/typst /usr/local/bin/typst
+      - name: Build the server
+        working-directory: backend
+        run: cargo build -p obvia-app --bin obvia_server
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Playwright
+        working-directory: e2e
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Start the server and the frontend
+        run: |
+          export E2E_RUN_DIR="$RUNNER_TEMP/e2e"
+          e2e/scripts/write-config.sh
+          (cd "$E2E_RUN_DIR" && nohup "$GITHUB_WORKSPACE/backend/target/debug/obvia_server" > server.log 2>&1 &)
+          (cd frontend && OBVIA_API_URL="$E2E_API_URL" nohup npx vite preview --host 127.0.0.1 --port 5183 --strictPort > "$E2E_RUN_DIR/frontend.log" 2>&1 &)
+          for url in "$E2E_API_URL/api/auth/login" "$E2E_BASE_URL/"; do
+            for i in $(seq 120); do
+              [ "$(curl -s -o /dev/null -w '%{http_code}' "$url")" != 000 ] && break
+              [ "$i" = 120 ] && { echo "$url does not answer"; tail -50 "$E2E_RUN_DIR"/*.log; exit 1; }
+              sleep 1
+            done
+          done
+      - name: E2E suite
+        working-directory: e2e
+        run: npx playwright test
+      - name: Report and logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            ${{ runner.temp }}/e2e/*.log
+            ${{ runner.temp }}/e2e/logs
+          retention-days: 7
 
   frontend:
     name: Frontend (prettier, tsc, eslint, vitest, build)

@@ -20,7 +20,8 @@ export default defineConfig({
     server: {
         proxy: {
             "/api": {
-                target: "http://localhost:3000",
+                // The E2E suite runs the backend on another port.
+                target: process.env.OBVIA_API_URL ?? "http://localhost:3000",
                 changeOrigin: true,
             },
         },

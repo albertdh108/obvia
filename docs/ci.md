@@ -6,10 +6,12 @@ commands.
 
 | Job | What it runs |
 |---|---|
-| Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev`, `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
+| Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev` (screens) and `npm audit` (E2E suite), `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
 | Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests) |
 | Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `cargo test -p obvia-app --lib --no-default-features --features be` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build); the reduced builds hold no module crate |
-| Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container |
+| Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container, the restore test included (`backup.md`, "The restore test") |
+| Upgrade | `backend/testing/migration/upgrade_test.sh`: databases of an older release with sample data, brought up to this version by the server ("Migration" below) |
+| E2E | the Playwright suite in `e2e/` against the debug server, the built frontend (`vite preview`) and a PostgreSQL 18 service container ("E2E" below) |
 | Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build` |
 
 Rust and Typst have the versions of `backend/Dockerfile`; Node 24. Cargo and
@@ -52,3 +54,80 @@ With an argument, only the tests whose name contains it run (and no SQL
 scripts), e.g. `backend/testing/db_tests.sh inventory`. The script only
 creates and drops databases named `obvia_scratch_<pid>_*`; real databases
 are never touched. The full run takes about a minute after the build.
+
+## Migration
+
+`backend/testing/migration/upgrade_test.sh` checks that a company of an
+older release survives the upgrade to this version:
+
+1. it takes the migrations of the older release from git (`git archive`;
+   default the commit of `v0.37.0-beta`, the last upstream release before
+   the fork's own migrations, by commit because a clone of the fork has no
+   upstream tags) and applies them through sqlx to a new main database and
+   a company database owned by its own login role, as that release did;
+2. it loads `main.sql` and `tenant.sql` of the same folder: a member, the
+   company (database password in plain text, as the release stored it),
+   contacts with addresses, VAT rates, products, a service, stock moved by
+   the release's trigger, a worksheet with a task;
+3. it starts this version's server on them: the server runs the newer
+   migrations, the VAT grid backfill and the roles of the members;
+4. through the API the member logs in, opens the company and finds the
+   contacts, products, stock and services; every migration of this version
+   is recorded in both databases and the server log has no error;
+5. it seals the company database password (`obvia_cli secrets rotate`),
+   restarts the server and repeats the API checks.
+
+Locally, with a PostgreSQL server where the user may create databases and
+roles (it creates and drops only `obvia_mig_main`, `obvia_mig_company` and
+the role `obvia_mig_company`; the server listens on `OBVIA_MIG_PORT`,
+default 4100):
+
+    OBVIA_TEST_PG_URL=postgres://user:password@127.0.0.1:5433 \
+      backend/testing/migration/upgrade_test.sh [revision]
+
+A new fork release should become the starting point: tag it, pass its
+commit, and write its sample data in its schema (the files of the older
+release stay valid for that release only).
+
+## E2E
+
+`e2e/tests/flow.spec.ts` follows one fictional Belgian company,
+"Zonnebloem Proef BV", through its first fiscal year (last year, so every
+date is in a closed period by the end): register, confirm the address and
+log in; create the company and set it up with the Belgian pack; contacts
+and a product; quote, sales order and delivery from stock; the invoice and
+its PDF; a CODA statement that pays it by its structured communication; a
+purchase invoice and a second, unpaid sales invoice; a SEPA payment run
+(the supplier's IBAN trusted by a second person, the financial director,
+invited by the owner; the pain.001 file checked); the first reminder
+(letter); closing the VAT return of the first quarter (grids and XML);
+closing the fiscal year (result 1,300.00, the next year opened).
+
+Where a person would use the screens (registration, company set-up, the
+bank statement upload, the reminder letter, closing the VAT return and the
+year), the suite uses them; data entry that the screens' own tests cover
+goes through the API, so the run stays short (about 20 seconds after the
+builds). Two steps go to the database (`e2e/tests/lib/db.ts`): approving
+the new account (closed beta) and giving the invitation a known token (mail
+is off). Waits are on what the page shows or on the API, never a fixed
+sleep. All names, addresses, VAT numbers and IBANs are made up.
+
+The server configuration comes from `e2e/scripts/write-config.sh`
+(made-up keys, mail off, two-factor grace of a day, the main database
+dropped and created). Locally, from the repository root:
+
+    export E2E_PG_HOST=127.0.0.1 E2E_PG_PORT=5434 E2E_PG_USER=obvia \
+      E2E_PG_PASSWORD=obvia E2E_MAIN_DB=obvia_e2e_main E2E_RUN_DIR=/tmp/obvia-e2e
+    e2e/scripts/write-config.sh
+    (cd backend && cargo build -p obvia-app --bin obvia_server)
+    server=$PWD/backend/target/debug/obvia_server
+    (cd "$E2E_RUN_DIR" && "$server") &
+    (cd frontend && npm run build && OBVIA_API_URL=http://127.0.0.1:4000 \
+      npx vite preview --port 5183 --strictPort) &
+    (cd e2e && npm ci && npx playwright install chromium && npx playwright test)
+
+`OBVIA_API_URL` points the frontend's `/api` proxy at the E2E server
+(default `http://localhost:3000`, the development server). On a failure CI
+keeps the Playwright report, the traces and the server log as the artifact
+`e2e-report` for a week. A run needs a fresh main database: run
+`write-config.sh` again before the next one.

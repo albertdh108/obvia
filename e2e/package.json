@@ -1,0 +1,12 @@
+{
+    "name": "obvia-e2e",
+    "private": true,
+    "license": "AGPL-3.0-or-later",
+    "type": "module",
+    "scripts": {
+        "test": "playwright test"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.66.1"
+    }
+}

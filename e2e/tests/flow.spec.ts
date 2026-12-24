@@ -1,0 +1,520 @@
+// One fictional Belgian company, from its registration to the closing of its
+// first fiscal year (docs/ci.md, "E2E"). The steps build on each other and
+// run in order. The screens are used where a person would do the step
+// (registration, company set-up, bank statement, reminder letter, VAT
+// return, year-end closing); the API for data entry the screens' own tests
+// already cover, so the suite stays fast.
+//
+// Everything is made up: names, addresses, the example.com mail addresses,
+// test VAT numbers and IBANs with valid check digits.
+import { test, expect, type Page } from "@playwright/test";
+import { Api, type Json } from "./lib/api";
+import { codaStatement } from "./lib/coda";
+import { approveAccount, setInvitationToken, verificationToken } from "./lib/db";
+
+test.describe.configure({ mode: "serial" });
+
+const year = new Date().getFullYear() - 1;
+const inYear = (monthDay: string) => `${year}-${monthDay}`;
+const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+const currentYear = today.slice(0, 4);
+
+const owner = {
+    email: "anna.peeters@example.com",
+    password: "Proef-Wachtwoord-2027!",
+    first: "Anna",
+    last: "Peeters",
+};
+const director = {
+    email: "bert.wouters@example.com",
+    password: "Directeur-Proef-2027!",
+    first: "Bert",
+    last: "Wouters",
+};
+const company = {
+    name: "Zonnebloem Proef BV",
+    vat: "BE0123456749",
+    iban: "BE68539007547034",
+};
+const customerIban = "BE57063000000035";
+const supplierIban = "BE95735000123458";
+
+// Shared by the steps.
+let page: Page;
+let api: Api;
+let tax21: string;
+let customer: Json;
+let supplier: Json;
+let product: Json;
+let bankJournal: string;
+let order: Json;
+let firstInvoice: Json;
+let purchaseInvoice: Json;
+let fiscalYear: Json;
+
+test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage();
+    api = await Api.create();
+});
+
+test.afterAll(async () => {
+    await page?.close();
+    await api?.dispose();
+});
+
+function address(street: string, number: string, postalCode: string, city: string) {
+    return {
+        id: null,
+        type: "full_address",
+        country_code: "BE",
+        postal_code: postalCode,
+        settlement: city,
+        mailbox: "",
+        topographic_number: "",
+        name_of_public_space: street,
+        type_of_public_space: "",
+        house_number: number,
+        building: "",
+        stairway: "",
+        floor: "",
+        door: "",
+    };
+}
+
+async function invoiceDetail(id: string): Promise<Json> {
+    const full = await api.get(`/invoices/get?uuid=${id}`);
+    return full.invoice ?? full;
+}
+
+test("register, confirm the address and log in", async () => {
+    await page.goto("/regisztracio");
+    await page.fill("#last_name", owner.last);
+    await page.fill("#first_name", owner.first);
+    await page.fill("#email", owner.email);
+    await page.fill("#password", owner.password);
+    await page.fill("#password_confirm", owner.password);
+    await page.click("button[type=submit]");
+    await expect(page).toHaveURL(/\/bejelentkezes$/);
+
+    await page.goto(`/email_megerosites/${verificationToken(owner.email)}`);
+    await expect(page.getByText("Your email address has been confirmed.")).toBeVisible();
+    approveAccount(owner.email);
+
+    await page.goto("/bejelentkezes");
+    await page.fill("#email", owner.email);
+    await page.fill("#password", owner.password);
+    await page.click("button[type=submit]");
+    await expect(page).toHaveURL(/\/vezerlopult$/);
+});
+
+test("create the company and set it up with the Belgian pack", async () => {
+    await page.goto("/adatbazis/letrehozas");
+    await page.fill("#name", company.name);
+    await page.click("button[type=submit]");
+    await expect(page).toHaveURL(/\/adatbazis\/lista$/);
+    await expect(page.getByTestId("company-switcher")).toContainText(company.name);
+
+    await page.goto("/elso-inditas");
+    await page.click("#onboarding_country");
+    await page.getByRole("option", { name: /^Belgium/ }).click();
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByTestId("installs")).toBeVisible();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.fill("#onboarding_name", company.name);
+    await page.fill("#onboarding_contact", `${owner.first} ${owner.last}`);
+    await page.fill("#onboarding_email", "info@zonnebloem.example");
+    await page.fill("#onboarding_vat", company.vat);
+    await page.getByLabel("Postal code").fill("9000");
+    await page.getByLabel("City").fill("Gent");
+    await page.getByLabel("Street").fill("Kerkstraat");
+    await page.getByLabel("House number").fill("12");
+    await page.fill("#onboarding_iban", company.iban);
+    await page.getByRole("button", { name: "Set up the company" }).click();
+    await expect(page).toHaveURL(/\/vezerlopult$/);
+    await expect(page.getByText("The company is set up.")).toBeVisible();
+
+    await api.login(owner.email, owner.password);
+    const journals: Json[] = await api.get("/journals/list");
+    expect(journals.map((j) => j.code)).toEqual(
+        expect.arrayContaining(["VER", "AAN", "DIV", "BNK"]),
+    );
+    bankJournal = journals.find((j) => j.code === "BNK").id;
+    const taxes: Json[] = await api.get("/taxes/list");
+    tax21 = taxes.find((t) => Number(t.rate) === 21 && t.is_rate_applicable).id;
+    fiscalYear = await api.post("/fiscal_years/create", {
+        name: String(year),
+        start_date: inYear("01-01"),
+        end_date: inYear("12-31"),
+    });
+});
+
+test("contacts and a product", async () => {
+    customer = await api.post("/customers/create", {
+        id: null,
+        customer_type: "legal",
+        name: "Klant Tulp NV",
+        contact_name: "Bart Janssens",
+        email: "boekhouding@tulp.example",
+        phone_number: "+3290000000",
+        vat_number: "BE0876543270",
+        status: "active",
+        is_customer: "true",
+        is_supplier: "false",
+        iban: customerIban,
+        bic: "",
+        billing_address: address("Stationsstraat", "5", "2000", "Antwerpen"),
+        mailing_address: null,
+    });
+    supplier = await api.post("/customers/create", {
+        id: null,
+        customer_type: "legal",
+        name: "Leverancier Iris BV",
+        contact_name: "Iris Maes",
+        email: "facturen@iris.example",
+        phone_number: "+3230000000",
+        vat_number: "",
+        status: "active",
+        is_customer: "false",
+        is_supplier: "true",
+        iban: supplierIban,
+        bic: "",
+        billing_address: address("Dorpsstraat", "1", "3000", "Leuven"),
+        mailing_address: null,
+    });
+    product = await api.post("/products/create", {
+        id: null,
+        name: "Zonnepaneel 400 W",
+        description: "Proefproduct",
+        unit_of_measure_id: "other",
+        new_unit_of_measure: "stuk",
+        status: "active",
+        sale_price: "250.00",
+        default_tax_id: tax21,
+        revenue_account_id: null,
+    });
+
+    await page.goto("/vevo/lista");
+    await expect(page.getByText("Klant Tulp NV")).toBeVisible();
+});
+
+test("quote, sales order and delivery", async () => {
+    const quote = await api.post("/quotes/create", {
+        id: null,
+        customer_id: customer.id,
+        quote_date: inYear("03-10"),
+        valid_until: inYear("04-09"),
+        language: "nl",
+        notes: "",
+        lines: [
+            {
+                product_id: product.id,
+                service_id: null,
+                description: "Zonnepaneel 400 W",
+                quantity: "4",
+                unit_price: "250.00",
+                tax_id: tax21,
+                discount_type: "none",
+                discount_value: "0",
+            },
+        ],
+    });
+    await api.post("/quotes/issue", { id: quote.id, updated_at: quote.updated_at });
+    await api.post("/quotes/confirm", { id: quote.id });
+    const orders: Json[] = await api.get("/sales_orders/list");
+    expect(orders).toHaveLength(1);
+    order = orders[0];
+
+    // Stock to deliver from.
+    const warehouse = await api.post("/warehouses/create", {
+        id: null,
+        name: "Magazijn Gent",
+        contact_name: `${owner.first} ${owner.last}`,
+        contact_phone: "+3290000001",
+        status: "active",
+    });
+    const inventory = await api.post("/inventory/create", {
+        id: null,
+        product_id: product.id,
+        warehouse_id: warehouse.id,
+        currency_code: "EUR",
+        minimum_stock: "0",
+        maximum_stock: "1000",
+        status: "active",
+    });
+    await api.post("/inventory_movements/create", {
+        id: null,
+        inventory_id: inventory.id,
+        movement_type: "in",
+        quantity: "10",
+        reference_type: "",
+        reference_id: "",
+        tax_id: tax21,
+        unit_price: "150",
+    });
+
+    // The confirmation made the delivery note.
+    const notes: Json[] = await api.get("/delivery_notes/list");
+    expect(notes).toHaveLength(1);
+    const note = await api.get(`/delivery_notes/get?uuid=${notes[0].id}`);
+    const updated = await api.put("/delivery_notes/update", {
+        id: note.id,
+        updated_at: note.updated_at,
+        warehouse_id: warehouse.id,
+        planned_date: note.planned_date,
+        notes: "",
+        lines: note.lines.map((l: Json) => ({ id: l.id, quantity: l.quantity })),
+    });
+    await api.post("/delivery_notes/validate", {
+        id: note.id,
+        updated_at: updated.updated_at,
+    });
+    const delivered = await api.get(`/sales_orders/get?uuid=${order.id}`);
+    expect(delivered.delivery_status).not.toBe("not_delivered");
+});
+
+test("invoice the order and print it", async () => {
+    const draft = await api.post("/sales_orders/to_invoice", { id: order.id });
+    const id = draft.id ?? draft.invoice_id;
+    const full = await api.get(`/invoices/get?uuid=${id}`);
+    const invoice = full.invoice ?? full;
+    await api.put("/invoices/update", {
+        id,
+        customer_id: invoice.customer_id,
+        invoice_date: inYear("03-15"),
+        due_date: inYear("04-14"),
+        language: "nl",
+        notes: "",
+        lines: full.lines.map((l: Json) => ({
+            product_id: l.product_id,
+            service_id: l.service_id,
+            description: l.description,
+            quantity: l.quantity,
+            unit_price: l.unit_price,
+            tax_id: l.tax_id,
+            discount_type: l.discount_type,
+            discount_value: l.discount_value,
+            sales_order_line_id: l.sales_order_line_id,
+        })),
+    });
+    const before = await invoiceDetail(id);
+    await api.post("/invoices/finalize", {
+        id,
+        updated_at: before.updated_at,
+        send_peppol: "false",
+    });
+    firstInvoice = await invoiceDetail(id);
+    expect(firstInvoice.display_number).toBe(`${year}/00001`);
+    expect(firstInvoice.total).toBe("1210.00");
+
+    await page.goto("/szamla/lista");
+    await page.getByRole("link", { name: `${year}/00001` }).click();
+    await expect(page).toHaveURL(new RegExp(`/szamla/reszletek/${id}$`));
+    await expect(page.getByText("1,210.00").first()).toBeVisible();
+
+    const pdf = await api.download(`/invoices/print?uuid=${id}`);
+    expect(pdf.type).toContain("application/pdf");
+    expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("the bank statement pays the invoice", async () => {
+    const reference = String(firstInvoice.structured_reference).replace(/\D/g, "");
+    const coda = codaStatement(company.iban, company.name, inYear("04-10"), {
+        cents: 121000,
+        reference,
+        counterpartyIban: customerIban,
+        counterpartyName: "Klant Tulp NV",
+    });
+
+    await page.goto("/bankkivonat/lista");
+    await page.getByTestId("coda-input").setInputFiles({
+        name: "zonnebloem.cod",
+        mimeType: "application/octet-stream",
+        buffer: Buffer.from(coda),
+    });
+    // The import opens the statement: one line, matched to the invoice by its
+    // structured communication.
+    await expect(page).toHaveURL(/\/bankkivonat\/reszletek\//);
+    await expect(page.getByTestId("statement-line")).toHaveCount(1);
+
+    const statements: Json[] = await api.get("/bank_statements/list");
+    expect(statements).toHaveLength(1);
+    await api.post("/bank_statements/post", {
+        id: statements[0].id,
+        updated_at: statements[0].updated_at,
+    });
+    const paid = await invoiceDetail(firstInvoice.id);
+    expect(paid.open_amount).toBe("0.00");
+
+    await page.goto("/szamla/lista");
+    const row = page.getByRole("row").filter({ hasText: `${year}/00001` });
+    await expect(row.getByText("Paid")).toBeVisible();
+});
+
+test("a purchase invoice and a second, unpaid sales invoice", async () => {
+    const accounts: Json[] = await api.get("/accounts/select_list");
+    const goods = accounts.find((a) => String(a.title).startsWith("604 ")).value;
+    const draft = await api.post("/purchase_invoices/create", {
+        id: null,
+        supplier_id: supplier.id,
+        supplier_number: `IR-${year}-118`,
+        invoice_date: inYear("05-05"),
+        due_date: inYear("06-04"),
+        payment_reference: "",
+        reverse_charge: "false",
+        notes: "",
+        lines: [
+            {
+                description: "Montagemateriaal",
+                quantity: "1",
+                unit_price: "500.00",
+                tax_id: tax21,
+                expense_account_id: goods,
+                deductible_percent: "",
+            },
+        ],
+    });
+    purchaseInvoice = await api.post("/purchase_invoices/finalize", {
+        id: draft.id,
+        updated_at: draft.updated_at,
+    });
+
+    const second = await api.post("/invoices/create", {
+        id: null,
+        customer_id: customer.id,
+        invoice_date: inYear("05-20"),
+        due_date: inYear("06-19"),
+        language: "nl",
+        notes: "",
+        lines: [
+            {
+                product_id: null,
+                service_id: null,
+                description: "Installatie en advies",
+                quantity: "2",
+                unit_price: "400.00",
+                tax_id: tax21,
+                discount_type: "none",
+                discount_value: "0",
+            },
+        ],
+    });
+    await api.post("/invoices/finalize", {
+        id: second.id,
+        updated_at: second.updated_at,
+        send_peppol: "false",
+    });
+});
+
+test("pay the supplier with a SEPA payment run", async () => {
+    await api.put("/payments/settings", { batch_approval: false });
+
+    // A supplier's IBAN is trusted by another person than the one who pays
+    // (four eyes): the financial director, invited by the owner.
+    const roles: Json[] = await api.get("/roles/list");
+    const directorRole = roles.find((r) => r.key === "financieel_directeur").id;
+    await api.post("/invitations/create", { email: director.email, role_ids: [directorRole] });
+    const token = "e2e-invitation-token-zonnebloem-0001";
+    setInvitationToken(director.email, token);
+    const guest = await Api.create();
+    try {
+        await guest.post("/invitations/register", {
+            token,
+            first_name: director.first,
+            last_name: director.last,
+            password: director.password,
+            password_confirm: director.password,
+        });
+        await guest.login(director.email, director.password);
+        await guest.post("/payments/vendor/trust", {
+            customer_id: supplier.id,
+            iban: supplierIban,
+            trusted: true,
+        });
+    } finally {
+        await guest.dispose();
+    }
+
+    const payments: string[] = await api.post("/payments/register", {
+        documents: [{ target: "purchase_invoice", id: purchaseInvoice.id }],
+        journal_id: bankJournal,
+        payment_date: today,
+        payment_method: "sepa_ct",
+        group: false,
+        amount: null,
+        communication: null,
+    });
+    expect(payments).toHaveLength(1);
+    const batch = await api.post("/batch_payments/create", {
+        execution_date: today,
+        journal_id: bankJournal,
+        payment_ids: payments,
+    });
+    const validated = await api.post("/batch_payments/validate", { id: batch.id });
+    expect(validated.status).toBe("validated");
+
+    const xml = (await api.download(`/batch_payments/xml?uuid=${batch.id}`)).body.toString();
+    expect(xml).toContain("urn:iso:std:iso:20022:tech:xsd:pain.001.001.09");
+    expect(xml).toContain(supplierIban);
+    expect(xml).toContain(company.iban);
+    expect(xml).toMatch(/<InstdAmt Ccy="EUR">605\.00<\/InstdAmt>/);
+});
+
+test("the first reminder for the unpaid invoice", async () => {
+    const before: Json[] = await api.get("/followup/overview");
+    expect(before).toHaveLength(1);
+    expect(before[0].level_due_name).toBe("Eerste herinnering");
+
+    await page.goto(`/fizetesi-felszolitas/reszletek/${customer.id}`);
+    const [letter] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "Print (letter)" }).click(),
+    ]);
+    await letter.close();
+
+    await expect
+        .poll(async () => (await api.get("/followup/overview"))[0].level)
+        .toBe(1);
+});
+
+test("close the VAT return of the first quarter", async () => {
+    const vatReturn = await api.post("/vat_returns/create", { period_start: "" });
+    expect(vatReturn.period_start).toBe(inYear("01-01"));
+    expect(vatReturn.grids).toEqual({ "03": "1000.00", "54": "210.00", "71": "210.00" });
+    expect(vatReturn.balance_difference).toBe("0.00");
+
+    await page.goto(`/afa-bevallas/reszletek/${vatReturn.id}`);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Close" }).click();
+    await expect
+        .poll(async () => (await api.get(`/vat_returns/get?uuid=${vatReturn.id}`)).status)
+        .toBe("closed");
+
+    const xml = (await api.download(`/vat_returns/xml?id=${vatReturn.id}`)).body.toString();
+    expect(xml).toContain("VATConsignment");
+});
+
+test("close the fiscal year", async () => {
+    const years: Json[] = (await api.get("/fiscal_years/list")) ?? [];
+    if (!years.some((y) => y.name === currentYear)) {
+        await api.post("/fiscal_years/create", {
+            name: currentYear,
+            start_date: `${currentYear}-01-01`,
+            end_date: `${currentYear}-12-31`,
+        });
+    }
+    const preview = await api.get(`/year_end/preview?fiscal_year_id=${fiscalYear.id}`);
+    // 1000 + 800 sales, 500 purchases.
+    expect(preview.result_of_year).toBe("1300.00");
+    expect(preview.checks.filter((c: Json) => c.level === "error")).toEqual([]);
+
+    await page.goto(`/uzleti-ev/zaras/${fiscalYear.id}`);
+    await page.getByRole("button", { name: "Close fiscal year" }).click();
+    await page
+        .getByRole("alertdialog")
+        .getByRole("button", { name: "Close fiscal year" })
+        .click();
+    await expect(page.getByTestId("year-end-done")).toBeVisible();
+
+    const closed: Json[] = await api.get("/fiscal_years/list");
+    expect(closed.find((y) => y.id === fiscalYear.id).status).toBe("closed");
+});
