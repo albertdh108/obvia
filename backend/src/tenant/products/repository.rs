@@ -25,12 +25,12 @@ use crate::tenant::products::dto::user_input::ProductUserInput;
 use crate::tenant::products::model::{Product, ProductResolved, UnitOfMeasure};
 use crate::tenant::products::types::product::{ProductFilterBy, ProductOrderBy};
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait ProductsRepository: Send + Sync {
     async fn get_by_id(&self, id: Uuid) -> RepositoryResult<Product>;

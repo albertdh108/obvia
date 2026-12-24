@@ -29,7 +29,7 @@ use crate::tenant::year_end::repository::post_kind_entry;
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
@@ -68,7 +68,7 @@ pub enum DeleteOutcome {
     NotAllowed(&'static str),
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait OpeningBalancesRepository: Send + Sync {
     async fn state(&self, fiscal_year_id: Uuid) -> RepositoryResult<OpeningState>;

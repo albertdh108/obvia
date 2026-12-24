@@ -26,7 +26,7 @@ use crate::tenant::sales::document::address_by_id;
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{FromRow, PgConnection, PgPool};
 use std::collections::HashMap;
@@ -54,7 +54,7 @@ pub struct ReportData {
     pub paid: HashMap<Uuid, BigDecimal>,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait Fiches28150Repository: Send + Sync {
     /// None: no such contact. The national register number only with

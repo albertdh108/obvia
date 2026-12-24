@@ -81,7 +81,7 @@ impl TwoFactorPolicy {
     }
 
     /// Test only: the handler tests run without the second factor.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     pub fn off() -> Self {
         TwoFactorPolicy {
             enforced: false,
@@ -231,7 +231,7 @@ impl From<Refusal> for AppError {
 /// whose window has passed are pruned at most once per window, so the map
 /// does not grow with every user and route ever seen; a key with held-back
 /// refusals is kept for up to 60 windows, so its count is not lost at once.
-pub(super) struct Throttle {
+pub struct Throttle {
     every: Duration,
     state: Mutex<ThrottleState>,
 }
@@ -242,7 +242,7 @@ struct ThrottleState {
 }
 
 impl Throttle {
-    pub(super) fn new(every: Duration) -> Self {
+    pub fn new(every: Duration) -> Self {
         Throttle {
             every,
             state: Mutex::new(ThrottleState {
@@ -253,14 +253,14 @@ impl Throttle {
     }
 
     /// `Some(held back since the last pass)` when the key passes now.
-    pub(super) fn pass(&self, key: String) -> Option<u64> {
+    pub fn pass(&self, key: String) -> Option<u64> {
         self.pass_if(key, || true)
     }
 
     /// As [`Throttle::pass`], but a key that would pass passes only when
     /// `gate` agrees; otherwise it is counted as held back (its count is
     /// kept for the next pass) and asks the gate again next time.
-    pub(super) fn pass_if(&self, key: String, gate: impl FnOnce() -> bool) -> Option<u64> {
+    pub fn pass_if(&self, key: String, gate: impl FnOnce() -> bool) -> Option<u64> {
         let mut state = self
             .state
             .lock()
@@ -303,8 +303,9 @@ impl Throttle {
         }
     }
 
-    #[cfg(test)]
-    pub(super) fn len(&self) -> usize {
+    #[cfg(any(test, feature = "test-support"))]
+    #[allow(clippy::len_without_is_empty)]
+    pub fn len(&self) -> usize {
         self.state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -316,7 +317,7 @@ impl Throttle {
 /// Lets a key pass at most `limit` times per window; the window starts at
 /// the key's first pass. Keys whose window has passed are pruned at most
 /// once per window.
-pub(super) struct Budget {
+pub struct Budget {
     limit: u32,
     every: Duration,
     state: Mutex<BudgetState>,
@@ -326,7 +327,7 @@ pub(super) struct Budget {
 type BudgetState = (HashMap<String, (Instant, u32)>, Instant);
 
 impl Budget {
-    pub(super) fn new(limit: u32, every: Duration) -> Self {
+    pub fn new(limit: u32, every: Duration) -> Self {
         Budget {
             limit,
             every,
@@ -334,7 +335,7 @@ impl Budget {
         }
     }
 
-    pub(super) fn pass(&self, key: String) -> bool {
+    pub fn pass(&self, key: String) -> bool {
         let mut state = self
             .state
             .lock()
@@ -360,7 +361,7 @@ impl Budget {
 
 /// Refusal entries one user may add to one company's audit log per minute,
 /// over all routes together (the throttle allows one per route).
-pub(super) const DENIED_PER_USER_MINUTE: u32 = 20;
+pub const DENIED_PER_USER_MINUTE: u32 = 20;
 
 static SETUP_RETRIES: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(60)));
 static LOGGED: LazyLock<Throttle> = LazyLock::new(|| Throttle::new(Duration::from_secs(600)));
@@ -860,6 +861,6 @@ pub async fn require_view_of(
 
 /// Test only: a checker that a test puts in the request; the permission
 /// layer then uses it instead of the one of the application state.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Clone)]
 pub struct TestChecker(pub Checker);

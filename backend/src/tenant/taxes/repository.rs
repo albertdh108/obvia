@@ -25,7 +25,7 @@ use crate::tenant::taxes::dto::user_input::TaxUserInput;
 use crate::tenant::taxes::model::{Tax, TaxResolved};
 use crate::tenant::taxes::types::{TaxFilterBy, TaxOrderBy};
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
@@ -33,7 +33,7 @@ use uuid::Uuid;
 /// The tax is on final documents whose VAT return grids are recorded.
 pub const TAX_VAT_FACTS_FIXED: &str = "Az adókulcsot már végleges bizonylat használja: az ügylet fajtája és a kulcs nem módosítható; hozz létre új adókulcsot";
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait TaxesRepository: Send + Sync {
     async fn get_by_id(&self, id: Uuid) -> RepositoryResult<Tax>;

@@ -37,7 +37,7 @@ use crate::tenant::vat_returns::model::{GridLine, VatReturnRow, VatReturnView, X
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
@@ -100,7 +100,7 @@ pub enum XmlOutcome {
     Invalid(Vec<String>),
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait VatReturnsRepository: Send + Sync {
     async fn list(&self) -> RepositoryResult<Vec<VatReturnView>>;

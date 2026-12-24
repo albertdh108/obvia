@@ -22,12 +22,12 @@ use crate::common::model::SelectOption;
 use crate::tenant::address::dto::user_input::AddressUserInput;
 use crate::tenant::address::model::{Address, AddressResolved};
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait AddressRepository: Send + Sync {
     async fn get_all_countries_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>>;

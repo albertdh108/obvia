@@ -360,7 +360,7 @@ fn reads_methods_paths_and_nests() {
             .route("/a", get(handler::a::<A>).route_layer(p(1)).merge(put(foo).route_layer(p(2))))
             // .route("/old", get(handler::old))
             /* .route("/older", post(handler::older)) */
-            .route("/", post(super::onboarding::c::<A>).layer(DefaultBodyLimit::max(5)))
+            .route("/", post(obvia::access::onboarding::c::<A>).layer(DefaultBodyLimit::max(5)))
             .route("/b", delete(handler::delete::<A>).route_layer(permission(Module::Bank, Action::Delete))))
         .nest("/y", Router::new().route("/z", any(foo)))
         .route("/top", get(foo))

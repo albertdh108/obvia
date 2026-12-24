@@ -23,7 +23,7 @@ use crate::common::config::{
 };
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::manager::tenants::model::Tenant;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
@@ -32,7 +32,7 @@ use std::sync::{Arc, RwLock};
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 pub trait PoolManager: Send + Sync {
     fn get_main_pool(&self) -> Arc<PgPool>;
     fn get_tenant_pool(&self, tenant_id: Uuid) -> Result<Arc<PgPool>, RepositoryError>;
@@ -128,7 +128,7 @@ impl PoolManager for PgPoolManager {
     }
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 pub trait DatabaseMigrator: Send + Sync {
     fn migrate_main_db(&self) -> impl Future<Output = RepositoryResult<()>> + Send;
     fn migrate_tenant_db(
@@ -140,6 +140,14 @@ pub trait DatabaseMigrator: Send + Sync {
         tenants: &[Tenant],
     ) -> impl Future<Output = RepositoryResult<()>> + Send;
 }
+
+/// The migrations of the main database, for every crate of the workspace
+/// (one folder, ADR 0017).
+pub static MAIN_MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations/main");
+
+/// The migrations of a company database, for every crate of the workspace
+/// (one folder, ADR 0017).
+pub static TENANT_MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations/tenant");
 
 impl DatabaseMigrator for PgPoolManager {
     async fn migrate_main_db(&self) -> RepositoryResult<()> {

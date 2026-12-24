@@ -268,7 +268,7 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
     let config = AppConfig::from_env()?;
     let pools = PgPoolManager::new(config.main_database()).await?;
     let main = pools.get_main_pool();
-    refuse_pending(&main, &sqlx::migrate!("./migrations/main"), "main").await?;
+    refuse_pending(&main, &obvia::common::database::MAIN_MIGRATOR, "main").await?;
     let operator = operator();
     let flag = |outcome: FlagOutcome, email: &str| match outcome {
         FlagOutcome::Changed => println!("{email}: changed"),
@@ -295,7 +295,12 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
         }
         AccessCommands::Recover { tenant, email } => {
             let company = open_company(&pools, *tenant).await?;
-            refuse_pending(&company, &sqlx::migrate!("./migrations/tenant"), "company").await?;
+            refuse_pending(
+                &company,
+                &obvia::common::database::TENANT_MIGRATOR,
+                "company",
+            )
+            .await?;
             match recover(&main, &company, *tenant, email, operator.as_deref()).await? {
                 RecoveryOutcome::Granted => println!("{email} is now bedrijfsbeheerder"),
                 RecoveryOutcome::HasAdmins(admins) => println!(

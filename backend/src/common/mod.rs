@@ -567,7 +567,7 @@ pub static TEST_TIME_TZ: LazyLock<String> = LazyLock::new(|| {
         .to_string()
 });
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod tests {
     use super::*;
     use error::RepositoryError;

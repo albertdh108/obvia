@@ -26,14 +26,14 @@ use crate::tenant::fiches_28150::rules::{FicheAddress, enterprise_number};
 use crate::tenant::sales::document::address_by_id;
 use async_trait::async_trait;
 use chrono::{Days, NaiveDate};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::types::Json;
 use sqlx::{FromRow, PgConnection, PgPool};
 use std::collections::BTreeMap;
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait AnnualAccountsRepository: Send + Sync {
     /// The company and its officers as they are now.

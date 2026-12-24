@@ -29,13 +29,13 @@ use crate::manager::auth::dto::claims::Claims;
 use crate::manager::tenants::model::{Tenant, UserTenant};
 use crate::manager::tenants::types::{TenantFilterBy, TenantOrderBy};
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection};
 use sqlx::{Error, PgPool};
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait TenantsRepository: Send + Sync {
     async fn get_by_uuid(&self, uuid: Uuid) -> RepositoryResult<Tenant>;

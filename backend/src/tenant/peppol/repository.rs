@@ -31,7 +31,7 @@ use crate::tenant::sales::document::{address_by_id, address_parts, seller_copy};
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
 use chrono::NaiveDate;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, FromRow, PgConnection, PgPool};
@@ -49,7 +49,7 @@ const DOCUMENT_COLUMNS: &str = "id, direction, document_type, invoice_id, purcha
     provider, provider_document_id, counterparty_id, status, errors, import_error, xml,
     created_at";
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait PeppolRepository: Send + Sync {
     async fn settings(&self) -> RepositoryResult<PeppolSettings>;

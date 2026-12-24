@@ -33,7 +33,7 @@ use crate::tenant::year_end::rules::{Allocation, blocks, checks, plan};
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
@@ -57,7 +57,7 @@ pub enum CloseOutcome {
     ResultChanged,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait YearEndRepository: Send + Sync {
     async fn state(&self, fiscal_year_id: Uuid) -> RepositoryResult<YearEndState>;

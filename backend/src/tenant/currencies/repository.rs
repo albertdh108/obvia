@@ -21,11 +21,11 @@ use crate::common::error::RepositoryResult;
 use crate::common::model::SelectOption;
 use crate::tenant::currencies::model::Currency;
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::PgPool;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait CurrenciesRepository: Send + Sync {
     async fn get_all_countries_select_list_items(&self) -> RepositoryResult<Vec<SelectOption>>;

@@ -22,12 +22,12 @@ use crate::tenant::accounting_reports::model::{GeneralLedgerLine, TrialBalanceRo
 use crate::tenant::year_end::ledger::{Balance, balances_until, needs_provisional_opening};
 use async_trait::async_trait;
 use chrono::NaiveDate;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait AccountingReportsRepository: Send + Sync {
     /// Posted totals per account in a fiscal year, up to `date_to`.

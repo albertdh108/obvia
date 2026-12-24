@@ -26,12 +26,12 @@ use crate::tenant::address::repository::{
 use crate::tenant::owner_profile::dto::user_input::OwnerProfileUserInput;
 use crate::tenant::owner_profile::model::{OwnerProfile, OwnerProfileFull, OwnerProfileResolved};
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait OwnerProfileRepository: Send + Sync {
     async fn get_resolved(&self) -> RepositoryResult<OwnerProfileResolved>;

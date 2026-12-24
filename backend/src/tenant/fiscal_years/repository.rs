@@ -26,12 +26,12 @@ use crate::tenant::fiscal_years::model::{FiscalYear, FiscalYearResolved};
 use crate::tenant::fiscal_years::types::fiscal_year::{FiscalYearFilterBy, FiscalYearOrderBy};
 use async_trait::async_trait;
 use chrono::NaiveDate;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait FiscalYearsRepository: Send + Sync {
     async fn get_by_id(&self, id: Uuid) -> RepositoryResult<FiscalYear>;

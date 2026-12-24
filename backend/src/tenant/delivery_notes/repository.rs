@@ -31,7 +31,7 @@ use crate::tenant::sales_orders::repository::create_delivery_on;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, FromRow, PgConnection, PgPool};
 use std::collections::HashMap;
@@ -78,7 +78,7 @@ pub enum CancelOutcome {
     Invoiced(String),
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait DeliveryNotesRepository: Send + Sync {
     async fn get_full(&self, id: Uuid) -> RepositoryResult<DeliveryNoteFull>;

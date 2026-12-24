@@ -69,7 +69,7 @@ pub fn requires<A: AccessRepositoryProvider + Send + Sync + 'static>(
 }
 
 /// Test only: the layer with a given checker.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub fn with_checker(permission: Permission, checker: Checker) -> PermissionLayer {
     PermissionLayer {
         permission,
@@ -117,7 +117,7 @@ where
     }
 
     fn call(&mut self, mut request: Request) -> Self::Future {
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         if request.extensions().get::<Probe>().is_some() {
             return Box::pin(std::future::ready(Ok(probe_response(self.permission))));
         }
@@ -125,12 +125,12 @@ where
         let clone = self.inner.clone();
         let mut inner = std::mem::replace(&mut self.inner, clone);
         let permission = self.permission;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         let checker = request
             .extensions()
             .get::<super::check::TestChecker>()
             .map_or_else(|| self.checker.clone(), |test| test.0.clone());
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "test-support")))]
         let checker = self.checker.clone();
         let claims = request.extensions().get::<Claims>().cloned();
         let method = request.method().to_string();
@@ -175,11 +175,11 @@ where
 /// which answers with the declared permission in the response extensions,
 /// so the route test reads the permission of every route without running
 /// its handler.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[derive(Debug, Clone, Copy)]
 pub struct Probe;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 fn probe_response(permission: Permission) -> Response {
     use axum::response::IntoResponse;
     let mut response = axum::http::StatusCode::NO_CONTENT.into_response();

@@ -30,14 +30,14 @@ use crate::tenant::vat_returns::repository::XmlOutcome;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{PgConnection, PgPool};
 use std::collections::BTreeMap;
 use std::str::FromStr;
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait VatListingsRepository: Send + Sync {
     /// None: the company's country has no listings here.

@@ -40,7 +40,7 @@ where
 
 pub type HandlerResult = Result<Response, AppError>;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod tests {
     use crate::{
         common::config::tests::test_app_config_builder, manager::auth::dto::claims::Claims,

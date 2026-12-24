@@ -44,7 +44,7 @@ use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
@@ -59,7 +59,7 @@ pub struct AttachmentUpload {
     pub data: Vec<u8>,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait PurchaseInvoicesRepository: Send + Sync {
     async fn get_full(&self, id: Uuid) -> RepositoryResult<PurchaseInvoiceFull>;

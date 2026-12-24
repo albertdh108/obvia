@@ -79,7 +79,7 @@ impl AppConfig {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod tests {
     use crate::common::config::{
         auth_config::tests::test_auth_config_builder,

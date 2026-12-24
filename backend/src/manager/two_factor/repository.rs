@@ -21,7 +21,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{FromRow, PgPool};
 use uuid::Uuid;
@@ -68,7 +68,7 @@ pub enum Attempt {
     Locked(Option<DateTime<Utc>>),
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait TwoFactorRepository: Send + Sync {
     /// The user's second factor; `None`: no such user (or deleted).

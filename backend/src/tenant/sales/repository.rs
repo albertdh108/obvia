@@ -28,7 +28,7 @@ use crate::tenant::sales::lines::SalesLineInput;
 use crate::tenant::sales::model::SalesLineRow;
 use async_trait::async_trait;
 use bigdecimal::BigDecimal;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -331,7 +331,7 @@ pub async fn next_document_number(
 }
 
 /// What quotes, orders and invoices all look up.
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait SalesRepository: Send + Sync {
     /// The customer when it exists and is not deleted.

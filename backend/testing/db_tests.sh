@@ -90,11 +90,11 @@ run_test() {
   local name=$1 company=$2 main=${3:-}
   OBVIA_TEST_DATABASE_URL="$BASE/$company" \
     OBVIA_TEST_MAIN_DATABASE_URL="${main:+$BASE/$main}" \
-    cargo test -q --lib "$name" -- --ignored --exact
+    cargo test -q --workspace --lib "$name" -- --ignored --exact
 }
 
 echo "== build"
-cargo test --lib --no-run -q
+cargo test --workspace --lib --no-run -q
 
 echo "== templates (migrations through sqlx)"
 create "$TENANT_TEMPLATE"
@@ -102,7 +102,7 @@ run_test common::database::migration_versions::tenant_migrations_on_a_database "
 create "$MAIN_TEMPLATE"
 run_test common::database::migration_versions::main_migrations_on_a_database "$MAIN_TEMPLATE" >/dev/null
 
-mapfile -t TESTS < <(cargo test -q --lib -- --ignored --list --format terse 2>/dev/null |
+mapfile -t TESTS < <(cargo test -q --workspace --lib -- --ignored --list --format terse 2>/dev/null |
   sed -n 's/: test$//p' | sort)
 
 failed=()

@@ -21,22 +21,24 @@
 //! companies that are not set up, the audit of refusals, cross-tenant
 //! requests and every standard role against every route.
 
-use super::check::{
-    Budget, COMPANY_GONE, Checker, DENIED_PER_USER_MINUTE, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP,
-    Refusal, TestChecker, Throttle, USER_INACTIVE, check, check_in, select_list_permission,
-};
-use super::repository::{
-    AccessRepository, CompanyMembers, MembershipRepository, PrepareReport, SetupState, UserState,
-};
-use super::roles::{BEDRIJFSBEHEERDER, Granted, LID_OVERGANG, STANDARD_ROLES, standard_role};
-use super::tests::{app, declared, operations};
-use super::{Action, Module, PUBLIC_ROUTES, Permission};
-use crate::common::error::{RepositoryError, RepositoryResult};
-use crate::common::handler::tests::generate_valid_jwt;
+use crate::tests::access::{app, declared, operations};
 use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
+use obvia::access::check::{
+    Budget, COMPANY_GONE, Checker, DENIED_PER_USER_MINUTE, NO_PERMISSION, NOT_A_MEMBER, NOT_SET_UP,
+    Refusal, TestChecker, Throttle, USER_INACTIVE, check, check_in, select_list_permission,
+};
+use obvia::access::repository::{
+    AccessRepository, CompanyMembers, MembershipRepository, PrepareReport, SetupState, UserState,
+};
+use obvia::access::roles::{
+    BEDRIJFSBEHEERDER, Granted, LID_OVERGANG, STANDARD_ROLES, standard_role,
+};
+use obvia::access::{Action, Module, PUBLIC_ROUTES, Permission};
+use obvia::common::error::{RepositoryError, RepositoryResult};
+use obvia::common::handler::tests::generate_valid_jwt;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -132,7 +134,7 @@ fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
         members: Arc::new(Members(memberships.iter().copied().collect(), false)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
-        two_factor: super::check::TwoFactorPolicy::off(),
+        two_factor: obvia::access::check::TwoFactorPolicy::off(),
     }
 }
 
@@ -531,7 +533,7 @@ async fn unreadable_access_fails_closed() {
         members: Arc::new(Members(HashSet::new(), true)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
-        two_factor: super::check::TwoFactorPolicy::off(),
+        two_factor: obvia::access::check::TwoFactorPolicy::off(),
     };
     let refusal = check_in(
         &checker,
@@ -585,15 +587,15 @@ fn in_world(company: Arc<CompanyDb>, world: World, self_service_companies: bool)
         members: Arc::new(world),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies,
-        two_factor: super::check::TwoFactorPolicy::off(),
+        two_factor: obvia::access::check::TwoFactorPolicy::off(),
     }
 }
 
-fn claims(user: Uuid, tenant: Option<Uuid>) -> crate::manager::auth::dto::claims::Claims {
-    let config = crate::common::config::tests::test_app_config_builder()
+fn claims(user: Uuid, tenant: Option<Uuid>) -> obvia::manager::auth::dto::claims::Claims {
+    let config = obvia::common::config::tests::test_app_config_builder()
         .build()
         .unwrap();
-    crate::manager::auth::dto::claims::Claims::from_token(
+    obvia::manager::auth::dto::claims::Claims::from_token(
         &generate_valid_jwt(Some(user), tenant),
         config.auth().jwt_secret().as_bytes(),
         config.auth().jwt_issuer(),
@@ -818,8 +820,8 @@ async fn refusals_in_handlers_are_audited() {
 /// sent, on purchase invoices when it was received.
 #[tokio::test]
 async fn peppol_xml_needs_view_on_the_module_of_the_document() {
-    use crate::tenant::peppol::model::PeppolDocument;
-    use crate::tenant::peppol::repository::MockPeppolRepository;
+    use obvia::tenant::peppol::model::PeppolDocument;
+    use obvia::tenant::peppol::repository::MockPeppolRepository;
     let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
     for (direction, role_key, allowed) in [
         ("out", "aankoper", false),
@@ -827,9 +829,9 @@ async fn peppol_xml_needs_view_on_the_module_of_the_document() {
         ("in", "aankoper", true),
         ("out", "verkoper", true),
     ] {
-        let mut state = crate::common::tests::MockAppState::new();
+        let mut state = obvia::common::tests::MockAppState::new();
         state.expect_config().return_const(
-            crate::common::config::tests::test_app_config_builder()
+            obvia::common::config::tests::test_app_config_builder()
                 .build()
                 .unwrap(),
         );
@@ -846,7 +848,7 @@ async fn peppol_xml_needs_view_on_the_module_of_the_document() {
             errors: serde_json::json!([]),
             import_error: None,
             xml: "<Invoice/>".into(),
-            created_at: *crate::common::TEST_TIME,
+            created_at: *obvia::common::TEST_TIME,
         };
         let id = document.id;
         state.expect_peppol_repo().returning(move |_| {
@@ -856,7 +858,7 @@ async fn peppol_xml_needs_view_on_the_module_of_the_document() {
                 .returning(move |_| Ok(Some(document.clone())));
             Ok(Arc::new(repo))
         });
-        let app = Router::new().nest("/api", crate::common::init::api_routes(Arc::new(state)));
+        let app = Router::new().nest("/api", crate::api_routes(Arc::new(state)));
         let (status, body) = send(
             &app,
             checker(CompanyDb::new(role(role_key)), &[(user, tenant)]),
@@ -1200,7 +1202,7 @@ async fn the_screens_read_the_permissions_of_the_active_company() {
     assert_eq!(body["data"]["all"], true);
     assert_eq!(
         body["data"]["permissions"].as_array().unwrap().len(),
-        super::roles::catalogue_pairs().count()
+        obvia::access::roles::catalogue_pairs().count()
     );
     assert_eq!(body["data"]["instance_admin"], true);
     assert_eq!(body["data"]["can_create_company"], true);
@@ -1232,7 +1234,7 @@ async fn the_screens_read_the_permissions_of_the_active_company() {
         members: Arc::new(Members(HashSet::new(), true)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
-        two_factor: super::check::TwoFactorPolicy::off(),
+        two_factor: obvia::access::check::TwoFactorPolicy::off(),
     };
     let (status, _) = get(down, user, Some(tenant)).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -1300,7 +1302,7 @@ fn enforced(company: Arc<CompanyDb>, world: Arc<TwoFactorWorld>, grace_hours: u6
         members: world,
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
         self_service_companies: true,
-        two_factor: super::check::TwoFactorPolicy::with_grace_hours(grace_hours),
+        two_factor: obvia::access::check::TwoFactorPolicy::with_grace_hours(grace_hours),
     }
 }
 
@@ -1313,7 +1315,7 @@ fn active() -> UserState {
 
 /// A token whose login passed the second factor (or not).
 fn token(user: Uuid, tenant: Option<Uuid>, mfa: bool) -> String {
-    let config = crate::common::config::tests::test_app_config_builder()
+    let config = obvia::common::config::tests::test_app_config_builder()
         .build()
         .unwrap();
     claims(user, tenant)
@@ -1324,7 +1326,7 @@ fn token(user: Uuid, tenant: Option<Uuid>, mfa: bool) -> String {
 
 /// A token whose login passed the second factor at this setup counter.
 fn token_at(user: Uuid, tenant: Option<Uuid>, epoch: i32) -> String {
-    let config = crate::common::config::tests::test_app_config_builder()
+    let config = obvia::common::config::tests::test_app_config_builder()
         .build()
         .unwrap();
     claims(user, tenant)
@@ -1360,7 +1362,10 @@ async fn a_bedrijfsbeheerder_needs_the_second_factor() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(body["error"]["code"], "two_factor_setup_required");
-    assert_eq!(body["error"]["message"], super::check::TWO_FACTOR_SETUP);
+    assert_eq!(
+        body["error"]["message"],
+        obvia::access::check::TWO_FACTOR_SETUP
+    );
     assert_eq!(*world.marked.lock().unwrap(), vec![owner]);
     // Now also outside the company (recorded), except the setup routes.
     let (status, _) = send(
@@ -1577,7 +1582,7 @@ async fn only_a_token_of_a_login_with_the_second_factor_passes() {
 /// recorded requirement and only while the second factor is not set up.
 #[test]
 fn the_grace_period() {
-    use super::check::two_factor_at;
+    use obvia::access::check::two_factor_at;
     let user = Uuid::now_v7();
     let now = chrono::Utc::now();
     let claims = claims(user, None);
@@ -1589,7 +1594,7 @@ fn the_grace_period() {
     let none = enforced(CompanyDb::new(role("verkoper")), world.clone(), 0);
     let two_hours = enforced(CompanyDb::new(role("verkoper")), world.clone(), 2);
     assert_eq!(
-        super::check::TwoFactorPolicy::default().grace,
+        obvia::access::check::TwoFactorPolicy::default().grace,
         chrono::Duration::zero()
     );
     assert_eq!(

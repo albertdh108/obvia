@@ -30,7 +30,7 @@ use crate::tenant::sales::repository::{
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use std::sync::LazyLock;
@@ -55,7 +55,7 @@ pub enum ToInvoiceOutcome {
     NotInvoiceable,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait QuotesRepository: Send + Sync {
     async fn get_full(&self, id: Uuid) -> RepositoryResult<QuoteFull>;

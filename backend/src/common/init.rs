@@ -75,21 +75,31 @@ pub async fn init_default_app_state(
     Ok(app_state)
 }
 
-pub async fn init_default_app(
-    app_state: AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>,
-) -> Result<Router> {
-    let app_state = Arc::new(app_state);
-    crate::tenant::peppol::jobs::spawn(app_state.clone());
-    crate::tenant::followup::jobs::spawn(app_state.clone());
-    crate::tenant::stock_valuation::jobs::spawn(app_state.clone());
-    crate::tenant::assets::jobs::spawn(app_state.clone());
-    Ok(Router::new()
-        .merge(crate::common::api_docs::routes())
-        .nest("/api", api_routes(app_state)))
+/// The jobs of the core; the application starts those of the other crates
+/// (ADR 0017).
+pub fn spawn_core_jobs<A: AppStateInterface>(app_state: Arc<A>) {
+    crate::tenant::peppol::jobs::spawn(app_state);
 }
 
-/// Every route of the API, without the `/api` prefix and the API docs.
+/// The routes of the core and its layers, without the `/api` prefix and
+/// the API docs: what the core's own tests call. The application merges
+/// the routes of the other crates into [`core_routes`] before the layers
+/// (ADR 0017).
 pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
+    with_layers(core_routes(app_state))
+}
+
+/// The layers every route of the API gets: translation of messages, no
+/// referrer, tracing.
+pub fn with_layers(router: Router) -> Router {
+    router
+        .layer(axum::middleware::from_fn(crate::common::i18n::middleware))
+        .layer(axum::middleware::map_response(no_referrer))
+        .layer(TraceLayer::new_for_http())
+}
+
+/// The routes of the modules in the core, without layers.
+pub fn core_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     Router::new()
         .merge(crate::manager::auth::routes::routes(app_state.clone()))
         .merge(crate::countries::routes::routes(app_state.clone()))
@@ -178,9 +188,6 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::taxes::routes::routes(app_state.clone()))
         .merge(crate::tenant::warehouses::routes::routes(app_state.clone()))
         .merge(crate::tenant::worksheets::routes::routes(app_state.clone()))
-        .layer(axum::middleware::from_fn(crate::common::i18n::middleware))
-        .layer(axum::middleware::map_response(no_referrer))
-        .layer(TraceLayer::new_for_http())
 }
 
 /// No response of the API lets the browser send the page address on: the

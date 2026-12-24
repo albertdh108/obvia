@@ -26,7 +26,7 @@ use crate::tenant::inventory_movements::types::{
     InventoryMovementFilterBy, InventoryMovementOrderBy,
 };
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
@@ -47,7 +47,7 @@ pub fn is_document_reference(reference_type: Option<&str>) -> bool {
     reference_type.is_some_and(|r| DOCUMENT_REFERENCES.contains(&r))
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait InventoryMovementsRepository: Send + Sync {
     async fn get_by_id(&self, id: Uuid) -> RepositoryResult<InventoryMovement>;

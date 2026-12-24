@@ -38,7 +38,7 @@ use crate::tenant::sales::repository::paged;
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Signed, Zero};
 use chrono::{DateTime, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
@@ -133,7 +133,7 @@ pub enum UnallocateOutcome {
     PaymentAsWhole,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait BankStatementsRepository: Send + Sync {
     async fn get_full(&self, id: Uuid) -> RepositoryResult<BankStatementFull>;

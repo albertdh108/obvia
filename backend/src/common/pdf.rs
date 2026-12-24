@@ -21,7 +21,7 @@
 use std::{fmt::Display, fs, path::Path, process::Command};
 
 use crate::common::i18n;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use serde::Serialize;
 use tempfile::NamedTempFile;
@@ -98,7 +98,7 @@ impl Display for PdfTemplates {
 #[derive(Debug)]
 pub struct PdfGenerator {}
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 impl PdfGenerator {
     fn typst_compile_args<T: Serialize + 'static>(
         template: &PdfTemplates,
@@ -178,7 +178,7 @@ impl PdfGenerator {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod tests {
     use lopdf::Document;
     use std::sync::Mutex;

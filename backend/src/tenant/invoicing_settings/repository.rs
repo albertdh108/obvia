@@ -21,7 +21,7 @@ use crate::common::error::RepositoryResult;
 use crate::tenant::invoicing_settings::dto::InvoicingSettingsInput;
 use crate::tenant::invoicing_settings::model::InvoicingSettings;
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{PgConnection, PgPool};
 
@@ -85,7 +85,7 @@ pub(crate) async fn settings_on(conn: &mut PgConnection) -> RepositoryResult<Inv
         .await?)
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait InvoicingSettingsRepository: Send + Sync {
     async fn get(&self) -> RepositoryResult<InvoicingSettings>;

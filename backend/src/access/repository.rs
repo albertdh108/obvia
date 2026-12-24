@@ -214,10 +214,10 @@ impl MembershipRepository for PgPool {
 
 /// Test only: every user holds every permission and nothing is written;
 /// the access repository of `MockAppState`.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub struct AllowAll;
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[async_trait]
 impl AccessRepository for AllowAll {
     async fn granted(&self, _user_id: Uuid) -> RepositoryResult<Granted> {
@@ -244,7 +244,7 @@ impl AccessRepository for AllowAll {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 #[async_trait]
 impl MembershipRepository for AllowAll {
     async fn is_active_member(&self, _user_id: Uuid, _tenant_id: Uuid) -> RepositoryResult<bool> {

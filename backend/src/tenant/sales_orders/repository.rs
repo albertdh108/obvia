@@ -38,7 +38,7 @@ use crate::tenant::sales_orders::progress::{
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
 use chrono::{DateTime, Datelike, NaiveDate, Utc};
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::{AssertSqlSafe, FromRow, PgConnection, PgPool};
 use std::collections::HashMap;
@@ -93,7 +93,7 @@ pub enum ToDeliveryOutcome {
     NothingToDeliver,
 }
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait SalesOrdersRepository: Send + Sync {
     async fn get_full(&self, id: Uuid) -> RepositoryResult<SalesOrderFull>;

@@ -48,8 +48,8 @@ jobs:
           mkdir -p /tmp/typst && tar -xJf /tmp/typst.tar.xz -C /tmp/typst --strip-components=1
           sudo install -m 0755 /tmp/typst/typst /usr/local/bin/typst
           typst --version
-      - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
       # The ISO 20022 schema of the SEPA credit transfer file, for the XSD
       # test of src/tenant/payments/pain001.rs (not kept in git:
       # backend/testing/xsd/README.md).
@@ -59,7 +59,7 @@ jobs:
             "https://www.iso20022.org/sites/default/files/documents/messages/pain/schemas/pain.001.001.09.xsd"
           echo "${PAIN001_XSD_SHA256}  /tmp/pain.001.001.09.xsd" | sha256sum -c -
           echo "OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd" >> "$GITHUB_ENV"
-      - run: cargo test --lib
+      - run: cargo test --workspace --lib
 
   database:
     name: Database tests (PostgreSQL 18)

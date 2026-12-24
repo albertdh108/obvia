@@ -23,36 +23,49 @@
 //!
 //! To write the table again after an intended change:
 //!
-//!   OBVIA_UPDATE_PERMISSIONS=1 cargo test --lib access::
+//!   OBVIA_UPDATE_PERMISSIONS=1 cargo test -p obvia-app --lib tests::access::
 //!
 //! and review the difference with `git diff backend/testing/permissions.txt`.
 
-use super::layer::Probe;
-use super::*;
-use crate::common::api_docs::ApiDoc;
-use crate::common::config::tests::test_app_config_builder;
-use crate::common::handler::tests::generate_valid_jwt;
-use crate::common::tests::MockAppState;
+use obvia::access::layer::Probe;
+use obvia::access::*;
+
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
+use obvia::common::config::tests::test_app_config_builder;
+use obvia::common::handler::tests::generate_valid_jwt;
+use obvia::common::tests::MockAppState;
 use pretty_assertions::assert_eq;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tower::ServiceExt;
-use utoipa::OpenApi;
 use uuid::Uuid;
 
 const UPDATE: &str = "OBVIA_UPDATE_PERMISSIONS";
 
+/// The `backend` folder: the workspace root.
 fn manifest() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The source folders of every crate of the workspace.
+fn source_dirs() -> Vec<PathBuf> {
+    let mut dirs = vec![manifest().join("src")];
+    let mut crates: Vec<PathBuf> = std::fs::read_dir(manifest().join("crates"))
+        .unwrap()
+        .map(|e| e.unwrap().path().join("src"))
+        .filter(|p| p.is_dir())
+        .collect();
+    crates.sort();
+    dirs.extend(crates);
+    dirs
 }
 
 /// Method and path of every operation in the OpenAPI document.
-pub(super) fn operations() -> Vec<(String, String)> {
-    let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
+pub(crate) fn operations() -> Vec<(String, String)> {
+    let document = serde_json::to_value(crate::api_doc()).unwrap();
     let mut operations = Vec::new();
     for (path, item) in document["paths"].as_object().unwrap() {
         for method in item.as_object().unwrap().keys() {
@@ -65,16 +78,16 @@ pub(super) fn operations() -> Vec<(String, String)> {
 
 /// The full API router. `require_feature` lets a probe through whatever the
 /// pack, so no company data is needed.
-pub(super) fn app() -> Router {
+pub(crate) fn app() -> Router {
     let mut state = MockAppState::new();
     state
         .expect_config()
         .return_const(test_app_config_builder().build().unwrap());
-    Router::new().nest("/api", crate::common::init::api_routes(Arc::new(state)))
+    Router::new().nest("/api", crate::api_routes(Arc::new(state)))
 }
 
 /// The permission the route declares, or why there is none.
-pub(super) async fn declared(app: &Router, method: &str, path: &str) -> Result<Permission, String> {
+pub(crate) async fn declared(app: &Router, method: &str, path: &str) -> Result<Permission, String> {
     let mut request = Request::builder()
         .method(Method::from_bytes(method.to_uppercase().as_bytes()).unwrap())
         .uri(path)
@@ -105,8 +118,8 @@ fn compare_or_write(file: &Path, actual: &str) {
     assert_eq!(
         expected,
         actual,
-        "the permissions of the routes changed; if intended, run {UPDATE}=1 cargo test --lib \
-         access:: and review git diff {}",
+        "the permissions of the routes changed; if intended, run {UPDATE}=1 cargo test -p obvia-app --lib \
+         tests::access:: and review git diff {}",
         file.display()
     );
 }
@@ -175,8 +188,14 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
 /// the routes in the source (method and path) must be the operations.
 #[test]
 fn every_route_in_the_source_is_in_the_api_document() {
-    let in_source = super::route_source::routes_in(&manifest().join("src"))
-        .unwrap_or_else(|problems| panic!("{}", problems.join("\n")));
+    let mut in_source = BTreeSet::new();
+    for dir in source_dirs() {
+        let routes = crate::tests::route_source::routes_in(&dir)
+            .unwrap_or_else(|problems| panic!("{}", problems.join("\n")));
+        for route in routes {
+            assert!(in_source.insert(route.clone()), "{route:?} twice");
+        }
+    }
     let documented: BTreeSet<(String, String)> = operations().into_iter().collect();
     let undocumented: Vec<_> = in_source.difference(&documented).collect();
     let not_in_source: Vec<_> = documented.difference(&in_source).collect();

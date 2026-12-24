@@ -20,12 +20,12 @@
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::manager::users::model::User;
 use async_trait::async_trait;
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-#[cfg_attr(test, automock)]
+#[cfg_attr(any(test, feature = "test-support"), automock)]
 #[async_trait]
 pub trait UsersRepository: Send + Sync {
     async fn get_by_uuid(&self, uuid: Uuid) -> RepositoryResult<User>;

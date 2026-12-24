@@ -18,7 +18,8 @@
  */
 
 use obvia::common::config::AppConfig;
-use obvia::common::init::{init_default_app, init_default_app_state, init_subscriber};
+use obvia::common::init::{init_default_app_state, init_subscriber};
+use obvia_app::init_default_app;
 use tokio::signal;
 
 #[tokio::main]
