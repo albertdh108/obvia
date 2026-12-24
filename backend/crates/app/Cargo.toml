@@ -20,6 +20,10 @@ path = "src/bin/obvia_cli.rs"
 [features]
 # Everything: the behaviour of the single crate before ADR 0017.
 default = [
+    "be",
+    "hu",
+    "peppol",
+    "be-intervat",
     "partner-reports",
     "followup",
     "payments",
@@ -28,6 +32,12 @@ default = [
     "sales-orders",
     "vat-regimes",
 ]
+# Optional parts of the core.
+be = ["obvia/be"]
+hu = ["obvia/hu"]
+peppol = ["obvia/peppol"]
+be-intervat = ["obvia/be-intervat"]
+# The module crates.
 partner-reports = ["dep:obvia-partner-reports"]
 followup = ["dep:obvia-followup", "partner-reports"]
 payments = ["dep:obvia-payments"]

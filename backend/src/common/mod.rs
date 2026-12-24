@@ -42,11 +42,9 @@ use crate::{
         accounting_reports::repository::AccountingReportsRepository,
         accounts::repository::AccountsRepository,
         activity_feed::repository::ActivityFeedRepository, address::repository::AddressRepository,
-        annual_accounts::repository::AnnualAccountsRepository,
         bank_statements::repository::BankStatementsRepository,
         comments::repository::CommentsRepository, currencies::repository::CurrenciesRepository,
         customers::repository::CustomersRepository,
-        fiches_28150::repository::Fiches28150Repository,
         fiscal_years::repository::FiscalYearsRepository,
         handover_and_acceptance::Repository as HandoverAndAcceptanceRepository,
         inventory::repository::InventoryRepository,
@@ -57,7 +55,7 @@ use crate::{
         journal_entries::repository::JournalEntriesRepository,
         journals::repository::JournalsRepository,
         opening_balances::repository::OpeningBalancesRepository,
-        owner_profile::repository::OwnerProfileRepository, peppol::repository::PeppolRepository,
+        owner_profile::repository::OwnerProfileRepository,
         products::repository::ProductsRepository,
         purchase_invoices::repository::PurchaseInvoicesRepository,
         quotes::repository::QuotesRepository, sales::repository::SalesRepository,
@@ -176,16 +174,22 @@ pub trait TenantRepositoryProvider: PoolManager {
     ) -> RepositoryResult<Arc<dyn YearEndRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
+    #[cfg(feature = "be")]
     fn fiches_28150_repo(
         &self,
         tenant_id: Uuid,
-    ) -> RepositoryResult<Arc<dyn Fiches28150Repository + Send + Sync>> {
+    ) -> RepositoryResult<
+        Arc<dyn crate::tenant::fiches_28150::repository::Fiches28150Repository + Send + Sync>,
+    > {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
+    #[cfg(feature = "be")]
     fn annual_accounts_repo(
         &self,
         tenant_id: Uuid,
-    ) -> RepositoryResult<Arc<dyn AnnualAccountsRepository + Send + Sync>> {
+    ) -> RepositoryResult<
+        Arc<dyn crate::tenant::annual_accounts::repository::AnnualAccountsRepository + Send + Sync>,
+    > {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn opening_balances_repo(
@@ -302,10 +306,12 @@ pub trait TenantRepositoryProvider: PoolManager {
     ) -> RepositoryResult<Arc<dyn OwnerProfileRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
+    #[cfg(feature = "peppol")]
     fn peppol_repo(
         &self,
         tenant_id: Uuid,
-    ) -> RepositoryResult<Arc<dyn PeppolRepository + Send + Sync>> {
+    ) -> RepositoryResult<Arc<dyn crate::tenant::peppol::repository::PeppolRepository + Send + Sync>>
+    {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn products_repo(
@@ -650,11 +656,11 @@ pub mod tests {
             fn fiches_28150_repo(
                 &self,
                 tenant_id: Uuid,
-            ) -> RepositoryResult<Arc<dyn Fiches28150Repository + Send + Sync>>;
+            ) -> RepositoryResult<Arc<dyn crate::tenant::fiches_28150::repository::Fiches28150Repository + Send + Sync>>;
             fn annual_accounts_repo(
                 &self,
                 tenant_id: Uuid,
-            ) -> RepositoryResult<Arc<dyn AnnualAccountsRepository + Send + Sync>>;
+            ) -> RepositoryResult<Arc<dyn crate::tenant::annual_accounts::repository::AnnualAccountsRepository + Send + Sync>>;
             fn opening_balances_repo(
                 &self,
                 tenant_id: Uuid,
@@ -734,7 +740,7 @@ pub mod tests {
             fn peppol_repo(
                 &self,
                 tenant_id: Uuid,
-            ) -> RepositoryResult<Arc<dyn PeppolRepository + Send + Sync>>;
+            ) -> RepositoryResult<Arc<dyn crate::tenant::peppol::repository::PeppolRepository + Send + Sync>>;
             fn products_repo(
                 &self,
                 tenant_id: Uuid,

@@ -61,6 +61,43 @@ jobs:
           echo "OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd" >> "$GITHUB_ENV"
       - run: cargo test --workspace --lib
 
+  reduced:
+    name: Reduced builds (core only, Belgian with and without Intervat)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal -c clippy
+          rustup default "$RUST_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: backend
+          key: reduced
+      # ADR 0017: the core alone, a Belgian accounting server, and the same
+      # with the Intervat XML. Clippy builds them and fails on a warning.
+      - name: Core only
+        run: cargo clippy -p obvia-app --no-default-features -- -D warnings
+      - name: Belgian, without Intervat XML
+        run: cargo clippy -p obvia-app --no-default-features --features be -- -D warnings
+      - name: Belgian, with Intervat XML
+        run: cargo clippy -p obvia-app --no-default-features --features be,be-intervat -- -D warnings
+      # No module crate comes back through another dependency.
+      - name: Dependency tree of the reduced builds
+        run: |
+          for features in "" "be"; do
+            tree=$(cargo tree -p obvia-app --no-default-features ${features:+--features $features} -e normal --prefix none)
+            if echo "$tree" | grep -E '^obvia-(followup|payments|stock-valuation|assets|sales-orders|partner-reports|vat-regimes) '; then
+              echo "a module crate is in the reduced build ($features)"; exit 1
+            fi
+            if echo "$tree" | grep -E '^roxmltree '; then
+              echo "roxmltree (Peppol, annual accounts) is in the reduced build ($features)"; [ -n "$features" ] || exit 1
+            fi
+          done
+
   database:
     name: Database tests (PostgreSQL 18)
     runs-on: ubuntu-24.04

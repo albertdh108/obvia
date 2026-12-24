@@ -272,7 +272,12 @@ impl CountryPack for Unsupported {
     }
 }
 
-static PACKS: [&dyn CountryPack; 2] = [&be::Belgium, &hu::Hungary];
+static PACKS: &[&dyn CountryPack] = &[
+    #[cfg(feature = "be")]
+    &be::Belgium,
+    #[cfg(feature = "hu")]
+    &hu::Hungary,
+];
 
 /// The pack of companies whose country is not known.
 pub static LEGACY: &dyn CountryPack = &Legacy;
@@ -305,7 +310,7 @@ pub fn selectable() -> Vec<&'static dyn CountryPack> {
 
 /// Every pack (without the legacy pack), also those not offered yet.
 pub fn packs() -> &'static [&'static dyn CountryPack] {
-    &PACKS
+    PACKS
 }
 
 /// The data of every country folder, also those without a pack yet.

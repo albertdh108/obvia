@@ -59,7 +59,7 @@ subtle = { workspace = true }
 csv = { workspace = true }
 
 [dev-dependencies]
-obvia = { workspace = true, features = ["test-support"] }
+obvia = { workspace = true, features = ["test-support", "full"] }
 pretty_assertions = { workspace = true }
 mockall = { workspace = true }
 lopdf = { workspace = true }

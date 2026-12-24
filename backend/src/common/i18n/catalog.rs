@@ -3834,6 +3834,18 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le module pays de l’entreprise ne produit pas de fichier XML Intervat",
     },
     Entry {
+        hu: "Ez a szerver Intervat XML nélkül készült",
+        en: "This server is built without the Intervat XML",
+        nl: "Deze server is gebouwd zonder de Intervat-XML",
+        fr: "Ce serveur est construit sans le XML Intervat",
+    },
+    Entry {
+        hu: "A bevallást Intervat XML nélküli szerver zárta le; nincs tárolt XML",
+        en: "The return was closed by a server without the Intervat XML; no XML is stored",
+        nl: "De aangifte is afgesloten door een server zonder Intervat-XML; er is geen XML bewaard",
+        fr: "La déclaration a été clôturée par un serveur sans XML Intervat ; aucun XML n’est conservé",
+    },
+    Entry {
         hu: "Egy rovatkód nem rovatszám; az XML nem készíthető el",
         en: "A grid code is not a grid number; the XML cannot be made",
         nl: "Een roostercode is geen roosternummer; de XML kan niet worden gemaakt",

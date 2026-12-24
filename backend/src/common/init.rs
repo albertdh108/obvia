@@ -78,7 +78,9 @@ pub async fn init_default_app_state(
 /// The jobs of the core; the application starts those of the other crates
 /// (ADR 0017).
 pub fn spawn_core_jobs<A: AppStateInterface>(app_state: Arc<A>) {
-    crate::tenant::peppol::jobs::spawn(app_state);
+    #[cfg(feature = "peppol")]
+    crate::tenant::peppol::jobs::spawn(app_state.clone());
+    let _ = app_state;
 }
 
 /// The routes of the core and its layers, without the `/api` prefix and
@@ -100,6 +102,30 @@ pub fn with_layers(router: Router) -> Router {
 
 /// The routes of the modules in the core, without layers.
 pub fn core_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
+    optional_routes(app_state.clone(), base_routes(app_state))
+}
+
+/// The routes of the optional parts of the core (Cargo features).
+fn optional_routes<A: AppStateInterface>(app_state: Arc<A>, router: Router) -> Router {
+    #[cfg(feature = "peppol")]
+    let router = router.merge(crate::tenant::peppol::routes::routes(app_state.clone()));
+    #[cfg(feature = "be")]
+    let router = router
+        .merge(crate::tenant::vat_listings::routes::routes(
+            app_state.clone(),
+        ))
+        .merge(crate::tenant::fiches_28150::routes::routes(
+            app_state.clone(),
+        ))
+        .merge(crate::tenant::annual_accounts::routes::routes(
+            app_state.clone(),
+        ));
+    let _ = app_state;
+    router
+}
+
+/// The routes of the modules always in the core.
+fn base_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     Router::new()
         .merge(crate::manager::auth::routes::routes(app_state.clone()))
         .merge(crate::countries::routes::routes(app_state.clone()))
@@ -123,16 +149,7 @@ pub fn core_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::vat_returns::routes::routes(
             app_state.clone(),
         ))
-        .merge(crate::tenant::vat_listings::routes::routes(
-            app_state.clone(),
-        ))
         .merge(crate::tenant::year_end::routes::routes(app_state.clone()))
-        .merge(crate::tenant::fiches_28150::routes::routes(
-            app_state.clone(),
-        ))
-        .merge(crate::tenant::annual_accounts::routes::routes(
-            app_state.clone(),
-        ))
         .merge(crate::tenant::opening_balances::routes::routes(
             app_state.clone(),
         ))
@@ -163,7 +180,6 @@ pub fn core_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::owner_profile::routes::routes(
             app_state.clone(),
         ))
-        .merge(crate::tenant::peppol::routes::routes(app_state.clone()))
         .merge(crate::tenant::products::routes::routes(app_state.clone()))
         .merge(crate::tenant::services::routes::routes(app_state.clone()))
         .merge(crate::tenant::tasks::routes::routes(app_state.clone()))

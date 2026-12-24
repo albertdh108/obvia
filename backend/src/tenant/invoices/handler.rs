@@ -26,6 +26,7 @@ use crate::common::service::BaseService;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::invoices::dto::{FinalizeInput, InvoiceInput, InvoiceInputHelper};
 use crate::tenant::invoices::service::InvoicesService;
+#[cfg(feature = "peppol")]
 use crate::tenant::peppol::service::PeppolService;
 use crate::tenant::sales::document::{IdInput, MAIL_SENT, SendInput, VersionInput};
 use crate::tenant::sales::handler::{pdf_response, respond};
@@ -201,7 +202,11 @@ pub async fn finalize<A: AppStateInterface>(
         id: payload.id,
         updated_at: payload.updated_at,
     };
+    #[cfg_attr(not(feature = "peppol"), allow(unused_mut))]
     let mut result = map_handler_err(service.finalize(&version).await, app_state.clone()).await?;
+    // Without Peppol in the build (ADR 0017) the request to send is
+    // ignored: the invoice is final, as with a failed send.
+    #[cfg(feature = "peppol")]
     if payload.send_peppol.trim() == "true" {
         match service.send_after_finalize(payload.id).await {
             Ok(()) => {

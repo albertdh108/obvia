@@ -30,6 +30,7 @@ use obvia::common::AppState;
 use obvia::common::AppStateInterface;
 use obvia::common::database::PgPoolManager;
 use std::sync::Arc;
+#[allow(unused_imports)]
 use utoipa::OpenApi;
 
 #[cfg(test)]
@@ -81,7 +82,7 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
 /// The OpenAPI document of the core and of every module crate built in.
 pub fn api_doc() -> utoipa::openapi::OpenApi {
     #[allow(unused_mut)]
-    let mut doc = obvia::common::api_docs::ApiDoc::openapi();
+    let mut doc = obvia::common::api_docs::document();
     #[cfg(feature = "partner-reports")]
     doc.merge(obvia_partner_reports::ApiDoc::openapi());
     #[cfg(feature = "followup")]

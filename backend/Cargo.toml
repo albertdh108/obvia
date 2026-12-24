@@ -79,10 +79,21 @@ license.workspace = true
 path = "src/lib.rs"
 
 [features]
-default = []
+default = ["full"]
+# Every country pack and optional part of the core (ADR 0017).
+full = ["be", "hu", "peppol", "be-intervat"]
+# The Belgian pack: its registration and the Belgian reports (fiches
+# 281.50, annual accounts, VAT listings).
+be = ["dep:roxmltree"]
+# The Hungarian pack.
+hu = []
+# Peppol e-invoicing: sending, receiving, polling.
+peppol = ["dep:roxmltree"]
+# The Belgian Intervat XML of the VAT return and the listings.
+be-intervat = ["be"]
 # Test helpers (mocks, test configuration) for the tests of the other
 # crates of the workspace; never in a release build.
-test-support = ["dep:mockall", "dep:lopdf"]
+test-support = ["dep:mockall", "dep:lopdf", "full"]
 
 [dependencies]
 axum = { workspace = true }
@@ -123,7 +134,7 @@ tracing-appender = { workspace = true }
 utoipa = { workspace = true }
 utoipa-swagger-ui = { workspace = true }
 reqwest = { workspace = true }
-roxmltree = { workspace = true }
+roxmltree = { workspace = true, optional = true }
 base64 = { workspace = true }
 encoding_rs = { workspace = true }
 aes-gcm = { workspace = true }

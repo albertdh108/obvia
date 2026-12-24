@@ -65,11 +65,14 @@ COPY backend /opt/backend
 # context has no .git: docker build --build-arg OBVIA_GIT_COMMIT=$(git rev-parse HEAD)
 ARG OBVIA_GIT_COMMIT=unknown
 ENV OBVIA_GIT_COMMIT=${OBVIA_GIT_COMMIT}
+# The Cargo features of the server (ADR 0017); empty: everything. A
+# Belgian accounting server: --build-arg CARGO_FEATURES="--no-default-features --features be"
+ARG CARGO_FEATURES=""
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ] && [ "$BUILDPLATFORM" != "$TARGETPLATFORM" ]; then \
-    cargo build --release --target aarch64-unknown-linux-gnu --config target.aarch64-unknown-linux-gnu.linker=\"aarch64-linux-gnu-gcc\"; \
+    cargo build --release -p obvia-app ${CARGO_FEATURES} --target aarch64-unknown-linux-gnu --config target.aarch64-unknown-linux-gnu.linker=\"aarch64-linux-gnu-gcc\"; \
     cp target/aarch64-unknown-linux-gnu/release/obvia_server target/aarch64-unknown-linux-gnu/release/obvia_cli /opt; \
     else \
-    cargo build --release; \
+    cargo build --release -p obvia-app ${CARGO_FEATURES}; \
     cp target/release/obvia_server target/release/obvia_cli /opt; \
     fi
 

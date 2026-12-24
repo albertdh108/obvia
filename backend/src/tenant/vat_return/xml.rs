@@ -23,6 +23,10 @@
 //! (`ClientListingConsignment`) and the intra-Community listing
 //! (`IntraConsignment`). The user uploads them in Intervat.
 
+// The writers are left out without `be-intervat`; the shared parts
+// (amounts, periods, errors) stay.
+#![cfg_attr(not(feature = "be-intervat"), allow(dead_code, unused_imports))]
+
 use bigdecimal::{BigDecimal, Zero};
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -68,6 +72,12 @@ pub enum XmlError {
     NoFiling,
     /// A grid code is not a grid number of the form.
     GridCode,
+    /// The server is built without the Intervat XML (Cargo feature
+    /// `be-intervat`, ADR 0017).
+    NotInBuild,
+    /// A return closed by a server without the Intervat XML: no XML was
+    /// stored when it was closed.
+    NotStored,
 }
 
 impl XmlError {
@@ -85,6 +95,10 @@ impl XmlError {
             XmlError::ClientVat => "Egy ügyfélnek a listán nincs vagy hibás az adószáma",
             XmlError::NoFiling => "A cég országcsomagja nem készít Intervat XML-fájlt",
             XmlError::GridCode => "Egy rovatkód nem rovatszám; az XML nem készíthető el",
+            XmlError::NotInBuild => "Ez a szerver Intervat XML nélkül készült",
+            XmlError::NotStored => {
+                "A bevallást Intervat XML nélküli szerver zárta le; nincs tárolt XML"
+            }
         }
     }
 }
@@ -176,6 +190,7 @@ fn period(out: &mut String, period: Period) {
 /// The periodic VAT return. `grids` are the form grids with their amounts
 /// (zero grids are left out, except 71 which is always written); grids not
 /// in `allowed` (the XSD's list) are left out.
+#[cfg(feature = "be-intervat")]
 pub fn vat_return(
     declarant_facts: &Declarant,
     when: Period,
@@ -228,6 +243,7 @@ pub struct ListedClient {
 }
 
 /// The annual client listing.
+#[cfg(feature = "be-intervat")]
 pub fn client_listing(
     declarant_facts: &Declarant,
     year: i32,
@@ -278,6 +294,7 @@ pub struct IntraClient {
 }
 
 /// The intra-Community listing of a month or quarter.
+#[cfg(feature = "be-intervat")]
 pub fn intra_listing(
     declarant_facts: &Declarant,
     when: Period,
@@ -325,7 +342,38 @@ pub fn intra_listing(
     Ok(out)
 }
 
-#[cfg(test)]
+/// Without the Intervat XML in the build (ADR 0017): every file is refused,
+/// with the same signatures.
+#[cfg(not(feature = "be-intervat"))]
+pub fn vat_return(
+    _declarant_facts: &Declarant,
+    _when: Period,
+    _grids: &BTreeMap<String, BigDecimal>,
+    _allowed: &[String],
+    _client_listing_nihil: bool,
+) -> Result<String, XmlError> {
+    Err(XmlError::NotInBuild)
+}
+
+#[cfg(not(feature = "be-intervat"))]
+pub fn client_listing(
+    _declarant_facts: &Declarant,
+    _year: i32,
+    _clients: &[ListedClient],
+) -> Result<String, XmlError> {
+    Err(XmlError::NotInBuild)
+}
+
+#[cfg(not(feature = "be-intervat"))]
+pub fn intra_listing(
+    _declarant_facts: &Declarant,
+    _when: Period,
+    _clients: &[IntraClient],
+) -> Result<String, XmlError> {
+    Err(XmlError::NotInBuild)
+}
+
+#[cfg(all(test, feature = "be-intervat"))]
 pub mod tests {
     use super::*;
     use pretty_assertions::assert_eq;

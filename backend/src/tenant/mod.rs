@@ -25,14 +25,16 @@ pub mod accounting_reports;
 pub mod accounts;
 pub mod activity_feed;
 pub mod address;
+#[cfg(feature = "be")]
 pub mod annual_accounts;
 pub mod bank_statements;
 pub mod comments;
 pub mod currencies;
 pub mod customers;
+#[cfg(feature = "be")]
 pub mod fiches_28150;
 pub mod fiscal_years;
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod golden_tests;
 pub mod handover_and_acceptance;
 pub mod inventory;
@@ -46,6 +48,7 @@ pub mod journal_entries;
 pub mod journals;
 pub mod opening_balances;
 pub mod owner_profile;
+#[cfg(feature = "peppol")]
 pub mod peppol;
 pub mod products;
 pub mod purchase_invoices;

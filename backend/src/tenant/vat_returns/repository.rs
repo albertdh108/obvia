@@ -581,8 +581,12 @@ impl VatReturnsRepository for PgPool {
         }
         let computed = grid_sums(&mut tx, row.period_start, row.period_end).await?;
         let totals = pack.totals(&computed, &decimal_map(&row.manual_grids));
+        // Without the Intervat XML in the build the return closes without a
+        // stored file (ADR 0017): the frozen grids and the settlement entry
+        // are the record of the closed period.
         let xml = match xml_on(&mut tx, pack, &row, &totals).await? {
-            Ok(xml) => xml,
+            Ok(xml) => Some(xml),
+            Err(XmlError::NotInBuild) => None,
             Err(e) => return Ok(CloseOutcome::Xml(e)),
         };
 
@@ -837,10 +841,13 @@ impl VatReturnsRepository for PgPool {
                     .bind(id)
                     .fetch_one(&mut *conn)
                     .await?;
-            return Ok(XmlOutcome::File(XmlFile {
-                file_name: name,
-                content: stored.unwrap_or_default(),
-            }));
+            return Ok(match stored {
+                Some(content) => XmlOutcome::File(XmlFile {
+                    file_name: name,
+                    content,
+                }),
+                None => XmlOutcome::Xml(XmlError::NotStored),
+            });
         }
         let Some(pack) = pack_on(&mut conn, row.period_start)
             .await?

@@ -97,24 +97,10 @@ pub struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::vat_returns::handler::close,
         crate::tenant::vat_returns::handler::lines,
         crate::tenant::vat_returns::handler::without_grids,
-        crate::tenant::vat_returns::handler::xml,
         crate::tenant::vat_returns::handler::delete,
         crate::tenant::year_end::handler::preview,
         crate::tenant::year_end::handler::simulate,
         crate::tenant::year_end::handler::close,
-        crate::tenant::fiches_28150::handler::beneficiary,
-        crate::tenant::fiches_28150::handler::save_beneficiary,
-        crate::tenant::fiches_28150::handler::check_beneficiary,
-        crate::tenant::fiches_28150::handler::report,
-        crate::tenant::fiches_28150::handler::jsonl,
-        crate::tenant::annual_accounts::handler::company,
-        crate::tenant::annual_accounts::handler::save_company,
-        crate::tenant::annual_accounts::handler::get,
-        crate::tenant::annual_accounts::handler::save,
-        crate::tenant::annual_accounts::handler::previous_filing,
-        crate::tenant::annual_accounts::handler::remove_previous_filing,
-        crate::tenant::annual_accounts::handler::xbrl,
-        crate::tenant::annual_accounts::handler::pdf,
         crate::tenant::opening_balances::handler::get,
         crate::tenant::opening_balances::handler::save,
         crate::tenant::opening_balances::handler::import,
@@ -127,19 +113,6 @@ pub struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::countries::onboarding::get_status,
         crate::countries::onboarding::install,
         crate::countries::onboarding::confirm,
-        crate::tenant::vat_listings::handler::clients,
-        crate::tenant::vat_listings::handler::clients_xml,
-        crate::tenant::vat_listings::handler::intra,
-        crate::tenant::vat_listings::handler::intra_xml,
-        crate::tenant::peppol::handler::status,
-        crate::tenant::peppol::handler::register_company,
-        crate::tenant::peppol::handler::verify_customer,
-        crate::tenant::peppol::handler::send,
-        crate::tenant::peppol::handler::refresh,
-        crate::tenant::peppol::handler::fetch,
-        crate::tenant::peppol::handler::inbox,
-        crate::tenant::peppol::handler::retry_import,
-        crate::tenant::peppol::handler::xml,
         crate::tenant::quotes::handler::get,
         crate::tenant::quotes::handler::list,
         crate::tenant::quotes::handler::create,
@@ -357,6 +330,65 @@ impl Modify for BearerSecurity {
             );
         }
     }
+}
+
+#[cfg(feature = "peppol")]
+#[derive(OpenApi)]
+#[openapi(paths(
+    crate::tenant::peppol::handler::status,
+    crate::tenant::peppol::handler::register_company,
+    crate::tenant::peppol::handler::verify_customer,
+    crate::tenant::peppol::handler::send,
+    crate::tenant::peppol::handler::refresh,
+    crate::tenant::peppol::handler::fetch,
+    crate::tenant::peppol::handler::inbox,
+    crate::tenant::peppol::handler::retry_import,
+    crate::tenant::peppol::handler::xml,
+))]
+struct PeppolApiDoc;
+
+#[cfg(feature = "be")]
+#[derive(OpenApi)]
+#[openapi(paths(
+    crate::tenant::fiches_28150::handler::beneficiary,
+    crate::tenant::fiches_28150::handler::save_beneficiary,
+    crate::tenant::fiches_28150::handler::check_beneficiary,
+    crate::tenant::fiches_28150::handler::report,
+    crate::tenant::fiches_28150::handler::jsonl,
+    crate::tenant::annual_accounts::handler::company,
+    crate::tenant::annual_accounts::handler::save_company,
+    crate::tenant::annual_accounts::handler::get,
+    crate::tenant::annual_accounts::handler::save,
+    crate::tenant::annual_accounts::handler::previous_filing,
+    crate::tenant::annual_accounts::handler::remove_previous_filing,
+    crate::tenant::annual_accounts::handler::xbrl,
+    crate::tenant::annual_accounts::handler::pdf,
+    crate::tenant::vat_listings::handler::clients,
+    crate::tenant::vat_listings::handler::intra,
+))]
+struct BelgianReportsApiDoc;
+
+#[cfg(feature = "be-intervat")]
+#[derive(OpenApi)]
+#[openapi(paths(
+    crate::tenant::vat_returns::handler::xml,
+    crate::tenant::vat_listings::handler::clients_xml,
+    crate::tenant::vat_listings::handler::intra_xml,
+))]
+struct IntervatApiDoc;
+
+/// The document of the core with its optional parts (Cargo features),
+/// before the crates outside the core are merged into it.
+pub fn document() -> utoipa::openapi::OpenApi {
+    #[allow(unused_mut)]
+    let mut doc = ApiDoc::openapi();
+    #[cfg(feature = "peppol")]
+    doc.merge(PeppolApiDoc::openapi());
+    #[cfg(feature = "be")]
+    doc.merge(BelgianReportsApiDoc::openapi());
+    #[cfg(feature = "be-intervat")]
+    doc.merge(IntervatApiDoc::openapi());
+    doc
 }
 
 /// The operations of the crates outside the core are merged into the core
