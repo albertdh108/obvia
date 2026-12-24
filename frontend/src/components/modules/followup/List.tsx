@@ -159,6 +159,18 @@ export default function FollowupList() {
                                         >
                                             {row.customer_name}
                                         </Link>
+                                        {Number(row.credit) !== 0 ? (
+                                            <Badge
+                                                variant="outline"
+                                                className="ml-2"
+                                            >
+                                                {t("followup.credit_flag", {
+                                                    amount: formatAmount(
+                                                        row.credit,
+                                                    ),
+                                                })}
+                                            </Badge>
+                                        ) : null}
                                     </TableCell>
                                     <TableCell>
                                         <Badge

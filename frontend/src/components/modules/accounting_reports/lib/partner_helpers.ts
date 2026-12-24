@@ -43,6 +43,9 @@ export function bucketLabels(t: TFunction): string[] {
 /** What an item shows as its number. */
 export function itemLabel(item: AgedItem, t: TFunction): string {
     if (item.kind === "payment") return t("reports.kind_payment");
+    if (item.kind === "other" && item.unexplained) {
+        return t("reports.kind_unexplained");
+    }
     if (item.kind === "other") return t("reports.kind_other");
     if (item.kind === "opening_item" && item.number === "") {
         return t("reports.kind_opening_item");

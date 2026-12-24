@@ -145,6 +145,23 @@ export function AgedBalance({ side }: { side: Side }) {
                         </AlertDescription>
                     </Alert>
                 ) : null}
+                {report !== null && report.unexplained > 0 ? (
+                    <Alert variant="destructive">
+                        <AlertTriangle />
+                        <AlertDescription>
+                            {t("reports.unexplained", {
+                                count: report.unexplained,
+                            })}
+                        </AlertDescription>
+                    </Alert>
+                ) : null}
+                {report !== null && Number(report.other_total) !== 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                        {t("reports.other_total", {
+                            amount: formatAmount(report.other_total),
+                        })}
+                    </p>
+                ) : null}
                 {report !== null && report.partners.length === 0 ? (
                     <p className="text-muted-foreground">
                         {t("reports.no_open_items")}

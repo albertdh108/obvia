@@ -18,8 +18,16 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { levelName, sortOverview, statusVariant, textIn } from "./helpers";
-import type { CustomerFollowup, Level } from "./schemas";
+import {
+    creditKind,
+    hasUnknownMail,
+    levelName,
+    skipReason,
+    sortOverview,
+    statusVariant,
+    textIn,
+} from "./helpers";
+import type { CustomerFollowup, HistoryEntry, Level } from "./schemas";
 
 function row(
     name: string,
@@ -41,13 +49,55 @@ function row(
         oldest_due_date: oldest,
         total_overdue: "1.00",
         total_open: "1.00",
+        credit: "0.00",
         excluded: status === "excluded",
         postponed_until: null,
         note: "",
     };
 }
 
+function entry(over: Partial<HistoryEntry>): HistoryEntry {
+    return {
+        at: "2026-12-23T10:00:00Z",
+        kind: "communication",
+        what: "email",
+        status: "sent",
+        detail: {},
+        ...over,
+    };
+}
+
 describe("follow-up helpers", () => {
+    it("flags an e-mail whose outcome is unknown", () => {
+        expect(hasUnknownMail([entry({}), entry({ status: "failed" })])).toBe(
+            false,
+        );
+        expect(hasUnknownMail([entry({ status: "sending" })])).toBe(true);
+        expect(
+            hasUnknownMail([entry({ kind: "event", status: "sending" })]),
+        ).toBe(false);
+    });
+
+    it("reads why the automatic follow-up skipped a customer", () => {
+        const skipped = (reason: unknown) =>
+            entry({ kind: "event", what: "auto_skipped", detail: { reason } });
+        expect(skipReason(skipped("credit"))).toBe("credit");
+        expect(skipReason(skipped("no_email"))).toBe("no_email");
+        expect(skipReason(skipped("other"))).toBe(null);
+        expect(skipReason(entry({}))).toBe(null);
+    });
+
+    it("names the kind of a credit", () => {
+        const credit = (kind: string) => ({
+            kind,
+            number: "",
+            date: "2026-12-01",
+            amount: "20.00",
+        });
+        expect(creditKind(credit("payment"))).toBe("payment");
+        expect(creditKind(credit("strange"))).toBe("other");
+    });
+
     it("falls back to another language for a level text", () => {
         expect(textIn({ nl: "Eerste", fr: "Premier" }, "fr")).toBe("Premier");
         expect(textIn({ nl: "Eerste", fr: "" }, "fr")).toBe("Eerste");

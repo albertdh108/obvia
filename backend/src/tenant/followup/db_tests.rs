@@ -38,7 +38,7 @@ use crate::tenant::bank_statements::repository::{
 };
 use crate::tenant::followup::jobs;
 use crate::tenant::followup::levels::Status;
-use crate::tenant::followup::repository::{self as repo, Actor, Channel};
+use crate::tenant::followup::repository::{self as repo, Actor, Channel, Mode, Outcome};
 use crate::tenant::invoices::repository::{FinalizeOutcome, InvoicesRepository};
 use crate::tenant::partner_reports::model::Side;
 use crate::tenant::partner_reports::repository as reports;
@@ -229,6 +229,22 @@ async fn purchase(pool: &PgPool, date: &str, net: &str) -> Uuid {
 /// A bank statement on `date` with one incoming line of `amount`, matched
 /// to the invoices, then posted.
 async fn paid(pool: &PgPool, sequence: i32, date: &str, amount: &str, to: &[(Uuid, &str)]) {
+    let targets: Vec<(AllocationTarget, &str)> = to
+        .iter()
+        .map(|(invoice, part)| (AllocationTarget::Invoice(*invoice), *part))
+        .collect();
+    paid_to(pool, sequence, date, amount, &targets).await;
+}
+
+/// A bank statement on `date` with one incoming line of `amount`, matched
+/// to the targets, then posted.
+async fn paid_to(
+    pool: &PgPool,
+    sequence: i32,
+    date: &str,
+    amount: &str,
+    to: &[(AllocationTarget, &str)],
+) {
     let statement: Uuid = sqlx::query_scalar(
         "INSERT INTO bank_statements (journal_id, sequence, year, old_balance, old_balance_date,
              new_balance, new_balance_date, file_name, created_by_id)
@@ -254,12 +270,12 @@ async fn paid(pool: &PgPool, sequence: i32, date: &str, amount: &str, to: &[(Uui
     .await
     .unwrap();
     let bank: &dyn BankStatementsRepository = pool;
-    for (invoice, part) in to {
+    for (target, part) in to {
         let outcome = bank
             .allocate(
                 AllocationRequest {
                     line_id: line,
-                    target: AllocationTarget::Invoice(*invoice),
+                    target: target.clone(),
                     amount: m(part),
                 },
                 sub(),
@@ -343,22 +359,36 @@ fn rule_of<T: std::fmt::Debug>(result: Result<T, E>) -> String {
     }
 }
 
+/// A follow-up by e-mail, marked sent at once (the mail server said yes);
+/// `automatic`: as the automatic follow-up would.
 async fn send(
     conn: &mut PgConnection,
     customer: Uuid,
     today: &str,
-    only_due: bool,
+    automatic: bool,
 ) -> Result<Option<repo::Prepared>, E> {
-    repo::prepare(
+    let (mode, actor) = if automatic {
+        (Mode::Automatic, Actor::System)
+    } else {
+        (Mode::Manual, Actor::User(sub()))
+    };
+    match repo::prepare(
         conn,
         customer,
         Channel::Email,
         Some("klant@example.com".to_string()),
-        Actor::User(sub()),
+        actor,
         d(today),
-        only_due,
+        mode,
     )
-    .await
+    .await?
+    {
+        Outcome::Ready(p) => {
+            repo::mark(conn, p.communication_id, true).await?;
+            Ok(Some(*p))
+        }
+        Outcome::Skipped(_) | Outcome::Nothing => Ok(None),
+    }
 }
 
 /// Overdue invoice -> level 1 sent -> partial payment -> level 2 for the
@@ -447,8 +477,13 @@ async fn follow_up_from_overdue_to_paid_and_the_aged_balance() {
         .await
         .unwrap();
     assert_eq!(aged.total, m("802.50"));
-    assert_eq!(aged.total, aged.ledger_total);
-    assert_eq!(aged.total, trial_balance(&pool, "400", "2026-10-22").await);
+    assert_eq!(
+        aged.ledger_total,
+        trial_balance(&pool, "400", "2026-10-22").await
+    );
+    // The documents explain the whole ledger: no "other".
+    assert_eq!(aged.other_total, m("0"));
+    assert_eq!(aged.unexplained, 0);
     let oud = aged
         .partners
         .iter()
@@ -560,8 +595,10 @@ async fn follow_up_from_overdue_to_paid_and_the_aged_balance() {
     let aged = reports::aged(conn, Side::Receivable, day3, None)
         .await
         .unwrap();
-    assert_eq!(aged.total, aged.ledger_total);
     assert_eq!(aged.total, trial_balance(&pool, "400", "2026-12-23").await);
+    // The correction is the only "other", with its manual entry behind it.
+    assert_eq!(aged.other_total, m("10.00"));
+    assert_eq!(aged.unexplained, 0);
     // Betwist BV 60.50, Marie Dubois 96.80, Oud BV 500, the correction 10.
     assert_eq!(aged.total, m("667.30"));
     let klant = aged
@@ -571,6 +608,7 @@ async fn follow_up_from_overdue_to_paid_and_the_aged_balance() {
         .unwrap();
     assert_eq!(klant.items.len(), 1);
     assert_eq!(klant.items[0].kind, "other");
+    assert!(!klant.items[0].unexplained);
     assert_eq!(klant.items[0].days, 22);
     let uit = aged
         .partners
@@ -677,4 +715,275 @@ async fn blocked_items_and_the_tolerance() {
         .unwrap();
     let numbers: Vec<&BigDecimal> = letter.letter.items.iter().map(|i| &i.open_amount).collect();
     assert_eq!(numbers, vec![&m("60.50")]);
+}
+
+/// The review of the follow-up: interest invoices charge each period and
+/// the indemnity once and are no items themselves; a failed e-mail does
+/// not count, one left `sending` is never sent again by itself; credits on
+/// account are on the letter and stop the automatic follow-up; a new
+/// first level does not move the history; opening items on other
+/// accounts and deleted customers are left out.
+#[tokio::test]
+#[ignore]
+async fn interest_invoices_outbox_credits_and_levels() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    // An opening item of Klant BV on the suspense account 499: not a
+    // receivable, never reminded. A customer that is deleted later.
+    sqlx::raw_sql(
+        "INSERT INTO opening_balance_lines (id, opening_balance_id, line_no, account_id, debit, customer_id, document_number) VALUES
+          ('00000000-0000-0000-0000-0000000ba102', '00000000-0000-0000-0000-0000000ba001', 2, '00000000-0000-0000-0000-00000000a499', 70, '00000000-0000-0000-0000-0000000c0001', 'W-1');
+         INSERT INTO opening_items (id, line_id, entry_id, account_id, customer_id, document_number, document_date,
+             due_date, incoming, amount) VALUES
+          ('00000000-0000-0000-0000-0000000d000b', '00000000-0000-0000-0000-0000000ba102', '00000000-0000-0000-0000-0000000e0001',
+           '00000000-0000-0000-0000-00000000a499', '00000000-0000-0000-0000-0000000c0001', 'W-1', '2025-11-30', '2025-12-31',
+           true, 70.00);
+         INSERT INTO customers (id, name, status, customer_type, vat_number, email, language, is_customer, is_supplier, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000c0006', 'Weg BV', 'active', 'legal', 'BE0333444510', 'weg@example.com', 'nl', true, false, '00000000-0000-0000-0000-000000000001');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let weg = Uuid::from_u128(0xc0006);
+    let a = invoice(&pool, KLANT, None, "2026-09-01", "2026-10-01", "1000.00").await;
+    invoice(
+        &pool,
+        PARTICULIER,
+        None,
+        "2026-09-02",
+        "2026-10-01",
+        "100.00",
+    )
+    .await;
+    invoice(&pool, UIT, None, "2026-09-03", "2026-10-01", "50.00").await;
+    invoice(&pool, weg, None, "2026-09-04", "2026-10-01", "10.00").await;
+    sqlx::query("UPDATE customers SET deleted_at = now() WHERE id = $1")
+        .bind(weg)
+        .execute(&pool)
+        .await
+        .unwrap();
+    // Marie Dubois pays 20.00 on account (not matched to her invoice).
+    paid_to(
+        &pool,
+        1,
+        "2026-10-10",
+        "20.00",
+        &[(
+            AllocationTarget::Account {
+                account_id: Uuid::from_u128(0xa400),
+                customer_id: Some(PARTICULIER),
+            },
+            "20.00",
+        )],
+    )
+    .await;
+
+    let mut c = pool.acquire().await.unwrap();
+    let conn = &mut *c;
+    let day1 = d("2026-10-20");
+
+    // Only the receivable: the invoice of Klant BV, not W-1 on 499.
+    let items = repo::items(conn, Some(KLANT)).await.unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].id, a);
+    // The deleted customer is not in the follow-up.
+    let all = repo::overview(conn, day1, Some("all")).await.unwrap();
+    assert!(all.iter().all(|c| c.customer_id != weg));
+
+    // The e-mail fails: the level does not count and can be sent again.
+    let Outcome::Ready(failed) = repo::prepare(
+        conn,
+        KLANT,
+        Channel::Email,
+        None,
+        Actor::User(sub()),
+        day1,
+        Mode::Manual,
+    )
+    .await
+    .unwrap() else {
+        panic!("nothing prepared")
+    };
+    repo::mark(conn, failed.communication_id, false)
+        .await
+        .unwrap();
+    let detail = repo::customer(conn, KLANT, day1).await.unwrap();
+    assert_eq!(detail.summary.level, 0);
+    assert_eq!(detail.summary.level_due, Some(1));
+    assert_eq!(detail.history[0].status.as_deref(), Some("failed"));
+    // The history itself cannot be changed.
+    assert!(
+        sqlx::query("UPDATE followup_communications SET total_open = 0")
+            .execute(&mut *conn)
+            .await
+            .is_err()
+    );
+    let first = send(conn, KLANT, "2026-10-20", false)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(first.advanced);
+    assert_eq!(first.letter.level_sequence, 1);
+
+    // A new first level of 5 days: the history keeps level 1 (now the
+    // second), the next is the old level 2 (now the third).
+    let levels = repo::levels(conn).await.unwrap();
+    let mut input = vec![repo::LevelInput {
+        id: None,
+        days: 5,
+        send_email: true,
+        print_letter: false,
+        automatic: false,
+        add_interest: false,
+        names: serde_json::json!({"nl": "Vriendelijke herinnering"}),
+        texts: serde_json::json!({}),
+    }];
+    input.extend(levels.iter().map(|l| repo::LevelInput {
+        id: Some(l.id),
+        days: l.days,
+        send_email: l.send_email,
+        print_letter: l.print_letter,
+        automatic: l.automatic,
+        add_interest: l.add_interest,
+        names: l.names.clone(),
+        texts: l.texts.clone(),
+    }));
+    // In one transaction, as the route does (the order is checked at the
+    // commit).
+    let mut tx = pool.begin().await.unwrap();
+    repo::save_levels(&mut tx, input, sub()).await.unwrap();
+    tx.commit().await.unwrap();
+    let detail = repo::customer(conn, KLANT, day1).await.unwrap();
+    assert_eq!(detail.items[0].level, 2);
+    assert_eq!(detail.items[0].level_due, None);
+    let detail = repo::customer(conn, KLANT, d("2026-11-05")).await.unwrap();
+    assert_eq!(detail.items[0].level_due, Some(3));
+
+    // Interest invoice I1 on 31 October: 30 days at 10.5% on 1 210.00
+    // (10.44) and the indemnity of 40.
+    let i1_day = d("2026-10-31");
+    let charges = repo::charges_now(conn, KLANT, i1_day).await.unwrap();
+    assert_eq!(charges.len(), 1);
+    assert_eq!(charges[0].id, a);
+    assert_eq!(charges[0].charges.interest_from, Some(d("2026-10-02")));
+    assert_eq!(charges[0].charges.interest, m("10.44"));
+    assert_eq!(charges[0].charges.indemnity, m("40"));
+    let i1 = invoice(&pool, KLANT, None, "2026-10-31", "2026-11-30", "50.44").await;
+    repo::record_interest_invoice(conn, i1, &charges, i1_day)
+        .await
+        .unwrap();
+    // I2 on 15 December: only 1 November to 15 December (45 days: 15.66),
+    // no indemnity; I1, overdue since 30 November, bears nothing.
+    let i2_day = d("2026-12-15");
+    let charges = repo::charges_now(conn, KLANT, i2_day).await.unwrap();
+    assert_eq!(charges.len(), 1);
+    assert_eq!(charges[0].id, a);
+    assert_eq!(charges[0].charges.interest_from, Some(d("2026-11-01")));
+    assert_eq!(charges[0].charges.days, 45);
+    assert_eq!(charges[0].charges.interest, m("15.66"));
+    assert_eq!(charges[0].charges.indemnity, m("0"));
+    let items = repo::items(conn, Some(KLANT)).await.unwrap();
+    assert!(items.iter().all(|i| i.id != i1));
+    // The screen shows what was invoiced.
+    let detail = repo::customer(conn, KLANT, i2_day).await.unwrap();
+    let shown = detail.items[0].charges.as_ref().unwrap();
+    assert_eq!(shown.invoiced_until, Some(i1_day));
+    assert!(shown.indemnity_invoiced);
+
+    // Marie Dubois: her payment on account is on the letter and lowers
+    // the total (121.00 - 20.00).
+    let marie = repo::customer(conn, PARTICULIER, day1).await.unwrap();
+    assert_eq!(marie.summary.credit, m("20.00"));
+    assert_eq!(marie.credits.len(), 1);
+    assert_eq!(marie.credits[0].kind, "payment");
+    let letter = repo::preview(conn, PARTICULIER, day1).await.unwrap();
+    assert_eq!(letter.total_credits, m("20.00"));
+    assert_eq!(letter.total(), m("101.00"));
+
+    // Betwist BV: an e-mail left `sending` (the server stopped before
+    // the answer of the mail server) counts and is never sent again by
+    // itself.
+    let Outcome::Ready(unknown) = repo::prepare(
+        conn,
+        UIT,
+        Channel::Email,
+        None,
+        Actor::User(sub()),
+        day1,
+        Mode::Manual,
+    )
+    .await
+    .unwrap() else {
+        panic!("nothing prepared")
+    };
+    // Klant BV postponed: the automatic way checks it again.
+    repo::postpone(conn, KLANT, Some(d("2026-12-31")), i2_day, sub())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE followup_settings SET automatic = true")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE followup_levels SET automatic = true")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(
+        send(conn, KLANT, "2026-12-15", true)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let sent = Arc::new(AtomicUsize::new(0));
+    let counter = sent.clone();
+    let deliver = move |_to: String, _p: repo::Prepared| {
+        let counter = counter.clone();
+        async move {
+            counter.fetch_add(1, Ordering::SeqCst);
+            Ok::<(), E>(())
+        }
+    };
+    for _ in 0..2 {
+        let run = jobs::run_company(&pool, i2_day, deliver.clone())
+            .await
+            .unwrap();
+        // Marie (credit) and Oud BV (no e-mail) skipped; Betwist BV not
+        // sent again; Klant BV postponed.
+        assert_eq!((run.sent, run.skipped, run.failed), (0, 2, 0));
+    }
+    assert_eq!(sent.load(Ordering::SeqCst), 0);
+    let notes: Vec<String> = sqlx::query_scalar(
+        "SELECT detail->>'reason' FROM followup_events WHERE event = 'auto_skipped' ORDER BY 1",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(notes, ["credit", "no_email"]);
+    let betwist = repo::customer(conn, UIT, i2_day).await.unwrap();
+    let entry = betwist
+        .history
+        .iter()
+        .find(|h| h.communication_id == Some(unknown.communication_id))
+        .unwrap();
+    assert_eq!(entry.status.as_deref(), Some("sending"));
+    // A mail that fails in the automatic run is marked failed.
+    repo::mark(conn, unknown.communication_id, true)
+        .await
+        .unwrap();
+    let refuse = |_to: String, _p: repo::Prepared| async { Err::<(), E>(E::Rule("refused")) };
+    let run = jobs::run_company(&pool, d("2026-12-16"), refuse)
+        .await
+        .unwrap();
+    assert_eq!(run.failed, 1);
+    let status: String = sqlx::query_scalar(
+        "SELECT status FROM followup_communications WHERE customer_id = $1 ORDER BY sent_at DESC LIMIT 1",
+    )
+    .bind(UIT)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status, "failed");
 }

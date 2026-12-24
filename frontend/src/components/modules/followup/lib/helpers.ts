@@ -17,7 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { CustomerFollowup, FollowupStatus, Level } from "./schemas";
+import type {
+    Credit,
+    CustomerFollowup,
+    FollowupStatus,
+    HistoryEntry,
+    Level,
+} from "./schemas";
 
 export const LANGUAGES = ["nl", "fr", "en", "hu"] as const;
 
@@ -57,4 +63,33 @@ export function sortOverview(rows: CustomerFollowup[]): CustomerFollowup[] {
             (a.oldest_due_date ?? "").localeCompare(b.oldest_due_date ?? "") ||
             a.customer_name.localeCompare(b.customer_name),
     );
+}
+
+export const CREDIT_KINDS = [
+    "invoice",
+    "payment",
+    "opening_item",
+    "other",
+] as const;
+
+/** The kind of a credit for its label; unknown kinds are "other". */
+export function creditKind(credit: Credit): (typeof CREDIT_KINDS)[number] {
+    return (CREDIT_KINDS as readonly string[]).includes(credit.kind)
+        ? (credit.kind as (typeof CREDIT_KINDS)[number])
+        : "other";
+}
+
+/** An e-mail whose outcome is unknown: it stayed `sending`. */
+export function hasUnknownMail(history: HistoryEntry[]): boolean {
+    return history.some(
+        (entry) => entry.kind === "communication" && entry.status === "sending",
+    );
+}
+
+/** Why the automatic follow-up skipped the customer, when known. */
+export function skipReason(entry: HistoryEntry): "no_email" | "credit" | null {
+    if (entry.kind !== "event" || entry.what !== "auto_skipped") return null;
+    const detail = entry.detail as { reason?: unknown } | null;
+    const reason = detail?.reason;
+    return reason === "no_email" || reason === "credit" ? reason : null;
 }

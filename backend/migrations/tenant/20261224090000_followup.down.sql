@@ -18,9 +18,12 @@
  */
 
 DROP TABLE IF EXISTS followup_events;
+DROP TABLE IF EXISTS followup_interest_lines;
 DROP TABLE IF EXISTS followup_lines;
 DROP TABLE IF EXISTS followup_communications;
 DROP FUNCTION IF EXISTS followup_append_only();
+DROP FUNCTION IF EXISTS followup_communication_status();
+DROP FUNCTION IF EXISTS followup_line_void();
 DROP TABLE IF EXISTS followup_blocked;
 DROP TABLE IF EXISTS followup_partners;
 DROP TABLE IF EXISTS followup_levels;

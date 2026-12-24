@@ -83,6 +83,7 @@ use tracing::{error, info};
 
 pub mod api_docs;
 pub mod config;
+pub mod csv;
 pub mod database;
 pub mod dto;
 pub mod error;

@@ -65,6 +65,12 @@ pub struct CustomerFollowup {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub total_open: BigDecimal,
+    /// Credits not set off against an invoice (payments on account,
+    /// credit notes, credit balances): on the letter, and the automatic
+    /// follow-up skips the customer.
+    #[serde(serialize_with = "serialize_money")]
+    #[schema(value_type = String)]
+    pub credit: BigDecimal,
     pub excluded: bool,
     pub postponed_until: Option<NaiveDate>,
     pub note: String,
@@ -92,6 +98,8 @@ pub struct FollowupItem {
     pub block_note: String,
     pub level: i32,
     pub level_due: Option<i32>,
+    /// The level due is the last level again.
+    pub repeat: bool,
     pub next_date: Option<NaiveDate>,
     /// Interest and indemnity as they stand today (whether or not the
     /// next level shows them).
@@ -113,6 +121,9 @@ pub struct HistoryEntry {
     pub communication_id: Option<Uuid>,
     pub email_to: Option<String>,
     pub total_open: Option<String>,
+    /// A communication: `sending` (the e-mail went to the mail server, its
+    /// outcome is unknown: never sent again by itself), `sent`, `failed`.
+    pub status: Option<String>,
     #[schema(value_type = Object)]
     pub detail: Value,
 }
@@ -125,12 +136,28 @@ pub struct CustomerDetail {
     /// `enterprise` or `consumer` (the rules on charges differ).
     pub debtor: String,
     pub items: Vec<FollowupItem>,
+    /// Credits not set off against an invoice.
+    pub credits: Vec<Credit>,
     /// The level the next letter is sent with, and whether it shows
     /// interest and indemnity.
     pub letter_level: Option<i32>,
     pub letter_with_charges: bool,
     pub levels: Vec<Level>,
     pub history: Vec<HistoryEntry>,
+}
+
+/// A credit of a customer not set off against an invoice.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct Credit {
+    /// `invoice` (a credit note or an invoice credited beyond its
+    /// amount), `opening_item`, `payment` (on account) or `other`.
+    pub kind: String,
+    pub number: String,
+    pub date: NaiveDate,
+    /// What the customer has to his credit (positive).
+    #[serde(serialize_with = "serialize_money")]
+    #[schema(value_type = String)]
+    pub amount: BigDecimal,
 }
 
 /// One item of a letter, as stored.
@@ -175,10 +202,17 @@ pub struct Letter {
     pub total_indemnity: BigDecimal,
     pub consumer_notice: Option<ConsumerNotice>,
     pub rate_missing_from: Option<NaiveDate>,
+    /// The customer's credits, deducted from the total (as Odoo does).
+    #[serde(default)]
+    pub credits: Vec<Credit>,
+    #[serde(default)]
+    pub total_credits: BigDecimal,
 }
 
 impl Letter {
+    /// What the customer is asked to pay: the open items and charges less
+    /// his credits.
     pub fn total(&self) -> BigDecimal {
-        &self.total_open + &self.total_interest + &self.total_indemnity
+        &self.total_open + &self.total_interest + &self.total_indemnity - &self.total_credits
     }
 }

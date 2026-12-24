@@ -55,6 +55,7 @@ describe("partner reports", () => {
                             days: 0,
                             bucket: 0,
                             amount: "5.00",
+                            unexplained: true,
                         },
                     ],
                 },
@@ -62,6 +63,8 @@ describe("partner reports", () => {
             buckets: ["5.00", "0.00", "0.00", "0.00", "0.00", "0.00"],
             total: "5.00",
             ledger_total: "5.00",
+            other_total: "5.00",
+            unexplained: 1,
         });
         expect(sameTotals(report)).toBe(true);
         expect(sameTotals({ ...report, ledger_total: "6.00" })).toBe(false);

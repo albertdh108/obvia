@@ -1204,6 +1204,10 @@ export const fr: Translation = {
         kind_other: "Autres écritures",
         kind_opening_item: "Pièce d'ouverture",
         ledger_differs: "Le solde comptable diffère : {{amount}}",
+        other_total: "Dont autres écritures : {{amount}}",
+        unexplained:
+            "{{count}} écart(s) sans écriture manuelle : les documents et la comptabilité diffèrent, à vérifier.",
+        kind_unexplained: "Écart sans écriture manuelle",
         no_open_items: "Aucune pièce ouverte.",
         side_receivable: "Clients",
         side_payable: "Fournisseurs",
@@ -2095,6 +2099,31 @@ export const fr: Translation = {
         levels_title: "Niveaux et paramètres",
         settings_title: "Paramètres",
         export_csv: "CSV",
+        credit: "Avoirs",
+        credit_flag: "Avoir en compte : {{amount}}",
+        credits_title: "Avoirs (non lettrés)",
+        credits_hint:
+            "Ils figurent sur la lettre et réduisent le montant dû. La relance automatique ignore le client tant que l'avoir n'est pas lettré.",
+        total_due: "Montant dû",
+        credit_kind: {
+            invoice: "Note de crédit",
+            payment: "Paiement non lettré",
+            opening_item: "Pièce d'ouverture",
+            other: "Autre solde créditeur",
+        },
+        repeat: "à nouveau",
+        invoiced_until: "Facturé jusqu'au {{date}}",
+        indemnity_invoiced: "Déjà facturée",
+        mail_status: {
+            sending: "Résultat inconnu",
+            failed: "Échec",
+        },
+        sending_warning:
+            "Le résultat d'un e-mail est inconnu (l'envoi a été interrompu). Il compte comme envoyé et la relance automatique ne le répète pas ; vérifiez s'il est arrivé et renvoyez-le à la main si nécessaire.",
+        skip_reason: {
+            no_email: "pas d'adresse e-mail",
+            credit: "avoir en compte",
+        },
         filter: {
             open: "Ouvertes",
             action: "Action requise",
@@ -2170,7 +2199,7 @@ export const fr: Translation = {
             levels_changed: "Niveaux modifiés",
             settings_changed: "Paramètres modifiés",
             interest_invoice: "Facture d'intérêts créée",
-            auto_skipped: "Envoi automatique ignoré (pas d'adresse e-mail)",
+            auto_skipped: "Envoi automatique ignoré",
         },
         sent: "Envoyé.",
         saved: "Enregistré.",

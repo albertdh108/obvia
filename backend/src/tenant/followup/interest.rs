@@ -30,7 +30,9 @@
 //! reminder and only after the waiting period that starts after it:
 //! interest at most the same rate, and a lump sum by tiers with a maximum.
 //! The interest is computed on today's open amount (partial payments in
-//! between are not split out).
+//! between are not split out). What an earlier interest invoice charged
+//! is not charged again: the interest starts the day after the day it
+//! ran to, the indemnity is charged once.
 
 use crate::countries::late_payment::{ConsumerDamages, LatePaymentRules};
 use bigdecimal::{BigDecimal, RoundingMode, Zero};
@@ -51,6 +53,15 @@ pub struct FirstReminder {
     pub sent: NaiveDate,
     /// Sent as a letter (the waiting period starts later).
     pub letter: bool,
+}
+
+/// What earlier interest invoices charged on an item.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Invoiced {
+    /// The interest was invoiced up to this day (inclusive).
+    pub interest_until: Option<NaiveDate>,
+    /// The indemnity (lump sum) was invoiced.
+    pub indemnity: bool,
 }
 
 /// What may be charged on an item today.
@@ -74,6 +85,10 @@ pub struct Charges {
     /// Nothing charged yet: a consumer in the waiting period; the date
     /// from which charges may follow.
     pub waiting_until: Option<NaiveDate>,
+    /// Interest already invoiced up to this day (not charged again).
+    pub invoiced_until: Option<NaiveDate>,
+    /// The indemnity was already invoiced (not charged again).
+    pub indemnity_invoiced: bool,
 }
 
 impl Charges {
@@ -86,6 +101,8 @@ impl Charges {
             rates: Vec::new(),
             rate_missing_from: None,
             waiting_until: None,
+            invoiced_until: None,
+            indemnity_invoiced: false,
         }
     }
 
@@ -164,40 +181,55 @@ pub fn consumer_lump_sum(rule: &ConsumerDamages, amount: &BigDecimal) -> BigDeci
     round(&sum.min(dec(&rule.max)))
 }
 
-/// The charges on an overdue item on `today`.
+/// The first day of the waiting period of a consumer after his first
+/// reminder: the working day after an e-mail, the third working day after
+/// a letter (book XIX, art. XIX.2).
+pub fn waiting_starts(
+    rules: &LatePaymentRules,
+    rule: &ConsumerDamages,
+    first: FirstReminder,
+) -> NaiveDate {
+    let n = if first.letter {
+        rule.letter_working_days
+    } else {
+        rule.email_working_days
+    };
+    rules.working_days_after(first.sent, n)
+}
+
+/// An overdue item as the charges need it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item<'a> {
+    pub due_date: NaiveDate,
+    pub open_amount: &'a BigDecimal,
+    pub first: Option<FirstReminder>,
+    pub invoiced: Invoiced,
+}
+
+/// The charges on an overdue item on `today`, less what was invoiced.
 ///
 /// `clause`: the company's terms contain a damages clause for consumers
 /// (without it nothing is charged to a consumer).
 pub fn charges(
     rules: &LatePaymentRules,
     debtor: Debtor,
-    due_date: NaiveDate,
-    open_amount: &BigDecimal,
+    item: &Item,
     today: NaiveDate,
-    first: Option<FirstReminder>,
     clause: bool,
 ) -> Charges {
+    let due_date = item.due_date;
+    let open_amount = item.open_amount;
     if due_date >= today || open_amount <= &BigDecimal::zero() {
         return Charges::none();
     }
-    match debtor {
+    let (start, indemnity) = match debtor {
         Debtor::Enterprise => {
-            let from = next_day(due_date);
-            let (interest, rates, missing) = interest(rules, open_amount, from, today);
             let indemnity = rules
                 .indemnity
                 .value_at("fixed_indemnity", due_date)
                 .map(|i| dec(&i.amount))
                 .unwrap_or_default();
-            Charges {
-                interest_from: Some(from),
-                days: (today - due_date).num_days(),
-                interest,
-                indemnity,
-                rates,
-                rate_missing_from: missing,
-                waiting_until: None,
-            }
+            (next_day(due_date), indemnity)
         }
         Debtor::Consumer => {
             let Some(rule) = rules.consumer.value_at("consumer_damages", today) else {
@@ -206,20 +238,12 @@ pub fn charges(
             if !clause {
                 return Charges::none();
             }
-            let Some(first) = first else {
+            let Some(first) = item.first else {
                 return Charges::none();
             };
-            // The period starts the day after an e-mail, some days later
-            // after a letter, and lasts `waiting_days` calendar days.
-            let extra = if first.letter {
-                rule.post_extra_days
-            } else {
-                1
-            };
-            let start = first
-                .sent
-                .checked_add_days(Days::new(u64::from(extra)))
-                .unwrap_or(first.sent);
+            // The period of `waiting_days` calendar days starts on a
+            // working day after the reminder; charges from the day after.
+            let start = waiting_starts(rules, rule, first);
             let from = start
                 .checked_add_days(Days::new(u64::from(rule.waiting_days)))
                 .unwrap_or(start);
@@ -228,17 +252,36 @@ pub fn charges(
                 none.waiting_until = Some(from);
                 return none;
             }
-            let (interest, rates, missing) = interest(rules, open_amount, from, today);
-            Charges {
-                interest_from: Some(from),
-                days: (today - from).num_days() + 1,
-                interest,
-                indemnity: consumer_lump_sum(rule, open_amount),
-                rates,
-                rate_missing_from: missing,
-                waiting_until: None,
-            }
+            (from, consumer_lump_sum(rule, open_amount))
         }
+    };
+    let from = match item.invoiced.interest_until {
+        Some(until) => start.max(next_day(until)),
+        None => start,
+    };
+    let (interest, rates, missing) = if from <= today {
+        interest(rules, open_amount, from, today)
+    } else {
+        (BigDecimal::zero(), Vec::new(), None)
+    };
+    Charges {
+        interest_from: (from <= today).then_some(from),
+        days: if from <= today {
+            (today - from).num_days() + 1
+        } else {
+            0
+        },
+        interest,
+        indemnity: if item.invoiced.indemnity {
+            BigDecimal::zero()
+        } else {
+            indemnity
+        },
+        rates,
+        rate_missing_from: missing,
+        waiting_until: None,
+        invoiced_until: item.invoiced.interest_until,
+        indemnity_invoiced: item.invoiced.indemnity,
     }
 }
 
@@ -261,10 +304,11 @@ pub fn consumer_notice(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::countries::CountryPack;
     use pretty_assertions::assert_eq;
 
-    fn rules() -> LatePaymentRules {
-        LatePaymentRules::parse(include_str!("../../../../countries/be/late_payment.json")).unwrap()
+    fn rules() -> &'static LatePaymentRules {
+        crate::countries::be::Belgium.late_payment().unwrap()
     }
 
     fn d(text: &str) -> NaiveDate {
@@ -275,19 +319,22 @@ mod tests {
         text.parse().unwrap()
     }
 
+    fn enterprise(due: &str, amount: &str, today: &str, invoiced: Invoiced) -> Charges {
+        let amount = m(amount);
+        let item = Item {
+            due_date: d(due),
+            open_amount: &amount,
+            first: None,
+            invoiced,
+        };
+        charges(rules(), Debtor::Enterprise, &item, d(today), false)
+    }
+
     /// 1 000 euro, 30 days in the second half of 2024 at 12.5%:
     /// 1000 x 12.5% x 30/365 = 10.27.
     #[test]
     fn interest_between_enterprises_in_one_half_year() {
-        let c = charges(
-            &rules(),
-            Debtor::Enterprise,
-            d("2024-09-01"),
-            &m("1000"),
-            d("2024-10-01"),
-            None,
-            false,
-        );
+        let c = enterprise("2024-09-01", "1000", "2024-10-01", Invoiced::default());
         assert_eq!(c.interest_from, Some(d("2024-09-02")));
         assert_eq!(c.days, 30);
         assert_eq!(c.interest, m("10.27"));
@@ -301,32 +348,37 @@ mod tests {
     /// and 31 days at 11.5% (9.77) = 20.04.
     #[test]
     fn interest_follows_the_rate_of_each_half_year() {
-        let c = charges(
-            &rules(),
-            Debtor::Enterprise,
-            d("2024-12-01"),
-            &m("1000"),
-            d("2025-01-31"),
-            None,
-            false,
-        );
+        let c = enterprise("2024-12-01", "1000", "2025-01-31", Invoiced::default());
         assert_eq!(c.interest, m("20.04"));
         assert_eq!(c.rates, ["12.5", "11.5"]);
+    }
+
+    /// An interest invoice up to 1 October: the next one starts on 2
+    /// October, without the indemnity. 1 000 euro, 31 days at 12.5%: 10.62.
+    #[test]
+    fn what_was_invoiced_is_not_charged_again() {
+        let invoiced = Invoiced {
+            interest_until: Some(d("2024-10-01")),
+            indemnity: true,
+        };
+        let c = enterprise("2024-09-01", "1000", "2024-11-01", invoiced);
+        assert_eq!(c.interest_from, Some(d("2024-10-02")));
+        assert_eq!(c.days, 31);
+        assert_eq!(c.interest, m("10.62"));
+        assert_eq!(c.indemnity, m("0"));
+        assert_eq!(c.invoiced_until, Some(d("2024-10-01")));
+        assert!(c.indemnity_invoiced);
+        // Invoiced up to today: nothing left.
+        let c = enterprise("2024-09-01", "1000", "2024-10-01", invoiced);
+        assert_eq!(c.total(), m("0"));
+        assert_eq!(c.interest_from, None);
     }
 
     /// After the last half year in the pack the interest stops and says
     /// from when the rate is missing.
     #[test]
     fn an_unknown_rate_is_flagged() {
-        let c = charges(
-            &rules(),
-            Debtor::Enterprise,
-            d("2026-12-20"),
-            &m("1000"),
-            d("2027-01-10"),
-            None,
-            false,
-        );
+        let c = enterprise("2026-12-20", "1000", "2027-01-10", Invoiced::default());
         assert_eq!(c.rate_missing_from, Some(d("2027-01-01")));
         // 11 days of December 2026 at 10.5%: 3.16.
         assert_eq!(c.interest, m("3.16"));
@@ -334,15 +386,7 @@ mod tests {
 
     #[test]
     fn nothing_before_the_due_date_passes() {
-        let c = charges(
-            &rules(),
-            Debtor::Enterprise,
-            d("2026-12-01"),
-            &m("100"),
-            d("2026-12-01"),
-            None,
-            false,
-        );
+        let c = enterprise("2026-12-01", "100", "2026-12-01", Invoiced::default());
         assert_eq!(c.total(), m("0"));
         assert_eq!(c.interest_from, None);
     }
@@ -365,45 +409,78 @@ mod tests {
         assert_eq!(consumer_lump_sum(rule, &m("100000")), m("2000"));
     }
 
+    fn consumer(today: &str, first: Option<FirstReminder>, clause: bool) -> Charges {
+        let amount = m("400");
+        let item = Item {
+            due_date: d("2026-10-01"),
+            open_amount: &amount,
+            first,
+            invoiced: Invoiced::default(),
+        };
+        charges(rules(), Debtor::Consumer, &item, d(today), clause)
+    }
+
+    fn reminder(sent: &str, letter: bool) -> Option<FirstReminder> {
+        Some(FirstReminder {
+            sent: d(sent),
+            letter,
+        })
+    }
+
     /// A consumer: nothing without a damages clause, nothing without a
     /// first reminder, nothing in the 14 days after it.
     #[test]
     fn a_consumer_pays_nothing_before_the_waiting_period_ends() {
-        let r = rules();
-        let due = d("2026-10-01");
-        let amount = m("400");
-        let first = FirstReminder {
-            sent: d("2026-10-16"),
-            letter: false,
-        };
-        let at = |today: &str, first: Option<FirstReminder>, clause: bool| {
-            charges(&r, Debtor::Consumer, due, &amount, d(today), first, clause)
-        };
-        assert_eq!(at("2026-12-01", Some(first), false).total(), m("0"));
-        assert_eq!(at("2026-12-01", None, true).total(), m("0"));
-        // E-mail on 16 October: the period runs 17 to 30 October.
-        let waiting = at("2026-10-30", Some(first), true);
+        let first = reminder("2026-10-14", false);
+        assert_eq!(consumer("2026-12-01", first, false).total(), m("0"));
+        assert_eq!(consumer("2026-12-01", None, true).total(), m("0"));
+        // E-mail on Wednesday 14 October: the period runs 15 to 28
+        // October.
+        let waiting = consumer("2026-10-28", first, true);
         assert_eq!(waiting.total(), m("0"));
-        assert_eq!(waiting.waiting_until, Some(d("2026-10-31")));
-        let due_now = at("2026-10-31", Some(first), true);
-        assert_eq!(due_now.interest_from, Some(d("2026-10-31")));
+        assert_eq!(waiting.waiting_until, Some(d("2026-10-29")));
+        let due_now = consumer("2026-10-29", first, true);
+        assert_eq!(due_now.interest_from, Some(d("2026-10-29")));
         assert_eq!(due_now.indemnity, m("55"));
         // 1 day at 10.5% on 400: 0.12.
         assert_eq!(due_now.interest, m("0.12"));
-        // A letter: the period starts the third day after sending.
-        let letter = FirstReminder {
-            sent: d("2026-10-16"),
-            letter: true,
-        };
+    }
+
+    /// The period starts on the third working day after a letter, the
+    /// working day after an e-mail: weekends and public holidays skipped.
+    #[test]
+    fn the_waiting_period_starts_on_a_working_day() {
+        let r = rules();
+        let rule = r
+            .consumer
+            .value_at("consumer_damages", d("2026-12-01"))
+            .unwrap();
+        let starts =
+            |sent: &str, letter: bool| waiting_starts(r, rule, reminder(sent, letter).unwrap());
+        // A letter on Friday 18 December 2026: Monday 21, Tuesday 22,
+        // Wednesday 23.
+        assert_eq!(starts("2026-12-18", true), d("2026-12-23"));
+        // A letter on Thursday 24 December: Christmas, the weekend, then
+        // Monday 28, Tuesday 29, Wednesday 30.
+        assert_eq!(starts("2026-12-24", true), d("2026-12-30"));
+        // A letter on Thursday 25 March 2027: Friday 26, Easter Monday 29
+        // is a holiday, Tuesday 30, Wednesday 31.
+        assert_eq!(starts("2027-03-25", true), d("2027-03-31"));
+        // An e-mail on Tuesday 10 November 2026: Armistice on the 11th.
+        assert_eq!(starts("2026-11-10", false), d("2026-11-12"));
+        // An e-mail on a Friday: Monday.
+        assert_eq!(starts("2026-12-18", false), d("2026-12-21"));
+        // The letter of 18 December: 14 days from 23 December, charges
+        // from 6 January.
         assert_eq!(
-            at("2026-11-01", Some(letter), true).waiting_until,
-            Some(d("2026-11-02"))
+            consumer("2027-01-05", reminder("2026-12-18", true), true).waiting_until,
+            Some(d("2027-01-06"))
         );
     }
 
     #[test]
     fn the_notice_for_a_consumer() {
-        let (lump, rate, days) = consumer_notice(&rules(), &m("400"), d("2026-12-01")).unwrap();
+        let (lump, rate, days) = consumer_notice(rules(), &m("400"), d("2026-12-01")).unwrap();
         assert_eq!((lump, rate.as_str(), days), (m("55"), "10.5", 14));
     }
 }

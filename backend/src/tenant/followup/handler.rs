@@ -18,8 +18,11 @@
  */
 
 //! The routes of the follow-up. Each runs one transaction on the company
-//! database: committed when the step succeeds, rolled back otherwise. An
-//! e-mail is sent inside the transaction: when it fails nothing is kept.
+//! database: committed when the step succeeds, rolled back otherwise.
+//! Sending is an outbox: the follow-up is committed as `sending` (under
+//! the follow-up lock), the mail server is called after the commit
+//! without any lock, then the communication is marked `sent` or `failed`
+//! (failed: its level does not count, it can be sent again).
 
 use crate::common::AppStateInterface;
 use crate::common::error::RepositoryError;
@@ -34,7 +37,7 @@ use crate::tenant::followup::dto::*;
 use crate::tenant::followup::model::Letter;
 use crate::tenant::followup::report;
 use crate::tenant::followup::repository::{
-    self as repo, Actor, Channel, LevelInput, NO_CHARGES, R,
+    self as repo, Actor, Channel, LevelInput, Mode, NO_CHARGES, Outcome, R,
 };
 use crate::tenant::invoices::dto::InvoiceInput;
 use crate::tenant::invoices::service::InvoicesService;
@@ -54,9 +57,6 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::sync::Arc;
 use uuid::Uuid;
-
-/// The interest and indemnity per invoice number.
-type ChargeList = Vec<(String, crate::tenant::followup::interest::Charges)>;
 
 struct Ctx {
     pool: Arc<PgPool>,
@@ -137,29 +137,37 @@ async fn pdf_in_language(letter: &Letter) -> R<Vec<u8>> {
     .await
 }
 
-/// E-mails a recorded follow-up; without mail settings it is refused (and
-/// rolled back), as for invoices.
-async fn email<A: AppStateInterface>(app: &Arc<A>, prepared: &repo::Prepared) -> R<()> {
-    let Some(to) = prepared.email_to.as_deref() else {
-        return Ok(());
-    };
-    let lang = document_lang(&prepared.language);
-    let letter = &prepared.letter;
-    let message = i18n::scope(lang, async {
+/// The e-mail of a follow-up with its PDF, in the customer's language
+/// (made before the commit: when it cannot be made nothing is kept).
+async fn message_of<A: AppStateInterface>(
+    app: &Arc<A>,
+    to: &str,
+    letter: &Letter,
+) -> R<lettre::Message> {
+    i18n::scope(document_lang(&letter.language), async {
         let pdf = letter_pdf(letter)?;
         report::message(app.config(), to, letter, pdf).ok_or(E::Fields(
             json!({ "to": crate::tenant::sales::document::EMAIL_INVALID }),
         ))
     })
-    .await?;
-    let enabled = app.config().mail().mail_enabled();
-    match app.send(message).await {
-        Ok(_) if enabled => Ok(()),
-        Ok(_) => Err(E::Rule(MAIL_OFF)),
-        Err(e) => {
-            tracing::error!("Sending a follow-up failed: {e:?}");
-            Err(E::Rule(MAIL_FAILED))
-        }
+    .await
+}
+
+/// Marks a communication `sent` or `failed` in its own transaction. When
+/// that fails it stays `sending`: shown as unknown, never sent again by
+/// itself.
+pub async fn settle(pool: &PgPool, communication: Uuid, sent: bool) {
+    let result: R<()> = async {
+        let mut tx = pool.begin().await.map_err(RepositoryError::from)?;
+        repo::mark(&mut tx, communication, sent).await?;
+        tx.commit().await.map_err(RepositoryError::from)?;
+        Ok(())
+    }
+    .await;
+    if let Err(e) = result {
+        tracing::error!(
+            "Follow-up {communication}: the outcome of the e-mail was not recorded: {e}"
+        );
     }
 }
 
@@ -202,6 +210,7 @@ pub const COL_OVERDUE_COUNT: &str = "Lejárt tételek";
 pub const COL_OLDEST: &str = "Legrégebbi határidő";
 pub const COL_OVERDUE: &str = "Lejárt összeg";
 pub const COL_OPEN: &str = "Nyitott összeg";
+pub const COL_CREDIT: &str = "Javára szóló összegek";
 pub const COL_NOTE: &str = "Megjegyzés";
 
 /// The follow-up overview as CSV (the list as shown, for a spreadsheet).
@@ -229,6 +238,7 @@ pub fn overview_rows(rows: &[crate::tenant::followup::model::CustomerFollowup]) 
             COL_OLDEST,
             COL_OVERDUE,
             COL_OPEN,
+            COL_CREDIT,
             COL_NOTE,
         ]
         .iter()
@@ -252,6 +262,7 @@ pub fn overview_rows(rows: &[crate::tenant::followup::model::CustomerFollowup]) 
             date(r.oldest_due_date),
             money(&r.total_overdue),
             money(&r.total_open),
+            money(&r.credit),
             r.note.clone(),
         ]);
     }
@@ -347,31 +358,54 @@ pub async fn send<A: AppStateInterface>(
     _client_context: ClientContext,
     ValidJson(input): ValidJson<SendInput>,
 ) -> HandlerResult {
-    let app = app_state.clone();
-    run!(app_state, claims, StatusCode::CREATED, |tx, c| async {
+    let result: R<Sent> = async {
+        let c = ctx(&claims, &app_state)?;
         let channel = match input.channel.as_str() {
             "email" => Channel::Email,
             "letter" => Channel::Letter,
             _ => return Err(E::Fields(json!({ "channel": repo::ITEM_NOT_FOUND }))),
         };
-        let prepared = repo::prepare(
+        if channel == Channel::Email && !app_state.config().mail().mail_enabled() {
+            return Err(E::Rule(MAIL_OFF));
+        }
+        let mut tx = begin(&c).await?;
+        let prepared = match repo::prepare(
             conn(&mut tx),
             input.customer_id,
             channel,
             input.to.clone(),
             Actor::User(c.sub),
             c.today,
-            false,
+            Mode::Manual,
         )
         .await?
-        .ok_or(E::Rule(repo::NOTHING_OVERDUE))?;
-        email(&app, &prepared).await?;
+        {
+            Outcome::Ready(prepared) => prepared,
+            Outcome::Skipped(_) | Outcome::Nothing => return Err(E::Rule(repo::NOTHING_OVERDUE)),
+        };
+        let message = match prepared.email_to.as_deref() {
+            Some(to) => Some(message_of(&app_state, to, &prepared.letter).await?),
+            None => None,
+        };
+        tx.commit().await.map_err(RepositoryError::from)?;
+        if let Some(message) = message {
+            let sent = app_state.send(message).await;
+            settle(&c.pool, prepared.communication_id, sent.is_ok()).await;
+            if let Err(e) = sent {
+                tracing::error!("Sending a follow-up failed: {e:?}");
+                return Err(E::Rule(MAIL_FAILED));
+            }
+        }
         Ok(Sent {
             communication_id: prepared.communication_id,
             advanced: prepared.advanced,
         })
     }
-    .await)
+    .await;
+    match result {
+        Ok(sent) => respond(app_state, StatusCode::CREATED, sent).await,
+        Err(e) => fail(app_state, e).await,
+    }
 }
 
 #[utoipa::path(
@@ -390,22 +424,12 @@ pub async fn preview<A: AppStateInterface>(
     let result: R<(Vec<u8>, String)> = async {
         let c = ctx(&claims, &app_state)?;
         let mut tx = begin(&c).await?;
-        // Recorded in a transaction that is rolled back: the same letter
-        // as "Print", without a trace.
-        let prepared = repo::prepare(
-            conn(&mut tx),
-            q.uuid,
-            Channel::Letter,
-            None,
-            Actor::User(c.sub),
-            c.today,
-            false,
-        )
-        .await?
-        .ok_or(E::Rule(repo::NOTHING_OVERDUE))?;
+        // The same letter as "Print", built without the lock and without
+        // recording anything.
+        let letter = repo::preview(conn(&mut tx), q.uuid, c.today).await?;
         drop(tx);
-        let pdf = pdf_in_language(&prepared.letter).await?;
-        Ok((pdf, report::file_name(&prepared.letter)))
+        let pdf = pdf_in_language(&letter).await?;
+        Ok((pdf, report::file_name(&letter)))
     }
     .await;
     match result {
@@ -558,9 +582,18 @@ pub async fn interest_invoice<A: AppStateInterface>(
         ),
     )
     .await?;
-    let prepared: R<(ChargeList, String, NaiveDate)> = async {
-        let c = ctx(&claims, &app_state)?;
+    let c = match ctx(&claims, &app_state) {
+        Ok(c) => c,
+        Err(e) => return fail(app_state, e).await,
+    };
+    // Under the follow-up lock: two clicks never invoice the same interest.
+    let prepared: R<(
+        Transaction<'static, Postgres>,
+        Vec<repo::ItemCharges>,
+        String,
+    )> = async {
         let mut tx = begin(&c).await?;
+        repo::lock(conn(&mut tx)).await?;
         let charges = repo::charges_now(conn(&mut tx), input.customer_id, c.today).await?;
         let facts =
             crate::tenant::sales::document::customer_facts(conn(&mut tx), input.customer_id)
@@ -568,21 +601,17 @@ pub async fn interest_invoice<A: AppStateInterface>(
                 .ok_or(E::Rule(repo::CUSTOMER_NOT_FOUND))?;
         let settings =
             crate::tenant::invoicing_settings::repository::settings_on(conn(&mut tx)).await?;
-        drop(tx);
-        Ok((
-            charges,
-            facts.language.unwrap_or(settings.language),
-            c.today,
-        ))
+        Ok((tx, charges, facts.language.unwrap_or(settings.language)))
     }
     .await;
-    let (charges, language, today) = match prepared {
+    let (mut tx, charges, language) = match prepared {
         Ok(p) => p,
         Err(e) => return fail(app_state, e).await,
     };
     if charges.is_empty() {
         return fail(app_state, E::Rule(NO_CHARGES)).await;
     }
+    let today = c.today;
     let lines = i18n::scope(document_lang(&language), async {
         let mut lines = Vec::new();
         let line = |description: String, amount: &BigDecimal| SalesLineInput {
@@ -598,7 +627,8 @@ pub async fn interest_invoice<A: AppStateInterface>(
             sales_order_line_id: None,
             purchase_price: None,
         };
-        for (number, c) in &charges {
+        for item in &charges {
+            let (number, c) = (&item.number, &item.charges);
             if !c.interest.is_zero() {
                 let detail = format!(
                     "{number} ({}%, {})",
@@ -624,11 +654,17 @@ pub async fn interest_invoice<A: AppStateInterface>(
         notes: String::new(),
         lines,
     });
-    let invoice = map_handler_err(service.create(&draft).await, app_state.clone()).await?;
-    // The history notes it; the invoice itself is in the sales invoices.
+    let invoice = match service.create(&draft).await {
+        Ok(invoice) => invoice,
+        Err(e) => {
+            drop(tx);
+            return fail(app_state, e).await;
+        }
+    };
+    // Per item what this invoice charged, so the next one starts after
+    // it; and the history notes it.
     let recorded: R<()> = async {
-        let c = ctx(&claims, &app_state)?;
-        let mut tx = begin(&c).await?;
+        repo::record_interest_invoice(conn(&mut tx), invoice.invoice.id, &charges, today).await?;
         repo::event(
             conn(&mut tx),
             Actor::User(c.sub),
@@ -642,7 +678,14 @@ pub async fn interest_invoice<A: AppStateInterface>(
     }
     .await;
     if let Err(e) = recorded {
-        tracing::warn!("The interest invoice was not noted in the follow-up history: {e}");
+        // Without the record the draft would charge the same again later.
+        if let Err(undo) = service.delete(invoice.invoice.id).await {
+            tracing::error!(
+                "The unrecorded interest invoice {} was not removed: {undo}",
+                invoice.invoice.id
+            );
+        }
+        return fail(app_state, e).await;
     }
     respond(app_state, StatusCode::CREATED, invoice).await
 }
@@ -743,4 +786,41 @@ pub async fn save_settings<A: AppStateInterface>(
         .await
     }
     .await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tenant::followup::levels::Status;
+    use crate::tenant::followup::model::CustomerFollowup;
+
+    /// The overview as CSV: a customer or note that looks like a formula
+    /// stays text; the credit is a column.
+    #[tokio::test]
+    async fn the_overview_csv_neutralizes_formulas() {
+        let row = CustomerFollowup {
+            customer_id: Uuid::nil(),
+            customer_name: "=cmd|' /C calc'!A0".into(),
+            email: None,
+            language: "nl".into(),
+            status: Status::Action,
+            level: 1,
+            level_name: Some("Eerste herinnering".into()),
+            level_due: Some(2),
+            level_due_name: Some("Tweede herinnering".into()),
+            next_reminder: "2026-12-23".parse().ok(),
+            overdue_count: 1,
+            oldest_due_date: "2026-10-01".parse().ok(),
+            total_overdue: "121".parse().unwrap(),
+            total_open: "121".parse().unwrap(),
+            credit: "20".parse().unwrap(),
+            excluded: false,
+            postponed_until: None,
+            note: "@SUM(1)".into(),
+        };
+        let text = i18n::scope(i18n::Lang::Nl, async { overview_rows(&[row]) }).await;
+        let line = text.lines().nth(1).unwrap();
+        assert!(line.starts_with("'=cmd|' /C calc'!A0;"), "{line}");
+        assert!(line.ends_with(";121,00;121,00;20,00;'@SUM(1)"), "{line}");
+    }
 }

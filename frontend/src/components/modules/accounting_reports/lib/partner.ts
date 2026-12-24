@@ -36,6 +36,7 @@ export const agedItemSchema = z.looseObject({
     days: z.number(),
     bucket: z.number(),
     amount: z.string(),
+    unexplained: z.boolean(),
 });
 
 export const agedPartnerSchema = z.looseObject({
@@ -53,6 +54,8 @@ export const agedReportSchema = z.looseObject({
     buckets: z.array(z.string()),
     total: z.string(),
     ledger_total: z.string(),
+    other_total: z.string(),
+    unexplained: z.number(),
 });
 
 export const ledgerLineSchema = z.looseObject({

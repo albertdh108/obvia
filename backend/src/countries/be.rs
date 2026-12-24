@@ -24,6 +24,7 @@
 //! file applies from which date. Small parameters (281.50 threshold and
 //! boxes, legal mentions) are dated lists.
 
+pub mod holidays;
 pub mod kbo;
 pub mod nrn;
 pub mod ogm;
@@ -260,8 +261,11 @@ pub fn legal_mentions(on: NaiveDate) -> Vec<&'static Dated<LegalMention>> {
 
 static LATE_PAYMENT: LazyLock<crate::countries::late_payment::LatePaymentRules> =
     LazyLock::new(|| {
-        crate::countries::late_payment::LatePaymentRules::parse(file("late_payment.json"))
-            .unwrap_or_else(|e| panic!("countries/be/late_payment.json: {e}"))
+        let mut rules =
+            crate::countries::late_payment::LatePaymentRules::parse(file("late_payment.json"))
+                .unwrap_or_else(|e| panic!("countries/be/late_payment.json: {e}"));
+        rules.public_holiday = holidays::public_holiday;
+        rules
     });
 
 // ---------------------------------------------------------------------- pack

@@ -26,7 +26,7 @@ use crate::common::pdf::{PdfGenError, PdfGenerator, PdfTemplates};
 use crate::tenant::partner_reports::aging::BUCKETS;
 use crate::tenant::partner_reports::model::*;
 use crate::tenant::sales::print::{format_date, format_number};
-use bigdecimal::{BigDecimal, RoundingMode};
+use bigdecimal::{BigDecimal, RoundingMode, Zero};
 use serde::Serialize;
 
 pub const AGED_RECEIVABLE: &str = "Vevők korosítása";
@@ -50,6 +50,8 @@ pub const OPENING: &str = "Nyitó egyenleg";
 pub const KIND_OPENING_ITEM: &str = "Nyitó tétel";
 pub const KIND_PAYMENT: &str = "Banki tétel";
 pub const KIND_OTHER: &str = "Egyéb könyvelés";
+pub const KIND_UNEXPLAINED: &str = "Eltérés kézi könyvelés nélkül";
+pub const OTHER_TOTAL: &str = "Ebből egyéb könyvelés";
 
 /// The title of an aged balance.
 pub fn aged_title(side: Side) -> String {
@@ -64,6 +66,7 @@ pub fn item_label(item: &AgedItem) -> String {
     match item.kind.as_str() {
         "opening_item" if item.number.is_empty() => tr(KIND_OPENING_ITEM),
         "payment" => tr(KIND_PAYMENT),
+        "other" if item.unexplained => tr(KIND_UNEXPLAINED),
         "other" => tr(KIND_OTHER),
         _ => item.number.clone(),
     }
@@ -77,21 +80,12 @@ fn plain(value: &BigDecimal, lang: Lang) -> String {
     }
 }
 
-fn field(text: &str) -> String {
-    if text.contains([';', '"', '\n', '\r']) {
-        format!("\"{}\"", text.replace('"', "\"\""))
-    } else {
-        text.to_string()
-    }
-}
-
-/// A CSV document: a byte order mark, then the rows.
+/// A CSV document: a byte order mark, then the rows (fields that would
+/// be formulas are neutralized, see `common::csv`).
 pub fn csv(rows: &[Vec<String>]) -> String {
     let mut out = String::from("\u{feff}");
     for row in rows {
-        let fields: Vec<String> = row.iter().map(|f| field(f)).collect();
-        out.push_str(&fields.join(";"));
-        out.push_str("\r\n");
+        out.push_str(&crate::common::csv::line(row, ';'));
     }
     out
 }
@@ -146,6 +140,12 @@ pub fn aged_csv(report: &AgedReport) -> String {
     ];
     row.extend(amounts(&report.buckets, &report.total));
     rows.push(row);
+    if !report.other_total.is_zero() {
+        let mut row = vec![tr(OTHER_TOTAL)];
+        row.extend(std::iter::repeat_n(String::new(), 10));
+        row.push(plain(&report.other_total, lang));
+        rows.push(row);
+    }
     csv(&rows)
 }
 
@@ -257,6 +257,15 @@ pub fn aged_print(report: &AgedReport) -> PrintTable {
         cells,
         strong: true,
     });
+    if !report.other_total.is_zero() {
+        let mut cells = vec![tr(OTHER_TOTAL)];
+        cells.extend(std::iter::repeat_n(String::new(), 7));
+        cells.push(money(&report.other_total));
+        rows.push(PrintRow {
+            cells,
+            strong: false,
+        });
+    }
     PrintTable {
         title: aged_title(report.side),
         subtitle: format!("{}: {}", tr(AS_OF), format_date(report.as_of, lang)),
@@ -358,6 +367,7 @@ mod tests {
                 date: d("2026-10-01"),
                 due_date: d("2026-10-31"),
                 amount: "1055.25".parse().unwrap(),
+                unexplained: false,
             }],
             vec![PartnerBalance {
                 customer_id: Some(a),
@@ -382,6 +392,26 @@ mod tests {
         assert!(lines[3].ends_with(";1055,25"));
         let english = scope(Lang::En, async { aged_csv(&report()) }).await;
         assert!(english.contains(";1055.25"));
+    }
+
+    /// A partner named like a formula stays text in the spreadsheet; a
+    /// negative amount stays a number. The "other" sum is a row apart.
+    #[tokio::test]
+    async fn the_csv_neutralizes_formulas() {
+        let mut r = report();
+        r.partners[0].name = "=HYPERLINK(\"http://x\")".to_string();
+        r.partners[0].items[0].amount = "-5.00".parse().unwrap();
+        r.other_total = "-5.00".parse().unwrap();
+        let text = scope(Lang::Nl, async { aged_csv(&r) }).await;
+        let lines: Vec<&str> = text.trim_start_matches('\u{feff}').lines().collect();
+        assert!(
+            lines[1].starts_with("\"'=HYPERLINK(\"\"http://x\"\")\";"),
+            "{}",
+            lines[1]
+        );
+        assert!(lines[1].ends_with(";-5,00"), "{}", lines[1]);
+        assert_eq!(lines.len(), 5);
+        assert!(lines[4].ends_with(";-5,00"), "{}", lines[4]);
     }
 
     #[tokio::test]

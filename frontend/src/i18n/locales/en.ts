@@ -1195,6 +1195,10 @@ export const en: Translation = {
         kind_other: "Other entries",
         kind_opening_item: "Opening item",
         ledger_differs: "The ledger balance differs: {{amount}}",
+        other_total: "Of which other entries: {{amount}}",
+        unexplained:
+            "{{count}} difference(s) without a manual entry: the documents and the ledger differ, please check.",
+        kind_unexplained: "Difference without a manual entry",
         no_open_items: "No open items.",
         side_receivable: "Customers",
         side_payable: "Suppliers",
@@ -2076,6 +2080,31 @@ export const en: Translation = {
         levels_title: "Levels and settings",
         settings_title: "Settings",
         export_csv: "CSV",
+        credit: "Credits",
+        credit_flag: "Credit on account: {{amount}}",
+        credits_title: "Credits (not matched to an invoice)",
+        credits_hint:
+            "They are on the letter and lower the amount due. The automatic follow-up skips the customer until the credit is matched to an invoice.",
+        total_due: "Amount due",
+        credit_kind: {
+            invoice: "Credit note",
+            payment: "Payment on account",
+            opening_item: "Opening item",
+            other: "Other credit balance",
+        },
+        repeat: "again",
+        invoiced_until: "Invoiced up to {{date}}",
+        indemnity_invoiced: "Already invoiced",
+        mail_status: {
+            sending: "Outcome unknown",
+            failed: "Failed",
+        },
+        sending_warning:
+            "The outcome of an e-mail is unknown (sending was interrupted). It counts as sent and the automatic follow-up does not repeat it; check whether it arrived and send it again by hand if needed.",
+        skip_reason: {
+            no_email: "no email address",
+            credit: "credit on account",
+        },
         filter: {
             open: "Open",
             action: "In need of action",
@@ -2150,7 +2179,7 @@ export const en: Translation = {
             levels_changed: "Levels changed",
             settings_changed: "Settings changed",
             interest_invoice: "Interest invoice created",
-            auto_skipped: "Automatic sending skipped (no email address)",
+            auto_skipped: "Automatic sending skipped",
         },
         sent: "Sent.",
         saved: "Saved.",

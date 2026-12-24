@@ -64,8 +64,18 @@ import {
     preview,
     send,
 } from "./lib/slice";
-import type { CustomerDetail, FollowupItem, HistoryEntry } from "./lib/schemas";
-import { statusVariant } from "./lib/helpers";
+import type {
+    Credit,
+    CustomerDetail,
+    FollowupItem,
+    HistoryEntry,
+} from "./lib/schemas";
+import {
+    creditKind,
+    hasUnknownMail,
+    skipReason,
+    statusVariant,
+} from "./lib/helpers";
 import { FOLLOWUP_ROUTE } from "./List";
 
 type PdfResult = ApiResult<Uint8Array<ArrayBuffer>>;
@@ -275,7 +285,20 @@ export default function FollowupView() {
                             </dt>
                             <dd>{formatAmount(detail.total_open)}</dd>
                         </div>
+                        {Number(detail.credit) !== 0 ? (
+                            <div>
+                                <dt className="text-muted-foreground">
+                                    {t("followup.credit")}
+                                </dt>
+                                <dd>-{formatAmount(detail.credit)}</dd>
+                            </div>
+                        ) : null}
                     </dl>
+                    {hasUnknownMail(detail.history) ? (
+                        <p className="rounded-md border border-destructive p-2 text-sm text-destructive">
+                            {t("followup.sending_warning")}
+                        </p>
+                    ) : null}
                     {letterName !== null ? (
                         <p className="text-sm">
                             {t("followup.letter_level", { level: letterName })}
@@ -427,6 +450,9 @@ export default function FollowupView() {
                             )
                         }
                     />
+                    {detail.credits.length > 0 ? (
+                        <Credits credits={detail.credits} />
+                    ) : null}
                     {charged && canUpdate && canInvoice ? (
                         <FieldGroup className="grid items-end gap-4 md:grid-cols-3">
                             <Field>
@@ -563,7 +589,9 @@ function Items({
                         </TableCell>
                         <TableCell>
                             {item.level > 0 ? item.level : ""}
-                            {item.level_due ? ` → ${item.level_due}` : ""}
+                            {item.level_due
+                                ? ` → ${item.level_due}${item.repeat ? ` (${t("followup.repeat")})` : ""}`
+                                : ""}
                         </TableCell>
                         <TableCell className="text-right">
                             {item.charges
@@ -574,6 +602,15 @@ function Items({
                                     {t("followup.waiting_until", {
                                         date: formatDate(
                                             item.charges.waiting_until,
+                                        ),
+                                    })}
+                                </div>
+                            ) : null}
+                            {item.charges?.invoiced_until ? (
+                                <div className="text-xs text-muted-foreground">
+                                    {t("followup.invoiced_until", {
+                                        date: formatDate(
+                                            item.charges.invoiced_until,
                                         ),
                                     })}
                                 </div>
@@ -592,6 +629,11 @@ function Items({
                             {item.charges
                                 ? formatAmount(item.charges.indemnity)
                                 : ""}
+                            {item.charges?.indemnity_invoiced ? (
+                                <div className="text-xs text-muted-foreground">
+                                    {t("followup.indemnity_invoiced")}
+                                </div>
+                            ) : null}
                         </TableCell>
                         <TableCell className="text-right">
                             {canUpdate ? (
@@ -663,12 +705,30 @@ function History({
                               `followup.history_what.${entry.what as (typeof WHAT)[number]}`,
                           )
                         : entry.what;
+                    const reason = skipReason(entry);
+                    const status =
+                        entry.status === "sending" || entry.status === "failed"
+                            ? entry.status
+                            : null;
                     return (
                         <TableRow key={`${entry.at}-${index}`}>
                             <TableCell>
                                 {new Date(entry.at).toLocaleString()}
                             </TableCell>
-                            <TableCell>{what}</TableCell>
+                            <TableCell>
+                                {what}
+                                {reason
+                                    ? ` (${t(`followup.skip_reason.${reason}`)})`
+                                    : ""}
+                                {status ? (
+                                    <Badge
+                                        variant="destructive"
+                                        className="ml-2"
+                                    >
+                                        {t(`followup.mail_status.${status}`)}
+                                    </Badge>
+                                ) : null}
+                            </TableCell>
                             <TableCell>{entry.level_name ?? ""}</TableCell>
                             <TableCell>
                                 {entry.by ?? t("followup.by_system")}
@@ -692,5 +752,37 @@ function History({
                 })}
             </TableBody>
         </Table>
+    );
+}
+
+function Credits({ credits }: { credits: Credit[] }) {
+    const { t } = useTranslation();
+    return (
+        <div className="space-y-2">
+            <h3 className="font-medium">{t("followup.credits_title")}</h3>
+            <p className="text-sm text-muted-foreground">
+                {t("followup.credits_hint")}
+            </p>
+            <Table>
+                <TableBody>
+                    {credits.map((credit, index) => (
+                        <TableRow
+                            key={`${credit.kind}-${credit.number}-${index}`}
+                        >
+                            <TableCell>
+                                {t(
+                                    `followup.credit_kind.${creditKind(credit)}`,
+                                )}
+                            </TableCell>
+                            <TableCell>{credit.number}</TableCell>
+                            <TableCell>{formatDate(credit.date)}</TableCell>
+                            <TableCell className="text-right">
+                                -{formatAmount(credit.amount)}
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        </div>
     );
 }

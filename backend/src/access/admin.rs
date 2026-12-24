@@ -1860,13 +1860,6 @@ pub const AUDIT_CSV_HEADER: &str =
 
 /// The rows of the CSV, without the header.
 pub fn audit_csv_rows(entries: &[AuditEntry]) -> String {
-    fn field(text: &str) -> String {
-        if text.contains([',', '"', '\n', '\r']) {
-            format!("\"{}\"", text.replace('"', "\"\""))
-        } else {
-            text.to_string()
-        }
-    }
     let id = |v: &Option<Uuid>| v.map(|u| u.to_string()).unwrap_or_default();
     let mut out = String::new();
     for e in entries {
@@ -1881,7 +1874,7 @@ pub fn audit_csv_rows(entries: &[AuditEntry]) -> String {
                 e.detail.to_string(),
             ]
             .iter()
-            .map(|t| field(t))
+            .map(|t| crate::common::csv::field(t, ','))
             .collect::<Vec<_>>()
             .join(","),
         );

@@ -19,17 +19,21 @@
 
 //! The follow-up on the company database. Every function works on the
 //! caller's connection (a transaction in the handlers and the job), so a
-//! step is all or nothing. Sending takes a transaction lock, so two users
-//! or the job never send the same level twice; the unique indexes on the
-//! lines guard it as well.
+//! step is all or nothing. Recording a follow-up takes a transaction lock,
+//! so two users or the job never send the same level twice; the unique
+//! indexes on the lines guard it as well. The lock is not held while the
+//! mail server is called: an e-mail is committed as `sending` first (the
+//! outbox), then marked `sent` or `failed`.
 
 use crate::common::error::RepositoryError;
 use crate::countries::CountryPack;
 use crate::tenant::accounting_error::AccountingServiceError as E;
-use crate::tenant::followup::interest::{self, Charges, Debtor, FirstReminder};
+use crate::tenant::followup::interest::{self, Charges, Debtor, FirstReminder, Invoiced};
 use crate::tenant::followup::levels::{self, ItemState, Level, Status, sorted};
 use crate::tenant::followup::model::*;
 use crate::tenant::invoicing_settings::repository::settings_on;
+use crate::tenant::partner_reports::model::Side;
+use crate::tenant::partner_reports::repository as partner_reports;
 use crate::tenant::sales::document::{customer_copy, customer_facts, seller_copy};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
@@ -300,8 +304,10 @@ pub async fn save_levels(
 
 // ----------------------------------------------------------- open items
 
-/// The open items of the customers (invoices, opening receivables) with
-/// what was sent for them.
+/// The open items of the customers on the receivable accounts (final
+/// invoices, opening receivables) with what was sent and invoiced for
+/// them. Interest invoices are no items: they would bear interest on
+/// interest. Lines of a failed e-mail do not count.
 const ITEMS: &str = "
     WITH docs AS (
         SELECT 'invoice' AS target, i.id, i.customer_id,
@@ -310,6 +316,7 @@ const ITEMS: &str = "
             i.structured_reference AS reference
         FROM invoices i JOIN invoice_open_amounts o ON o.id = i.id
         WHERE i.status = 'final' AND i.kind = 'invoice' AND o.open_amount > 0
+          AND NOT EXISTS (SELECT 1 FROM followup_interest_lines f WHERE f.interest_invoice_id = i.id)
         UNION ALL
         SELECT 'opening_item', o.id, o.customer_id, o.document_number, o.document_date, o.due_date,
             o.amount, v.open_amount,
@@ -317,25 +324,35 @@ const ITEMS: &str = "
                  THEN '+++' || substr(o.payment_reference, 1, 3) || '/' || substr(o.payment_reference, 4, 4)
                       || '/' || substr(o.payment_reference, 8, 5) || '+++' END
         FROM opening_items o JOIN opening_item_open_amounts v ON v.id = o.id
-        WHERE o.incoming AND v.open_amount > 0
+        WHERE o.incoming AND v.open_amount > 0 AND o.account_id = ANY($2)
     )
     SELECT d.target, d.id, d.customer_id, d.number, d.date, d.due_date, d.amount, d.open_amount,
         d.reference, b.id IS NOT NULL AS blocked, coalesce(b.note, '') AS block_note,
-        coalesce(h.level, 0) AS level, h.last_sent, h.first_sent, coalesce(h.first_letter, false) AS first_letter
+        h.level_id, h.level_days, h.last_sent, h.last_reminder, h.first_sent,
+        coalesce(h.first_letter, false) AS first_letter,
+        v.interest_until, coalesce(v.indemnity, false) AS indemnity_invoiced
     FROM docs d
     LEFT JOIN followup_blocked b
         ON (d.target = 'invoice' AND b.invoice_id = d.id)
         OR (d.target = 'opening_item' AND b.opening_item_id = d.id)
     LEFT JOIN LATERAL (
-        SELECT max(l.level_sequence) FILTER (WHERE l.advanced) AS level,
-            (array_agg(c.sent_on ORDER BY l.level_sequence DESC, c.sent_at DESC)
-                FILTER (WHERE l.advanced))[1] AS last_sent,
+        SELECT (array_agg(l.level_id ORDER BY c.sent_at DESC) FILTER (WHERE l.advanced))[1] AS level_id,
+            (array_agg(l.level_days ORDER BY c.sent_at DESC) FILTER (WHERE l.advanced))[1] AS level_days,
+            (array_agg(c.sent_on ORDER BY c.sent_at DESC) FILTER (WHERE l.advanced))[1] AS last_sent,
+            max(c.sent_on) AS last_reminder,
             min(c.sent_on) AS first_sent,
             (array_agg(c.channel = 'letter' ORDER BY c.sent_at))[1] AS first_letter
         FROM followup_lines l JOIN followup_communications c ON c.id = l.communication_id
-        WHERE (d.target = 'invoice' AND l.invoice_id = d.id)
-           OR (d.target = 'opening_item' AND l.opening_item_id = d.id)
-    ) h ON true";
+        WHERE NOT l.void
+          AND ((d.target = 'invoice' AND l.invoice_id = d.id)
+            OR (d.target = 'opening_item' AND l.opening_item_id = d.id))
+    ) h ON true
+    LEFT JOIN LATERAL (
+        SELECT max(f.interest_until) AS interest_until, bool_or(f.indemnity > 0) AS indemnity
+        FROM followup_interest_lines f
+        WHERE (d.target = 'invoice' AND f.invoice_id = d.id)
+           OR (d.target = 'opening_item' AND f.opening_item_id = d.id)
+    ) v ON true";
 
 #[derive(Clone, Debug, FromRow)]
 pub struct ItemRow {
@@ -350,10 +367,14 @@ pub struct ItemRow {
     pub reference: Option<String>,
     pub blocked: bool,
     pub block_note: String,
-    pub level: i32,
+    pub level_id: Option<Uuid>,
+    pub level_days: Option<i32>,
     pub last_sent: Option<NaiveDate>,
+    pub last_reminder: Option<NaiveDate>,
     pub first_sent: Option<NaiveDate>,
     pub first_letter: bool,
+    pub interest_until: Option<NaiveDate>,
+    pub indemnity_invoiced: bool,
 }
 
 impl ItemRow {
@@ -361,22 +382,65 @@ impl ItemRow {
         ItemState {
             due_date: self.due_date,
             open_amount: self.open_amount.clone(),
-            level: self.level,
+            level: self.level_id.zip(self.level_days),
             last_sent: self.last_sent,
+            last_reminder: self.last_reminder,
             blocked: self.blocked,
+        }
+    }
+
+    fn invoiced(&self) -> Invoiced {
+        Invoiced {
+            interest_until: self.interest_until,
+            indemnity: self.indemnity_invoiced,
         }
     }
 }
 
 pub async fn items(conn: &mut PgConnection, customer: Option<Uuid>) -> R<Vec<ItemRow>> {
+    let accounts = partner_reports::accounts(conn, Side::Receivable).await?;
     Ok(sqlx::query_as::<_, ItemRow>(AssertSqlSafe(format!(
         "SELECT * FROM ({ITEMS}) x WHERE ($1::uuid IS NULL OR x.customer_id = $1)
          ORDER BY x.due_date, x.number"
     )))
     .bind(customer)
+    .bind(&accounts)
     .fetch_all(&mut *conn)
     .await
     .map_err(RepositoryError::from)?)
+}
+
+/// The credits of the customers not set off against an invoice: payments
+/// booked on the receivable account, credit notes and credit balances
+/// (the negative items of the aged receivable on `today`). As in Odoo
+/// they are on the letter and lower the total due.
+pub async fn credits(
+    conn: &mut PgConnection,
+    today: NaiveDate,
+    customer: Option<Uuid>,
+) -> R<BTreeMap<Uuid, Vec<Credit>>> {
+    let report = partner_reports::aged(conn, Side::Receivable, today, customer).await?;
+    let mut out: BTreeMap<Uuid, Vec<Credit>> = BTreeMap::new();
+    for partner in report.partners {
+        let Some(id) = partner.customer_id else {
+            continue;
+        };
+        for item in partner.items {
+            if item.amount < BigDecimal::zero() {
+                out.entry(id).or_default().push(Credit {
+                    kind: item.kind,
+                    number: item.number,
+                    date: item.date,
+                    amount: -item.amount,
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
+fn credit_total(credits: &[Credit]) -> BigDecimal {
+    credits.iter().map(|c| &c.amount).sum()
 }
 
 #[derive(Clone, Debug, FromRow)]
@@ -392,10 +456,12 @@ struct CustomerRow {
     note: String,
 }
 
+/// The customers that are not deleted; callers add `AND ...`.
 const CUSTOMERS: &str = "
     SELECT c.id, c.name, c.email, c.language, c.customer_type, c.vat_number,
         coalesce(p.excluded, false) AS excluded, p.postponed_until, coalesce(p.note, '') AS note
-    FROM customers c LEFT JOIN followup_partners p ON p.customer_id = c.id";
+    FROM customers c LEFT JOIN followup_partners p ON p.customer_id = c.id
+    WHERE c.deleted_at IS NULL";
 
 /// A consumer: a natural person without a VAT number (BE book XIX).
 fn debtor(row: &CustomerRow) -> Debtor {
@@ -440,6 +506,7 @@ fn summarize(
     ctx: &Context,
     customer: &CustomerRow,
     rows: &[ItemRow],
+    credits: &[Credit],
     today: NaiveDate,
 ) -> CustomerFollowup {
     let sorted_levels = sorted(&ctx.levels);
@@ -466,7 +533,9 @@ fn summarize(
         email: customer.email.clone().filter(|e| !e.trim().is_empty()),
         status: s.status,
         level: s.level,
-        level_name: level_name(&ctx.levels, s.level, &lang),
+        level_name: (s.level > 0)
+            .then(|| level_name(&ctx.levels, s.level, &lang))
+            .flatten(),
         level_due: s.level_due,
         level_due_name: s.level_due.and_then(|l| level_name(&ctx.levels, l, &lang)),
         next_reminder: s.next_reminder,
@@ -474,6 +543,7 @@ fn summarize(
         oldest_due_date: overdue.iter().map(|r| r.due_date).min(),
         total_overdue: overdue.iter().map(|r| &r.open_amount).sum(),
         total_open: rows.iter().map(|r| &r.open_amount).sum(),
+        credit: credit_total(credits),
         excluded: customer.excluded,
         postponed_until: customer.postponed_until,
         note: customer.note.clone(),
@@ -491,13 +561,14 @@ pub async fn overview(
 ) -> R<Vec<CustomerFollowup>> {
     let ctx = context(conn).await?;
     let rows = items(conn, None).await?;
+    let credits = credits(conn, today, None).await?;
     let mut by_customer: BTreeMap<Uuid, Vec<ItemRow>> = BTreeMap::new();
     for row in rows {
         by_customer.entry(row.customer_id).or_default().push(row);
     }
     let ids: Vec<Uuid> = by_customer.keys().copied().collect();
     let customers = sqlx::query_as::<_, CustomerRow>(AssertSqlSafe(format!(
-        "{CUSTOMERS} WHERE c.id = ANY($1) OR coalesce(p.excluded, false)"
+        "{CUSTOMERS} AND (c.id = ANY($1) OR coalesce(p.excluded, false))"
     )))
     .bind(&ids)
     .fetch_all(&mut *conn)
@@ -507,7 +578,8 @@ pub async fn overview(
         .iter()
         .map(|c| {
             let rows = by_customer.get(&c.id).map(Vec::as_slice).unwrap_or(&[]);
-            summarize(&ctx, c, rows, today)
+            let credits = credits.get(&c.id).map(Vec::as_slice).unwrap_or(&[]);
+            summarize(&ctx, c, rows, credits, today)
         })
         .filter(|c| match status {
             Some("all") => true,
@@ -539,7 +611,7 @@ pub async fn count_due(conn: &mut PgConnection, today: NaiveDate) -> R<i64> {
 }
 
 async fn customer_row(conn: &mut PgConnection, id: Uuid) -> R<CustomerRow> {
-    sqlx::query_as::<_, CustomerRow>(AssertSqlSafe(format!("{CUSTOMERS} WHERE c.id = $1")))
+    sqlx::query_as::<_, CustomerRow>(AssertSqlSafe(format!("{CUSTOMERS} AND c.id = $1")))
         .bind(id)
         .fetch_optional(&mut *conn)
         .await
@@ -553,19 +625,24 @@ fn charges_of(ctx: &Context, debtor: Debtor, row: &ItemRow, today: NaiveDate) ->
         sent,
         letter: row.first_letter,
     });
+    let item = interest::Item {
+        due_date: row.due_date,
+        open_amount: &row.open_amount,
+        first,
+        invoiced: row.invoiced(),
+    };
     Some(interest::charges(
         rules,
         debtor,
-        row.due_date,
-        &row.open_amount,
+        &item,
         today,
-        first,
         ctx.settings.consumer_damages_clause,
     ))
 }
 
-/// The level the next letter goes with: the highest level due, else the
-/// last one sent, else the first.
+/// The level the next letter goes with, and whether it is due: the
+/// highest step due (a level, or the last level again), else the last
+/// level sent, else the first.
 fn letter_level<'a>(
     ctx: &'a Context,
     rows: &[ItemRow],
@@ -577,16 +654,13 @@ fn letter_level<'a>(
         .filter_map(|r| {
             levels::due_level(&sorted_levels, &r.state(), today, &ctx.settings.tolerance)
         })
-        .max_by_key(|l| l.sequence);
-    if let Some(level) = due {
-        return Some((level, true));
+        .max_by_key(|s| (s.level.days, s.level.sequence));
+    if let Some(step) = due {
+        return Some((step.level, true));
     }
-    let current = rows.iter().map(|r| r.level).max().unwrap_or(0);
-    sorted_levels
-        .iter()
-        .copied()
-        .filter(|l| l.sequence <= current)
-        .max_by_key(|l| l.sequence)
+    rows.iter()
+        .filter_map(|r| levels::current_level(&sorted_levels, &r.state()))
+        .max_by_key(|l| (l.days, l.sequence))
         .or(sorted_levels.first().copied())
         .map(|l| (l, false))
 }
@@ -603,6 +677,7 @@ pub async fn history(conn: &mut PgConnection, customer: Uuid) -> R<Vec<HistoryEn
         communication_id: Option<Uuid>,
         email_to: Option<String>,
         total_open: Option<BigDecimal>,
+        status: Option<String>,
         detail: Value,
     }
     let user_name =
@@ -610,14 +685,14 @@ pub async fn history(conn: &mut PgConnection, customer: Uuid) -> R<Vec<HistoryEn
     let rows = sqlx::query_as::<_, Row>(AssertSqlSafe(format!(
         "SELECT c.sent_at AS at, 'communication' AS kind, c.channel AS what,
              c.level_sequence, c.level_name, coalesce({user_name}, u.email) AS by,
-             c.id AS communication_id, c.email_to, c.total_open,
+             c.id AS communication_id, c.email_to, c.total_open, c.status,
              jsonb_build_object('items', (SELECT count(*) FROM followup_lines l WHERE l.communication_id = c.id),
                                 'charges', c.total_charges::TEXT) AS detail
          FROM followup_communications c LEFT JOIN users u ON u.id = c.sent_by_id
          WHERE c.customer_id = $1
          UNION ALL
          SELECT e.at, 'event', e.event, NULL, NULL, coalesce({user_name}, u.email), NULL, NULL, NULL,
-             e.detail
+             NULL, e.detail
          FROM followup_events e LEFT JOIN users u ON u.id = e.actor_user_id
          WHERE e.customer_id = $1
          ORDER BY 1 DESC"
@@ -641,24 +716,30 @@ pub async fn history(conn: &mut PgConnection, customer: Uuid) -> R<Vec<HistoryEn
                 t.with_scale_round(2, bigdecimal::RoundingMode::HalfUp)
                     .to_string()
             }),
+            status: r.status,
             detail: r.detail,
         })
         .collect())
 }
 
 /// The follow-up of one customer: his items, their levels and charges,
-/// the level of the next letter and the history.
+/// his credits, the level of the next letter and the history.
 pub async fn customer(conn: &mut PgConnection, id: Uuid, today: NaiveDate) -> R<CustomerDetail> {
     let ctx = context(conn).await?;
     let customer = customer_row(conn, id).await?;
     let rows = items(conn, Some(id)).await?;
-    let summary = summarize(&ctx, &customer, &rows, today);
+    let credits = credits(conn, today, Some(id))
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    let summary = summarize(&ctx, &customer, &rows, &credits, today);
     let debtor = debtor(&customer);
     let sorted_levels = sorted(&ctx.levels);
     let items = rows
         .iter()
         .map(|r| {
             let state = r.state();
+            let due = levels::due_level(&sorted_levels, &state, today, &ctx.settings.tolerance);
             FollowupItem {
                 target: r.target.clone(),
                 id: r.id,
@@ -671,14 +752,9 @@ pub async fn customer(conn: &mut PgConnection, id: Uuid, today: NaiveDate) -> R<
                 reference: r.reference.clone(),
                 blocked: r.blocked,
                 block_note: r.block_note.clone(),
-                level: r.level,
-                level_due: levels::due_level(
-                    &sorted_levels,
-                    &state,
-                    today,
-                    &ctx.settings.tolerance,
-                )
-                .map(|l| l.sequence),
+                level: levels::current_sequence(&sorted_levels, &state),
+                level_due: due.map(|s| s.level.sequence),
+                repeat: due.is_some_and(|s| s.repeat),
                 next_date: levels::next_date(&sorted_levels, &state),
                 charges: charges_of(&ctx, debtor, r, today),
             }
@@ -693,6 +769,7 @@ pub async fn customer(conn: &mut PgConnection, id: Uuid, today: NaiveDate) -> R<
         }
         .into(),
         items,
+        credits,
         letter_level: letter.map(|(l, _)| l.sequence),
         letter_with_charges: letter.is_some_and(|(l, _)| l.add_interest)
             && ctx.pack.late_payment().is_some(),
@@ -719,7 +796,21 @@ impl Channel {
     }
 }
 
-/// A follow-up recorded in the transaction, to be sent before it commits.
+/// Who sends: a user (whatever the levels say, see docs/followup.md) or
+/// the automatic follow-up (only what is due and allowed).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Manual,
+    Automatic,
+}
+
+/// Why the automatic follow-up skips a customer that has a level due
+/// (noted once a day in his history).
+pub const SKIP_NO_EMAIL: &str = "no_email";
+pub const SKIP_CREDIT: &str = "credit";
+
+/// A follow-up recorded and committed as `sending` (an e-mail) or `sent`
+/// (a letter); the e-mail goes out after the commit.
 #[derive(Clone, Debug)]
 pub struct Prepared {
     pub communication_id: Uuid,
@@ -731,8 +822,18 @@ pub struct Prepared {
     pub advanced: bool,
 }
 
+/// What preparing a follow-up came to.
+#[derive(Clone, Debug)]
+pub enum Outcome {
+    Ready(Box<Prepared>),
+    /// Automatic: a level is due but the customer is skipped (the reason).
+    Skipped(&'static str),
+    /// Automatic: nothing to send.
+    Nothing,
+}
+
 /// One follow-up at a time per company: two users or the job never send
-/// the same level twice.
+/// the same level twice. Only held while recording, never while mailing.
 pub async fn lock(conn: &mut PgConnection) -> R<()> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtext('obvia_followup'))")
         .execute(&mut *conn)
@@ -741,22 +842,53 @@ pub async fn lock(conn: &mut PgConnection) -> R<()> {
     Ok(())
 }
 
-/// Records the follow-up of a customer: the letter with all his overdue
-/// items (not blocked, not below the tolerance), each item reaching its
-/// next level when that is due. `only_due`: nothing when no level is due
-/// (the automatic follow-up). `None` then.
-pub async fn prepare(
+/// A line of a letter to record.
+struct LineDraft {
+    target: String,
+    id: Uuid,
+    level: (Uuid, i32),
+    advanced: bool,
+    due_date: NaiveDate,
+    open_amount: BigDecimal,
+    interest: BigDecimal,
+    indemnity: BigDecimal,
+}
+
+/// A letter not recorded yet.
+struct Draft {
+    letter: Letter,
+    level: Level,
+    email_to: Option<String>,
+    language: String,
+    lines: Vec<LineDraft>,
+}
+
+enum Built {
+    Draft(Box<Draft>),
+    Skipped(&'static str),
+    Nothing,
+}
+
+/// Builds the follow-up letter of a customer without recording it: all
+/// his overdue items (not blocked, not below the tolerance), each going
+/// to its next level when that is due, and his credits. Reads only.
+async fn build(
     conn: &mut PgConnection,
     customer_id: Uuid,
     channel: Channel,
     email_to: Option<String>,
-    actor: Actor,
     today: NaiveDate,
-    only_due: bool,
-) -> R<Option<Prepared>> {
-    lock(conn).await?;
+    mode: Mode,
+) -> R<Built> {
     let ctx = context(conn).await?;
+    let automatic = mode == Mode::Automatic;
+    if automatic && !ctx.settings.automatic {
+        return Ok(Built::Nothing);
+    }
     let customer = customer_row(conn, customer_id).await?;
+    if automatic && (customer.excluded || customer.postponed_until.is_some_and(|p| p > today)) {
+        return Ok(Built::Nothing);
+    }
     let rows = items(conn, Some(customer_id)).await?;
     let tolerance = &ctx.settings.tolerance;
     let overdue: Vec<&ItemRow> = rows
@@ -764,17 +896,51 @@ pub async fn prepare(
         .filter(|r| r.due_date < today && !r.blocked && &r.open_amount >= tolerance)
         .collect();
     if overdue.is_empty() {
-        return if only_due {
-            Ok(None)
+        return if automatic {
+            Ok(Built::Nothing)
         } else {
             Err(rule(NOTHING_OVERDUE))
         };
     }
-    let Some((level, advanced)) = letter_level(&ctx, &rows, today) else {
-        return Err(rule(NOTHING_OVERDUE));
+    let Some((level, due)) = letter_level(&ctx, &rows, today) else {
+        return if automatic {
+            Ok(Built::Nothing)
+        } else {
+            Err(rule(NOTHING_OVERDUE))
+        };
     };
-    if only_due && !advanced {
-        return Ok(None);
+    if automatic && !(due && level.automatic && level.send_email) {
+        return Ok(Built::Nothing);
+    }
+    let credits = credits(conn, today, Some(customer_id))
+        .await?
+        .remove(&customer_id)
+        .unwrap_or_default();
+    if automatic {
+        // Never twice by itself: not after a failure today (tomorrow
+        // again), never while an e-mail is still `sending`.
+        let blocked: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM followup_communications
+                 WHERE customer_id = $1 AND (status = 'sending' OR (status = 'failed' AND sent_on = $2)))",
+        )
+        .bind(customer_id)
+        .bind(today)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(RepositoryError::from)?;
+        if blocked {
+            return Ok(Built::Nothing);
+        }
+        if !credits.is_empty() {
+            return Ok(Built::Skipped(SKIP_CREDIT));
+        }
+        if customer
+            .email
+            .as_deref()
+            .is_none_or(|e| e.trim().is_empty())
+        {
+            return Ok(Built::Skipped(SKIP_NO_EMAIL));
+        }
     }
     let level = level.clone();
     let lang = customer
@@ -809,17 +975,22 @@ pub async fn prepare(
             }
             None => (BigDecimal::zero(), BigDecimal::zero(), None, Vec::new()),
         };
-        let due = levels::due_level(&sorted_levels, &row.state(), today, tolerance);
-        lines.push((
-            row.target.clone(),
-            row.id,
-            due.map(|l| l.sequence).unwrap_or(row.level),
-            due.is_some(),
-            row.due_date,
-            row.open_amount.clone(),
-            interest.clone(),
-            indemnity.clone(),
-        ));
+        let state = row.state();
+        let step = levels::due_level(&sorted_levels, &state, today, tolerance);
+        let line_level = match step {
+            Some(step) => step.level,
+            None => levels::current_level(&sorted_levels, &state).unwrap_or(&level),
+        };
+        lines.push(LineDraft {
+            target: row.target.clone(),
+            id: row.id,
+            level: (line_level.id, line_level.days),
+            advanced: step.is_some_and(|s| !s.repeat),
+            due_date: row.due_date,
+            open_amount: row.open_amount.clone(),
+            interest: interest.clone(),
+            indemnity: indemnity.clone(),
+        });
         letter_items.push(LetterItem {
             number: row.number.clone(),
             date: row.date,
@@ -861,6 +1032,7 @@ pub async fn prepare(
         .await?
         .ok_or(rule(CUSTOMER_NOT_FOUND))?;
     let customer_value = customer_copy(conn, &facts, &lang).await?;
+    let total_credits = credit_total(&credits);
     let letter = Letter {
         level_sequence: level.sequence,
         level_name: level.name(&lang),
@@ -871,11 +1043,13 @@ pub async fn prepare(
         customer: customer_value,
         items: letter_items,
         with_charges,
-        total_open: total_open.clone(),
-        total_interest: total_interest.clone(),
-        total_indemnity: total_indemnity.clone(),
+        total_open,
+        total_interest,
+        total_indemnity,
         consumer_notice,
         rate_missing_from,
+        credits,
+        total_credits,
     };
     let email_to = match channel {
         Channel::Email => Some(
@@ -896,49 +1070,109 @@ pub async fn prepare(
             json!({ "to": crate::tenant::sales::document::EMAIL_INVALID }),
         ));
     }
+    Ok(Built::Draft(Box::new(Draft {
+        letter,
+        level,
+        email_to,
+        language: lang,
+        lines,
+    })))
+}
+
+/// The letter of a customer as it would be sent now (the preview): no
+/// lock, nothing recorded.
+pub async fn preview(conn: &mut PgConnection, customer_id: Uuid, today: NaiveDate) -> R<Letter> {
+    match build(
+        conn,
+        customer_id,
+        Channel::Letter,
+        None,
+        today,
+        Mode::Manual,
+    )
+    .await?
+    {
+        Built::Draft(draft) => Ok(draft.letter),
+        Built::Skipped(_) | Built::Nothing => Err(rule(NOTHING_OVERDUE)),
+    }
+}
+
+/// Records the follow-up of a customer under the lock: the letter and its
+/// lines, as `sending` for an e-mail (the caller commits, sends, then
+/// calls [`mark`]) or `sent` for a letter.
+pub async fn prepare(
+    conn: &mut PgConnection,
+    customer_id: Uuid,
+    channel: Channel,
+    email_to: Option<String>,
+    actor: Actor,
+    today: NaiveDate,
+    mode: Mode,
+) -> R<Outcome> {
+    lock(conn).await?;
+    let draft = match build(conn, customer_id, channel, email_to, today, mode).await? {
+        Built::Draft(draft) => draft,
+        Built::Skipped(reason) => return Ok(Outcome::Skipped(reason)),
+        Built::Nothing => return Ok(Outcome::Nothing),
+    };
+    let Draft {
+        letter,
+        level,
+        email_to,
+        language,
+        lines,
+    } = *draft;
     let payload = serde_json::to_value(&letter).map_err(|e| E::Internal(e.to_string()))?;
+    let status = match channel {
+        Channel::Email => "sending",
+        Channel::Letter => "sent",
+    };
     let communication_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO followup_communications (customer_id, level_id, level_sequence, level_name,
-             channel, email_to, language, actor_kind, sent_by_id, sent_on, total_open,
-             total_charges, payload)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id",
+        "INSERT INTO followup_communications (customer_id, level_id, level_sequence, level_days,
+             level_name, channel, email_to, language, actor_kind, sent_by_id, sent_on, total_open,
+             total_charges, payload, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id",
     )
     .bind(customer_id)
     .bind(level.id)
     .bind(level.sequence)
-    .bind(level.name(&lang).chars().take(255).collect::<String>())
+    .bind(level.days)
+    .bind(level.name(&language).chars().take(255).collect::<String>())
     .bind(channel.key())
     .bind(&email_to)
-    .bind(&lang)
+    .bind(&language)
     .bind(actor.kind())
     .bind(actor.user())
     .bind(today)
-    .bind(&total_open)
-    .bind(&total_interest + &total_indemnity)
+    .bind(&letter.total_open)
+    .bind(&letter.total_interest + &letter.total_indemnity)
     .bind(&payload)
+    .bind(status)
     .fetch_one(&mut *conn)
     .await
     .map_err(RepositoryError::from)?;
-    for (target, id, sequence, advanced_line, due, open, interest, indemnity) in lines {
-        let (invoice, opening) = if target == "invoice" {
-            (Some(id), None)
+    let advanced = lines.iter().any(|l| l.advanced);
+    for line in lines {
+        let (invoice, opening) = if line.target == "invoice" {
+            (Some(line.id), None)
         } else {
-            (None, Some(id))
+            (None, Some(line.id))
         };
         sqlx::query(
             "INSERT INTO followup_lines (communication_id, invoice_id, opening_item_id,
-                 level_sequence, advanced, due_date, open_amount, interest, indemnity)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                 level_id, level_days, advanced, due_date, open_amount, interest, indemnity)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
         )
         .bind(communication_id)
         .bind(invoice)
         .bind(opening)
-        .bind(sequence)
-        .bind(advanced_line)
-        .bind(due)
-        .bind(&open)
-        .bind(&interest)
-        .bind(&indemnity)
+        .bind(line.level.0)
+        .bind(line.level.1)
+        .bind(line.advanced)
+        .bind(line.due_date)
+        .bind(&line.open_amount)
+        .bind(&line.interest)
+        .bind(&line.indemnity)
         .execute(&mut *conn)
         .await
         .map_err(|e| {
@@ -950,13 +1184,36 @@ pub async fn prepare(
             }
         })?;
     }
-    Ok(Some(Prepared {
+    Ok(Outcome::Ready(Box::new(Prepared {
         communication_id,
         letter,
         email_to,
-        language: lang,
+        language,
         advanced,
-    }))
+    })))
+}
+
+/// The outcome of an e-mail recorded as `sending`: `sent`, or `failed`
+/// (its lines are voided: the level does not count and can be sent
+/// again).
+pub async fn mark(conn: &mut PgConnection, communication: Uuid, sent: bool) -> R<()> {
+    sqlx::query(
+        "UPDATE followup_communications SET status = $2, status_at = now()
+         WHERE id = $1 AND status = 'sending'",
+    )
+    .bind(communication)
+    .bind(if sent { "sent" } else { "failed" })
+    .execute(&mut *conn)
+    .await
+    .map_err(RepositoryError::from)?;
+    if !sent {
+        sqlx::query("UPDATE followup_lines SET void = true WHERE communication_id = $1")
+            .bind(communication)
+            .execute(&mut *conn)
+            .await
+            .map_err(RepositoryError::from)?;
+    }
+    Ok(())
 }
 
 /// The letter of a follow-up as it was sent; the customer it belongs to.
@@ -1137,13 +1394,23 @@ pub async fn block(
     .await
 }
 
-/// The interest and indemnity of a customer's overdue items today, per
-/// item (for an interest invoice): number, interest, indemnity, rates.
+/// The interest and indemnity of an overdue item today, for an interest
+/// invoice.
+#[derive(Clone, Debug)]
+pub struct ItemCharges {
+    pub target: String,
+    pub id: Uuid,
+    pub number: String,
+    pub charges: Charges,
+}
+
+/// The interest and indemnity of a customer's overdue items today, less
+/// what earlier interest invoices charged.
 pub async fn charges_now(
     conn: &mut PgConnection,
     customer: Uuid,
     today: NaiveDate,
-) -> R<Vec<(String, Charges)>> {
+) -> R<Vec<ItemCharges>> {
     let ctx = context(conn).await?;
     let row = customer_row(conn, customer).await?;
     let debtor = debtor(&row);
@@ -1151,17 +1418,64 @@ pub async fn charges_now(
     Ok(rows
         .iter()
         .filter(|r| r.due_date < today && !r.blocked)
-        .filter_map(|r| charges_of(&ctx, debtor, r, today).map(|c| (r.number.clone(), c)))
-        .filter(|(_, c)| !c.total().is_zero())
+        .filter_map(|r| {
+            charges_of(&ctx, debtor, r, today).map(|charges| ItemCharges {
+                target: r.target.clone(),
+                id: r.id,
+                number: r.number.clone(),
+                charges,
+            })
+        })
+        .filter(|c| !c.charges.total().is_zero())
         .collect())
 }
 
-/// The customers the automatic follow-up may send to today: a level due
-/// that is automatic and sent by e-mail.
-pub async fn automatic_candidates(
+/// Records what an interest invoice charged per item: the interest up to
+/// `today` (or the day before a missing rate) and the indemnity.
+pub async fn record_interest_invoice(
     conn: &mut PgConnection,
+    interest_invoice: Uuid,
+    charges: &[ItemCharges],
     today: NaiveDate,
-) -> R<Vec<(Uuid, Option<String>)>> {
+) -> R<()> {
+    for c in charges {
+        let (invoice, opening) = if c.target == "invoice" {
+            (Some(c.id), None)
+        } else {
+            (None, Some(c.id))
+        };
+        let until = c
+            .charges
+            .rate_missing_from
+            .and_then(|d| d.pred_opt())
+            .unwrap_or(today);
+        let until = c
+            .charges
+            .invoiced_until
+            .map_or(until, |before| before.max(until));
+        sqlx::query(
+            "INSERT INTO followup_interest_lines (interest_invoice_id, invoice_id, opening_item_id,
+                 interest_from, interest_until, interest, indemnity)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        )
+        .bind(interest_invoice)
+        .bind(invoice)
+        .bind(opening)
+        .bind(c.charges.interest_from)
+        .bind(until)
+        .bind(&c.charges.interest)
+        .bind(&c.charges.indemnity)
+        .execute(&mut *conn)
+        .await
+        .map_err(RepositoryError::from)?;
+    }
+    Ok(())
+}
+
+/// The customers the automatic follow-up may send to today: a level due
+/// that is automatic and sent by e-mail. Checked again under the lock
+/// when sending ([`prepare`] with [`Mode::Automatic`]).
+pub async fn automatic_candidates(conn: &mut PgConnection, today: NaiveDate) -> R<Vec<Uuid>> {
     let ctx = context(conn).await?;
     if !ctx.settings.automatic {
         return Ok(Vec::new());
@@ -1174,6 +1488,6 @@ pub async fn automatic_candidates(
                 .and_then(|seq| ctx.levels.iter().find(|l| l.sequence == seq))
                 .is_some_and(|l| l.automatic && l.send_email)
         })
-        .map(|c| (c.customer_id, c.email))
+        .map(|c| c.customer_id)
         .collect())
 }

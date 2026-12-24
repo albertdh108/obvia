@@ -1201,6 +1201,10 @@ export const hu = {
         kind_other: "Egyéb könyvelés",
         kind_opening_item: "Nyitó tétel",
         ledger_differs: "A főkönyvi egyenleg eltér: {{amount}}",
+        other_total: "Ebből egyéb könyvelés: {{amount}}",
+        unexplained:
+            "{{count}} eltérés kézi könyvelés nélkül: a bizonylatok és a főkönyv eltérnek, ellenőrizze.",
+        kind_unexplained: "Eltérés kézi könyvelés nélkül",
         no_open_items: "Nincs nyitott tétel.",
         side_receivable: "Vevők",
         side_payable: "Szállítók",
@@ -2086,6 +2090,31 @@ export const hu = {
         levels_title: "Szintek és beállítások",
         settings_title: "Beállítások",
         export_csv: "CSV",
+        credit: "Javára szóló összegek",
+        credit_flag: "Jóváírás a számláján: {{amount}}",
+        credits_title: "Javára szóló összegek (nincsenek számlához rendelve)",
+        credits_hint:
+            "A levélen szerepelnek, és csökkentik a fizetendő összeget. Az automatikus küldés kihagyja az ügyfelet, amíg a jóváírást nem rendelik hozzá egy számlához.",
+        total_due: "Fizetendő",
+        credit_kind: {
+            invoice: "Jóváírás",
+            payment: "Befizetés számla nélkül",
+            opening_item: "Nyitó tétel",
+            other: "Egyéb követel egyenleg",
+        },
+        repeat: "ismét",
+        invoiced_until: "Kiszámlázva eddig: {{date}}",
+        indemnity_invoiced: "Már kiszámlázva",
+        mail_status: {
+            sending: "Kimenetel ismeretlen",
+            failed: "Sikertelen",
+        },
+        sending_warning:
+            "Egy e-mail kimenetele ismeretlen (a küldés közben megszakadt). Számít küldöttként, és az automatikus küldés nem ismétli meg; ellenőrizze, megérkezett-e, és szükség esetén küldje el újra kézzel.",
+        skip_reason: {
+            no_email: "nincs e-mail cím",
+            credit: "jóváírás a számláján",
+        },
         filter: {
             open: "Nyitott",
             action: "Teendő",
@@ -2161,7 +2190,7 @@ export const hu = {
             levels_changed: "Szintek módosítva",
             settings_changed: "Beállítások módosítva",
             interest_invoice: "Kamatszámla készült",
-            auto_skipped: "Automatikus küldés kihagyva (nincs e-mail cím)",
+            auto_skipped: "Automatikus küldés kihagyva",
         },
         sent: "Elküldve.",
         saved: "Mentve.",

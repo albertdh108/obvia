@@ -60,6 +60,8 @@ pub struct RawItem {
     pub date: NaiveDate,
     pub due_date: NaiveDate,
     pub amount: BigDecimal,
+    /// An `other` item without a manual entry behind it.
+    pub unexplained: bool,
 }
 
 /// The balance of a partner on the receivable (payable) accounts, in the
@@ -107,7 +109,8 @@ pub fn build(
         let documents: BigDecimal = raw.iter().map(|i| &i.amount).sum();
         let rest = &ledger_amount - documents;
         if !rest.is_zero() {
-            let date = balance.and_then(|b| b.other_date).unwrap_or(as_of);
+            let other_date = balance.and_then(|b| b.other_date);
+            let date = other_date.unwrap_or(as_of);
             raw.push(RawItem {
                 customer_id: key,
                 kind: "other".to_string(),
@@ -116,6 +119,7 @@ pub fn build(
                 date,
                 due_date: date,
                 amount: rest,
+                unexplained: other_date.is_none(),
             });
         }
         if raw.is_empty() {
@@ -138,6 +142,7 @@ pub fn build(
                     days,
                     bucket,
                     amount: i.amount,
+                    unexplained: i.unexplained,
                 }
             })
             .collect();
@@ -166,6 +171,14 @@ pub fn build(
         }
     }
     let total = buckets.iter().sum();
+    let others = || {
+        partners
+            .iter()
+            .flat_map(|p| &p.items)
+            .filter(|i| i.kind == "other")
+    };
+    let other_total = others().map(|i| &i.amount).sum();
+    let unexplained = others().filter(|i| i.unexplained).count();
     AgedReport {
         side,
         as_of,
@@ -173,6 +186,8 @@ pub fn build(
         buckets,
         total,
         ledger_total,
+        other_total,
+        unexplained,
     }
 }
 
@@ -198,6 +213,7 @@ mod tests {
             date: d(due),
             due_date: d(due),
             amount: m(amount),
+            unexplained: false,
         }
     }
 
@@ -263,7 +279,9 @@ mod tests {
         assert_eq!(alfa.items[0].days, 176);
         assert_eq!(report.partners[1].buckets[3], m("-10.00"));
         assert_eq!(report.total, m("165.00"));
-        assert_eq!(report.total, report.ledger_total);
+        assert_eq!(report.ledger_total, m("165.00"));
+        assert_eq!(report.other_total, m("0"));
+        assert_eq!(report.unexplained, 0);
     }
 
     #[test]
@@ -303,6 +321,12 @@ mod tests {
         assert_eq!(unknown.buckets[0], m("5.00"));
         assert_eq!(report.total, m("85.00"));
         assert_eq!(report.ledger_total, m("85.00"));
+        // The sum of "other" apart; the one of Alfa has a manual entry
+        // behind it, the one without partner none.
+        assert_eq!(report.other_total, m("-15.00"));
+        assert!(!alfa.items[1].unexplained);
+        assert!(unknown.items[0].unexplained);
+        assert_eq!(report.unexplained, 1);
     }
 
     #[test]

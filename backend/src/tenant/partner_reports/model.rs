@@ -58,6 +58,9 @@ pub struct AgedItem {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub amount: BigDecimal,
+    /// An `other` item without any manual entry of the partner behind it:
+    /// the documents and the ledger differ for a reason to look into.
+    pub unexplained: bool,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -91,6 +94,13 @@ pub struct AgedReport {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub ledger_total: BigDecimal,
+    /// The sum of the `other` items: what the ledger holds beyond the
+    /// documents (manual entries), part of `total`.
+    #[serde(serialize_with = "serialize_money")]
+    #[schema(value_type = String)]
+    pub other_total: BigDecimal,
+    /// The number of `other` items without a manual entry behind them.
+    pub unexplained: usize,
 }
 
 fn serialize_buckets<S: serde::Serializer>(

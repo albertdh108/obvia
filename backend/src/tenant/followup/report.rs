@@ -46,6 +46,29 @@ pub const CONSUMER_NOTICE: &str = "Ha {0} napon belül nem fizet, a szerződési
 pub const CONSUMER_AMOUNTS: &str = "Késedelmi kamat legfeljebb évi {0}%, átalány kártérítés:";
 pub const MAIL_TOTAL: &str = "Fizetendő összesen:";
 pub const MAIL_ATTACHMENT: &str = "A részletek a mellékelt PDF-ben találhatók.";
+pub const CREDITS: &str = "Javára szóló összegek";
+pub const CREDIT_NOTE: &str = "Jóváírás";
+pub const CREDIT_PAYMENT: &str = "Befizetés számla nélkül";
+pub const CREDIT_OPENING: &str = "Nyitó tétel";
+pub const CREDIT_OTHER: &str = "Egyéb követel egyenleg";
+
+/// The name of a kind of credit (`Credit::kind`).
+pub fn credit_kind(kind: &str) -> &'static str {
+    match kind {
+        "invoice" => CREDIT_NOTE,
+        "payment" => CREDIT_PAYMENT,
+        "opening_item" => CREDIT_OPENING,
+        _ => CREDIT_OTHER,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PrintCredit {
+    pub kind: String,
+    pub number: String,
+    pub date: String,
+    pub amount: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PrintItem {
@@ -74,6 +97,8 @@ pub struct PrintFollowup {
     pub total_open: String,
     pub total_interest: String,
     pub total_indemnity: String,
+    pub credits: Vec<PrintCredit>,
+    pub total_credits: String,
     pub total: String,
     pub pay_note: String,
     pub notes: Vec<String>,
@@ -128,6 +153,17 @@ pub fn print(letter: &Letter) -> PrintFollowup {
         total_open: money(&letter.total_open),
         total_interest: money(&letter.total_interest),
         total_indemnity: money(&letter.total_indemnity),
+        credits: letter
+            .credits
+            .iter()
+            .map(|c| PrintCredit {
+                kind: tr(credit_kind(&c.kind)),
+                number: c.number.clone(),
+                date: format_date(c.date, lang),
+                amount: money(&c.amount),
+            })
+            .collect(),
+        total_credits: money(&letter.total_credits),
         total: money(&letter.total()),
         pay_note: tr(PAY_WITH_REFERENCE),
         notes,
@@ -169,6 +205,15 @@ pub fn body(letter: &Letter) -> String {
             out.push_str(&format!("  {}", item.reference));
         }
         out.push('\n');
+    }
+    if !p.credits.is_empty() {
+        out.push_str(&format!("\n{}\n", tr(CREDITS)));
+        for credit in &p.credits {
+            out.push_str(&format!(
+                "- {} {}  {}  -{} EUR\n",
+                credit.kind, credit.number, credit.date, credit.amount
+            ));
+        }
     }
     out.push_str(&format!("\n{} {} EUR\n", tr(MAIL_TOTAL), p.total));
     if let Some(iban) = letter.seller.get("iban").and_then(Value::as_str) {
@@ -277,7 +322,43 @@ mod tests {
             total_indemnity: m("40"),
             consumer_notice: None,
             rate_missing_from: None,
+            credits: Vec::new(),
+            total_credits: m("0"),
         }
+    }
+
+    /// A payment of 55.25 on account, not set off against the invoice.
+    fn with_credit(lang: &str) -> Letter {
+        let mut l = letter(lang);
+        l.credits = vec![crate::tenant::followup::model::Credit {
+            kind: "payment".into(),
+            number: String::new(),
+            date: "2026-12-01".parse().unwrap(),
+            amount: m("55.25"),
+        }];
+        l.total_credits = m("55.25");
+        l
+    }
+
+    /// As in Odoo the credits are on the letter and lower the total.
+    #[tokio::test]
+    async fn credits_lower_the_total_due() {
+        let l = with_credit("nl");
+        let p = print(&l);
+        assert_eq!(p.total, "1.000,00");
+        assert_eq!(p.total_credits, "55,25");
+        let text = scope(Lang::Nl, async { body(&l) }).await;
+        assert!(text.contains("-55,25 EUR"), "{text}");
+        assert!(text.contains("1.000,00 EUR"), "{text}");
+        let pdf = scope(Lang::Nl, async { render(&l) }).await.unwrap();
+        let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+        assert!(text.contains("55,25"), "{text}");
+        // A letter stored before credits existed still reads.
+        let mut stored = serde_json::to_value(letter("nl")).unwrap();
+        stored.as_object_mut().unwrap().remove("credits");
+        stored.as_object_mut().unwrap().remove("total_credits");
+        let read: Letter = serde_json::from_value(stored).unwrap();
+        assert_eq!(read.total(), m("1055.25"));
     }
 
     #[test]

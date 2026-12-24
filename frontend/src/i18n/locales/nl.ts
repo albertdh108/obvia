@@ -1199,6 +1199,10 @@ export const nl: Translation = {
         kind_other: "Andere boekingen",
         kind_opening_item: "Openingspost",
         ledger_differs: "Het saldo in de boekhouding wijkt af: {{amount}}",
+        other_total: "Waarvan andere boekingen: {{amount}}",
+        unexplained:
+            "{{count}} verschil(len) zonder manuele boeking: de documenten en de boekhouding verschillen, controleer.",
+        kind_unexplained: "Verschil zonder manuele boeking",
         no_open_items: "Geen openstaande posten.",
         side_receivable: "Klanten",
         side_payable: "Leveranciers",
@@ -2090,6 +2094,31 @@ export const nl: Translation = {
         levels_title: "Niveaus en instellingen",
         settings_title: "Instellingen",
         export_csv: "CSV",
+        credit: "Tegoeden",
+        credit_flag: "Tegoed op rekening: {{amount}}",
+        credits_title: "Tegoeden (niet aan een factuur toegewezen)",
+        credits_hint:
+            "Ze staan op de brief en verlagen het te betalen bedrag. Het automatisch versturen slaat de klant over tot het tegoed aan een factuur is toegewezen.",
+        total_due: "Te betalen",
+        credit_kind: {
+            invoice: "Creditnota",
+            payment: "Betaling zonder factuur",
+            opening_item: "Openingspost",
+            other: "Ander creditsaldo",
+        },
+        repeat: "opnieuw",
+        invoiced_until: "Gefactureerd tot {{date}}",
+        indemnity_invoiced: "Al gefactureerd",
+        mail_status: {
+            sending: "Uitkomst onbekend",
+            failed: "Mislukt",
+        },
+        sending_warning:
+            "Van een e-mail is de uitkomst onbekend (het versturen werd onderbroken). Hij telt als verstuurd en het automatisch versturen herhaalt hem niet; controleer of hij aankwam en verstuur hem zo nodig opnieuw met de hand.",
+        skip_reason: {
+            no_email: "geen e-mailadres",
+            credit: "tegoed op rekening",
+        },
         filter: {
             open: "Open",
             action: "Actie nodig",
@@ -2166,8 +2195,7 @@ export const nl: Translation = {
             levels_changed: "Niveaus gewijzigd",
             settings_changed: "Instellingen gewijzigd",
             interest_invoice: "Factuur intresten gemaakt",
-            auto_skipped:
-                "Automatisch versturen overgeslagen (geen e-mailadres)",
+            auto_skipped: "Automatisch versturen overgeslagen",
         },
         sent: "Verstuurd.",
         saved: "Bewaard.",

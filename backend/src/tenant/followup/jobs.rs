@@ -19,17 +19,23 @@
 
 //! The automatic follow-up: once an hour, for each company that switched
 //! it on, the customers whose due level is automatic and sent by e-mail
-//! get their follow-up report. Off by default. Safe to repeat: a level is
-//! recorded per item once (unique index) under a transaction lock, and the
-//! e-mail goes out before the transaction commits. Every send is in the
-//! history as sent by the system; a customer without e-mail address is
-//! noted once a day.
+//! get their follow-up report. Off by default. Safe to repeat: everything
+//! is checked again under the follow-up lock (automatic on, customer not
+//! excluded nor postponed, the level automatic by e-mail) and a level is
+//! recorded per item once (unique index). It is an outbox: the follow-up
+//! is committed as `sending`, the e-mail goes out after the commit
+//! without any lock, then it is marked `sent` or `failed`. A failed one is
+//! tried again the next day; one left `sending` never by itself. Every
+//! send is in the history as sent by the system; a customer without
+//! e-mail address or with credits on his account is noted once a day.
+//! One customer's error does not stop the run for the others.
 
 use crate::common::AppStateInterface;
+use crate::common::error::RepositoryError;
 use crate::common::i18n;
 use crate::tenant::accounting_error::AccountingServiceError as E;
 use crate::tenant::followup::report;
-use crate::tenant::followup::repository::{self as repo, Actor, Channel};
+use crate::tenant::followup::repository::{self as repo, Actor, Channel, Mode, Outcome};
 use crate::tenant::sales::print::document_lang;
 use chrono::NaiveDate;
 use serde_json::json;
@@ -49,9 +55,86 @@ pub struct RunResult {
     pub failed: usize,
 }
 
+enum Done {
+    Sent,
+    Skipped,
+    Failed,
+    Nothing,
+}
+
+/// Notes once per day (`today`, the date of the run) that a customer was
+/// skipped.
+async fn note_skip(
+    conn: &mut sqlx::PgConnection,
+    customer: Uuid,
+    reason: &str,
+    today: NaiveDate,
+) -> Result<(), E> {
+    let noted: Option<Uuid> = sqlx::query_scalar(
+        "SELECT id FROM followup_events WHERE customer_id = $1 AND event = 'auto_skipped'
+           AND detail->>'on' = $2 AND detail->>'reason' = $3 LIMIT 1",
+    )
+    .bind(customer)
+    .bind(today.to_string())
+    .bind(reason)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(RepositoryError::from)?;
+    if noted.is_none() {
+        repo::event(
+            conn,
+            Actor::System,
+            Some(customer),
+            "auto_skipped",
+            json!({ "reason": reason, "on": today }),
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+async fn one<F, Fut>(pool: &PgPool, customer: Uuid, today: NaiveDate, send: &F) -> Result<Done, E>
+where
+    F: Fn(String, repo::Prepared) -> Fut,
+    Fut: Future<Output = Result<(), E>>,
+{
+    let mut tx = pool.begin().await.map_err(RepositoryError::from)?;
+    let outcome = repo::prepare(
+        &mut tx,
+        customer,
+        Channel::Email,
+        None,
+        Actor::System,
+        today,
+        Mode::Automatic,
+    )
+    .await?;
+    match outcome {
+        Outcome::Nothing => Ok(Done::Nothing),
+        Outcome::Skipped(reason) => {
+            note_skip(&mut tx, customer, reason, today).await?;
+            tx.commit().await.map_err(RepositoryError::from)?;
+            Ok(Done::Skipped)
+        }
+        Outcome::Ready(prepared) => {
+            tx.commit().await.map_err(RepositoryError::from)?;
+            let id = prepared.communication_id;
+            let to = prepared.email_to.clone().unwrap_or_default();
+            let sent = send(to, *prepared).await;
+            crate::tenant::followup::handler::settle(pool, id, sent.is_ok()).await;
+            match sent {
+                Ok(()) => Ok(Done::Sent),
+                Err(e) => {
+                    tracing::warn!("Automatic follow-up {customer}: not sent: {e}");
+                    Ok(Done::Failed)
+                }
+            }
+        }
+    }
+}
+
 /// Sends what is due in one company on `today`. `send` delivers the
-/// message (the mail transport; tests pass their own); an error rolls
-/// that customer back.
+/// message after the commit (the mail transport; tests pass their own).
 pub async fn run_company<F, Fut>(pool: &PgPool, today: NaiveDate, send: F) -> Result<RunResult, E>
 where
     F: Fn(String, repo::Prepared) -> Fut,
@@ -59,74 +142,17 @@ where
 {
     let mut result = RunResult::default();
     let candidates = {
-        let mut conn = pool
-            .acquire()
-            .await
-            .map_err(crate::common::error::RepositoryError::from)?;
+        let mut conn = pool.acquire().await.map_err(RepositoryError::from)?;
         repo::automatic_candidates(&mut conn, today).await?
     };
-    for (customer, email) in candidates {
-        let mut tx = pool
-            .begin()
-            .await
-            .map_err(crate::common::error::RepositoryError::from)?;
-        let Some(to) = email else {
-            let noted: Option<Uuid> = sqlx::query_scalar(
-                "SELECT id FROM followup_events WHERE customer_id = $1 AND event = 'auto_skipped'
-                   AND at::date = $2 LIMIT 1",
-            )
-            .bind(customer)
-            .bind(today)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(crate::common::error::RepositoryError::from)?;
-            if noted.is_none() {
-                repo::event(
-                    &mut tx,
-                    Actor::System,
-                    Some(customer),
-                    "auto_skipped",
-                    json!({ "reason": "no_email" }),
-                )
-                .await?;
-                tx.commit()
-                    .await
-                    .map_err(crate::common::error::RepositoryError::from)?;
-            }
-            result.skipped += 1;
-            continue;
-        };
-        let prepared = match repo::prepare(
-            &mut tx,
-            customer,
-            Channel::Email,
-            Some(to.clone()),
-            Actor::System,
-            today,
-            true,
-        )
-        .await
-        {
-            Ok(Some(p)) => p,
-            Ok(None) => {
-                result.skipped += 1;
-                continue;
-            }
+    for customer in candidates {
+        match one(pool, customer, today, &send).await {
+            Ok(Done::Sent) => result.sent += 1,
+            Ok(Done::Skipped) => result.skipped += 1,
+            Ok(Done::Failed) => result.failed += 1,
+            Ok(Done::Nothing) => {}
             Err(e) => {
                 tracing::warn!("Automatic follow-up {customer}: {e}");
-                result.failed += 1;
-                continue;
-            }
-        };
-        match send(to, prepared).await {
-            Ok(()) => {
-                tx.commit()
-                    .await
-                    .map_err(crate::common::error::RepositoryError::from)?;
-                result.sent += 1;
-            }
-            Err(e) => {
-                tracing::warn!("Automatic follow-up {customer}: not sent: {e}");
                 result.failed += 1;
             }
         }

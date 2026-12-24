@@ -60,8 +60,11 @@ pub struct Tier {
 pub struct ConsumerDamages {
     /// Calendar days after the first reminder before anything is charged.
     pub waiting_days: u32,
-    /// Days before the waiting period starts when the reminder is a letter.
-    pub post_extra_days: u32,
+    /// The waiting period starts on this working day after an e-mail
+    /// (1: the next working day) ...
+    pub email_working_days: u32,
+    /// ... and on this working day after a letter (3: the third).
+    pub letter_working_days: u32,
     pub tiers: Vec<Tier>,
     pub max: String,
 }
@@ -71,6 +74,34 @@ pub struct LatePaymentRules {
     pub rates: DatedList<Rate>,
     pub indemnity: DatedList<Indemnity>,
     pub consumer: DatedList<ConsumerDamages>,
+    /// The public holidays of the country (for working days); the pack
+    /// sets it, none by default.
+    pub public_holiday: fn(chrono::NaiveDate) -> bool,
+}
+
+impl LatePaymentRules {
+    /// A working day: not a Saturday, Sunday or public holiday.
+    pub fn working_day(&self, date: chrono::NaiveDate) -> bool {
+        use chrono::Datelike;
+        !matches!(date.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun)
+            && !(self.public_holiday)(date)
+    }
+
+    /// The `n`-th working day after `date` (`n` = 0: `date` itself).
+    pub fn working_days_after(&self, date: chrono::NaiveDate, n: u32) -> chrono::NaiveDate {
+        let mut day = date;
+        let mut left = n;
+        while left > 0 {
+            let Some(next) = day.succ_opt() else {
+                return day;
+            };
+            day = next;
+            if self.working_day(day) {
+                left -= 1;
+            }
+        }
+        day
+    }
 }
 
 impl LatePaymentRules {
@@ -82,6 +113,7 @@ impl LatePaymentRules {
             rates: DatedList::parse(&list("commercial_rates")).map_err(|e| e.join("; "))?,
             indemnity: DatedList::parse(&list("fixed_indemnity")).map_err(|e| e.join("; "))?,
             consumer: DatedList::parse(&list("consumer_damages")).map_err(|e| e.join("; "))?,
+            public_holiday: |_| false,
         })
     }
 }

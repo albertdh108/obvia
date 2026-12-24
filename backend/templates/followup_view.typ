@@ -89,6 +89,18 @@
   ]
 ]
 
+#if doc.at("credits", default: ()).len() > 0 [
+  #v(0.3cm)
+  #text(weight: "bold")[#tr("Javára szóló összegek")]
+  #table(
+    columns: (auto, auto, auto, 1fr),
+    stroke: none,
+    inset: 4pt,
+    align: (left, left, left, right),
+    ..doc.credits.map(c => (c.kind, c.number, c.date, [-#c.amount])).flatten(),
+  )
+]
+
 #v(0.3cm)
 
 #align(right)[
@@ -100,6 +112,9 @@
     [#tr("Nyitott összeg")], [#doc.total_open],
     ..if doc.with_charges {
       ([#tr("Késedelmi kamat")], [#doc.total_interest], [#tr("Kártérítés")], [#doc.total_indemnity])
+    } else { () },
+    ..if doc.at("credits", default: ()).len() > 0 {
+      ([#tr("Javára szóló összegek")], [-#doc.total_credits])
     } else { () },
     table.hline(),
     [*#tr("Fizetendő")*], [*#doc.total* EUR],

@@ -45,6 +45,7 @@ export const customerFollowupSchema = z.looseObject({
     oldest_due_date: nullableString,
     total_overdue: z.string(),
     total_open: z.string(),
+    credit: z.string(),
     excluded: z.boolean(),
     postponed_until: nullableString,
     note: z.string(),
@@ -58,6 +59,8 @@ export const chargesSchema = z.looseObject({
     rates: z.array(z.string()),
     rate_missing_from: nullableString,
     waiting_until: nullableString,
+    invoiced_until: nullableString,
+    indemnity_invoiced: z.boolean(),
 });
 
 export const followupItemSchema = z.looseObject({
@@ -74,6 +77,7 @@ export const followupItemSchema = z.looseObject({
     block_note: z.string(),
     level: z.number(),
     level_due: z.number().nullish(),
+    repeat: z.boolean(),
     next_date: nullableString,
     charges: chargesSchema.nullish(),
 });
@@ -102,12 +106,21 @@ export const historyEntrySchema = z.looseObject({
     communication_id: nullableString,
     email_to: nullableString,
     total_open: nullableString,
+    status: nullableString,
     detail: z.unknown(),
+});
+
+export const creditSchema = z.looseObject({
+    kind: z.string(),
+    number: z.string(),
+    date: z.string(),
+    amount: z.string(),
 });
 
 export const customerDetailSchema = customerFollowupSchema.extend({
     debtor: z.string(),
     items: z.array(followupItemSchema),
+    credits: z.array(creditSchema),
     letter_level: z.number().nullish(),
     letter_with_charges: z.boolean(),
     levels: z.array(levelSchema),
@@ -153,3 +166,4 @@ export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 export type CustomerDetail = z.infer<typeof customerDetailSchema>;
 export type FollowupSettings = z.infer<typeof settingsSchema>;
 export type Charges = z.infer<typeof chargesSchema>;
+export type Credit = z.infer<typeof creditSchema>;

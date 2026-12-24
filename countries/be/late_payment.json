@@ -98,7 +98,8 @@
     {
       "key": "consumer_damages",
       "waiting_days": 14,
-      "post_extra_days": 3,
+      "email_working_days": 1,
+      "letter_working_days": 3,
       "tiers": [
         { "up_to": "150", "base": "20", "percent": "0", "above": "0" },
         { "up_to": "500", "base": "30", "percent": "10", "above": "150" },
@@ -109,7 +110,7 @@
       "source": {
         "law": "Wetboek van economisch recht, boek XIX (wet van 4 mei 2023 inzake de minnelijke invordering van schulden van de consument), art. XIX.2 (kosteloze eerste herinnering, wachttermijn van 14 kalenderdagen) en art. XIX.4 (maximumbedragen)",
         "url": "https://www.jubel.be/boek-xix-en-de-minnelijke-invordering-van-schulden-van-de-consument/",
-        "note": "Only when the contract (general terms) contains a damages clause. The waiting period starts the day after an e-mail, the third working day after a letter (here: three calendar days, to verify). Interest at most the rate of the law of 2 August 2002. From 1 December 2023 also for contracts made before 1 September 2023."
+        "note": "Only when the contract (general terms) contains a damages clause. The waiting period starts on the working day after an e-mail and on the third working day after a letter (art. XIX.2, par. 2); working days skip Saturdays, Sundays and the Belgian public holidays (backend/src/countries/be/holidays.rs). Interest at most the rate of the law of 2 August 2002. From 1 December 2023 also for contracts made before 1 September 2023."
       }
     }
   ]

@@ -237,6 +237,7 @@ pub async fn aged(
                 date: r.date,
                 due_date: r.due_date,
                 amount: r.amount,
+                unexplained: false,
             }
         })
         .collect();

@@ -5357,4 +5357,34 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Schadevergoeding",
         fr: "Indemnité",
     },
+    Entry {
+        hu: "Eltérés kézi könyvelés nélkül",
+        en: "Difference without a manual entry",
+        nl: "Verschil zonder manuele boeking",
+        fr: "Écart sans écriture manuelle",
+    },
+    Entry {
+        hu: "Ebből egyéb könyvelés",
+        en: "Of which other entries",
+        nl: "Waarvan andere boekingen",
+        fr: "Dont autres écritures",
+    },
+    Entry {
+        hu: "Javára szóló összegek",
+        en: "Credits",
+        nl: "Tegoeden",
+        fr: "Avoirs",
+    },
+    Entry {
+        hu: "Befizetés számla nélkül",
+        en: "Payment on account",
+        nl: "Betaling zonder factuur",
+        fr: "Paiement non lettré",
+    },
+    Entry {
+        hu: "Egyéb követel egyenleg",
+        en: "Other credit balance",
+        nl: "Ander creditsaldo",
+        fr: "Autre solde créditeur",
+    },
 ];

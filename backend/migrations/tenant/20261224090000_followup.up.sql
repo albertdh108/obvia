@@ -102,13 +102,19 @@ CREATE TABLE followup_blocked (
 
 -- What was sent: one row per e-mail or letter, with the printed content
 -- (`payload`) so the letter can be shown again as it was. Nobody changes
--- or deletes it.
+-- or deletes it, except the status of an e-mail (the outbox): it is
+-- recorded as `sending` and committed before the mail server is called,
+-- then marked `sent` or `failed`. A `failed` one does not count (its
+-- lines are voided, the level can be sent again); one that stays
+-- `sending` (the server stopped in between) is never sent again by
+-- itself and counts as sent.
 CREATE TABLE followup_communications (
     id             uuid PRIMARY KEY        DEFAULT uuidv7(),
     customer_id    uuid           NOT NULL REFERENCES customers (id),
     -- The level as it was (no foreign key: levels can be removed later).
-    level_id       uuid,
+    level_id       uuid           NOT NULL,
     level_sequence integer        NOT NULL,
+    level_days     integer        NOT NULL,
     level_name     varchar(255)   NOT NULL DEFAULT '',
     channel        varchar(10)    NOT NULL CHECK (channel IN ('email', 'letter')),
     email_to       varchar(320),
@@ -120,20 +126,27 @@ CREATE TABLE followup_communications (
     total_open     numeric(15, 2) NOT NULL,
     total_charges  numeric(15, 2) NOT NULL DEFAULT 0,
     payload        jsonb          NOT NULL,
+    status         varchar(10)    NOT NULL DEFAULT 'sent' CHECK (status IN ('sending', 'sent', 'failed')),
+    status_at      timestamptz    NOT NULL DEFAULT now(),
     CHECK ((actor_kind = 'user') = (sent_by_id IS NOT NULL)),
-    CHECK ((channel = 'email') = (email_to IS NOT NULL))
+    CHECK ((channel = 'email') = (email_to IS NOT NULL)),
+    CHECK (channel = 'email' OR status = 'sent')
 );
 CREATE INDEX idx_followup_communications_customer ON followup_communications (customer_id, sent_at);
 
--- The items of a communication. `advanced`: the item reached this level
--- with it; never twice the same level for the same item.
+-- The items of a communication. The level is kept by its id and its days
+-- (not its place in the list: adding or removing a level does not move
+-- the history). `advanced`: the item reached this level with it; never
+-- twice the same level for the same item. `void`: the e-mail failed.
 CREATE TABLE followup_lines (
     id               uuid PRIMARY KEY        DEFAULT uuidv7(),
     communication_id uuid           NOT NULL REFERENCES followup_communications (id),
     invoice_id       uuid REFERENCES invoices (id),
     opening_item_id  uuid REFERENCES opening_items (id),
-    level_sequence   integer        NOT NULL,
+    level_id         uuid           NOT NULL,
+    level_days       integer        NOT NULL,
     advanced         boolean        NOT NULL,
+    void             boolean        NOT NULL DEFAULT false,
     due_date         date           NOT NULL,
     open_amount      numeric(15, 2) NOT NULL,
     interest         numeric(15, 2) NOT NULL DEFAULT 0,
@@ -141,10 +154,33 @@ CREATE TABLE followup_lines (
     CHECK (num_nonnulls(invoice_id, opening_item_id) = 1)
 );
 CREATE INDEX idx_followup_lines_communication ON followup_lines (communication_id);
-CREATE UNIQUE INDEX followup_lines_invoice_level ON followup_lines (invoice_id, level_sequence)
-    WHERE advanced AND invoice_id IS NOT NULL;
-CREATE UNIQUE INDEX followup_lines_opening_item_level ON followup_lines (opening_item_id, level_sequence)
-    WHERE advanced AND opening_item_id IS NOT NULL;
+CREATE INDEX idx_followup_lines_invoice ON followup_lines (invoice_id) WHERE invoice_id IS NOT NULL;
+CREATE INDEX idx_followup_lines_opening_item ON followup_lines (opening_item_id) WHERE opening_item_id IS NOT NULL;
+CREATE UNIQUE INDEX followup_lines_invoice_level ON followup_lines (invoice_id, level_id)
+    WHERE advanced AND NOT void AND invoice_id IS NOT NULL;
+CREATE UNIQUE INDEX followup_lines_opening_item_level ON followup_lines (opening_item_id, level_id)
+    WHERE advanced AND NOT void AND opening_item_id IS NOT NULL;
+
+-- The interest invoices: per overdue item, the interest invoiced up to
+-- which day and the indemnity invoiced, so the next interest invoice
+-- starts the day after and charges the indemnity once. The interest
+-- invoice itself is no item of the follow-up. Deleting the draft interest
+-- invoice deletes these rows.
+CREATE TABLE followup_interest_lines (
+    id                  uuid PRIMARY KEY        DEFAULT uuidv7(),
+    interest_invoice_id uuid           NOT NULL REFERENCES invoices (id) ON DELETE CASCADE,
+    invoice_id          uuid REFERENCES invoices (id),
+    opening_item_id     uuid REFERENCES opening_items (id),
+    interest_from       date,
+    interest_until      date           NOT NULL,
+    interest            numeric(15, 2) NOT NULL DEFAULT 0,
+    indemnity           numeric(15, 2) NOT NULL DEFAULT 0,
+    created_at          timestamptz    NOT NULL DEFAULT now(),
+    CHECK (num_nonnulls(invoice_id, opening_item_id) = 1)
+);
+CREATE INDEX idx_followup_interest_lines_invoice ON followup_interest_lines (interest_invoice_id);
+CREATE INDEX idx_followup_interest_lines_item_invoice ON followup_interest_lines (invoice_id) WHERE invoice_id IS NOT NULL;
+CREATE INDEX idx_followup_interest_lines_item_opening ON followup_interest_lines (opening_item_id) WHERE opening_item_id IS NOT NULL;
 
 -- What happened apart from sending: postponed, excluded, blocked, levels
 -- and settings changed, interest invoices made, automatic runs that
@@ -170,12 +206,42 @@ BEGIN
     RAISE EXCEPTION 'the follow-up history cannot be changed or deleted' USING ERRCODE = 'check_violation';
 END;
 $$;
+
+-- The outbox: an e-mail being sent becomes sent or failed, nothing else.
+CREATE OR REPLACE FUNCTION followup_communication_status() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF OLD.status = 'sending' AND NEW.status IN ('sent', 'failed')
+            AND (to_jsonb(NEW) - 'status' - 'status_at') = (to_jsonb(OLD) - 'status' - 'status_at') THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION 'the follow-up history cannot be changed or deleted' USING ERRCODE = 'check_violation';
+END;
+$$;
+
+-- The lines of a failed e-mail are voided, nothing else.
+CREATE OR REPLACE FUNCTION followup_line_void() RETURNS trigger
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF TG_OP = 'UPDATE' THEN
+        IF NOT OLD.void AND NEW.void AND (to_jsonb(NEW) - 'void') = (to_jsonb(OLD) - 'void') THEN
+            RETURN NEW;
+        END IF;
+    END IF;
+    RAISE EXCEPTION 'the follow-up history cannot be changed or deleted' USING ERRCODE = 'check_violation';
+END;
+$$;
+
 CREATE TRIGGER followup_communications_append_only
     BEFORE UPDATE OR DELETE ON followup_communications
-    FOR EACH ROW EXECUTE FUNCTION followup_append_only();
+    FOR EACH ROW EXECUTE FUNCTION followup_communication_status();
 CREATE TRIGGER followup_lines_append_only
     BEFORE UPDATE OR DELETE ON followup_lines
-    FOR EACH ROW EXECUTE FUNCTION followup_append_only();
+    FOR EACH ROW EXECUTE FUNCTION followup_line_void();
 CREATE TRIGGER followup_events_append_only
     BEFORE UPDATE OR DELETE ON followup_events
     FOR EACH ROW EXECUTE FUNCTION followup_append_only();
