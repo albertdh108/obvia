@@ -64,7 +64,7 @@ where
     T: AppStateInterface,
 {
     /// Today in the user's time zone.
-    pub(crate) fn today(&self) -> NaiveDate {
+    pub fn today(&self) -> NaiveDate {
         match self.claims().ok().and_then(|c| c.tz().ok()) {
             Some(tz) => Utc::now().with_timezone(&tz).date_naive(),
             None => Utc::now().date_naive(),
@@ -73,7 +73,7 @@ where
 
     /// Checks the customer and the taxes and fills in the language and the
     /// second date.
-    pub(crate) async fn complete_draft(
+    pub async fn complete_draft(
         &self,
         input: &DocumentInput,
         second: SecondDate,
@@ -148,7 +148,7 @@ where
     /// E-mails a PDF in the document's language. Without mail settings the
     /// message is only logged (dry run) and the user is told it was not sent.
     #[expect(clippy::too_many_arguments)]
-    pub(crate) async fn send_document(
+    pub async fn send_document(
         &self,
         to: &str,
         fallback_to: Option<&str>,

@@ -37,15 +37,88 @@ mod tests;
 
 /// Every route of the API, without the `/api` prefix and the API docs.
 pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
-    let router = obvia::common::init::core_routes(app_state.clone());
+    #[allow(unused_mut)]
+    let mut router = obvia::common::init::core_routes(app_state.clone());
+    #[cfg(feature = "partner-reports")]
+    {
+        router = router.merge(obvia_partner_reports::routes::routes(app_state.clone()));
+    }
+    #[cfg(feature = "followup")]
+    {
+        router = router.merge(obvia_followup::routes::routes(app_state.clone()));
+    }
+    #[cfg(feature = "payments")]
+    {
+        router = router.merge(obvia_payments::routes::routes(app_state.clone()));
+    }
+    #[cfg(feature = "stock-valuation")]
+    {
+        router = router.merge(obvia_stock_valuation::routes::routes(app_state.clone()));
+    }
+    #[cfg(feature = "assets")]
+    {
+        router = router.merge(obvia_assets::routes::routes(app_state.clone()));
+    }
+    #[cfg(feature = "sales-orders")]
+    {
+        router = router
+            .merge(obvia_sales_orders::sales_orders::routes::routes(
+                app_state.clone(),
+            ))
+            .merge(obvia_sales_orders::delivery_notes::routes::routes(
+                app_state.clone(),
+            ));
+    }
+    #[cfg(feature = "vat-regimes")]
+    {
+        router = router.merge(obvia_vat_regimes::imports::routes::routes(
+            app_state.clone(),
+        ));
+    }
     obvia::common::init::with_layers(router)
 }
 
 /// The OpenAPI document of the core and of every module crate built in.
 pub fn api_doc() -> utoipa::openapi::OpenApi {
+    #[allow(unused_mut)]
     let mut doc = obvia::common::api_docs::ApiDoc::openapi();
+    #[cfg(feature = "partner-reports")]
+    doc.merge(obvia_partner_reports::ApiDoc::openapi());
+    #[cfg(feature = "followup")]
+    doc.merge(obvia_followup::ApiDoc::openapi());
+    #[cfg(feature = "payments")]
+    doc.merge(obvia_payments::ApiDoc::openapi());
+    #[cfg(feature = "stock-valuation")]
+    doc.merge(obvia_stock_valuation::ApiDoc::openapi());
+    #[cfg(feature = "assets")]
+    doc.merge(obvia_assets::ApiDoc::openapi());
+    #[cfg(feature = "sales-orders")]
+    doc.merge(obvia_sales_orders::ApiDoc::openapi());
+    #[cfg(feature = "vat-regimes")]
+    doc.merge(obvia_vat_regimes::ApiDoc::openapi());
     obvia::common::api_docs::finish(&mut doc);
     doc
+}
+
+/// Registers the hooks of the module crates in the core (ADR 0017);
+/// both binaries call it before anything else.
+pub fn register_hooks() {
+    #[cfg(feature = "payments")]
+    obvia_payments::register_hooks();
+    #[cfg(feature = "stock-valuation")]
+    obvia_stock_valuation::register_hooks();
+}
+
+/// Starts the background jobs of the core and of the module crates.
+pub fn spawn_jobs<A: AppStateInterface>(app_state: Arc<A>) {
+    obvia::common::init::spawn_core_jobs(app_state.clone());
+    #[cfg(feature = "followup")]
+    obvia_followup::jobs::spawn(app_state.clone());
+    #[cfg(feature = "stock-valuation")]
+    obvia_stock_valuation::jobs::spawn(app_state.clone());
+    #[cfg(feature = "assets")]
+    obvia_assets::jobs::spawn(app_state.clone());
+    let _ = app_state;
 }
 
 /// Swagger UI and the JSON document, outside the `/api` router.
@@ -57,8 +130,9 @@ pub fn docs_routes() -> Router {
 pub async fn init_default_app(
     app_state: AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>,
 ) -> anyhow::Result<Router> {
+    register_hooks();
     let app_state = Arc::new(app_state);
-    obvia::common::init::spawn_core_jobs(app_state.clone());
+    spawn_jobs(app_state.clone());
     Ok(Router::new()
         .merge(docs_routes())
         .nest("/api", api_routes(app_state)))

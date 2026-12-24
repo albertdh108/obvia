@@ -148,7 +148,7 @@ const RESOLVED_FROM: &str = r#"
     ) t ON TRUE
 "#;
 
-pub(crate) async fn insert_lines(
+pub async fn insert_lines(
     conn: &mut PgConnection,
     entry_id: Uuid,
     input: &JournalEntryUserInput,
@@ -196,7 +196,7 @@ pub enum GeneratedEntry {
 /// nothing is posted. `kind` marks entries the VAT lock lets through
 /// (none for ordinary entries).
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn post_generated_entry(
+pub async fn post_generated_entry(
     conn: &mut PgConnection,
     journal_id: Uuid,
     date: chrono::NaiveDate,
@@ -266,7 +266,7 @@ async fn lock_journal(conn: &mut PgConnection, journal_id: Uuid) -> RepositoryRe
 
 /// Gives a locked draft the next number and posts it, provided it is still
 /// the draft that was read (same `updated_at`).
-pub(crate) async fn number_and_post(
+pub async fn number_and_post(
     conn: &mut PgConnection,
     entry: &JournalEntry,
     sub: Uuid,

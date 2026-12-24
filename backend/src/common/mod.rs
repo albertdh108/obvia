@@ -46,7 +46,6 @@ use crate::{
         bank_statements::repository::BankStatementsRepository,
         comments::repository::CommentsRepository, currencies::repository::CurrenciesRepository,
         customers::repository::CustomersRepository,
-        delivery_notes::repository::DeliveryNotesRepository,
         fiches_28150::repository::Fiches28150Repository,
         fiscal_years::repository::FiscalYearsRepository,
         handover_and_acceptance::Repository as HandoverAndAcceptanceRepository,
@@ -62,8 +61,8 @@ use crate::{
         products::repository::ProductsRepository,
         purchase_invoices::repository::PurchaseInvoicesRepository,
         quotes::repository::QuotesRepository, sales::repository::SalesRepository,
-        sales_orders::repository::SalesOrdersRepository, services::repository::ServicesRepository,
-        tasks::repository::TasksRepository, taxes::repository::TaxesRepository,
+        services::repository::ServicesRepository, tasks::repository::TasksRepository,
+        taxes::repository::TaxesRepository,
         users::repository::UsersRepository as TenantUsersRepository,
         vat_listings::repository::VatListingsRepository,
         vat_returns::repository::VatReturnsRepository,
@@ -159,18 +158,6 @@ pub trait TenantRepositoryProvider: PoolManager {
     ) -> RepositoryResult<Arc<dyn InvoicingSettingsRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
-    fn import_declarations_repo(
-        &self,
-        tenant_id: Uuid,
-    ) -> RepositoryResult<
-        Arc<
-            dyn crate::tenant::vat_regimes::imports::repository::ImportDeclarationsRepository
-                + Send
-                + Sync,
-        >,
-    > {
-        Ok(self.get_tenant_pool(tenant_id)?)
-    }
     fn vat_returns_repo(
         &self,
         tenant_id: Uuid,
@@ -223,18 +210,6 @@ pub trait TenantRepositoryProvider: PoolManager {
         &self,
         tenant_id: Uuid,
     ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>> {
-        Ok(self.get_tenant_pool(tenant_id)?)
-    }
-    fn sales_orders_repo(
-        &self,
-        tenant_id: Uuid,
-    ) -> RepositoryResult<Arc<dyn SalesOrdersRepository + Send + Sync>> {
-        Ok(self.get_tenant_pool(tenant_id)?)
-    }
-    fn delivery_notes_repo(
-        &self,
-        tenant_id: Uuid,
-    ) -> RepositoryResult<Arc<dyn DeliveryNotesRepository + Send + Sync>> {
         Ok(self.get_tenant_pool(tenant_id)?)
     }
     fn purchase_invoices_repo(
@@ -696,14 +671,6 @@ pub mod tests {
                 &self,
                 tenant_id: Uuid,
             ) -> RepositoryResult<Arc<dyn InvoicesRepository + Send + Sync>>;
-            fn sales_orders_repo(
-                &self,
-                tenant_id: Uuid,
-            ) -> RepositoryResult<Arc<dyn SalesOrdersRepository + Send + Sync>>;
-            fn delivery_notes_repo(
-                &self,
-                tenant_id: Uuid,
-            ) -> RepositoryResult<Arc<dyn DeliveryNotesRepository + Send + Sync>>;
             fn purchase_invoices_repo(
                 &self,
                 tenant_id: Uuid,

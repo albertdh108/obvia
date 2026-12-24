@@ -10,6 +10,13 @@ license = "AGPL-3.0-or-later"
 
 [workspace.dependencies]
 obvia = { path = ".", default-features = false }
+obvia-partner-reports = { path = "crates/partner-reports" }
+obvia-followup = { path = "crates/followup" }
+obvia-payments = { path = "crates/payments" }
+obvia-stock-valuation = { path = "crates/stock-valuation" }
+obvia-assets = { path = "crates/assets" }
+obvia-vat-regimes = { path = "crates/vat-regimes" }
+obvia-sales-orders = { path = "crates/sales-orders" }
 axum = { version = "0.8.4", features = ["macros", "multipart"] }
 axum-extra = { version = "0.12.2", features = ["cookie", "cookie-key-expansion", "cookie-private", "cookie-signed", "typed-header"] }
 jsonwebtoken = { version = "11.1.0", features = ["aws_lc_rs"] }

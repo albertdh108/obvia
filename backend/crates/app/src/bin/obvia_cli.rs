@@ -465,6 +465,7 @@ async fn backup(command: &BackupCommands) -> anyhow::Result<()> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    obvia_app::register_hooks();
     let cli = Cli::parse();
 
     match &cli.command {

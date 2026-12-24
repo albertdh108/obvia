@@ -286,7 +286,7 @@ pub async fn address_by_id(
 }
 
 /// The printed address and its parts.
-pub(crate) async fn address_text(
+pub async fn address_text(
     conn: &mut PgConnection,
     id: Option<Uuid>,
 ) -> RepositoryResult<(String, Value)> {

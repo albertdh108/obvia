@@ -356,8 +356,10 @@ async fn suggestions_for(
     };
     // Payments and batch payments of the company (docs/payments.md): an
     // outgoing line not yet matched with their reference or amount.
-    if taken.is_empty() {
-        for suggestion in crate::tenant::payments::matching::suggestions(conn, line).await? {
+    if taken.is_empty()
+        && let Some(payments) = crate::modules::hooks::bank_matching()
+    {
+        for suggestion in payments.suggestions(conn, line).await? {
             push(&mut found, suggestion);
         }
     }
@@ -937,7 +939,7 @@ async fn insert_allocation(
 /// identification, or the batch reference) with exactly the line's amount
 /// is booked when it is the only one and every other piece of evidence
 /// points to a document it pays; otherwise the line is left as well.
-pub(crate) fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion> {
+pub fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion> {
     let by_reference: Vec<&Suggestion> = suggestions
         .iter()
         .filter(|s| s.reason == "structured_reference")
@@ -969,7 +971,7 @@ pub(crate) fn automatic_choice(suggestions: &[Suggestion]) -> Option<&Suggestion
 
 /// Matches the lines of a new statement that need no choice (see
 /// [`automatic_choice`]).
-pub(crate) async fn auto_match(
+pub async fn auto_match(
     conn: &mut PgConnection,
     statement_id: Uuid,
     sub: Uuid,
@@ -981,7 +983,9 @@ pub(crate) async fn auto_match(
             continue;
         };
         if matches!(one.target.as_str(), "batch_payment" | "supplier_payment") {
-            if crate::tenant::payments::matching::auto_reconcile(conn, line.id, one, sub).await? {
+            if let Some(payments) = crate::modules::hooks::bank_matching()
+                && payments.auto_reconcile(conn, line.id, one, sub).await?
+            {
                 matched += 1;
             }
             continue;
@@ -1205,7 +1209,7 @@ impl BankStatementsRepository for PgPool {
         for id in &created {
             auto_matched += auto_match(&mut tx, *id, sub).await?;
         }
-        crate::tenant::payments::matching::sync(&mut tx, Some(sub)).await?;
+        crate::modules::hooks::sync_payments(&mut tx, Some(sub)).await?;
         let mut result = Vec::with_capacity(created.len());
         for id in created {
             result.push(statement_on(&mut tx, id).await?);
@@ -1231,7 +1235,7 @@ impl BankStatementsRepository for PgPool {
             .bind(id)
             .execute(&mut *tx)
             .await?;
-        crate::tenant::payments::matching::sync(&mut tx, None).await?;
+        crate::modules::hooks::sync_payments(&mut tx, None).await?;
         tx.commit().await?;
         Ok(DeleteOutcome::Deleted)
     }
@@ -1608,7 +1612,7 @@ impl BankStatementsRepository for PgPool {
         .bind(id)
         .execute(&mut *tx)
         .await?;
-        crate::tenant::payments::matching::sync(&mut tx, Some(sub)).await?;
+        crate::modules::hooks::sync_payments(&mut tx, Some(sub)).await?;
         tx.commit().await?;
         Ok(UnallocateOutcome::Removed(statement_id))
     }

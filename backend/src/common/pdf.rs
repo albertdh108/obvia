@@ -133,6 +133,10 @@ impl PdfGenerator {
     {
         let tmp_file = NamedTempFile::new().map_err(|e| PdfGenError::IOError(e.to_string()))?;
         let mut output = Command::new("typst");
+        // The tests of the other crates run in their own folder; the
+        // templates are in the core's (ADR 0017).
+        #[cfg(feature = "test-support")]
+        output.current_dir(env!("CARGO_MANIFEST_DIR"));
 
         for arg in PdfGenerator::typst_compile_args(template, tmp_file.path(), payload)? {
             output.arg(arg);
@@ -160,6 +164,10 @@ impl PdfGenerator {
         T: Serialize + 'static,
     {
         let mut output = Command::new("typst");
+        // The tests of the other crates run in their own folder; the
+        // templates are in the core's (ADR 0017).
+        #[cfg(feature = "test-support")]
+        output.current_dir(env!("CARGO_MANIFEST_DIR"));
 
         for arg in PdfGenerator::typst_compile_args(template, path, payload)? {
             output.arg(arg);

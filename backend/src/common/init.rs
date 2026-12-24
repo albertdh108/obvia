@@ -138,25 +138,7 @@ pub fn core_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         ))
         .merge(crate::tenant::quotes::routes::routes(app_state.clone()))
         .merge(crate::tenant::invoices::routes::routes(app_state.clone()))
-        .merge(crate::tenant::sales_orders::routes::routes(
-            app_state.clone(),
-        ))
-        .merge(crate::tenant::delivery_notes::routes::routes(
-            app_state.clone(),
-        ))
         .merge(crate::tenant::purchase_invoices::routes::routes(
-            app_state.clone(),
-        ))
-        .merge(crate::tenant::vat_regimes::imports::routes::routes(
-            app_state.clone(),
-        ))
-        .merge(crate::tenant::payments::routes::routes(app_state.clone()))
-        .merge(crate::tenant::followup::routes::routes(app_state.clone()))
-        .merge(crate::tenant::stock_valuation::routes::routes(
-            app_state.clone(),
-        ))
-        .merge(crate::tenant::assets::routes::routes(app_state.clone()))
-        .merge(crate::tenant::partner_reports::routes::routes(
             app_state.clone(),
         ))
         .merge(crate::tenant::bank_statements::routes::routes(

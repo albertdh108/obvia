@@ -145,7 +145,7 @@ pub async fn create<A: AppStateInterface>(
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.insert(&user_input).await, app_state.clone()).await?;
     // The valuation layer of the movement (docs/stock-valuation.md).
-    crate::tenant::stock_valuation::jobs::after_movement(&app_state, &claims).await;
+    crate::modules::hooks::after_stock_movement(&app_state, &claims).await;
     Ok(map_handler_err(
         SuccessResponseBuilder::<EmptyType, _>::new()
             .status_code(StatusCode::CREATED)

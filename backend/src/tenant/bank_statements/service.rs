@@ -266,16 +266,13 @@ where
             suggestion.target.as_str(),
             "batch_payment" | "supplier_payment"
         ) {
+            let payments = crate::modules::hooks::bank_matching()
+                .ok_or(AccountingServiceError::Conflict(SUGGESTION_GONE))?;
             let pool = self.module().get_tenant_pool(self.active_tenant()?)?;
             let mut tx = pool.begin().await.map_err(RepositoryError::from)?;
-            crate::tenant::payments::matching::accept(
-                &mut tx,
-                line_id,
-                suggestion,
-                false,
-                self.claims()?.sub(),
-            )
-            .await?;
+            payments
+                .accept(&mut tx, line_id, suggestion, false, self.claims()?.sub())
+                .await?;
             tx.commit().await.map_err(RepositoryError::from)?;
             return Ok(repo.get_full(statement_id).await?);
         }

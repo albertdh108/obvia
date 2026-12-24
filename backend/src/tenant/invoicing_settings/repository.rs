@@ -79,7 +79,7 @@ pub(crate) const SETTINGS_SELECT: &str = r#"
 "#;
 
 /// The settings, read on an open connection (inside a transaction).
-pub(crate) async fn settings_on(conn: &mut PgConnection) -> RepositoryResult<InvoicingSettings> {
+pub async fn settings_on(conn: &mut PgConnection) -> RepositoryResult<InvoicingSettings> {
     Ok(sqlx::query_as::<_, InvoicingSettings>(SETTINGS_SELECT)
         .fetch_one(&mut *conn)
         .await?)

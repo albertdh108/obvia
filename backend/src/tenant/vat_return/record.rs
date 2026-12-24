@@ -302,11 +302,7 @@ pub async fn record_entry_grids(conn: &mut PgConnection, entry_id: Uuid) -> Repo
         None => match purchase_grids(conn, pack, entry_id).await? {
             Some(grids) => grids,
             None => {
-                match crate::tenant::vat_regimes::imports::repository::entry_grids(
-                    conn, pack, entry_id,
-                )
-                .await?
-                {
+                match crate::tenant::vat_return::imports::entry_grids(conn, pack, entry_id).await? {
                     Some(grids) => grids,
                     None => return Ok(()),
                 }

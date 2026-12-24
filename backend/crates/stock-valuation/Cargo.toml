@@ -1,0 +1,70 @@
+[package]
+name = "obvia-stock-valuation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+# The database test helpers, for the tests of obvia-assets.
+test-support = ["obvia/test-support", "dep:pretty_assertions"]
+
+[dependencies]
+pretty_assertions = { workspace = true, optional = true }
+obvia = { workspace = true }
+axum = { workspace = true }
+axum-extra = { workspace = true }
+jsonwebtoken = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+futures-util = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+sqlx = { workspace = true }
+chrono = { workspace = true }
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+argon2 = { workspace = true }
+config = { workspace = true }
+headers = { workspace = true }
+regex = { workspace = true }
+rand = { workspace = true }
+tower-http = { workspace = true }
+tower = { workspace = true }
+bigdecimal = { workspace = true }
+handlebars = { workspace = true }
+lettre = { workspace = true }
+time = { workspace = true }
+ipnetwork = { workspace = true }
+totp-rs = { workspace = true }
+tempfile = { workspace = true }
+async-trait = { workspace = true }
+chrono-tz = { workspace = true }
+mockall_double = { workspace = true }
+clap = { workspace = true }
+derive_builder = { workspace = true }
+unicode-segmentation = { workspace = true }
+tracing-appender = { workspace = true }
+utoipa = { workspace = true }
+utoipa-swagger-ui = { workspace = true }
+reqwest = { workspace = true }
+roxmltree = { workspace = true }
+base64 = { workspace = true }
+encoding_rs = { workspace = true }
+aes-gcm = { workspace = true }
+hkdf = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+csv = { workspace = true }
+
+[dev-dependencies]
+obvia = { workspace = true, features = ["test-support"] }
+pretty_assertions = { workspace = true }
+mockall = { workspace = true }
+lopdf = { workspace = true }
+jsonschema = { workspace = true }

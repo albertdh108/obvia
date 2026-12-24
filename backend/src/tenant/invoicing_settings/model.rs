@@ -110,7 +110,7 @@ impl InvoicingSettings {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub mod tests {
     use super::*;
     use crate::common::TEST_TIME;

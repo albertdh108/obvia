@@ -22,7 +22,7 @@
 //! Pure functions: the database side is in `record.rs`.
 
 use crate::countries::eu;
-pub use crate::tenant::vat_regimes::margin::{MarginPosted, MarginVat, margin_vat};
+pub use crate::tenant::vat_return::margin::{MarginPosted, MarginVat, margin_vat};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
 use serde::Deserialize;

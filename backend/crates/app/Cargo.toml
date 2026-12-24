@@ -18,10 +18,33 @@ name = "obvia_cli"
 path = "src/bin/obvia_cli.rs"
 
 [features]
-default = []
+# Everything: the behaviour of the single crate before ADR 0017.
+default = [
+    "partner-reports",
+    "followup",
+    "payments",
+    "stock-valuation",
+    "assets",
+    "sales-orders",
+    "vat-regimes",
+]
+partner-reports = ["dep:obvia-partner-reports"]
+followup = ["dep:obvia-followup", "partner-reports"]
+payments = ["dep:obvia-payments"]
+stock-valuation = ["dep:obvia-stock-valuation"]
+assets = ["dep:obvia-assets", "stock-valuation"]
+sales-orders = ["dep:obvia-sales-orders"]
+vat-regimes = ["dep:obvia-vat-regimes"]
 
 [dependencies]
 obvia = { workspace = true }
+obvia-partner-reports = { workspace = true, optional = true }
+obvia-followup = { workspace = true, optional = true }
+obvia-payments = { workspace = true, optional = true }
+obvia-stock-valuation = { workspace = true, optional = true }
+obvia-assets = { workspace = true, optional = true }
+obvia-sales-orders = { workspace = true, optional = true }
+obvia-vat-regimes = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

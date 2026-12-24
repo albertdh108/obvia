@@ -782,7 +782,7 @@ async fn margin_postings<'r>(
     margin_taxes: &[Uuid],
     doc: MarginDocument<'_>,
 ) -> RepositoryResult<Result<Vec<(&'r SalesLineRow, MarginPosted)>, FinalizeOutcome>> {
-    use crate::tenant::vat_regimes::margin::{margin_credit, margin_vat};
+    use crate::tenant::vat_return::margin::{margin_credit, margin_vat};
     // Peppol: one VAT subtotal per category carries one exemption code, so
     // margin lines (VATEX-EU-F) cannot share an invoice with other E lines.
     let (mixed,): (bool,) = sqlx::query_as(
