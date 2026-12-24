@@ -23,8 +23,45 @@ env:
   TYPST_SHA256: a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
   # ISO 20022 pain.001.001.09 schema (iso20022.org), payments XSD test.
   PAIN001_XSD_SHA256: de038b373e47b0077b1832ddd81f4b2f1eb25d35721f62da1e38b7f5a09fda24
+  # Supply-chain tools (docs/security.md), release binaries with checksum.
+  CARGO_DENY_VERSION: 0.22.3
+  CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  GITLEAKS_VERSION: 8.30.1
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
+  supply-chain:
+    name: Supply chain (cargo deny, npm audit, gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, for the secret scan.
+          fetch-depth: 0
+      # Advisories (RustSec), licences compatible with AGPL-3.0, banned
+      # crates and sources: backend/deny.toml.
+      - name: cargo deny
+        working-directory: backend
+        run: |
+          curl -fsSL -o /tmp/cargo-deny.tar.gz \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "${CARGO_DENY_SHA256}  /tmp/cargo-deny.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/cargo-deny.tar.gz -C /tmp --strip-components=1
+          /tmp/cargo-deny --all-features check
+      # Advisories of the packages shipped in the screens (not the build
+      # tools); an accepted one is documented in docs/security.md.
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=low --package-lock-only
+      # Secrets in any commit of the history; allowlist in .gitleaks.toml.
+      - name: gitleaks
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --no-banner --config .gitleaks.toml .
+
   backend:
     name: Backend (fmt, clippy, unit tests)
     runs-on: ubuntu-24.04

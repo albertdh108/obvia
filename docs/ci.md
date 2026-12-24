@@ -1,18 +1,20 @@
 # Continuous integration
 
 `.github/workflows/ci.yml` runs on every push and on every pull request to
-`main`. Four jobs run in parallel; each can be run locally with the same
+`main`. The jobs run in parallel; each can be run locally with the same
 commands.
 
 | Job | What it runs |
 |---|---|
+| Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev`, `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
 | Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests) |
 | Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `cargo test -p obvia-app --lib --no-default-features --features be` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build); the reduced builds hold no module crate |
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container |
 | Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build` |
 
 Rust and Typst have the versions of `backend/Dockerfile`; Node 24. Cargo and
-npm downloads and builds are cached. No secrets are needed.
+npm downloads and builds are cached. No secrets are needed. cargo-deny and
+gitleaks are release binaries checked against a SHA-256 in the workflow.
 
 ## Database tests
 

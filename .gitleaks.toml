@@ -1,0 +1,13 @@
+# Secret scanning (docs/security.md, "Supply chain"). CI runs gitleaks over
+# the whole history. The default rules apply; the allowlist below holds
+# only test fixtures, each with the reason. A real secret is never
+# allowlisted: rotate it and remove it from the history instead.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures: made-up passwords and keys in tests"
+condition = "AND"
+paths = ['''^backend/src/backup/db_tests\.rs$''']
+regexes = ['''Abcdefghij0123456789Abcdefghij0123456789''']

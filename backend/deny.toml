@@ -1,0 +1,58 @@
+# cargo-deny configuration (docs/security.md, "Supply chain"). CI runs
+# `cargo deny --all-features check` from backend/.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every vulnerability fails the build; an accepted one is listed here with
+# its reason and the date it was reviewed.
+ignore = [
+    # chrono and chrono-tz are marked unmaintained (no vulnerability). They
+    # are used throughout the core, sqlx and utoipa; the replacement (jiff)
+    # is a project of its own. Reviewed 24 Dec 2026.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no vulnerability; migration to jiff is a separate project" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained, no vulnerability; follows chrono" },
+]
+unmaintained = "workspace"
+yanked = "deny"
+
+[licenses]
+# Licences compatible with distributing the whole under AGPL-3.0-or-later.
+allow = [
+    "AGPL-3.0-or-later",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "Unlicense",
+]
+confidence-threshold = 0.9
+# The workspace crates are not published.
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+# Crates that must never enter the build.
+deny = [
+    # OpenSSL: the server uses rustls and aws-lc-rs only.
+    { crate = "openssl-sys", reason = "rustls only" },
+    { crate = "openssl", reason = "rustls only" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
