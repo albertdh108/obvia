@@ -2500,6 +2500,9 @@ export const en: Translation = {
         },
     },
     modules: {
+        inactive_title: "App not active",
+        inactive_text:
+            "This page belongs to an app that is not active for this company. The company administrator can activate it under Settings > Apps.",
         title: "Apps",
         intro: "The modules this company uses. A deactivated module disappears from the menus and the start page; its data stays and is there again when it is activated.",
         module: "Module",

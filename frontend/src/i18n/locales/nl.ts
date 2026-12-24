@@ -2518,6 +2518,9 @@ export const nl: Translation = {
         },
     },
     modules: {
+        inactive_title: "App niet actief",
+        inactive_text:
+            "Deze pagina hoort bij een app die voor dit bedrijf niet actief is. De bedrijfsbeheerder kan ze activeren onder Instellingen > Apps.",
         title: "Apps",
         intro: "De modules die dit bedrijf gebruikt. Een uitgeschakelde module verdwijnt uit de menu's en de startpagina; de gegevens blijven en zijn terug als de module weer geactiveerd wordt.",
         module: "Module",

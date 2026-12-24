@@ -108,6 +108,13 @@ them. Keeping one folder means a reduced build creates tables it never
 uses, which is harmless, and an operator can add a crate later without a
 migration gap. No released migration is moved, reordered or changed.
 
+The only new migration is `tenant/20261226090000_company_modules`: it
+creates `company_modules` (module id, active, changed at, changed by) and
+inserts every module of today as active, so an existing company sees no
+change after the upgrade. A new company then gets the default set
+(`docs/modules.md`) when it is created. The down migration drops the
+table; the modules' own tables are untouched either way.
+
 ### Apps per company
 
 - A module registry in the core (`obvia::modules`): id, name in nl, en,
@@ -161,10 +168,28 @@ The guide is `docs/country-pack-sdk.md`.
 
 ## Build and size figures
 
-Measured on the same machine, toolchain and release profile; filled in
-when stage B was built.
+Measured on 24 Dec 2026 on the development machine (24 threads), Rust
+1.100, release profile, each build from an empty target directory
+(`cargo build --release -p obvia-app <features>`); the image is
+`backend/Dockerfile` with `CARGO_FEATURES`, as `docker image inspect`
+reports its size.
 
-(table: see the end of the file once measured)
+| Build | Features | Clean build | obvia_server | obvia_cli | Image |
+|---|---|---|---|---|---|
+| Full (default) | all | 119 s | 78.1 MB | 23.6 MB | 124.7 MB |
+| Core only | `--no-default-features` | 95 s | 54.3 MB | 19.8 MB | 116.4 MB |
+| Belgian accounting | `--no-default-features --features be` | 97 s | 57.0 MB | 20.3 MB | 117.3 MB |
+| Belgian with Intervat | `--no-default-features --features be,be-intervat` | 99 s | 57.0 MB | 20.3 MB | – |
+
+The core-only server is 30 % smaller and builds 20 % faster from scratch
+(the image only 7 %, built with the Dockerfile's own toolchain: the base
+image and typst weigh more than the difference; the image builds took
+143 s, 111 s and 116 s);
+most of the build time is the dependencies (axum, sqlx, utoipa, lettre),
+which every build needs. Intervat adds
+less than 0.1 MB: its XML writers are small and `roxmltree` comes with
+`be` already. The real gain of the split is in incremental work: a change
+in a functional crate recompiles that crate and `obvia-app`, not the core.
 
 ## Sources
 

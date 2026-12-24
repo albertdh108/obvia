@@ -2509,6 +2509,9 @@ export const hu = {
         },
     },
     modules: {
+        inactive_title: "Az alkalmazás nincs bekapcsolva",
+        inactive_text:
+            "Ez az oldal egy olyan alkalmazáshoz tartozik, amely ennél a cégnél nincs bekapcsolva. A cégadminisztrátor a Beállítások > Alkalmazások alatt kapcsolhatja be.",
         title: "Alkalmazások",
         intro: "A cég által használt modulok. A kikapcsolt modul eltűnik a menükből és a kezdőlapról; az adatai megmaradnak, és újra bekapcsoláskor visszatérnek.",
         module: "Modul",

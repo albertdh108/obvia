@@ -2524,6 +2524,9 @@ export const fr: Translation = {
         },
     },
     modules: {
+        inactive_title: "Application inactive",
+        inactive_text:
+            "Cette page appartient à une application qui n'est pas active pour cette société. L'administrateur de la société peut l'activer dans Paramètres > Applications.",
         title: "Applications",
         intro: "Les modules que cette société utilise. Un module désactivé disparaît des menus et de la page d'accueil ; ses données restent et reviennent quand il est réactivé.",
         module: "Module",

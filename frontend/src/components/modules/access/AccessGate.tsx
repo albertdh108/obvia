@@ -29,19 +29,30 @@ import {
     CardTitle,
 } from "@/components/ui/card.tsx";
 import { canOpen, useAccess } from "./lib/use_access";
+import { pagePermission } from "./lib/permissions";
 
-/** The page shown instead of a page the user may not open. */
-export function NoAccess() {
+/**
+ * The page shown instead of a page the user may not open; `inactive`: the
+ * app of the page is not active for the company (ADR 0017).
+ */
+export function NoAccess({ inactive = false }: { inactive?: boolean }) {
     const { t } = useTranslation();
     return (
         <Card className="max-w-xl mx-auto" data-testid="no-access">
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                    <ShieldOff /> {t("access.no_access_title")}
+                    <ShieldOff />{" "}
+                    {inactive
+                        ? t("modules.inactive_title")
+                        : t("access.no_access_title")}
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                <p>{t("access.no_access_text")}</p>
+                <p data-testid={inactive ? "module-inactive" : undefined}>
+                    {inactive
+                        ? t("modules.inactive_text")
+                        : t("access.no_access_text")}
+                </p>
                 <Button variant="outline" asChild>
                     <Link to="/vezerlopult">{t("access.back")}</Link>
                 </Button>
@@ -60,5 +71,9 @@ export function AccessGate({ children }: { children: ReactNode }) {
     const { pathname } = useLocation();
     if (canOpen(access, pathname)) return children;
     if (access.status === "loading") return <div>{t("common.loading")}</div>;
-    return <NoAccess />;
+    const module = pagePermission(pathname)?.module;
+    const inactive =
+        module !== undefined &&
+        access.data?.hidden_modules?.includes(module) === true;
+    return <NoAccess inactive={inactive} />;
 }

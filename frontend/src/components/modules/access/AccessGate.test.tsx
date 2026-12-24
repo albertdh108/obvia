@@ -69,6 +69,28 @@ describe("AccessGate", () => {
         expect(screen.queryByText("page")).toBeNull();
     });
 
+    it("says so when the app of the page is not active (ADR 0017)", () => {
+        access("ready", []);
+        mocks.access = {
+            ...mocks.access,
+            data: {
+                tenant: "t",
+                all: true,
+                permissions: [],
+                roles: [],
+                instance_admin: false,
+                can_create_company: false,
+                inactive_modules: ["followup"],
+                hidden_modules: ["followup"],
+            },
+        };
+        open("/fizetesi-felszolitas/lista");
+        expect(screen.getByTestId("module-inactive")).toBeInTheDocument();
+        cleanup();
+        open("/konyveles/lista");
+        expect(screen.queryByTestId("module-inactive")).toBeNull();
+    });
+
     it("waits while the permissions load and opens free pages at once", () => {
         access("loading", []);
         open("/bankkivonat/lista");
