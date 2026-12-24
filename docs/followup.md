@@ -161,7 +161,7 @@ accounts of the invoicing settings.
 ## Rights
 
 Module `followup` (view, update, export, administer); decision 28 in
-[access-control.md](access-control.md), proposed and waiting for the owner.
+[access-control.md](access-control.md), approved by the owner on 24 Dec 2026.
 The reports are under `accounting_reports`.
 
 ## Tests

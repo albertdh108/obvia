@@ -83,7 +83,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Bank, &[V, C, U, D, P, A, E]),
             // Decision 27: approves batch payments.
             (Payments, &[V, C, U, D, A, P, E]),
-            // Decision 28 (proposed): the follow-up, also its levels.
+            // Decision 28: the follow-up, also its levels.
             (Followup, &[V, U, E, AD]),
             (JournalEntries, &[V, C, U, D, P, E]),
             (Accounts, &[V, C, U, D]),
@@ -136,7 +136,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (SalesOrders, &[V, C, U, D, P, E]),
             (Deliveries, &[V]),
             (SalesInvoices, &[V, C, U, D, P]),
-            // Decision 28 (proposed): sees and sends reminders, without
+            // Decision 28: sees and sends reminders, without
             // the levels.
             (Followup, &[V, U]),
             (Peppol, &[V]),
@@ -469,7 +469,7 @@ mod tests {
         }
     }
 
-    /// Decision 28 (proposed, waiting for the owner): the follow-up.
+    /// Decision 28 (approved by the owner, 24 Dec 2026): the follow-up.
     #[test]
     fn followup_rights() {
         let pairs = |key: &str| standard_role(key).unwrap().pairs();
