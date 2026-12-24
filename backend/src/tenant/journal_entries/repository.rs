@@ -38,6 +38,10 @@ pub const REVERSE_SETTLEMENT_ENTRY: &str = "Az áfabevallás elszámolási téte
 /// opening balance cannot be reversed.
 pub const REVERSE_YEAR_END_ENTRY: &str =
     "Az eredményfelosztás, a nyitó tétel és a nyitómérleg nem stornózható; javítsa vegyes tétellel";
+/// The entries of the stock valuation and the fixed assets cannot be
+/// reversed here: the layers or the depreciation board would no longer
+/// match the books.
+pub const REVERSE_MODULE_ENTRY: &str = "A készletértékelés és a tárgyi eszközök könyvelési tétele itt nem stornózható; javítsa a saját képernyőjén";
 
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -172,6 +176,81 @@ pub(crate) async fn insert_lines(
     .execute(&mut *conn)
     .await?;
     Ok(())
+}
+
+/// The outcome of [`post_generated_entry`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GeneratedEntry {
+    /// Posted, with its id and the date it was booked on.
+    Posted(Uuid, chrono::NaiveDate),
+    /// The date falls in a closed VAT period and the caller does not move
+    /// it.
+    Locked,
+    /// No open fiscal year holds the booking date.
+    NoFiscalYear,
+}
+
+/// Posts an entry a module computed (stock valuation, depreciation): the
+/// lines are taken as they are (nonzero, balanced). In a closed VAT period
+/// the entry moves to the first open day when `move_when_locked`, else
+/// nothing is posted. `kind` marks entries the VAT lock lets through
+/// (none for ordinary entries).
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn post_generated_entry(
+    conn: &mut PgConnection,
+    journal_id: Uuid,
+    date: chrono::NaiveDate,
+    description: &str,
+    lines: Vec<crate::tenant::journal_entries::dto::user_input::JournalEntryLineInput>,
+    kind: Option<&str>,
+    move_when_locked: bool,
+    sub: Uuid,
+) -> RepositoryResult<GeneratedEntry> {
+    use crate::tenant::vat_return::lock;
+    let mut date = date;
+    if kind.is_none() {
+        let until = lock::locked_until(conn).await?;
+        if lock::is_locked(until, date) {
+            if !move_when_locked {
+                return Ok(GeneratedEntry::Locked);
+            }
+            date = lock::booking_date(until, date);
+        }
+    }
+    let year: Option<(Uuid,)> = sqlx::query_as(
+        "SELECT id FROM accounting_fiscal_years
+         WHERE $1 BETWEEN start_date AND end_date AND status = 'open' FOR SHARE",
+    )
+    .bind(date)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some((fiscal_year_id,)) = year else {
+        return Ok(GeneratedEntry::NoFiscalYear);
+    };
+    lock_journal(conn, journal_id).await?;
+    let entry = sqlx::query_as::<_, JournalEntry>(
+        "INSERT INTO accounting_entries
+             (journal_id, fiscal_year_id, entry_date, description, kind, created_by_id)
+         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+    )
+    .bind(journal_id)
+    .bind(fiscal_year_id)
+    .bind(date)
+    .bind(description.chars().take(255).collect::<String>())
+    .bind(kind)
+    .bind(sub)
+    .fetch_one(&mut *conn)
+    .await?;
+    let input = JournalEntryUserInput {
+        id: Some(entry.id),
+        journal_id,
+        entry_date: date,
+        description: description.to_string(),
+        lines,
+    };
+    insert_lines(conn, entry.id, &input).await?;
+    let posted = number_and_post(conn, &entry, sub).await?;
+    Ok(GeneratedEntry::Posted(posted.id, date))
 }
 
 /// Locks the journal row. Every posting in a journal takes this lock before
@@ -434,12 +513,19 @@ impl JournalEntriesRepository for PgPool {
         // corrected with a credit note, the settlement of a VAT return not
         // at all: a reversal would leave the document (and the VAT return)
         // out of step with the books.
-        let linked: (bool, bool, bool) = sqlx::query_as(
+        let linked: (bool, bool, bool, bool) = sqlx::query_as(
             "SELECT EXISTS (SELECT 1 FROM invoices WHERE journal_entry_id = $1)
                  OR EXISTS (SELECT 1 FROM purchase_invoices WHERE journal_entry_id = $1)
                  OR EXISTS (SELECT 1 FROM import_declarations WHERE journal_entry_id = $1),
                  EXISTS (SELECT 1 FROM vat_returns WHERE settlement_entry_id = $1),
-                 EXISTS (SELECT 1 FROM accounting_entries WHERE id = $1 AND kind IS NOT NULL)",
+                 EXISTS (SELECT 1 FROM accounting_entries WHERE id = $1
+                         AND kind IN ('allocation', 'opening', 'opening_balance')),
+                 EXISTS (SELECT 1 FROM accounting_entries WHERE id = $1 AND kind = 'stock_closing')
+                 OR EXISTS (SELECT 1 FROM stock_valuation_layers WHERE entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM landed_costs WHERE entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM asset_depreciation_lines WHERE entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM assets WHERE disposal_entry_id = $1)
+                 OR EXISTS (SELECT 1 FROM asset_modifications WHERE entry_id = $1)",
         )
         .bind(id)
         .fetch_one(&mut *tx)
@@ -452,6 +538,9 @@ impl JournalEntriesRepository for PgPool {
         }
         if linked.2 {
             return Err(RepositoryError::VatRule(REVERSE_YEAR_END_ENTRY));
+        }
+        if linked.3 {
+            return Err(RepositoryError::VatRule(REVERSE_MODULE_ENTRY));
         }
         // Lock the journal before the INSERT: the foreign key of the INSERT
         // takes a share lock on the journal row, and upgrading that lock

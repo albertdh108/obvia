@@ -63,6 +63,7 @@ pub enum PdfTemplates {
     FollowupView,
     AgedBalanceView,
     PartnerLedgerView,
+    ReportTableView,
 }
 
 impl Display for PdfTemplates {
@@ -88,6 +89,7 @@ impl Display for PdfTemplates {
             Self::FollowupView => "followup_view",
             Self::AgedBalanceView => "aged_balance_view",
             Self::PartnerLedgerView => "partner_ledger_view",
+            Self::ReportTableView => "report_table_view",
         };
         write!(f, "templates/{template}.typ")
     }

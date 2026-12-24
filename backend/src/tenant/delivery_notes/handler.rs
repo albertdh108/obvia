@@ -205,6 +205,7 @@ pub async fn validate<A: AppStateInterface>(
         app_state.clone(),
     )
     .await?;
+    crate::tenant::stock_valuation::jobs::after_movement(&app_state, &claims).await;
     respond(app_state, StatusCode::OK, result).await
 }
 
@@ -237,6 +238,7 @@ pub async fn cancel<A: AppStateInterface>(
         app_state.clone(),
     )
     .await?;
+    crate::tenant::stock_valuation::jobs::after_movement(&app_state, &claims).await;
     respond(app_state, StatusCode::OK, result).await
 }
 

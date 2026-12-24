@@ -1,0 +1,43 @@
+{
+  "asset_rules": [
+    {
+      "key": "company",
+      "valid_from": "2010-01-01",
+      "valid_to": "2019-12-31",
+      "degressive_allowed": true,
+      "degressive_max_factor": "0.40",
+      "prorata_required": false,
+      "source": {
+        "law": "WIB 92 art. 64bis (degressive: at most twice the linear rate and at most 40 %, switch to linear allowed) and art. 196 (companies; prorata temporis in the first year for companies not entitled to the reduced rate), to verify against the coordinated text",
+        "note": "An early start date so that older assets are covered, not the legal start."
+      }
+    },
+    {
+      "key": "company",
+      "valid_from": "2020-01-01",
+      "degressive_allowed": false,
+      "degressive_max_factor": "0.40",
+      "prorata_required": true,
+      "source": {
+        "law": "WIB 92 art. 196 § 2, as changed by the law of 25 December 2017 on the reform of the corporate income tax (to verify against the coordinated text): for assets acquired or made from 1 January 2020 every company, small or large, depreciates prorata temporis in the first year and may no longer use degressive depreciation; ancillary costs are either deducted at once or depreciated with the asset",
+        "url": "https://bakertilly.be/nl/?p=8494",
+        "note": "Also read: https://www.jubel.be/opfrissing-hervorming-vennootschapsbelasting-maatregelen-van-toepassing-vanaf-2020/ (31 Dec 2019). Prorata per day is Obvia's choice of computation; the law speaks of the part of the taxable period."
+      }
+    }
+  ],
+  "accounts": {
+    "gain": "7630",
+    "loss": "6630",
+    "source": {
+      "law": "KB van 21 oktober 2018, bijlage 1 (MAR): 7630 Meerwaarde op de realisatie van immateriële en materiële vaste activa; 6630 Minderwaarde op de realisatie van immateriële en materiële vaste activa"
+    }
+  },
+  "models": [
+    {"key": "software", "name_nl": "Software en licenties", "name_fr": "Logiciels et licences", "asset": "2110", "depreciation": "2119", "expense": "6301", "years": 3},
+    {"key": "buildings", "name_nl": "Gebouwen", "name_fr": "Bâtiments", "asset": "2210", "depreciation": "2219", "expense": "6302", "years": 33},
+    {"key": "machines", "name_nl": "Installaties, machines en uitrusting", "name_fr": "Installations, machines et outillage", "asset": "230", "depreciation": "239", "expense": "6302", "years": 5},
+    {"key": "furniture", "name_nl": "Meubilair en kantooruitrusting", "name_fr": "Mobilier et matériel de bureau", "asset": "240", "depreciation": "249", "expense": "6302", "years": 10},
+    {"key": "computers", "name_nl": "Computers", "name_fr": "Ordinateurs", "asset": "240", "depreciation": "249", "expense": "6302", "years": 3},
+    {"key": "vehicles", "name_nl": "Rollend materieel", "name_fr": "Matériel roulant", "asset": "240", "depreciation": "249", "expense": "6302", "years": 5}
+  ]
+}

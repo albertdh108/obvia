@@ -99,6 +99,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V]),
+            // Decision 29 (proposed): stock valuation and fixed assets.
+            (StockValuation, &[V, C, U, D, P, CL, E, AD]),
+            (Assets, &[V, C, D, P, E, AD]),
             (Work, &[V]),
         ]),
     },
@@ -163,6 +166,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V]),
             (StockReservations, &[V]),
+            // Decision 29 (proposed): draft landed costs and the product
+            // data of the valuation; validating is post.
+            (StockValuation, &[V, C, U, D]),
         ]),
     },
     StandardRole {
@@ -215,6 +221,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Warehouses, &[V]),
             (Stock, &[V, E]),
             (StockReservations, &[V, E]),
+            (StockValuation, &[V, E]),
+            (Assets, &[V, E]),
             (Work, &[V]),
         ]),
     },
@@ -248,6 +256,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Fiches28150, &[V, U, F]),
             (AnnualAccounts, &[V, U, D, F, E]),
             (YearEnd, &[V]),
+            (StockValuation, &[V, E]),
+            (Assets, &[V, E]),
         ]),
     },
     StandardRole {
@@ -441,6 +451,50 @@ mod tests {
         assert!(!magazijn.contains(&(Deliveries, D)));
         for module in [SalesOrders, Contacts, Work, Quotes, SalesInvoices] {
             assert!(!magazijn.iter().any(|(m, _)| *m == module), "{module:?}");
+        }
+    }
+
+    /// Decision 29 (proposed, waiting for the owner): stock valuation and
+    /// fixed assets.
+    #[test]
+    fn valuation_and_asset_rights() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        let has = |key: &str, module| pairs(key).iter().any(|(m, _)| *m == module);
+        for key in ["verkoper", "magazijnmedewerker"] {
+            assert!(!has(key, StockValuation), "{key}");
+            assert!(!has(key, Assets), "{key}");
+        }
+        // The aankoper: landed costs (drafts), no posting, no assets.
+        let aankoper = pairs("aankoper");
+        assert!(aankoper.contains(&(StockValuation, C)));
+        assert!(!aankoper.contains(&(StockValuation, P)));
+        assert!(!has("aankoper", Assets));
+        assert!(
+            standard_role("bedrijfsbeheerder")
+                .unwrap()
+                .all_permissions()
+        );
+        for key in ["boekhouder", "financieel_directeur"] {
+            assert!(pairs(key).contains(&(StockValuation, CL)), "{key}");
+            assert!(pairs(key).contains(&(Assets, AD)), "{key}");
+        }
+        for key in ["auditor", EXTERNE_ACCOUNTANT] {
+            for module in [StockValuation, Assets] {
+                let actions: Vec<_> = pairs(key)
+                    .into_iter()
+                    .filter(|(m, _)| *m == module)
+                    .map(|(_, a)| a)
+                    .collect();
+                assert_eq!(actions, vec![V, E], "{key} {module:?}");
+            }
+        }
+        // Decision 26: purchase prices only with purchase_invoices.view;
+        // the valuation shows them.
+        for role in STANDARD_ROLES {
+            let p = role.pairs();
+            if p.contains(&(StockValuation, V)) {
+                assert!(p.contains(&(PurchaseInvoices, V)), "{}", role.key);
+            }
         }
     }
 

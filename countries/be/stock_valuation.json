@@ -1,0 +1,11 @@
+{
+  "accounts": {
+    "stock": "340",
+    "input": "6094",
+    "output": "6094",
+    "source": {
+      "law": "KB van 21 oktober 2018, bijlage 1 (minimum algemeen rekeningenstelsel): 340 Handelsgoederen - aanschaffingswaarde; 6094 Voorraadwijzigingen van handelsgoederen",
+      "note": "Obvia's choice, to confirm by the accountant. The vendor bill stays on 604 as today; a receipt books 340 against 6094, a delivery 6094 against 340, so that 604 + 6094 is the cost of goods sold. Odoo's three accounts (stock valuation, stock input, stock output) are 340, 6094 and 6094. The periodic closing books the stock variation on the same 340/6094."
+    }
+  }
+}

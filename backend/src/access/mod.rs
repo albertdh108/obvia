@@ -81,6 +81,8 @@ pub enum Module {
     Warehouses,
     Stock,
     StockReservations,
+    StockValuation,
+    Assets,
     Work,
 }
 
@@ -118,6 +120,8 @@ impl Module {
             Module::Warehouses => "warehouses",
             Module::Stock => "stock",
             Module::StockReservations => "stock_reservations",
+            Module::StockValuation => "stock_valuation",
+            Module::Assets => "assets",
             Module::Work => "work",
         }
     }
@@ -255,6 +259,24 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (
         Module::StockReservations,
         &[View, Create, Update, Delete, Export],
+    ),
+    // Stock valuation and landed costs (decision 29, proposed): create,
+    // update and delete draft landed costs and product data; post the
+    // opening stock, a price difference, a landed cost; close: the closing
+    // entry of a manual valuation; administer: settings and categories.
+    (
+        Module::StockValuation,
+        &[
+            View, Create, Update, Delete, Post, Close, Export, Administer,
+        ],
+    ),
+    // Fixed assets (decision 29, proposed): create (and change) and
+    // delete draft assets; post: confirm, pause, resume, post
+    // depreciation, modify, sell or dispose; administer: asset models and
+    // settings.
+    (
+        Module::Assets,
+        &[View, Create, Delete, Post, Export, Administer],
     ),
     (Module::Work, &[View, Create, Update, Delete]),
 ];

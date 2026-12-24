@@ -43,6 +43,7 @@ mod onboarding_tests;
 pub mod repository;
 pub mod routes;
 pub mod setup;
+pub mod valuation;
 
 use crate::common::error::RepositoryResult;
 use crate::countries::be::LegalMention;
@@ -180,6 +181,16 @@ pub trait CountryPack: Send + Sync {
     /// consumers) of the follow-up; `None`: the follow-up shows no interest
     /// or indemnity.
     fn late_payment(&self) -> Option<&'static late_payment::LatePaymentRules> {
+        None
+    }
+    /// The accounts of the stock valuation entries
+    /// (`tenant::stock_valuation`); `None`: chosen by hand.
+    fn stock_valuation(&self) -> Option<&'static valuation::StockValuationRules> {
+        None
+    }
+    /// The depreciation rules, disposal accounts and suggested models
+    /// (`tenant::assets`); `None`: no restrictions, no suggestions.
+    fn asset_rules(&self) -> Option<&'static valuation::AssetRules> {
         None
     }
     /// The account code prefixes of trade receivables and payables, for
@@ -643,6 +654,7 @@ mod tests {
             "be/late_payment.json commercial_rates",
             "be/late_payment.json consumer_damages",
             "be/late_payment.json fixed_indemnity",
+            "be/assets.json asset_rules",
             "be/legal_mentions.json legal_mentions",
             "be/versions.json annual_accounts",
             "be/versions.json chart_of_accounts",

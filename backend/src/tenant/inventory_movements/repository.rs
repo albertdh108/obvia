@@ -32,6 +32,10 @@ use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
 /// The movement of a document (a delivery note) changes only through it.
+/// The movement has a valuation layer (docs/stock-valuation.md).
+pub const VALUED_MOVEMENT: &str =
+    "Ez a készletmozgás már értékelve van; javítsa egy ellentétes mozgással";
+
 pub const DOCUMENT_MOVEMENT: &str =
     "Ez a készletmozgás egy bizonylathoz tartozik; csak a bizonylaton keresztül módosítható";
 
@@ -334,6 +338,15 @@ impl InventoryMovementsRepository for PgPool {
         };
         if is_document_reference(reference_type.as_deref()) {
             return Err(RepositoryError::VatRule(DOCUMENT_MOVEMENT));
+        }
+        let valued: Option<(Uuid,)> = sqlx::query_as(
+            "SELECT movement_id FROM stock_valuation_movements WHERE movement_id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if valued.is_some() {
+            return Err(RepositoryError::VatRule(VALUED_MOVEMENT));
         }
         sqlx::query("DELETE FROM inventory_movements WHERE id = $1")
             .bind(id)

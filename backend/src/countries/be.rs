@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
-const FILES: [(&str, &str); 12] = [
+const FILES: [(&str, &str); 14] = [
     (
         "chart_mar.json",
         include_str!("../../../countries/be/chart_mar.json"),
@@ -86,6 +86,14 @@ const FILES: [(&str, &str); 12] = [
     (
         "late_payment.json",
         include_str!("../../../countries/be/late_payment.json"),
+    ),
+    (
+        "stock_valuation.json",
+        include_str!("../../../countries/be/stock_valuation.json"),
+    ),
+    (
+        "assets.json",
+        include_str!("../../../countries/be/assets.json"),
     ),
 ];
 
@@ -268,6 +276,17 @@ static LATE_PAYMENT: LazyLock<crate::countries::late_payment::LatePaymentRules> 
         rules
     });
 
+static STOCK_VALUATION: LazyLock<crate::countries::valuation::StockValuationRules> =
+    LazyLock::new(|| {
+        crate::countries::valuation::StockValuationRules::parse(file("stock_valuation.json"))
+            .unwrap_or_else(|e| panic!("countries/be/stock_valuation.json: {e}"))
+    });
+
+static ASSET_RULES: LazyLock<crate::countries::valuation::AssetRules> = LazyLock::new(|| {
+    crate::countries::valuation::AssetRules::parse(file("assets.json"))
+        .unwrap_or_else(|e| panic!("countries/be/assets.json: {e}"))
+});
+
 // ---------------------------------------------------------------------- pack
 
 /// Belgium.
@@ -313,6 +332,15 @@ impl CountryPack for Belgium {
     /// of Economic Law (consumers): `countries/be/late_payment.json`.
     fn late_payment(&self) -> Option<&'static crate::countries::late_payment::LatePaymentRules> {
         Some(&LATE_PAYMENT)
+    }
+    /// 340 / 6094 of the minimum chart: `countries/be/stock_valuation.json`.
+    fn stock_valuation(&self) -> Option<&'static crate::countries::valuation::StockValuationRules> {
+        Some(&STOCK_VALUATION)
+    }
+    /// WIB 92 art. 196 (no degressive, prorata from 2020) and the MAR
+    /// accounts: `countries/be/assets.json`.
+    fn asset_rules(&self) -> Option<&'static crate::countries::valuation::AssetRules> {
+        Some(&ASSET_RULES)
     }
     /// Customers 400 and bills receivable 401, suppliers 440 and bills
     /// payable 441 of the minimum chart (MAR): the receivable and payable
