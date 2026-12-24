@@ -270,8 +270,15 @@ impl TwoFactorRepository for PgPool {
         sqlx::query(
             "UPDATE users SET is_mfa_enabled = false, mfa_secret = NULL, mfa_secret_enc = NULL,
                     mfa_pending_secret_enc = NULL, mfa_failures = 0, mfa_locked_until = NULL,
-                    mfa_epoch = mfa_epoch + 1
+                    mfa_epoch = mfa_epoch + 1, sessions_revoked_at = NOW()
              WHERE id = $1",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+        // Turning the second factor off ends every session (docs/security.md).
+        sqlx::query(
+            "UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL",
         )
         .bind(user_id)
         .execute(&mut *tx)

@@ -1262,6 +1262,32 @@ async fn two_factor_on_databases() {
         }
     };
     assert_eq!(epoch_of(owner).await, 2, "on, then reset");
+    // The reset ends the sessions: a token issued before it is refused on
+    // the routes outside a company too (docs/security.md, "Sessions").
+    let revoked: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT sessions_revoked_at FROM users WHERE id = $1")
+            .bind(owner)
+            .fetch_one(&main)
+            .await
+            .unwrap();
+    assert!(revoked.is_some());
+    let old_token = crate::manager::auth::dto::claims::Claims::new(
+        owner,
+        (revoked.unwrap().timestamp() + 300) as usize,
+        (revoked.unwrap().timestamp() - 10) as usize,
+        (revoked.unwrap().timestamp() - 10) as usize,
+        "obvia".into(),
+        "obvia-api".into(),
+        Uuid::now_v7(),
+        "hu".into(),
+        chrono_tz::Europe::Brussels,
+        None,
+        Some(a),
+    );
+    assert_eq!(
+        check(&checker, Some(&old_token), Permission::SelfService).await,
+        Err(Refusal::NotLoggedIn)
+    );
     assert_eq!(
         check(
             &checker,

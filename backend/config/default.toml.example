@@ -65,6 +65,19 @@ default_notification_email = "default_notification_email"
 # base_url = "https://app.recommand.eu"
 # playground = true
 
+# Optional: request security (docs/security.md). Every key has a default.
+# [security]
+# Reverse proxies whose X-Forwarded-For / X-Real-IP is trusted; without
+# them the address of the connection is the client's.
+# trusted_proxies = ["127.0.0.1/32"]
+# Strict-Transport-Security max-age on API responses (0: header left out).
+# hsts_max_age_secs = 31536000
+# [security.rate_limits]
+# auth_requests_per_ip_per_minute = 30   # 0: off
+# login_failures_per_account = 10        # then refused for the lockout
+# login_lockout_minutes = 15
+# password_resets_per_account_per_hour = 3
+
 # Optional: settings of the whole instance (docs/access-control.md, decision
 # 16). Without this section any registered user may create a company.
 # [instance]

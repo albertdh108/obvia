@@ -44,6 +44,8 @@ pub fn routes<A: AppStateInterface>(auth_module: Arc<A>) -> Router {
             .route("/new_password", post(handler::new_password::<A>))
             .route("/t/refresh", post(handler::refresh::<A>)) // "[t]oken" nest is for cookie path restriction
             .route("/t/logout", post(handler::logout::<A>)) // "[t]oken" nest is for cookie path restriction
+            // Requests per client address (docs/security.md).
+            .layer(axum::middleware::from_fn(crate::common::security::throttle))
             .with_state(auth_module),
     )
 }

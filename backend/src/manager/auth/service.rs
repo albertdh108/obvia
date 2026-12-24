@@ -232,6 +232,22 @@ where
             AccountEventType::Login,
         )
         .await?;
+        // Failed logins per account, whatever the address (docs/security.md).
+        if let Err(minutes) = crate::common::security::login_locked(&payload.email) {
+            self.module()
+                .auth_repo()
+                .insert_account_event_log(
+                    None,
+                    Some(payload.email.clone()),
+                    AccountEventType::Login,
+                    AccountEventStatus::Blocked,
+                    Some(client_context.ip),
+                    client_context.user_agent.clone(),
+                    Some(json!({ "reason": "account", "minutes": minutes })),
+                )
+                .await?;
+            return Err(AuthServiceError::TooManyAttempts(minutes));
+        }
 
         let user = match self
             .module()
@@ -241,6 +257,12 @@ where
         {
             Ok(user) => user,
             Err(e) => {
+                crate::common::security::login_failed(&payload.email);
+                // The same work as for a known address, so the answer time
+                // does not tell whether the address exists.
+                if let Ok(hash) = PasswordHash::new(DUMMY_HASH) {
+                    let _ = Argon2::default().verify_password(payload.password.as_bytes(), &hash);
+                }
                 self.module()
                     .auth_repo()
                     .insert_account_event_log(
@@ -315,6 +337,7 @@ where
                         })),
                     )
                     .await?;
+                crate::common::security::login_failed(&payload.email);
                 return Err(AuthServiceError::InvalidPassword);
             }
         };
@@ -365,6 +388,9 @@ where
                     }
                 }
                 Err(e) => {
+                    if matches!(e, TwoFactorError::Invalid | TwoFactorError::LockedNow) {
+                        crate::common::security::login_failed(&payload.email);
+                    }
                     self.module()
                         .auth_repo()
                         .insert_account_event_log(
@@ -624,6 +650,7 @@ where
                 None,
             )
             .await?;
+        crate::common::security::login_succeeded(&payload.email);
 
         Ok((
             access_token,
@@ -1247,6 +1274,25 @@ where
                 return Ok(());
             }
         };
+        // E-mails per account per hour: more requests get the same answer
+        // but send nothing (docs/security.md).
+        if user.is_active() && !crate::common::security::password_reset_allowed(&user.email) {
+            self.module()
+                .auth_repo()
+                .insert_account_event_log(
+                    Some(user.id),
+                    Some(payload.email.to_string()),
+                    AccountEventType::PasswordResetRequest,
+                    AccountEventStatus::Blocked,
+                    Some(client_context.ip),
+                    client_context.user_agent.clone(),
+                    Some(json!({ "reason": "account" })),
+                )
+                .await?;
+            let sleep_secs = rand::rng().random_range(1000..=4000);
+            sleep(TokioDuration::from_millis(sleep_secs)).await;
+            return Ok(());
+        }
         if user.is_active() {
             let forgotten_password = self
                 .module()
@@ -1667,6 +1713,10 @@ fn gen_jwt(
     ))
 }
 
+/// A hash of a random password with the parameters of
+/// [`generate_password_hash`], checked when the address is unknown.
+const DUMMY_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$Zb0Rkw6Xp1ODsi1nAAQ+9Ln9XmrNOyPBOI2lWTIRYuQ";
+
 pub(crate) fn generate_password_hash(password: &[u8]) -> AuthServiceResult<String> {
     Argon2::default()
         .hash_password(password)
@@ -1825,5 +1875,23 @@ mod tests {
                 .verify_password("correctpassword".as_bytes(), &hash)
                 .is_ok()
         )
+    }
+
+    /// The hash parameters (docs/security.md): Argon2id, 19 MiB, 2 passes,
+    /// 1 lane, the OWASP minimum. A dependency update that lowers them
+    /// fails here.
+    #[test]
+    fn password_hashes_use_argon2id_with_the_owasp_parameters() {
+        let hash = generate_password_hash(b"correctpassword").unwrap();
+        assert!(
+            hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"),
+            "{hash}"
+        );
+    }
+
+    #[test]
+    fn the_dummy_hash_parses_and_refuses() {
+        let hash = PasswordHash::new(DUMMY_HASH).unwrap();
+        assert!(Argon2::default().verify_password(b"x", &hash).is_err());
     }
 }

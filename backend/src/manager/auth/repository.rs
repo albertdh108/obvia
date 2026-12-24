@@ -390,10 +390,12 @@ impl AuthRepository for PgPool {
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-        sqlx::query("UPDATE users SET mfa_epoch = mfa_epoch + 1 WHERE id = $1")
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "UPDATE users SET mfa_epoch = mfa_epoch + 1, sessions_revoked_at = NOW() WHERE id = $1",
+        )
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(())
     }

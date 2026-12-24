@@ -25,6 +25,7 @@ pub(crate) mod database_config;
 pub(crate) mod instance_config;
 pub(crate) mod mail_config;
 pub(crate) mod peppol_config;
+pub(crate) mod security_config;
 pub(crate) mod server_config;
 
 pub(crate) use auth_config::AuthConfig;
@@ -32,6 +33,7 @@ pub(crate) use database_config::BasicDatabaseConfig;
 pub use instance_config::InstanceConfig;
 pub(crate) use mail_config::MailConfig;
 pub use peppol_config::PeppolConfig;
+pub use security_config::{RateLimits, SecurityConfig};
 pub(crate) use server_config::ServerConfig;
 
 #[derive(Debug, Clone, Deserialize, Builder)]
@@ -48,6 +50,10 @@ pub struct AppConfig {
     #[serde(default)]
     #[builder(default)]
     instance: InstanceConfig,
+    /// Optional: trusted proxies, security headers, rate limits.
+    #[serde(default)]
+    #[builder(default)]
+    security: SecurityConfig,
 }
 
 impl AppConfig {
@@ -76,6 +82,9 @@ impl AppConfig {
     }
     pub fn instance(&self) -> &InstanceConfig {
         &self.instance
+    }
+    pub fn security(&self) -> &SecurityConfig {
+        &self.security
     }
 }
 

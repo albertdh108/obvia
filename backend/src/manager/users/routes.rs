@@ -56,7 +56,9 @@ pub fn routes<A: AppStateInterface>(users_module: Arc<A>) -> Router {
                     .route(
                         "/disable",
                         post(two_factor::disable::<A>).route_layer(setup()),
-                    ),
+                    )
+                    // Requests per client address (docs/security.md).
+                    .layer(axum::middleware::from_fn(crate::common::security::throttle)),
             )
             .layer(from_fn_with_state(users_module.clone(), require_auth))
             .with_state(users_module),

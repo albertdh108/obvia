@@ -36,9 +36,13 @@ async fn serve() -> anyhow::Result<()> {
     let app = init_default_app(init_default_app_state(config).await?).await?;
     let listener = tokio::net::TcpListener::bind(addr).await?;
 
-    axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
-        .await?;
+    // The address of each connection (rate limits, audit): docs/security.md.
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
     Ok(())
 }
 

@@ -42,34 +42,14 @@ where
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
 
-        if let Some(ip) = parts
-            .headers
-            .get("x-real-ip")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.parse::<IpAddr>().ok())
-        {
-            return Ok(ClientContext { ip, user_agent });
-        }
-
-        if let Some(ip) = parts
-            .headers
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.split(',').next())
-            .and_then(|s| s.trim().parse::<IpAddr>().ok())
-        {
-            return Ok(ClientContext { ip, user_agent });
-        }
-
-        if let Some(ConnectInfo(addr)) = parts.extensions.get::<ConnectInfo<SocketAddr>>() {
-            return Ok(ClientContext {
-                ip: addr.ip(),
-                user_agent,
-            });
-        }
-
+        // The address of the connection, or the one a trusted proxy passes
+        // on (`[security] trusted_proxies`, docs/security.md).
+        let peer = parts
+            .extensions
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ConnectInfo(addr)| addr.ip());
         Ok(ClientContext {
-            ip: IpAddr::V4(std::net::Ipv4Addr::new(127, 0, 0, 1)),
+            ip: crate::common::security::client_ip(&parts.headers, peer),
             user_agent,
         })
     }

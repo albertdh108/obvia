@@ -131,6 +131,8 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 .route("/preview", post(admin::invitation_preview::<A>))
                 .route("/register", post(admin::invitation_register::<A>)),
         )
+        // Requests per client address (docs/security.md).
+        .layer(axum::middleware::from_fn(crate::common::security::throttle))
         .with_state(module);
     authenticated.merge(public)
 }

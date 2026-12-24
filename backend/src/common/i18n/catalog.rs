@@ -4494,6 +4494,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Ce rôle ne peut pas être attribué aux nouveaux membres",
     },
     Entry {
+        hu: "Túl sok kérés; próbálja újra később",
+        en: "Too many requests; try again later",
+        nl: "Te veel verzoeken; probeer het later opnieuw",
+        fr: "Trop de requêtes ; réessayez plus tard",
+    },
+    Entry {
         hu: "Túl sok meghívó rövid időn belül; próbálja újra később",
         en: "Too many invitations in a short time; try again later",
         nl: "Te veel uitnodigingen in korte tijd; probeer het later opnieuw",

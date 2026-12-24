@@ -54,6 +54,7 @@ pub fn init_subscriber(config: &AppConfig) -> WorkerGuard {
 pub async fn init_default_app_state(
     config: AppConfig,
 ) -> Result<AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>> {
+    crate::common::security::install(&config);
     let pg_pool_manager = PgPoolManager::new(config.main_database()).await?;
     let smtp_transport =
         AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(config.mail().smtp_host())?
@@ -92,12 +93,14 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     with_layers(core_routes(app_state))
 }
 
-/// The layers every route of the API gets: translation of messages, no
-/// referrer, tracing.
+/// The layers every route of the API gets: translation of messages, the
+/// security headers (no referrer among them), tracing.
 pub fn with_layers(router: Router) -> Router {
     router
         .layer(axum::middleware::from_fn(crate::common::i18n::middleware))
-        .layer(axum::middleware::map_response(no_referrer))
+        .layer(axum::middleware::map_response(
+            crate::common::security::headers,
+        ))
         .layer(TraceLayer::new_for_http())
 }
 
@@ -188,14 +191,4 @@ fn base_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::tenant::taxes::routes::routes(app_state.clone()))
         .merge(crate::tenant::warehouses::routes::routes(app_state.clone()))
         .merge(crate::tenant::worksheets::routes::routes(app_state.clone()))
-}
-
-/// No response of the API lets the browser send the page address on: the
-/// invitation link carries its token in the address.
-async fn no_referrer(mut response: axum::response::Response) -> axum::response::Response {
-    response.headers_mut().insert(
-        axum::http::header::REFERRER_POLICY,
-        axum::http::HeaderValue::from_static("no-referrer"),
-    );
-    response
 }

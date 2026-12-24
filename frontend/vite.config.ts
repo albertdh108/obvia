@@ -2,6 +2,7 @@ import * as path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import securityHeaders from "./security-headers.json";
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -10,6 +11,11 @@ export default defineConfig({
         alias: {
             "@": path.resolve(import.meta.dirname, "./src"),
         },
+    },
+    // The headers of httpd.conf (docs/security.md), so the E2E suite runs
+    // the build under the same Content-Security-Policy.
+    preview: {
+        headers: securityHeaders,
     },
     server: {
         proxy: {

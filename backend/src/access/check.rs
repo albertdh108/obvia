@@ -403,6 +403,7 @@ pub async fn check(
             if !state.active {
                 return Err(Refusal::UserInactive);
             }
+            session_current(claims, &state)?;
             // Only the setup of the second factor (and what its screen
             // needs) is open without it.
             if permission != Permission::TwoFactorSetup {
@@ -445,10 +446,12 @@ async fn with_two_factor(
     claims: &Claims,
     mut access: Access,
 ) -> Result<Access, Refusal> {
+    let mut state = user_state(checker, claims.sub()).await?;
+    session_current(claims, &state)?;
     if !checker.two_factor.enforced {
+        access.user_state = Some(state);
         return Ok(access);
     }
-    let mut state = user_state(checker, claims.sub()).await?;
     if access.granted.all && state.two_factor_required_at.is_none() {
         checker
             .members
@@ -463,6 +466,15 @@ async fn with_two_factor(
     two_factor(checker, claims, &state, access.granted.all)?;
     access.user_state = Some(state);
     Ok(access)
+}
+
+/// A token issued before the user's sessions were ended (password reset,
+/// second factor off or reset) no longer passes: the user logs in again.
+pub fn session_current(claims: &Claims, state: &UserState) -> Result<(), Refusal> {
+    match state.sessions_revoked_at {
+        Some(at) if (claims.iat() as i64) < at.timestamp() => Err(Refusal::NotLoggedIn),
+        _ => Ok(()),
+    }
 }
 
 /// Whether the token may pass with respect to the second factor: not
@@ -886,3 +898,46 @@ pub async fn require_view_of(
 #[cfg(any(test, feature = "test-support"))]
 #[derive(Clone)]
 pub struct TestChecker(pub Checker);
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+
+    fn claims_issued_at(iat: i64) -> Claims {
+        Claims::new(
+            Uuid::now_v7(),
+            (iat + 300) as usize,
+            iat as usize,
+            iat as usize,
+            "obvia".into(),
+            "obvia-api".into(),
+            Uuid::now_v7(),
+            "hu".into(),
+            chrono_tz::Europe::Brussels,
+            None,
+            None,
+        )
+    }
+
+    #[test]
+    fn a_token_from_before_the_sessions_were_ended_is_refused() {
+        let now = chrono::Utc::now();
+        let ended = UserState {
+            active: true,
+            sessions_revoked_at: Some(now),
+            ..UserState::default()
+        };
+        let before = claims_issued_at(now.timestamp() - 60);
+        let after = claims_issued_at(now.timestamp() + 1);
+        assert!(matches!(
+            session_current(&before, &ended),
+            Err(Refusal::NotLoggedIn)
+        ));
+        assert!(session_current(&after, &ended).is_ok());
+        let never = UserState {
+            active: true,
+            ..UserState::default()
+        };
+        assert!(session_current(&before, &never).is_ok());
+    }
+}
