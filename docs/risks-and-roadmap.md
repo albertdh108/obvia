@@ -185,7 +185,7 @@ Priority 2: within phase A or soon after. Priority 3: later.
 | 1 | 1 | PostgreSQL in CI: migrate an empty database, run the 4 `#[ignore]` database tests and the 4 scripts in `backend/testing/sql/` | a broken trigger fails the build |
 | 2 | 1 | CI merge check with `upstream/main` and upstream branches (sketch in `upstream-strategy.md`) | a scheduled job reports conflicts |
 | 3 | 1 | Merge plan for upstream's `more-intuitive-workflow` refactor | merged into the fork, golden files unchanged |
-| 4 | 1 | Migration rule: real timestamps for new migrations; CI migrates from scratch and from the previous release | documented and checked in review |
+| 4 | 1 | Migration rule: real timestamps for new migrations; CI migrates from scratch and from the previous release | documented and checked in review; CI part done 24 Dec 2026 (`ci.md`, "Migration", from v0.37.0-beta) |
 | 5 | 1 | Roles inside a company (at least: who may post, close periods and years, change accounts and settings) | design, ADR, enforcement in the server, tests |
 | 6 | 1 | Phase A steps A1 to A8 | criteria above |
 | 7 | 1 | Settle retention (7 or 10 years) and the other contradictions in the docs (entry number width, `company_country` without derivable country) | one value with its source |
@@ -193,11 +193,11 @@ Priority 2: within phase A or soon after. Priority 3: later.
 | 9 | 2 | Replace the `f64` value objects of the upstream modules by decimal ones; `parseFloat` out of amount inputs | no `f64` for prices, rates, quantities; offered upstream |
 | 10 | 2 | Test that every Hungarian server text has a catalog entry | the test fails on a missing translation |
 | 11 | 2 | Break module cycles: a document kernel out of `sales`; bank matching behind an interface used by invoices and purchases | no cycle between the document modules |
-| 12 | 2 | Dependency audit in CI (`cargo audit`, `npm audit`) and Dependabot | job present |
+| 12 | 2 | Dependency audit in CI (`cargo audit`, `npm audit`) and Dependabot | job present; done 24 Dec 2026 (`cargo deny`, `security.md`, "Supply chain") |
 | 13 | 2 | Currency on documents (EUR hard-coded today) | needed for HU invoices in forint and for ECB rates |
 | 14 | 2 | Fork image names in `docker-hub-publish.yml` | before the first fork release |
 | 15 | 2 | Official validators in CI where the licence allows caching the files (Peppol Schematron from Maven Central; others stay manual) | Schematron run in CI |
 | 16 | 3 | Peppol: credentials per company, webhooks, job outside the request server | design first |
 | 17 | 3 | Retention: enforce the periods recorded in the packs (no delete of a company or document within the period) | decision 11 of `country-pack.md` |
-| 18 | 3 | Encrypt the tenant database passwords in the main database | offered upstream |
+| 18 | 3 | Encrypt the tenant database passwords in the main database | offered upstream; done in the fork 24 Dec 2026 (`security.md`, "Secrets") |
 | 19 | 3 | Split the long upstream handler files (2,000+ lines, mostly tests) | upstream's call |

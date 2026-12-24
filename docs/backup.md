@@ -241,6 +241,19 @@ with its own rule (12 months), and copy the backup taken after each
 year-end closing to a `yearly/` directory (and off-site) that no rule
 touches, for the legal retention period.
 
+## Recovery targets
+
+Proposed defaults, for the owner to confirm (`open-points.md`):
+
+| Target | Value | What it rests on |
+|---|---|---|
+| RPO (data that may be lost) | 24 hours | the nightly backup; work of the day after it is lost when the server and its disk are lost. Re-entering a day of invoices, statements and payments is possible from the PDFs, CODA files and bank; a shorter RPO needs WAL archiving (point-in-time recovery), not offered by `obvia_cli` |
+| RTO (time until users work again) | 4 hours during office hours | a new server or container, PostgreSQL of the same major version, the off-site copy and the secrets from their safe copy, `obvia_cli backup restore`, the server and the screens; the restore drill measures it |
+| Backup right before an upgrade | always | the update procedure; it makes the RPO of an upgrade zero |
+
+The restore drill writes down how long each step took; when it takes
+longer than the RTO, the procedure (or the target) changes.
+
 ## Restore drill
 
 Quarterly, and after a change to the server or to PostgreSQL:
@@ -253,13 +266,15 @@ Quarterly, and after a change to the server or to PostgreSQL:
 4. Log in as a user with two-factor login, open a company, compare the
    trial balance and the last VAT return with production at the backup
    time.
-5. Write down the date, the backup used, how long it took and what went
+5. Write down the date, the backup used, how long it took (against the
+   RTO above), the age of the backup (against the RPO) and what went
    wrong; remove the drill server.
 
 ## The restore test
 
 `backup::db_tests::backup_and_restore_on_a_database` runs in
-`backend/testing/db_tests.sh`, so CI runs it on every push. On a scratch
+`backend/testing/db_tests.sh`, so CI runs it on every push (the database
+job, with the PostgreSQL 18 `pg_dump` and `pg_restore`; `ci.md`). On a scratch
 PostgreSQL server it
 
 - builds an instance: a main database with a user who has two-factor login
