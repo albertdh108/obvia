@@ -180,7 +180,7 @@ pub async fn aged_csv<A: AppStateInterface>(
     summary = "The aged receivable or payable as PDF",
     params(AgedQuery),
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "PDF", content_type = "application/pdf"), (status = 401, description = "Authentication required"))
+    responses((status = 200, description = "PDF document", body = crate::common::api_docs::PdfDocument, content_type = "application/pdf"), (status = 401, description = "Authentication required"))
 )]
 pub async fn aged_pdf<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
@@ -246,7 +246,7 @@ pub async fn partner_ledger_csv<A: AppStateInterface>(
     summary = "The partner ledger as PDF",
     params(LedgerQuery),
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "PDF", content_type = "application/pdf"), (status = 401, description = "Authentication required"), (status = 422, description = "Invalid period"))
+    responses((status = 200, description = "PDF document", body = crate::common::api_docs::PdfDocument, content_type = "application/pdf"), (status = 401, description = "Authentication required"), (status = 422, description = "Invalid period"))
 )]
 pub async fn partner_ledger_pdf<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,

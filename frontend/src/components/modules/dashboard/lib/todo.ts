@@ -197,6 +197,8 @@ export interface TodoFacts {
     transitional: number;
     /** Batch payments waiting for approval (only with payments:approve). */
     batchesToApprove?: number;
+    /** Customers a follow-up is due for (only with followup:view). */
+    followupDue?: number;
 }
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
@@ -252,6 +254,14 @@ export function todoLines(
             to: "/kifizetes-koteg/lista",
             text: "todo.batches_to_approve",
             values: { count: facts.batchesToApprove },
+        });
+    }
+    if (facts.followupDue !== undefined && facts.followupDue > 0) {
+        lines.push({
+            key: "followup",
+            to: "/fizetesi-felszolitas/lista",
+            text: "todo.followup_due",
+            values: { count: facts.followupDue },
         });
     }
     if (facts.transitional > 0) {

@@ -224,4 +224,25 @@ describe("the lines of to do", () => {
             ),
         ).toEqual([]);
     });
+
+    it("shows the follow-ups to send", () => {
+        const lines = todoLines(
+            { drafts: {}, vat: null, transitional: 0, followupDue: 3 },
+            (date) => date,
+        );
+        expect(lines).toEqual([
+            {
+                key: "followup",
+                to: "/fizetesi-felszolitas/lista",
+                text: "todo.followup_due",
+                values: { count: 3 },
+            },
+        ]);
+        expect(
+            todoLines(
+                { drafts: {}, vat: null, transitional: 0, followupDue: 0 },
+                (date) => date,
+            ),
+        ).toEqual([]);
+    });
 });

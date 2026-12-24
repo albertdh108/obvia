@@ -211,6 +211,24 @@ const DeliveriesList = lazy(
 const DeliveriesView = lazy(
     () => import("@/components/modules/deliveries/View"),
 );
+const FollowupList = lazy(() => import("@/components/modules/followup/List"));
+const FollowupView = lazy(() => import("@/components/modules/followup/View"));
+const FollowupLevels = lazy(
+    () => import("@/components/modules/followup/Levels"),
+);
+const AgedReceivable = lazy(() =>
+    import("@/components/modules/accounting_reports/AgedBalance").then((m) => ({
+        default: m.AgedReceivable,
+    })),
+);
+const AgedPayable = lazy(() =>
+    import("@/components/modules/accounting_reports/AgedBalance").then((m) => ({
+        default: m.AgedPayable,
+    })),
+);
+const PartnerLedger = lazy(
+    () => import("@/components/modules/accounting_reports/PartnerLedger"),
+);
 const TrialBalance = lazy(
     () => import("@/components/modules/accounting_reports/TrialBalance"),
 );
@@ -371,6 +389,24 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/fokonyvi-kivonat", element: TrialBalance, isPrivate: true },
+    { path: "/vevo-korosites", element: AgedReceivable, isPrivate: true },
+    { path: "/szallito-korosites", element: AgedPayable, isPrivate: true },
+    { path: "/partnerkarton", element: PartnerLedger, isPrivate: true },
+    {
+        path: "/fizetesi-felszolitas/lista",
+        element: FollowupList,
+        isPrivate: true,
+    },
+    {
+        path: "/fizetesi-felszolitas/reszletek/:id",
+        element: FollowupView,
+        isPrivate: true,
+    },
+    {
+        path: "/fizetesi-felszolitas/szintek",
+        element: FollowupLevels,
+        isPrivate: true,
+    },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
     ...crudRoutes("szolgaltatas", ServicesEdit, ServicesList, ServicesView),
     ...crudRoutes(

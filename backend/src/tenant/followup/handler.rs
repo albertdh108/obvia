@@ -446,7 +446,7 @@ pub async fn pdf<A: AppStateInterface>(
     summary = "Do it later: the next reminder of a customer not before a date",
     request_body = PostponeInput,
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "OK"), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
 )]
 pub async fn postpone<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
@@ -469,7 +469,7 @@ pub async fn postpone<A: AppStateInterface>(
     summary = "Exclude a customer from the follow-up, or take him in again",
     request_body = ExcludeInput,
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "OK"), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
 )]
 pub async fn exclude<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
@@ -492,7 +492,7 @@ pub async fn exclude<A: AppStateInterface>(
     summary = "The note on a customer's follow-up (e.g. a payment promise)",
     request_body = NoteInput,
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "OK"), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
 )]
 pub async fn note<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
@@ -514,7 +514,7 @@ pub async fn note<A: AppStateInterface>(
     summary = "Block an item from the follow-up (disputed), or release it",
     request_body = BlockInput,
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "OK"), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
+    responses((status = 200, description = "OK", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::common::dto::EmptyType>), (status = 401, description = "Authentication required"), (status = 422, description = "Refused by a rule"))
 )]
 pub async fn block<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,

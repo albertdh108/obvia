@@ -59,9 +59,11 @@ pub struct Charges {
     /// The interest runs from this date (inclusive).
     pub interest_from: Option<NaiveDate>,
     pub days: i64,
+    #[serde(serialize_with = "crate::common::types::amount::serialize_money")]
     #[schema(value_type = String)]
     pub interest: BigDecimal,
     /// The fixed indemnity (enterprises) or lump sum (consumers).
+    #[serde(serialize_with = "crate::common::types::amount::serialize_money")]
     #[schema(value_type = String)]
     pub indemnity: BigDecimal,
     /// The rate(s) used, e.g. "10.5".

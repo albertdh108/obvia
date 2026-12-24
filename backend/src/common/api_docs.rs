@@ -514,7 +514,7 @@ mod tests {
         let document = serde_json::to_value(ApiDoc::openapi()).unwrap();
         assert_local_references_resolve(&document, &document);
         let paths = document["paths"].as_object().unwrap();
-        assert_eq!(paths.len(), 294);
+        assert_eq!(paths.len(), 314);
         for (prefix, expected_count) in [
             ("/api/auth/", 8),
             ("/api/users/", 6),
@@ -545,6 +545,8 @@ mod tests {
             ("/api/opening_balances/", 6),
             ("/api/payments/", 10),
             ("/api/batch_payments/", 12),
+            ("/api/followup/", 14),
+            ("/api/partner_reports/", 6),
             ("/api/activity_feed/", 1),
             ("/api/address/", 1),
             ("/api/comments/", 2),

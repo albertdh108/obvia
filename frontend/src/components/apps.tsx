@@ -20,6 +20,9 @@
 import type { ParseKeys } from "i18next";
 import {
     Banknote,
+    BellRing,
+    BookUser,
+    Hourglass,
     BookOpen,
     Building,
     Boxes,
@@ -143,10 +146,22 @@ export const APPS: AppDefinition[] = [
             },
             { url: "/szamla/lista", label: "nav.invoices", icon: Receipt },
             {
+                url: "/fizetesi-felszolitas/lista",
+                label: "nav.followup",
+                icon: BellRing,
+            },
+            {
                 url: "/vevo/lista",
                 label: "nav.customers",
                 icon: UsersRound,
                 link: true,
+            },
+            {
+                url: "/vevo-korosites",
+                label: "nav.aged_receivable",
+                icon: Hourglass,
+                link: true,
+                group: "nav.reporting",
             },
         ],
     },
@@ -185,6 +200,13 @@ export const APPS: AppDefinition[] = [
                 url: "/vamaru-nyilatkozat/lista",
                 label: "nav.import_declarations",
                 icon: ScrollText,
+            },
+            {
+                url: "/szallito-korosites",
+                label: "nav.aged_payable",
+                icon: Hourglass,
+                link: true,
+                group: "nav.reporting",
             },
         ],
     },
@@ -331,6 +353,21 @@ export const APPS: AppDefinition[] = [
                 label: "nav.trial_balance",
                 icon: Scale,
                 also: ["/fokonyvi-karton"],
+            },
+            {
+                url: "/vevo-korosites",
+                label: "nav.aged_receivable",
+                icon: Hourglass,
+            },
+            {
+                url: "/szallito-korosites",
+                label: "nav.aged_payable",
+                icon: Hourglass,
+            },
+            {
+                url: "/partnerkarton",
+                label: "nav.partner_ledger",
+                icon: BookUser,
             },
             {
                 url: "/eves-beszamolo",

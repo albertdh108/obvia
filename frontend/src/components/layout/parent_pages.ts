@@ -51,6 +51,7 @@ const LIST_TITLES = {
     "kifizetes-koteg": "breadcrumb.batch_payment.list",
     "peppol-postafiok": "breadcrumb.peppol_inbox",
     "afa-bevallas": "breadcrumb.vat_return.list",
+    "fizetesi-felszolitas": "breadcrumb.followup.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {
@@ -91,6 +92,16 @@ export function parentPages(
     if (record && record[1] in LIST_TITLES) {
         const base = record[1] as keyof typeof LIST_TITLES;
         return [start, { label: t(LIST_TITLES[base]), to: `/${base}/lista` }];
+    }
+    // The levels of the follow-up are opened from its list.
+    if (pathname.startsWith("/fizetesi-felszolitas/szintek")) {
+        return [
+            start,
+            {
+                label: t("breadcrumb.followup.list"),
+                to: "/fizetesi-felszolitas/lista",
+            },
+        ];
     }
     // The general ledger card is opened from the trial balance.
     if (pathname.startsWith("/fokonyvi-karton")) {
