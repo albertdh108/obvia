@@ -211,6 +211,24 @@ const DeliveriesList = lazy(
 const DeliveriesView = lazy(
     () => import("@/components/modules/deliveries/View"),
 );
+const StockValuationReport = lazy(
+    () => import("@/components/modules/stock_valuation/Report"),
+);
+const StockValuationSettings = lazy(
+    () => import("@/components/modules/stock_valuation/Settings"),
+);
+const LandedCostList = lazy(
+    () => import("@/components/modules/stock_valuation/LandedCostList"),
+);
+const LandedCostEdit = lazy(
+    () => import("@/components/modules/stock_valuation/LandedCostEdit"),
+);
+const AssetList = lazy(() => import("@/components/modules/assets/List"));
+const AssetEdit = lazy(() => import("@/components/modules/assets/Edit"));
+const AssetModels = lazy(() => import("@/components/modules/assets/Models"));
+const AssetRegister = lazy(
+    () => import("@/components/modules/assets/Register"),
+);
 const FollowupList = lazy(() => import("@/components/modules/followup/List"));
 const FollowupView = lazy(() => import("@/components/modules/followup/View"));
 const FollowupLevels = lazy(
@@ -408,6 +426,44 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
+    {
+        path: "/keszletertekeles",
+        element: StockValuationReport,
+        isPrivate: true,
+    },
+    {
+        path: "/keszletertekeles/beallitasok",
+        element: StockValuationSettings,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-mellekkoltseg/lista",
+        element: LandedCostList,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-mellekkoltseg/letrehozas",
+        element: LandedCostEdit,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-mellekkoltseg/reszletek/:id",
+        element: LandedCostEdit,
+        isPrivate: true,
+    },
+    { path: "/targyi-eszkoz/lista", element: AssetList, isPrivate: true },
+    { path: "/targyi-eszkoz/letrehozas", element: AssetEdit, isPrivate: true },
+    {
+        path: "/targyi-eszkoz/reszletek/:id",
+        element: AssetEdit,
+        isPrivate: true,
+    },
+    { path: "/eszkozmodell/lista", element: AssetModels, isPrivate: true },
+    {
+        path: "/targyi-eszkoz-nyilvantartas",
+        element: AssetRegister,
+        isPrivate: true,
+    },
     ...crudRoutes("szolgaltatas", ServicesEdit, ServicesList, ServicesView),
     ...crudRoutes(
         "atadas-atvetel",

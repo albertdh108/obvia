@@ -26,6 +26,8 @@ are relied on.
 | Late-payment interest between enterprises: ECB rate plus 8 points, per half year; fixed indemnity of 40 euro per invoice | law of 2 August 2002, art. 5 and 6; rates from the FPS Finance notices in the Belgian Official Gazette | yes, `late_payment.json` (follow-up, `docs/followup.md`); the 2026 rates to verify |
 | Consumer debts: first reminder free, waiting period of 14 calendar days from the working day after an e-mail or the third working day after a letter, damage caps (20 / 30 + 10 % / 65 + 5 %, at most 2 000 euro), interest at most the legal rate of art. 5 | WER book XIX, art. XIX.2-XIX.4 (law of 4 May 2023, in force 1 September 2023) | yes, `late_payment.json`, only when the contract has the damages clause (follow-up setting) |
 | Public holidays (working days): 1 January, Easter Monday, 1 May, Ascension, Whit Monday, 21 July, 15 August, 1 November, 11 November, 25 December | law of 4 January 1974 on public holidays, art. 1 | yes, `backend/src/countries/be/holidays.rs` (Easter computed), for the waiting period of book XIX |
+| Depreciation of fixed assets by companies: from 1 January 2020 prorata temporis in the first year and no degressive method; before, degressive at most twice the linear rate and at most 40 % | WIB 92 art. 196 § 2 and art. 64bis, law of 25 December 2017 (to verify against the coordinated text) | yes, `assets.json` (`docs/assets.md`), checked when an asset is confirmed |
+| Stock and asset accounts: 340 / 6094 for goods, 7630 / 6630 for gains and losses on realisation | KB 21 October 2018, annex 1 (MAR) | yes, `stock_valuation.json`, `assets.json`; to confirm by the accountant |
 
 ## Files
 
@@ -42,6 +44,8 @@ are relied on.
 | `vat_rates.json` | rates installed at onboarding: 21, 12, 6, 0 % and the categories K, AE, G, E with their VATEX code | entries |
 | `address.json` | address format: street, house number, box; four-digit postal code and municipality | – |
 | `nis_countries.json` | Statbel NIS country codes for Belcotax-on-web (a code list, not dated) | – |
+| `stock_valuation.json` | accounts proposed for a valued product category: stock 340, input and output 6094 | – |
+| `assets.json` | dated depreciation rules for companies, gain and loss accounts 7630 / 6630, suggested asset models with MAR accounts and durations | its own entries (`valid_from`, `valid_to`) |
 
 ## What the pack offers
 

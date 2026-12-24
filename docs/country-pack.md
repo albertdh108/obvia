@@ -315,6 +315,8 @@ pub trait CountryPack: Send + Sync {
 | `creditor_reference` | whether a payment communication is a structured creditor reference, and its issuer, for the SEPA file (`docs/payments.md`); default ISO 11649 (RF, issuer ISO) | structured communication (issuer BBA), else RF | RF |
 | `late_payment` | the late-payment rules for the follow-up ([followup.md](followup.md)): dated commercial interest rates per half year, the fixed indemnity for enterprises, the consumer waiting period (in working days, with the public holidays of the pack) and damage caps; `None`: no interest or indemnity on letters | `countries/be/late_payment.json` (law of 2 August 2002, WER book XIX) | none (open point) |
 | `receivable_prefixes`, `payable_prefixes` | the account codes of trade receivables and payables for the aged balances and the partner ledger, besides the accounts of the invoicing settings | 400, 401 / 440, 441 | none (the settings accounts only) |
+| `stock_valuation` | the accounts proposed for a valued product category (stock, input, output) ([stock-valuation.md](stock-valuation.md)); `None`: the user picks them | `countries/be/stock_valuation.json` (340, 6094, 6094) | none |
+| `asset_rules` | dated depreciation rules for companies (degressive allowed, its maximum rate, prorata required), gain and loss accounts, suggested asset models ([assets.md](assets.md)); `None`: no check, no suggestions | `countries/be/assets.json` | none |
 
 ### Manual fields of the VAT return
 

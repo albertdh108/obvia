@@ -30,6 +30,8 @@ import { listMembers } from "@/components/modules/access/lib/admin_slice";
 import { transitionalMembers } from "@/components/modules/access/lib/admin";
 import { toApprove } from "@/components/modules/payments/lib/slice";
 import { count as followupCount } from "@/components/modules/followup/lib/slice";
+import { count as assetCount } from "@/components/modules/assets/lib/api";
+import { count as valuationCount } from "@/components/modules/stock_valuation/lib/api";
 import { list as listVatReturns } from "@/components/modules/vat_returns/lib/slice";
 import {
     formatDate,
@@ -120,6 +122,52 @@ function useFollowupDue(allowed: boolean): number | undefined {
     return allowed ? count : undefined;
 }
 
+/** Assets to confirm and depreciation lines due. */
+function useAssetTodo(allowed: boolean): TodoFacts["assets"] {
+    const dispatch = useAppDispatch();
+    const [todo, setTodo] = useState<TodoFacts["assets"]>(undefined);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(assetCount({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setTodo({
+                        toConfirm: result.data.data.to_confirm,
+                        dueLines: result.data.data.due_lines,
+                    });
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? todo : undefined;
+}
+
+/** Stock movements not valued and layers waiting for an entry. */
+function useValuationTodo(allowed: boolean): TodoFacts["stockValuation"] {
+    const dispatch = useAppDispatch();
+    const [todo, setTodo] = useState<TodoFacts["stockValuation"]>(undefined);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(valuationCount({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setTodo({
+                        pending: result.data.data.pending_movements,
+                        waiting: result.data.data.waiting_entries,
+                    });
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? todo : undefined;
+}
+
 /** The members still on the transitional role lid (overgang). */
 function useTransitional(allowed: boolean): number {
     const dispatch = useAppDispatch();
@@ -162,6 +210,8 @@ export function Todo() {
     const administers = useCan("users", "administer") && company;
     const approves = useCan("payments", "approve") && company;
     const followup = useCan("followup", "view") && company;
+    const assets = useCan("assets", "view") && company;
+    const valuation = useCan("stock_valuation", "view") && company;
     const facts: TodoFacts = {
         drafts: {
             sales: useDraftCount("sales", sales),
@@ -174,6 +224,8 @@ export function Todo() {
         transitional: useTransitional(administers),
         batchesToApprove: useBatchesToApprove(approves),
         followupDue: useFollowupDue(followup),
+        assets: useAssetTodo(assets),
+        stockValuation: useValuationTodo(valuation),
     };
     if (!company) return null;
     const lines = todoLines(facts, formatDate);

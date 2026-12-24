@@ -52,6 +52,8 @@ const LIST_TITLES = {
     "peppol-postafiok": "breadcrumb.peppol_inbox",
     "afa-bevallas": "breadcrumb.vat_return.list",
     "fizetesi-felszolitas": "breadcrumb.followup.list",
+    "beszerzesi-mellekkoltseg": "breadcrumb.landed_cost.list",
+    "targyi-eszkoz": "breadcrumb.asset.list",
 } as const satisfies Record<string, ParseKeys>;
 
 interface ParentPage {
@@ -101,6 +103,13 @@ export function parentPages(
                 label: t("breadcrumb.followup.list"),
                 to: "/fizetesi-felszolitas/lista",
             },
+        ];
+    }
+    // The valuation settings are opened from the valuation report.
+    if (pathname.startsWith("/keszletertekeles/beallitasok")) {
+        return [
+            start,
+            { label: t("nav.stock_valuation"), to: "/keszletertekeles" },
         ];
     }
     // The general ledger card is opened from the trial balance.

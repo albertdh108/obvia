@@ -245,4 +245,34 @@ describe("the lines of to do", () => {
             ),
         ).toEqual([]);
     });
+
+    it("shows the assets to confirm, the depreciation due and the stock waiting", () => {
+        const lines = todoLines(
+            {
+                drafts: {},
+                vat: null,
+                transitional: 0,
+                assets: { toConfirm: 2, dueLines: 5 },
+                stockValuation: { pending: 1, waiting: 2 },
+            },
+            (date) => date,
+        );
+        expect(lines.map((line) => [line.key, line.to, line.values])).toEqual([
+            ["assets_to_confirm", "/targyi-eszkoz/lista", { count: 2 }],
+            ["depreciation_due", "/targyi-eszkoz/lista", { count: 5 }],
+            ["stock_valuation", "/keszletertekeles", { count: 3 }],
+        ]);
+        expect(
+            todoLines(
+                {
+                    drafts: {},
+                    vat: null,
+                    transitional: 0,
+                    assets: { toConfirm: 0, dueLines: 0 },
+                    stockValuation: { pending: 0, waiting: 0 },
+                },
+                (date) => date,
+            ),
+        ).toEqual([]);
+    });
 });

@@ -171,19 +171,18 @@ pub fn periods(from: NaiveDate, end: NaiveDate, params: &Params) -> Vec<(NaiveDa
     out
 }
 
-/// The weight of a period: its days (daily), or the part of a whole
-/// period it covers (none).
+/// The weight of a period: the part of a whole period it covers (Odoo's
+/// "constant periods"): a whole period weighs 1, the first and the last
+/// period by their days. With prorata per day the first period starts on
+/// the prorata date; without, on the first day of its period. So a whole
+/// year always carries the same amount (Belgian practice: the first year
+/// prorata temporis, then whole annuities, the rest in the last year).
 fn weight(period: (NaiveDate, NaiveDate), params: &Params) -> BigDecimal {
-    match params.prorata {
-        Prorata::Daily => BigDecimal::from(days(period.0, period.1)),
-        Prorata::None => {
-            let full = days(
-                period_start(period.0, params.period_months, params.year_end),
-                period_end(period.0, params.period_months, params.year_end),
-            );
-            BigDecimal::from(days(period.0, period.1)) / BigDecimal::from(full)
-        }
-    }
+    let full = days(
+        period_start(period.0, params.period_months, params.year_end),
+        period_end(period.0, params.period_months, params.year_end),
+    );
+    BigDecimal::from(days(period.0, period.1)) / BigDecimal::from(full)
 }
 
 /// The part of a fiscal year the periods cover (1: the whole year).
@@ -371,41 +370,45 @@ mod tests {
         );
     }
 
-    /// OCA `test_12_prorata_days_calc`: 3333 over 5 years from 7 July 2019,
-    /// monthly, per day: each line its days times 3333 / 1827, the last
-    /// 11.05.
+    /// Monthly, prorata per day (Odoo: constant periods): 3333 over 60
+    /// months from 7 July 2019 is 55.55 a month; July 2019 has 25 of its
+    /// 31 days, July 2024 the rest (6 days).
     #[test]
-    fn oca_prorata_days_calc() {
+    fn monthly_prorata_in_constant_periods() {
         let p = params(Method::Linear, 1, Prorata::Daily, "0", "0");
         let end = end_date(d("2019-07-07"), 60, &p);
         assert_eq!(end, d("2024-07-06"));
-        assert_eq!(days(d("2019-07-07"), end), 1827);
         let lines = board(d("2019-07-07"), end, &m("3333"), &p);
         assert_eq!(lines.len(), 61);
-        let daily = m("3333") / m("1827");
-        for line in &lines[..9] {
-            assert_eq!(
-                line.amount,
-                money(&(BigDecimal::from(days(line.start, line.date)) * &daily))
-            );
-        }
-        assert_eq!(lines.last().unwrap().amount, m("11.05"));
+        assert_eq!(lines[0].amount, m("44.80"));
+        assert!(lines[1..60].iter().all(|l| l.amount == m("55.55")));
+        assert_eq!(lines[60].amount, m("10.75"));
         assert_eq!(amounts(&lines).iter().sum::<BigDecimal>(), m("3333.00"));
     }
 
-    /// Bought on 1 April, 5 years linear per day, yearly lines: the first
-    /// year has 275 of the 1826 days (2028 is a leap year).
+    /// Bought on 1 April, 10000 over 5 years linear, prorata per day,
+    /// yearly lines: the first year 275 of its 365 days of 2000, then
+    /// whole years of 2000 (also the leap year 2028), the rest (90 days)
+    /// in 2031.
     #[test]
     fn a_purchase_in_the_middle_of_the_year() {
         let p = params(Method::Linear, 12, Prorata::Daily, "0", "0");
         let end = end_date(d("2026-04-01"), 5, &p);
         assert_eq!(end, d("2031-03-31"));
         let lines = board(d("2026-04-01"), end, &m("10000"), &p);
-        assert_eq!(lines.len(), 6);
-        assert_eq!(lines[0].amount, m("1506.02"));
+        assert_eq!(
+            amounts(&lines),
+            [
+                m("1506.85"),
+                m("2000.00"),
+                m("2000.00"),
+                m("2000.00"),
+                m("2000.00"),
+                m("493.15")
+            ]
+        );
         assert_eq!(lines[0].date, d("2026-12-31"));
         assert_eq!(lines[5].date, d("2031-03-31"));
-        assert_eq!(amounts(&lines).iter().sum::<BigDecimal>(), m("10000.00"));
     }
 
     #[test]

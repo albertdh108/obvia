@@ -160,9 +160,11 @@ async fn a_purchase_in_the_middle_of_the_year_the_job_and_a_sale_with_a_gain() {
     );
     let total: BigDecimal = asset.lines.iter().map(|l| l.amount.clone()).sum();
     assert_eq!(total, m("3000.00"));
-    // 261 of 1096 days in 2026.
+    assert_eq!(asset.lines[1].amount, m("1000.00"));
+    assert_eq!(asset.lines[2].amount, m("1000.00"));
+    // 1000 a year; 2026 has 261 of its 365 days.
     let first = asset.lines[0].amount.clone();
-    assert_eq!(first, m("714.42"));
+    assert_eq!(first, m("715.07"));
     // Confirming posts nothing.
     assert_eq!(balance(&mut conn, EXPENSE, "2029-12-31").await, m("0"));
 
@@ -198,7 +200,7 @@ async fn a_purchase_in_the_middle_of_the_year_the_job_and_a_sale_with_a_gain() {
         ("close", Some("sold"))
     );
     let year_2027 = &sold.depreciated - &first;
-    assert_eq!(year_2027, m("495.44"));
+    assert_eq!(year_2027, m("495.89"));
     let book = m("3000") - &sold.depreciated;
     assert_eq!(sold.book_value, book);
     assert_eq!(

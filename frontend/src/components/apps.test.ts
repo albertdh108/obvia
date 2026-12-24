@@ -127,6 +127,14 @@ describe("the apps", () => {
         expect(appOfPath("/szamlazando-rendeles")).toBe("sales");
         expect(appOfPath("/szallitolevel/reszletek/1")).toBe("inventory");
         expect(appOfPath("/fokonyvi-karton")).toBe("reports");
+        expect(appOfPath("/keszletertekeles")).toBe("inventory");
+        expect(appOfPath("/keszletertekeles/beallitasok")).toBe("inventory");
+        expect(appOfPath("/beszerzesi-mellekkoltseg/reszletek/1")).toBe(
+            "inventory",
+        );
+        expect(appOfPath("/targyi-eszkoz/reszletek/1")).toBe("accounting");
+        expect(appOfPath("/eszkozmodell/lista")).toBe("accounting");
+        expect(appOfPath("/targyi-eszkoz-nyilvantartas")).toBe("reports");
         expect(appOfPath("/vevo/letrehozas", "?role=supplier")).toBe(
             "contacts",
         );
@@ -248,6 +256,39 @@ describe("the tiles", () => {
                 (item) => item.url,
             ),
         ).toContain("/szallitolevel/lista");
+        // Decision 29 (proposed): no valuation, no prices.
+        expect(
+            visibleAppItems(appById("inventory"), context(MAGAZIJN)).map(
+                (item) => item.url,
+            ),
+        ).not.toContain("/keszletertekeles");
+    });
+
+    it("show the valuation and the assets by their own permissions", () => {
+        const inventory = visibleAppItems(
+            appById("inventory"),
+            context(["stock_valuation:view"]),
+        ).map((item) => item.url);
+        expect(inventory).toEqual([
+            "/keszletertekeles",
+            "/beszerzesi-mellekkoltseg/lista",
+        ]);
+        const accounting = visibleAppItems(
+            appById("accounting"),
+            context(["assets:view"]),
+        ).map((item) => item.url);
+        expect(accounting).toEqual([
+            "/targyi-eszkoz/lista",
+            "/eszkozmodell/lista",
+        ]);
+        const reports = visibleAppItems(
+            appById("reports"),
+            context(["assets:view", "stock_valuation:view"]),
+        ).map((item) => item.url);
+        expect(reports).toEqual([
+            "/keszletertekeles",
+            "/targyi-eszkoz-nyilvantartas",
+        ]);
     });
 
     it("show the services to whoever may see products, in the stock app", () => {

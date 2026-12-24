@@ -199,6 +199,10 @@ export interface TodoFacts {
     batchesToApprove?: number;
     /** Customers a follow-up is due for (only with followup:view). */
     followupDue?: number;
+    /** Assets to confirm and depreciation lines due (assets:view). */
+    assets?: { toConfirm: number; dueLines: number };
+    /** Stock movements not valued and layers waiting (stock_valuation:view). */
+    stockValuation?: { pending: number; waiting: number };
 }
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
@@ -262,6 +266,36 @@ export function todoLines(
             to: "/fizetesi-felszolitas/lista",
             text: "todo.followup_due",
             values: { count: facts.followupDue },
+        });
+    }
+    if (facts.assets !== undefined && facts.assets.toConfirm > 0) {
+        lines.push({
+            key: "assets_to_confirm",
+            to: "/targyi-eszkoz/lista",
+            text: "todo.assets_to_confirm",
+            values: { count: facts.assets.toConfirm },
+        });
+    }
+    if (facts.assets !== undefined && facts.assets.dueLines > 0) {
+        lines.push({
+            key: "depreciation_due",
+            to: "/targyi-eszkoz/lista",
+            text: "todo.depreciation_due",
+            values: { count: facts.assets.dueLines },
+        });
+    }
+    if (
+        facts.stockValuation !== undefined &&
+        facts.stockValuation.pending + facts.stockValuation.waiting > 0
+    ) {
+        lines.push({
+            key: "stock_valuation",
+            to: "/keszletertekeles",
+            text: "todo.stock_valuation_waiting",
+            values: {
+                count:
+                    facts.stockValuation.pending + facts.stockValuation.waiting,
+            },
         });
     }
     if (facts.transitional > 0) {

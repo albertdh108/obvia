@@ -54,6 +54,8 @@ export const MODULES = [
     "warehouses",
     "stock",
     "stock_reservations",
+    "stock_valuation",
+    "assets",
     "work",
 ] as const;
 
@@ -141,6 +143,11 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     "afa-lista": "vat_listings",
     "fiche-28150": "fiches_28150",
     "eves-beszamolo": "annual_accounts",
+    keszletertekeles: "stock_valuation",
+    "beszerzesi-mellekkoltseg": "stock_valuation",
+    "targyi-eszkoz": "assets",
+    eszkozmodell: "assets",
+    "targyi-eszkoz-nyilvantartas": "assets",
 };
 
 /** Pages under a segment that belong to another module. */

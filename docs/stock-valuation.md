@@ -1,0 +1,104 @@
+# Stock valuation
+
+Point 5 of the plan, first half: the value of the stock (FIFO, average cost,
+standard price), the entries it makes, landed costs, and the Stock Valuation
+report. Built on 24 December 2026 (branch `assets`). The fixed assets are in
+[assets.md](assets.md).
+
+The flow and the names follow Odoo 18 Community, modules `stock_account` and
+`stock_landed_costs` (LGPL-3.0). Their logic and test cases were read and
+rebuilt in Rust; no code is copied or translated (`THIRD_PARTY_NOTICES.md`).
+The Belgian accounts come from the country pack
+(`countries/be/stock_valuation.json`).
+
+## Screens
+
+| Screen | Where | Path |
+|---|---|---|
+| Voorraadwaardering (report at a date, layers per product, CSV, PDF, closing entry) | Voorraad > Waardering; Rapporten > Waardering | `/keszletertekeles` |
+| Instellingen (start date, journal, categories, products, opening stock) | from the report | `/keszletertekeles/beallitasok` |
+| Bijkomende kosten (landed costs) | Voorraad > Waardering | `/beszerzesi-mellekkoltseg/lista` |
+| "Voorraadbewegingen die wachten op waardering of boeking: n" | Te doen (dashboard), with stock_valuation.view | |
+
+## Odoo and Obvia
+
+| Odoo | Obvia |
+|---|---|
+| Product category: costing method Standard Price, First In First Out (FIFO), Average Cost (AVCO) | `stock_valuation_categories.cost_method`: `standard`, `fifo`, `average`; one category is the default for products without one |
+| Inventory valuation: Manual, Automated | `valuation`: `periodic` (manual: no entry per movement, a closing entry from the report) and `perpetual` (automated: an entry per layer); default periodic |
+| Stock Valuation Account, Stock Input Account, Stock Output Account | per category; the pack proposes 340, 6094, 6094 |
+| Stock Journal "Inventory Valuation" | the journal of the settings (a miscellaneous journal) |
+| `stock.valuation.layer`: quantity, unit cost, value, remaining quantity and value | `stock_valuation_layers`, one per valued movement; value-only layers (quantity 0) for a price difference, a landed cost, the correction of negative stock |
+| Cost (`standard_price`) | `stock_valuation_products.cost`: set by hand for standard, computed for FIFO and AVCO |
+| Internal transfer: no layer | a transfer between warehouses gets no layer |
+| Return of a delivery valued at its origin move | a return on a delivery note comes back at the value it went out at |
+| Negative stock: out at the last FIFO cost, corrected at the next receipt | the same (ported test `test_fifo_perpetual_1`) |
+| Price difference on a vendor bill linked to a receipt | an action on a receipt layer: the part still in stock goes to the layer, the part sold to the output account |
+| Landed costs: Equal, By Quantity, By Current Cost, By Weight, By Volume; Validate; valuation adjustments | `landed_costs` with lines, receipts and adjustments; the same five split methods; Draft, Posted, Cancelled |
+| Inventory > Reporting > Stock Valuation, at a date | the report: per product the sum of its layers up to the date, per warehouse, per category, and the stock accounts against the books |
+
+A movement is valued once: a job (every 10 minutes, and right after a
+stock movement) values the movements not valued yet in the order they were
+made, under one lock per company; repeating it does nothing
+(`stock_valuation_movements`). An incoming movement is valued at its unit
+price, or the product's cost when it has none. A valued movement can no
+longer be deleted.
+
+## Starting
+
+Nothing changes for a company until it sets a start date in the settings:
+only movements from that date on are valued. The stock already on hand on
+that day comes in through the opening stock screen (proposed per product
+with the quantity on hand, the unit cost filled in by the user): one layer
+per product on the start date. For automated categories the opening is
+booked only when asked: usually the stock account already holds the
+balance. Nothing is back-filled automatically.
+
+## Entries
+
+| Event | Automated (perpetual) | Manual (periodic) |
+|---|---|---|
+| Receipt | Dr stock (340), Cr input (6094) | none |
+| Delivery | Dr output (6094), Cr stock (340) | none |
+| Price difference | Dr/Cr stock for the part in stock, output for the part sold, against the input account | the layer only |
+| Landed cost (validate) | Dr stock, Cr the account of each cost line (or the input account); the part already delivered on to output | the layers only |
+| Closing at a date | not needed | one entry per stock account: report value minus book balance, against the stock variation account (kind `stock_closing`) |
+
+The vendor bill stays on 604 as today. With 340 and 6094 on both sides,
+604 + 6094 is the cost of goods sold (the usual Belgian practice of small
+companies, which close with 34 / 6094 once a year).
+
+## Deviations from Odoo
+
+| Odoo | Obvia | Why |
+|---|---|---|
+| Valuation from the first movement | off until a start date; opening stock explicit | existing companies have stock and balances already |
+| Value per location (FIFO per location in some versions) | value per warehouse = quantity in the warehouse x the product's average unit value | the layers are per product, as in Odoo 18; enough for the report |
+| Price difference automatic when the bill is posted | a manual action, once per receipt | purchase invoices are not linked to receipts yet (open point of 3 Dec 2026) |
+| Landed costs on any receipt | only on FIFO and AVCO receipts | a standard price does not change (Odoo adds landed costs only to FIFO and AVCO products too) |
+| Stock entries in a locked period | moved to the first open day; with no open fiscal year the layer waits | as the other generated entries (VAT lock) |
+| Reversing a valuation entry in the journal | refused: module entries are corrected in their module (`REVERSE_MODULE_ENTRY`) | keeps the layers and the books equal |
+| Anglo-Saxon accounting (stock output to cost of goods sold at invoice time) | not built | the Belgian MAR books the variation on 6094 |
+| Lots and serial numbers, consignment, multi-company | not built | not used |
+
+## Tests
+
+| What | Where |
+|---|---|
+| FIFO, AVCO, standard, negative stock, returns; ported Odoo cases `test_fifo_perpetual_1`, `test_fifo_perpetual_3`, `test_fifo_negative_1`, `test_average_perpetual_1` | `backend/src/tenant/stock_valuation/engine.rs` |
+| Landed cost split methods, the two-receipt case of Odoo's landed cost tests | `backend/src/tenant/stock_valuation/landed.rs` |
+| End to end on a database: start date, opening, receipts and deliveries, entries, price difference, landed cost, report equal to the books, closing, the reversal guard | `backend/src/tenant/stock_valuation/db_tests.rs` |
+| Rights | `access/roles.rs` (`valuation_and_asset_rights`), `enforce_tests`, `testing/permissions.txt` |
+
+## Open questions for the accountant
+
+1. Accounts 340 and 6094 for stock, input and output (Obvia's choice in
+   the pack). Other goods (raw materials 300/6091, finished goods 330/71)
+   are set per category by hand.
+2. Periodic by default, automated by choice. Is the closing entry (report
+   minus books against 6094) the entry the accountant makes today?
+3. The opening stock is not booked by default (the balance is assumed on
+   340 already). Right for a company that starts mid-year?
+4. FIFO is the default method. LIFO is not offered (allowed in Belgium,
+   KB 30 January 2001 art. 43; to verify).
+5. Write-downs of stock (6311/3409) are not built: entered by hand.
