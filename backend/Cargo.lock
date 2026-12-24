@@ -2524,6 +2524,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "obvia-pack-freedonia"
+version = "0.37.0"
+dependencies = [
+ "chrono",
+ "obvia",
+ "pretty_assertions",
+ "serde_json",
+]
+
+[[package]]
 name = "obvia-partner-reports"
 version = "0.37.0"
 dependencies = [

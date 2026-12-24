@@ -42,6 +42,7 @@ pub mod onboarding;
 mod onboarding_tests;
 pub mod repository;
 pub mod routes;
+pub mod sdk;
 pub mod setup;
 pub mod valuation;
 
@@ -52,7 +53,7 @@ use crate::tenant::vat_return::pack::{Pack as VatReturnPack, party_country};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, RwLock};
 
 /// `countries/<cc>/pack.json`: what the pack is and whether it can be
 /// chosen for a company.
@@ -272,12 +273,18 @@ impl CountryPack for Unsupported {
     }
 }
 
-static PACKS: &[&dyn CountryPack] = &[
+/// The packs built into the core (Cargo features `be`, `hu`).
+static BUILT_IN: &[&dyn CountryPack] = &[
     #[cfg(feature = "be")]
     &be::Belgium,
     #[cfg(feature = "hu")]
     &hu::Hungary,
 ];
+
+/// The packs registered by pack crates through the SDK
+/// ([`sdk::register`]).
+static REGISTERED: LazyLock<RwLock<Vec<&'static dyn CountryPack>>> =
+    LazyLock::new(|| RwLock::new(Vec::new()));
 
 /// The pack of companies whose country is not known.
 pub static LEGACY: &dyn CountryPack = &Legacy;
@@ -291,9 +298,8 @@ pub fn pack(country: &str) -> &'static dyn CountryPack {
     if country.is_empty() {
         return LEGACY;
     }
-    PACKS
-        .iter()
-        .copied()
+    packs()
+        .into_iter()
         .find(|p| p.country() == country)
         .unwrap_or(UNSUPPORTED)
 }
@@ -305,12 +311,18 @@ pub fn is_legacy(pack: &dyn CountryPack) -> bool {
 
 /// The packs a new company can choose.
 pub fn selectable() -> Vec<&'static dyn CountryPack> {
-    PACKS.iter().copied().filter(|p| p.selectable()).collect()
+    packs().into_iter().filter(|p| p.selectable()).collect()
 }
 
-/// Every pack (without the legacy pack), also those not offered yet.
-pub fn packs() -> &'static [&'static dyn CountryPack] {
-    PACKS
+/// Every pack (without the legacy pack), also those not offered yet: the
+/// built-in ones, then those registered through the SDK.
+pub fn packs() -> Vec<&'static dyn CountryPack> {
+    let registered = REGISTERED.read().unwrap_or_else(|e| e.into_inner());
+    BUILT_IN
+        .iter()
+        .copied()
+        .chain(registered.iter().copied())
+        .collect()
 }
 
 /// The data of every country folder, also those without a pack yet.

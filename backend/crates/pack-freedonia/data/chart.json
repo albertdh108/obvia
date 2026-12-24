@@ -1,0 +1,15 @@
+[
+  { "code": "1000", "name_nl": "Bank", "name_fr": "Banque", "name_en": "Bank" },
+  { "code": "1100", "name_nl": "Klanten", "name_fr": "Clients", "name_en": "Accounts receivable" },
+  { "code": "1200", "name_nl": "Terug te vorderen GST", "name_fr": "TPS à récupérer", "name_en": "GST receivable" },
+  { "code": "1300", "name_nl": "Voorraad", "name_fr": "Stock", "name_en": "Inventory" },
+  { "code": "1900", "name_nl": "Wachtrekening", "name_fr": "Compte d'attente", "name_en": "Suspense" },
+  { "code": "2100", "name_nl": "Leveranciers", "name_fr": "Fournisseurs", "name_en": "Accounts payable" },
+  { "code": "2200", "name_nl": "Te betalen GST", "name_fr": "TPS à payer", "name_en": "GST payable" },
+  { "code": "3000", "name_nl": "Kapitaal", "name_fr": "Capital", "name_en": "Equity" },
+  { "code": "4000", "name_nl": "Verkopen", "name_fr": "Ventes", "name_en": "Sales" },
+  { "code": "4100", "name_nl": "Verkopen export", "name_fr": "Ventes à l'exportation", "name_en": "Export sales" },
+  { "code": "5000", "name_nl": "Aankopen handelsgoederen", "name_fr": "Achats de marchandises", "name_en": "Cost of goods" },
+  { "code": "5100", "name_nl": "Voorraadwijziging", "name_fr": "Variation de stock", "name_en": "Stock movements" },
+  { "code": "6000", "name_nl": "Diensten en diverse goederen", "name_fr": "Services et biens divers", "name_en": "Overheads" }
+]

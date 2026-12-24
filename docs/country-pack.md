@@ -219,6 +219,11 @@ README is written; no article number is written without a source.
 
 ## Design of the code
 
+The trait, its data types, registration by a crate and the conformance
+kit every pack must pass form the Country Pack SDK (ADR 0017): see
+[country-pack-sdk.md](country-pack-sdk.md), with the fictional pack
+Freedonia as worked example.
+
 ### The company's country chooses the pack
 
 Today the country is derived from the company's VAT number, else its address

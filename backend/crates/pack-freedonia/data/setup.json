@@ -1,0 +1,22 @@
+{
+  "setup": {
+    "currency": "FDD",
+    "languages": ["en", "fr"],
+    "chart_template": "freedonia_basic",
+    "identifiers": ["vat_number", "iban"],
+    "accounts": {
+      "receivable": "1100",
+      "revenue": "4000",
+      "vat": "2200",
+      "payable": "2100",
+      "deductible_vat": "1200",
+      "suspense": "1900"
+    },
+    "bank_account": "1000",
+    "time_zone": "Pacific/Auckland",
+    "source": {
+      "law": "Freedonia Goods and Services Tax Act 1933 (fictional)",
+      "note": "Fictional data for the Country Pack SDK; the Freedonian dollar (FDD) is not an ISO 4217 currency."
+    }
+  }
+}

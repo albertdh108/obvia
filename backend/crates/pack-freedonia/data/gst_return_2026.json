@@ -1,0 +1,90 @@
+{
+  "country": "XF",
+  "credit_notes": "negative",
+  "sales": [
+    {
+      "category": "S",
+      "rate": "16",
+      "base": "G1",
+      "vat": "G1T"
+    },
+    {
+      "category": "Z",
+      "base": "G2"
+    },
+    {
+      "category": "E",
+      "base": "G3"
+    }
+  ],
+  "purchases": {
+    "cost_grids": [
+      {
+        "account_prefix": "5",
+        "grid": "G10"
+      },
+      {
+        "account_prefix": "6",
+        "grid": "G11"
+      }
+    ],
+    "deductible_vat": "G20",
+    "goods_account_prefixes": [
+      "5"
+    ],
+    "reverse_charge": [
+      {
+        "region": "NON_EU",
+        "supply": "services",
+        "base": "G12",
+        "vat": "G12T"
+      }
+    ]
+  },
+  "form": {
+    "computed": [
+      "G1",
+      "G1T",
+      "G2",
+      "G3",
+      "G10",
+      "G11",
+      "G12",
+      "G12T",
+      "G20"
+    ],
+    "manual": [
+      "G9"
+    ],
+    "due": [
+      "G1T",
+      "G12T",
+      "G9"
+    ],
+    "deductible": [
+      "G20"
+    ],
+    "balance_due": "G30",
+    "balance_recoverable": "G31",
+    "xml_grids": [],
+    "client_listing_base": [],
+    "client_listing_credit": [],
+    "client_listing_vat": [],
+    "client_listing_credit_vat": [],
+    "client_listing_threshold": "0",
+    "intra_listing": {},
+    "intra_listing_credit": [],
+    "manual_fields": [
+      {
+        "code": "G9",
+        "label": {
+          "en": "Adjustment of earlier periods",
+          "nl": "Correctie van vorige periodes",
+          "fr": "Correction des périodes antérieures",
+          "hu": "Korábbi időszakok helyesbítése"
+        },
+        "signed": true
+      }
+    ]
+  }
+}

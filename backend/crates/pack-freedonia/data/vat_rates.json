@@ -1,0 +1,41 @@
+{
+  "vat_rates": [
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "15",
+      "default": true,
+      "description": { "nl": "GST 15%", "fr": "TPS 15%", "en": "GST 15%", "hu": "GST 15%" },
+      "valid_from": "2000-01-01",
+      "valid_to": "2026-06-30",
+      "source": { "law": "Freedonia GST Act 1933, s. 8 (fictional)" }
+    },
+    {
+      "key": "standard",
+      "category": "S",
+      "rate": "16",
+      "default": true,
+      "description": { "nl": "GST 16%", "fr": "TPS 16%", "en": "GST 16%", "hu": "GST 16%" },
+      "valid_from": "2026-07-01",
+      "source": { "law": "Freedonia GST Amendment Act 2026, s. 2 (fictional)" }
+    },
+    {
+      "key": "zero",
+      "category": "Z",
+      "rate": "0",
+      "default": false,
+      "description": { "nl": "GST 0% (export)", "fr": "TPS 0 % (exportation)", "en": "GST 0% (exports)", "hu": "GST 0% (export)" },
+      "valid_from": "2000-01-01",
+      "source": { "law": "Freedonia GST Act 1933, s. 11 (fictional)" }
+    },
+    {
+      "key": "exempt",
+      "category": "E",
+      "rate": null,
+      "default": false,
+      "description": { "nl": "Vrijgesteld van GST", "fr": "Exonéré de TPS", "en": "Exempt from GST", "hu": "GST-mentes" },
+      "valid_from": "2000-01-01",
+      "source": { "law": "Freedonia GST Act 1933, s. 14 (fictional)" }
+    }
+  ]
+}
