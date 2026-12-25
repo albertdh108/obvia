@@ -353,12 +353,13 @@ impl ProductState {
                 } else {
                     money(&(&remaining_value / &remaining_qty * &take))
                 };
-                // The last part of a negative layer corrects what is left
-                // of its estimate, not a new rounding of it.
+                // A part of a negative layer corrects its share of what is
+                // left of the estimate, the last part all that is left, so
+                // no part corrects more than the estimate holds (issue #9).
                 let estimated = if take == -negative.remaining_qty.clone() {
                     -negative.remaining_value.clone()
                 } else {
-                    money(&(&negative.unit_cost * &take))
+                    money(&(&negative.remaining_value * &take / &negative.remaining_qty))
                 };
                 remaining_qty -= &take;
                 remaining_value -= &real;
@@ -524,6 +525,31 @@ mod tests {
             assert_eq!(split.quantity, d("0"));
             assert_eq!(split.value, d("0"), "{method:?}");
             assert_eq!(split.value, whole.value);
+        }
+    }
+
+    /// Partial covers of a negative layer correct their share of the
+    /// estimate still open: 2 out at 0.0125 (estimate 0.03), five receipts
+    /// of 0.40 at 0 correct 0.01, 0.01, 0, 0.01, 0, never a negative part
+    /// (rounding 0.005 per part would give 0.01 four times and -0.01).
+    #[test]
+    fn partial_covers_never_correct_more_than_the_estimate() {
+        for method in [CostMethod::Fifo, CostMethod::Average] {
+            let mut p = ProductState::new(method, d("0.0125"));
+            assert_eq!(p.outgoing(id(1), &d("2.00")).value, d("0.03"));
+            let mut corrections = Vec::new();
+            for n in 0..5 {
+                let receipt = p.incoming(id(2 + n), &d("0.40"), &d("0"));
+                corrections.push(receipt.vacuum[0].correction.clone());
+            }
+            assert_eq!(
+                corrections,
+                [d("0.01"), d("0.01"), d("0"), d("0.01"), d("0")],
+                "{method:?}"
+            );
+            assert!(p.negatives.is_empty());
+            assert_eq!(p.quantity, d("0"));
+            assert_eq!(p.value, d("0"), "{method:?}");
         }
     }
 
