@@ -65,8 +65,10 @@ jobs:
           script=$PWD/backend/testing/builds/build_profiles.sh
           for side in before after; do
             dir=$PWD
-            [ "$side" = after ] || dir=$RUNNER_TEMP/before
-            cp "$script" "$dir/backend/testing/builds/build_profiles.sh"
+            if [ "$side" = before ]; then
+              dir=$RUNNER_TEMP/before
+              cp "$script" "$dir/backend/testing/builds/build_profiles.sh"
+            fi
             (cd "$dir/backend" && testing/builds/build_profiles.sh "$side" full core be purchase-orders) | tee -a "$RUNNER_TEMP/results.jsonl"
           done
       - name: Screens, production builds
