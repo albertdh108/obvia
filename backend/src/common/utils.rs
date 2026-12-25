@@ -613,6 +613,36 @@ mod tests {
         );
     }
 
+    /// No query finds a reference inside a longer text with SQL `position`
+    /// or `strpos` (issue #9: PAY/2026/10000 inside PAY/2026/100000); a
+    /// reference is compared whole. Rust's `.position(` and SQL's
+    /// `array_position(` are something else.
+    #[test]
+    fn sql_never_matches_a_substring() {
+        let mut wrong = Vec::new();
+        for (path, source) in backend_sources() {
+            let lower = source.to_lowercase();
+            for word in ["position(", "strpos("] {
+                for (start, _) in lower.match_indices(word) {
+                    let before = lower[..start].chars().next_back().unwrap_or(' ');
+                    if before.is_alphanumeric() || before == '_' || before == '.' {
+                        continue;
+                    }
+                    wrong.push(format!(
+                        "{}: {}",
+                        path.display(),
+                        lower[start..].chars().take(40).collect::<String>()
+                    ));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "substring match in SQL:\n{}",
+            wrong.join("\n")
+        );
+    }
+
     /// The SQL rule on PostgreSQL, next to plain lpad that cuts:
     /// OBVIA_TEST_DATABASE_URL=... cargo test sql_document_number -- --ignored
     #[tokio::test]

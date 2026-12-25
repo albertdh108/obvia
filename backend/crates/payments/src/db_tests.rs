@@ -1202,3 +1202,210 @@ async fn bank_matching_does_nothing_while_payments_is_inactive() {
         "{again:?}"
     );
 }
+
+/// The proposals of the payments module for a bank line: (label, reason).
+async fn proposals(conn: &mut PgConnection, line: Uuid) -> Vec<(String, String)> {
+    let line = obvia::tenant::bank_statements::repository::line_on(conn, line)
+        .await
+        .unwrap();
+    crate::matching::suggestions(conn, &line)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|s| (s.label, s.reason))
+        .collect()
+}
+
+/// What the automatic matching of a new statement books, rolled back.
+async fn auto_matched(pool: &PgPool, statement: Uuid) -> i64 {
+    let mut tx = pool.begin().await.unwrap();
+    let matched = auto_match(&mut tx, statement, U1).await.unwrap();
+    tx.rollback().await.unwrap();
+    matched
+}
+
+fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+    list.iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
+}
+
+/// Issue #9: a payment without IBAN and a line without IBAN import fine
+/// and two missing IBANs are no match; a reference matches only whole (the
+/// end-to-end id exactly, or a whole word of the communication), so
+/// PAY/2026/10000 is not found in PAY/2026/100000, nor a batch reference in
+/// a longer one; two payments named on one line are left for the user.
+#[tokio::test]
+#[ignore]
+async fn bank_lines_match_whole_references_and_never_two_missing_ibans() {
+    let Some(pool) = setup().await else { return };
+    let mut c = pool.acquire().await.unwrap();
+    let conn = &mut *c;
+    let raw = |sql: String| sqlx::raw_sql(sqlx::AssertSqlSafe(sql));
+
+    // A manual payment of F1341 (42.00), PAY/2026/10000, without IBAN.
+    let mut input = pay(vec![doc(1)], false);
+    input.payment_method = Some("manual".into());
+    let manual = repo::register(conn, input, today(), U1).await.unwrap()[0];
+    raw(format!(
+        "SET session_replication_role = replica;
+         UPDATE supplier_payments SET reference = 'PAY/2026/10000', creditor_iban = NULL
+         WHERE id = '{manual}';
+         SET session_replication_role = origin;"
+    ))
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let exact = pairs(&[("PAY/2026/10000", "payment_reference")]);
+
+    // The exact end-to-end id, no IBAN on either side: proposed and booked.
+    let (statement, line) = bank_line(conn, 10, "-42.00", Some("PAY/2026/10000"), None).await;
+    assert_eq!(proposals(conn, line).await, exact);
+    assert_eq!(auto_matched(&pool, statement).await, 1);
+    // Nothing but the amount, no IBAN on either side: no proposal.
+    let (statement, line) = bank_line(conn, 11, "-42.00", None, None).await;
+    assert_eq!(proposals(conn, line).await, Vec::new());
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+    // One digit more, with another IBAN: no proposal, nothing booked.
+    let (statement, line) =
+        bank_line(conn, 12, "-42.00", Some("PAY/2026/100000"), Some(IBAN_B)).await;
+    assert_eq!(proposals(conn, line).await, Vec::new());
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+    // In the communication: a whole word only.
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        13,
+        "-42.00",
+        None,
+        None,
+        "Betaling PAY/2026/10000, dank u",
+    )
+    .await;
+    assert_eq!(proposals(conn, line).await, exact);
+    assert_eq!(auto_matched(&pool, statement).await, 1);
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        14,
+        "-42.00",
+        None,
+        None,
+        "PAY/2026/100000 XPAY/2026/10000 PAY/2026/1000",
+    )
+    .await;
+    assert_eq!(proposals(conn, line).await, Vec::new());
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+
+    // Two manual payments of 5.00 (PAY/2026/00002 and 00003).
+    let mut ids = Vec::new();
+    for _ in 0..2 {
+        let mut input = pay(vec![doc(5)], false);
+        input.payment_method = Some("manual".into());
+        input.amount = Some(money("5.00"));
+        ids.push(repo::register(conn, input, today(), U1).await.unwrap()[0]);
+    }
+    let two = pairs(&[
+        ("PAY/2026/00002", "payment_reference"),
+        ("PAY/2026/00003", "payment_reference"),
+    ]);
+    // Both named: two candidates, left for the user.
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        15,
+        "-5.00",
+        None,
+        None,
+        "PAY/2026/00002 PAY/2026/00003",
+    )
+    .await;
+    assert_eq!(proposals(conn, line).await, two);
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+    // The end-to-end id of one, the other in the communication: left too.
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        16,
+        "-5.00",
+        Some("PAY/2026/00002"),
+        None,
+        "PAY/2026/00003",
+    )
+    .await;
+    assert_eq!(proposals(conn, line).await, two);
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+    // Only one named: booked.
+    let (statement, _) = bank_line(conn, 17, "-5.00", Some("PAY/2026/00003"), None).await;
+    assert_eq!(auto_matched(&pool, statement).await, 1);
+
+    // A validated batch of I1642 (11.00), BATCH/OUT/2026/1000.
+    repo::trust_iban(conn, C2C, true, Some(IBAN_B), U3)
+        .await
+        .unwrap();
+    let payment = repo::register(conn, pay(vec![doc(4)], false), today(), U1)
+        .await
+        .unwrap();
+    let batch = repo::create_batch(
+        conn,
+        BatchInput {
+            journal_id: JOURNAL,
+            execution_date: today(),
+            payment_ids: payment,
+        },
+        today(),
+        U1,
+    )
+    .await
+    .unwrap();
+    repo::submit_batch(conn, &Belgium, batch, today(), U1)
+        .await
+        .unwrap();
+    assert_eq!(
+        repo::approve_batch(conn, batch, U2).await.unwrap(),
+        Approval::Approved
+    );
+    repo::validate_batch(conn, &Belgium, batch, today(), U1)
+        .await
+        .unwrap();
+    raw(format!(
+        "SET session_replication_role = replica;
+         UPDATE batch_payments SET reference = 'BATCH/OUT/2026/1000' WHERE id = '{batch}';
+         SET session_replication_role = origin;"
+    ))
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    // A longer reference: only the amount, not booked.
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        18,
+        "-11.00",
+        None,
+        None,
+        "BATCH/OUT/2026/10000",
+    )
+    .await;
+    assert_eq!(
+        proposals(conn, line).await,
+        pairs(&[("BATCH/OUT/2026/1000", "batch_amount")])
+    );
+    assert_eq!(auto_matched(&pool, statement).await, 0);
+    // The whole reference: booked.
+    let (statement, line) = bank_line_in(
+        conn,
+        JOURNAL,
+        19,
+        "-11.00",
+        None,
+        None,
+        "Batch BATCH/OUT/2026/1000.",
+    )
+    .await;
+    assert_eq!(
+        proposals(conn, line).await,
+        pairs(&[("BATCH/OUT/2026/1000", "batch_reference")])
+    );
+    assert_eq!(auto_matched(&pool, statement).await, 1);
+}
