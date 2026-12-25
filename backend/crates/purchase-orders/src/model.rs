@@ -355,7 +355,7 @@ mod tests {
         }
     }
 
-    /// Decision 31 (proposed): the magazijnmedewerker works the receipts
+    /// Decision 31: the magazijnmedewerker works the receipts
     /// and sees no prices. Every receipt route answers with these types
     /// (or a message), so none may carry a price, cost, amount or total.
     #[test]

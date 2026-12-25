@@ -206,7 +206,10 @@ pub fn split_billing(
 }
 
 /// The value of a price difference: `(in stock, out)` for the quantities
-/// of [`split_billing`] at the difference of the unit costs, in cents.
+/// of [`split_billing`] at the difference of the unit costs. The total is
+/// rounded once and split in whole cents by quantity
+/// (`obvia::common::utils::allocate_cents`), so the two parts sum to the
+/// total and neither has the other sign (issue #9).
 pub fn difference_values(
     out_qty: &BigDecimal,
     in_stock_qty: &BigDecimal,
@@ -214,7 +217,10 @@ pub fn difference_values(
     billed_unit_cost: &BigDecimal,
 ) -> (BigDecimal, BigDecimal) {
     let unit = billed_unit_cost - receipt_unit_cost;
-    (cents(&(&unit * in_stock_qty)), cents(&(&unit * out_qty)))
+    let total = cents(&(&unit * (in_stock_qty + out_qty)));
+    let parts =
+        obvia::common::utils::allocate_cents(&total, &[in_stock_qty.clone(), out_qty.clone()]);
+    (parts[0].clone(), parts[1].clone())
 }
 
 #[cfg(test)]
@@ -382,6 +388,25 @@ mod tests {
         assert_eq!(
             difference_values(&out, &stock, &d("10"), &d("12")),
             (d("12.00"), d("8.00"))
+        );
+    }
+
+    /// Rounding each part apart gave 0.01 + 0.01 for a difference of 0.005
+    /// on 1 + 1 (total 0.01), and -0.02 - 0.01 for -0.005 on 3 + 1 (total
+    /// -0.02): the parts now split the rounded total (issue #9).
+    #[test]
+    fn the_parts_split_the_rounded_total() {
+        assert_eq!(
+            difference_values(&d("1"), &d("1"), &d("10"), &d("10.005")),
+            (d("0.01"), d("0.00"))
+        );
+        assert_eq!(
+            difference_values(&d("1"), &d("2"), &d("10"), &d("10.0033")),
+            (d("0.01"), d("0.00"))
+        );
+        assert_eq!(
+            difference_values(&d("1"), &d("3"), &d("10"), &d("9.995")),
+            (d("-0.02"), d("0.00"))
         );
     }
 

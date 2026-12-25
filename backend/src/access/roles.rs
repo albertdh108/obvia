@@ -83,7 +83,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V]),
             (SalesInvoices, &[V, A, E]),
             (PurchaseInvoices, &[V, A, P, E]),
-            // Decision 31 (proposed): purchase orders and receipts, all.
+            // Decision 31: purchase orders and receipts, all.
             (PurchaseOrders, &[V, C, U, D, A, P, E, AD]),
             (Receipts, &[V, C, U, D, P, E]),
             (Peppol, &[V]),
@@ -128,7 +128,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Company, AD),
             (Payments, A),
             (Contacts, A),
-            // Decision 31 (proposed): he views orders and receipts and
+            // Decision 31: he views orders and receipts and
             // matches bills (purchase_invoices), but does not buy or
             // receive.
             (PurchaseOrders, C),
@@ -181,7 +181,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V]),
             (Taxes, &[V]),
             (PurchaseInvoices, &[V, C, U, D]),
-            // Decision 31 (proposed): purchase orders and receipts, all
+            // Decision 31: purchase orders and receipts, all
             // but approving an order above the approval amount.
             (PurchaseOrders, &[V, C, U, D, P, E, AD]),
             (Receipts, &[V, C, U, D, P, E]),
@@ -206,7 +206,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             // note carries what he needs (decision 26). Post: validate
             // and cancel.
             (Deliveries, &[V, U, P]),
-            // Decision 31 (proposed): receipts and returns, without the
+            // Decision 31: receipts and returns, without the
             // orders and without prices (the receipt shows none).
             (Receipts, &[V, C, U, P]),
             (Warehouses, &[V]),
@@ -587,7 +587,7 @@ mod tests {
         assert_eq!(of("magazijnmedewerker"), []);
     }
 
-    /// Decision 31 (proposed): purchase orders and receipts. The
+    /// Decision 31: purchase orders and receipts. The
     /// magazijnmedewerker receives without seeing orders or prices; the
     /// boekhouder only views (he matches bills through purchase_invoices);
     /// only the financieel directeur (and the bedrijfsbeheerder) approve.

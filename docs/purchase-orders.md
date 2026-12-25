@@ -89,7 +89,7 @@ without an order; it refuses a receipt that comes from an order.
 Bills made from an order are ordinary purchase invoices: they go into the
 payables, the SEPA batch payments and the bank matching unchanged.
 
-## Rights (decision 31, proposed)
+## Rights (decision 31, approved by the owner, 25 Dec 2026)
 
 Two permission modules: `purchase_orders` (orders, vendor prices,
 settings) and `receipts` (receipts and returns, no prices). See the table
@@ -125,13 +125,13 @@ No Odoo Enterprise code is used, and no code is translated: the rules are writte
 
 | Odoo | Obvia | Why |
 |---|---|---|
-| Confirmed order lines can be changed (quantities raised, lines added) | lines change only while RFQ; cancel and copy instead | simpler links with receipts and bills; open point |
+| Confirmed order lines can be changed (quantities raised, lines added) | lines change only while RFQ; cancel and copy instead | simpler links with receipts and bills; decided by the owner, 25 Dec 2026 |
 | Print marks the RFQ sent | only sending does | printing is not sending |
 | Over-billing on the received policy is allowed (the bill shows a warning) | refused when the bill is saved and when made final | as our sales orders; the owner asked to warn or block |
-| No price tolerance in Community (Enterprise/OCA) | tolerance setting, warn or refuse | asked by the owner |
+| No price tolerance in Community (Enterprise/OCA) | tolerance setting per company, 2 % by default, warn or refuse | asked by the owner; default decided 25 Dec 2026 |
 | Credit note with a price difference (reversed bill) | no automatic price difference on credit notes | rare; the accountant books it by hand |
-| Multi-currency orders and vendor prices | only the company currency | the bills in another currency are an open point of purchases |
-| Purchase agreements (blanket orders, calls for tender) | not built | open point |
+| Multi-currency orders and vendor prices | only the company currency | later, with foreign currency in the stock valuation (owner, 25 Dec 2026) |
+| Purchase agreements (blanket orders, calls for tender) | not built | not for now (owner, 25 Dec 2026) |
 | Receipts with routes (2 or 3 steps), lots and serials | one step, no lots | not in Obvia's stock |
 | Returns valued at the receipt's cost | at the normal FIFO/AVCO cost out | the stock valuation values every out movement the same way; an open question for the accountant |
 | Price difference account for standard cost | no difference booked for standard cost and manual valuation | open question for the accountant |
@@ -159,14 +159,19 @@ four; `total_price` is recomputed, existing values unchanged). Safe on
 companies with data; the down migration removes everything again and keeps
 the stock movements.
 
+## Decided (owner, 25 Dec 2026)
+
+| Question | Decision |
+|---|---|
+| Rights | decision 31 approved ([access-control.md](access-control.md)) |
+| Change a confirmed order (raise a quantity, add a line) | no: a confirmed order stays as it is; cancel it and make a new one |
+| Purchase agreements (blanket orders, calls for tender) | not for now |
+| Orders and vendor prices in another currency | later, together with foreign currency in the stock valuation |
+| Price tolerance | 2 % by default, set per company in the purchase settings (warn or refuse) |
+
 ## Open points
 
 | Point | For |
 |---|---|
-| Decision 31 (rights) | owner |
-| Change a confirmed order (raise a quantity, add a line) | owner |
-| Purchase agreements (blanket orders, calls for tender) | owner, when needed |
-| Orders and vendor prices in another currency | owner, with the bills in foreign currency |
-| A product setting for the control policy (Odoo `purchase_method` per product) | owner |
+| A product setting for the control policy (Odoo `purchase_method` per product) | owner, when needed |
 | Price difference on credit notes and for standard cost; value of a return (receipt cost or FIFO) | accountant |
-| Price tolerance default 2 %: right for LPI? | owner and accountant |

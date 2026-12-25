@@ -205,7 +205,7 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         Module::PurchaseInvoices,
         &[View, Create, Update, Delete, Approve, Post, Export],
     ),
-    // Purchase orders (decision 31, proposed): create, update and delete
+    // Purchase orders (decision 31): create, update and delete
     // requests for quotation and vendor prices; approve: confirm an order
     // above the approval amount; post: confirm, send, lock, unlock and
     // cancel; administer: the purchase settings.
@@ -215,7 +215,7 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
             View, Create, Update, Delete, Approve, Post, Export, Administer,
         ],
     ),
-    // Receipts and returns of purchase orders (decision 31, proposed):
+    // Receipts and returns of purchase orders (decision 31):
     // create a receipt or a return, update its quantities, delete a ready
     // one, post: validate.
     (

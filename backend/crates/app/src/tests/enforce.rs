@@ -336,7 +336,7 @@ async fn sample_routes_per_role() {
         ("magazijnmedewerker", Deliveries, Post, true),
         ("magazijnmedewerker", SalesOrders, View, false),
         ("magazijnmedewerker", Contacts, View, false),
-        // Decision 31 (proposed): purchase orders and receipts.
+        // Decision 31: purchase orders and receipts.
         ("aankoper", PurchaseOrders, Post, true),
         ("aankoper", PurchaseOrders, Approve, false),
         ("aankoper", Receipts, Post, true),
@@ -369,7 +369,7 @@ async fn sample_routes_per_role() {
     }
 }
 
-/// Decision 31 (proposed): the magazijnmedewerker reaches the receipts
+/// Decision 31: the magazijnmedewerker reaches the receipts
 /// and returns (which carry no prices: `obvia-purchase-orders`
 /// `model::tests`), and none of the routes of orders, vendor prices or
 /// bills, where the prices are.
@@ -1150,7 +1150,7 @@ const WORKSHEET_CHOICE: &[(&str, &str)] = &[(
     "/api/inventory_movements/select_list?list=worksheets",
 )];
 /// The purchase app: requests for quotation, orders, vendor prices, the
-/// bills of an order (decision 31, proposed).
+/// bills of an order (decision 31).
 const PURCHASE_ORDER_SCREENS: &[(&str, &str)] = &[
     ("GET", "/api/purchase_orders/list"),
     ("GET", "/api/purchase_orders/get"),
@@ -1181,7 +1181,7 @@ const RECEIPT_SCREENS: &[(&str, &str)] = &[
     ("GET", "/api/purchase_receipts/print"),
     ("GET", "/api/warehouses/list"),
 ];
-/// The boekhouder matches bills against orders (decision 31, proposed).
+/// The boekhouder matches bills against orders (decision 31).
 const BILL_MATCHING: &[(&str, &str)] = &[
     ("GET", "/api/purchase_orders/list"),
     ("GET", "/api/purchase_orders/get"),

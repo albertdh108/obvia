@@ -26,7 +26,7 @@ use obvia::common::AppStateInterface;
 use obvia::manager::auth::middleware::require_auth;
 use std::sync::Arc;
 
-/// The routes of purchase orders (decision 31, proposed). Orders and
+/// The routes of purchase orders (decision 31). Orders and
 /// vendor prices need the module `purchase_orders`: view (also print),
 /// create, update (a request for quotation, setting a cancelled order
 /// back, vendor prices), delete, post (confirm, send, cancel, lock,
