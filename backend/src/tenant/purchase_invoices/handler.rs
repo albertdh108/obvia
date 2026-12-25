@@ -23,6 +23,7 @@ use crate::common::extractors::{ClientContext, UserInput, ValidJson};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
 use crate::common::service::BaseService;
+use crate::common::upload::UPLOAD_INVALID;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::invoicing_settings::dto::UUID_INVALID;
@@ -46,7 +47,6 @@ use uuid::Uuid;
 
 pub const PURCHASE_INVOICE_DELETED: &str = "A beszerzési számla törlése sikeresen megtörtént";
 pub const ATTACHMENT_DELETED: &str = "A melléklet törölve";
-pub const UPLOAD_INVALID: &str = "Hibás feltöltés";
 
 #[utoipa::path(
     get, path = "/api/purchase_invoices/get", tag = "Purchases",

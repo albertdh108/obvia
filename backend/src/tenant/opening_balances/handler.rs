@@ -22,6 +22,7 @@ use crate::common::dto::SimpleMessageResponse;
 use crate::common::extractors::{ClientContext, ValidJson};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::service::BaseService;
+use crate::common::upload::UPLOAD_INVALID;
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::bank_statements::service::FILE_TOO_LARGE;
@@ -30,7 +31,6 @@ use crate::tenant::opening_balances::dto::{
     OpenItemsQuery, PostInput, REQUIRED, SaveInput, YearQuery,
 };
 use crate::tenant::opening_balances::service::{DELETED, OpeningBalancesService};
-use crate::tenant::purchase_invoices::handler::UPLOAD_INVALID;
 use crate::tenant::sales::handler::respond;
 use axum::extract::{Multipart, Query, State};
 use axum::http::StatusCode;

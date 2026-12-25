@@ -21,6 +21,7 @@ use crate::common::AppStateInterface;
 use crate::common::dto::PaginatorMeta;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
+use crate::common::upload::{FILE_EMPTY, clean_file_name};
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome};
 use crate::tenant::invoices::service::{
@@ -57,7 +58,6 @@ pub const SUPPLIER_NUMBER_DUPLICATE: &str =
     "Ez a szállítói számlaszám ennél a szállítónál már szerepel";
 pub const ATTACHMENT_TOO_LARGE: &str = "A fájl legfeljebb 10 MB lehet";
 pub const ATTACHMENT_TYPE: &str = "Csak PDF, PNG vagy JPEG fájl tölthető fel";
-pub const ATTACHMENT_EMPTY: &str = "A fájl üres";
 
 pub const MAX_ATTACHMENT: usize = 10 * 1024 * 1024;
 
@@ -72,21 +72,6 @@ pub fn sniff(data: &[u8]) -> Option<&'static str> {
         Some("image/jpeg")
     } else {
         None
-    }
-}
-
-/// A file name without path, control characters or quotes, at most 255
-/// characters.
-pub fn clean_file_name(name: &str) -> String {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let clean: String = base
-        .chars()
-        .filter(|c| !c.is_control() && *c != '"')
-        .take(255)
-        .collect();
-    match clean.trim() {
-        "" => "bijlage".to_string(),
-        name => name.to_string(),
     }
 }
 
@@ -430,9 +415,7 @@ where
         file: AttachmentUpload,
     ) -> AccountingServiceResult<AttachmentInfo> {
         if file.data.is_empty() {
-            return Err(AccountingServiceError::Fields(
-                json!({"file": ATTACHMENT_EMPTY}),
-            ));
+            return Err(AccountingServiceError::Fields(json!({"file": FILE_EMPTY})));
         }
         if file.data.len() > MAX_ATTACHMENT {
             return Err(AccountingServiceError::Fields(
@@ -483,13 +466,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_sniff_and_file_name() {
+    fn test_sniff() {
         assert_eq!(sniff(b"%PDF-1.7 ..."), Some("application/pdf"));
         assert_eq!(sniff(b"\x89PNG\r\n\x1a\n..."), Some("image/png"));
         assert_eq!(sniff(b"\xFF\xD8\xFF\xE0"), Some("image/jpeg"));
         assert_eq!(sniff(b"<html>"), None);
-        assert_eq!(clean_file_name("C:\\scan\\fac\"tuur.pdf"), "factuur.pdf");
-        assert_eq!(clean_file_name("../../etc/passwd"), "passwd");
-        assert_eq!(clean_file_name("  "), "bijlage");
     }
 }

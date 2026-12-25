@@ -24,6 +24,7 @@ use crate::common::peppol::{
     DOCTYPE_CREDIT_NOTE, DOCTYPE_INVOICE, DeliveryState, InboxItem, PeppolError, PeppolFinding,
     PeppolProvider, PeppolResult,
 };
+use crate::common::upload::clean_file_name;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::peppol::build::{import_lines, import_notes, is_reverse_charge};
 use crate::tenant::peppol::identifiers::{Participant, sender_vat_numbers};
@@ -33,7 +34,7 @@ use crate::tenant::peppol::model::{
 use crate::tenant::peppol::repository::PeppolRepository;
 use crate::tenant::peppol::ubl_read::{ReadDocument, read};
 use crate::tenant::peppol::ubl_write::UblKind;
-use crate::tenant::purchase_invoices::service::{MAX_ATTACHMENT, clean_file_name, sniff};
+use crate::tenant::purchase_invoices::service::{MAX_ATTACHMENT, sniff};
 use serde::Serialize;
 use uuid::Uuid;
 

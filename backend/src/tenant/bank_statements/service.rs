@@ -22,6 +22,7 @@ use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryError;
 use crate::common::query_parser::ResourceQuery;
 use crate::common::service::BaseService;
+use crate::common::upload::FILE_EMPTY;
 use crate::tenant::accounting_error::{AccountingServiceError, AccountingServiceResult};
 use crate::tenant::bank_statements::coda;
 use crate::tenant::bank_statements::dto::SuggestionChoice;
@@ -36,7 +37,6 @@ use crate::tenant::journal_entries::service::{
     ACCOUNT_NOT_FOUND, CLOSED_FISCAL_YEAR, JOURNAL_INACTIVE, NO_FISCAL_YEAR,
 };
 use crate::tenant::journals::service::ACCOUNT_UNUSABLE;
-use crate::tenant::purchase_invoices::service::ATTACHMENT_EMPTY;
 use crate::tenant::sales::document::VersionInput;
 use crate::tenant::sales::query::{BankStatementFilterBy, BankStatementOrderBy};
 use serde_json::json;
@@ -140,7 +140,7 @@ where
 
     async fn import(&self, upload: CodaUpload) -> AccountingServiceResult<Vec<Uuid>> {
         if upload.data.is_empty() {
-            return Err(file_error(ATTACHMENT_EMPTY.into()));
+            return Err(file_error(FILE_EMPTY.into()));
         }
         if upload.data.len() > MAX_CODA {
             return Err(file_error(FILE_TOO_LARGE.into()));

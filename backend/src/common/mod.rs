@@ -102,6 +102,7 @@ pub mod secrets;
 pub mod security;
 pub mod service;
 pub mod types;
+pub mod upload;
 pub mod utils;
 pub mod value_object;
 

@@ -497,9 +497,8 @@ pub async fn upload<A: AppStateInterface>(
         })? {
             let name = field.name().unwrap_or_default().to_string();
             if name == "file" {
-                let file_name = obvia::tenant::purchase_invoices::service::clean_file_name(
-                    field.file_name().unwrap_or("import"),
-                );
+                let file_name =
+                    obvia::common::upload::clean_file_name(field.file_name().unwrap_or("import"));
                 let mut out = tokio::fs::File::create(&part).await.map_err(internal)?;
                 let mut size = 0u64;
                 let mut hash = Sha256::new();

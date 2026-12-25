@@ -23,14 +23,13 @@ use crate::common::extractors::{ClientContext, ValidJson};
 use crate::common::handler::{HandlerResult, map_handler_err};
 use crate::common::query_parser::{CommonRawQuery, ResourceQuery};
 use crate::common::service::BaseService;
+use crate::common::upload::{UPLOAD_INVALID, clean_file_name};
 use crate::manager::auth::middleware::AuthenticatedUser;
 use crate::tenant::accounting_error::AccountingServiceError;
 use crate::tenant::bank_statements::dto::{
     AcceptSuggestionInput, AllocateInput, ImportForm, OpenDocumentsQuery, UnallocateInput,
 };
 use crate::tenant::bank_statements::service::{BankStatementsService, CodaUpload, FILE_TOO_LARGE};
-use crate::tenant::purchase_invoices::handler::UPLOAD_INVALID;
-use crate::tenant::purchase_invoices::service::clean_file_name;
 use crate::tenant::sales::document::VersionInput;
 use crate::tenant::sales::handler::respond;
 use crate::tenant::sales::lines::REQUIRED;
