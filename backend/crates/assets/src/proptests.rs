@@ -63,8 +63,18 @@ fn sum(lines: &[Line]) -> BigDecimal {
     lines.iter().map(|l| &l.amount).sum()
 }
 
+/// `n` cases, unless `PROPTEST_CASES` asks for another number (a longer
+/// run: `PROPTEST_CASES=20000 cargo test proptests`).
+fn cases_or_env(n: u32) -> ProptestConfig {
+    let mut config = ProptestConfig::default();
+    if std::env::var_os("PROPTEST_CASES").is_none() {
+        config.cases = n;
+    }
+    config
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(384))]
+    #![proptest_config(cases_or_env(384))]
 
     #[test]
     fn a_new_board_sums_to_the_depreciable_base(

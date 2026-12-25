@@ -87,8 +87,18 @@ fn balanced(lines: &[JournalEntryLineInput]) -> bool {
     sum(lines.iter().map(|l| &l.debit)) == sum(lines.iter().map(|l| &l.credit))
 }
 
+/// `n` cases, unless `PROPTEST_CASES` asks for another number (a longer
+/// run: `PROPTEST_CASES=20000 cargo test proptests`).
+fn cases_or_env(n: u32) -> ProptestConfig {
+    let mut config = ProptestConfig::default();
+    if std::env::var_os("PROPTEST_CASES").is_none() {
+        config.cases = n;
+    }
+    config
+}
+
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(512))]
+    #![proptest_config(cases_or_env(512))]
 
     #[test]
     fn cents_rounds_half_away_from_zero_and_is_idempotent(

@@ -23,5 +23,12 @@ export default defineConfig({
         trace: "retain-on-failure",
         screenshot: "only-on-failure",
     },
-    projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+    // The full Chromium in its new headless mode, not the headless shell:
+    // only it shows PDFs in the browser's viewer, which the suite opens.
+    projects: [
+        {
+            name: "chromium",
+            use: { ...devices["Desktop Chrome"], channel: "chromium" },
+        },
+    ],
 });

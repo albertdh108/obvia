@@ -50,18 +50,38 @@ is in `.gitignore` and is not scanned.
 ### Client address and the reverse proxy
 
 The rate limits and the audit log need the client's address. The server
-takes it from the connection. Only when the connection comes from an
-address in `[security] trusted_proxies` does it read `X-Forwarded-For`
-(the last address that is not itself a trusted proxy) and then
-`X-Real-IP`. A client that sends these headers itself, directly to the
-server, cannot choose its address.
+takes it from the connection (an IPv4 address mapped into IPv6 counts as
+the IPv4 address). Only when the connection comes from an address in
+`[security] trusted_proxies` does it read one header, the one named by
+`client_ip_header`, with no fallback to the other:
 
-Assumption for a deployment: the server is reached only through the
-reverse proxy (Traefik in `compose.yml`, Caddy, nginx), that proxy appends
-the client address to `X-Forwarded-For`, and its address (or the Docker
-network, e.g. `172.16.0.0/12`) is listed in `trusted_proxies`. Without the
-list every client behind the proxy shares the proxy's address, so the
-per-address limits apply to all of them together.
+| `client_ip_header` | Read as |
+|---|---|
+| `x-forwarded-for` (default; Traefik, Caddy, nginx `proxy_add_x_forwarded_for`) | from the right: each trusted proxy vouches for the address before it, the first address that is not a trusted proxy is the client; an entry that is not an address ends the walk at the last one that was |
+| `x-real-ip` (nginx `real_ip`) | the one address in it |
+
+A client that sends these headers itself, directly to the server, cannot
+choose its address. When such a header arrives from an address that is not
+trusted, the server logs one warning per process: either a client tries,
+or the proxy is missing from `trusted_proxies`.
+
+Required for a deployment behind a proxy: the server is reached only
+through the reverse proxy, and the proxy's address is in
+`trusted_proxies`. `compose.yml` pins its network `obvia` (where Traefik
+runs) to `172.31.250.0/24`, and `backend/config/docker-default.toml.example`
+and `default.toml.example` trust that subnet. Without it every client has
+the proxy's address, and the per-address limits below (the in-process
+throttle and the database limits of the account event log) apply to all
+clients together: ten wrong passwords from anyone would block every login
+for an hour.
+
+The counters key an IPv4 address as is and an IPv6 address by its /64
+(one subscriber usually has a whole /64). They hold at most 100,000 keys
+each; when full, the oldest window goes, so a flood of new addresses or
+account names cannot grow the memory without bound. An account is keyed
+by a hash of its lower-case address, and an e-mail address over 254 bytes
+is refused before any other work (login, registration, password reset,
+invitation).
 
 Before 24 Dec 2026 the server read both headers from anyone, and without
 connection info every request counted as 127.0.0.1.
@@ -71,7 +91,8 @@ connection info every request counted as 127.0.0.1.
 | Endpoint | Limit | Where | Configurable |
 |---|---|---|---|
 | `/api/auth/*` (login, register, password reset, e-mail verification, refresh, logout), `/api/invitations/*`, `/api/users/two_factor/*` | 30 requests per minute per address, then 429 with `Retry-After` | in-process | `rate_limits.auth_requests_per_ip_per_minute` |
-| login, per account | 10 failures (unknown address, wrong password, wrong second-factor code) lock the account's logins for 15 minutes; a success clears the count | in-process | `login_failures_per_account`, `login_lockout_minutes` |
+| login, per account and address | 10 failures (unknown address, wrong password, wrong second-factor code) within 15 minutes lock the account's logins from that address for 15 minutes, counted from the tenth failure; a correct login from that address clears its count | in-process | `login_failures_per_account_and_ip`, `login_lockout_minutes` |
+| login, per account | 50 failures from all addresses together within 15 minutes lock the account's logins everywhere for 15 minutes from the fiftieth | in-process | `login_failures_per_account`, `login_lockout_minutes` |
 | login, per address | 10 failures per hour | account event log (database) | no (code) |
 | second factor | 5 wrong codes lock it for 15 minutes | database (`users.mfa_locked_until`) | no |
 | password reset, per account | 3 e-mails per hour; more requests get the same answer and send nothing | in-process | `password_resets_per_account_per_hour` |
@@ -81,16 +102,22 @@ connection info every request counted as 127.0.0.1.
 
 The in-process counters live in the server process: they start empty
 after a restart and are not shared between several server processes (one
-process per instance today). A per-account lock can be used to keep a user
-out for 15 minutes by guessing wrong on purpose; the per-address limits and
-the short lock keep this small, and an operator sees the `blocked` entries
-in the account event log.
+process per instance today). A stranger who knows a user's address locks
+that user out only from the stranger's own address, unless they spread
+fifty wrong guesses over many addresses within 15 minutes; then the
+account is locked everywhere for 15 minutes, which also stops the guessing.
+An operator sees the `blocked` entries in the account event log.
 
 Every login, successful or not, is in the account event log
 (`account_event_log`: user, address given, outcome, client address, user
-agent; for a failure the reason, never the password). An unknown address
-costs the same password-hash work as a known one, so the answer time does
-not reveal which addresses exist.
+agent; for a failure the reason, never the password). The password is
+checked first for every account, then whether the account may log in: an
+unknown address costs the same password-hash work as a known one (a
+dummy hash), and a wrong password gets the same answer as an unknown or
+inactive account, so neither the answer nor its time reveals which
+addresses exist. Only after a correct password does an inactive account
+get its own message (closed beta, blocked). The hashing runs on the
+blocking thread pool, so a burst of logins does not stall other requests.
 
 ### Password hashing
 
@@ -104,7 +131,7 @@ and changed passwords only; existing hashes keep theirs.
 
 | Token | Lifetime (default) | Revocation |
 |---|---|---|
-| Access token (JWT, `Authorization` header) | 5 minutes, `auth.access_token_expiration_mins` | refused on its next request when issued before `users.sessions_revoked_at`; permissions and membership are read from the database on every request |
+| Access token (JWT, `Authorization` header) | 5 minutes, `auth.access_token_expiration_mins` | refused on its next request when issued before `users.sessions_revoked_at`, to the millisecond (the token id is a UUIDv7 that carries its issue time; `iat` has whole seconds only), read in the same query as the membership; permissions and membership are read from the database on every request |
 | Refresh token (JWT in an `HttpOnly`, `SameSite=Strict` cookie on `/api/auth/t`, `Secure` outside development) | 8 hours, `auth.refresh_token_expiration_mins` | stored in `refresh_tokens`; revoked per family on reuse, and all at once as below |
 
 | Event | Effect |
@@ -129,11 +156,16 @@ Screens (`frontend/httpd.conf`, the same values in
 `frontend/security-headers.json` for `vite preview`, kept equal by a test):
 a CSP that allows scripts only from the site itself (`script-src 'self'`,
 no inline script, no `eval`), inline styles (the UI library sets style
-attributes), images, frames and workers from the site and `blob:` (PDFs
-and downloads), and `frame-ancestors 'none'`; further `X-Frame-Options`,
+attributes), images, frames, objects and workers from the site and
+`blob:` (the PDFs the screens open in a popup as a `blob:` URL, shown by
+the browser's viewer, and downloads), and `frame-ancestors 'none'`; further `X-Frame-Options`,
 `nosniff`, `no-referrer`, a `Permissions-Policy` without camera,
 microphone, location and payment, and HSTS. HSTS is ignored over plain
 HTTP; with `includeSubDomains` or preload only after the operator decides.
+
+The E2E suite (`ci.md`, "E2E") fails on any Content-Security-Policy
+violation in a page or popup, and opens the invoice PDF and the reminder
+letter in the browser's PDF viewer (full Chromium in headless mode).
 
 ## Secrets
 
@@ -169,6 +201,16 @@ decision 13).
 | SMTP, Peppol, main database password | change at the provider (or `ALTER ROLE`), then in `config/default.toml`, restart | short interruption of mail, Peppol polling or the server |
 | A company database password | `ALTER ROLE tenant_<id> PASSWORD ...` and the same value sealed in `tenants.db_password` (no command yet) | open point |
 
+A key id holds only letters, digits, `_` and `-` (it is written into every
+stored value); another id is refused at start. `secrets rotate` opens each
+newly sealed value again before it writes anything, and rolls the whole
+transaction back when one does not read back. The server refuses to start
+when a stored company password is sealed with a key id that neither
+`key_id` nor `[[secrets.previous]]` configures: it could not reach that
+company (a previous key removed before `secrets rotate` ran, or the
+configuration of another instance). Keys are wiped from memory when the
+server drops them.
+
 Keep every key in the safe copy of the configuration (`backup.md`, "What
 must be kept apart").
 
@@ -190,3 +232,12 @@ with `PROPTEST_CASES`) state the invariants of the pure calculations:
 | `backend/src/tenant/accounting_proptests.rs` | `cents` rounds half away from zero, is idempotent, is symmetric and within half a cent; a line net is in cents, never negative and at most the undiscounted amount; document totals: total = net + VAT, net = sum of the lines, VAT per rate on its base, independent of the line order, within half a cent per line of per-line VAT; a sales invoice or credit note entry and a purchase entry (deductible percentages, reverse charge) are balanced, with debit or credit per line, and costs + deductible VAT = the VAT-inclusive total |
 | `backend/crates/stock-valuation/src/proptests.rs` | FIFO without negative stock: the open layers hold exactly the quantity and value on hand; FIFO and AVCO with negative stock: the value is the booked receipts, issues, value layers and corrections, and the quantity is the open minus the negative layers; AVCO: issuing everything leaves zero value |
 | `backend/crates/assets/src/proptests.rs` | the depreciation board (linear, degressive, degressive then linear; monthly or yearly; prorata or not; four fiscal year ends) sums to the depreciable base, in cents, never negative, periods back to back; a board from a later residual sums to that residual |
+
+## Upgrading to this version
+
+| Step | Why |
+|---|---|
+| Behind a reverse proxy, set `[security] trusted_proxies` to the proxy's address or network (and `client_ip_header` if it sets `X-Real-IP` only). With `compose.yml`: copy `[security]` from `backend/config/docker-default.toml.example` into `docker-default.toml`, then `docker compose down` and `docker compose up -d` once, so the network `obvia` gets its fixed subnet | without it every client shares the proxy's address and its rate limits; the server logs a warning once when it sees forwarded headers from an untrusted address |
+| Set `[secrets] key` and `key_id`, restart, run `obvia_cli secrets rotate` | seals the company database passwords that the earlier version stored in plain text |
+| `rate_limits.login_failures_per_account` now counts all addresses together (default 50); the per-address count is `login_failures_per_account_and_ip` (default 10) | a value set before for the per-account limit now means the account-wide one |
+| The migration `20261224180000_sessions_revoked_at` adds one column to `users`; the server runs it at start | the end of all sessions at a password reset |

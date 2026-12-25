@@ -7,7 +7,7 @@
 //
 // Everything is made up: names, addresses, the example.com mail addresses,
 // test VAT numbers and IBANs with valid check digits.
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { Api, type Json } from "./lib/api";
 import { codaStatement } from "./lib/coda";
 import { approveAccount, setInvitationToken, verificationToken } from "./lib/db";
@@ -40,7 +40,10 @@ const customerIban = "BE57063000000035";
 const supplierIban = "BE95735000123458";
 
 // Shared by the steps.
+let context: BrowserContext;
 let page: Page;
+/** Content-Security-Policy violations seen in any page or popup. */
+const cspViolations: string[] = [];
 let api: Api;
 let tax21: string;
 let customer: Json;
@@ -53,14 +56,44 @@ let purchaseInvoice: Json;
 let fiscalYear: Json;
 
 test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage();
+    context = await browser.newContext();
+    // Every page and popup reports what the Content-Security-Policy blocked
+    // (docs/security.md, "Headers"); Chromium also logs it to the console.
+    await context.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (e) => {
+            console.error(
+                `CSP violation: ${e.violatedDirective} blocked ${e.blockedURI || "inline"}`,
+            );
+        });
+    });
+    context.on("console", (message) => {
+        const text = message.text();
+        if (/CSP violation|Content Security Policy/i.test(text)) {
+            cspViolations.push(`${message.page()?.url() ?? "?"}: ${text}`);
+        }
+    });
+    page = await context.newPage();
     api = await Api.create();
 });
 
+test.afterEach(() => {
+    // A screen that only works because a blocked request was not needed
+    // still fails the run.
+    expect(cspViolations, "Content-Security-Policy violations").toEqual([]);
+});
+
 test.afterAll(async () => {
-    await page?.close();
+    await context?.close();
     await api?.dispose();
 });
+
+/** A popup that shows a PDF the screen made (a blob: URL in the viewer). */
+async function expectPdfPopup(popup: Page): Promise<void> {
+    await expect.poll(() => popup.url()).toMatch(/^blob:/);
+    await expect
+        .poll(() => popup.evaluate(() => document.contentType).catch(() => ""))
+        .toBe("application/pdf");
+}
 
 function address(street: string, number: string, postalCode: string, city: string) {
     return {
@@ -311,6 +344,14 @@ test("invoice the order and print it", async () => {
     await expect(page).toHaveURL(new RegExp(`/szamla/reszletek/${id}$`));
     await expect(page.getByText("1,210.00").first()).toBeVisible();
 
+    // The PDF as the user opens it: a popup with the browser's viewer.
+    const [viewer] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.getByRole("button", { name: "PDF", exact: true }).click(),
+    ]);
+    await expectPdfPopup(viewer);
+    await viewer.close();
+
     const pdf = await api.download(`/invoices/print?uuid=${id}`);
     expect(pdf.type).toContain("application/pdf");
     expect(pdf.body.subarray(0, 5).toString()).toBe("%PDF-");
@@ -469,6 +510,7 @@ test("the first reminder for the unpaid invoice", async () => {
         page.waitForEvent("popup"),
         page.getByRole("button", { name: "Print (letter)" }).click(),
     ]);
+    await expectPdfPopup(letter);
     await letter.close();
 
     await expect

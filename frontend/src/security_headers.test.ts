@@ -53,4 +53,14 @@ describe("security headers", () => {
         expect(csp).toContain("script-src 'self';");
         expect(csp).not.toContain("unsafe-eval");
     });
+
+    it("let the browser show the PDFs the screens open (blob: URLs)", () => {
+        const headers = JSON.parse(files["/security-headers.json"]) as Record<
+            string,
+            string
+        >;
+        const csp = headers["Content-Security-Policy"];
+        expect(csp).toContain("object-src 'self' blob:");
+        expect(csp).toContain("frame-src 'self' blob:");
+    });
 });

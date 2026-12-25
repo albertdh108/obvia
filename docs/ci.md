@@ -112,6 +112,12 @@ the new account (closed beta) and giving the invitation a known token (mail
 is off). Waits are on what the page shows or on the API, never a fixed
 sleep. All names, addresses, VAT numbers and IBANs are made up.
 
+The suite runs the full Chromium in headless mode (`channel: "chromium"`,
+not the headless shell), so the invoice PDF and the reminder letter open
+in the browser's PDF viewer as a user sees them. Every page and popup
+reports what the Content-Security-Policy blocks; one violation fails the
+step.
+
 The server configuration comes from `e2e/scripts/write-config.sh`
 (made-up keys, mail off, two-factor grace of a day, the main database
 dropped and created). Locally, from the repository root:

@@ -62,6 +62,10 @@ key = "$(key)"
 
 [security]
 trusted_proxies = ["127.0.0.1/32"]
+
+# The suite logs in several times from one address within a minute.
+[security.rate_limits]
+auth_requests_per_ip_per_minute = 600
 TOML
 PGPASSWORD="$E2E_PG_PASSWORD" psql -X -q -h "$E2E_PG_HOST" -p "$E2E_PG_PORT" -U "$E2E_PG_USER" -d postgres \
   -c "DROP DATABASE IF EXISTS $E2E_MAIN_DB WITH (FORCE)" -c "CREATE DATABASE $E2E_MAIN_DB"
