@@ -66,6 +66,12 @@ trusted_proxies = ["127.0.0.1/32"]
 # The suite logs in several times from one address within a minute.
 [security.rate_limits]
 auth_requests_per_ip_per_minute = 600
+
+# The webhook step sends to a receiver on 127.0.0.1 over http, and waits
+# for the delivery job (docs/integrations.md).
+[integrations]
+allow_local_webhooks = true
+webhook_interval_secs = 1
 TOML
 PGPASSWORD="$E2E_PG_PASSWORD" psql -X -q -h "$E2E_PG_HOST" -p "$E2E_PG_PORT" -U "$E2E_PG_USER" -d postgres \
   -c "DROP DATABASE IF EXISTS $E2E_MAIN_DB WITH (FORCE)" -c "CREATE DATABASE $E2E_MAIN_DB"

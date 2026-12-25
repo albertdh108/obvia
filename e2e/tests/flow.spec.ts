@@ -7,8 +7,11 @@
 //
 // Everything is made up: names, addresses, the example.com mail addresses,
 // test VAT numbers and IBANs with valid check digits.
-import { test, expect, type BrowserContext, type Page } from "@playwright/test";
-import { Api, type Json } from "./lib/api";
+import crypto from "node:crypto";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { test, expect, request, type BrowserContext, type Page } from "@playwright/test";
+import { API_URL, Api, type Json } from "./lib/api";
 import { codaStatement } from "./lib/coda";
 import { approveAccount, setInvitationToken, verificationToken } from "./lib/db";
 
@@ -559,4 +562,115 @@ test("close the fiscal year", async () => {
 
     const closed: Json[] = await api.get("/fiscal_years/list");
     expect(closed.find((y) => y.id === fiscalYear.id).status).toBe("closed");
+});
+
+test("another program: an API key, version 1, idempotency and a webhook", async () => {
+    // docs/integrations.md. The bedrijfsbeheerder makes an integration with
+    // the Verkoper role, a webhook to a local receiver and a key; the
+    // program then creates a contact through /api/v1, twice with the same
+    // idempotency key, and receives one signed contact.created event.
+    const received: { headers: http.IncomingHttpHeaders; body: string }[] = [];
+    const receiver = http.createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => {
+            received.push({ headers: req.headers, body: Buffer.concat(chunks).toString() });
+            res.writeHead(204).end();
+        });
+    });
+    await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+    const port = (receiver.address() as AddressInfo).port;
+    const program = await request.newContext({ baseURL: API_URL });
+    try {
+        const options = await api.get("/integrations/options");
+        const verkoper = options.roles.find((r: Json) => r.key === "verkoper");
+        const integrations: Json[] = await api.post("/integrations/create", {
+            name: "Webwinkel",
+            description: "Proefkoppeling",
+            role_ids: [verkoper.id],
+        });
+        const integration = integrations.find((i) => i.name === "Webwinkel");
+        const hook = await api.post("/integrations/webhooks/create", {
+            integration_id: integration.id,
+            name: "Nieuwe klanten",
+            url: `http://127.0.0.1:${port}/hook`,
+            events: ["contact.created"],
+        });
+        expect(hook.secret).toMatch(/^whsec_[0-9a-f]{64}$/);
+        const created = await api.post("/integrations/keys/create", {
+            integration_id: integration.id,
+            name: "Productie",
+            scopes: ["contacts:view", "contacts:create"],
+            ip_allowlist: [],
+        });
+        expect(created.token).toMatch(/^obv_[0-9a-f]{32}_[0-9a-f]{12}_[0-9a-f]{64}$/);
+        const auth = { Authorization: `Bearer ${created.token}` };
+
+        const doc = await program.get("/api/v1/openapi.json");
+        expect(doc.ok()).toBe(true);
+        expect(Object.keys((await doc.json()).paths)).toContain("/api/v1/customers/create");
+
+        const body = {
+            id: null,
+            customer_type: "legal",
+            name: "Webwinkelklant Roos BV",
+            contact_name: "Roos Claes",
+            email: "roos@roos.example",
+            phone_number: "+3250000000",
+            vat_number: "",
+            status: "active",
+            is_customer: "true",
+            is_supplier: "false",
+            iban: "",
+            bic: "",
+            billing_address: address("Marktplein", "3", "8000", "Brugge"),
+            mailing_address: null,
+        };
+        const send = () =>
+            program.post("/api/v1/customers/create", {
+                headers: { ...auth, "Idempotency-Key": "webwinkel-klant-1" },
+                data: body,
+            });
+        const first = await send();
+        expect(first.status(), await first.text()).toBeLessThan(300);
+        const contact = (await first.json()).data;
+        const again = await send();
+        expect(again.status()).toBe(first.status());
+        expect(again.headers()["idempotent-replayed"]).toBe("true");
+        expect((await again.json()).data.id).toBe(contact.id);
+        const other = await program.post("/api/v1/customers/create", {
+            headers: { ...auth, "Idempotency-Key": "webwinkel-klant-1" },
+            data: { ...body, name: "Iets anders BV" },
+        });
+        expect(other.status()).toBe(422);
+
+        const list = await program.get("/api/v1/customers/list", { headers: auth });
+        expect(list.ok()).toBe(true);
+        expect((await list.text()).split("Webwinkelklant Roos BV").length).toBe(2);
+        // Not in version 1, and never open to a key.
+        expect((await program.get("/api/v1/journals/list", { headers: auth })).status()).toBe(404);
+        expect((await program.get("/api/integrations/list", { headers: auth })).status()).toBe(403);
+
+        await expect.poll(() => received.length, { timeout: 30_000 }).toBeGreaterThan(0);
+        expect(received).toHaveLength(1);
+        const [delivery] = received;
+        expect(delivery.headers["obvia-event"]).toBe("contact.created");
+        const signature = Object.fromEntries(
+            String(delivery.headers["obvia-signature"])
+                .split(",")
+                .map((p) => p.split("=", 2)),
+        );
+        const expected = crypto
+            .createHmac("sha256", hook.secret)
+            .update(`${signature.t}.${delivery.body}`)
+            .digest("hex");
+        expect(signature.v1).toBe(expected);
+        const event = JSON.parse(delivery.body);
+        expect(event.type).toBe("contact.created");
+        expect(event.data.id).toBe(contact.id);
+        expect(event.data.name).toBe("Webwinkelklant Roos BV");
+    } finally {
+        await program.dispose();
+        receiver.close();
+    }
 });

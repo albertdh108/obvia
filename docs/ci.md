@@ -101,7 +101,13 @@ purchase invoice and a second, unpaid sales invoice; a SEPA payment run
 (the supplier's IBAN trusted by a second person, the financial director,
 invited by the owner; the pain.001 file checked); the first reminder
 (letter); closing the VAT return of the first quarter (grids and XML);
-closing the fiscal year (result 1,300.00, the next year opened).
+closing the fiscal year (result 1,300.00, the next year opened); then another program (`integrations.md`): an integration with the
+Verkoper role, a webhook to a receiver in the test process and an API key;
+a contact created through `/api/v1` twice with one idempotency key (the
+second is a replay), a route outside version 1 (404) and one never open
+to keys (403); the signed `contact.created` event received and its
+signature checked (`allow_local_webhooks` and a delivery job every second
+in the E2E configuration).
 
 Where a person would use the screens (registration, company set-up, the
 bank statement upload, the reminder letter, closing the VAT return and the
