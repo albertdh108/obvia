@@ -11,3 +11,9 @@ description = "Test fixtures: made-up passwords and keys in tests"
 condition = "AND"
 paths = ['''^backend/src/backup/db_tests\.rs$''']
 regexes = ['''Abcdefghij0123456789Abcdefghij0123456789''']
+
+[[allowlists]]
+description = "Test fixture: a made-up API key shown by the Integraties screen test"
+condition = "AND"
+paths = ['''^frontend/src/components/modules/integrations/Integrations\.test\.tsx$''']
+regexes = ['''obv_0123_abcdef012345_secret''']
