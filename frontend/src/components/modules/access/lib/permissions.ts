@@ -61,6 +61,7 @@ export const MODULES = [
     "work",
     "integrations",
     "data_export",
+    "data_import",
 ] as const;
 
 export type AccessModule = (typeof MODULES)[number];
@@ -115,6 +116,8 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     // externe accountant.
     integraciok: "integrations",
     "adat-export": "data_export",
+    // Decision 33 (proposed): the bedrijfsbeheerder and the boekhouder.
+    "adat-import": "data_import",
     vevo: "contacts",
     beszallito: "contacts",
     termek: "products",

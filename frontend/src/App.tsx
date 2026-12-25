@@ -293,6 +293,9 @@ const Integrations = lazy(
 const DataExport = lazy(
     () => import("@/components/modules/integrations/DataExport"),
 );
+const DataImport = lazy(
+    () => import("@/components/modules/data_import/DataImport"),
+);
 const AuditLog = lazy(
     () => import("@/components/modules/access/admin/AuditLog"),
 );
@@ -360,6 +363,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/alkalmazasok", element: Apps, isPrivate: true },
     { path: "/integraciok", element: Integrations, isPrivate: true },
     { path: "/adat-export", element: DataExport, isPrivate: true },
+    { path: "/adat-import", element: DataImport, isPrivate: true },
     { path: "/vezerlopult", element: Dashboard, isPrivate: true },
     { path: ONBOARDING_PATH, element: Onboarding, isPrivate: true },
 

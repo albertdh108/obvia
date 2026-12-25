@@ -29,6 +29,7 @@ import {
     Coins,
     Factory,
     FolderDown,
+    FolderUp,
     PackagePlus,
     Plug,
     Shapes,
@@ -542,6 +543,12 @@ export const APPS: AppDefinition[] = [
                 url: "/adat-export",
                 label: "nav.data_export",
                 icon: FolderDown,
+            },
+            {
+                url: "/adat-import",
+                label: "nav.data_import",
+                icon: FolderUp,
+                module: "data_import",
             },
             {
                 url: "/hozzaferesi-naplo",
