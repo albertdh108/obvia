@@ -255,7 +255,10 @@ pub struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         crate::tenant::worksheets::handler::create,
         crate::tenant::worksheets::handler::update,
         crate::tenant::worksheets::handler::delete,
-        crate::tenant::worksheets::handler::print
+        crate::tenant::worksheets::handler::print,
+        crate::data_export::handler::list,
+        crate::data_export::handler::start,
+        crate::data_export::handler::download
     ),
     modifiers(&BearerSecurity, &UniqueOperationIds),
     tags(
@@ -267,6 +270,7 @@ pub struct PdfDocument(#[allow(dead_code)] Vec<u8>);
         (name = "Activity Feed", description = "Tenant activity feed operations"),
         (name = "Addresses", description = "Address selection operations"),
         (name = "Comments", description = "Comment operations"),
+        (name = "Data export", description = "The full data export of a company (docs/data-export.md)"),
         (name = "Customers", description = "Customer operations for the active tenant in the bearer token"),
         (name = "Handover and Acceptance", description = "Handover and acceptance records"),
         (name = "Inventory", description = "Inventory operations"),

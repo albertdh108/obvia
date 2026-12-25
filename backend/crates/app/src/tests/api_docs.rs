@@ -103,7 +103,7 @@ fn backend_openapi_contract() {
         return;
     }
     let paths = document["paths"].as_object().unwrap();
-    assert_eq!(paths.len(), 405);
+    assert_eq!(paths.len(), 408);
     for (prefix, expected_count) in [
         ("/api/auth/", 8),
         ("/api/users/", 6),

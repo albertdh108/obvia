@@ -2375,6 +2375,7 @@ dependencies = [
  "utoipa-swagger-ui",
  "uuid",
  "zeroize",
+ "zip",
 ]
 
 [[package]]

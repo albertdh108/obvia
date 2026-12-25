@@ -67,6 +67,8 @@ GET    /api/customers/get_resolved contacts:view
 GET    /api/customers/list contacts:view
 GET    /api/customers/print contacts:view
 GET    /api/customers/select_list contacts:view
+GET    /api/data_export/download data_export:export
+GET    /api/data_export/list data_export:view
 GET    /api/delivery_notes/get deliveries:view
 GET    /api/delivery_notes/list deliveries:view
 GET    /api/delivery_notes/print deliveries:view
@@ -249,6 +251,7 @@ POST   /api/batch_payments/update payments:update
 POST   /api/batch_payments/validate payments:post
 POST   /api/comments/post derived
 POST   /api/customers/create contacts:create
+POST   /api/data_export/start data_export:export
 POST   /api/delivery_notes/cancel deliveries:post
 POST   /api/delivery_notes/validate deliveries:post
 POST   /api/fiches_28150/beneficiary/check fiches_28150:update

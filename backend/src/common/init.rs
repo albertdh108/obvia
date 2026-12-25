@@ -96,6 +96,7 @@ pub async fn init_default_app_state(
 pub fn spawn_core_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     #[cfg(feature = "peppol")]
     crate::tenant::peppol::jobs::spawn(app_state.clone());
+    crate::data_export::spawn_clean_up(app_state.clone());
     // Once at startup: the companies whose pack is not in this build.
     tokio::spawn(async move { crate::countries::warn_left_out_packs(&*app_state).await });
 }
@@ -163,6 +164,7 @@ fn base_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
         .merge(crate::countries::routes::routes(app_state.clone()))
         .merge(crate::manager::users::routes::routes(app_state.clone()))
         .merge(crate::access::routes::routes(app_state.clone()))
+        .merge(crate::data_export::routes::routes(app_state.clone()))
         .merge(crate::modules::routes::routes(app_state.clone()))
         .merge(crate::manager::tenants::routes::routes(app_state.clone()))
         .merge(crate::tenant::accounts::routes::routes(app_state.clone()))

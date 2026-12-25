@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 387);
+        assert_eq!(refused, 390);
     } else {
         assert!(refused > 0);
     }
@@ -471,10 +471,13 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
     let expected = [
         "DELETE /api/members/delete",
         "DELETE /api/roles/delete",
+        "GET /api/data_export/download",
+        "GET /api/data_export/list",
         "GET /api/integrations/list",
         "GET /api/integrations/options",
         "GET /api/integrations/webhooks/deliveries",
         "GET /api/integrations/webhooks/list",
+        "POST /api/data_export/start",
         "POST /api/integrations/create",
         "POST /api/integrations/keys/create",
         "POST /api/integrations/keys/revoke",

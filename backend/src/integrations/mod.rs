@@ -79,7 +79,7 @@ pub const MODULE_ID: &str = "integrations";
 pub fn forbidden_for_keys(module: Module, action: Action) -> bool {
     matches!(module, Module::Users | Module::Integrations)
         || (module == Module::Company && action == Action::Administer)
-        || module.key() == "data_export"
+        || module == Module::DataExport
 }
 
 /// Whether the role may be held by an integration: never the

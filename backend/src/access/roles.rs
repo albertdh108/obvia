@@ -142,9 +142,12 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Receipts, D),
             (Receipts, P),
             // Decision 32 (proposed): integrations, API keys and
-            // webhooks are for the bedrijfsbeheerder only.
+            // webhooks are for the bedrijfsbeheerder only; the full
+            // data export for him and the externe accountant.
             (Integrations, V),
             (Integrations, AD),
+            (DataExport, V),
+            (DataExport, E),
         ]),
     },
     StandardRole {
@@ -293,6 +296,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (YearEnd, &[V]),
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
+            // Decision 32 (proposed): the full data export, read-only.
+            (DataExport, &[V, E]),
         ]),
     },
     StandardRole {
@@ -302,9 +307,12 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         grants: Grants::AllExcept(&[
             (Users, AD),
             (Company, AD),
-            // Nobody gains rights: integrations came after the migration.
+            // Nobody gains rights: integrations and the data export came
+            // after the migration.
             (Integrations, V),
             (Integrations, AD),
+            (DataExport, V),
+            (DataExport, E),
         ]),
     },
 ];
@@ -452,11 +460,24 @@ mod tests {
         assert_eq!(holders, [BEDRIJFSBEHEERDER]);
     }
 
+    /// Decision 32 (proposed): the full data export only for the
+    /// bedrijfsbeheerder and the externe accountant.
+    #[test]
+    fn only_bedrijfsbeheerder_and_externe_accountant_export_everything() {
+        let holders: Vec<_> = STANDARD_ROLES
+            .iter()
+            .filter(|role| role.all_permissions() || role.pairs().contains(&(DataExport, E)))
+            .map(|role| role.key)
+            .collect();
+        assert_eq!(holders, [BEDRIJFSBEHEERDER, EXTERNE_ACCOUNTANT]);
+    }
+
     #[test]
     fn lid_overgang_is_everything_but_user_and_company_administration() {
         let lid = standard_role(LID_OVERGANG).unwrap().pairs();
         // Integrations came later: lid (overgang) gains nothing (decision 32).
-        assert_eq!(lid.len(), catalogue_pairs().count() - 4);
+        assert_eq!(lid.len(), catalogue_pairs().count() - 6);
+        assert!(!lid.contains(&(DataExport, E)));
         assert!(!lid.contains(&(Integrations, V)));
         assert!(!lid.contains(&(Users, AD)));
         assert!(!lid.contains(&(Company, AD)));
@@ -490,7 +511,7 @@ mod tests {
         // Decision 26 (owner, 19 Dec 2026).
         // The boekhouder: everything except user and role administration.
         let boekhouder = pairs("boekhouder");
-        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 17);
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 19);
         assert!(!boekhouder.contains(&(Company, AD)));
         assert!(boekhouder.contains(&(Company, V)));
         assert!(!boekhouder.contains(&(Users, V)));

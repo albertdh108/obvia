@@ -6456,4 +6456,22 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Deze levering is nog bezig",
         fr: "Cette livraison est encore en cours",
     },
+    Entry {
+        hu: "Az export nem található",
+        en: "Export not found",
+        nl: "Export niet gevonden",
+        fr: "Export introuvable",
+    },
+    Entry {
+        hu: "Az export még nem kész, vagy lejárt",
+        en: "The export is not ready yet, or has expired",
+        nl: "De export is nog niet klaar, of is verlopen",
+        fr: "L'export n'est pas encore prêt, ou a expiré",
+    },
+    Entry {
+        hu: "Egy export már folyamatban van",
+        en: "An export is already running",
+        nl: "Er loopt al een export",
+        fr: "Un export est déjà en cours",
+    },
 ];
