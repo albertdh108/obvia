@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 390);
+        assert_eq!(refused, 408);
     } else {
         assert!(refused > 0);
     }
@@ -473,11 +473,28 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
         "DELETE /api/roles/delete",
         "GET /api/data_export/download",
         "GET /api/data_export/list",
+        "GET /api/data_import/errors_csv",
+        "GET /api/data_import/example",
+        "GET /api/data_import/get",
+        "GET /api/data_import/list",
+        "GET /api/data_import/odoo/connections",
+        "GET /api/data_import/targets",
+        "GET /api/data_import/templates",
         "GET /api/integrations/list",
         "GET /api/integrations/options",
         "GET /api/integrations/webhooks/deliveries",
         "GET /api/integrations/webhooks/list",
         "POST /api/data_export/start",
+        "POST /api/data_import/delete",
+        "POST /api/data_import/execute",
+        "POST /api/data_import/odoo/connections/check",
+        "POST /api/data_import/odoo/connections/delete",
+        "POST /api/data_import/odoo/connections/save",
+        "POST /api/data_import/odoo/fetch",
+        "POST /api/data_import/templates/delete",
+        "POST /api/data_import/templates/save",
+        "POST /api/data_import/test",
+        "POST /api/data_import/upload",
         "POST /api/integrations/create",
         "POST /api/integrations/keys/create",
         "POST /api/integrations/keys/revoke",
@@ -495,6 +512,7 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
         "POST /api/onboarding/confirm",
         "POST /api/roles/create",
         "POST /api/tenants/delete",
+        "PUT /api/data_import/mapping",
         "PUT /api/integrations/update",
         "PUT /api/integrations/webhooks/update",
         "PUT /api/invoicing_settings/update",

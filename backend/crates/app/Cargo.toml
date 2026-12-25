@@ -36,22 +36,26 @@ full = [
     "vat-regimes",
     "purchase-orders",
     "integrations",
+    "migration",
 ]
 # Optional parts of the core.
 be = ["obvia/be"]
 hu = ["obvia/hu"]
-peppol = ["obvia/peppol"]
+peppol = ["obvia/peppol", "obvia-migration?/ubl"]
 be-intervat = ["obvia/be-intervat"]
 # The module crates.
 partner-reports = ["dep:obvia-partner-reports"]
 followup = ["dep:obvia-followup", "partner-reports"]
 payments = ["dep:obvia-payments"]
-stock-valuation = ["dep:obvia-stock-valuation"]
+stock-valuation = ["dep:obvia-stock-valuation", "obvia-migration?/stock-valuation"]
 assets = ["dep:obvia-assets", "stock-valuation"]
 sales-orders = ["dep:obvia-sales-orders"]
 vat-regimes = ["dep:obvia-vat-regimes"]
 purchase-orders = ["dep:obvia-purchase-orders", "stock-valuation"]
 integrations = ["dep:obvia-integrations"]
+# The data import (docs/migration.md); its stock and UBL targets come with
+# the features `stock-valuation` and `peppol`.
+migration = ["dep:obvia-migration"]
 
 [dependencies]
 obvia = { workspace = true }
@@ -64,6 +68,7 @@ obvia-sales-orders = { workspace = true, optional = true }
 obvia-vat-regimes = { workspace = true, optional = true }
 obvia-purchase-orders = { workspace = true, optional = true }
 obvia-integrations = { workspace = true, optional = true }
+obvia-migration = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

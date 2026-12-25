@@ -103,7 +103,7 @@ fn backend_openapi_contract() {
         return;
     }
     let paths = document["paths"].as_object().unwrap();
-    assert_eq!(paths.len(), 408);
+    assert_eq!(paths.len(), 426);
     for (prefix, expected_count) in [
         ("/api/auth/", 8),
         ("/api/users/", 6),
@@ -113,6 +113,7 @@ fn backend_openapi_contract() {
         ("/api/roles/", 4),
         ("/api/modules/", 3),
         ("/api/integrations/", 12),
+        ("/api/data_import/", 18),
         ("/api/audit_log/", 2),
         ("/api/tenants/", 6),
         ("/api/accounts/", 7),
@@ -207,6 +208,7 @@ fn backend_openapi_contract() {
             if path == "/api/purchase_invoices/attachments/upload"
                 || path == "/api/bank_statements/import"
                 || path == "/api/opening_balances/import"
+                || path == "/api/data_import/upload"
             {
                 assert!(
                     operation["requestBody"]["content"]["multipart/form-data"]["schema"]
