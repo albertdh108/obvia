@@ -6378,4 +6378,28 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Er bestaat al een integratie met deze naam",
         fr: "Une intégration portant ce nom existe déjà",
     },
+    Entry {
+        hu: "Érvénytelen Idempotency-Key fejléc",
+        en: "Invalid Idempotency-Key header",
+        nl: "Ongeldige Idempotency-Key-header",
+        fr: "En-tête Idempotency-Key non valide",
+    },
+    Entry {
+        hu: "Egy kérés ugyanezzel az Idempotency-Key kulccsal még folyamatban van",
+        en: "A request with this Idempotency-Key is still in progress",
+        nl: "Een verzoek met deze Idempotency-Key is nog bezig",
+        fr: "Une requête avec cette Idempotency-Key est encore en cours",
+    },
+    Entry {
+        hu: "Ezt az Idempotency-Key kulcsot már egy másik kéréshez használták",
+        en: "This Idempotency-Key was already used for another request",
+        nl: "Deze Idempotency-Key werd al voor een ander verzoek gebruikt",
+        fr: "Cette Idempotency-Key a déjà été utilisée pour une autre requête",
+    },
+    Entry {
+        hu: "A kérés túl nagy",
+        en: "The request is too large",
+        nl: "Het verzoek is te groot",
+        fr: "La requête est trop volumineuse",
+    },
 ];

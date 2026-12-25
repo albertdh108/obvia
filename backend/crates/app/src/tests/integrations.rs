@@ -427,3 +427,54 @@ async fn v1_serves_its_routes_and_no_other() {
         .collect();
     assert!(paths.iter().all(|p| p.starts_with("/api/v1/")));
 }
+
+// ---------------------------------------------------------------------------
+// Idempotency (docs/integrations.md)
+// ---------------------------------------------------------------------------
+
+/// The idempotency layer is in front of the create routes of contacts,
+/// quotes, sales orders and invoices, under `/api` and `/api/v1`: a
+/// malformed key is refused before anything runs. The layer itself is
+/// tested on a company database (`obvia::integrations::idempotency`) and
+/// in the E2E suite.
+#[tokio::test]
+async fn the_create_routes_pass_the_idempotency_layer() {
+    use obvia::common::config::tests::test_app_config_builder;
+    let state = std::sync::Arc::new({
+        let mut state = obvia::common::tests::MockAppState::new();
+        state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        state
+    });
+    let app = Router::new()
+        .nest("/api/v1", crate::v1_routes(state.clone()))
+        .nest("/api", crate::api_routes(state));
+    let full_build = cfg!(feature = "full");
+    for path in [
+        "/customers/create",
+        "/quotes/create",
+        "/sales_orders/create",
+        "/invoices/create",
+    ] {
+        for prefix in ["/api", "/api/v1"] {
+            let request = Request::builder()
+                .method("POST")
+                .uri(format!("{prefix}{path}"))
+                .header("Idempotency-Key", "not valid")
+                .header("Content-Type", "application/json")
+                .body(Body::from("{}"))
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            if !full_build && response.status() == StatusCode::NOT_FOUND {
+                continue;
+            }
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{prefix}{path}");
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["error"]["code"], "invalid_idempotency_key");
+        }
+    }
+}

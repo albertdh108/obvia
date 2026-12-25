@@ -5287,6 +5287,19 @@
       "post": {
         "description": "Customer ID may be omitted. Status must be active, inactive, lead or prospect; customer_type must be natural or legal. A legal customer requires a contact name.",
         "operationId": "post_2fapi_2fcustomers_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5511,6 +5524,19 @@
       "put": {
         "description": "The customer ID is required. Status must be active, inactive, lead or prospect; customer_type must be natural or legal. A legal customer requires a contact name.",
         "operationId": "put_2fapi_2fcustomers_2fupdate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5674,6 +5700,19 @@
       "post": {
         "description": "Validates the draft only if its updated_at still equals the one sent. Each line becomes a stock movement of type out; lines with 0 are dropped.",
         "operationId": "post_2fapi_2fdelivery_5fnotes_2fvalidate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5806,6 +5845,19 @@
     "/api/v1/invoices/create": {
       "post": {
         "operationId": "post_2fapi_2finvoices_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5848,6 +5900,19 @@
     "/api/v1/invoices/credit": {
       "post": {
         "operationId": "post_2fapi_2finvoices_2fcredit",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -5894,6 +5959,19 @@
       "post": {
         "description": "In one transaction: the next number of the year, the structured reference, copies of seller and customer, the totals and the posted journal entry in the sales journal. Only if updated_at still equals the one sent. A final document never changes. With send_peppol \"true\" it is then sent over Peppol; a problem with that is kept on the document (peppol_status failed, peppol_errors) and does not undo the finalize.",
         "operationId": "post_2fapi_2finvoices_2ffinalize",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6283,6 +6361,19 @@
     "/api/v1/purchase_invoices/create": {
       "post": {
         "operationId": "post_2fapi_2fpurchase_5finvoices_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6414,6 +6505,19 @@
       "post": {
         "description": "Above the approval amount (when approvals are on) an order of a user without the approve right waits for approval (to_approve); else it becomes a purchase order, locked at once with the lock setting, and its receipt is made.",
         "operationId": "post_2fapi_2fpurchase_5forders_2fconfirm",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6465,6 +6569,19 @@
     "/api/v1/purchase_orders/create": {
       "post": {
         "operationId": "post_2fapi_2fpurchase_5forders_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6727,6 +6844,19 @@
       "post": {
         "description": "What is not received goes to a new ready receipt (backorder) unless backorder is false.",
         "operationId": "post_2fapi_2fpurchase_5freceipts_2fvalidate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6778,6 +6908,19 @@
     "/api/v1/quotes/create": {
       "post": {
         "operationId": "post_2fapi_2fquotes_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -6865,6 +7008,19 @@
       "post": {
         "description": "Issues the draft only if its updated_at still equals the one sent.",
         "operationId": "post_2fapi_2fquotes_2fissue",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7006,6 +7162,19 @@
       "post": {
         "description": "Confirms the draft only if its updated_at still equals the one sent.",
         "operationId": "post_2fapi_2fsales_5forders_2fconfirm",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -7054,6 +7223,19 @@
     "/api/v1/sales_orders/create": {
       "post": {
         "operationId": "post_2fapi_2fsales_5forders_2fcreate",
+        "parameters": [
+          {
+            "description": "Sent again with a retried request, the server does the work once and replays the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

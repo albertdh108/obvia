@@ -135,9 +135,15 @@ pub fn document(full: &utoipa::openapi::OpenApi) -> utoipa::openapi::OpenApi {
             "delete" => item.delete.clone(),
             _ => None,
         };
-        let Some(operation) = operation else {
+        let Some(mut operation) = operation else {
             continue;
         };
+        if matches!(*method, "post" | "put") {
+            operation
+                .parameters
+                .get_or_insert_with(Vec::new)
+                .push(utoipa::openapi::RefOr::T(idempotency_parameter()));
+        }
         let entry = doc
             .paths
             .paths
@@ -168,6 +174,28 @@ pub fn document(full: &utoipa::openapi::OpenApi) -> utoipa::openapi::OpenApi {
         components.responses.clear();
     }
     doc
+}
+
+/// The optional `Idempotency-Key` header of a `POST` or `PUT`
+/// (`super::idempotency`).
+fn idempotency_parameter() -> utoipa::openapi::path::Parameter {
+    use utoipa::openapi::path::{ParameterBuilder, ParameterIn};
+    use utoipa::openapi::{ObjectBuilder, Required, Type};
+    ParameterBuilder::new()
+        .name("Idempotency-Key")
+        .parameter_in(ParameterIn::Header)
+        .required(Required::False)
+        .description(Some(
+            "Sent again with a retried request, the server does the work once and replays \
+             the stored response for 24 hours (docs/integrations.md, \"Idempotency\").",
+        ))
+        .schema(Some(
+            ObjectBuilder::new()
+                .schema_type(Type::String)
+                .min_length(Some(1))
+                .max_length(Some(255)),
+        ))
+        .build()
 }
 
 const SCHEMA_REF: &str = "#/components/schemas/";

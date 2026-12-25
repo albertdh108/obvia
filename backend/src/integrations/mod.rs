@@ -38,6 +38,9 @@
 //! integration principal of one company instead of a person, has scopes,
 //! an optional expiry and an IP allowlist, and is limited per minute.
 
+pub mod idempotency;
+#[cfg(test)]
+mod idempotency_db_tests;
 pub mod keys;
 pub mod v1;
 
@@ -46,16 +49,22 @@ use crate::access::{Action, Module, Permission};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-/// The layers of the integration API on the routes of every module:
-/// the API key layer ([`keys::resolve`]) in front of them.
+/// The layers of the integration API on the routes of every module: the
+/// API key layer ([`keys::resolve`]) first, then the idempotency layer
+/// ([`idempotency::layer`]), which needs the principal the key layer finds.
 pub fn layers<A: crate::common::AppStateInterface>(
     router: axum::Router,
     app_state: std::sync::Arc<A>,
 ) -> axum::Router {
-    router.layer(axum::middleware::from_fn_with_state(
-        app_state,
-        keys::resolve::<A>,
-    ))
+    router
+        .layer(axum::middleware::from_fn_with_state(
+            app_state.clone(),
+            idempotency::layer::<A>,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            app_state,
+            keys::resolve::<A>,
+        ))
 }
 
 /// The id of the module (app) of the integrations (`docs/modules.md`).
