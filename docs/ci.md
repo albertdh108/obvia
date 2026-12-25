@@ -7,7 +7,7 @@ commands.
 | Job | What it runs |
 |---|---|
 | Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev` (screens) and `npm audit` (E2E suite), `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
-| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests) |
+| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests); "API v1 against main": the document of `/api/v1` against the snapshot `backend/testing/openapi-v1.json` on `main`, so a branch that rewrites its own snapshot still fails on a breaking change (ADR 0018, `integrations.md`, "Versioning") |
 | Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `cargo test -p obvia-app --lib --no-default-features --features be` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build); the reduced builds hold no module crate |
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container, the restore test included (`backup.md`, "The restore test") |
 | Upgrade | `backend/testing/migration/upgrade_test.sh`: databases of an older release with sample data, brought up to this version by the server ("Migration" below) |

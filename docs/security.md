@@ -99,6 +99,7 @@ connection info every request counted as 127.0.0.1.
 | password reset, per address | 5 requests per 2 hours, 10 failures per hour | account event log | no |
 | new password (reset link), per address | 5 per 2 hours, 10 failures per hour | account event log | no |
 | invitations sent | per company and inviter (R4a) | database | no |
+| API keys (`integrations.md`) | 600 requests per minute per key, then 429 with `Retry-After` | in-process | `[integrations] key_requests_per_minute` |
 
 The in-process counters live in the server process: they start empty
 after a restart and are not shared between several server processes (one
@@ -182,6 +183,8 @@ Where each secret lives (audit of 24 Dec 2026):
 | Peppol access point key and secret (`[peppol]`, one account per instance) | `config/default.toml` | redacted in `Debug`; not stored per company |
 | Main database password | `config/default.toml` | redacted in `Debug` |
 | Invitation tokens | main database | stored as a SHA-256 hash (R4a), single use, expire |
+| API keys of integrations | company database (`api_keys.secret_hash`) | SHA-256 of a 256-bit random secret, shown once, compared in constant time; never exported, never serialised |
+| Webhook secrets | company database (`webhook_subscriptions.secret`) | sealed with `[secrets] key` (AES-256-GCM, the webhook id as associated data); shown once at creation or renewal; never exported |
 | Password-reset and e-mail verification tokens | main database | the row id (random UUID v4, 122 bits) in plain text, single use, expire (upstream design); open point: store a hash instead |
 
 No secret is written to the log: the configuration types redact their
@@ -200,6 +203,8 @@ decision 13).
 | `auth.two_factor_key` | no rotation command: a new key makes the existing second factors unreadable; reset each user with `obvia_cli access reset-2fa` | users set up their second factor again |
 | SMTP, Peppol, main database password | change at the provider (or `ALTER ROLE`), then in `config/default.toml`, restart | short interruption of mail, Peppol polling or the server |
 | A company database password | `ALTER ROLE tenant_<id> PASSWORD ...` and the same value sealed in `tenants.db_password` (no command yet) | open point |
+| An API key | revoke it in Settings > Integraties and make a new one | the other program needs the new key; the old one is refused at once |
+| A webhook secret | "New secret" on the webhook | the receiver needs the new secret; deliveries from then on are signed with it. `secrets rotate` does not reseal webhook secrets yet (open point): before removing a previous `[secrets]` key, renew the secret of every webhook |
 
 A key id holds only letters, digits, `_` and `-` (it is written into every
 stored value); another id is refused at start. `secrets rotate` opens each
@@ -233,6 +238,21 @@ with `PROPTEST_CASES`) state the invariants of the pure calculations:
 | `backend/crates/stock-valuation/src/proptests.rs` | FIFO without negative stock: the open layers hold exactly the quantity and value on hand; FIFO and AVCO with negative stock: the value is the booked receipts, issues, value layers and corrections, and the quantity is the open minus the negative layers; AVCO: issuing everything leaves zero value |
 | `backend/crates/assets/src/proptests.rs` | the depreciation board (linear, degressive, degressive then linear; monthly or yearly; prorata or not; four fiscal year ends) sums to the depreciable base, in cents, never negative, periods back to back; a board from a later residual sums to that residual |
 
+## Integrations
+
+The API for other programs (`integrations.md`, `webhooks.md`,
+`data-export.md`; decision 32 in `access-control.md`).
+
+| Threat | Measure |
+|---|---|
+| A leaked key does everything | a key belongs to an integration with roles of the company (never the bedrijfsbeheerder), is narrowed to its scopes, can carry an expiry and an IP allowlist, and is revoked at once; it never reaches users, roles, integrations, company administration, two-factor or the data export (`forbidden_for_keys`, tested against every route) |
+| A key guessed | 256-bit secret; one answer (401) for every refusal; rate limit per key |
+| A double order or invoice when a client retries | `Idempotency-Key` on POST and PUT (`integrations.md`, "Idempotency") |
+| A webhook used to reach the internal network (SSRF) | https only (http and local addresses only with `allow_local_webhooks`, for development); the host is resolved and every address checked (loopback, private, link-local, CGNAT, multicast, unique-local, documentation, IPv4-mapped); the request is pinned to the checked address, so a second DNS answer cannot change it; no redirects, no proxy; timeout and a 64 KiB cap on the answer |
+| A forged webhook | `Obvia-Signature`: HMAC-SHA256 of timestamp and body with the webhook's secret; the receiver checks it and the age of the timestamp (`webhooks.md`) |
+| A webhook leaks data | minimal payload (ids and a few fields, never a secret); only events of modules the integration may view, checked again at every delivery |
+| The full export leaks everything | only the bedrijfsbeheerder and the externe accountant; only the requester downloads, within `export_link_hours`; audit entries for start and download; never password hashes, two-factor secrets, key hashes or webhook secrets (`data-export.md`). The files lie unencrypted in `export_dir` until they expire: keep that directory out of long-term backups |
+
 ## Upgrading to this version
 
 | Step | Why |
@@ -241,3 +261,4 @@ with `PROPTEST_CASES`) state the invariants of the pure calculations:
 | Set `[secrets] key` and `key_id`, restart, run `obvia_cli secrets rotate` | seals the company database passwords that the earlier version stored in plain text |
 | `rate_limits.login_failures_per_account` now counts all addresses together (default 50); the per-address count is `login_failures_per_account_and_ip` (default 10) | a value set before for the per-account limit now means the account-wide one |
 | The migration `20261224180000_sessions_revoked_at` adds one column to `users`; the server runs it at start | the end of all sessions at a password reset |
+| The migrations `20261228090000` to `20261228120000` (company databases) add the integration tables and triggers; the server runs them at start. Optional `[integrations]` section (`integrations.md`, "Configuration") | the integration API; nothing changes for a company that sets up no integration |

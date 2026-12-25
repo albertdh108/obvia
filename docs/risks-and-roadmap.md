@@ -60,6 +60,8 @@ Likelihood and impact: high, medium, low.
 | Database passwords of all companies are in the main database in plain text; whoever reads the main database can open every company | low | high | restrict access to the main database; consider encrypting the column with a key outside the database (upstream design, offer upstream) |
 | Secrets in `backend/config/default.toml` (JWT secret, SMTP, Peppol API key) leak | low | high | the file is not in git (`.example` only); file permissions on the server; one Peppol account per server is a shared secret for all companies |
 | Vulnerable dependencies stay unnoticed: no Dependabot or audit job | medium | medium | backlog 12 (`cargo audit`, `npm audit` in CI) |
+| A leaked API key or a webhook used against the internal network | low | high | keys narrowed to scopes within the integration's roles, never users, roles, integrations or the export; expiry, IP allowlist, rate limit, revocation; webhooks only to public https addresses checked after DNS resolution (`security.md`, "Integrations") |
+| The full data export leaks a company's data | low | high | only the bedrijfsbeheerder and the externe accountant, only the requester downloads, expiring link, audit entry, no secrets in the file (`data-export.md`) |
 | Vulnerability reports go to a public issue | low | medium | `SECURITY.md`: private advisories on GitHub |
 
 ### Bus factor
@@ -197,7 +199,9 @@ Priority 2: within phase A or soon after. Priority 3: later.
 | 13 | 2 | Currency on documents (EUR hard-coded today) | needed for HU invoices in forint and for ECB rates |
 | 14 | 2 | Fork image names in `docker-hub-publish.yml` | before the first fork release |
 | 15 | 2 | Official validators in CI where the licence allows caching the files (Peppol Schematron from Maven Central; others stay manual) | Schematron run in CI |
-| 16 | 3 | Peppol: credentials per company, webhooks, job outside the request server | design first |
+| 16 | 3 | Peppol: credentials per company, webhooks, job outside the request server | design first; Obvia's own webhooks to other programs done 25 Dec 2026 (`webhooks.md`) |
+| 20 | 2 | Jobs (webhooks, export, sweeps) safe with more than one server process: a lock per company (advisory lock or `FOR UPDATE SKIP LOCKED`) | before a second server process |
+| 21 | 3 | `secrets rotate` also reseals webhook secrets | before the first key rotation on an instance with webhooks |
 | 17 | 3 | Retention: enforce the periods recorded in the packs (no delete of a company or document within the period) | decision 11 of `country-pack.md` |
 | 18 | 3 | Encrypt the tenant database passwords in the main database | offered upstream; done in the fork 24 Dec 2026 (`security.md`, "Secrets") |
 | 19 | 3 | Split the long upstream handler files (2,000+ lines, mostly tests) | upstream's call |
