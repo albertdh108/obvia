@@ -20,6 +20,10 @@
 FROM --platform=$BUILDPLATFORM node:26-alpine AS builder
 ARG VITE_GIT_COMMIT_HASH
 ENV VITE_GIT_COMMIT_HASH=$VITE_GIT_COMMIT_HASH
+# The Cargo features of the server the screens are for (docs/build-profiles.md):
+# --build-arg OBVIA_FEATURES=be leaves out the screens of purchase orders.
+ARG OBVIA_FEATURES=full
+ENV OBVIA_FEATURES=$OBVIA_FEATURES
 WORKDIR /app
 COPY . .
 RUN npm install

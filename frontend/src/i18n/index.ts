@@ -23,6 +23,10 @@ import { en } from "./locales/en";
 import { fr } from "./locales/fr";
 import { hu } from "./locales/hu";
 import { nl } from "./locales/nl";
+import { purchaseOrdersEn } from "./locales/purchase_orders/en";
+import { purchaseOrdersFr } from "./locales/purchase_orders/fr";
+import { purchaseOrdersHu } from "./locales/purchase_orders/hu";
+import { purchaseOrdersNl } from "./locales/purchase_orders/nl";
 
 /** Languages the interface offers, each named in its own language. */
 export const LANGUAGES = [
@@ -102,12 +106,36 @@ i18n.on("languageChanged", (language) => {
     }
 });
 
+/**
+ * The texts of each language: the language file and the sections of the
+ * modules in this build. A build without purchase orders
+ * (`OBVIA_FEATURES`, docs/build-profiles.md) leaves their texts out.
+ */
+export const TRANSLATIONS = {
+    hu: {
+        ...hu,
+        ...(__OBVIA_PURCHASE_ORDERS__ && { purchase_orders: purchaseOrdersHu }),
+    },
+    en: {
+        ...en,
+        ...(__OBVIA_PURCHASE_ORDERS__ && { purchase_orders: purchaseOrdersEn }),
+    },
+    nl: {
+        ...nl,
+        ...(__OBVIA_PURCHASE_ORDERS__ && { purchase_orders: purchaseOrdersNl }),
+    },
+    fr: {
+        ...fr,
+        ...(__OBVIA_PURCHASE_ORDERS__ && { purchase_orders: purchaseOrdersFr }),
+    },
+};
+
 void i18n.use(initReactI18next).init({
     resources: {
-        hu: { translation: hu },
-        en: { translation: en },
-        nl: { translation: nl },
-        fr: { translation: fr },
+        hu: { translation: TRANSLATIONS.hu },
+        en: { translation: TRANSLATIONS.en },
+        nl: { translation: TRANSLATIONS.nl },
+        fr: { translation: TRANSLATIONS.fr },
     },
     lng: detectLanguage(),
     fallbackLng: DEFAULT_LANGUAGE,

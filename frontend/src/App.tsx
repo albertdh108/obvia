@@ -211,33 +211,6 @@ const DeliveriesList = lazy(
 const DeliveriesView = lazy(
     () => import("@/components/modules/deliveries/View"),
 );
-const PurchaseRfqList = lazy(
-    () => import("@/components/modules/purchase_orders/RfqList"),
-);
-const PurchaseOrderList = lazy(
-    () => import("@/components/modules/purchase_orders/PurchaseOrderList"),
-);
-const PurchaseToBill = lazy(
-    () => import("@/components/modules/purchase_orders/ToBill"),
-);
-const PurchaseOrderEdit = lazy(
-    () => import("@/components/modules/purchase_orders/Edit"),
-);
-const PurchaseOrderView = lazy(
-    () => import("@/components/modules/purchase_orders/View"),
-);
-const SupplierPrices = lazy(
-    () => import("@/components/modules/purchase_orders/SupplierPrices"),
-);
-const PurchaseSettings = lazy(
-    () => import("@/components/modules/purchase_orders/Settings"),
-);
-const ReceiptList = lazy(
-    () => import("@/components/modules/purchase_orders/ReceiptList"),
-);
-const ReceiptView = lazy(
-    () => import("@/components/modules/purchase_orders/ReceiptView"),
-);
 const StockValuationReport = lazy(
     () => import("@/components/modules/stock_valuation/Report"),
 );
@@ -309,6 +282,90 @@ interface RouteConfig {
     path: string;
     element: RouteComponent;
     isPrivate?: boolean;
+}
+
+/**
+ * The pages of purchase orders. A build for a server without the feature
+ * `purchase-orders` (`OBVIA_FEATURES`, docs/build-profiles.md) never calls
+ * this, so its screens are not in the build; in the full build the menu
+ * still follows the company's apps (ADR 0017).
+ */
+function purchaseOrderRoutes(): RouteConfig[] {
+    const PurchaseRfqList = lazy(
+        () => import("@/components/modules/purchase_orders/RfqList"),
+    );
+    const PurchaseOrderList = lazy(
+        () => import("@/components/modules/purchase_orders/PurchaseOrderList"),
+    );
+    const PurchaseToBill = lazy(
+        () => import("@/components/modules/purchase_orders/ToBill"),
+    );
+    const PurchaseOrderEdit = lazy(
+        () => import("@/components/modules/purchase_orders/Edit"),
+    );
+    const PurchaseOrderView = lazy(
+        () => import("@/components/modules/purchase_orders/View"),
+    );
+    const SupplierPrices = lazy(
+        () => import("@/components/modules/purchase_orders/SupplierPrices"),
+    );
+    const PurchaseSettings = lazy(
+        () => import("@/components/modules/purchase_orders/Settings"),
+    );
+    const ReceiptList = lazy(
+        () => import("@/components/modules/purchase_orders/ReceiptList"),
+    );
+    const ReceiptView = lazy(
+        () => import("@/components/modules/purchase_orders/ReceiptView"),
+    );
+    return [
+        {
+            path: "/ajanlatkeres/lista",
+            element: PurchaseRfqList,
+            isPrivate: true,
+        },
+        {
+            path: "/beszerzesi-rendeles/lista",
+            element: PurchaseOrderList,
+            isPrivate: true,
+        },
+        {
+            path: "/beszerzesi-rendeles/letrehozas",
+            element: PurchaseOrderEdit,
+            isPrivate: true,
+        },
+        {
+            path: "/beszerzesi-rendeles/modositas/:id",
+            element: PurchaseOrderEdit,
+            isPrivate: true,
+        },
+        {
+            path: "/beszerzesi-rendeles/reszletek/:id",
+            element: PurchaseOrderView,
+            isPrivate: true,
+        },
+        {
+            path: "/szamlazando-beszerzes",
+            element: PurchaseToBill,
+            isPrivate: true,
+        },
+        {
+            path: "/szallitoi-ar/lista",
+            element: SupplierPrices,
+            isPrivate: true,
+        },
+        {
+            path: "/beszerzes/beallitasok",
+            element: PurchaseSettings,
+            isPrivate: true,
+        },
+        { path: "/bevetelezes/lista", element: ReceiptList, isPrivate: true },
+        {
+            path: "/bevetelezes/reszletek/:id",
+            element: ReceiptView,
+            isPrivate: true,
+        },
+    ];
 }
 
 function crudRoutes(
@@ -467,44 +524,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
-    { path: "/ajanlatkeres/lista", element: PurchaseRfqList, isPrivate: true },
-    {
-        path: "/beszerzesi-rendeles/lista",
-        element: PurchaseOrderList,
-        isPrivate: true,
-    },
-    {
-        path: "/beszerzesi-rendeles/letrehozas",
-        element: PurchaseOrderEdit,
-        isPrivate: true,
-    },
-    {
-        path: "/beszerzesi-rendeles/modositas/:id",
-        element: PurchaseOrderEdit,
-        isPrivate: true,
-    },
-    {
-        path: "/beszerzesi-rendeles/reszletek/:id",
-        element: PurchaseOrderView,
-        isPrivate: true,
-    },
-    {
-        path: "/szamlazando-beszerzes",
-        element: PurchaseToBill,
-        isPrivate: true,
-    },
-    { path: "/szallitoi-ar/lista", element: SupplierPrices, isPrivate: true },
-    {
-        path: "/beszerzes/beallitasok",
-        element: PurchaseSettings,
-        isPrivate: true,
-    },
-    { path: "/bevetelezes/lista", element: ReceiptList, isPrivate: true },
-    {
-        path: "/bevetelezes/reszletek/:id",
-        element: ReceiptView,
-        isPrivate: true,
-    },
+    ...(__OBVIA_PURCHASE_ORDERS__ ? purchaseOrderRoutes() : []),
     {
         path: "/keszletertekeles",
         element: StockValuationReport,

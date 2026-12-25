@@ -19,9 +19,23 @@
 
 import type { AccessView } from "./use_access";
 
-/** Whether the module (app) is active for the company (ADR 0017). */
+/**
+ * Modules whose screens this build leaves out (`OBVIA_FEATURES`,
+ * docs/build-profiles.md); none in the full build.
+ */
+const NOT_BUILT: readonly string[] = __OBVIA_PURCHASE_ORDERS__
+    ? []
+    : ["purchase_orders"];
+
+/**
+ * Whether the module (app) is active for the company (ADR 0017); a module
+ * left out of this build never is.
+ */
 export function moduleActive(access: AccessView, module: string): boolean {
-    return access.data?.inactive_modules?.includes(module) !== true;
+    return (
+        !NOT_BUILT.includes(module) &&
+        access.data?.inactive_modules?.includes(module) !== true
+    );
 }
 
 /**

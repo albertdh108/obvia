@@ -674,14 +674,16 @@ export default function View() {
                             </Can>
                         ) : null}
                     </div>
-                    <AppOn app="purchase_orders">
-                        <BillMatch
-                            invoiceId={data.id}
-                            supplierId={data.supplier_id}
-                            draft={data.status === "draft"}
-                            isInvoice={data.kind === "invoice"}
-                        />
-                    </AppOn>
+                    {__OBVIA_PURCHASE_ORDERS__ ? (
+                        <AppOn app="purchase_orders">
+                            <BillMatch
+                                invoiceId={data.id}
+                                supplierId={data.supplier_id}
+                                draft={data.status === "draft"}
+                                isInvoice={data.kind === "invoice"}
+                            />
+                        </AppOn>
+                    ) : null}
                     {data.kind === "invoice" ? (
                         <AppOn app="vat_regimes">
                             <ImportsOfPurchase

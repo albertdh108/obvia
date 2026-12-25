@@ -26,11 +26,8 @@ import i18n, {
     detectLanguage,
     isLanguageCode,
     setLanguage,
+    TRANSLATIONS,
 } from "@/i18n";
-import { en } from "./locales/en";
-import { fr } from "./locales/fr";
-import { hu } from "./locales/hu";
-import { nl } from "./locales/nl";
 import { formatDateLocal } from "@/lib/utils";
 import { countryName, currencyName } from "./names";
 
@@ -57,8 +54,10 @@ function placeholders(text: string): string[] {
         .sort();
 }
 
-const translations = { hu, en, nl, fr };
-const source = flatten(hu);
+// The tests build with every module (vitest.config.ts), so these are the
+// language files with the sections of every module.
+const translations: Record<string, Tree> = TRANSLATIONS;
+const source = flatten(TRANSLATIONS.hu);
 
 describe("language files", () => {
     it("cover every offered language", () => {
