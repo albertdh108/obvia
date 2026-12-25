@@ -1,0 +1,46 @@
+[package]
+name = "obvia-migration"
+description = "The data import of Obvia: CSV, XLSX, UBL and Odoo into a new company (ADR 0017, docs/migration.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+# The stock target (quantities with their FIFO layers) needs the stock
+# valuation crate; obvia-app turns it on with its own `stock-valuation`.
+stock-valuation = ["dep:obvia-stock-valuation"]
+# The UBL target (purchase invoices from UBL files) reuses the Peppol
+# reader of the core; obvia-app turns it on with its own `peppol`.
+ubl = ["obvia/peppol"]
+# The database test helpers.
+test-support = ["obvia/test-support"]
+
+[dependencies]
+obvia = { workspace = true }
+obvia-stock-valuation = { workspace = true, optional = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+bigdecimal = { workspace = true }
+chrono = { workspace = true }
+csv = { workspace = true }
+encoding_rs = { workspace = true }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
+
+[dev-dependencies]
+obvia = { workspace = true, features = ["test-support", "full"] }
+obvia-stock-valuation = { workspace = true, features = ["test-support"] }
+pretty_assertions = { workspace = true }

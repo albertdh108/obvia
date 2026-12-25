@@ -2393,6 +2393,7 @@ dependencies = [
  "obvia-assets",
  "obvia-followup",
  "obvia-integrations",
+ "obvia-migration",
  "obvia-partner-reports",
  "obvia-payments",
  "obvia-purchase-orders",
@@ -2551,6 +2552,32 @@ dependencies = [
  "tracing",
  "utoipa",
  "uuid",
+]
+
+[[package]]
+name = "obvia-migration"
+version = "0.37.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bigdecimal",
+ "chrono",
+ "csv",
+ "encoding_rs",
+ "futures-util",
+ "obvia",
+ "obvia-stock-valuation",
+ "pretty_assertions",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+ "zip",
 ]
 
 [[package]]

@@ -1,0 +1,4 @@
+Externe ID;Naam;BTW-nummer;E-mail;Telefoon;Straat;Huisnummer;Postcode;Gemeente;Land;Klant;Leverancier;Betalingstermijn;IBAN
+K-0001;Zonnebloem Proef BV;BE0000000097;info@zonnebloem.example.test;+32 9 000 00 01;Voorbeeldstraat;1;9000;Gent;BE;ja;nee;30;BE71 0961 2345 6769
+L-0001;Margriet Proef BV;BE0000000196;facturen@margriet.example.test;;Proeflaan;12;2000;Antwerpen;BE;nee;ja;60;
+K-0002;Jan Voorbeeld;;jan@example.test;;Testweg;3;3000;Leuven;BE;ja;nee;;
