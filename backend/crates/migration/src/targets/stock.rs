@@ -26,13 +26,18 @@
 //! layer, at the weighted cost of the rows of that product. Nothing is
 //! booked: the stock account holds its balance through the opening
 //! balance, as with the opening on the valuation screen.
+//!
+//! A product that already has stock before the start (movements that
+//! the valuation's own opening proposal counts) is refused: the import
+//! would add to it, and its layer would no longer equal the stock on
+//! hand. Its opening is made on the valuation screen, from that stock.
 
 use super::{
     Ctx, Done, Importer, Outcome, Problem, Problems, Row, db_problem, fill, lookup, problems_of,
 };
 use crate::messages::{
     COST_NOT_NEGATIVE, DUPLICATE_IN_FILE, NO_STANDARD_TAX, NO_WAREHOUSE, QUANTITY_POSITIVE,
-    STOCK_ALREADY_OTHER, WAREHOUSE_NOT_FOUND,
+    STOCK_ALREADY_OTHER, STOCK_ON_HAND, WAREHOUSE_NOT_FOUND,
 };
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Zero};
@@ -58,6 +63,9 @@ pub struct Stock {
     /// Per product: quantity and value of the rows, for its opening layer.
     opening: Vec<(Uuid, BigDecimal, BigDecimal)>,
     seen: HashMap<(Uuid, Uuid), usize>,
+    /// The company's time zone: the day of a movement, as the valuation
+    /// counts it.
+    time_zone: String,
 }
 
 impl Stock {
@@ -90,6 +98,11 @@ impl Stock {
         let Some(tax) = tax else {
             return Err(Problem::error(None, NO_STANDARD_TAX));
         };
+        let time_zone = obvia::countries::company_time_zone(conn)
+            .await
+            .map_err(db_problem)?
+            .name()
+            .to_string();
         let rows: Vec<(Uuid, String)> = sqlx::query_as(
             "SELECT id, name FROM warehouses WHERE deleted_at IS NULL AND status = 'active' ORDER BY created_at",
         )
@@ -107,6 +120,7 @@ impl Stock {
                 .collect(),
             opening: Vec::new(),
             seen: HashMap::new(),
+            time_zone,
         })
     }
 
@@ -141,7 +155,7 @@ impl Importer for Stock {
     ) -> Result<Done, Vec<Problem>> {
         let mut p = Problems::default();
         let product = match ctx.required(row, "product") {
-            Ok(value) => p.take(lookup::product(conn, &ctx.source_system, value, "product").await),
+            Ok(value) => p.take(lookup::product(conn, &ctx.source, value, "product").await),
             Err(problem) => {
                 p.push(problem);
                 None
@@ -174,7 +188,6 @@ impl Importer for Stock {
                 fill(DUPLICATE_IN_FILE, &[&first.to_string()]),
             )]);
         }
-        self.seen.insert((product, warehouse), row.number);
 
         let opened: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM stock_valuation_layers WHERE product_id = $1 AND kind = 'opening')",
@@ -188,9 +201,10 @@ impl Importer for Stock {
             // anything else is a correction for the valuation screen.
             let earlier = lookup::find(
                 conn,
-                &ctx.source_system,
+                &ctx.source,
                 MODEL,
                 &key(product, warehouse),
+                None,
                 "inventory",
             )
             .await
@@ -210,9 +224,34 @@ impl Importer for Stock {
                 .map_err(|e| vec![db_problem(e)])?,
             };
             return match same {
-                Some(true) => Ok(Done::from(Outcome::Unchanged)),
+                Some(true) => {
+                    self.seen.insert((product, warehouse), row.number);
+                    Ok(Done::from(Outcome::Unchanged))
+                }
                 _ => Err(vec![Problem::error(Some("product"), STOCK_ALREADY_OTHER)]),
             };
+        }
+        // Stock before the start that this job did not make (its own rows
+        // of the product in other warehouses are in `opening`).
+        if !self.opening.iter().any(|o| o.0 == product) {
+            let on_hand: BigDecimal = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "SELECT coalesce(sum(m.quantity), 0) FROM inventory_movements m
+                 JOIN inventory i ON i.id = m.inventory_id
+                 WHERE i.product_id = $1 AND m.movement_type <> 'transfer'
+                   AND (m.movement_date AT TIME ZONE '{}')::date < $2",
+                self.time_zone.replace('\'', "")
+            )))
+            .bind(product)
+            .bind(self.start)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(|e| vec![db_problem(e)])?;
+            if !on_hand.is_zero() {
+                return Err(vec![
+                    Problem::error(Some("product"), STOCK_ON_HAND)
+                        .with_value(&on_hand.normalized().to_plain_string()),
+                ]);
+            }
         }
 
         let existing: Option<Uuid> = sqlx::query_scalar(
@@ -272,6 +311,20 @@ impl Importer for Stock {
         .execute(&mut *conn)
         .await
         .map_err(|e| vec![db_problem(e)])?;
+        lookup::remember(
+            conn,
+            &ctx.source,
+            MODEL,
+            &key(product, warehouse),
+            None,
+            "inventory",
+            inventory,
+            ctx.job,
+        )
+        .await
+        .map_err(|e| vec![db_problem(e)])?;
+        // Kept only now, when the row can no longer fail.
+        self.seen.insert((product, warehouse), row.number);
         let value = &quantity * &cost;
         match self.opening.iter_mut().find(|o| o.0 == product) {
             Some(o) => {
@@ -280,17 +333,6 @@ impl Importer for Stock {
             }
             None => self.opening.push((product, quantity, value)),
         }
-        lookup::remember(
-            conn,
-            &ctx.source_system,
-            MODEL,
-            &key(product, warehouse),
-            "inventory",
-            inventory,
-            ctx.job,
-        )
-        .await
-        .map_err(|e| vec![db_problem(e)])?;
         Ok(Done::from(Outcome::Created))
     }
 

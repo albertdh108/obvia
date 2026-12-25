@@ -32,8 +32,8 @@ use super::{
     Ctx, Done, Field, Importer, Kind, Outcome, Problem, Problems, Row, db_problem, fill, lookup,
 };
 use crate::messages::{
-    AMOUNT_REQUIRED, AMOUNT_ZERO, KIND_INVALID, NO_DEFAULT_ACCOUNT, NO_OPENING_YEAR,
-    OPENING_TOTALS, OPENING_UNBALANCED,
+    AMOUNT_REQUIRED, AMOUNT_ZERO, DUPLICATE_IN_FILE, KIND_INVALID, NO_DEFAULT_ACCOUNT,
+    NO_OPENING_YEAR, OPENING_TOTALS, OPENING_UNBALANCED, SIGN_CONFLICT,
 };
 use async_trait::async_trait;
 use bigdecimal::{BigDecimal, Signed, Zero};
@@ -112,6 +112,13 @@ pub const ITEM_FIELDS: &[Field] = &[
             "kulsoazonosito",
         ],
         example: "inv-2026-0042",
+    },
+    Field {
+        key: "odoo_id",
+        required: false,
+        kind: Kind::Code,
+        synonyms: &["odooid", "databaseid"],
+        example: "",
     },
     Field {
         key: "kind",
@@ -265,6 +272,13 @@ impl ItemKind {
     fn debit(self) -> bool {
         matches!(self, ItemKind::CustomerInvoice | ItemKind::SupplierCredit)
     }
+
+    /// Whether a negative amount fits the kind: a signed residual (Odoo
+    /// `amount_residual_signed`, debit positive) is negative for a
+    /// customer credit note and a supplier invoice, which are credits.
+    fn may_be_negative(self) -> bool {
+        !self.debit()
+    }
 }
 
 /// The default account of open items: the first usable receivable (400…)
@@ -326,6 +340,9 @@ pub struct Opening {
     items: bool,
     year: Uuid,
     lines: Vec<LineData>,
+    /// The key of each line this file gave, with its row: a second row
+    /// with the same key is refused, not summed or overwritten.
+    seen: std::collections::HashMap<(String, Option<Uuid>, Option<String>), usize>,
 }
 
 impl Opening {
@@ -351,7 +368,12 @@ impl Opening {
                 payment_reference: l.payment_reference,
             })
             .collect();
-        Ok(Opening { items, year, lines })
+        Ok(Opening {
+            items,
+            year,
+            lines,
+            seen: Default::default(),
+        })
     }
 
     fn totals(&self) -> (BigDecimal, BigDecimal) {
@@ -417,10 +439,22 @@ impl Opening {
                     }
                     None => {}
                     Some(kind) => {
-                        // A negative open amount (Odoo's signed residual of a
-                        // credit note) is the other side.
-                        debit_side =
-                            kind.debit() != (total.is_negative() && row.text("kind").is_some());
+                        // The kind says the side. A negative amount with a
+                        // kind is a signed residual (Odoo: debit
+                        // positive): negative for a customer credit note or
+                        // a supplier invoice; for an invoice of a customer
+                        // or a supplier's credit note it contradicts the
+                        // kind and is refused.
+                        debit_side = kind.debit();
+                        if total.is_negative()
+                            && row.text("kind").is_some()
+                            && !kind.may_be_negative()
+                        {
+                            p.push(
+                                Problem::error(Some("amount"), SIGN_CONFLICT)
+                                    .with_value(row.text("amount").unwrap_or_default()),
+                            );
+                        }
                         if account_code.is_none() {
                             match default_account(conn, kind.customer())
                                 .await
@@ -486,7 +520,7 @@ impl Opening {
             }
         }
         if let Some(contact) = row.text("contact") {
-            match lookup::contact(conn, &ctx.source_system, contact, "contact").await {
+            match lookup::contact(conn, &ctx.source, contact, "contact").await {
                 Ok(id) => input.contact_id = id.to_string(),
                 Err(problem) => p.push(problem),
             }
@@ -496,7 +530,7 @@ impl Opening {
         let mut account = None;
         match account_code {
             None => p.push(Problem::error(Some("account"), crate::messages::REQUIRED)),
-            Some(code) => match lookup::account(conn, &ctx.source_system, &code, "account").await {
+            Some(code) => match lookup::account(conn, &ctx.source, &code, "account").await {
                 Ok((id, obvia_code, usable)) => {
                     input.account_code = obvia_code;
                     account = Some((id, usable));
@@ -529,17 +563,21 @@ impl Importer for Opening {
                 obvia::tenant::opening_balances::service::DOCUMENT_ON_RECEIVABLE,
             )]);
         }
-        let outcome = match self.lines.iter_mut().find(|l| same_key(l, &line)) {
-            Some(existing) if *existing == line => Outcome::Unchanged,
-            Some(existing) => {
-                *existing = line;
-                Outcome::Updated
-            }
-            None => {
-                self.lines.push(line);
-                Outcome::Created
-            }
-        };
+        let key = (
+            line.account_id.to_string(),
+            line.customer_id,
+            line.document_number.clone(),
+        );
+        if let Some(first) = self.seen.get(&key) {
+            return Err(vec![Problem::error(
+                Some(if self.items {
+                    "document_number"
+                } else {
+                    "account"
+                }),
+                fill(DUPLICATE_IN_FILE, &[&first.to_string()]),
+            )]);
+        }
         if self.items
             && let Some(ext) = row.text("external_id")
         {
@@ -552,9 +590,10 @@ impl Importer for Opening {
             if let Some(header) = header {
                 lookup::remember(
                     conn,
-                    &ctx.source_system,
+                    &ctx.source,
                     "account.move",
                     ext,
+                    row.odoo_id(),
                     "opening_balances",
                     header,
                     ctx.job,
@@ -563,6 +602,20 @@ impl Importer for Opening {
                 .map_err(|e| vec![db_problem(e)])?;
             }
         }
+        // Only now, when nothing can fail any more: the row's savepoint
+        // may still be rolled back otherwise.
+        self.seen.insert(key, row.number);
+        let outcome = match self.lines.iter_mut().find(|l| same_key(l, &line)) {
+            Some(existing) if *existing == line => Outcome::Unchanged,
+            Some(existing) => {
+                *existing = line;
+                Outcome::Updated
+            }
+            None => {
+                self.lines.push(line);
+                Outcome::Created
+            }
+        };
         Ok(Done::from(outcome))
     }
 

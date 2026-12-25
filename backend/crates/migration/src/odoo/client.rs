@@ -24,7 +24,9 @@
 //! private address (unless `allow_local_odoo`), the address pinned after
 //! the check, no redirects.
 
-use crate::messages::{ODOO_ERROR, ODOO_LOGIN_FAILED, ODOO_UNREACHABLE, ODOO_URL_REFUSED};
+use crate::messages::{
+    ODOO_ERROR, ODOO_LOGIN_FAILED, ODOO_TOO_LARGE, ODOO_UNREACHABLE, ODOO_URL_REFUSED,
+};
 use crate::targets::fill;
 use obvia::common::net_guard::{check_url, resolve_target};
 use serde_json::{Value, json};
@@ -32,6 +34,9 @@ use std::time::Duration;
 
 /// Records per `search_read` call.
 pub const PAGE: i64 = 500;
+/// The most bytes of one answer of Odoo (a page of 500 records is far
+/// below this).
+pub const MAX_RESPONSE: usize = 50 * 1024 * 1024;
 
 pub struct OdooClient {
     http: reqwest::Client,
@@ -68,10 +73,22 @@ async fn call(
     if !response.status().is_success() {
         return Err(fill(ODOO_UNREACHABLE, &[response.status().as_str()]));
     }
-    let answer: Value = response
-        .json()
+    // Read as it comes, within a limit: a server that sends without end
+    // is cut off, not kept in memory.
+    let mut response = response;
+    let mut bytes: Vec<u8> = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|e| fill(ODOO_UNREACHABLE, &[&e.without_url().to_string()]))?;
+        .map_err(|e| fill(ODOO_UNREACHABLE, &[&e.without_url().to_string()]))?
+    {
+        if bytes.len() + chunk.len() > MAX_RESPONSE {
+            return Err(ODOO_TOO_LARGE.to_string());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let answer: Value =
+        serde_json::from_slice(&bytes).map_err(|e| fill(ODOO_UNREACHABLE, &[&e.to_string()]))?;
     if let Some(error) = answer.get("error") {
         let message = error
             .pointer("/data/message")

@@ -6871,4 +6871,47 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Fout",
         fr: "Erreur",
     },
+    // The data import, review of 25 Dec 2026.
+    Entry {
+        hu: "Az import megtörtént, de utána egy lépés nem sikerült (a naplóban): {0}",
+        en: "The import is done, but a step after it failed (see the log): {0}",
+        nl: "De import is gebeurd, maar een stap daarna mislukte (zie het logboek): {0}",
+        fr: "L'import est fait, mais une étape suivante a échoué (voir le journal) : {0}",
+    },
+    Entry {
+        hu: "A ZIP-fájlban túl sok fájl van (legfeljebb 1000)",
+        en: "The ZIP file holds too many files (at most 1000)",
+        nl: "Het ZIP-bestand bevat te veel bestanden (hoogstens 1000)",
+        fr: "Le fichier ZIP contient trop de fichiers (1000 au plus)",
+    },
+    Entry {
+        hu: "Az XML-fájl vagy a ZIP kicsomagolt tartalma nagyobb a megengedettnél (fájlonként 20 MB, összesen 200 MB)",
+        en: "The XML file or the unpacked ZIP is larger than allowed (20 MB per file, 200 MB in all)",
+        nl: "Het XML-bestand of de uitgepakte ZIP is groter dan toegelaten (20 MB per bestand, 200 MB in totaal)",
+        fr: "Le fichier XML ou le ZIP décompressé dépasse la taille autorisée (20 Mo par fichier, 200 Mo au total)",
+    },
+    Entry {
+        hu: "Negatív összeg egy számlánál vagy szállítói jóváírásnál: adjon pozitív összeget vagy jóváírást",
+        en: "Negative amount for an invoice or a supplier credit note: give a positive amount or a credit note",
+        nl: "Negatief bedrag bij een factuur of een creditnota van een leverancier: geef een positief bedrag of een creditnota",
+        fr: "Montant négatif pour une facture ou un avoir fournisseur : indiquez un montant positif ou un avoir",
+    },
+    Entry {
+        hu: "A terméknek már van készlete a készletértékelés kezdete előtt; a nyitókészletet a készletértékelés képernyőjén állítsa be",
+        en: "The product already has stock before the start of the stock valuation; set its opening on the stock valuation screen",
+        nl: "Het product heeft al voorraad vóór de start van de voorraadwaardering; stel de opening in op het scherm voorraadwaardering",
+        fr: "Le produit a déjà du stock avant le début de la valorisation ; fixez son ouverture sur l'écran de valorisation du stock",
+    },
+    Entry {
+        hu: "Az Odoo címe, adatbázisa vagy felhasználója megváltozott: adja meg újra az API-kulcsot",
+        en: "The address, database or login of Odoo changed: give the API key again",
+        nl: "Het adres, de database of de login van Odoo is gewijzigd: geef de API-sleutel opnieuw in",
+        fr: "L'adresse, la base de données ou l'identifiant Odoo a changé : saisissez à nouveau la clé API",
+    },
+    Entry {
+        hu: "Az Odoo válasza nagyobb a megengedettnél (50 MB)",
+        en: "The answer of Odoo is larger than allowed (50 MB)",
+        nl: "Het antwoord van Odoo is groter dan toegelaten (50 MB)",
+        fr: "La réponse d'Odoo dépasse la taille autorisée (50 Mo)",
+    },
 ];

@@ -25,7 +25,7 @@ pub mod fetch;
 #[cfg(test)]
 pub(crate) mod tests;
 
-use crate::messages::CONNECTION_NAME_TAKEN;
+use crate::messages::{CONNECTION_NAME_TAKEN, ODOO_KEY_AGAIN};
 use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -97,8 +97,24 @@ pub struct SaveConnection {
     pub url: String,
     pub database: String,
     pub login: String,
-    /// Empty on a change: the key stays.
+    /// Empty on a change: the key stays, unless the address, database or
+    /// login change (then it must be given again).
     pub api_key: String,
+}
+
+/// The name of an Odoo database as a source of external ids:
+/// `host[:port]/database`, lower case.
+pub fn source_name(url: &str, database: &str) -> String {
+    let host = reqwest::Url::parse(url.trim())
+        .ok()
+        .and_then(|u| {
+            u.host_str().map(|h| match u.port() {
+                Some(port) => format!("{h}:{port}"),
+                None => h.to_string(),
+            })
+        })
+        .unwrap_or_else(|| url.trim().to_string());
+    format!("{}/{}", host, database.trim()).to_lowercase()
 }
 
 /// Saves a connection; `Err` with a catalog text when the name is taken
@@ -111,6 +127,27 @@ pub async fn save(
     let id = input.id.unwrap_or_else(Uuid::now_v7);
     let sealed = (!input.api_key.trim().is_empty())
         .then(|| obvia::common::secrets::installed().seal(id, input.api_key.trim()));
+    if input.id.is_some() && sealed.is_none() {
+        // The stored key goes only where it went before: a new address,
+        // database or login needs the key again (else a changed address
+        // would send the key to another host).
+        let before: Option<(String, String, String)> = sqlx::query_as(
+            "SELECT url, database, login FROM import_odoo_connections
+             WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+        let Some((url, database, login)) = before else {
+            return Ok(Err(crate::messages::CONNECTION_NOT_FOUND));
+        };
+        if url != input.url.trim().trim_end_matches('/')
+            || database != input.database.trim()
+            || login != input.login.trim()
+        {
+            return Ok(Err(ODOO_KEY_AGAIN));
+        }
+    }
     let result = match input.id {
         None => sqlx::query(
             "INSERT INTO import_odoo_connections (id, name, url, database, login, api_key_secret, created_by_id)

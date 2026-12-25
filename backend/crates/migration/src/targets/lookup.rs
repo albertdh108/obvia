@@ -45,23 +45,29 @@ fn alive(table: &str) -> Option<&'static str> {
     })
 }
 
-/// The record an external id points to, when it still exists.
-pub async fn find(
+/// Where external ids come from: the system (`import`, `odoo`) and a
+/// name within it (an Odoo database `host/database`, or a label the user
+/// gives a file), so that two sources never update each other's records.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Source {
+    pub system: String,
+    pub name: String,
+}
+
+impl Source {
+    pub fn new(system: &str, name: &str) -> Self {
+        Source {
+            system: system.to_string(),
+            name: name.trim().to_string(),
+        }
+    }
+}
+
+async fn alive_record(
     conn: &mut PgConnection,
-    system: &str,
-    model: &str,
-    source_id: &str,
+    found: Option<(Uuid, String)>,
     table: &str,
 ) -> sqlx::Result<Option<Uuid>> {
-    let found: Option<(Uuid, String)> = sqlx::query_as(
-        "SELECT record_id, record_table FROM external_ids
-         WHERE source_system = $1 AND source_model = $2 AND source_id = $3",
-    )
-    .bind(system)
-    .bind(model)
-    .bind(source_id.trim())
-    .fetch_optional(&mut *conn)
-    .await?;
     let Some((id, stored_table)) = found else {
         return Ok(None);
     };
@@ -75,26 +81,109 @@ pub async fn find(
     Ok(exists.then_some(id))
 }
 
-/// Records (or moves) an external id to a record.
-pub async fn remember(
+/// The record an external id points to, when it still exists. For Odoo
+/// also by the record's database id (`odoo_id`): a record first fetched
+/// without an XML id (`__obvia__…`) that has one later (an export made in
+/// between gives it `__export__…`) is still the same record.
+pub async fn find(
     conn: &mut PgConnection,
-    system: &str,
+    source: &Source,
     model: &str,
     source_id: &str,
+    odoo_id: Option<i64>,
+    table: &str,
+) -> sqlx::Result<Option<Uuid>> {
+    let found: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT record_id, record_table FROM external_ids
+         WHERE source_system = $1 AND source_name = $2 AND source_model = $3 AND source_id = $4",
+    )
+    .bind(&source.system)
+    .bind(&source.name)
+    .bind(model)
+    .bind(source_id.trim())
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some(id) = alive_record(conn, found, table).await? {
+        return Ok(Some(id));
+    }
+    let Some(odoo_id) = odoo_id else {
+        return Ok(None);
+    };
+    let found: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT record_id, record_table FROM external_ids
+         WHERE source_system = $1 AND source_name = $2 AND source_model = $3 AND odoo_id = $4",
+    )
+    .bind(&source.system)
+    .bind(&source.name)
+    .bind(model)
+    .bind(odoo_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    alive_record(conn, found, table).await
+}
+
+/// A record by an external id of any source (a product's reference).
+async fn find_anywhere(
+    conn: &mut PgConnection,
+    model: &str,
+    source_id: &str,
+    table: &str,
+) -> sqlx::Result<Option<Uuid>> {
+    let found: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT DISTINCT record_id, record_table FROM external_ids
+         WHERE source_model = $1 AND source_id = $2 LIMIT 2",
+    )
+    .bind(model)
+    .bind(source_id.trim())
+    .fetch_all(&mut *conn)
+    .await?;
+    if found.len() != 1 {
+        return Ok(None);
+    }
+    alive_record(conn, found.into_iter().next(), table).await
+}
+
+/// Records (or moves) an external id to a record. With an Odoo database
+/// id, an older external id of the same Odoo record is replaced.
+#[allow(clippy::too_many_arguments)]
+pub async fn remember(
+    conn: &mut PgConnection,
+    source: &Source,
+    model: &str,
+    source_id: &str,
+    odoo_id: Option<i64>,
     table: &str,
     record: Uuid,
     job: Uuid,
 ) -> sqlx::Result<()> {
+    if let Some(odoo_id) = odoo_id {
+        sqlx::query(
+            "DELETE FROM external_ids
+             WHERE source_system = $1 AND source_name = $2 AND source_model = $3
+               AND odoo_id = $4 AND source_id <> $5",
+        )
+        .bind(&source.system)
+        .bind(&source.name)
+        .bind(model)
+        .bind(odoo_id)
+        .bind(source_id.trim())
+        .execute(&mut *conn)
+        .await?;
+    }
     sqlx::query(
-        "INSERT INTO external_ids (source_system, source_model, source_id, record_table, record_id, job_id)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (source_system, source_model, source_id) DO UPDATE
+        "INSERT INTO external_ids (source_system, source_name, source_model, source_id, odoo_id,
+                                   record_table, record_id, job_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (source_system, source_name, source_model, source_id) DO UPDATE
              SET record_table = EXCLUDED.record_table, record_id = EXCLUDED.record_id,
+                 odoo_id = coalesce(EXCLUDED.odoo_id, external_ids.odoo_id),
                  job_id = EXCLUDED.job_id, updated_at = now()",
     )
-    .bind(system)
+    .bind(&source.system)
+    .bind(&source.name)
     .bind(model)
     .bind(source_id.trim())
+    .bind(odoo_id)
     .bind(table)
     .bind(record)
     .bind(job)
@@ -152,11 +241,11 @@ pub async fn contact_by_name(
 /// of res.partner in the job's system, else its VAT number, else its name.
 pub async fn contact(
     conn: &mut PgConnection,
-    system: &str,
+    system: &Source,
     value: &str,
     field: &str,
 ) -> Result<Uuid, Problem> {
-    if let Some(id) = find(conn, system, "res.partner", value, "customers")
+    if let Some(id) = find(conn, system, "res.partner", value, None, "customers")
         .await
         .map_err(super::db_problem)?
     {
@@ -195,21 +284,22 @@ pub async fn product_by_name(
 /// the job's system, else its reference, else its name.
 pub async fn product(
     conn: &mut PgConnection,
-    system: &str,
+    system: &Source,
     value: &str,
     field: &str,
 ) -> Result<Uuid, Problem> {
-    for (sys, model) in [
-        (system, "product.product"),
-        (system, PRODUCT_CODE_MODEL),
-        ("import", PRODUCT_CODE_MODEL),
-    ] {
-        if let Some(id) = find(conn, sys, model, value, "products")
-            .await
-            .map_err(super::db_problem)?
-        {
-            return Ok(id);
-        }
+    if let Some(id) = find(conn, system, "product.product", value, None, "products")
+        .await
+        .map_err(super::db_problem)?
+    {
+        return Ok(id);
+    }
+    // A reference is the product's own, whatever file brought it.
+    if let Some(id) = find_anywhere(conn, PRODUCT_CODE_MODEL, value, "products")
+        .await
+        .map_err(super::db_problem)?
+    {
+        return Ok(id);
     }
     if let Some(id) = product_by_name(conn, value, field).await? {
         return Ok(id);
@@ -222,14 +312,21 @@ pub async fn product(
 /// Returns its id, its Obvia code and whether it can be booked on.
 pub async fn account(
     conn: &mut PgConnection,
-    system: &str,
+    system: &Source,
     code: &str,
     field: &str,
 ) -> Result<(Uuid, String, bool), Problem> {
     let code = code.trim();
-    let mapped = find(conn, system, "account.account", code, "accounting_accounts")
-        .await
-        .map_err(super::db_problem)?;
+    let mapped = find(
+        conn,
+        system,
+        "account.account",
+        code,
+        None,
+        "accounting_accounts",
+    )
+    .await
+    .map_err(super::db_problem)?;
     let row: Option<(Uuid, String, bool)> = match mapped {
         Some(id) => sqlx::query_as(
             "SELECT id, code, allows_posting AND is_active FROM accounting_accounts WHERE id = $1",

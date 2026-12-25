@@ -299,6 +299,12 @@ impl Row {
 
     /// Whether the field is mapped (a column was chosen for it), even when
     /// this row leaves it empty: only mapped fields change a record.
+    /// The record's database id in Odoo (the fetch gives it; an Odoo
+    /// export's `.id` column), when the row has one.
+    pub fn odoo_id(&self) -> Option<i64> {
+        self.text("odoo_id").and_then(|t| t.trim().parse().ok())
+    }
+
     pub fn has(&self, key: &str) -> bool {
         self.values.contains_key(key)
     }
@@ -378,8 +384,9 @@ impl From<Outcome> for Done {
 pub struct Ctx {
     pub job: Uuid,
     pub user: Uuid,
-    /// The namespace of the external ids: `import` or `odoo`.
-    pub source_system: String,
+    /// The namespace of the external ids: `import` or `odoo`, and the
+    /// source's name within it.
+    pub source: lookup::Source,
     pub target: Target,
     pub decimal: char,
     pub dates: DateOrder,

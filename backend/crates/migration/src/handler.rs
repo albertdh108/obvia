@@ -18,7 +18,7 @@
  */
 
 //! The routes of the data import (`docs/migration.md`). Every route needs
-//! `data_import` (decision 33, proposed); uploading, testing, executing
+//! `data_import` (decision 33, approved by the owner, 25 Dec 2026); uploading, testing, executing
 //! and fetching also need the permissions of the target's records.
 
 use crate::mapping::{self, Mapping, Options};
@@ -210,7 +210,12 @@ pub fn example_csv(target: Target) -> String {
             v.to_string()
         }
     };
-    let fields = target.fields();
+    // The Odoo database id comes with a fetch, not with a file of one's own.
+    let fields: Vec<_> = target
+        .fields()
+        .iter()
+        .filter(|f| f.key != "odoo_id")
+        .collect();
     let header: Vec<String> = fields.iter().map(|f| f.key.to_string()).collect();
     let row: Vec<String> = fields.iter().map(|f| quote(f.example)).collect();
     format!("{}\r\n{}\r\n", header.join(";"), row.join(";"))
@@ -392,9 +397,9 @@ pub async fn errors_csv<A: AppStateInterface>(
         out.write_record([
             e.row_number.to_string(),
             level,
-            e.field.unwrap_or_default(),
-            e.message,
-            e.value.unwrap_or_default(),
+            spreadsheet_safe(&e.field.unwrap_or_default()),
+            spreadsheet_safe(&e.message),
+            spreadsheet_safe(&e.value.unwrap_or_default()),
         ])
         .map_err(internal)?;
     }
@@ -408,7 +413,8 @@ pub async fn errors_csv<A: AppStateInterface>(
 }
 
 /// `multipart/form-data`: `file`, `target`; optional `source_system`
-/// (`import` or `odoo`), `template_id`, `separator`, `header`, `decimal`,
+/// (`import` or `odoo`), `source_name` (a label of the source: external
+/// ids are kept per source), `template_id`, `separator`, `header`, `decimal`,
 /// `dates`, `match_existing`, `create_accounts`.
 #[derive(Debug, ToSchema)]
 #[allow(dead_code)]
@@ -417,6 +423,7 @@ pub struct UploadForm {
     file: Vec<u8>,
     target: String,
     source_system: Option<String>,
+    source_name: Option<String>,
     template_id: Option<Uuid>,
     separator: Option<String>,
     header: Option<bool>,
@@ -424,6 +431,17 @@ pub struct UploadForm {
     dates: Option<String>,
     match_existing: Option<bool>,
     create_accounts: Option<bool>,
+}
+
+/// A cell of the report as a spreadsheet will not run it: a value from
+/// the uploaded file that starts like a formula (`=`, `+`, `-`, `@`, a tab
+/// or a carriage return) gets a leading `'` (OWASP, CSV injection).
+pub fn spreadsheet_safe(text: &str) -> String {
+    if text.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{text}")
+    } else {
+        text.to_string()
+    }
 }
 
 pub fn hex(bytes: &[u8]) -> String {
@@ -588,6 +606,13 @@ async fn prepare(
     if source_system != "import" && source_system != "odoo" {
         return Err(unprocessable(UNKNOWN_SOURCE_SYSTEM));
     }
+    // A label of the source: files of different sources never update
+    // each other's records (an Odoo export: its `host/database`, as the
+    // connection names it, to match a fetch of the same database).
+    let source_name: String = fields
+        .get("source_name")
+        .map(|s| s.trim().to_lowercase().chars().take(100).collect())
+        .unwrap_or_default();
     if size == 0 {
         return Err(unprocessable(FILE_EMPTY));
     }
@@ -640,6 +665,7 @@ async fn prepare(
         options.dates = crate::values::DateOrder::Ymd;
     }
     let max_rows = config.max_rows;
+    let max_bytes = config.max_file_mb.max(1) * 1024 * 1024;
     let part = part.to_path_buf();
     let job_stored = stored.clone();
     let separator_given =
@@ -649,10 +675,10 @@ async fn prepare(
             Format::Xml | Format::Zip => {
                 std::fs::rename(&part, &job_stored).map_err(|_| FILE_UNREADABLE)?;
                 let docs = runner::ubl_documents(&job_stored, format)?;
-                Ok((options, Vec::new(), Vec::new(), docs.len() as u64))
+                Ok((options, Vec::new(), Vec::new(), docs.len as u64))
             }
             Format::Xlsx => {
-                source::xlsx::to_csv(&part, &job_stored, max_rows + 1)?;
+                source::xlsx::to_csv(&part, &job_stored, max_rows + 1, max_bytes)?;
                 options.separator = ",".into();
                 let scan = source::csv::scan(&job_stored, b',', options.header, 5, max_rows)?;
                 Ok((options, scan.columns, scan.preview, scan.rows))
@@ -691,6 +717,7 @@ async fn prepare(
         target: target.key().into(),
         source: "file",
         source_system,
+        source_name,
         status: "uploaded",
         file_name,
         file_format: format.key().into(),
@@ -1233,6 +1260,7 @@ pub async fn fetch_odoo<A: AppStateInterface>(
         target: target.key().into(),
         source: "odoo",
         source_system: "odoo".into(),
+        source_name: odoo::source_name(&connection.url, &connection.database),
         status: "fetching",
         file_name: format!("odoo-{}.csv", target.source_model()),
         file_format: "csv".into(),
@@ -1286,6 +1314,20 @@ pub async fn fetch_into_job(
     target: Target,
     opening_date: Option<chrono::NaiveDate>,
 ) {
+    // A fetch of a large database takes a while: the heartbeat keeps the
+    // hourly clean-up from taking it for interrupted.
+    let beat = {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(runner::HEARTBEAT);
+            loop {
+                timer.tick().await;
+                if let Err(e) = repository::heartbeat(&pool, id).await {
+                    tracing::warn!(job = %id, "fetch heartbeat not written: {e}");
+                }
+            }
+        })
+    };
     let outcome: Result<Written, String> = async {
         let client = OdooClient::connect(
             &connection.url,
@@ -1322,13 +1364,44 @@ pub async fn fetch_into_job(
         Ok((columns, preview, rows, size as i64))
     }
     .await;
+    beat.abort();
     let written = match outcome {
         Ok((columns, preview, rows, size)) => {
-            repository::fetched(&pool, id, &columns, &preview, rows, size).await
+            match repository::fetched(&pool, id, &columns, &preview, rows, size).await {
+                // The job was given up meanwhile (or deleted): its file
+                // is an orphan.
+                Ok(false) => {
+                    let _ = std::fs::remove_file(source::job_path(
+                        &config.upload_dir,
+                        tenant,
+                        id,
+                        "csv",
+                    ));
+                    Ok(())
+                }
+                other => other.map(|_| ()),
+            }
         }
         Err(e) => repository::fetch_failed(&pool, id, &e).await,
     };
     if let Err(e) = written {
         tracing::error!(%tenant, job = %id, "odoo fetch outcome not written: {e}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_cells_never_start_a_formula() {
+        assert_eq!(spreadsheet_safe("=HYPERLINK(\"x\")"), "'=HYPERLINK(\"x\")");
+        assert_eq!(spreadsheet_safe("+32 9"), "'+32 9");
+        assert_eq!(spreadsheet_safe("-1"), "'-1");
+        assert_eq!(spreadsheet_safe("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(spreadsheet_safe("\tx"), "'\tx");
+        assert_eq!(spreadsheet_safe("\rx"), "'\rx");
+        assert_eq!(spreadsheet_safe("Proef BV"), "Proef BV");
+        assert_eq!(spreadsheet_safe(""), "");
     }
 }

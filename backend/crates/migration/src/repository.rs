@@ -37,7 +37,8 @@ pub const INTERRUPTED_AFTER_MINUTES: i32 = 5;
 /// The most rows of the report kept per job.
 pub const MAX_REPORTED: i64 = 10_000;
 
-const JOB_COLUMNS: &str = "j.id, j.target, j.source, j.source_system, j.status, j.file_name,
+const JOB_COLUMNS: &str =
+    "j.id, j.target, j.source, j.source_system, j.source_name, j.status, j.file_name,
     j.file_format, j.file_size, j.options, j.columns, j.preview, j.row_count, j.mapping,
     j.odoo_connection_id, j.odoo_model, j.summary, j.error_count, j.error,
     coalesce(u.last_name || ' ' || u.first_name, '') AS created_by,
@@ -53,6 +54,9 @@ pub struct JobView {
     /// file | odoo
     pub source: String,
     pub source_system: String,
+    /// The source within the system: an Odoo database (`host/database`)
+    /// or a label given with the file; external ids are kept per source.
+    pub source_name: String,
     /// fetching | uploaded | testing | tested | invalid | running | done | failed
     pub status: String,
     pub file_name: String,
@@ -126,6 +130,7 @@ pub struct NewJob {
     pub target: String,
     pub source: &'static str,
     pub source_system: String,
+    pub source_name: String,
     pub status: &'static str,
     pub file_name: String,
     pub file_format: String,
@@ -156,8 +161,8 @@ pub async fn insert(pool: &PgPool, id: Uuid, job: &NewJob, actor: Uuid) -> sqlx:
     sqlx::query(
         "INSERT INTO import_jobs (id, target, source, source_system, status, file_name,
              file_format, file_size, file_sha256, options, columns, preview, row_count,
-             mapping, odoo_connection_id, odoo_model, created_by_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
+             mapping, odoo_connection_id, odoo_model, created_by_id, source_name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
     )
     .bind(id)
     .bind(&job.target)
@@ -176,6 +181,7 @@ pub async fn insert(pool: &PgPool, id: Uuid, job: &NewJob, actor: Uuid) -> sqlx:
     .bind(job.odoo_connection_id)
     .bind(&job.odoo_model)
     .bind(actor)
+    .bind(&job.source_name)
     .execute(pool)
     .await?;
     audit(
@@ -195,7 +201,7 @@ pub async fn fetched(
     preview: &[Vec<String>],
     rows: i64,
     size: i64,
-) -> sqlx::Result<()> {
+) -> sqlx::Result<bool> {
     let mapping: Mapping = columns
         .iter()
         .enumerate()
@@ -214,7 +220,7 @@ pub async fn fetched(
     .bind(json!(mapping))
     .execute(pool)
     .await
-    .map(|_| ())
+    .map(|r| r.rows_affected() == 1)
 }
 
 pub async fn fetch_failed(pool: &PgPool, id: Uuid, error: &str) -> sqlx::Result<()> {
@@ -306,7 +312,7 @@ pub async fn start(pool: &PgPool, id: Uuid, execute: bool, actor: Uuid) -> sqlx:
 }
 
 pub async fn heartbeat(pool: &PgPool, id: Uuid) -> sqlx::Result<()> {
-    sqlx::query("UPDATE import_jobs SET heartbeat_at = now() WHERE id = $1 AND status IN ('testing', 'running')")
+    sqlx::query("UPDATE import_jobs SET heartbeat_at = now() WHERE id = $1 AND status IN ('testing', 'running', 'fetching')")
         .bind(id)
         .execute(pool)
         .await
@@ -455,8 +461,13 @@ pub async fn file_done(
     .map(|_| ())
 }
 
+/// A file of no job is deleted once it has not been written to for this
+/// long (an upload in progress writes to its file all along).
+pub const STRAY_AFTER: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
 /// Marks interrupted jobs failed; deletes the files of finished jobs, of
-/// jobs older than `keep_days` and files of no job.
+/// jobs older than `keep_days` and files of no job left alone for
+/// `STRAY_AFTER`.
 pub async fn clean_up(
     pool: &PgPool,
     upload_dir: &str,
@@ -497,7 +508,17 @@ pub async fn clean_up(
     for entry in entries.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         let id = name.split('.').next().and_then(|s| Uuid::parse_str(s).ok());
-        if !id.is_some_and(|id| live.contains(&id))
+        // A file of no job yet: an upload in progress (`.part`, or its
+        // file being read before the job row is written). It is written
+        // to all along, so only a file left alone this long is stray.
+        let young = entry
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_none_or(|age| age < STRAY_AFTER);
+        if !young
+            && !id.is_some_and(|id| live.contains(&id))
             && let Err(e) = std::fs::remove_file(entry.path())
         {
             tracing::warn!(%tenant, file = %name, "import file not deleted: {e}");

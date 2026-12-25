@@ -54,6 +54,13 @@ pub const FIELDS: &[Field] = &[
         example: "prod-001",
     },
     Field {
+        key: "odoo_id",
+        required: false,
+        kind: Kind::Code,
+        synonyms: &["odooid", "databaseid"],
+        example: "",
+    },
+    Field {
         key: "default_code",
         required: false,
         kind: Kind::Code,
@@ -312,19 +319,26 @@ impl Products {
         row: &Row,
     ) -> Result<Option<Uuid>, Problem> {
         if let Some(ext) = row.text("external_id")
-            && let Some(id) =
-                lookup::find(conn, &ctx.source_system, "product.product", ext, "products")
-                    .await
-                    .map_err(db_problem)?
+            && let Some(id) = lookup::find(
+                conn,
+                &ctx.source,
+                "product.product",
+                ext,
+                row.odoo_id(),
+                "products",
+            )
+            .await
+            .map_err(db_problem)?
         {
             return Ok(Some(id));
         }
         if let Some(code) = row.text("default_code")
             && let Some(id) = lookup::find(
                 conn,
-                &ctx.source_system,
+                &ctx.source,
                 PRODUCT_CODE_MODEL,
                 code,
+                None,
                 "products",
             )
             .await
@@ -439,7 +453,7 @@ impl Importer for Products {
             h.revenue_account_id = match row.text("revenue_account") {
                 None => None,
                 Some(code) => {
-                    match lookup::account(conn, &ctx.source_system, code, "revenue_account").await {
+                    match lookup::account(conn, &ctx.source, code, "revenue_account").await {
                         Ok((id, _, true)) => Some(id.to_string()),
                         Ok(_) => {
                             p.push(
@@ -466,6 +480,7 @@ impl Importer for Products {
         let unchanged = before
             .as_ref()
             .is_some_and(|b| serde_json::to_value(b).ok() == serde_json::to_value(&h).ok());
+        let mut made_unit: Option<(String, Uuid)> = None;
         let (id, outcome) = match existing {
             Some(id) if unchanged => (id, Outcome::Unchanged),
             _ => {
@@ -478,11 +493,8 @@ impl Importer for Products {
                     None => insert_on(conn, &input, ctx.user).await,
                 }
                 .map_err(|e| vec![db_problem(e)])?;
-                // A unit made for this row serves the next rows too.
                 if let Some(unit) = new_unit {
-                    let unit_id = made.unit_of_measure_id;
-                    self.units.insert(unit, unit_id);
-                    self.default_unit.get_or_insert(unit_id);
+                    made_unit = Some((unit, made.unit_of_measure_id));
                 }
                 (
                     made.id,
@@ -497,9 +509,10 @@ impl Importer for Products {
         if let Some(ext) = row.text("external_id") {
             lookup::remember(
                 conn,
-                &ctx.source_system,
+                &ctx.source,
                 "product.product",
                 ext,
+                row.odoo_id(),
                 "products",
                 id,
                 ctx.job,
@@ -510,15 +523,23 @@ impl Importer for Products {
         if let Some(code) = row.text("default_code") {
             lookup::remember(
                 conn,
-                &ctx.source_system,
+                &ctx.source,
                 PRODUCT_CODE_MODEL,
                 code,
+                None,
                 "products",
                 id,
                 ctx.job,
             )
             .await
             .map_err(|e| vec![db_problem(e)])?;
+        }
+        // A unit made for this row serves the next rows too; kept only
+        // now, when the row can no longer fail (a failed row's savepoint
+        // takes the unit away again).
+        if let Some((unit, unit_id)) = made_unit {
+            self.units.insert(unit, unit_id);
+            self.default_unit.get_or_insert(unit_id);
         }
         Ok(Done::from(outcome))
     }

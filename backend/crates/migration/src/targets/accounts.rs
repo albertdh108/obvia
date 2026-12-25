@@ -144,7 +144,7 @@ impl Importer for Accounts {
         }
         let target = row.text("obvia_code").unwrap_or(&code).to_string();
         let name = row.text("name");
-        let before = lookup::find(conn, &ctx.source_system, MODEL, &code, TABLE)
+        let before = lookup::find(conn, &ctx.source, MODEL, &code, None, TABLE)
             .await
             .map_err(|e| vec![db_problem(e)])?;
         let (id, created) = match by_code(conn, &target)
@@ -177,7 +177,7 @@ impl Importer for Accounts {
         if before == Some(id) {
             return Ok(Done::from(Outcome::Unchanged));
         }
-        lookup::remember(conn, &ctx.source_system, MODEL, &code, TABLE, id, ctx.job)
+        lookup::remember(conn, &ctx.source, MODEL, &code, None, TABLE, id, ctx.job)
             .await
             .map_err(|e| vec![db_problem(e)])?;
         Ok(Done::from(if created {

@@ -36,7 +36,7 @@ use crate::mapping::{self, Options};
 use crate::repository::{self, JobView, NewJob, Start};
 use crate::runner::{self, RunSettings};
 use crate::source::{self, Format};
-use crate::targets::Target;
+use crate::targets::{Target, fill};
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use sqlx::PgPool;
@@ -85,7 +85,23 @@ INSERT INTO customers (id, name, status, customer_type, is_customer, is_supplier
  ('00000000-0000-0000-0000-0000000000c1', 'Zonnebloem Proef BV', 'active', 'legal', true, false, 'BE0000000097', '00000000-0000-0000-0000-000000000001');
 "#;
 
-async fn setup() -> Option<(PgPool, String)> {
+/// The upload folder of a test, removed when the test ends.
+struct TempDir(String);
+
+impl std::ops::Deref for TempDir {
+    type Target = String;
+    fn deref(&self) -> &String {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+async fn setup() -> Option<(PgPool, TempDir)> {
     let url = std::env::var("OBVIA_TEST_DATABASE_URL").ok()?;
     crate::register_hooks();
     #[cfg(feature = "stock-valuation")]
@@ -96,7 +112,7 @@ async fn setup() -> Option<(PgPool, String)> {
         .join(format!("obvia-migration-test-{}", Uuid::now_v7()))
         .to_string_lossy()
         .to_string();
-    Some((pool, dir))
+    Some((pool, TempDir(dir)))
 }
 
 /// A job as an upload makes it: the file stored, scanned and mapped by
@@ -108,6 +124,19 @@ async fn job(
     name: &str,
     content: &str,
     options: Options,
+) -> Uuid {
+    job_from(pool, dir, target, name, content, options, "").await
+}
+
+/// A job of a file from a named source.
+async fn job_from(
+    pool: &PgPool,
+    dir: &str,
+    target: Target,
+    name: &str,
+    content: &str,
+    options: Options,
+    source_name: &str,
 ) -> Uuid {
     let id = Uuid::now_v7();
     let format = Format::sniff(name, content.as_bytes());
@@ -128,7 +157,7 @@ async fn job(
         (
             Vec::new(),
             Vec::new(),
-            runner::ubl_documents(&path, format).unwrap().len() as i64,
+            runner::ubl_documents(&path, format).unwrap().len as i64,
         )
     };
     let mapping = if target.tabular() {
@@ -140,6 +169,7 @@ async fn job(
         target: target.key().into(),
         source: "file",
         source_system: "import".into(),
+        source_name: source_name.into(),
         status: "uploaded",
         file_name: name.into(),
         file_format: format.key().into(),
@@ -532,6 +562,198 @@ in_invoice;Zonnebloem Proef BV;AF-77;01/01/2026;31/01/2026;500,00\r\n";
     assert_eq!(lines[1].3, m("500"));
 }
 
+#[tokio::test]
+#[ignore]
+async fn signed_open_amounts_take_the_side_of_their_kind() {
+    let Some((pool, dir)) = setup().await else {
+        return;
+    };
+    // As Odoo's amount_residual_signed: a customer credit note and a
+    // supplier invoice are negative, and both are credits.
+    let file = "kind;contact;document_number;amount\r\n\
+out_refund;BE0000000097;VC/2026/0003;-121,00\r\n\
+in_invoice;BE0000000097;AF-78;-60,50\r\n\
+in_refund;BE0000000097;AC-2;10,00\r\n";
+    import(&pool, &dir, Target::OpenItems, "signed.csv", file).await;
+    let lines: Vec<(
+        String,
+        String,
+        bigdecimal::BigDecimal,
+        bigdecimal::BigDecimal,
+    )> = sqlx::query_as(
+        "SELECT a.code, l.document_number, l.debit, l.credit FROM opening_balance_lines l
+             JOIN accounting_accounts a ON a.id = l.account_id ORDER BY l.document_number",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        lines,
+        [
+            ("440000".to_string(), "AC-2".to_string(), m("10"), m("0")),
+            ("440000".to_string(), "AF-78".to_string(), m("0"), m("60.5")),
+            (
+                "400000".to_string(),
+                "VC/2026/0003".to_string(),
+                m("0"),
+                m("121")
+            ),
+        ]
+    );
+    // A negative customer invoice contradicts its kind.
+    let id = job(
+        &pool,
+        &dir,
+        Target::OpenItems,
+        "bad.csv",
+        "kind;contact;document_number;amount\r\nout_invoice;BE0000000097;VF-9;-5,00\r\n",
+        Options::default(),
+    )
+    .await;
+    assert_eq!(run(&pool, &dir, id, false).await.status, "invalid");
+    let errors = repository::errors(&pool, id, 9).await.unwrap();
+    assert!(
+        errors.iter().any(|e| e.row_number == 1
+            && e.field.as_deref() == Some("amount")
+            && e.message == crate::messages::SIGN_CONFLICT),
+        "{errors:?}"
+    );
+}
+
+#[tokio::test]
+#[ignore]
+async fn a_line_twice_in_one_file_is_refused() {
+    let Some((pool, dir)) = setup().await else {
+        return;
+    };
+    let id = job(
+        &pool,
+        &dir,
+        Target::OpeningBalance,
+        "dubbel.csv",
+        "account;debit;credit\r\n550000;100,00;\r\n550000;100,00;\r\n100000;;200,00\r\n",
+        Options::default(),
+    )
+    .await;
+    assert_eq!(run(&pool, &dir, id, false).await.status, "invalid");
+    let errors = repository::errors(&pool, id, 9).await.unwrap();
+    assert_eq!(
+        errors
+            .iter()
+            .map(|e| (e.row_number, e.message.clone()))
+            .collect::<Vec<_>>(),
+        [
+            (0, fill(crate::messages::OPENING_UNBALANCED, &["-100.00"])),
+            (2, fill(crate::messages::DUPLICATE_IN_FILE, &["1"])),
+        ]
+    );
+}
+
+#[tokio::test]
+#[ignore]
+async fn two_sources_never_update_each_others_records() {
+    let Some((pool, dir)) = setup().await else {
+        return;
+    };
+    let file = "external_id;name\r\nk1;Anemoon Proef\r\n";
+    for (source, created) in [("oud pakket", 1), ("oud pakket", 0), ("webwinkel", 1)] {
+        let id = job_from(
+            &pool,
+            &dir,
+            Target::Contacts,
+            "k.csv",
+            file,
+            Options::default(),
+            source,
+        )
+        .await;
+        run(&pool, &dir, id, false).await;
+        let done = run(&pool, &dir, id, true).await;
+        assert_eq!(done.status, "done");
+        assert_eq!(count(&done.summary, "created"), created, "{source}");
+    }
+    assert_eq!(
+        scalar(
+            &pool,
+            "SELECT count(*) FROM customers WHERE name = 'Anemoon Proef'"
+        )
+        .await,
+        2
+    );
+}
+
+#[tokio::test]
+#[ignore]
+async fn a_unit_of_a_failed_row_is_made_again_by_the_next_row() {
+    let Some((pool, dir)) = setup().await else {
+        return;
+    };
+    // The first row makes the unit "doos", then fails (its external id is
+    // too long to keep): its savepoint takes the unit away again.
+    let long = "x".repeat(300);
+    let file = format!(
+        "external_id;name;unit;sale_price\r\n{long};Schroef;doos;1,00\r\nm2;Moer M6;doos;2,00\r\n"
+    );
+    let id = job(
+        &pool,
+        &dir,
+        Target::Products,
+        "p.csv",
+        &file,
+        Options::default(),
+    )
+    .await;
+    let tested = run(&pool, &dir, id, false).await;
+    assert_eq!(tested.status, "invalid");
+    let errors = repository::errors(&pool, id, 9).await.unwrap();
+    assert_eq!(
+        errors.iter().map(|e| e.row_number).collect::<Vec<_>>(),
+        [1],
+        "{errors:?}"
+    );
+}
+
+#[cfg(feature = "stock-valuation")]
+#[tokio::test]
+#[ignore]
+async fn stock_on_hand_before_the_start_is_refused() {
+    let Some((pool, dir)) = setup().await else {
+        return;
+    };
+    start_valuation(&pool).await;
+    // Bout has 4 in stock from a movement before the start.
+    sqlx::raw_sql(
+        "INSERT INTO inventory (id, product_id, warehouse_id, currency_code, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000001a1', '00000000-0000-0000-0000-0000000000a1',
+           '00000000-0000-0000-0000-0000000000e1', 'EUR', '00000000-0000-0000-0000-000000000001');
+         INSERT INTO inventory_movements (inventory_id, movement_type, quantity, unit_price, tax_id,
+                                          movement_date, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000001a1', 'in', 4, 2, '00000000-0000-0000-0000-000000000021',
+           date_trunc('year', now()) - interval '10 days', '00000000-0000-0000-0000-000000000001');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let id = job(
+        &pool,
+        &dir,
+        Target::Stock,
+        "v.csv",
+        "product;quantity;unit_cost\r\nBout;10;2,50\r\nMoer;5;1,00\r\n",
+        Options::default(),
+    )
+    .await;
+    assert_eq!(run(&pool, &dir, id, false).await.status, "invalid");
+    let errors = repository::errors(&pool, id, 9).await.unwrap();
+    assert_eq!(
+        errors
+            .iter()
+            .map(|e| (e.row_number, e.message.as_str(), e.value.as_deref()))
+            .collect::<Vec<_>>(),
+        [(1, crate::messages::STOCK_ON_HAND, Some("4"))]
+    );
+}
+
 #[cfg(feature = "stock-valuation")]
 async fn start_valuation(pool: &PgPool) {
     use chrono::Datelike;
@@ -774,7 +996,24 @@ async fn interrupted_jobs_fail_and_files_of_no_job_go() {
         .unwrap();
     let stray = source::company_dir(&dir, TENANT).join("stray.csv");
     std::fs::write(&stray, "x").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&stray)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - 2 * repository::STRAY_AFTER)
+        .unwrap();
+    // An upload in progress while the other job runs: its part file and
+    // the file it is being read into have no job row yet.
+    let uploading = Uuid::now_v7();
+    let part = source::job_path(&dir, TENANT, uploading, "part");
+    let read_into = source::job_path(&dir, TENANT, uploading, "csv");
+    std::fs::write(&part, "x").unwrap();
+    std::fs::write(&read_into, "x").unwrap();
     repository::clean_up(&pool, &dir, TENANT, 7).await.unwrap();
+    assert!(
+        part.exists() && read_into.exists(),
+        "an upload in progress keeps its files"
+    );
     let job = repository::get(&pool, id).await.unwrap().unwrap();
     assert_eq!(
         (job.status.as_str(), job.error.as_deref()),
@@ -788,7 +1027,7 @@ async fn interrupted_jobs_fail_and_files_of_no_job_go() {
             .unwrap()
     );
     assert!(!source::job_path(&dir, TENANT, other, "csv").exists());
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&*dir);
 }
 
 /// The example files of `docs/migration.md` import cleanly, in the
@@ -836,6 +1075,24 @@ async fn the_down_migration_works_after_use() {
         return;
     };
     import(&pool, &dir, Target::Contacts, "relaties.csv", CONTACTS).await;
+    let named = job_from(
+        &pool,
+        &dir,
+        Target::Contacts,
+        "b.csv",
+        "external_id;name\r\nb1;Anemoon Proef\r\n",
+        Options::default(),
+        "bron b",
+    )
+    .await;
+    run(&pool, &dir, named, false).await;
+    assert_eq!(run(&pool, &dir, named, true).await.status, "done");
+    sqlx::raw_sql(include_str!(
+        "../../../migrations/tenant/20261230100000_data_import_sources.down.sql"
+    ))
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::raw_sql(include_str!(
         "../../../migrations/tenant/20261230090000_data_import.down.sql"
     ))
@@ -874,14 +1131,14 @@ async fn the_down_migration_works_after_use() {
             .await
             .is_err()
     );
-    sqlx::raw_sql(include_str!(
-        "../../../migrations/tenant/20261230090000_data_import.up.sql"
-    ))
-    .execute(&pool)
-    .await
-    .unwrap();
+    for up in [
+        include_str!("../../../migrations/tenant/20261230090000_data_import.up.sql"),
+        include_str!("../../../migrations/tenant/20261230100000_data_import_sources.up.sql"),
+    ] {
+        sqlx::raw_sql(up).execute(&pool).await.unwrap();
+    }
     assert_eq!(scalar(&pool, "SELECT count(*) FROM import_jobs").await, 0);
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&*dir);
 }
 
 #[tokio::test]
@@ -890,7 +1147,7 @@ async fn odoo_contacts_are_fetched_and_imported_by_their_odoo_ids() {
     let Some((pool, dir)) = setup().await else {
         return;
     };
-    let url = crate::odoo::tests::fake_odoo().await;
+    let (url, exported) = crate::odoo::tests::fake_odoo_switch().await;
     let saved = crate::odoo::save(
         &pool,
         &crate::odoo::SaveConnection {
@@ -911,13 +1168,17 @@ async fn odoo_contacts_are_fetched_and_imported_by_their_odoo_ids() {
         allow_local_odoo: true,
         ..Default::default()
     };
-    for round in 0..2 {
+    for round in 0..3 {
+        // Before the third fetch an export in Odoo gave Tulp (no VAT
+        // number) an XML id: found by its Odoo id, not made again.
+        exported.store(round == 2, std::sync::atomic::Ordering::SeqCst);
         let connection = crate::odoo::open(&pool, saved).await.unwrap().unwrap();
         let id = Uuid::now_v7();
         let new = NewJob {
             target: "contacts".into(),
             source: "odoo",
             source_system: "odoo".into(),
+            source_name: crate::odoo::source_name(&url, "proef"),
             status: "fetching",
             file_name: "odoo-res.partner.csv".into(),
             file_format: "csv".into(),
@@ -973,17 +1234,70 @@ async fn odoo_contacts_are_fetched_and_imported_by_their_odoo_ids() {
             );
         } else {
             assert_eq!(count(&done.summary, "unchanged"), 2);
+            assert_eq!(count(&done.summary, "created"), 0);
         }
     }
-    let ids: Vec<String> = sqlx::query_scalar(
-        "SELECT source_id FROM external_ids WHERE source_system = 'odoo' ORDER BY source_id",
+    assert_eq!(
+        scalar(
+            &pool,
+            "SELECT count(*) FROM customers WHERE name = 'Tulp Proef NV'"
+        )
+        .await,
+        1
+    );
+    let ids: Vec<(String, String, Option<i64>)> = sqlx::query_as(
+        "SELECT source_id, source_name, odoo_id FROM external_ids WHERE source_system = 'odoo' ORDER BY source_id",
     )
     .fetch_all(&pool)
     .await
     .unwrap();
+    let name = crate::odoo::source_name(&url, "proef");
     assert_eq!(
         ids,
-        ["__export__.res_partner_7_abc", "__obvia__.res_partner_8"]
+        [
+            (
+                "__export__.res_partner_7_abc".to_string(),
+                name.clone(),
+                Some(7)
+            ),
+            ("__export__.res_partner_8_def".to_string(), name, Some(8)),
+        ]
     );
-    let _ = std::fs::remove_dir_all(&dir);
+    // A changed address keeps no key: it must be given again.
+    assert_eq!(
+        crate::odoo::save(
+            &pool,
+            &crate::odoo::SaveConnection {
+                id: Some(saved),
+                name: "Oude Odoo".into(),
+                url: "https://odoo.elders.example".into(),
+                database: "proef".into(),
+                login: "admin@example.com".into(),
+                api_key: String::new(),
+            },
+            USER,
+        )
+        .await
+        .unwrap(),
+        Err(crate::messages::ODOO_KEY_AGAIN)
+    );
+    // The name alone may change without it.
+    assert_eq!(
+        crate::odoo::save(
+            &pool,
+            &crate::odoo::SaveConnection {
+                id: Some(saved),
+                name: "Odoo van vroeger".into(),
+                url: url.clone(),
+                database: "proef".into(),
+                login: "admin@example.com".into(),
+                api_key: String::new(),
+            },
+            USER,
+        )
+        .await
+        .unwrap(),
+        Ok(saved)
+    );
+    let _ = std::fs::remove_dir_all(&*dir);
 }

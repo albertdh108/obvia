@@ -27,14 +27,55 @@
 use crate::messages::{FILE_UNREADABLE, TOO_MANY_ROWS, XLSX_TOO_LARGE};
 use crate::source::csv::Writer;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Read};
+use std::io::{BufRead, BufReader, ErrorKind, Read};
 use std::path::Path;
 
 /// The most bytes the shared strings may have once unpacked.
-const MAX_SHARED_STRINGS: u64 = 64 * 1024 * 1024;
-/// The most bytes the worksheet may have once unpacked (a ZIP bomb stops
-/// here).
-const MAX_SHEET: u64 = 1024 * 1024 * 1024;
+const MAX_SHARED_STRINGS: u64 = 32 * 1024 * 1024;
+/// The most bytes the worksheet XML may have once unpacked: a ZIP bomb
+/// stops here. The sheet XML is some eight times its CSV (tags around
+/// every cell), so this is about the CSV limit of a default server
+/// (`[migration] max_file_mb`, 50); the CSV written is also held to that
+/// limit (`to_csv`).
+const MAX_SHEET: u64 = 400 * 1024 * 1024;
+/// The most bytes of one XML token (a tag with its attributes, or a text).
+const MAX_TOKEN: u64 = 256 * 1024;
+/// The most bytes of one cell's value (Excel: 32,767 characters).
+const MAX_CELL: usize = 128 * 1024;
+/// The most bytes of one row's values.
+const MAX_ROW: usize = 1024 * 1024;
+/// Excel's widest sheet.
+const MAX_COLUMNS: usize = 16_384;
+
+/// A limit was reached: the workbook is refused, never cut.
+fn too_large() -> std::io::Error {
+    std::io::Error::new(ErrorKind::FileTooLarge, XLSX_TOO_LARGE)
+}
+
+fn io_problem(e: std::io::Error) -> &'static str {
+    if e.kind() == ErrorKind::FileTooLarge {
+        XLSX_TOO_LARGE
+    } else {
+        FILE_UNREADABLE
+    }
+}
+
+/// A reader that fails, instead of ending, past `left` bytes.
+struct Capped<R> {
+    inner: R,
+    left: u64,
+}
+
+impl<R: Read> Read for Capped<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n as u64 > self.left {
+            return Err(too_large());
+        }
+        self.left -= n as u64;
+        Ok(n)
+    }
+}
 
 /// One piece of XML.
 #[derive(Debug, PartialEq)]
@@ -128,13 +169,24 @@ impl<R: BufRead> Pull<R> {
         }
     }
 
+    /// Reads up to and with `delimiter`, at most `MAX_TOKEN` bytes.
+    fn token(&mut self, delimiter: u8) -> std::io::Result<usize> {
+        self.buf.clear();
+        let n = (&mut self.reader)
+            .take(MAX_TOKEN + 1)
+            .read_until(delimiter, &mut self.buf)?;
+        if n as u64 > MAX_TOKEN {
+            return Err(too_large());
+        }
+        Ok(n)
+    }
+
     fn next(&mut self) -> std::io::Result<Option<Event>> {
         if let Some(event) = self.pending.take() {
             return Ok(Some(event));
         }
         loop {
-            self.buf.clear();
-            let n = self.reader.read_until(b'<', &mut self.buf)?;
+            let n = self.token(b'<')?;
             if n == 0 {
                 return Ok(None);
             }
@@ -148,8 +200,7 @@ impl<R: BufRead> Pull<R> {
             if !ended {
                 return Ok((!text.is_empty()).then(|| Event::Text(unescape(&text))));
             }
-            self.buf.clear();
-            self.reader.read_until(b'>', &mut self.buf)?;
+            self.token(b'>')?;
             let raw = String::from_utf8_lossy(&self.buf).into_owned();
             let raw = raw.trim_end_matches('>');
             let tag = if raw.starts_with('?') || raw.starts_with('!') {
@@ -190,6 +241,9 @@ fn entry_text(
     let Ok(file) = archive.by_name(name) else {
         return Ok(None);
     };
+    if file.size() > limit {
+        return Err(XLSX_TOO_LARGE);
+    }
     let mut text = String::new();
     file.take(limit + 1)
         .read_to_string(&mut text)
@@ -208,7 +262,7 @@ fn first_sheet(archive: &mut zip::ZipArchive<File>) -> Result<String, &'static s
     };
     let mut pull = Pull::new(workbook.as_bytes());
     let mut rid = None;
-    while let Some(event) = pull.next().map_err(|_| FILE_UNREADABLE)? {
+    while let Some(event) = pull.next().map_err(io_problem)? {
         if let Event::Start { name, attrs, .. } = event
             && name == "sheet"
         {
@@ -221,7 +275,7 @@ fn first_sheet(archive: &mut zip::ZipArchive<File>) -> Result<String, &'static s
         return Ok(fallback);
     };
     let mut pull = Pull::new(rels.as_bytes());
-    while let Some(event) = pull.next().map_err(|_| FILE_UNREADABLE)? {
+    while let Some(event) = pull.next().map_err(io_problem)? {
         if let Event::Start { name, attrs, .. } = event
             && name == "Relationship"
             && attr(&attrs, "Id").as_deref() == Some(rid.as_str())
@@ -243,7 +297,7 @@ fn shared_strings(archive: &mut zip::ZipArchive<File>) -> Result<Vec<String>, &'
     let mut pull = Pull::new(text.as_bytes());
     let mut strings = Vec::new();
     let (mut current, mut in_t, mut in_phonetic) = (String::new(), false, false);
-    while let Some(event) = pull.next().map_err(|_| FILE_UNREADABLE)? {
+    while let Some(event) = pull.next().map_err(io_problem)? {
         match event {
             Event::Start { name, empty, .. } => match name.as_str() {
                 "si" if empty => strings.push(String::new()),
@@ -284,27 +338,43 @@ fn column_of(reference: &str) -> Option<usize> {
 }
 
 /// Writes the first worksheet of `xlsx` to `csv`; returns the number of
-/// rows written (the header included). Refuses more than `max_rows` rows.
-pub fn to_csv(xlsx: &Path, csv: &Path, max_rows: u64) -> Result<u64, &'static str> {
+/// rows written (the header included). Refuses more than `max_rows` rows,
+/// a CSV of more than `max_bytes`, and a sheet, token, cell or row past
+/// its limit (above): an error, never a cut file.
+pub fn to_csv(xlsx: &Path, csv: &Path, max_rows: u64, max_bytes: u64) -> Result<u64, &'static str> {
     let file = File::open(xlsx).map_err(|_| FILE_UNREADABLE)?;
     let mut archive = zip::ZipArchive::new(file).map_err(|_| FILE_UNREADABLE)?;
     let sheet = first_sheet(&mut archive)?;
     let strings = shared_strings(&mut archive)?;
     let entry = archive.by_name(&sheet).map_err(|_| FILE_UNREADABLE)?;
-    let mut pull = Pull::new(BufReader::new(entry.take(MAX_SHEET)));
+    if entry.size() > MAX_SHEET {
+        return Err(XLSX_TOO_LARGE);
+    }
+    let mut pull = Pull::new(BufReader::new(Capped {
+        inner: entry,
+        left: MAX_SHEET,
+    }));
     let mut writer = Writer::create(csv).map_err(|_| FILE_UNREADABLE)?;
+    let mut csv_bytes = 0u64;
     let mut rows = 0u64;
     let mut row: Vec<String> = Vec::new();
     let mut cell: Option<(usize, String)> = None;
     let mut value = String::new();
     let (mut in_v, mut in_t, mut in_f) = (false, false, false);
-    while let Some(event) = pull.next().map_err(|_| FILE_UNREADABLE)? {
+    while let Some(event) = pull.next().map_err(io_problem)? {
         match event {
             Event::Start { name, attrs, empty } => match name.as_str() {
                 "row" => {
                     row.clear();
                     if empty {
-                        rows += write_row(&mut writer, &mut row, rows, max_rows)?;
+                        rows += write_row(
+                            &mut writer,
+                            &mut row,
+                            rows,
+                            max_rows,
+                            &mut csv_bytes,
+                            max_bytes,
+                        )?;
                     }
                 }
                 "c" => {
@@ -315,7 +385,7 @@ pub fn to_csv(xlsx: &Path, csv: &Path, max_rows: u64) -> Result<u64, &'static st
                     let kind = attr(&attrs, "t").unwrap_or_default();
                     value.clear();
                     if empty {
-                        place(&mut row, index, String::new());
+                        place(&mut row, index, String::new())?;
                     } else {
                         cell = Some((index, kind));
                     }
@@ -340,17 +410,27 @@ pub fn to_csv(xlsx: &Path, csv: &Path, max_rows: u64) -> Result<u64, &'static st
                                 .unwrap_or_default(),
                             _ => std::mem::take(&mut value),
                         };
-                        place(&mut row, index, text);
+                        place(&mut row, index, text)?;
                     }
                     value.clear();
                 }
                 "row" => {
-                    rows += write_row(&mut writer, &mut row, rows, max_rows)?;
+                    rows += write_row(
+                        &mut writer,
+                        &mut row,
+                        rows,
+                        max_rows,
+                        &mut csv_bytes,
+                        max_bytes,
+                    )?;
                 }
                 _ => {}
             },
             Event::Text(text) => {
                 if cell.is_some() && !in_f && (in_v || in_t) {
+                    if value.len() + text.len() > MAX_CELL {
+                        return Err(XLSX_TOO_LARGE);
+                    }
                     value.push_str(&text);
                 }
             }
@@ -360,15 +440,18 @@ pub fn to_csv(xlsx: &Path, csv: &Path, max_rows: u64) -> Result<u64, &'static st
     Ok(rows)
 }
 
-fn place(row: &mut Vec<String>, index: usize, text: String) {
-    // A sheet of 16,384 columns at most (Excel's limit).
-    if index >= 16_384 {
-        return;
+fn place(row: &mut Vec<String>, index: usize, text: String) -> Result<(), &'static str> {
+    if index >= MAX_COLUMNS {
+        return Err(XLSX_TOO_LARGE);
     }
     if row.len() <= index {
         row.resize(index + 1, String::new());
     }
     row[index] = text;
+    if row.iter().map(String::len).sum::<usize>() > MAX_ROW {
+        return Err(XLSX_TOO_LARGE);
+    }
+    Ok(())
 }
 
 /// Writes a row unless it is empty; 1 when written.
@@ -377,6 +460,8 @@ fn write_row(
     row: &mut Vec<String>,
     written: u64,
     max_rows: u64,
+    csv_bytes: &mut u64,
+    max_bytes: u64,
 ) -> Result<u64, &'static str> {
     while row.last().is_some_and(|c| c.trim().is_empty()) {
         row.pop();
@@ -387,6 +472,11 @@ fn write_row(
     // The header and max_rows data rows.
     if written > max_rows {
         return Err(TOO_MANY_ROWS);
+    }
+    // Each value, its separator or line end, and quotes at most doubled.
+    *csv_bytes += row.iter().map(|c| c.len() as u64 * 2 + 3).sum::<u64>();
+    if *csv_bytes > max_bytes {
+        return Err(XLSX_TOO_LARGE);
     }
     writer.row(row.iter()).map_err(|_| FILE_UNREADABLE)?;
     row.clear();
@@ -434,12 +524,13 @@ pub(crate) mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let (xlsx, csv) = (dir.join("k.xlsx"), dir.join("k.csv"));
         workbook(&xlsx);
-        assert_eq!(to_csv(&xlsx, &csv, 100).unwrap(), 3);
+        assert_eq!(to_csv(&xlsx, &csv, 100, 1 << 20).unwrap(), 3);
         assert_eq!(
             std::fs::read_to_string(&csv).unwrap(),
             "naam,btw,,datum\nTulp NV,BE0000000097,,46418\nA & B,,12.5\n"
         );
-        assert_eq!(to_csv(&xlsx, &csv, 1), Err(TOO_MANY_ROWS));
+        assert_eq!(to_csv(&xlsx, &csv, 1, 1 << 20), Err(TOO_MANY_ROWS));
+        assert_eq!(to_csv(&xlsx, &csv, 100, 40), Err(XLSX_TOO_LARGE));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -455,5 +546,46 @@ pub(crate) mod tests {
         );
         assert_eq!(attr(r#"r:id="rId1""#, "id"), None);
         assert_eq!(unescape("a &amp; b &#233; &#x41;"), "a & b \u{e9} A");
+    }
+
+    fn sheet(path: &Path, body: &[u8]) {
+        let file = File::create(path).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        zip.start_file("xl/workbook.xml", options).unwrap();
+        zip.write_all(br#"<workbook><sheets><sheet name="a"/></sheets></workbook>"#)
+            .unwrap();
+        zip.start_file("xl/worksheets/sheet1.xml", options).unwrap();
+        zip.write_all(body).unwrap();
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn a_token_cell_or_column_past_its_limit_refuses_the_workbook() {
+        let dir = std::env::temp_dir().join(format!("obvia-xlsx-{}", uuid::Uuid::now_v7()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (xlsx, csv) = (dir.join("k.xlsx"), dir.join("k.csv"));
+        // One endless tag.
+        let mut body = b"<worksheet><sheetData><row ".to_vec();
+        body.extend(std::iter::repeat_n(b'a', MAX_TOKEN as usize + 10));
+        sheet(&xlsx, &body);
+        assert_eq!(to_csv(&xlsx, &csv, 100, u64::MAX), Err(XLSX_TOO_LARGE));
+        // A cell of many texts, each below the token limit.
+        let mut body = b"<worksheet><sheetData><row><c><is>".to_vec();
+        for _ in 0..(MAX_CELL / 1000 + 2) {
+            body.extend(b"<t>");
+            body.extend(std::iter::repeat_n(b'x', 1000));
+            body.extend(b"</t>");
+        }
+        body.extend(b"</is></c></row></sheetData></worksheet>");
+        sheet(&xlsx, &body);
+        assert_eq!(to_csv(&xlsx, &csv, 100, u64::MAX), Err(XLSX_TOO_LARGE));
+        // A column past Excel's last.
+        sheet(
+            &xlsx,
+            b"<worksheet><sheetData><row><c r=\"ZZZZ1\"><v>1</v></c></row></sheetData></worksheet>",
+        );
+        assert_eq!(to_csv(&xlsx, &csv, 100, u64::MAX), Err(XLSX_TOO_LARGE));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

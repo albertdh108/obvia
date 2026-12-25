@@ -59,6 +59,13 @@ pub const FIELDS: &[Field] = &[
         example: "klant-001",
     },
     Field {
+        key: "odoo_id",
+        required: false,
+        kind: Kind::Code,
+        synonyms: &["odooid", "databaseid"],
+        example: "",
+    },
+    Field {
         key: "name",
         required: true,
         kind: Kind::Text,
@@ -607,10 +614,16 @@ impl Contacts {
         row: &Row,
     ) -> Result<Option<Uuid>, Problem> {
         if let Some(ext) = row.text("external_id")
-            && let Some(id) =
-                lookup::find(conn, &ctx.source_system, "res.partner", ext, "customers")
-                    .await
-                    .map_err(db_problem)?
+            && let Some(id) = lookup::find(
+                conn,
+                &ctx.source,
+                "res.partner",
+                ext,
+                row.odoo_id(),
+                "customers",
+            )
+            .await
+            .map_err(db_problem)?
         {
             return Ok(Some(id));
         }
@@ -629,18 +642,46 @@ impl Contacts {
     }
 }
 
+/// The calling code and national trunk prefix of the countries whose
+/// national numbers are read (ITU-T E.164 assignments; the trunk prefix as
+/// the national numbering plans write it).
+const CALLING: &[(&str, &str, &str)] = &[
+    ("BE", "32", "0"),
+    ("NL", "31", "0"),
+    ("FR", "33", "0"),
+    ("DE", "49", "0"),
+    ("LU", "352", ""),
+    ("HU", "36", "06"),
+];
+
 /// A phone number as the contact stores it (E.164): spaces, dots,
 /// dashes, slashes and brackets dropped, `00` read as `+`
-/// (`+32 9 000 00 01` is `+3290000001`). A national number (`09 ...`)
-/// stays as it is and is refused by the contact's check.
-pub fn phone(text: &str) -> String {
+/// (`+32 9 000 00 01` is `+3290000001`). A national number is read in
+/// `country` (ISO code): its trunk prefix becomes the calling code
+/// (`09 123 45 67` in Belgium is `+3291234567`, `06 30 123 4567` in
+/// Hungary `+36301234567`). Another country's national number stays as
+/// it is, and the contact's check refuses it.
+pub fn phone(text: &str, country: &str) -> String {
     let digits: String = text
         .chars()
         .filter(|c| !matches!(c, ' ' | '.' | '-' | '/' | '(' | ')' | '\u{a0}'))
         .collect();
-    match digits.strip_prefix("00") {
-        Some(rest) => format!("+{rest}"),
-        None => digits,
+    if let Some(rest) = digits.strip_prefix("00") {
+        return format!("+{rest}");
+    }
+    if digits.starts_with('+') {
+        return digits;
+    }
+    match CALLING
+        .iter()
+        .find(|(code, _, _)| code.eq_ignore_ascii_case(country.trim()))
+    {
+        Some((_, calling, trunk)) if !trunk.is_empty() => match digits.strip_prefix(trunk) {
+            Some(rest) if !rest.is_empty() => format!("+{calling}{rest}"),
+            _ => digits,
+        },
+        Some((_, calling, _)) if !digits.is_empty() => format!("+{calling}{digits}"),
+        _ => digits,
     }
 }
 
@@ -675,7 +716,16 @@ async fn overlay(
     set("contact_name", &mut h.contact_name);
     set("email", &mut h.email);
     if row.has("phone") {
-        h.phone_number = row.text("phone").map(phone).unwrap_or_default();
+        // A national number is read in the contact's country, else the
+        // company's.
+        let country = row
+            .text("country_code")
+            .and_then(country_code)
+            .unwrap_or_else(|| ctx.country.clone());
+        h.phone_number = row
+            .text("phone")
+            .map(|t| phone(t, &country))
+            .unwrap_or_default();
     }
     set("vat_number", &mut h.vat_number);
     set("iban", &mut h.iban);
@@ -723,22 +773,20 @@ async fn overlay(
     if row.has("expense_account") {
         h.expense_account_id = match row.text("expense_account") {
             None => String::new(),
-            Some(code) => {
-                match lookup::account(conn, &ctx.source_system, code, "expense_account").await {
-                    Ok((id, _, true)) => id.to_string(),
-                    Ok(_) => {
-                        p.push(
-                            Problem::error(Some("expense_account"), fill(ACCOUNT_UNKNOWN, &[code]))
-                                .with_value(code),
-                        );
-                        String::new()
-                    }
-                    Err(problem) => {
-                        p.push(problem);
-                        String::new()
-                    }
+            Some(code) => match lookup::account(conn, &ctx.source, code, "expense_account").await {
+                Ok((id, _, true)) => id.to_string(),
+                Ok(_) => {
+                    p.push(
+                        Problem::error(Some("expense_account"), fill(ACCOUNT_UNKNOWN, &[code]))
+                            .with_value(code),
+                    );
+                    String::new()
                 }
-            }
+                Err(problem) => {
+                    p.push(problem);
+                    String::new()
+                }
+            },
         };
     }
     // A company needs a contact person on the form; the import uses the
@@ -889,9 +937,10 @@ impl Importer for Contacts {
         if let Some(ext) = row.text("external_id") {
             lookup::remember(
                 conn,
-                &ctx.source_system,
+                &ctx.source,
                 "res.partner",
                 ext,
+                row.odoo_id(),
                 "customers",
                 id,
                 ctx.job,
@@ -908,10 +957,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn phone_numbers_lose_their_separators() {
-        assert_eq!(phone("+32 9 000 00 01"), "+3290000001");
-        assert_eq!(phone("0032 9/000.00.01"), "+3290000001");
-        assert_eq!(phone("+36-30-123-4567"), "+36301234567");
-        assert_eq!(phone("09 000 00 01"), "090000001");
+    fn phone_numbers_lose_their_separators_and_get_their_country() {
+        assert_eq!(phone("+32 9 000 00 01", "BE"), "+3290000001");
+        assert_eq!(phone("0032 9/000.00.01", "BE"), "+3290000001");
+        assert_eq!(phone("09 123 45 67", "BE"), "+3291234567");
+        assert_eq!(phone("0475 12 34 56", "BE"), "+32475123456");
+        assert_eq!(phone("0475 12 34 56", "be"), "+32475123456");
+        assert_eq!(phone("+36-30-123-4567", "BE"), "+36301234567");
+        assert_eq!(phone("06 30 123 4567", "HU"), "+36301234567");
+        assert_eq!(phone("020 123 4567", "NL"), "+31201234567");
+        assert_eq!(phone("01 23 45 67 89", "FR"), "+33123456789");
+        assert_eq!(phone("030 1234567", "DE"), "+49301234567");
+        assert_eq!(phone("26 12 34", "LU"), "+352261234");
+        // A country without a plan here: left for the contact's check.
+        assert_eq!(phone("09 000 00 01", "US"), "090000001");
     }
 }

@@ -23,7 +23,9 @@
 //!
 //! External ids: the record's own external id in Odoo (ir.model.data,
 //! `module.name`, as an Odoo CSV export shows it), else
-//! `__obvia__.<model>_<id>`; the same record fetched again updates.
+//! `__obvia__.<model>_<id>`; with the record's database id (`odoo_id`),
+//! so that the same record fetched again updates, also when it has an
+//! XML id by then.
 
 use super::client::{OdooClient, OdooResult, many2one, many2one_name, text};
 use crate::targets::Target;
@@ -199,6 +201,7 @@ async fn contacts(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
     }
     let mut out = Fetched::new(&[
         "external_id",
+        "odoo_id",
         "name",
         "company_type",
         "is_customer",
@@ -222,6 +225,7 @@ async fn contacts(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         let supplier = number(p.get("supplier_rank")) > 0.0;
         out.rows.push(vec![
             xml.get(&id).cloned().unwrap_or_default(),
+            id.to_string(),
             text(p.get("name")),
             if p.get("is_company")
                 .and_then(Value::as_bool)
@@ -345,6 +349,7 @@ async fn products(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
     };
     let mut out = Fetched::new(&[
         "external_id",
+        "odoo_id",
         "default_code",
         "name",
         "description",
@@ -362,6 +367,7 @@ async fn products(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
             .and_then(Value::as_i64);
         out.rows.push(vec![
             xml.get(&id).cloned().unwrap_or_default(),
+            id.to_string(),
             text(p.get("default_code")),
             text(p.get("name")),
             text(p.get("description_sale")),
@@ -443,6 +449,7 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
     .await?;
     let mut out = Fetched::new(&[
         "external_id",
+        "odoo_id",
         "kind",
         "contact",
         "document_number",
@@ -450,6 +457,7 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         "due_date",
         "amount",
         "payment_reference",
+        "account",
     ]);
     for m in &moves {
         let id = id_of(m);
@@ -469,6 +477,7 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         let date = text(m.get("invoice_date"));
         out.rows.push(vec![
             xml.get(&id).cloned().unwrap_or_default(),
+            id.to_string(),
             kind,
             partner.unwrap_or_default(),
             number,
@@ -478,9 +487,117 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
                 .unwrap_or_default(),
             money(number_abs(m.get("amount_residual_signed"))),
             structured(&text(m.get("payment_reference"))),
+            String::new(),
         ]);
     }
+    open_entries(odoo, max, &mut out).await?;
     Ok(out)
+}
+
+/// An open entry: residual, name, date, due date.
+type OpenEntry = (f64, String, String, String);
+
+/// The open receivable and payable lines that are not of an invoice: a
+/// payment or a miscellaneous entry not (fully) reconciled. Without them
+/// the receivables and payables would not add up to their balance in
+/// Odoo, and the opening balance would not close. One item per entry,
+/// contact and account, on that account, with the open amount; its kind
+/// from the side (a debit on a receivable is a customer's invoice, a
+/// credit a credit note; the mirror on a payable).
+async fn open_entries(odoo: &OdooClient, max: u64, out: &mut Fetched) -> OdooResult<()> {
+    let fields = present(
+        odoo,
+        "account.move.line",
+        &[
+            "move_id",
+            "move_name",
+            "partner_id",
+            "account_id",
+            "date",
+            "date_maturity",
+            "amount_residual",
+        ],
+    )
+    .await?;
+    if !fields.contains(&"amount_residual") {
+        return Ok(());
+    }
+    let lines = odoo
+        .search_read_all(
+            "account.move.line",
+            json!([
+                ["parent_state", "=", "posted"],
+                ["move_id.move_type", "=", "entry"],
+                [
+                    "account_id.account_type",
+                    "in",
+                    ["asset_receivable", "liability_payable"]
+                ],
+                ["reconciled", "=", false],
+                ["amount_residual", "!=", 0]
+            ]),
+            &fields,
+            max,
+        )
+        .await?;
+    if lines.is_empty() {
+        return Ok(());
+    }
+    let accounts = account_codes(odoo, max).await?;
+    let partners = external_ids(odoo, "res.partner", &ids_of(&lines, "partner_id")).await?;
+    // Per entry, contact and account.
+    let mut items: BTreeMap<(i64, i64, i64), OpenEntry> = BTreeMap::new();
+    for l in &lines {
+        let (Some(account), Some(entry)) = (
+            l.get("account_id").and_then(many2one),
+            l.get("move_id").and_then(many2one),
+        ) else {
+            continue;
+        };
+        let partner = l.get("partner_id").and_then(many2one).unwrap_or(0);
+        let name = Some(text(l.get("move_name")))
+            .filter(|n| !n.is_empty())
+            .or_else(|| l.get("move_id").and_then(many2one_name))
+            .unwrap_or_default();
+        let item = items.entry((entry, partner, account)).or_insert((
+            0.0,
+            name,
+            text(l.get("date")),
+            text(l.get("date_maturity")),
+        ));
+        item.0 += number(l.get("amount_residual"));
+    }
+    for ((entry, partner, account), (residual, name, date, due)) in items {
+        let residual = (residual * 100.0).round() / 100.0;
+        let Some((code, _, kind)) = accounts.get(&account) else {
+            continue;
+        };
+        if residual == 0.0 {
+            continue;
+        }
+        let receivable = kind == "asset_receivable";
+        let kind = match (receivable, residual > 0.0) {
+            (true, true) => "out_invoice",
+            (true, false) => "out_refund",
+            (false, false) => "in_invoice",
+            (false, true) => "in_refund",
+        };
+        out.rows.push(vec![
+            format!("__obvia__.account_move_{entry}_{partner}_{account}"),
+            String::new(),
+            kind.into(),
+            partners.get(&partner).cloned().unwrap_or_default(),
+            name,
+            date.clone(),
+            Some(due)
+                .filter(|d| !d.is_empty() && *d >= date)
+                .unwrap_or_default(),
+            money(residual.abs()),
+            String::new(),
+            code.clone(),
+        ]);
+    }
+    Ok(())
 }
 
 fn number_abs(value: Option<&Value>) -> f64 {

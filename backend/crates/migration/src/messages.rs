@@ -39,6 +39,10 @@ pub const NO_FILE: &str = "Nincs feltöltött fájl";
 pub const WRONG_FORMAT: &str = "Ehhez a célhoz CSV- vagy XLSX-fájl kell";
 pub const UBL_FORMAT: &str = "Ehhez a célhoz UBL XML-fájl vagy XML-fájlokat tartalmazó ZIP kell";
 pub const ZIP_WITHOUT_XML: &str = "A ZIP-fájlban nincs XML-fájl";
+pub const AFTER_COMMIT: &str =
+    "Az import megtörtént, de utána egy lépés nem sikerült (a naplóban): {0}";
+pub const ZIP_TOO_MANY: &str = "A ZIP-fájlban túl sok fájl van (legfeljebb 1000)";
+pub const ZIP_TOO_LARGE: &str = "Az XML-fájl vagy a ZIP kicsomagolt tartalma nagyobb a megengedettnél (fájlonként 20 MB, összesen 200 MB)";
 
 // Jobs.
 pub const UNKNOWN_TARGET: &str = "Ismeretlen importálási cél";
@@ -87,6 +91,11 @@ pub const OPENING_TOTALS: &str = "A nyitómérleg tervezete még nincs egyensúl
 pub const CONTACT_NOT_FOUND: &str = "A partner nem található: {0}";
 pub const AMOUNT_REQUIRED: &str = "Adjon meg tartozik, követel vagy egyenleg összeget";
 pub const AMOUNT_ZERO: &str = "Az összeg nem lehet nulla";
+pub const SIGN_CONFLICT: &str = "Negatív összeg egy számlánál vagy szállítói jóváírásnál: adjon pozitív összeget vagy jóváírást";
+pub const STOCK_ON_HAND: &str = "A terméknek már van készlete a készletértékelés kezdete előtt; a nyitókészletet a készletértékelés képernyőjén állítsa be";
+pub const ODOO_KEY_AGAIN: &str =
+    "Az Odoo címe, adatbázisa vagy felhasználója megváltozott: adja meg újra az API-kulcsot";
+pub const ODOO_TOO_LARGE: &str = "Az Odoo válasza nagyobb a megengedettnél (50 MB)";
 pub const KIND_INVALID: &str = "Ismeretlen típus (vevő, szállító, számla vagy jóváírás)";
 pub const NO_DEFAULT_ACCOUNT: &str = "Nincs könyvelhető {0} kezdetű számla; adja meg a számlát";
 
