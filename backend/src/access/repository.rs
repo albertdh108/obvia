@@ -123,6 +123,18 @@ pub trait MembershipRepository: Send + Sync {
     /// Whether the user is an active member of the company: the row and the
     /// user not deleted, the row active, the user not blocked.
     async fn is_active_member(&self, user_id: Uuid, tenant_id: Uuid) -> RepositoryResult<bool>;
+    /// The membership with what the per-request checks need from the user
+    /// row, in one query; `None`: not an active member.
+    async fn active_membership(
+        &self,
+        user_id: Uuid,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Option<Membership>> {
+        Ok(self
+            .is_active_member(user_id, tenant_id)
+            .await?
+            .then(Membership::default))
+    }
     /// The active members and the creator, to set the roles up again.
     async fn company_members(&self, tenant_id: Uuid) -> RepositoryResult<CompanyMembers>;
     /// Whether the company exists and is not deleted; read only after a
@@ -142,6 +154,13 @@ pub trait MembershipRepository: Send + Sync {
     async fn mark_two_factor_required(&self, _user_id: Uuid) -> RepositoryResult<()> {
         Ok(())
     }
+}
+
+/// An active membership, read per request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Membership {
+    /// When the user's sessions were last ended (`users.sessions_revoked_at`).
+    pub sessions_revoked_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// A user's state in the main database.
@@ -175,6 +194,28 @@ impl MembershipRepository for PgPool {
             .bind(tenant_id)
             .fetch_one(self)
             .await?)
+    }
+    async fn active_membership(
+        &self,
+        user_id: Uuid,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Option<Membership>> {
+        let sql = format!(
+            "SELECT u.sessions_revoked_at FROM user_tenants ut JOIN users u ON u.id = ut.user_id
+             JOIN tenants t ON t.id = ut.tenant_id
+             WHERE ut.user_id = $1 AND ut.tenant_id = $2 AND {ACTIVE_MEMBER}
+               AND t.deleted_at IS NULL
+             LIMIT 1"
+        );
+        let row: Option<Option<chrono::DateTime<chrono::Utc>>> =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+                .bind(user_id)
+                .bind(tenant_id)
+                .fetch_optional(self)
+                .await?;
+        Ok(row.map(|sessions_revoked_at| Membership {
+            sessions_revoked_at,
+        }))
     }
     async fn company_members(&self, tenant_id: Uuid) -> RepositoryResult<CompanyMembers> {
         let created_by: Uuid = sqlx::query_scalar("SELECT created_by FROM tenants WHERE id = $1")

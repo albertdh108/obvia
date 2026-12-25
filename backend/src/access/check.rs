@@ -31,7 +31,7 @@
 //! handler (scopes come in R5).
 
 use super::layer::AccessSource;
-use super::repository::{AccessRepositoryProvider, MembershipRepository, UserState};
+use super::repository::{AccessRepositoryProvider, Membership, MembershipRepository, UserState};
 use super::roles::Granted;
 use super::{Action, Module, Permission};
 use crate::common::error::v2::{AppError, AppErrorVisibility};
@@ -132,6 +132,8 @@ pub struct Access {
     /// The user's own state, read once per request by the checks (also in
     /// a company, for the second factor).
     pub user_state: Option<UserState>,
+    /// When the user's sessions were last ended, read with the membership.
+    pub sessions_revoked_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 impl Access {
@@ -403,7 +405,7 @@ pub async fn check(
             if !state.active {
                 return Err(Refusal::UserInactive);
             }
-            session_current(claims, &state)?;
+            session_current(claims, state.sessions_revoked_at)?;
             // Only the setup of the second factor (and what its screen
             // needs) is open without it.
             if permission != Permission::TwoFactorSetup {
@@ -421,6 +423,7 @@ pub async fn check(
                 granted: Granted::default(),
                 scopes: BTreeMap::new(),
                 user_state: Some(state),
+                sessions_revoked_at: state.sessions_revoked_at,
             })
         }
         Permission::Grant(..) | Permission::Member | Permission::Derived => {
@@ -446,12 +449,14 @@ async fn with_two_factor(
     claims: &Claims,
     mut access: Access,
 ) -> Result<Access, Refusal> {
-    let mut state = user_state(checker, claims.sub()).await?;
-    session_current(claims, &state)?;
+    // The membership query brought the end of the sessions along; the
+    // user row is read again only when the second factor is enforced.
+    session_current(claims, access.sessions_revoked_at)?;
     if !checker.two_factor.enforced {
-        access.user_state = Some(state);
         return Ok(access);
     }
+    let mut state = user_state(checker, claims.sub()).await?;
+    session_current(claims, state.sessions_revoked_at)?;
     if access.granted.all && state.two_factor_required_at.is_none() {
         checker
             .members
@@ -470,10 +475,28 @@ async fn with_two_factor(
 
 /// A token issued before the user's sessions were ended (password reset,
 /// second factor off or reset) no longer passes: the user logs in again.
-pub fn session_current(claims: &Claims, state: &UserState) -> Result<(), Refusal> {
-    match state.sessions_revoked_at {
-        Some(at) if (claims.iat() as i64) < at.timestamp() => Err(Refusal::NotLoggedIn),
+/// Compared in milliseconds: the token's id is a UUIDv7, whose timestamp
+/// is when it was issued (`iat` has whole seconds only, so a login right
+/// after a reset in the same second would be refused, and a token from
+/// just before it accepted).
+pub fn session_current(
+    claims: &Claims,
+    revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> Result<(), Refusal> {
+    match revoked_at {
+        Some(at) if issued_ms(claims) < at.timestamp_millis() => Err(Refusal::NotLoggedIn),
         _ => Ok(()),
+    }
+}
+
+/// When the token was issued, in milliseconds since the epoch.
+fn issued_ms(claims: &Claims) -> i64 {
+    match claims.jti().get_timestamp() {
+        Some(ts) => {
+            let (secs, nanos) = ts.to_unix();
+            secs as i64 * 1000 + i64::from(nanos / 1_000_000)
+        }
+        None => claims.iat() as i64 * 1000,
     }
 }
 
@@ -526,6 +549,10 @@ pub fn two_factor_at(
 
 /// Only the membership: an active member of a company that is not deleted.
 pub async fn check_member(checker: &Checker, user: Uuid, tenant: Uuid) -> Result<(), Refusal> {
+    membership(checker, user, tenant).await.map(|_| ())
+}
+
+async fn membership(checker: &Checker, user: Uuid, tenant: Uuid) -> Result<Membership, Refusal> {
     let unavailable = |e: crate::common::error::RepositoryError| {
         log_company_problem(
             tenant,
@@ -534,13 +561,13 @@ pub async fn check_member(checker: &Checker, user: Uuid, tenant: Uuid) -> Result
         );
         Refusal::Unavailable(e.to_string())
     };
-    if checker
+    if let Some(membership) = checker
         .members
-        .is_active_member(user, tenant)
+        .active_membership(user, tenant)
         .await
         .map_err(unavailable)?
     {
-        return Ok(());
+        return Ok(membership);
     }
     if checker
         .members
@@ -566,7 +593,7 @@ pub async fn check_in(
         log_company_problem(tenant, "unavailable", &format!("access not checked: {e}"));
         Refusal::Unavailable(e.to_string())
     };
-    check_member(checker, user, tenant).await?;
+    let membership = membership(checker, user, tenant).await?;
     let repo = (checker.company)(tenant).map_err(unavailable)?;
     let (mut granted, mut complete) = repo.check(user).await.map_err(unavailable)?;
     if complete != Some(true) {
@@ -635,6 +662,7 @@ pub async fn check_in(
         granted,
         scopes: BTreeMap::new(),
         user_state: None,
+        sessions_revoked_at: membership.sessions_revoked_at,
     })
 }
 
@@ -903,7 +931,11 @@ pub struct TestChecker(pub Checker);
 mod session_tests {
     use super::*;
 
-    fn claims_issued_at(iat: i64) -> Claims {
+    /// Claims whose id is a UUIDv7 of `at` (to the millisecond).
+    fn claims_issued_at(at: chrono::DateTime<chrono::Utc>) -> Claims {
+        let iat = at.timestamp();
+        let ts =
+            uuid::Timestamp::from_unix(uuid::NoContext, iat as u64, at.timestamp_subsec_nanos());
         Claims::new(
             Uuid::now_v7(),
             (iat + 300) as usize,
@@ -911,7 +943,7 @@ mod session_tests {
             iat as usize,
             "obvia".into(),
             "obvia-api".into(),
-            Uuid::now_v7(),
+            Uuid::new_v7(ts),
             "hu".into(),
             chrono_tz::Europe::Brussels,
             None,
@@ -922,22 +954,30 @@ mod session_tests {
     #[test]
     fn a_token_from_before_the_sessions_were_ended_is_refused() {
         let now = chrono::Utc::now();
-        let ended = UserState {
-            active: true,
-            sessions_revoked_at: Some(now),
-            ..UserState::default()
-        };
-        let before = claims_issued_at(now.timestamp() - 60);
-        let after = claims_issued_at(now.timestamp() + 1);
+        let before = claims_issued_at(now - chrono::Duration::seconds(60));
+        let after = claims_issued_at(now + chrono::Duration::seconds(1));
         assert!(matches!(
-            session_current(&before, &ended),
+            session_current(&before, Some(now)),
             Err(Refusal::NotLoggedIn)
         ));
-        assert!(session_current(&after, &ended).is_ok());
-        let never = UserState {
-            active: true,
-            ..UserState::default()
-        };
-        assert!(session_current(&before, &never).is_ok());
+        assert!(session_current(&after, Some(now)).is_ok());
+        assert!(session_current(&before, None).is_ok());
+    }
+
+    #[test]
+    fn within_one_second_the_milliseconds_decide() {
+        use chrono::TimeZone;
+        let second = chrono::Utc.timestamp_opt(1_798_000_000, 0).unwrap();
+        let ms = |n: i64| second + chrono::Duration::milliseconds(n);
+        let revoked = ms(500);
+        // Issued at .200 of the same second: before the reset, refused.
+        assert!(matches!(
+            session_current(&claims_issued_at(ms(200)), Some(revoked)),
+            Err(Refusal::NotLoggedIn)
+        ));
+        // Issued at .800 of the same second: the login after it passes.
+        assert!(session_current(&claims_issued_at(ms(800)), Some(revoked)).is_ok());
+        // The same millisecond passes.
+        assert!(session_current(&claims_issued_at(ms(500)), Some(revoked)).is_ok());
     }
 }

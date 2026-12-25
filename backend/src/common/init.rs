@@ -67,6 +67,20 @@ pub async fn init_default_app_state(
     let app_state = AppState::new(config, pg_pool_manager, smtp_transport).await?;
 
     app_state.pool_manager().migrate_main_db().await?;
+    // Company passwords sealed with a key this configuration lacks: the
+    // server could not reach those companies, so it does not start.
+    let unknown = crate::common::secrets::unknown_key_ids(
+        &app_state.pool_manager().get_main_pool(),
+        crate::common::secrets::installed(),
+    )
+    .await?;
+    if !unknown.is_empty() {
+        anyhow::bail!(
+            "company database passwords are sealed with key id(s) {} that [secrets] does not \
+             configure (key_id or [[secrets.previous]]); docs/security.md, \"Rotating secrets\"",
+            unknown.join(", ")
+        );
+    }
     let tenants = TenantsRepository::get_all(&*app_state.pool_manager().get_main_pool()).await?;
     app_state.pool_manager().init_tenant_pools(&tenants).await?;
     app_state

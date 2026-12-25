@@ -1278,7 +1278,13 @@ async fn two_factor_on_databases() {
         (revoked.unwrap().timestamp() - 10) as usize,
         "obvia".into(),
         "obvia-api".into(),
-        Uuid::now_v7(),
+        // The token id carries the issue time (a UUIDv7), ten seconds
+        // before the reset.
+        Uuid::new_v7(uuid::Timestamp::from_unix(
+            uuid::NoContext,
+            (revoked.unwrap().timestamp() - 10) as u64,
+            0,
+        )),
         "hu".into(),
         chrono_tz::Europe::Brussels,
         None,

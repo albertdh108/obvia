@@ -41,6 +41,7 @@ use base64::Engine;
 use rand::RngExt;
 use serde::Deserialize;
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
 use crate::common::types::Password;
 
@@ -84,6 +85,8 @@ pub enum SecretsError {
     BadKey(String),
     #[error("secrets.key is set without secrets.key_id")]
     NoKeyId,
+    #[error("secrets key id `{0}` may only hold letters, digits, `_` and `-`")]
+    BadKeyId(String),
     #[error("a stored secret is sealed with key `{0}`, which is not configured")]
     UnknownKey(String),
     #[error("a stored secret does not open (wrong key or changed value)")]
@@ -91,10 +94,13 @@ pub enum SecretsError {
 }
 
 /// The configured keys.
+/// A key, wiped from memory when dropped.
+type Key = Zeroizing<[u8; 32]>;
+
 #[derive(Clone, Default)]
 pub struct SecretBox {
-    current: Option<(String, [u8; 32])>,
-    previous: Vec<(String, [u8; 32])>,
+    current: Option<(String, Key)>,
+    previous: Vec<(String, Key)>,
 }
 
 impl std::fmt::Debug for SecretBox {
@@ -103,27 +109,51 @@ impl std::fmt::Debug for SecretBox {
     }
 }
 
-fn decode_key(name: &str, encoded: &str) -> Result<[u8; 32], SecretsError> {
-    base64::engine::general_purpose::STANDARD
-        .decode(encoded.trim())
-        .ok()
-        .and_then(|bytes| <[u8; 32]>::try_from(bytes).ok())
-        .ok_or_else(|| SecretsError::BadKey(name.to_string()))
+fn decode_key(name: &str, encoded: &str) -> Result<Key, SecretsError> {
+    let bytes = Zeroizing::new(
+        base64::engine::general_purpose::STANDARD
+            .decode(encoded.trim())
+            .map_err(|_| SecretsError::BadKey(name.to_string()))?,
+    );
+    let key: [u8; 32] = bytes
+        .as_slice()
+        .try_into()
+        .map_err(|_| SecretsError::BadKey(name.to_string()))?;
+    Ok(Zeroizing::new(key))
+}
+
+/// A key id goes into every stored value (`enc:v1:<id>:...`), so it may
+/// not hold the separator or anything else that would need escaping.
+fn check_key_id(id: &str) -> Result<String, SecretsError> {
+    if !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        Ok(id.to_string())
+    } else {
+        Err(SecretsError::BadKeyId(id.to_string()))
+    }
 }
 
 impl SecretBox {
     pub fn from_config(config: &SecretsConfig) -> Result<Self, SecretsError> {
         let current = match &config.key {
             Some(key) => {
-                let id = config.key_id.clone().ok_or(SecretsError::NoKeyId)?;
-                Some((id, decode_key("key", key)?))
+                let id = config.key_id.as_deref().ok_or(SecretsError::NoKeyId)?;
+                Some((check_key_id(id)?, decode_key("key", key)?))
             }
             None => None,
         };
         let previous = config
             .previous
             .iter()
-            .map(|k| Ok((k.key_id.clone(), decode_key("previous.key", &k.key)?)))
+            .map(|k| {
+                Ok((
+                    check_key_id(&k.key_id)?,
+                    decode_key("previous.key", &k.key)?,
+                ))
+            })
             .collect::<Result<_, SecretsError>>()?;
         Ok(SecretBox { current, previous })
     }
@@ -142,7 +172,7 @@ impl SecretBox {
         let Some((id, key)) = &self.current else {
             return plain.to_string();
         };
-        let cipher = Aes256Gcm::new_from_slice(key).expect("a 32-byte key");
+        let cipher = Aes256Gcm::new_from_slice(key.as_slice()).expect("a 32-byte key");
         let nonce: [u8; NONCE_LEN] = rand::rng().random();
         let sealed = cipher
             .encrypt(
@@ -181,7 +211,8 @@ impl SecretBox {
             return Err(SecretsError::DoesNotOpen);
         }
         let (nonce, body) = bytes.split_at(NONCE_LEN);
-        let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| SecretsError::DoesNotOpen)?;
+        let cipher =
+            Aes256Gcm::new_from_slice(key.as_slice()).map_err(|_| SecretsError::DoesNotOpen)?;
         let plain = cipher
             .decrypt(
                 Nonce::from_slice(nonce),
@@ -192,6 +223,22 @@ impl SecretBox {
             )
             .map_err(|_| SecretsError::DoesNotOpen)?;
         String::from_utf8(plain).map_err(|_| SecretsError::DoesNotOpen)
+    }
+
+    /// The key id a stored value is sealed with; `None` for plain text.
+    pub fn key_id_of(stored: &str) -> Option<&str> {
+        stored
+            .strip_prefix(PREFIX)
+            .and_then(|rest| rest.split_once(':'))
+            .map(|(id, _)| id)
+    }
+
+    /// Whether a value sealed with this key id can be opened.
+    pub fn knows(&self, key_id: &str) -> bool {
+        self.current
+            .iter()
+            .chain(self.previous.iter())
+            .any(|(id, _)| id == key_id)
     }
 
     /// Whether a stored value is sealed with the current key (else
@@ -239,6 +286,29 @@ pub fn new_jwt_secret() -> String {
     let mut key = [0u8; 48];
     rand::rng().fill(&mut key[..]);
     base64::engine::general_purpose::STANDARD.encode(key)
+}
+
+/// The key ids of the stored company passwords that no configured key
+/// opens. The server refuses to start while there is one: it could not
+/// reach those companies (a key removed from `[[secrets.previous]]` too
+/// early, or a configuration of another instance).
+pub async fn unknown_key_ids(
+    main: &sqlx::PgPool,
+    secret_box: &SecretBox,
+) -> Result<Vec<String>, sqlx::Error> {
+    let stored: Vec<String> =
+        sqlx::query_scalar("SELECT db_password FROM tenants WHERE db_password LIKE 'enc:v1:%'")
+            .fetch_all(main)
+            .await?;
+    let mut unknown: Vec<String> = stored
+        .iter()
+        .filter_map(|value| SecretBox::key_id_of(value))
+        .filter(|id| !secret_box.knows(id))
+        .map(str::to_string)
+        .collect();
+    unknown.sort();
+    unknown.dedup();
+    Ok(unknown)
 }
 
 /// What `obvia_cli secrets status` reports: how many company passwords are
@@ -293,12 +363,23 @@ pub async fn reseal_tenant_passwords(
         if secret_box.is_current(&stored) {
             continue;
         }
-        let plain = secret_box
-            .open(id, &stored)
-            .map_err(|e| anyhow::anyhow!("company {id}: {e}"))?;
+        let plain = Zeroizing::new(
+            secret_box
+                .open(id, &stored)
+                .map_err(|e| anyhow::anyhow!("company {id}: {e}"))?,
+        );
+        let sealed = secret_box.seal(id, &plain);
+        // Opened again before anything is written: a value that would not
+        // read back stops the whole rotation (the transaction rolls back).
+        match secret_box.open(id, &sealed) {
+            Ok(back) if back == *plain => {}
+            _ => {
+                anyhow::bail!("company {id}: the newly sealed value does not open; nothing changed")
+            }
+        }
         sqlx::query("UPDATE tenants SET db_password = $2 WHERE id = $1")
             .bind(id)
-            .bind(secret_box.seal(id, &plain))
+            .bind(sealed)
             .execute(&mut *tx)
             .await?;
         changed += 1;
@@ -379,6 +460,29 @@ mod tests {
             SecretsError::NoKeyId
         );
         assert!(!format!("{:?}", config("c2VjcmV0", "s1", vec![])).contains("c2VjcmV0"));
+        for bad in ["", "a:b", "key 1", "sleutel/2", "é"] {
+            assert_eq!(
+                SecretBox::from_config(&config(&new_key(), bad, vec![])).unwrap_err(),
+                SecretsError::BadKeyId(bad.into())
+            );
+        }
+        assert!(SecretBox::from_config(&config(&new_key(), "prod-2027_01", vec![])).is_ok());
+        assert_eq!(
+            SecretBox::from_config(&config(&new_key(), "s2", vec![("a:b", &new_key())]))
+                .unwrap_err(),
+            SecretsError::BadKeyId("a:b".into())
+        );
+    }
+
+    #[test]
+    fn the_key_id_of_a_stored_value() {
+        let k = new_key();
+        let b = SecretBox::from_config(&config(&k, "s1", vec![])).unwrap();
+        let sealed = b.seal(Uuid::nil(), "pw");
+        assert_eq!(SecretBox::key_id_of(&sealed), Some("s1"));
+        assert_eq!(SecretBox::key_id_of("plain"), None);
+        assert!(b.knows("s1"));
+        assert!(!b.knows("s0"));
     }
 
     /// On a scratch main database (backend/testing/db_tests.sh): plain and
@@ -432,7 +536,21 @@ mod tests {
                 .await
                 .is_err()
         );
+        // Before the rotation, the new key alone does not know s1: the
+        // server would refuse to start with it.
+        let only_new_box = SecretBox::from_config(&config(&k2, "s2", vec![])).unwrap();
+        assert_eq!(
+            unknown_key_ids(&main, &only_new_box).await.unwrap(),
+            vec!["s1".to_string()]
+        );
+        assert!(unknown_key_ids(&main, &rotated).await.unwrap().is_empty());
         assert_eq!(reseal_tenant_passwords(&main, &rotated).await.unwrap(), 2);
+        assert!(
+            unknown_key_ids(&main, &only_new_box)
+                .await
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(reseal_tenant_passwords(&main, &rotated).await.unwrap(), 0);
         let stored: Vec<(Uuid, String)> =
             sqlx::query_as("SELECT id, db_password FROM tenants ORDER BY id")
