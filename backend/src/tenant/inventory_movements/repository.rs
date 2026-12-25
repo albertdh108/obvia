@@ -285,33 +285,7 @@ impl InventoryMovementsRepository for PgPool {
         inventory_movement_user_input: &InventoryMovementUserInput,
         sub: Uuid,
     ) -> RepositoryResult<InventoryMovement> {
-        let reference_type = match &inventory_movement_user_input.reference_type {
-            Some(v) => Some(v.as_str()?),
-            None => None,
-        };
-        Ok(sqlx::query_as::<_, InventoryMovement>(
-            r#"
-            INSERT INTO inventory_movements (
-                inventory_id, movement_type, quantity, reference_type, reference_id, unit_price,
-                tax_id, created_by_id
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-            RETURNING *
-            "#,
-        )
-        .bind(inventory_movement_user_input.inventory_id.as_uuid()?)
-        .bind(inventory_movement_user_input.movement_type.as_str()?)
-        .bind(
-            inventory_movement_user_input
-                .quantity(inventory_movement_user_input.movement_type.as_str()? == "out")
-                .map_err(|_| RepositoryError::InvalidInput("quantity".to_string()))?,
-        )
-        .bind(reference_type)
-        .bind(inventory_movement_user_input.reference_id.as_uuid())
-        .bind(inventory_movement_user_input.unit_price.as_f64())
-        .bind(inventory_movement_user_input.tax_id.as_uuid()?)
-        .bind(sub)
-        .fetch_one(self)
-        .await?)
+        insert_on(self, inventory_movement_user_input, sub).await
     }
 
     /// Booked movements are not changed (see the service): a correction is a
@@ -355,6 +329,45 @@ impl InventoryMovementsRepository for PgPool {
         tx.commit().await?;
         Ok(())
     }
+}
+
+/// The insert on any executor: the pool, or the caller's transaction
+/// (the data import, `obvia-migration`).
+pub async fn insert_on<'e, E>(
+    executor: E,
+    inventory_movement_user_input: &InventoryMovementUserInput,
+    sub: Uuid,
+) -> RepositoryResult<InventoryMovement>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
+    let reference_type = match &inventory_movement_user_input.reference_type {
+        Some(v) => Some(v.as_str()?),
+        None => None,
+    };
+    Ok(sqlx::query_as::<_, InventoryMovement>(
+        r#"
+        INSERT INTO inventory_movements (
+            inventory_id, movement_type, quantity, reference_type, reference_id, unit_price,
+            tax_id, created_by_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING *
+        "#,
+    )
+    .bind(inventory_movement_user_input.inventory_id.as_uuid()?)
+    .bind(inventory_movement_user_input.movement_type.as_str()?)
+    .bind(
+        inventory_movement_user_input
+            .quantity(inventory_movement_user_input.movement_type.as_str()? == "out")
+            .map_err(|_| RepositoryError::InvalidInput("quantity".to_string()))?,
+    )
+    .bind(reference_type)
+    .bind(inventory_movement_user_input.reference_id.as_uuid())
+    .bind(inventory_movement_user_input.unit_price.as_f64())
+    .bind(inventory_movement_user_input.tax_id.as_uuid()?)
+    .bind(sub)
+    .fetch_one(executor)
+    .await?)
 }
 
 #[cfg(test)]

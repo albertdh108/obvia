@@ -58,6 +58,51 @@ pub fn receivable_or_payable(code: &str) -> bool {
     ["40", "41", "44", "45"].iter().any(|p| code.starts_with(p))
 }
 
+/// The rules of one parsed line against the chart and the contacts: the
+/// account (`None`: not found, else its id and whether it can be booked
+/// on) and whether the contact exists. Shared by the screen and the data
+/// import (`obvia-migration`).
+pub fn check_line(
+    draft: LineDraft,
+    account: Option<(Uuid, bool)>,
+    customer_known: bool,
+) -> Result<LineData, Map<String, Value>> {
+    let mut line_errors = Map::new();
+    let account_id = match account {
+        Some((id, true)) => Some(id),
+        Some((_, false)) => {
+            line_errors.insert("account_code".into(), ACCOUNT_UNUSABLE.into());
+            None
+        }
+        None => {
+            line_errors.insert("account_code".into(), ACCOUNT_NOT_FOUND.into());
+            None
+        }
+    };
+    if account_id.is_some() && !balance_sheet_account(&draft.account_code) {
+        line_errors.insert("account_code".into(), BALANCE_SHEET_ONLY.into());
+    }
+    if draft.document_number.is_some() && !receivable_or_payable(&draft.account_code) {
+        line_errors.insert("document_number".into(), DOCUMENT_ON_RECEIVABLE.into());
+    }
+    if !customer_known {
+        line_errors.insert("contact_id".into(), CUSTOMER_NOT_FOUND.into());
+    }
+    match account_id {
+        Some(account_id) if line_errors.is_empty() => Ok(LineData {
+            account_id,
+            customer_id: draft.customer_id,
+            debit: draft.debit,
+            credit: draft.credit,
+            document_number: draft.document_number,
+            document_date: draft.document_date,
+            due_date: draft.due_date,
+            payment_reference: draft.payment_reference,
+        }),
+        _ => Err(line_errors),
+    }
+}
+
 fn field(name: &str, message: &'static str) -> AccountingServiceError {
     AccountingServiceError::Fields(json!({ name: message }))
 }
@@ -163,39 +208,11 @@ where
         let mut lines = Vec::new();
         for (i, draft) in drafts.into_iter().enumerate() {
             let Some(draft) = draft else { continue };
-            let mut line_errors = Map::new();
-            let account_id = match accounts.get(&draft.account_code) {
-                Some((id, true)) => Some(*id),
-                Some((_, false)) => {
-                    line_errors.insert("account_code".into(), ACCOUNT_UNUSABLE.into());
-                    None
-                }
-                None => {
-                    line_errors.insert("account_code".into(), ACCOUNT_NOT_FOUND.into());
-                    None
-                }
-            };
-            if account_id.is_some() && !balance_sheet_account(&draft.account_code) {
-                line_errors.insert("account_code".into(), BALANCE_SHEET_ONLY.into());
-            }
-            if draft.document_number.is_some() && !receivable_or_payable(&draft.account_code) {
-                line_errors.insert("document_number".into(), DOCUMENT_ON_RECEIVABLE.into());
-            }
-            if draft.customer_id.is_some_and(|id| !customers.contains(&id)) {
-                line_errors.insert("contact_id".into(), CUSTOMER_NOT_FOUND.into());
-            }
-            match account_id {
-                Some(account_id) if line_errors.is_empty() => lines.push(LineData {
-                    account_id,
-                    customer_id: draft.customer_id,
-                    debit: draft.debit,
-                    credit: draft.credit,
-                    document_number: draft.document_number,
-                    document_date: draft.document_date,
-                    due_date: draft.due_date,
-                    payment_reference: draft.payment_reference,
-                }),
-                _ => {
+            let account = accounts.get(&draft.account_code).copied();
+            let known = draft.customer_id.is_none_or(|id| customers.contains(&id));
+            match check_line(draft, account, known) {
+                Ok(line) => lines.push(line),
+                Err(line_errors) => {
                     errors.insert(i.to_string(), Value::Object(line_errors));
                 }
             }

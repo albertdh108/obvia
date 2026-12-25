@@ -25,6 +25,7 @@ pub(crate) mod database_config;
 pub(crate) mod instance_config;
 pub(crate) mod integrations_config;
 pub(crate) mod mail_config;
+pub(crate) mod migration_config;
 pub(crate) mod peppol_config;
 pub(crate) mod security_config;
 pub(crate) mod server_config;
@@ -34,6 +35,7 @@ pub(crate) use database_config::BasicDatabaseConfig;
 pub use instance_config::InstanceConfig;
 pub use integrations_config::IntegrationsConfig;
 pub(crate) use mail_config::MailConfig;
+pub use migration_config::MigrationConfig;
 pub use peppol_config::PeppolConfig;
 pub use security_config::{ClientIpHeader, RateLimits, SecurityConfig};
 pub(crate) use server_config::ServerConfig;
@@ -64,6 +66,10 @@ pub struct AppConfig {
     #[serde(default)]
     #[builder(default)]
     integrations: IntegrationsConfig,
+    /// Optional: the data import (uploads, Odoo).
+    #[serde(default)]
+    #[builder(default)]
+    migration: MigrationConfig,
 }
 
 impl AppConfig {
@@ -101,6 +107,9 @@ impl AppConfig {
     }
     pub fn integrations(&self) -> &IntegrationsConfig {
         &self.integrations
+    }
+    pub fn migration(&self) -> &MigrationConfig {
+        &self.migration
     }
 }
 

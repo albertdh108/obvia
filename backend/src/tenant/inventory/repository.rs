@@ -307,20 +307,7 @@ impl InventoryRepository for PgPool {
         inventory_user_input: &InventoryUserInput,
         sub: Uuid,
     ) -> RepositoryResult<Inventory> {
-        Ok(sqlx::query_as::<_, Inventory>(
-            "INSERT INTO inventory (product_id, warehouse_id, minimum_stock, maximum_stock, currency_code, status, created_by_id)\
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *"
-        )
-            .bind(inventory_user_input.product_id.as_uuid()?)
-            .bind(inventory_user_input.warehouse_id.as_uuid()?)
-            .bind(inventory_user_input.minimum_stock.as_i32())
-            .bind(inventory_user_input.maximum_stock.as_i32())
-            .bind(inventory_user_input.currency_code.as_str()?)
-            .bind(inventory_user_input.status.as_str()?)
-            .bind(sub)
-            .fetch_one(self)
-            .await?
-        )
+        insert_on(self, inventory_user_input, sub).await
     }
 
     async fn update(
@@ -367,4 +354,30 @@ impl InventoryRepository for PgPool {
 
         Ok(())
     }
+}
+
+/// The insert on any executor: the pool, or the caller's transaction
+/// (the data import, `obvia-migration`).
+pub async fn insert_on<'e, E>(
+    executor: E,
+    inventory_user_input: &InventoryUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Inventory>
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
+    Ok(sqlx::query_as::<_, Inventory>(
+        "INSERT INTO inventory (product_id, warehouse_id, minimum_stock, maximum_stock, currency_code, status, created_by_id)\
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *"
+    )
+        .bind(inventory_user_input.product_id.as_uuid()?)
+        .bind(inventory_user_input.warehouse_id.as_uuid()?)
+        .bind(inventory_user_input.minimum_stock.as_i32())
+        .bind(inventory_user_input.maximum_stock.as_i32())
+        .bind(inventory_user_input.currency_code.as_str()?)
+        .bind(inventory_user_input.status.as_str()?)
+        .bind(sub)
+        .fetch_one(executor)
+        .await?
+    )
 }

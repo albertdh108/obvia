@@ -112,3 +112,12 @@ client_ip_header = "x-forwarded-for"
 # 16). Without this section any registered user may create a company.
 # [instance]
 # allow_self_service_company_creation = false # only a systeembeheerder
+
+# Optional: the data import (docs/migration.md). Every key has a default.
+# [migration]
+# upload_dir = "data/imports"   # uploaded and fetched files until imported
+# max_file_mb = 50
+# max_rows = 100000
+# keep_days = 7                 # a file not imported is deleted after this
+# odoo_timeout_secs = 60
+# allow_local_odoo = false      # development only (SSRF guard)

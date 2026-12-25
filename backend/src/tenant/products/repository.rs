@@ -27,7 +27,7 @@ use crate::tenant::products::types::product::{ProductFilterBy, ProductOrderBy};
 use async_trait::async_trait;
 #[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
 #[cfg_attr(any(test, feature = "test-support"), automock)]
@@ -280,66 +280,9 @@ impl ProductsRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<Product> {
         let mut tx = self.begin().await?;
-
-        let unit_of_measure_id = match &product_user_input.unit_of_measure_id {
-            Some(v) => Some(v.as_uuid()?),
-            None => {
-                if let Some(new_unit_of_measure) = &product_user_input.new_unit_of_measure {
-                    Some(
-                        insert_unit_of_measure(
-                            &mut *tx,
-                            new_unit_of_measure.as_str()?,
-                            "products",
-                            sub,
-                        )
-                        .await?
-                        .id,
-                    )
-                } else {
-                    return Err(RepositoryError::Custom(
-                        "unit_of_measure can not be null".to_string(),
-                    ));
-                }
-            }
-        };
-
-        let product = sqlx::query_as::<_, Product>(
-            "
-            INSERT INTO products (
-                name,
-                description,
-                unit_of_measure_id,
-                status,
-                created_by_id,
-                sale_price,
-                default_tax_id,
-                revenue_account_id
-            )
-            VALUES (
-                $1,
-                $2,
-                $3,
-                $4,
-                $5,
-                $6,
-                $7,
-                $8
-            ) RETURNING *",
-        )
-        .bind(product_user_input.name.as_str()?)
-        .bind(product_user_input.description.as_str())
-        .bind(unit_of_measure_id)
-        .bind(product_user_input.status.as_str()?)
-        .bind(sub)
-        .bind(&product_user_input.sale_price)
-        .bind(product_user_input.default_tax_id)
-        .bind(product_user_input.revenue_account_id)
-        .fetch_one(&mut *tx)
-        .await?;
-
+        let value = insert_on(&mut tx, product_user_input, sub).await?;
         tx.commit().await?;
-
-        Ok(product)
+        Ok(value)
     }
 
     async fn update(
@@ -347,64 +290,10 @@ impl ProductsRepository for PgPool {
         product_user_input: &ProductUserInput,
         sub: Uuid,
     ) -> RepositoryResult<Product> {
-        let id = product_user_input
-            .id
-            .as_uuid()
-            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
-
         let mut tx = self.begin().await?;
-
-        let unit_of_measure_id = match &product_user_input.unit_of_measure_id {
-            Some(v) => Some(v.as_uuid()?),
-            None => {
-                if let Some(new_unit_of_measure) = &product_user_input.new_unit_of_measure {
-                    Some(
-                        insert_unit_of_measure(
-                            &mut *tx,
-                            new_unit_of_measure.as_str()?,
-                            "products",
-                            sub,
-                        )
-                        .await?
-                        .id,
-                    )
-                } else {
-                    return Err(RepositoryError::Custom(
-                        "unit_of_measure can not be null".to_string(),
-                    ));
-                }
-            }
-        };
-
-        let product = sqlx::query_as::<_, Product>(
-            r#"
-            UPDATE products
-            SET name = $1,
-                description = $2,
-                unit_of_measure_id = $3,
-                status = $4,
-                sale_price = $6,
-                default_tax_id = $7,
-                revenue_account_id = $8
-            WHERE id = $5
-                AND deleted_at IS NULL
-            RETURNING *
-            "#,
-        )
-        .bind(product_user_input.name.as_str()?)
-        .bind(product_user_input.description.as_str())
-        .bind(unit_of_measure_id)
-        .bind(product_user_input.status.as_str()?)
-        .bind(id)
-        .bind(&product_user_input.sale_price)
-        .bind(product_user_input.default_tax_id)
-        .bind(product_user_input.revenue_account_id)
-        .fetch_one(&mut *tx)
-        .await?;
-
+        let value = update_on(&mut tx, product_user_input, sub).await?;
         tx.commit().await?;
-
-        Ok(product)
+        Ok(value)
     }
 
     async fn insert_unit_of_measure(
@@ -464,4 +353,133 @@ where
     .bind(sub)
     .fetch_one(executor)
     .await?)
+}
+
+/// Makes the change inside the caller's transaction (the data import
+/// runs a whole file in one transaction, `obvia-migration`).
+pub async fn insert_on(
+    conn: &mut PgConnection,
+    product_user_input: &ProductUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Product> {
+    let unit_of_measure_id = match &product_user_input.unit_of_measure_id {
+        Some(v) => Some(v.as_uuid()?),
+        None => {
+            if let Some(new_unit_of_measure) = &product_user_input.new_unit_of_measure {
+                Some(
+                    insert_unit_of_measure(
+                        &mut *conn,
+                        new_unit_of_measure.as_str()?,
+                        "products",
+                        sub,
+                    )
+                    .await?
+                    .id,
+                )
+            } else {
+                return Err(RepositoryError::Custom(
+                    "unit_of_measure can not be null".to_string(),
+                ));
+            }
+        }
+    };
+
+    let product = sqlx::query_as::<_, Product>(
+        "
+        INSERT INTO products (
+            name,
+            description,
+            unit_of_measure_id,
+            status,
+            created_by_id,
+            sale_price,
+            default_tax_id,
+            revenue_account_id
+        )
+        VALUES (
+            $1,
+            $2,
+            $3,
+            $4,
+            $5,
+            $6,
+            $7,
+            $8
+        ) RETURNING *",
+    )
+    .bind(product_user_input.name.as_str()?)
+    .bind(product_user_input.description.as_str())
+    .bind(unit_of_measure_id)
+    .bind(product_user_input.status.as_str()?)
+    .bind(sub)
+    .bind(&product_user_input.sale_price)
+    .bind(product_user_input.default_tax_id)
+    .bind(product_user_input.revenue_account_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(product)
+}
+
+/// Makes the change inside the caller's transaction (the data import
+/// runs a whole file in one transaction, `obvia-migration`).
+pub async fn update_on(
+    conn: &mut PgConnection,
+    product_user_input: &ProductUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Product> {
+    let id = product_user_input
+        .id
+        .as_uuid()
+        .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
+
+    let unit_of_measure_id = match &product_user_input.unit_of_measure_id {
+        Some(v) => Some(v.as_uuid()?),
+        None => {
+            if let Some(new_unit_of_measure) = &product_user_input.new_unit_of_measure {
+                Some(
+                    insert_unit_of_measure(
+                        &mut *conn,
+                        new_unit_of_measure.as_str()?,
+                        "products",
+                        sub,
+                    )
+                    .await?
+                    .id,
+                )
+            } else {
+                return Err(RepositoryError::Custom(
+                    "unit_of_measure can not be null".to_string(),
+                ));
+            }
+        }
+    };
+
+    let product = sqlx::query_as::<_, Product>(
+        r#"
+        UPDATE products
+        SET name = $1,
+            description = $2,
+            unit_of_measure_id = $3,
+            status = $4,
+            sale_price = $6,
+            default_tax_id = $7,
+            revenue_account_id = $8
+        WHERE id = $5
+            AND deleted_at IS NULL
+        RETURNING *
+        "#,
+    )
+    .bind(product_user_input.name.as_str()?)
+    .bind(product_user_input.description.as_str())
+    .bind(unit_of_measure_id)
+    .bind(product_user_input.status.as_str()?)
+    .bind(id)
+    .bind(&product_user_input.sale_price)
+    .bind(product_user_input.default_tax_id)
+    .bind(product_user_input.revenue_account_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(product)
 }

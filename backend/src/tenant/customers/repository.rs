@@ -33,7 +33,7 @@ use crate::tenant::customers::types::customer::{CustomerFilterBy, CustomerOrderB
 use async_trait::async_trait;
 #[cfg(any(test, feature = "test-support"))]
 use mockall::automock;
-use sqlx::{AssertSqlSafe, PgPool};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 
 use uuid::Uuid;
 
@@ -263,91 +263,9 @@ impl CustomersRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<Customer> {
         let mut tx = self.begin().await?;
-        // Who changes the IBAN: customers_iban_trust (docs/payments.md).
-        sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
-            .bind(sub.to_string())
-            .execute(&mut *tx)
-            .await?;
-        let contact_name = match &customer_user_input.contact_name {
-            Some(v) => Some(v.as_str()?),
-            None => None,
-        };
-
-        let billing_address = if let Some(billing_address) = &customer_user_input.billing_address {
-            insert_address(&mut *tx, billing_address, sub).await.ok()
-        } else {
-            None
-        };
-
-        let mailing_address = if let Some(mailing_address) = &customer_user_input.mailing_address {
-            insert_address(&mut *tx, mailing_address, sub).await.ok()
-        } else {
-            None
-        };
-        let customer = sqlx::query_as::<_, Customer>(
-            r#"
-                INSERT INTO customers (
-                    name,
-                    contact_name,
-                    email,
-                    phone_number,
-                    status,
-                    customer_type,
-                    created_by_id,
-                    billing_address,
-                    mailing_address,
-                    vat_number,
-                    language,
-                    payment_days,
-                    is_customer,
-                    is_supplier,
-                    iban,
-                    bic,
-                    expense_account_id
-                ) VALUES (
-                    $1,
-                    $2,
-                    $3,
-                    $4,
-                    $5,
-                    $6,
-                    $7,
-                    $8,
-                    $9,
-                    $10,
-                    $11,
-                    $12,
-                    $13,
-                    $14,
-                    $15,
-                    $16,
-                    $17
-                ) RETURNING *
-            "#,
-        )
-        .bind(customer_user_input.name.as_str()?)
-        .bind(contact_name)
-        .bind(customer_user_input.email.as_str())
-        .bind(customer_user_input.phone_number.as_str())
-        .bind(customer_user_input.status.as_str()?)
-        .bind(customer_user_input.customer_type.as_str()?)
-        .bind(sub)
-        .bind(billing_address.map(|v| v.id))
-        .bind(mailing_address.map(|v| v.id))
-        .bind(customer_user_input.vat_number.as_str())
-        .bind(&customer_user_input.language)
-        .bind(customer_user_input.payment_days)
-        .bind(customer_user_input.is_customer)
-        .bind(customer_user_input.is_supplier)
-        .bind(&customer_user_input.iban)
-        .bind(&customer_user_input.bic)
-        .bind(customer_user_input.expense_account_id)
-        .fetch_one(&mut *tx)
-        .await?;
-
+        let value = insert_on(&mut tx, customer_user_input, sub).await?;
         tx.commit().await?;
-
-        Ok(customer)
+        Ok(value)
     }
 
     async fn update(
@@ -355,121 +273,10 @@ impl CustomersRepository for PgPool {
         customer_user_input: &CustomerUserInput,
         sub: Uuid,
     ) -> RepositoryResult<Customer> {
-        let id = customer_user_input
-            .id
-            .as_uuid()
-            .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
-        let contact_name = match &customer_user_input.contact_name {
-            Some(v) => Some(v.as_str()?),
-            None => None,
-        };
-
         let mut tx = self.begin().await?;
-        // Who changes the IBAN: customers_iban_trust (docs/payments.md).
-        sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
-            .bind(sub.to_string())
-            .execute(&mut *tx)
-            .await?;
-
-        let customer_resolved = get_resolved_by_id(&mut *tx, id, true).await?;
-
-        let billing_address = match (
-            customer_resolved.billing_address,
-            &customer_user_input.billing_address,
-        ) {
-            (None, None) => None,
-            (None, Some(address_user_input)) => {
-                insert_address(&mut *tx, address_user_input, sub).await.ok()
-            }
-            (Some(current_address_id), None) => {
-                delete_address_by_id(&mut *tx, current_address_id).await?;
-                None
-            }
-            (Some(current_address_id), Some(address_user_input)) => {
-                if let Some(user_address_id) = address_user_input.id.as_uuid()
-                    && user_address_id == current_address_id
-                {
-                    update_address(&mut *tx, address_user_input).await.ok()
-                } else {
-                    return Err(RepositoryError::InvalidState(
-                        "unexpected billing_address id missmatch",
-                    ));
-                }
-            }
-        };
-
-        let mailing_address = match (
-            customer_resolved.mailing_address,
-            &customer_user_input.mailing_address,
-        ) {
-            (None, None) => None,
-            (None, Some(address_user_input)) => {
-                insert_address(&mut *tx, address_user_input, sub).await.ok()
-            }
-            (Some(current_address_id), None) => {
-                delete_address_by_id(&mut *tx, current_address_id).await?;
-                None
-            }
-            (Some(current_address_id), Some(address_user_input)) => {
-                if let Some(user_address_id) = address_user_input.id.as_uuid()
-                    && user_address_id == current_address_id
-                {
-                    update_address(&mut *tx, address_user_input).await.ok()
-                } else {
-                    return Err(RepositoryError::InvalidState(
-                        "unexpected mailing_address id missmatch",
-                    ));
-                }
-            }
-        };
-
-        let customer_updated = sqlx::query_as::<_, Customer>(
-            r#"
-            UPDATE customers
-            SET name = $1,
-                contact_name = $2,
-                email = $3,
-                phone_number = $4,
-                status = $5,
-                customer_type = $6,
-                billing_address = $7,
-                mailing_address = $8,
-                vat_number = $10,
-                language = $11,
-                payment_days = $12,
-                is_customer = $13,
-                is_supplier = $14,
-                iban = $15,
-                bic = $16,
-                expense_account_id = $17
-            WHERE id = $9
-                AND deleted_at IS NULL
-            RETURNING *
-            "#,
-        )
-        .bind(customer_user_input.name.as_str()?)
-        .bind(contact_name)
-        .bind(customer_user_input.email.as_str())
-        .bind(customer_user_input.phone_number.as_str())
-        .bind(customer_user_input.status.as_str()?)
-        .bind(customer_user_input.customer_type.as_str()?)
-        .bind(billing_address.map(|v| v.id))
-        .bind(mailing_address.map(|v| v.id))
-        .bind(id)
-        .bind(customer_user_input.vat_number.as_str())
-        .bind(&customer_user_input.language)
-        .bind(customer_user_input.payment_days)
-        .bind(customer_user_input.is_customer)
-        .bind(customer_user_input.is_supplier)
-        .bind(&customer_user_input.iban)
-        .bind(&customer_user_input.bic)
-        .bind(customer_user_input.expense_account_id)
-        .fetch_one(&mut *tx)
-        .await?;
-
+        let value = update_on(&mut tx, customer_user_input, sub).await?;
         tx.commit().await?;
-
-        Ok(customer_updated)
+        Ok(value)
     }
 
     async fn delete_by_id(&self, id: Uuid) -> RepositoryResult<()> {
@@ -487,6 +294,219 @@ impl CustomersRepository for PgPool {
 
         Ok(())
     }
+}
+
+/// Makes the change inside the caller's transaction (the data import
+/// runs a whole file in one transaction, `obvia-migration`).
+pub async fn insert_on(
+    conn: &mut PgConnection,
+    customer_user_input: &CustomerUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Customer> {
+    // Who changes the IBAN: customers_iban_trust (docs/payments.md).
+    sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
+        .bind(sub.to_string())
+        .execute(&mut *conn)
+        .await?;
+    let contact_name = match &customer_user_input.contact_name {
+        Some(v) => Some(v.as_str()?),
+        None => None,
+    };
+
+    let billing_address = if let Some(billing_address) = &customer_user_input.billing_address {
+        insert_address(&mut *conn, billing_address, sub).await.ok()
+    } else {
+        None
+    };
+
+    let mailing_address = if let Some(mailing_address) = &customer_user_input.mailing_address {
+        insert_address(&mut *conn, mailing_address, sub).await.ok()
+    } else {
+        None
+    };
+    let customer = sqlx::query_as::<_, Customer>(
+        r#"
+            INSERT INTO customers (
+                name,
+                contact_name,
+                email,
+                phone_number,
+                status,
+                customer_type,
+                created_by_id,
+                billing_address,
+                mailing_address,
+                vat_number,
+                language,
+                payment_days,
+                is_customer,
+                is_supplier,
+                iban,
+                bic,
+                expense_account_id
+            ) VALUES (
+                $1,
+                $2,
+                $3,
+                $4,
+                $5,
+                $6,
+                $7,
+                $8,
+                $9,
+                $10,
+                $11,
+                $12,
+                $13,
+                $14,
+                $15,
+                $16,
+                $17
+            ) RETURNING *
+        "#,
+    )
+    .bind(customer_user_input.name.as_str()?)
+    .bind(contact_name)
+    .bind(customer_user_input.email.as_str())
+    .bind(customer_user_input.phone_number.as_str())
+    .bind(customer_user_input.status.as_str()?)
+    .bind(customer_user_input.customer_type.as_str()?)
+    .bind(sub)
+    .bind(billing_address.map(|v| v.id))
+    .bind(mailing_address.map(|v| v.id))
+    .bind(customer_user_input.vat_number.as_str())
+    .bind(&customer_user_input.language)
+    .bind(customer_user_input.payment_days)
+    .bind(customer_user_input.is_customer)
+    .bind(customer_user_input.is_supplier)
+    .bind(&customer_user_input.iban)
+    .bind(&customer_user_input.bic)
+    .bind(customer_user_input.expense_account_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(customer)
+}
+
+/// Makes the change inside the caller's transaction (the data import
+/// runs a whole file in one transaction, `obvia-migration`).
+pub async fn update_on(
+    conn: &mut PgConnection,
+    customer_user_input: &CustomerUserInput,
+    sub: Uuid,
+) -> RepositoryResult<Customer> {
+    let id = customer_user_input
+        .id
+        .as_uuid()
+        .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
+    let contact_name = match &customer_user_input.contact_name {
+        Some(v) => Some(v.as_str()?),
+        None => None,
+    };
+
+    // Who changes the IBAN: customers_iban_trust (docs/payments.md).
+    sqlx::query("SELECT set_config('obvia.actor_user_id', $1, true)")
+        .bind(sub.to_string())
+        .execute(&mut *conn)
+        .await?;
+
+    let customer_resolved = get_resolved_by_id(&mut *conn, id, true).await?;
+
+    let billing_address = match (
+        customer_resolved.billing_address,
+        &customer_user_input.billing_address,
+    ) {
+        (None, None) => None,
+        (None, Some(address_user_input)) => insert_address(&mut *conn, address_user_input, sub)
+            .await
+            .ok(),
+        (Some(current_address_id), None) => {
+            delete_address_by_id(&mut *conn, current_address_id).await?;
+            None
+        }
+        (Some(current_address_id), Some(address_user_input)) => {
+            if let Some(user_address_id) = address_user_input.id.as_uuid()
+                && user_address_id == current_address_id
+            {
+                update_address(&mut *conn, address_user_input).await.ok()
+            } else {
+                return Err(RepositoryError::InvalidState(
+                    "unexpected billing_address id missmatch",
+                ));
+            }
+        }
+    };
+
+    let mailing_address = match (
+        customer_resolved.mailing_address,
+        &customer_user_input.mailing_address,
+    ) {
+        (None, None) => None,
+        (None, Some(address_user_input)) => insert_address(&mut *conn, address_user_input, sub)
+            .await
+            .ok(),
+        (Some(current_address_id), None) => {
+            delete_address_by_id(&mut *conn, current_address_id).await?;
+            None
+        }
+        (Some(current_address_id), Some(address_user_input)) => {
+            if let Some(user_address_id) = address_user_input.id.as_uuid()
+                && user_address_id == current_address_id
+            {
+                update_address(&mut *conn, address_user_input).await.ok()
+            } else {
+                return Err(RepositoryError::InvalidState(
+                    "unexpected mailing_address id missmatch",
+                ));
+            }
+        }
+    };
+
+    let customer_updated = sqlx::query_as::<_, Customer>(
+        r#"
+        UPDATE customers
+        SET name = $1,
+            contact_name = $2,
+            email = $3,
+            phone_number = $4,
+            status = $5,
+            customer_type = $6,
+            billing_address = $7,
+            mailing_address = $8,
+            vat_number = $10,
+            language = $11,
+            payment_days = $12,
+            is_customer = $13,
+            is_supplier = $14,
+            iban = $15,
+            bic = $16,
+            expense_account_id = $17
+        WHERE id = $9
+            AND deleted_at IS NULL
+        RETURNING *
+        "#,
+    )
+    .bind(customer_user_input.name.as_str()?)
+    .bind(contact_name)
+    .bind(customer_user_input.email.as_str())
+    .bind(customer_user_input.phone_number.as_str())
+    .bind(customer_user_input.status.as_str()?)
+    .bind(customer_user_input.customer_type.as_str()?)
+    .bind(billing_address.map(|v| v.id))
+    .bind(mailing_address.map(|v| v.id))
+    .bind(id)
+    .bind(customer_user_input.vat_number.as_str())
+    .bind(&customer_user_input.language)
+    .bind(customer_user_input.payment_days)
+    .bind(customer_user_input.is_customer)
+    .bind(customer_user_input.is_supplier)
+    .bind(&customer_user_input.iban)
+    .bind(&customer_user_input.bic)
+    .bind(customer_user_input.expense_account_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(customer_updated)
 }
 
 pub async fn get_resolved_by_id<'e, E>(

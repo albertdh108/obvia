@@ -92,6 +92,7 @@ pub mod i18n;
 pub mod init;
 pub mod macros;
 pub mod model;
+pub mod net_guard;
 pub mod pdf;
 pub mod peppol;
 pub mod query_parser;

@@ -271,6 +271,154 @@ async fn supplier_on(
     Ok((id, None))
 }
 
+/// Makes the draft purchase invoice of a received document inside the
+/// caller's transaction; the caller commits only on
+/// [`ImportOutcome::Imported`] (a problem leaves a supplier it created
+/// behind otherwise). Also used by the UBL upload of the data import
+/// (`obvia-migration`).
+pub async fn import_on(
+    conn: &mut PgConnection,
+    id: Uuid,
+    draft: ImportDraft,
+    sub: Uuid,
+) -> RepositoryResult<ImportOutcome> {
+    // Locked: two runs never import the same document.
+    let status: Option<String> = sqlx::query_scalar(
+        "SELECT status FROM peppol_documents WHERE id = $1 AND direction = 'in' FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let linked: Option<Uuid> =
+        sqlx::query_scalar("SELECT purchase_invoice_id FROM peppol_documents WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await?;
+    match status.as_deref() {
+        None => return Err(sqlx::Error::RowNotFound.into()),
+        // Imported and its draft still there; one whose draft was
+        // deleted may be imported again.
+        Some("imported") if linked.is_some() => return Ok(ImportOutcome::AlreadyImported),
+        Some(_) => {}
+    }
+    let (supplier_id, supplier_account) = supplier_on(&mut *conn, &draft, sub).await?;
+    let settings = settings_on(&mut *conn).await?;
+    let Some(account) = supplier_account.or(settings.default_expense_account_id) else {
+        return Ok(ImportOutcome::Problem(IMPORT_NO_EXPENSE_ACCOUNT.into()));
+    };
+    let credited: Option<Uuid> = match &draft.credited_number {
+        Some(number) if draft.kind == "credit_note" => {
+            let found: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM purchase_invoices
+                 WHERE supplier_id = $1 AND kind = 'invoice' AND status = 'final'
+                   AND supplier_number = $2",
+            )
+            .bind(supplier_id)
+            .bind(number)
+            .fetch_optional(&mut *conn)
+            .await?;
+            match found {
+                Some(id) => Some(id),
+                None => {
+                    return Ok(ImportOutcome::Problem(
+                        IMPORT_CREDITED_NOT_FOUND.replace("{0}", number),
+                    ));
+                }
+            }
+        }
+        _ if draft.kind == "credit_note" => {
+            return Ok(ImportOutcome::Problem(
+                IMPORT_CREDITED_NOT_FOUND.replace("{0}", "-"),
+            ));
+        }
+        _ => None,
+    };
+    if let Some(credited) = credited {
+        let taxes: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT DISTINCT tax_id FROM purchase_invoice_lines WHERE purchase_invoice_id = $1",
+        )
+        .bind(credited)
+        .fetch_all(&mut *conn)
+        .await?;
+        if draft.lines.iter().any(|l| !taxes.contains(&l.tax_id)) {
+            return Ok(ImportOutcome::Problem(IMPORT_CREDIT_TAX.into()));
+        }
+    }
+    let duplicate: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM purchase_invoices
+                        WHERE supplier_id = $1 AND kind = $2 AND supplier_number = $3)",
+    )
+    .bind(supplier_id)
+    .bind(&draft.kind)
+    .bind(&draft.supplier_number)
+    .fetch_one(&mut *conn)
+    .await?;
+    if duplicate {
+        return Ok(ImportOutcome::Problem(
+            IMPORT_DUPLICATE.replace("{0}", &draft.supplier_number),
+        ));
+    }
+    let purchase_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
+             due_date, reverse_charge, notes, credited_invoice_id, created_by_id,
+             payment_reference)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+    )
+    .bind(&draft.kind)
+    .bind(supplier_id)
+    .bind(&draft.supplier_number)
+    .bind(draft.invoice_date)
+    .bind(draft.due_date.max(draft.invoice_date))
+    .bind(draft.reverse_charge)
+    .bind(&draft.notes)
+    .bind(credited)
+    .bind(sub)
+    .bind(&draft.payment_reference)
+    .fetch_one(&mut *conn)
+    .await?;
+    let lines: Vec<PurchaseDraftLine> = draft
+        .lines
+        .iter()
+        .map(|l| PurchaseDraftLine {
+            description: l.description.clone(),
+            quantity: l.quantity.clone(),
+            unit_price: l.unit_price.clone(),
+            tax_id: l.tax_id,
+            deductible_percent: BigDecimal::from(100),
+            expense_account_id: account,
+            net: l.net.clone(),
+            purchase_order_line_id: None,
+            keep_order_link: false,
+        })
+        .collect();
+    insert_lines(&mut *conn, purchase_id, &lines, credited).await?;
+    for file in &draft.files {
+        sqlx::query(
+            "INSERT INTO purchase_invoice_attachments (purchase_invoice_id, file_name,
+                 content_type, size, sha256, data, created_by_id)
+             VALUES ($1, $2, $3, $4, encode(sha256($5), 'hex'), $5, $6)",
+        )
+        .bind(purchase_id)
+        .bind(&file.file_name)
+        .bind(&file.content_type)
+        .bind(i32::try_from(file.data.len())?)
+        .bind(&file.data)
+        .bind(sub)
+        .execute(&mut *conn)
+        .await?;
+    }
+    sqlx::query(
+        "UPDATE peppol_documents SET status = 'imported', purchase_invoice_id = $2,
+             import_error = NULL, updated_at = now()
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(purchase_id)
+    .execute(&mut *conn)
+    .await?;
+    Ok(ImportOutcome::Imported(purchase_id))
+}
+
 #[async_trait]
 impl PeppolRepository for PgPool {
     async fn settings(&self) -> RepositoryResult<PeppolSettings> {
@@ -561,142 +709,11 @@ impl PeppolRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<ImportOutcome> {
         let mut tx = self.begin().await?;
-        // Locked: two runs never import the same document.
-        let status: Option<String> = sqlx::query_scalar(
-            "SELECT status FROM peppol_documents WHERE id = $1 AND direction = 'in' FOR UPDATE",
-        )
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
-        let linked: Option<Uuid> =
-            sqlx::query_scalar("SELECT purchase_invoice_id FROM peppol_documents WHERE id = $1")
-                .bind(id)
-                .fetch_one(&mut *tx)
-                .await?;
-        match status.as_deref() {
-            None => return Err(sqlx::Error::RowNotFound.into()),
-            // Imported and its draft still there; one whose draft was
-            // deleted may be imported again.
-            Some("imported") if linked.is_some() => return Ok(ImportOutcome::AlreadyImported),
-            Some(_) => {}
+        let outcome = import_on(&mut tx, id, draft, sub).await?;
+        if matches!(outcome, ImportOutcome::Imported(_)) {
+            tx.commit().await?;
         }
-        let (supplier_id, supplier_account) = supplier_on(&mut tx, &draft, sub).await?;
-        let settings = settings_on(&mut tx).await?;
-        let Some(account) = supplier_account.or(settings.default_expense_account_id) else {
-            return Ok(ImportOutcome::Problem(IMPORT_NO_EXPENSE_ACCOUNT.into()));
-        };
-        let credited: Option<Uuid> = match &draft.credited_number {
-            Some(number) if draft.kind == "credit_note" => {
-                let found: Option<Uuid> = sqlx::query_scalar(
-                    "SELECT id FROM purchase_invoices
-                     WHERE supplier_id = $1 AND kind = 'invoice' AND status = 'final'
-                       AND supplier_number = $2",
-                )
-                .bind(supplier_id)
-                .bind(number)
-                .fetch_optional(&mut *tx)
-                .await?;
-                match found {
-                    Some(id) => Some(id),
-                    None => {
-                        return Ok(ImportOutcome::Problem(
-                            IMPORT_CREDITED_NOT_FOUND.replace("{0}", number),
-                        ));
-                    }
-                }
-            }
-            _ if draft.kind == "credit_note" => {
-                return Ok(ImportOutcome::Problem(
-                    IMPORT_CREDITED_NOT_FOUND.replace("{0}", "-"),
-                ));
-            }
-            _ => None,
-        };
-        if let Some(credited) = credited {
-            let taxes: Vec<Uuid> = sqlx::query_scalar(
-                "SELECT DISTINCT tax_id FROM purchase_invoice_lines WHERE purchase_invoice_id = $1",
-            )
-            .bind(credited)
-            .fetch_all(&mut *tx)
-            .await?;
-            if draft.lines.iter().any(|l| !taxes.contains(&l.tax_id)) {
-                return Ok(ImportOutcome::Problem(IMPORT_CREDIT_TAX.into()));
-            }
-        }
-        let duplicate: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT 1 FROM purchase_invoices
-                            WHERE supplier_id = $1 AND kind = $2 AND supplier_number = $3)",
-        )
-        .bind(supplier_id)
-        .bind(&draft.kind)
-        .bind(&draft.supplier_number)
-        .fetch_one(&mut *tx)
-        .await?;
-        if duplicate {
-            return Ok(ImportOutcome::Problem(
-                IMPORT_DUPLICATE.replace("{0}", &draft.supplier_number),
-            ));
-        }
-        let purchase_id: Uuid = sqlx::query_scalar(
-            "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
-                 due_date, reverse_charge, notes, credited_invoice_id, created_by_id,
-                 payment_reference)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
-        )
-        .bind(&draft.kind)
-        .bind(supplier_id)
-        .bind(&draft.supplier_number)
-        .bind(draft.invoice_date)
-        .bind(draft.due_date.max(draft.invoice_date))
-        .bind(draft.reverse_charge)
-        .bind(&draft.notes)
-        .bind(credited)
-        .bind(sub)
-        .bind(&draft.payment_reference)
-        .fetch_one(&mut *tx)
-        .await?;
-        let lines: Vec<PurchaseDraftLine> = draft
-            .lines
-            .iter()
-            .map(|l| PurchaseDraftLine {
-                description: l.description.clone(),
-                quantity: l.quantity.clone(),
-                unit_price: l.unit_price.clone(),
-                tax_id: l.tax_id,
-                deductible_percent: BigDecimal::from(100),
-                expense_account_id: account,
-                net: l.net.clone(),
-                purchase_order_line_id: None,
-                keep_order_link: false,
-            })
-            .collect();
-        insert_lines(&mut tx, purchase_id, &lines, credited).await?;
-        for file in &draft.files {
-            sqlx::query(
-                "INSERT INTO purchase_invoice_attachments (purchase_invoice_id, file_name,
-                     content_type, size, sha256, data, created_by_id)
-                 VALUES ($1, $2, $3, $4, encode(sha256($5), 'hex'), $5, $6)",
-            )
-            .bind(purchase_id)
-            .bind(&file.file_name)
-            .bind(&file.content_type)
-            .bind(i32::try_from(file.data.len())?)
-            .bind(&file.data)
-            .bind(sub)
-            .execute(&mut *tx)
-            .await?;
-        }
-        sqlx::query(
-            "UPDATE peppol_documents SET status = 'imported', purchase_invoice_id = $2,
-                 import_error = NULL, updated_at = now()
-             WHERE id = $1",
-        )
-        .bind(id)
-        .bind(purchase_id)
-        .execute(&mut *tx)
-        .await?;
-        tx.commit().await?;
-        Ok(ImportOutcome::Imported(purchase_id))
+        Ok(outcome)
     }
 
     async fn import_failed(&self, id: Uuid, reason: String) -> RepositoryResult<()> {

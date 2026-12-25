@@ -99,7 +99,7 @@ pub trait OpeningBalancesRepository: Send + Sync {
 }
 
 /// Reads the year (locked FOR UPDATE when `lock`), the record and its lines.
-async fn state_on(
+pub async fn state_on(
     conn: &mut PgConnection,
     fiscal_year_id: Uuid,
     lock: bool,
@@ -158,6 +158,71 @@ async fn state_on(
     })
 }
 
+/// Replaces the lines of the draft opening balance inside the caller's
+/// transaction; `updated_at` is the version the client read (`None`: not
+/// checked, for the data import of `obvia-migration`, which locks the year
+/// instead). The caller commits only on [`SaveOutcome::Saved`].
+pub async fn save_on(
+    conn: &mut PgConnection,
+    fiscal_year_id: Uuid,
+    updated_at: Option<Option<DateTime<Utc>>>,
+    lines: Vec<LineData>,
+    sub: Uuid,
+) -> RepositoryResult<SaveOutcome> {
+    let state = state_on(&mut *conn, fiscal_year_id, true).await?;
+    if let Some(reason) = state.refusal() {
+        return Ok(SaveOutcome::NotAllowed(reason));
+    }
+    if let Some(updated_at) = updated_at
+        && state.header.as_ref().map(|h| h.updated_at) != updated_at
+    {
+        return Ok(SaveOutcome::Changed);
+    }
+    let id = match &state.header {
+        Some(header) => header.id,
+        None => {
+            sqlx::query_scalar(
+                "INSERT INTO opening_balances (fiscal_year_id, created_by_id)
+                 VALUES ($1, $2) RETURNING id",
+            )
+            .bind(fiscal_year_id)
+            .bind(sub)
+            .fetch_one(&mut *conn)
+            .await?
+        }
+    };
+    sqlx::query("DELETE FROM opening_balance_lines WHERE opening_balance_id = $1")
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    for (line_no, line) in lines.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO opening_balance_lines
+                 (opening_balance_id, line_no, account_id, customer_id, debit, credit,
+                  document_number, document_date, due_date, payment_reference)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        )
+        .bind(id)
+        .bind(line_no as i32 + 1)
+        .bind(line.account_id)
+        .bind(line.customer_id)
+        .bind(&line.debit)
+        .bind(&line.credit)
+        .bind(&line.document_number)
+        .bind(line.document_date)
+        .bind(line.due_date)
+        .bind(&line.payment_reference)
+        .execute(&mut *conn)
+        .await?;
+    }
+    // A new version, also when only lines changed.
+    sqlx::query("UPDATE opening_balances SET updated_at = clock_timestamp() WHERE id = $1")
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(SaveOutcome::Saved)
+}
+
 #[async_trait]
 impl OpeningBalancesRepository for PgPool {
     async fn state(&self, fiscal_year_id: Uuid) -> RepositoryResult<OpeningState> {
@@ -202,57 +267,11 @@ impl OpeningBalancesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<SaveOutcome> {
         let mut tx = self.begin().await?;
-        let state = state_on(&mut tx, fiscal_year_id, true).await?;
-        if let Some(reason) = state.refusal() {
-            return Ok(SaveOutcome::NotAllowed(reason));
+        let outcome = save_on(&mut tx, fiscal_year_id, Some(updated_at), lines, sub).await?;
+        if outcome == SaveOutcome::Saved {
+            tx.commit().await?;
         }
-        if state.header.as_ref().map(|h| h.updated_at) != updated_at {
-            return Ok(SaveOutcome::Changed);
-        }
-        let id = match &state.header {
-            Some(header) => header.id,
-            None => {
-                sqlx::query_scalar(
-                    "INSERT INTO opening_balances (fiscal_year_id, created_by_id)
-                     VALUES ($1, $2) RETURNING id",
-                )
-                .bind(fiscal_year_id)
-                .bind(sub)
-                .fetch_one(&mut *tx)
-                .await?
-            }
-        };
-        sqlx::query("DELETE FROM opening_balance_lines WHERE opening_balance_id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-        for (line_no, line) in lines.iter().enumerate() {
-            sqlx::query(
-                "INSERT INTO opening_balance_lines
-                     (opening_balance_id, line_no, account_id, customer_id, debit, credit,
-                      document_number, document_date, due_date, payment_reference)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-            )
-            .bind(id)
-            .bind(line_no as i32 + 1)
-            .bind(line.account_id)
-            .bind(line.customer_id)
-            .bind(&line.debit)
-            .bind(&line.credit)
-            .bind(&line.document_number)
-            .bind(line.document_date)
-            .bind(line.due_date)
-            .bind(&line.payment_reference)
-            .execute(&mut *tx)
-            .await?;
-        }
-        // A new version, also when only lines changed.
-        sqlx::query("UPDATE opening_balances SET updated_at = clock_timestamp() WHERE id = $1")
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-        tx.commit().await?;
-        Ok(SaveOutcome::Saved)
+        Ok(outcome)
     }
 
     async fn post(

@@ -57,7 +57,6 @@ use serde_json::{Value, json};
 use sha2::Sha256;
 use sqlx::PgPool;
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
@@ -101,118 +100,8 @@ pub fn backoff(attempts: u32) -> Duration {
     Duration::from_secs(secs.min(6 * 3600))
 }
 
-/// Whether a webhook may not connect to this address (SSRF): anything that
-/// is not a public unicast address.
-pub fn forbidden_ip(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(v4) => forbidden_v4(v4),
-        IpAddr::V6(v6) => {
-            if let Some(v4) = v6.to_ipv4_mapped() {
-                return forbidden_v4(v4);
-            }
-            let s = v6.segments();
-            // NAT64 (64:ff9b::/96) embeds an IPv4 address.
-            if s[0] == 0x64 && s[1] == 0xff9b && s[2..6] == [0, 0, 0, 0] {
-                let o = v6.octets();
-                return forbidden_v4(Ipv4Addr::new(o[12], o[13], o[14], o[15]));
-            }
-            // Tunnels that reach IPv4 or local NAT64 networks: 6to4
-            // (2002::/16), Teredo (2001::/32), local-use NAT64
-            // (64:ff9b:1::/48). None is a webhook address.
-            if s[0] == 0x2002
-                || (s[0] == 0x2001 && s[1] == 0)
-                || (s[0] == 0x64 && s[1] == 0xff9b && s[2] == 1)
-            {
-                return true;
-            }
-            v6.is_loopback()
-                || v6.is_unspecified()
-                || v6.is_multicast()
-                || (s[0] & 0xfe00) == 0xfc00 // unique local, fc00::/7
-                || (s[0] & 0xffc0) == 0xfe80 // link-local, fe80::/10
-                || (s[0] & 0xffc0) == 0xfec0 // site-local (deprecated)
-                || (s[0] == 0x2001 && s[1] == 0x0db8) // documentation
-                || (s[0] == 0x0100 && s[1..4] == [0, 0, 0]) // discard-only
-                || s[0..6] == [0, 0, 0, 0, 0, 0] // IPv4-compatible
-        }
-    }
-}
-
-fn forbidden_v4(ip: Ipv4Addr) -> bool {
-    let o = ip.octets();
-    ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local() // 169.254.0.0/16, cloud metadata
-        || ip.is_broadcast()
-        || ip.is_multicast()
-        || ip.is_documentation()
-        || ip.is_unspecified()
-        || o[0] == 0 // this network
-        || (o[0] == 100 && (o[1] & 0xc0) == 64) // shared address space, CGNAT
-        || (o[0] == 192 && o[1] == 0 && o[2] == 0) // IETF protocol assignments
-        || (o[0] == 198 && (o[1] & 0xfe) == 18) // benchmarking
-        || o[0] >= 240 // reserved
-}
-
-/// Why a URL is refused before anything is sent.
-#[derive(Debug, PartialEq)]
-pub enum UrlProblem {
-    Malformed,
-    /// Not `https://` (`http://` only with `allow_local_webhooks`).
-    Scheme,
-    /// A user name or password in the URL.
-    Credentials,
-}
-
-/// The host and port of a webhook URL, checked as far as can be without
-/// resolving it.
-pub fn check_url(url: &str, allow_local: bool) -> Result<(reqwest::Url, String, u16), UrlProblem> {
-    let parsed = reqwest::Url::parse(url).map_err(|_| UrlProblem::Malformed)?;
-    match parsed.scheme() {
-        "https" => {}
-        "http" if allow_local => {}
-        _ => return Err(UrlProblem::Scheme),
-    }
-    if !parsed.username().is_empty() || parsed.password().is_some() {
-        return Err(UrlProblem::Credentials);
-    }
-    let host = parsed
-        .host_str()
-        .filter(|h| !h.is_empty())
-        .ok_or(UrlProblem::Malformed)?
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .to_string();
-    let port = parsed
-        .port_or_known_default()
-        .ok_or(UrlProblem::Malformed)?;
-    Ok((parsed, host, port))
-}
-
-/// The address to connect to: the first of the host's addresses, when
-/// none of them is forbidden.
-pub async fn resolve_target(
-    host: &str,
-    port: u16,
-    allow_local: bool,
-) -> Result<SocketAddr, String> {
-    let addrs: Vec<SocketAddr> = match host.parse::<IpAddr>() {
-        Ok(ip) => vec![SocketAddr::new(ip, port)],
-        Err(_) => tokio::net::lookup_host((host, port))
-            .await
-            .map_err(|e| format!("host not resolved: {e}"))?
-            .collect(),
-    };
-    let first = *addrs.first().ok_or("host has no address")?;
-    if !allow_local && let Some(bad) = addrs.iter().find(|a| forbidden_ip(a.ip())) {
-        return Err(format!(
-            "refused: {} resolves to a non-public address ({})",
-            host,
-            bad.ip()
-        ));
-    }
-    Ok(first)
-}
+// The SSRF guard is shared with the Odoo import (`obvia-migration`).
+pub use obvia::common::net_guard::{UrlProblem, check_url, forbidden_ip, resolve_target};
 
 /// The outcome of one attempt.
 #[derive(Debug)]
