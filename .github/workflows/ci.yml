@@ -101,6 +101,16 @@ jobs:
           echo "${PAIN001_XSD_SHA256}  /tmp/pain.001.001.09.xsd" | sha256sum -c -
           echo "OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd" >> "$GITHUB_ENV"
       - run: cargo test --workspace --lib
+      # Version 1 of the public API (ADR 0018): no breaking change against
+      # the snapshot on main, even when this branch rewrote its own.
+      - name: API v1 against main
+        run: |
+          git fetch --depth=1 origin main
+          if git show origin/main:backend/testing/openapi-v1.json > /tmp/openapi-v1-main.json; then
+            OBVIA_V1_BASE=/tmp/openapi-v1-main.json cargo test -p obvia-app --lib tests::integrations::v1_has_no_breaking_change
+          else
+            echo "main has no snapshot of version 1 yet"
+          fi
 
   reduced:
     name: Reduced builds (core only, Belgian with and without Intervat)

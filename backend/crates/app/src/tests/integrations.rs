@@ -21,9 +21,9 @@
 #![cfg_attr(not(feature = "full"), allow(dead_code))]
 
 //! The integration API across the whole application: API keys against
-//! every route (decision 32) and the key layer.
+//! every route (decision 32), the key layer, and version 1 (ADR 0018).
 
-use crate::tests::access::app;
+use crate::tests::access::{app, declared};
 use crate::tests::enforce::{CompanyDb, checker, claims, grant, role, routes};
 use axum::Router;
 use axum::body::Body;
@@ -34,6 +34,7 @@ use obvia::access::{Action, Module, Permission};
 use obvia::integrations::{KeyGrant, forbidden_for_keys};
 use pretty_assertions::assert_eq;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -282,4 +283,147 @@ async fn the_key_layer_refuses_unknown_and_malformed_keys() {
         let body: Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(body["error"]["code"], "invalid_api_key");
     }
+}
+
+// ---------------------------------------------------------------------------
+// Version 1 (ADR 0018)
+// ---------------------------------------------------------------------------
+
+fn v1_json() -> Value {
+    serde_json::to_value(crate::api_doc_v1()).unwrap()
+}
+
+const SNAPSHOT: &str = "testing/openapi-v1.json";
+const UPDATE: &str = "OBVIA_UPDATE_OPENAPI_V1";
+/// CI points this at the snapshot of `main`, so a change that removes or
+/// changes an operation of version 1 fails even when the snapshot of the
+/// branch was rewritten.
+const BASE: &str = "OBVIA_V1_BASE";
+
+fn snapshot_path() -> std::path::PathBuf {
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(SNAPSHOT)
+}
+
+fn pretty(value: &Value) -> String {
+    let mut text = serde_json::to_string_pretty(value).unwrap();
+    text.push('\n');
+    text
+}
+
+#[test]
+fn the_v1_document_matches_its_snapshot() {
+    if !cfg!(feature = "full") {
+        return;
+    }
+    let actual = pretty(&v1_json());
+    let path = snapshot_path();
+    if std::env::var_os(UPDATE).is_some() {
+        std::fs::write(&path, &actual).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(
+        expected == actual,
+        "the OpenAPI document of /api/v1 changed. Only additive changes are allowed \
+         (docs/integrations.md, \"Versioning\"); if intended, run {UPDATE}=1 cargo test -p \
+         obvia-app --lib tests::integrations:: and review git diff backend/{SNAPSHOT}"
+    );
+}
+
+#[test]
+fn v1_has_no_breaking_change() {
+    if !cfg!(feature = "full") {
+        return;
+    }
+    let base = match std::env::var_os(BASE) {
+        Some(file) => match std::fs::read_to_string(&file) {
+            Ok(text) => text,
+            // The base branch has no snapshot yet.
+            Err(_) => return,
+        },
+        None => std::fs::read_to_string(snapshot_path()).unwrap(),
+    };
+    let base: Value = serde_json::from_str(&base).unwrap();
+    let found = obvia::integrations::v1::breaking_changes(&base, &v1_json());
+    assert!(
+        found.is_empty(),
+        "breaking changes to /api/v1 (a new version is needed, docs/integrations.md):\n{}",
+        found.join("\n")
+    );
+}
+
+/// Every operation of version 1 exists in the full build, declares a
+/// module permission, and is reached under `/api/v1` with that
+/// permission; any other route answers 404 there.
+#[tokio::test]
+async fn v1_serves_its_routes_and_no_other() {
+    let doc = serde_json::to_value(crate::api_doc()).unwrap();
+    let mut state = obvia::common::tests::MockAppState::new();
+    state.expect_config().return_const(
+        obvia::common::config::tests::test_app_config_builder()
+            .build()
+            .unwrap(),
+    );
+    let state = std::sync::Arc::new(state);
+    let v1 = Router::new().nest("/api/v1", crate::v1_routes(state.clone()));
+    let api = app();
+    let mut served = 0;
+    for (method, path) in obvia::integrations::v1::PUBLIC_V1 {
+        let full = format!("/api{path}");
+        if doc["paths"]
+            .get(&full)
+            .and_then(|i| i.get(*method))
+            .is_none()
+        {
+            // A reduced build lacks the routes of the modules left out.
+            let full_build = cfg!(feature = "full");
+            assert!(!full_build, "{method} {path} is not in the API");
+            continue;
+        }
+        let under_api = declared(&api, method, &full).await.unwrap();
+        let under_v1 = declared(&v1, method, &format!("/api/v1{path}"))
+            .await
+            .unwrap();
+        assert_eq!(under_api, under_v1, "{method} {path}");
+        assert!(matches!(under_v1, Permission::Grant(..)), "{method} {path}");
+        served += 1;
+    }
+    assert!(served > 0);
+    for (method, path) in [("GET", "/roles/list"), ("POST", "/integrations/create")] {
+        let request = Request::builder()
+            .method(method)
+            .uri(format!("/api/v1{path}"))
+            .header(
+                "Authorization",
+                format!(
+                    "Bearer {}",
+                    obvia::common::handler::tests::generate_valid_jwt(None, Some(Uuid::now_v7()))
+                ),
+            )
+            .body(Body::empty())
+            .unwrap();
+        let response = v1.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+    }
+    // The document served is the one of the snapshot test.
+    let request = Request::builder()
+        .uri("/api/v1/openapi.json")
+        .body(Body::empty())
+        .unwrap();
+    let response = crate::docs_routes().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let served: Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(served, v1_json());
+    let paths: BTreeSet<String> = v1_json()["paths"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .cloned()
+        .collect();
+    assert!(paths.iter().all(|p| p.starts_with("/api/v1/")));
 }

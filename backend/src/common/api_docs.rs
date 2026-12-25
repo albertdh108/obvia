@@ -408,3 +408,12 @@ pub fn routes(document: utoipa::openapi::OpenApi) -> Router {
         .url("/api/api-docs/openapi.json", document)
         .into()
 }
+
+/// As [`routes`], with the document of the public version 1 (ADR 0018) at
+/// `/api/v1/openapi.json`, also offered in Swagger UI.
+pub fn routes_with_v1(document: utoipa::openapi::OpenApi, v1: utoipa::openapi::OpenApi) -> Router {
+    SwaggerUi::new("/api/swagger-ui")
+        .url("/api/api-docs/openapi.json", document)
+        .url("/api/v1/openapi.json", v1)
+        .into()
+}

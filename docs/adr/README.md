@@ -30,6 +30,7 @@ their dates are the dates in the design documents and commits they come from.
 | [0015](0015-vat-period-lock.md) | VAT periods locked after closing | 10 Dec 2026 | accepted |
 | [0016](0016-role-based-access-control.md) | Role-based access control, deny by default in the server | 17 Dec 2026 | accepted |
 | [0017](0017-modular-build.md) | Modular build: Cargo workspace, apps per company, country pack SDK | 24 Dec 2026 | accepted |
+| [0018](0018-public-api-v1.md) | Public API version 1: an explicit frozen subset of the routes | 25 Dec 2026 | proposed |
 
 ## Template
 

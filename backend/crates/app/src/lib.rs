@@ -41,6 +41,16 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     layered(module_routes(app_state.clone()), app_state)
 }
 
+/// The public routes of version 1 (ADR 0018), without the `/api/v1`
+/// prefix: the same handlers and layers, limited to
+/// `obvia::integrations::v1::PUBLIC_V1`.
+pub fn v1_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
+    layered(
+        obvia::integrations::v1::only_v1(module_routes(app_state.clone())),
+        app_state,
+    )
+}
+
 /// The layers of every route: the integration API (API keys,
 /// idempotency), then translation, security headers and tracing.
 fn layered<A: AppStateInterface>(router: Router, app_state: Arc<A>) -> Router {
@@ -178,9 +188,15 @@ pub fn spawn_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     let _ = app_state;
 }
 
-/// Swagger UI and the JSON document, outside the `/api` router.
+/// The OpenAPI document of version 1 (ADR 0018).
+pub fn api_doc_v1() -> utoipa::openapi::OpenApi {
+    obvia::integrations::v1::document(&api_doc())
+}
+
+/// Swagger UI and the JSON documents, outside the `/api` router: the whole
+/// API, and version 1 at `/api/v1/openapi.json` (public, as the other).
 pub fn docs_routes() -> Router {
-    obvia::common::api_docs::routes(api_doc())
+    obvia::common::api_docs::routes_with_v1(api_doc(), api_doc_v1())
 }
 
 /// Starts the jobs and returns the application.
@@ -192,5 +208,6 @@ pub async fn init_default_app(
     spawn_jobs(app_state.clone());
     Ok(Router::new()
         .merge(docs_routes())
+        .nest("/api/v1", v1_routes(app_state.clone()))
         .nest("/api", api_routes(app_state)))
 }

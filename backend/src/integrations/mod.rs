@@ -39,6 +39,7 @@
 //! an optional expiry and an IP allowlist, and is limited per minute.
 
 pub mod keys;
+pub mod v1;
 
 use crate::access::roles::Granted;
 use crate::access::{Action, Module, Permission};
