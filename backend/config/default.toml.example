@@ -84,16 +84,23 @@ default_notification_email = "default_notification_email"
 # key_id = "s0"
 # key = ""
 
-# Optional: request security (docs/security.md). Every key has a default.
-# [security]
-# Reverse proxies whose X-Forwarded-For / X-Real-IP is trusted; without
-# them the address of the connection is the client's.
-# trusted_proxies = ["127.0.0.1/32"]
+# Request security (docs/security.md, "Logins"). Every key has a default.
+[security]
+# The reverse proxies in front of the server. Behind a proxy this is
+# required: without it every client has the proxy's address and shares one
+# set of rate limits (the server warns once). compose.yml pins its network
+# `obvia`, where Traefik runs, to this subnet; for a proxy on the same host
+# use "127.0.0.1/32".
+trusted_proxies = ["172.31.250.0/24"]
+# The one header the proxies set with the client address: Traefik, Caddy
+# and nginx append to X-Forwarded-For; "x-real-ip" for nginx real_ip.
+client_ip_header = "x-forwarded-for"
 # Strict-Transport-Security max-age on API responses (0: header left out).
 # hsts_max_age_secs = 31536000
 # [security.rate_limits]
-# auth_requests_per_ip_per_minute = 30   # 0: off
-# login_failures_per_account = 10        # then refused for the lockout
+# auth_requests_per_ip_per_minute = 30        # 0: off
+# login_failures_per_account_and_ip = 10      # then that address is locked out
+# login_failures_per_account = 50             # all addresses together
 # login_lockout_minutes = 15
 # password_resets_per_account_per_hour = 3
 

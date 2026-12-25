@@ -33,7 +33,7 @@ pub(crate) use database_config::BasicDatabaseConfig;
 pub use instance_config::InstanceConfig;
 pub(crate) use mail_config::MailConfig;
 pub use peppol_config::PeppolConfig;
-pub use security_config::{RateLimits, SecurityConfig};
+pub use security_config::{ClientIpHeader, RateLimits, SecurityConfig};
 pub(crate) use server_config::ServerConfig;
 
 #[derive(Debug, Clone, Deserialize, Builder)]

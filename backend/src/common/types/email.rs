@@ -39,6 +39,11 @@ impl ValueObjectData for Email {
         }
     }
     fn validate(&self) -> Result<(), ValueObjectError> {
+        // Before the pattern: no work on an address longer than any
+        // mailbox can be (RFC 5321).
+        if crate::common::security::email_too_long(&self.0) {
+            return Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR));
+        }
         match Regex::new(
             r##"(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\])"##,
         )?.is_match(&self.0) {
@@ -86,6 +91,14 @@ mod tests {
     fn test_invalid_email_special_chars() {
         let email = r#"test!$%@example.com"#.parse::<ValueObjectRequired<Email>>();
         assert!(email.is_ok());
+    }
+
+    #[test]
+    fn an_address_over_254_bytes_is_refused() {
+        let long = format!("{}@example.com", "a".repeat(243));
+        assert!(long.parse::<ValueObjectRequired<Email>>().is_err());
+        let fits = format!("{}@example.com", "a".repeat(242));
+        assert!(fits.parse::<ValueObjectRequired<Email>>().is_ok());
     }
 
     #[test]

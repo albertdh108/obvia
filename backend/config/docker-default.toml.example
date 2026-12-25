@@ -1,0 +1,114 @@
+# This file is part of the Obvia ERP.
+#
+# Copyright (C) 2025 Kovács Dávid <kapcsolat@kovacsdavid.dev>
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+# The configuration of the backend container in compose.yml, mounted as
+# /opt/config/default.toml: copy to docker-default.toml (not in git) and
+# fill in the secrets. The same keys as default.toml.example.
+
+# === Server settings ===
+[server]
+bind_address = "0.0.0.0"
+bind_port = 3000
+public_base_url = "example.com"
+environment = "prod"
+log_level = "trace"
+
+# === Main Database settings ===
+[main_database]
+host = "db_host"
+port = 5432
+username = "db_user"
+password = "db_password"
+database = "db_database"
+pool_size = 10
+
+# === Auth module settings ===
+[auth]
+jwt_secret = "your_super_secret_jwt_key"
+# The id of jwt_secret, written in each token's kid header; needed to
+# rotate the key (docs/security.md, "Rotating secrets"):
+# jwt_key_id = "2027-01"
+# Earlier keys, still accepted until their date:
+# [[auth.jwt_previous_keys]]
+# key_id = "2026-12"
+# secret = "the previous jwt_secret"
+# accept_until = "2027-01-02T00:00:00Z"
+jwt_issuer = "obvia"
+jwt_audience = "obvia_users"
+access_token_expiration_mins = 5
+refresh_token_expiration_mins = 480
+# Two-factor login (docs/access-control.md, R4c). The key encrypts the TOTP
+# secrets: 32 random bytes in base64 (`openssl rand -base64 32`); without it
+# the key is derived from jwt_secret. Keep it with the backups.
+# two_factor_key = ""
+# Hours a new bedrijfsbeheerder may work before setting it up (0: none).
+two_factor_grace_hours = 0
+
+[mail]
+mail_enabled = true
+smtp_host = "smtp_host"
+smtp_user = "smtp_user"
+smtp_passwd = "smtp_passwd"
+default_from = "default_from"
+default_from_name = "default_from_name"
+default_notification_email = "default_notification_email"
+
+
+# Optional: Peppol access point (docs/peppol.md). Without this section the
+# server uses a local stand-in that sends nothing.
+# [peppol]
+# provider = "recommand"
+# key_id = "api_key_id"
+# secret = "api_key_secret"
+# base_url = "https://app.recommand.eu"
+# playground = true
+
+# Optional but recommended: the key that seals the company database
+# passwords in the main database (docs/security.md, "Secrets"). Generate it
+# with `obvia_cli secrets new-key`, then run `obvia_cli secrets rotate`.
+# Keep it with the configuration secrets (docs/backup.md).
+# [secrets]
+# key_id = "s1"
+# key = ""
+# [[secrets.previous]]   # an earlier key, until `secrets rotate` has run
+# key_id = "s0"
+# key = ""
+
+# Request security (docs/security.md, "Logins"). Every key has a default.
+[security]
+# The reverse proxies in front of the server. Behind a proxy this is
+# required: without it every client has the proxy's address and shares one
+# set of rate limits (the server warns once). compose.yml pins its network
+# `obvia`, where Traefik runs, to this subnet; for a proxy on the same host
+# use "127.0.0.1/32".
+trusted_proxies = ["172.31.250.0/24"]
+# The one header the proxies set with the client address: Traefik, Caddy
+# and nginx append to X-Forwarded-For; "x-real-ip" for nginx real_ip.
+client_ip_header = "x-forwarded-for"
+# Strict-Transport-Security max-age on API responses (0: header left out).
+# hsts_max_age_secs = 31536000
+# [security.rate_limits]
+# auth_requests_per_ip_per_minute = 30        # 0: off
+# login_failures_per_account_and_ip = 10      # then that address is locked out
+# login_failures_per_account = 50             # all addresses together
+# login_lockout_minutes = 15
+# password_resets_per_account_per_hour = 3
+
+# Optional: settings of the whole instance (docs/access-control.md, decision
+# 16). Without this section any registered user may create a company.
+# [instance]
+# allow_self_service_company_creation = false # only a systeembeheerder

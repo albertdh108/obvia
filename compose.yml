@@ -24,6 +24,7 @@ services:
       context: .
       dockerfile: backend/Dockerfile
     volumes:
+      # From backend/config/docker-default.toml.example ([security]).
       - ./backend/config/docker-default.toml:/opt/config/default.toml
       - obvia_dev_logs:/var/log/obvia
     networks:
@@ -61,5 +62,12 @@ networks:
   obvia:
     driver: bridge
     name: obvia
+    # A fixed subnet, so the backend can trust Traefik's X-Forwarded-For
+    # (`[security] trusted_proxies` in docker-default.toml, docs/security.md).
+    # An existing network `obvia` must be recreated once: `docker compose
+    # down` and `up -d`.
+    ipam:
+      config:
+        - subnet: 172.31.250.0/24
   obvia_dev:
     external: true

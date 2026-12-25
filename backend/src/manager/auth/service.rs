@@ -221,6 +221,10 @@ where
         payload: &LoginRequest,
         client_context: &ClientContext,
     ) -> AuthServiceResult<(String, Claims, String, Claims, UserPublic)> {
+        // Before any work: an address no account can have.
+        if crate::common::security::email_too_long(&payload.email) {
+            return Err(AuthServiceError::UserNotFound);
+        }
         rate_limit_by_event_status(
             60,
             10,
@@ -231,8 +235,11 @@ where
             AccountEventType::Login,
         )
         .await?;
-        // Failed logins per account, whatever the address (docs/security.md).
-        if let Err(minutes) = crate::common::security::login_locked(&payload.email) {
+        // Failed logins per account, from this address and from all
+        // (docs/security.md, "Logins").
+        if let Err(minutes) =
+            crate::common::security::login_locked(&payload.email, client_context.ip)
+        {
             self.module()
                 .auth_repo()
                 .insert_account_event_log(
@@ -256,12 +263,10 @@ where
         {
             Ok(user) => user,
             Err(e) => {
-                crate::common::security::login_failed(&payload.email);
+                crate::common::security::login_failed(&payload.email, client_context.ip);
                 // The same work as for a known address, so the answer time
                 // does not tell whether the address exists.
-                if let Ok(hash) = PasswordHash::new(DUMMY_HASH) {
-                    let _ = Argon2::default().verify_password(payload.password.as_bytes(), &hash);
-                }
+                let _ = verify_password(payload.password.clone(), DUMMY_HASH.to_string()).await;
                 self.module()
                     .auth_repo()
                     .insert_account_event_log(
@@ -280,6 +285,47 @@ where
             }
         };
 
+        if let Err(e) = PasswordHash::new(&user.password_hash) {
+            self.module()
+                .auth_repo()
+                .insert_account_event_log(
+                    Some(user.id),
+                    Some(payload.email.clone()),
+                    AccountEventType::Login,
+                    AccountEventStatus::Error,
+                    Some(client_context.ip),
+                    client_context.user_agent.clone(),
+                    Some(json!({
+                        "error": e.to_string()
+                    })),
+                )
+                .await?;
+            return Err(AuthServiceError::Hash(e.to_string()));
+        }
+
+        // The password first, for every account, then whether the account
+        // may log in: a wrong password gets the same answer, after the same
+        // work, as an unknown or inactive address.
+        if !verify_password(payload.password.clone(), user.password_hash.clone()).await {
+            self.module()
+                .auth_repo()
+                .insert_account_event_log(
+                    Some(user.id),
+                    Some(payload.email.clone()),
+                    AccountEventType::Login,
+                    AccountEventStatus::Failure,
+                    Some(client_context.ip),
+                    client_context.user_agent.clone(),
+                    Some(json!({
+                        "error": "invalid password"
+                    })),
+                )
+                .await?;
+            crate::common::security::login_failed(&payload.email, client_context.ip);
+            return Err(AuthServiceError::InvalidPassword);
+        }
+
+        // After a correct password the clear message (closed beta, blocked).
         if !user.is_active() {
             self.module()
                 .auth_repo()
@@ -297,49 +343,6 @@ where
                 .await?;
             return Err(AuthServiceError::UserInactive);
         }
-
-        let parsed_hash = match PasswordHash::new(&user.password_hash) {
-            Ok(v) => v,
-            Err(e) => {
-                self.module()
-                    .auth_repo()
-                    .insert_account_event_log(
-                        Some(user.id),
-                        Some(payload.email.clone()),
-                        AccountEventType::Login,
-                        AccountEventStatus::Error,
-                        Some(client_context.ip),
-                        client_context.user_agent.clone(),
-                        Some(json!({
-                            "error": e.to_string()
-                        })),
-                    )
-                    .await?;
-                return Err(AuthServiceError::Hash(e.to_string()));
-            }
-        };
-
-        match Argon2::default().verify_password(payload.password.as_bytes(), &parsed_hash) {
-            Ok(_) => (),
-            Err(e) => {
-                self.module()
-                    .auth_repo()
-                    .insert_account_event_log(
-                        Some(user.id),
-                        Some(payload.email.clone()),
-                        AccountEventType::Login,
-                        AccountEventStatus::Failure,
-                        Some(client_context.ip),
-                        client_context.user_agent.clone(),
-                        Some(json!({
-                            "error": e.to_string()
-                        })),
-                    )
-                    .await?;
-                crate::common::security::login_failed(&payload.email);
-                return Err(AuthServiceError::InvalidPassword);
-            }
-        };
 
         // The second factor (R4c): a code of the app or a recovery code,
         // each used once; five wrong entries lock it for 15 minutes.
@@ -388,7 +391,7 @@ where
                 }
                 Err(e) => {
                     if matches!(e, TwoFactorError::Invalid | TwoFactorError::LockedNow) {
-                        crate::common::security::login_failed(&payload.email);
+                        crate::common::security::login_failed(&payload.email, client_context.ip);
                     }
                     self.module()
                         .auth_repo()
@@ -649,7 +652,7 @@ where
                 None,
             )
             .await?;
-        crate::common::security::login_succeeded(&payload.email);
+        crate::common::security::login_succeeded(&payload.email, client_context.ip);
 
         Ok((
             access_token,
@@ -1160,7 +1163,8 @@ where
     }
 
     async fn try_register(&self, payload: &RegisterRequest) -> AuthServiceResult<()> {
-        let password_hash = generate_password_hash(payload.password.as_str()?.as_bytes())?;
+        let password_hash =
+            generate_password_hash_blocking(payload.password.as_str()?.to_string()).await?;
 
         let user = self
             .module()
@@ -1412,27 +1416,28 @@ where
         };
 
         if user.is_active() {
-            user.password_hash = match generate_password_hash(payload.password.as_str()?.as_bytes())
-            {
-                Ok(v) => v,
-                Err(e) => {
-                    self.module()
-                        .auth_repo()
-                        .insert_account_event_log(
-                            Some(user.id),
-                            Some(user.email),
-                            AccountEventType::PasswordChange,
-                            AccountEventStatus::Error,
-                            Some(client_context.ip),
-                            client_context.user_agent.clone(),
-                            Some(json!({
-                                "error": e.to_string()
-                            })),
-                        )
-                        .await?;
-                    return Err(e);
-                }
-            };
+            user.password_hash =
+                match generate_password_hash_blocking(payload.password.as_str()?.to_string()).await
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        self.module()
+                            .auth_repo()
+                            .insert_account_event_log(
+                                Some(user.id),
+                                Some(user.email),
+                                AccountEventType::PasswordChange,
+                                AccountEventStatus::Error,
+                                Some(client_context.ip),
+                                client_context.user_agent.clone(),
+                                Some(json!({
+                                    "error": e.to_string()
+                                })),
+                            )
+                            .await?;
+                        return Err(e);
+                    }
+                };
 
             match self.module().auth_repo().update_user(&user).await {
                 Ok(_) => (),
@@ -1710,6 +1715,27 @@ fn gen_jwt(
 /// A hash of a random password with the parameters of
 /// [`generate_password_hash`], checked when the address is unknown.
 const DUMMY_HASH: &str = "$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$Zb0Rkw6Xp1ODsi1nAAQ+9Ln9XmrNOyPBOI2lWTIRYuQ";
+
+/// Checks a password against a stored hash on the blocking pool: Argon2
+/// takes tens of milliseconds of CPU, which must not hold an async worker.
+pub(crate) async fn verify_password(password: String, hash: String) -> bool {
+    tokio::task::spawn_blocking(move || {
+        PasswordHash::new(&hash).is_ok_and(|parsed| {
+            Argon2::default()
+                .verify_password(password.as_bytes(), &parsed)
+                .is_ok()
+        })
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// [`generate_password_hash`] on the blocking pool.
+pub(crate) async fn generate_password_hash_blocking(password: String) -> AuthServiceResult<String> {
+    tokio::task::spawn_blocking(move || generate_password_hash(password.as_bytes()))
+        .await
+        .map_err(|e| AuthServiceError::Hash(e.to_string()))?
+}
 
 pub(crate) fn generate_password_hash(password: &[u8]) -> AuthServiceResult<String> {
     Argon2::default()

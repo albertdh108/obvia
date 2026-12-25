@@ -130,7 +130,11 @@ async fn check_password<A: AppStateInterface>(
         .get_user_by_id(user)
         .await
         .map_err(|_| TwoFactorError::UserGone)?;
-    service::check_password(&account.password_hash, password)
+    // Argon2 on the blocking pool, not on an async worker.
+    let password = password.to_string();
+    tokio::task::spawn_blocking(move || service::check_password(&account.password_hash, &password))
+        .await
+        .map_err(|e| TwoFactorError::Internal(e.to_string()))?
 }
 
 /// Logs the outcome of a step, and the lock when this attempt locked the
