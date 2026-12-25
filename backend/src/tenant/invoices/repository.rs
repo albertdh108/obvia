@@ -20,7 +20,6 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
-use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
 use crate::tenant::invoices::order_links;
 use crate::tenant::invoicing_settings::repository::settings_on;
@@ -39,6 +38,7 @@ use crate::tenant::sales::repository::{
     LineTable, copy_lines, draft_totals_sql, get_lines, insert_lines, next_document_number, paged,
     replace_lines,
 };
+use crate::tenant::settlement::{Settled, payments_on};
 use crate::tenant::vat_return::lock::ensure_open;
 use crate::tenant::vat_return::pack::MarginPosted;
 use crate::tenant::vat_return::record::record_entry_grids;
@@ -215,7 +215,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<InvoiceF
         vat_breakdown: content.vat_breakdown,
         seller_copy,
         customer_copy,
-        payments: payments_on(conn, false, id).await?,
+        payments: payments_on(conn, Settled::Sales, id).await?,
     })
 }
 

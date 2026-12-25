@@ -18,8 +18,8 @@
  */
 
 use crate::common::types::amount::{serialize_money, serialize_optional_money};
-use crate::tenant::bank_statements::model::PaymentView;
 use crate::tenant::sales::model::{SalesLineView, VatBreakdownView};
+use crate::tenant::settlement::PaymentView;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;

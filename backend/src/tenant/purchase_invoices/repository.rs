@@ -20,7 +20,6 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
-use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome};
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::JournalEntryUserInput;
@@ -40,6 +39,7 @@ use crate::tenant::purchase_invoices::order_links;
 use crate::tenant::sales::calc::credits_exceed;
 use crate::tenant::sales::query::{PurchaseInvoiceFilterBy, PurchaseInvoiceOrderBy};
 use crate::tenant::sales::repository::{next_document_number, paged};
+use crate::tenant::settlement::{Settled, payments_on};
 use crate::tenant::vat_return::lock::{booking_date, locked_until};
 use crate::tenant::vat_return::record::record_entry_grids;
 use async_trait::async_trait;
@@ -329,7 +329,7 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<Purchase
         vat_breakdown,
         attachments,
         supplier_copy,
-        payments: payments_on(conn, true, id).await?,
+        payments: payments_on(conn, Settled::Purchase, id).await?,
     })
 }
 

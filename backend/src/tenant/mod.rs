@@ -57,6 +57,7 @@ pub mod purchase_invoices;
 pub mod quotes;
 pub mod sales;
 pub mod services;
+pub mod settlement;
 pub mod tasks;
 pub mod taxes;
 pub mod users;

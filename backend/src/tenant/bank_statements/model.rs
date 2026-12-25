@@ -206,21 +206,6 @@ pub struct OpenDocument {
     pub supplier_number: Option<String>,
 }
 
-/// A payment (allocation) of a document, as its view shows it.
-#[derive(Clone, Debug, PartialEq, Serialize, FromRow, utoipa::ToSchema)]
-pub struct PaymentView {
-    pub allocation_id: Uuid,
-    pub statement_id: Uuid,
-    pub statement_display_number: String,
-    /// draft or posted.
-    pub statement_status: String,
-    pub entry_date: NaiveDate,
-    /// Positive: money in; negative: money out.
-    #[serde(serialize_with = "serialize_money")]
-    #[schema(value_type = String)]
-    pub amount: BigDecimal,
-}
-
 /// Result of an import: the statements created, in file order.
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
 pub struct ImportResult {

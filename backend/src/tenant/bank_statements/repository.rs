@@ -23,7 +23,7 @@ use crate::common::query_parser::ResourceQuery;
 use crate::tenant::bank_statements::coda::CodaStatement;
 use crate::tenant::bank_statements::model::{
     AllocationView, BankLineFull, BankLineView, BankStatementFull, BankStatementResolved,
-    ImportResult, OpenDocument, PaymentView, Suggestion,
+    ImportResult, OpenDocument, Suggestion,
 };
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use crate::tenant::journal_entries::dto::user_input::{
@@ -589,34 +589,6 @@ async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<BankStat
         statement,
         lines: full,
     })
-}
-
-/// Payments of a document: `column` is invoice_id or purchase_invoice_id.
-pub async fn payments_on(
-    conn: &mut PgConnection,
-    purchase: bool,
-    document_id: Uuid,
-) -> RepositoryResult<Vec<PaymentView>> {
-    let column = if purchase {
-        "purchase_invoice_id"
-    } else {
-        "invoice_id"
-    };
-    Ok(sqlx::query_as::<_, PaymentView>(AssertSqlSafe(format!(
-        "SELECT a.id as allocation_id, s.id as statement_id,
-             j.code || '/' || s.year || '/' || lpad(s.sequence::TEXT, greatest(3, length(s.sequence::TEXT)), '0')
-                 as statement_display_number,
-             s.status as statement_status, l.entry_date, a.amount
-         FROM bank_allocations a
-         JOIN bank_statement_lines l ON l.id = a.line_id
-         JOIN bank_statements s ON s.id = l.statement_id
-         JOIN accounting_journals j ON j.id = s.journal_id
-         WHERE a.{column} = $1
-         ORDER BY l.entry_date, a.created_at"
-    )))
-    .bind(document_id)
-    .fetch_all(&mut *conn)
-    .await?)
 }
 
 /// The suspense account: the setting, else account 499.
