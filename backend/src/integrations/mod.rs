@@ -83,13 +83,15 @@ pub const MODULE_ID: &str = "integrations";
 
 /// What an API key never reaches, whatever its scopes and its
 /// integration's roles (decision 32): user and role management, the
-/// integrations themselves (keys, webhooks), company administration, and
-/// the full data export. Two-factor, self-service and instance routes are
-/// refused to keys in the checks.
+/// integrations themselves (keys, webhooks), company administration, the
+/// full data export and the data import (decision 33, proposed).
+/// Two-factor, self-service and instance routes are refused to keys in the
+/// checks.
 pub fn forbidden_for_keys(module: Module, action: Action) -> bool {
-    matches!(module, Module::Users | Module::Integrations)
-        || (module == Module::Company && action == Action::Administer)
-        || module == Module::DataExport
+    matches!(
+        module,
+        Module::Users | Module::Integrations | Module::DataExport | Module::DataImport
+    ) || (module == Module::Company && action == Action::Administer)
 }
 
 /// Whether the role may be held by an integration: never the

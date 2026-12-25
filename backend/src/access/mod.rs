@@ -82,6 +82,7 @@ pub enum Module {
     Work,
     Integrations,
     DataExport,
+    DataImport,
 }
 
 impl Module {
@@ -125,6 +126,7 @@ impl Module {
             Module::Work => "work",
             Module::Integrations => "integrations",
             Module::DataExport => "data_export",
+            Module::DataImport => "data_import",
         }
     }
 }
@@ -305,6 +307,15 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     // The full data export of a company (decision 32, approved by the owner on 25 Dec 2026): view the
     // exports, export (start one and download it).
     (Module::DataExport, &[View, Export]),
+    // The data import (decision 33, proposed): view the import jobs and
+    // their reports; create: upload, map, test (dry run), fetch from Odoo,
+    // mapping templates; post: execute an import; delete: an import that
+    // was not executed, a template; administer: the Odoo connections. Each
+    // target needs the permissions of its records as well (docs/migration.md).
+    (
+        Module::DataImport,
+        &[View, Create, Delete, Post, Administer],
+    ),
 ];
 
 /// Modules in the catalogue whose routes come in a later step; none since

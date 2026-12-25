@@ -110,6 +110,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (StockValuation, &[V, C, U, D, P, CL, E, AD]),
             (Assets, &[V, C, D, P, E, AD]),
             (Work, &[V]),
+            // Decision 33 (proposed): sees the import history.
+            (DataImport, &[V]),
         ]),
     },
     StandardRole {
@@ -260,6 +262,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
             (Work, &[V]),
+            // Decision 33 (proposed): reads the import history.
+            (DataImport, &[V]),
         ]),
     },
     StandardRole {
@@ -307,12 +311,17 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         grants: Grants::AllExcept(&[
             (Users, AD),
             (Company, AD),
-            // Nobody gains rights: integrations and the data export came
-            // after the migration.
+            // Nobody gains rights: integrations, the data export and the
+            // data import came after the migration.
             (Integrations, V),
             (Integrations, AD),
             (DataExport, V),
             (DataExport, E),
+            (DataImport, V),
+            (DataImport, C),
+            (DataImport, D),
+            (DataImport, P),
+            (DataImport, AD),
         ]),
     },
 ];
@@ -475,9 +484,11 @@ mod tests {
     #[test]
     fn lid_overgang_is_everything_but_user_and_company_administration() {
         let lid = standard_role(LID_OVERGANG).unwrap().pairs();
-        // Integrations came later: lid (overgang) gains nothing (decision 32).
-        assert_eq!(lid.len(), catalogue_pairs().count() - 6);
+        // Integrations, the data export and the data import came later:
+        // lid (overgang) gains nothing (decisions 32 and 33).
+        assert_eq!(lid.len(), catalogue_pairs().count() - 11);
         assert!(!lid.contains(&(DataExport, E)));
+        assert!(!lid.contains(&(DataImport, V)));
         assert!(!lid.contains(&(Integrations, V)));
         assert!(!lid.contains(&(Users, AD)));
         assert!(!lid.contains(&(Company, AD)));

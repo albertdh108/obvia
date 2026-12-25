@@ -227,6 +227,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[Module::Integrations],
     },
     Manifest {
+        id: "data_import",
+        name: Names {
+            nl: "Gegevens importeren",
+            en: "Data import",
+            fr: "Importation de données",
+            hu: "Adatimport",
+        },
+        summary: Names {
+            nl: "Overstappen naar Obvia: rekenbladen, e-facturen en Odoo",
+            en: "Move into Obvia: spreadsheets, e-invoices and Odoo",
+            fr: "Passer à Obvia : tableurs, factures électroniques et Odoo",
+            hu: "Átállás az Obviára: táblázatok, e-számlák és Odoo",
+        },
+        category: "technical",
+        depends: &[],
+        country: None,
+        default_active: true,
+        owns: &[Module::DataImport],
+    },
+    Manifest {
         id: "be_intervat",
         name: Names {
             nl: "Intervat-XML",
