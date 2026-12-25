@@ -2772,6 +2772,9 @@ export const hu = {
         intro: "Adatok átvétele CSV- vagy Excel-fájlból, UBL-számlákból vagy egy Odoo-rendszerből. Először a teszt fut, ami semmit sem módosít; az import ezután minden sort átvesz, vagy egyet sem. Az újrafuttatás frissít, nem duplikál.",
         target: "Mit importál",
         source: "Forrás",
+        source_name: "Forrás neve",
+        source_name_help:
+            "Szabadon választott név (Odoo-exportnál: gép/adatbázis). Az újrafuttatás csak az azonos nevű forrás rekordjait frissíti.",
         source_file: "Saját fájl",
         source_odoo_csv: "Odoo CSV-export",
         template: "Sablon",
@@ -2834,6 +2837,7 @@ export const hu = {
         },
         fields: {
             external_id: "Külső azonosító",
+            odoo_id: "Odoo-azonosító",
             name: "Név",
             company_type: "Típus (cég/magánszemély)",
             is_customer: "Vevő",

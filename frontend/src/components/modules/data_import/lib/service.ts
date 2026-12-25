@@ -73,6 +73,7 @@ export const jobSchema = z.looseObject({
     target: z.string(),
     source: z.string(),
     source_system: z.string(),
+    source_name: z.string().optional(),
     status: z.string(),
     file_name: z.string(),
     file_format: z.string(),
@@ -380,6 +381,8 @@ export interface UploadInput {
     target: string;
     /** `import`, or `odoo` for an Odoo CSV export. */
     source_system: string;
+    /** A label of the source: external ids are kept per source. */
+    source_name?: string;
     template_id?: string;
 }
 
@@ -393,6 +396,7 @@ async function upload(
     const form = new FormData();
     form.append("target", args.target);
     form.append("source_system", args.source_system);
+    if (args.source_name) form.append("source_name", args.source_name);
     if (args.template_id) form.append("template_id", args.template_id);
     form.append("file", args.file, args.file.name);
     let response: Response;

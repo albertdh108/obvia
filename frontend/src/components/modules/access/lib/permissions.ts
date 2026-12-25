@@ -116,7 +116,7 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     // externe accountant.
     integraciok: "integrations",
     "adat-export": "data_export",
-    // Decision 33 (proposed): the bedrijfsbeheerder and the boekhouder.
+    // Decision 33 (approved by the owner, 25 Dec 2026): the bedrijfsbeheerder and the boekhouder.
     "adat-import": "data_import",
     vevo: "contacts",
     beszallito: "contacts",

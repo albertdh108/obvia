@@ -2761,6 +2761,9 @@ export const en: Translation = {
         intro: "Bring data in from a CSV or Excel file, UBL invoices or an Odoo system. The test runs first and changes nothing; the import then takes all rows or none. A second run updates, it does not duplicate.",
         target: "What to import",
         source: "Source",
+        source_name: "Source name",
+        source_name_help:
+            "A name of your choice (for an Odoo export: host/database). A second run updates only the records of a source with the same name.",
         source_file: "Own file",
         source_odoo_csv: "Odoo CSV export",
         template: "Template",
@@ -2823,6 +2826,7 @@ export const en: Translation = {
         },
         fields: {
             external_id: "External ID",
+            odoo_id: "Odoo ID",
             name: "Name",
             company_type: "Type (company/person)",
             is_customer: "Customer",

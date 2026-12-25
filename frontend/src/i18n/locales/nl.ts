@@ -2782,6 +2782,9 @@ export const nl: Translation = {
         intro: "Gegevens overnemen uit een CSV- of Excel-bestand, UBL-facturen of een Odoo-systeem. Eerst loopt de test, die niets wijzigt; de import neemt daarna alle rijen over of geen enkele. Een tweede keer importeren werkt bij, het dupliceert niet.",
         target: "Wat importeren",
         source: "Bron",
+        source_name: "Naam van de bron",
+        source_name_help:
+            "Een naam naar keuze (bij een Odoo-export: host/database). Een tweede keer importeren werkt alleen de records van een bron met dezelfde naam bij.",
         source_file: "Eigen bestand",
         source_odoo_csv: "Odoo CSV-export",
         template: "Sjabloon",
@@ -2844,6 +2847,7 @@ export const nl: Translation = {
         },
         fields: {
             external_id: "Externe ID",
+            odoo_id: "Odoo-ID",
             name: "Naam",
             company_type: "Type (bedrijf/persoon)",
             is_customer: "Klant",

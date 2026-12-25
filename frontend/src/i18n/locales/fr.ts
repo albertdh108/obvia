@@ -2789,6 +2789,9 @@ export const fr: Translation = {
         intro: "Reprendre des données d'un fichier CSV ou Excel, de factures UBL ou d'un système Odoo. Le test s'exécute d'abord et ne modifie rien ; l'importation reprend ensuite toutes les lignes ou aucune. Une nouvelle importation met à jour, sans doublons.",
         target: "Quoi importer",
         source: "Source",
+        source_name: "Nom de la source",
+        source_name_help:
+            "Un nom au choix (pour un export Odoo : hôte/base). Une nouvelle importation ne met à jour que les enregistrements d'une source du même nom.",
         source_file: "Fichier propre",
         source_odoo_csv: "Export CSV Odoo",
         template: "Modèle",
@@ -2851,6 +2854,7 @@ export const fr: Translation = {
         },
         fields: {
             external_id: "ID externe",
+            odoo_id: "ID Odoo",
             name: "Nom",
             company_type: "Type (société/personne)",
             is_customer: "Client",

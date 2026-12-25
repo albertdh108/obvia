@@ -76,7 +76,7 @@ const SELECT =
     "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
 
 /**
- * Gegevens importeren (docs/migration.md, decision 33 proposed): a file
+ * Gegevens importeren (docs/migration.md, decision 33): a file
  * or Odoo into one target; the columns mapped, a test that changes
  * nothing, then the import, all rows or none. As Odoo's import: upload,
  * map, Test, Import.
@@ -97,6 +97,7 @@ export default function DataImport() {
     const [mapping, setMapping] = useState<Mapping>({});
     const [target, setTarget] = useState("contacts");
     const [sourceSystem, setSourceSystem] = useState("import");
+    const [sourceName, setSourceName] = useState("");
     const [file, setFile] = useState<File | null>(null);
     const [templates, setTemplates] = useState<Template[]>([]);
     const [templateId, setTemplateId] = useState("");
@@ -195,6 +196,7 @@ export default function DataImport() {
                         file,
                         target,
                         source_system: sourceSystem,
+                        source_name: sourceName.trim() || undefined,
                         template_id: templateId || undefined,
                         silent: true,
                     }),
@@ -401,6 +403,21 @@ export default function DataImport() {
                                         {t("data_import.source_odoo_csv")}
                                     </option>
                                 </select>
+                            </Label>
+                        )}
+                        {chosen?.tabular !== false && (
+                            <Label
+                                className="flex flex-col items-start gap-1"
+                                title={t("data_import.source_name_help")}
+                            >
+                                {t("data_import.source_name")}
+                                <Input
+                                    value={sourceName}
+                                    onChange={(e) =>
+                                        setSourceName(e.target.value)
+                                    }
+                                    data-testid="source-name"
+                                />
                             </Label>
                         )}
                         {templates.length > 0 && (

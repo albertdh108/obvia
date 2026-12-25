@@ -180,6 +180,9 @@ describe("the data import screen", () => {
         fireEvent.change(screen.getByTestId("source-system"), {
             target: { value: "odoo" },
         });
+        fireEvent.change(screen.getByTestId("source-name"), {
+            target: { value: "odoo.example.test/proef" },
+        });
         fireEvent.change(screen.getByTestId("import-file"), {
             target: { files: [file] },
         });
@@ -189,6 +192,7 @@ describe("the data import screen", () => {
             file,
             target: "contacts",
             source_system: "odoo",
+            source_name: "odoo.example.test/proef",
         });
         await waitFor(() =>
             expect(calls("get").slice(-1)[0]?.payload).toMatchObject({
