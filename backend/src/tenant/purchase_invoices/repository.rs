@@ -18,7 +18,7 @@
  */
 
 use crate::common::dto::PaginatorMeta;
-use crate::common::error::RepositoryResult;
+use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::bank_statements::repository::payments_on;
 use crate::tenant::invoices::repository::{CreditOutcome, FinalizeOutcome};
@@ -36,6 +36,7 @@ use crate::tenant::purchase_invoices::model::{
     AttachmentFile, AttachmentInfo, PurchaseInvoiceFull, PurchaseInvoiceResolved, PurchaseLine,
     PurchaseVatView, SupplierFacts,
 };
+use crate::tenant::purchase_invoices::order_links;
 use crate::tenant::sales::calc::credits_exceed;
 use crate::tenant::sales::query::{PurchaseInvoiceFilterBy, PurchaseInvoiceOrderBy};
 use crate::tenant::sales::repository::{next_document_number, paged};
@@ -118,6 +119,10 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
         CASE WHEN cp.number IS NULL THEN NULL
              ELSE cj.code || '/' || cp.year || '/' || lpad(cp.number::TEXT, greatest(5, length(cp.number::TEXT)), '0') END
             as credited_invoice_display_number,
+        p.purchase_order_id,
+        CASE WHEN po.id IS NULL THEN NULL
+             ELSE 'P' || po.year || '/' || lpad(po.number::TEXT, greatest(5, length(po.number::TEXT)), '0') END
+            as purchase_order_display_number,
         p.journal_entry_id,
         CASE WHEN e.number IS NULL THEN NULL
              ELSE j.code || '/' || fy.name || '/' || lpad(e.number::TEXT, greatest(5, length(e.number::TEXT)), '0') END
@@ -151,6 +156,7 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
     LEFT JOIN accounting_journals j ON j.id = e.journal_id
     LEFT JOIN accounting_fiscal_years fy ON fy.id = e.fiscal_year_id
     LEFT JOIN purchase_invoices cp ON cp.id = p.credited_invoice_id
+    LEFT JOIN purchase_orders po ON po.id = p.purchase_order_id
     LEFT JOIN accounting_entries ce ON ce.id = cp.journal_entry_id
     LEFT JOIN accounting_journals cj ON cj.id = ce.journal_id
     LEFT JOIN LATERAL (
@@ -174,7 +180,7 @@ pub(crate) async fn lines_on(
     Ok(sqlx::query_as::<_, PurchaseLine>(
         "SELECT l.id, l.line_no, l.description, l.quantity, l.unit_price, l.tax_id, l.tax_label,
              l.vat_rate, l.deductible_percent, l.expense_account_id,
-             a.code || ' ' || a.name as expense_account, l.net
+             a.code || ' ' || a.name as expense_account, l.net, l.purchase_order_line_id
          FROM purchase_invoice_lines l
          JOIN accounting_accounts a ON a.id = l.expense_account_id
          WHERE l.purchase_invoice_id = $1 ORDER BY l.line_no",
@@ -347,14 +353,16 @@ pub(crate) async fn insert_lines(
     let percents: Vec<BigDecimal> = lines.iter().map(|l| l.deductible_percent.clone()).collect();
     let accounts: Vec<Uuid> = lines.iter().map(|l| l.expense_account_id).collect();
     let nets: Vec<BigDecimal> = lines.iter().map(|l| l.net.clone()).collect();
+    let links: Vec<Option<Uuid>> = lines.iter().map(|l| l.purchase_order_line_id).collect();
     let inserted = sqlx::query(
         "INSERT INTO purchase_invoice_lines (purchase_invoice_id, line_no, description, quantity,
-             unit_price, tax_id, vat_rate, tax_label, deductible_percent, expense_account_id, net)
+             unit_price, tax_id, vat_rate, tax_label, deductible_percent, expense_account_id, net,
+             purchase_order_line_id)
          SELECT $1, t.line_no, t.description, t.quantity, t.unit_price, t.tax_id, tx.vat_rate,
-             tx.tax_label, t.percent, t.account, t.net
+             tx.tax_label, t.percent, t.account, t.net, t.link
          FROM UNNEST($2::INT[], $3::TEXT[], $4::NUMERIC[], $5::NUMERIC[], $6::UUID[],
-                     $7::NUMERIC[], $8::UUID[], $9::NUMERIC[])
-             AS t(line_no, description, quantity, unit_price, tax_id, percent, account, net)
+                     $7::NUMERIC[], $8::UUID[], $9::NUMERIC[], $11::UUID[])
+             AS t(line_no, description, quantity, unit_price, tax_id, percent, account, net, link)
          JOIN (
              SELECT id as tax_id, CASE WHEN is_rate_applicable THEN rate END as vat_rate,
                  description as tax_label
@@ -374,6 +382,7 @@ pub(crate) async fn insert_lines(
     .bind(accounts)
     .bind(nets)
     .bind(copies_from)
+    .bind(links)
     .execute(&mut *conn)
     .await?;
     // A tax that is not found would silently drop its line.
@@ -381,6 +390,15 @@ pub(crate) async fn insert_lines(
         return Err(sqlx::Error::RowNotFound.into());
     }
     Ok(())
+}
+
+/// What draft lines hold per purchase order line.
+fn held(lines: &[PurchaseDraftLine]) -> std::collections::HashMap<Uuid, BigDecimal> {
+    order_links::quantities_per_order_line(
+        lines
+            .iter()
+            .map(|l| (l.purchase_order_line_id, &l.quantity)),
+    )
 }
 
 #[async_trait]
@@ -419,10 +437,32 @@ impl PurchaseInvoicesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<PurchaseInvoiceFull> {
         let mut tx = self.begin().await?;
+        // A bill made from a purchase order: the order first, so what is
+        // billed of its lines cannot change while the lines are checked.
+        if let Some(order_id) = draft.purchase_order_id {
+            order_links::lock_order(&mut tx, order_id).await?;
+            let supplier: Uuid =
+                sqlx::query_scalar("SELECT supplier_id FROM purchase_orders WHERE id = $1")
+                    .bind(order_id)
+                    .fetch_one(&mut *tx)
+                    .await?;
+            if supplier != draft.supplier_id {
+                return Err(RepositoryError::VatRule(order_links::ORDER_SUPPLIER));
+            }
+        }
+        order_links::check(
+            &mut tx,
+            None,
+            draft.purchase_order_id,
+            None,
+            &held(&draft.lines),
+        )
+        .await?;
         let (id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
-                 due_date, reverse_charge, notes, created_by_id, payment_reference)
-             VALUES ('invoice', $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+                 due_date, reverse_charge, notes, created_by_id, payment_reference,
+                 purchase_order_id)
+             VALUES ('invoice', $1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
         )
         .bind(draft.supplier_id)
         .bind(&draft.supplier_number)
@@ -432,6 +472,7 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(&draft.notes)
         .bind(sub)
         .bind(&draft.payment_reference)
+        .bind(draft.purchase_order_id)
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, id, &draft.lines, None).await?;
@@ -443,6 +484,21 @@ impl PurchaseInvoicesRepository for PgPool {
     async fn update_draft(&self, draft: PurchaseDraft) -> RepositoryResult<PurchaseInvoiceFull> {
         let id = draft.id.ok_or(sqlx::Error::RowNotFound)?;
         let mut tx = self.begin().await?;
+        let current: Option<(Uuid, Option<Uuid>)> = sqlx::query_as(
+            "SELECT supplier_id, purchase_order_id FROM purchase_invoices WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((supplier_id, purchase_order_id)) = current else {
+            return Err(sqlx::Error::RowNotFound.into());
+        };
+        if let Some(order_id) = purchase_order_id {
+            order_links::lock_order(&mut tx, order_id).await?;
+            if supplier_id != draft.supplier_id {
+                return Err(RepositoryError::VatRule(order_links::ORDER_SUPPLIER));
+            }
+        }
         let updated: Option<(Option<Uuid>,)> = sqlx::query_as(
             "UPDATE purchase_invoices SET supplier_id = $2, supplier_number = $3,
                  invoice_date = $4, due_date = $5, reverse_charge = $6, notes = $7,
@@ -462,6 +518,14 @@ impl PurchaseInvoicesRepository for PgPool {
         let Some((credited_invoice_id,)) = updated else {
             return Err(sqlx::Error::RowNotFound.into());
         };
+        order_links::check(
+            &mut tx,
+            Some(id),
+            purchase_order_id,
+            credited_invoice_id,
+            &held(&draft.lines),
+        )
+        .await?;
         sqlx::query("DELETE FROM purchase_invoice_lines WHERE purchase_invoice_id = $1")
             .bind(id)
             .execute(&mut *tx)
@@ -520,6 +584,13 @@ impl PurchaseInvoicesRepository for PgPool {
         let lines = lines_on(&mut tx, id).await?;
         if lines.is_empty() {
             return Ok(FinalizeOutcome::NoLines);
+        }
+        // The three-way match of the purchase orders module, when built in
+        // (ADR 0017): it locks the order and may refuse.
+        if let Some(hook) = crate::modules::hooks::purchase_bills()
+            && let Some(message) = hook.check_finalize(&mut tx, id).await?
+        {
+            return Ok(FinalizeOutcome::Rule(message));
         }
         let mut totals = totals_of(&lines, head.reverse_charge);
         if totals.vat.total.is_zero() {
@@ -757,8 +828,10 @@ impl PurchaseInvoicesRepository for PgPool {
         }
         let (credit_id,): (Uuid,) = sqlx::query_as(
             "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
-                 due_date, reverse_charge, credited_invoice_id, created_by_id)
-             VALUES ('credit_note', $1, $2, $3, $3, $4, $5, $6) RETURNING id",
+                 due_date, reverse_charge, credited_invoice_id, created_by_id, purchase_order_id)
+             VALUES ('credit_note', $1, $2, $3, $3, $4, $5, $6,
+                     (SELECT purchase_order_id FROM purchase_invoices WHERE id = $5))
+             RETURNING id",
         )
         .bind(supplier_id)
         .bind(&supplier_number)
@@ -771,9 +844,9 @@ impl PurchaseInvoicesRepository for PgPool {
         sqlx::query(
             "INSERT INTO purchase_invoice_lines (purchase_invoice_id, line_no, description,
                  quantity, unit_price, tax_id, vat_rate, tax_label, deductible_percent,
-                 expense_account_id, net)
+                 expense_account_id, net, purchase_order_line_id)
              SELECT $2, line_no, description, quantity, unit_price, tax_id, vat_rate, tax_label,
-                 deductible_percent, expense_account_id, net
+                 deductible_percent, expense_account_id, net, purchase_order_line_id
              FROM purchase_invoice_lines WHERE purchase_invoice_id = $1",
         )
         .bind(id)

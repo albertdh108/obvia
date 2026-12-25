@@ -49,6 +49,10 @@ pub struct PurchaseInvoiceResolved {
     pub status: String,
     pub credited_invoice_id: Option<Uuid>,
     pub credited_invoice_display_number: Option<String>,
+    /// The purchase order the bill was made from or linked to.
+    pub purchase_order_id: Option<Uuid>,
+    /// `P2027/00001`.
+    pub purchase_order_display_number: Option<String>,
     pub journal_entry_id: Option<Uuid>,
     pub journal_entry_display_number: Option<String>,
     /// The date of the accounting entry. Differs from the invoice date
@@ -131,6 +135,8 @@ pub struct PurchaseLine {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub net: BigDecimal,
+    /// The purchase order line the line bills.
+    pub purchase_order_line_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, utoipa::ToSchema)]
@@ -221,6 +227,8 @@ pub mod tests {
                 status: status.to_string(),
                 credited_invoice_id: (kind == "credit_note").then(Uuid::now_v7),
                 credited_invoice_display_number: None,
+                purchase_order_id: None,
+                purchase_order_display_number: None,
                 journal_entry_id: final_.then(Uuid::now_v7),
                 journal_entry_display_number: None,
                 booking_date: None,

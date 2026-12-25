@@ -211,6 +211,33 @@ const DeliveriesList = lazy(
 const DeliveriesView = lazy(
     () => import("@/components/modules/deliveries/View"),
 );
+const PurchaseRfqList = lazy(
+    () => import("@/components/modules/purchase_orders/RfqList"),
+);
+const PurchaseOrderList = lazy(
+    () => import("@/components/modules/purchase_orders/PurchaseOrderList"),
+);
+const PurchaseToBill = lazy(
+    () => import("@/components/modules/purchase_orders/ToBill"),
+);
+const PurchaseOrderEdit = lazy(
+    () => import("@/components/modules/purchase_orders/Edit"),
+);
+const PurchaseOrderView = lazy(
+    () => import("@/components/modules/purchase_orders/View"),
+);
+const SupplierPrices = lazy(
+    () => import("@/components/modules/purchase_orders/SupplierPrices"),
+);
+const PurchaseSettings = lazy(
+    () => import("@/components/modules/purchase_orders/Settings"),
+);
+const ReceiptList = lazy(
+    () => import("@/components/modules/purchase_orders/ReceiptList"),
+);
+const ReceiptView = lazy(
+    () => import("@/components/modules/purchase_orders/ReceiptView"),
+);
 const StockValuationReport = lazy(
     () => import("@/components/modules/stock_valuation/Report"),
 );
@@ -428,6 +455,44 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
+    { path: "/ajanlatkeres/lista", element: PurchaseRfqList, isPrivate: true },
+    {
+        path: "/beszerzesi-rendeles/lista",
+        element: PurchaseOrderList,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-rendeles/letrehozas",
+        element: PurchaseOrderEdit,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-rendeles/modositas/:id",
+        element: PurchaseOrderEdit,
+        isPrivate: true,
+    },
+    {
+        path: "/beszerzesi-rendeles/reszletek/:id",
+        element: PurchaseOrderView,
+        isPrivate: true,
+    },
+    {
+        path: "/szamlazando-beszerzes",
+        element: PurchaseToBill,
+        isPrivate: true,
+    },
+    { path: "/szallitoi-ar/lista", element: SupplierPrices, isPrivate: true },
+    {
+        path: "/beszerzes/beallitasok",
+        element: PurchaseSettings,
+        isPrivate: true,
+    },
+    { path: "/bevetelezes/lista", element: ReceiptList, isPrivate: true },
+    {
+        path: "/bevetelezes/reszletek/:id",
+        element: ReceiptView,
+        isPrivate: true,
+    },
     {
         path: "/keszletertekeles",
         element: StockValuationReport,

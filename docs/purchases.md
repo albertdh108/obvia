@@ -21,7 +21,11 @@ reverse charge on intra-Community acquisitions).
    invoice (`docs/vat-regimes.md`).
 5. **Deductible percentage** per line, default 100 %.
 6. **Draft, then final.** No approval step (later, see open points).
-7. **No stock link** yet (later, see open points).
+7. **Stock link through purchase orders** (25 Dec 2026): a bill made from a
+   purchase order, or a draft linked to one, carries the order line on each
+   line; over-billing is refused, the price is checked against the order,
+   and the price difference against the stock valuation is booked when the
+   bill is made final (`docs/purchase-orders.md`).
 
 ## Rules
 

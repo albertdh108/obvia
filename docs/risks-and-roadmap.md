@@ -172,8 +172,8 @@ projects, HR, and others):
 | Fixed assets and depreciation | asset register, linear and degressive depreciation per Belgian rules with sources, depreciation entries at year end, link with the annual account rubrics |
 | Manufacturing | bill of materials, production orders consuming and producing stock via the existing inventory movements, cost of production posted |
 | CRM | leads and opportunities built on the contact list without changing its meaning for invoicing; to align with upstream, which named CRM features as its own priority (#170) |
-| Stock valuation | link between purchase invoices and stock receipts (open point of 3 Dec 2026), valuation method per company |
-| Purchase orders | the purchase side of `sales-orders.md`: order to the supplier, receipt into a warehouse, purchase invoice on received quantity |
+| Stock valuation | link between purchase invoices and stock receipts built with the purchase orders (25 Dec 2026); valuation method per company |
+| Purchase orders | built 25 Dec 2026 (`purchase-orders.md`) |
 
 ## Technical backlog
 

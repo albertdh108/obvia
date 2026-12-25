@@ -31,6 +31,7 @@ import {
     PackagePlus,
     Shapes,
     TableProperties,
+    Tags,
     Boxes,
     CalendarRange,
     ChartColumn,
@@ -54,6 +55,7 @@ import {
     NotebookText,
     Package,
     PackageCheck,
+    PackageOpen,
     Receipt,
     ReceiptEuro,
     ReceiptText,
@@ -187,6 +189,24 @@ export const APPS: AppDefinition[] = [
         icon: ShoppingBag,
         items: [
             {
+                url: "/ajanlatkeres/lista",
+                module: "purchase_orders",
+                label: "nav.rfqs",
+                icon: FileText,
+            },
+            {
+                url: "/beszerzesi-rendeles/lista",
+                module: "purchase_orders",
+                label: "nav.purchase_orders",
+                icon: ClipboardList,
+            },
+            {
+                url: "/szamlazando-beszerzes",
+                module: "purchase_orders",
+                label: "nav.purchase_to_bill",
+                icon: ReceiptEuro,
+            },
+            {
                 url: "/beszallito/lista",
                 label: "nav.suppliers",
                 icon: Truck,
@@ -220,6 +240,27 @@ export const APPS: AppDefinition[] = [
                 module: "vat_regimes",
                 label: "nav.import_declarations",
                 icon: ScrollText,
+            },
+            {
+                url: "/termek/lista",
+                label: "nav.products",
+                icon: Package,
+                link: true,
+                group: "nav.purchase_configuration",
+            },
+            {
+                url: "/szallitoi-ar/lista",
+                module: "purchase_orders",
+                label: "nav.supplier_prices",
+                icon: Tags,
+                group: "nav.purchase_configuration",
+            },
+            {
+                url: "/beszerzes/beallitasok",
+                module: "purchase_orders",
+                label: "nav.purchase_settings",
+                icon: Settings,
+                group: "nav.purchase_configuration",
             },
             {
                 url: "/szallito-korosites",
@@ -341,6 +382,12 @@ export const APPS: AppDefinition[] = [
                 module: "sales_orders",
                 label: "nav.deliveries",
                 icon: PackageCheck,
+            },
+            {
+                url: "/bevetelezes/lista",
+                module: "purchase_orders",
+                label: "nav.receipts",
+                icon: PackageOpen,
             },
             {
                 url: "/keszletertekeles",

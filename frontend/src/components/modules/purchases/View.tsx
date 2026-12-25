@@ -79,6 +79,7 @@ import {
 import { AppOn, Can } from "@/components/modules/access/Can";
 import { PayButton } from "@/components/modules/payments/PayButton";
 import { useCan } from "@/components/modules/access/lib/use_access";
+import { BillMatch } from "@/components/modules/purchase_orders/BillMatch";
 
 /** The largest attachment the server accepts. */
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -673,6 +674,14 @@ export default function View() {
                             </Can>
                         ) : null}
                     </div>
+                    <AppOn app="purchase_orders">
+                        <BillMatch
+                            invoiceId={data.id}
+                            supplierId={data.supplier_id}
+                            draft={data.status === "draft"}
+                            isInvoice={data.kind === "invoice"}
+                        />
+                    </AppOn>
                     {data.kind === "invoice" ? (
                         <AppOn app="vat_regimes">
                             <ImportsOfPurchase

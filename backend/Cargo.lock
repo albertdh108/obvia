@@ -2393,6 +2393,7 @@ dependencies = [
  "obvia-followup",
  "obvia-partner-reports",
  "obvia-payments",
+ "obvia-purchase-orders",
  "obvia-sales-orders",
  "obvia-stock-valuation",
  "obvia-vat-regimes",
@@ -2649,6 +2650,27 @@ dependencies = [
  "unicode-segmentation",
  "utoipa",
  "utoipa-swagger-ui",
+ "uuid",
+]
+
+[[package]]
+name = "obvia-purchase-orders"
+version = "0.37.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bigdecimal",
+ "chrono",
+ "lopdf",
+ "obvia",
+ "obvia-stock-valuation",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
  "uuid",
 ]
 

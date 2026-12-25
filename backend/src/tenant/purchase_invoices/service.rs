@@ -216,6 +216,7 @@ where
                     deductible_percent: line.deductible_percent.clone(),
                     expense_account_id,
                     net: line.net.clone(),
+                    purchase_order_line_id: line.purchase_order_line_id,
                 });
                 errors.push(Value::Null);
             } else {
@@ -270,6 +271,7 @@ where
             reverse_charge,
             notes: input.notes.clone(),
             payment_reference: input.payment_reference.clone(),
+            purchase_order_id: None,
             lines,
         })
     }
@@ -394,6 +396,7 @@ where
             FinalizeOutcome::MarginWithoutPurchasePrice
             | FinalizeOutcome::NoMarginScheme
             | FinalizeOutcome::MarginMixedWithExempt => rule(TAX_UNUSABLE),
+            FinalizeOutcome::Rule(message) => rule(message),
         }
     }
 

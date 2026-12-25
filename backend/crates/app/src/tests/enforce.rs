@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 340);
+        assert_eq!(refused, 374);
     } else {
         assert!(refused > 0);
     }
@@ -336,6 +336,21 @@ async fn sample_routes_per_role() {
         ("magazijnmedewerker", Deliveries, Post, true),
         ("magazijnmedewerker", SalesOrders, View, false),
         ("magazijnmedewerker", Contacts, View, false),
+        // Decision 31 (proposed): purchase orders and receipts.
+        ("aankoper", PurchaseOrders, Post, true),
+        ("aankoper", PurchaseOrders, Approve, false),
+        ("aankoper", Receipts, Post, true),
+        ("magazijnmedewerker", Receipts, Post, true),
+        ("magazijnmedewerker", Receipts, Delete, false),
+        ("magazijnmedewerker", PurchaseOrders, View, false),
+        ("boekhouder", PurchaseOrders, View, true),
+        ("boekhouder", PurchaseOrders, Post, false),
+        ("boekhouder", Receipts, Post, false),
+        ("financieel_directeur", PurchaseOrders, Approve, true),
+        ("verkoper", PurchaseOrders, View, false),
+        ("verkoper", Receipts, View, false),
+        ("auditor", PurchaseOrders, Export, true),
+        ("auditor", Receipts, Update, false),
         ("auditor", JournalEntries, Export, true),
         ("auditor", VatReturns, File, false),
         ("externe_accountant", VatReturns, Close, true),
@@ -352,6 +367,36 @@ async fn sample_routes_per_role() {
             action.key()
         );
     }
+}
+
+/// Decision 31 (proposed): the magazijnmedewerker reaches the receipts
+/// and returns (which carry no prices: `obvia-purchase-orders`
+/// `model::tests`), and none of the routes of orders, vendor prices or
+/// bills, where the prices are.
+#[cfg(feature = "full")]
+#[tokio::test]
+async fn the_magazijnmedewerker_reaches_only_the_receipts_of_purchases() {
+    let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let checker = checker(
+        CompanyDb::new(role("magazijnmedewerker")),
+        &[(user, tenant)],
+    );
+    let mut seen = 0;
+    for (method, path, permission) in routes().await {
+        let receipts = path.starts_with("/api/purchase_receipts/")
+            || path == "/api/purchase_orders/to_receipt";
+        let priced = path.starts_with("/api/purchase_orders/")
+            || path.starts_with("/api/supplier_prices/")
+            || path.starts_with("/api/purchase_invoices/");
+        if !receipts && !priced {
+            continue;
+        }
+        let allowed = check_in(&checker, user, tenant, permission).await.is_ok();
+        let expected = receipts && !(method == "delete" || path.ends_with("/delete"));
+        assert_eq!(allowed, expected, "{method} {path} {permission}");
+        seen += 1;
+    }
+    assert!(seen > 40, "{seen}");
 }
 
 /// Owners keep everything; lid (overgang) is refused only the user and
@@ -1104,6 +1149,47 @@ const WORKSHEET_CHOICE: &[(&str, &str)] = &[(
     "GET",
     "/api/inventory_movements/select_list?list=worksheets",
 )];
+/// The purchase app: requests for quotation, orders, vendor prices, the
+/// bills of an order (decision 31, proposed).
+const PURCHASE_ORDER_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/purchase_orders/list"),
+    ("GET", "/api/purchase_orders/get"),
+    ("GET", "/api/purchase_orders/count"),
+    ("POST", "/api/purchase_orders/create"),
+    ("PUT", "/api/purchase_orders/update"),
+    ("POST", "/api/purchase_orders/confirm"),
+    ("POST", "/api/purchase_orders/cancel"),
+    ("GET", "/api/purchase_orders/print"),
+    ("POST", "/api/purchase_orders/send"),
+    ("GET", "/api/purchase_orders/vendor_price"),
+    ("POST", "/api/purchase_orders/to_bill"),
+    ("POST", "/api/purchase_orders/link_bill"),
+    ("GET", "/api/purchase_orders/bill_match"),
+    ("GET", "/api/supplier_prices/list"),
+    ("POST", "/api/supplier_prices/save"),
+    ("GET", "/api/purchase_receipts/list"),
+    ("GET", "/api/purchase_receipts/get"),
+];
+/// The receipts in the warehouse: the ready receipts and returns are
+/// worked without prices.
+const RECEIPT_SCREENS: &[(&str, &str)] = &[
+    ("GET", "/api/purchase_receipts/list"),
+    ("GET", "/api/purchase_receipts/get"),
+    ("GET", "/api/purchase_receipts/count"),
+    ("PUT", "/api/purchase_receipts/update"),
+    ("POST", "/api/purchase_receipts/validate"),
+    ("GET", "/api/purchase_receipts/print"),
+    ("GET", "/api/warehouses/list"),
+];
+/// The boekhouder matches bills against orders (decision 31, proposed).
+const BILL_MATCHING: &[(&str, &str)] = &[
+    ("GET", "/api/purchase_orders/list"),
+    ("GET", "/api/purchase_orders/get"),
+    ("POST", "/api/purchase_orders/to_bill"),
+    ("POST", "/api/purchase_orders/link_bill"),
+    ("GET", "/api/purchase_orders/bill_match"),
+    ("POST", "/api/purchase_orders/match"),
+];
 const BOOKKEEPING_SCREENS: &[(&str, &str)] = &[
     ("GET", "/api/journal_entries/list"),
     ("GET", "/api/bank_statements/list"),
@@ -1133,11 +1219,18 @@ async fn the_main_screens_of_every_role_are_permitted() {
         ),
         (
             "aankoper",
-            &[COMMON, PURCHASE_FORM, CONTACT_FORM, ACCOUNT_CHOICE],
+            &[
+                COMMON,
+                PURCHASE_FORM,
+                CONTACT_FORM,
+                ACCOUNT_CHOICE,
+                PURCHASE_ORDER_SCREENS,
+                RECEIPT_SCREENS,
+            ],
         ),
         (
             "magazijnmedewerker",
-            &[COMMON, STOCK_SCREENS, DELIVERY_SCREENS],
+            &[COMMON, STOCK_SCREENS, DELIVERY_SCREENS, RECEIPT_SCREENS],
         ),
         (
             "boekhouder",
@@ -1154,6 +1247,7 @@ async fn the_main_screens_of_every_role_are_permitted() {
                 DELIVERY_SCREENS,
                 STOCK_SCREENS,
                 WORKSHEET_CHOICE,
+                BILL_MATCHING,
             ],
         ),
     ];
@@ -1706,7 +1800,13 @@ async fn a_new_bedrijfsbeheerder_works_on_within_the_grace() {
 async fn an_inactive_module_refuses_its_routes_with_404() {
     let app = app();
     let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
-    let inactive = ["followup", "stock_valuation", "peppol", "be_intervat"];
+    let inactive = [
+        "followup",
+        "stock_valuation",
+        "peppol",
+        "be_intervat",
+        "purchase_orders",
+    ];
     let owner = CompanyDb::without(role(BEDRIJFSBEHEERDER), &inactive);
     let mut gated = 0;
     for (method, path, permission) in routes().await {
@@ -1724,6 +1824,9 @@ async fn an_inactive_module_refuses_its_routes_with_404() {
         let by_path = path.starts_with("/api/followup/")
             || path.starts_with("/api/stock_valuation/")
             || path.starts_with("/api/landed_costs/")
+            || path.starts_with("/api/purchase_orders/")
+            || path.starts_with("/api/supplier_prices/")
+            || path.starts_with("/api/purchase_receipts/")
             || path.starts_with("/api/peppol/")
             || path.ends_with("_xml")
             || path == "/api/vat_returns/xml";
@@ -1759,9 +1862,9 @@ async fn an_inactive_module_refuses_its_routes_with_404() {
         );
         gated += 1;
     }
-    // follow-up 14, stock valuation 14, landed costs 7, Peppol, and the
-    // three Intervat XML files.
+    // follow-up 14, stock valuation 14, landed costs 7, Peppol, the
+    // three Intervat XML files and purchase orders 34.
     if cfg!(feature = "full") {
-        assert!(gated > 38, "{gated}");
+        assert!(gated > 72, "{gated}");
     }
 }

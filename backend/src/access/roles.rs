@@ -83,6 +83,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V]),
             (SalesInvoices, &[V, A, E]),
             (PurchaseInvoices, &[V, A, P, E]),
+            // Decision 31 (proposed): purchase orders and receipts, all.
+            (PurchaseOrders, &[V, C, U, D, A, P, E, AD]),
+            (Receipts, &[V, C, U, D, P, E]),
             (Peppol, &[V]),
             (Bank, &[V, C, U, D, P, A, E]),
             // Decision 27: approves batch payments.
@@ -125,6 +128,19 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Company, AD),
             (Payments, A),
             (Contacts, A),
+            // Decision 31 (proposed): he views orders and receipts and
+            // matches bills (purchase_invoices), but does not buy or
+            // receive.
+            (PurchaseOrders, C),
+            (PurchaseOrders, U),
+            (PurchaseOrders, D),
+            (PurchaseOrders, A),
+            (PurchaseOrders, P),
+            (PurchaseOrders, AD),
+            (Receipts, C),
+            (Receipts, U),
+            (Receipts, D),
+            (Receipts, P),
         ]),
     },
     StandardRole {
@@ -165,6 +181,10 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V]),
             (Taxes, &[V]),
             (PurchaseInvoices, &[V, C, U, D]),
+            // Decision 31 (proposed): purchase orders and receipts, all
+            // but approving an order above the approval amount.
+            (PurchaseOrders, &[V, C, U, D, P, E, AD]),
+            (Receipts, &[V, C, U, D, P, E]),
             (Accounts, &[V]),
             (Journals, &[V]),
             (Warehouses, &[V]),
@@ -186,6 +206,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             // note carries what he needs (decision 26). Post: validate
             // and cancel.
             (Deliveries, &[V, U, P]),
+            // Decision 31 (proposed): receipts and returns, without the
+            // orders and without prices (the receipt shows none).
+            (Receipts, &[V, C, U, P]),
             (Warehouses, &[V]),
             (Stock, &[V, C, U, D]),
             (StockReservations, &[V, C, U, D]),
@@ -207,6 +230,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V, E]),
             (SalesInvoices, &[V, E]),
             (PurchaseInvoices, &[V, E]),
+            (PurchaseOrders, &[V, E]),
+            (Receipts, &[V, E]),
             (Peppol, &[V]),
             (Bank, &[V, E]),
             (Payments, &[V]),
@@ -245,6 +270,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Deliveries, &[V, E]),
             (SalesInvoices, &[V, E]),
             (PurchaseInvoices, &[V, E]),
+            (PurchaseOrders, &[V, E]),
+            (Receipts, &[V, E]),
             (Peppol, &[V]),
             (Bank, &[V, E]),
             (Payments, &[V]),
@@ -437,7 +464,7 @@ mod tests {
         // Decision 26 (owner, 19 Dec 2026).
         // The boekhouder: everything except user and role administration.
         let boekhouder = pairs("boekhouder");
-        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 5);
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 15);
         assert!(!boekhouder.contains(&(Company, AD)));
         assert!(boekhouder.contains(&(Company, V)));
         assert!(!boekhouder.contains(&(Users, V)));
@@ -558,6 +585,45 @@ mod tests {
         assert_eq!(of(EXTERNE_ACCOUNTANT), [V, E]);
         assert_eq!(of("aankoper"), []);
         assert_eq!(of("magazijnmedewerker"), []);
+    }
+
+    /// Decision 31 (proposed): purchase orders and receipts. The
+    /// magazijnmedewerker receives without seeing orders or prices; the
+    /// boekhouder only views (he matches bills through purchase_invoices);
+    /// only the financieel directeur (and the bedrijfsbeheerder) approve.
+    #[test]
+    fn purchase_order_rights() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        let of = |key: &str, module: Module| -> Vec<Action> {
+            pairs(key)
+                .into_iter()
+                .filter(|(m, _)| *m == module)
+                .map(|(_, a)| a)
+                .collect()
+        };
+        assert_eq!(of("aankoper", PurchaseOrders), [V, C, U, D, P, E, AD]);
+        assert_eq!(of("aankoper", Receipts), [V, C, U, D, P, E]);
+        assert_eq!(of("magazijnmedewerker", PurchaseOrders), []);
+        assert_eq!(of("magazijnmedewerker", Receipts), [V, C, U, P]);
+        assert_eq!(of("boekhouder", PurchaseOrders), [V, E]);
+        assert_eq!(of("boekhouder", Receipts), [V, E]);
+        assert_eq!(
+            of("financieel_directeur", PurchaseOrders),
+            [V, C, U, D, A, P, E, AD]
+        );
+        for key in ["auditor", EXTERNE_ACCOUNTANT] {
+            assert_eq!(of(key, PurchaseOrders), [V, E], "{key}");
+            assert_eq!(of(key, Receipts), [V, E], "{key}");
+        }
+        assert_eq!(of("verkoper", PurchaseOrders), []);
+        assert_eq!(of("verkoper", Receipts), []);
+        // Orders show purchase prices: only with purchase_invoices.view.
+        for role in STANDARD_ROLES {
+            let p = role.pairs();
+            if p.contains(&(PurchaseOrders, V)) {
+                assert!(p.contains(&(PurchaseInvoices, V)), "{}", role.key);
+            }
+        }
     }
 
     #[test]

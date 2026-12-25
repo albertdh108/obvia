@@ -227,6 +227,8 @@ pub async fn finalize<A: AppStateInterface>(
 ) -> HandlerResult {
     let service = BaseService::new(Some(&claims), app_state.clone());
     let result = map_handler_err(service.finalize(&payload).await, app_state.clone()).await?;
+    // The price differences of a bill linked to a purchase order (ADR 0017).
+    crate::modules::hooks::after_purchase_bill(&app_state, &claims).await;
     respond(app_state, StatusCode::OK, result).await
 }
 

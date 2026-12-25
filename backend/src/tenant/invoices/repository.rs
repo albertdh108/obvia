@@ -92,6 +92,9 @@ pub enum FinalizeOutcome {
     /// Margin-scheme lines next to other exempt (E) lines: one Peppol VAT
     /// subtotal carries one exemption code (sales only).
     MarginMixedWithExempt,
+    /// Refused by a module (purchase orders: the three-way match of a
+    /// bill, ADR 0017 hook); the message says why.
+    Rule(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]

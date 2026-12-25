@@ -34,6 +34,7 @@ full = [
     "assets",
     "sales-orders",
     "vat-regimes",
+    "purchase-orders",
 ]
 # Optional parts of the core.
 be = ["obvia/be"]
@@ -48,6 +49,7 @@ stock-valuation = ["dep:obvia-stock-valuation"]
 assets = ["dep:obvia-assets", "stock-valuation"]
 sales-orders = ["dep:obvia-sales-orders"]
 vat-regimes = ["dep:obvia-vat-regimes"]
+purchase-orders = ["dep:obvia-purchase-orders", "stock-valuation"]
 
 [dependencies]
 obvia = { workspace = true }
@@ -58,6 +60,7 @@ obvia-stock-valuation = { workspace = true, optional = true }
 obvia-assets = { workspace = true, optional = true }
 obvia-sales-orders = { workspace = true, optional = true }
 obvia-vat-regimes = { workspace = true, optional = true }
+obvia-purchase-orders = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

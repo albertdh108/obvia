@@ -69,7 +69,24 @@ pub trait StockMovements: Send + Sync {
     async fn after_movement(&self, pool: &PgPool, user: Uuid);
 }
 
+/// What the purchase invoices need from purchase orders
+/// (`obvia-purchase-orders`): the three-way match of a bill linked to an
+/// order, and the price differences after it is final.
+#[async_trait]
+pub trait PurchaseBills: Send + Sync {
+    /// Inside the transaction that makes purchase document `id` final,
+    /// after it is locked: a message when the match refuses it.
+    async fn check_finalize(
+        &self,
+        conn: &mut PgConnection,
+        id: Uuid,
+    ) -> RepositoryResult<Option<&'static str>>;
+    /// After a purchase document is made final, by `user`.
+    async fn after_finalize(&self, pool: &PgPool, user: Uuid);
+}
+
 static BANK_MATCHING: OnceLock<Box<dyn BankMatching>> = OnceLock::new();
+static PURCHASE_BILLS: OnceLock<Box<dyn PurchaseBills>> = OnceLock::new();
 static STOCK_MOVEMENTS: OnceLock<Box<dyn StockMovements>> = OnceLock::new();
 
 /// Registers the bank matching of payments; a second call is ignored.
@@ -80,6 +97,32 @@ pub fn register_bank_matching(hook: Box<dyn BankMatching>) {
 /// Registers what runs after a stock movement; a second call is ignored.
 pub fn register_stock_movements(hook: Box<dyn StockMovements>) {
     let _ = STOCK_MOVEMENTS.set(hook);
+}
+
+/// Registers the three-way match of purchase orders; a second call is
+/// ignored.
+pub fn register_purchase_bills(hook: Box<dyn PurchaseBills>) {
+    let _ = PURCHASE_BILLS.set(hook);
+}
+
+/// The three-way match of purchase orders, if built in.
+pub fn purchase_bills() -> Option<&'static dyn PurchaseBills> {
+    PURCHASE_BILLS.get().map(|hook| hook.as_ref())
+}
+
+/// After a purchase document is made final in the active company of
+/// `claims`.
+pub async fn after_purchase_bill<A: PoolManager>(app_state: &Arc<A>, claims: &Claims) {
+    let Some(hook) = PURCHASE_BILLS.get() else {
+        return;
+    };
+    let Some(tenant) = claims.active_tenant() else {
+        return;
+    };
+    let Ok(pool) = app_state.get_tenant_pool(tenant) else {
+        return;
+    };
+    hook.after_finalize(&pool, claims.sub()).await;
 }
 
 /// The bank matching of payments, if built in.

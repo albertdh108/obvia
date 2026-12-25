@@ -1417,24 +1417,25 @@ pub async fn opening(conn: &mut PgConnection, input: &OpeningInput, sub: Uuid) -
 
 /// The vendor bill price differs from the receipt price (Odoo: price
 /// difference on a bill linked to a receipt): the part still in stock
-/// goes to the layer, the part sold to the cost of goods sold.
+/// goes to the layer, the part sold to the cost of goods sold. The manual
+/// action, once per receipt; a receipt of a purchase order gets its price
+/// difference from the bill instead (`obvia-purchase-orders`).
 pub async fn price_difference(
     conn: &mut PgConnection,
     input: &PriceDifferenceInput,
     sub: Uuid,
 ) -> R<Option<Uuid>> {
     let billed = amount(&input.unit_cost, "unit_cost")?;
-    let row: Option<(Uuid, String, BigDecimal, BigDecimal, BigDecimal, Option<Uuid>, String)> =
-        sqlx::query_as(
-            "SELECT l.product_id, l.kind, l.quantity, l.remaining_qty, l.unit_cost, l.warehouse_id, pr.name
-             FROM stock_valuation_layers l JOIN products pr ON pr.id = l.product_id
-             WHERE l.id = $1",
-        )
-        .bind(input.layer_id)
-        .fetch_optional(&mut *conn)
-        .await
-        .map_err(db)?;
-    let Some((product_id, kind, quantity, _, received, warehouse_id, product)) = row else {
+    let row: Option<(String, BigDecimal, BigDecimal, Option<String>)> = sqlx::query_as(
+        "SELECT l.kind, l.quantity, l.unit_cost, m.reference_type
+         FROM stock_valuation_layers l LEFT JOIN inventory_movements m ON m.id = l.movement_id
+         WHERE l.id = $1",
+    )
+    .bind(input.layer_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db)?;
+    let Some((kind, quantity, received, reference)) = row else {
         return Err(E::Repository(RepositoryError::from(
             sqlx::Error::RowNotFound,
         )));
@@ -1442,9 +1443,8 @@ pub async fn price_difference(
     if kind != "in" {
         return Err(E::Rule(NOT_A_RECEIPT));
     }
-    let mut loaded = load_state(conn, product_id).await?;
-    if loaded.product.method == CostMethod::Standard {
-        return Err(E::Rule(STANDARD_NO_DIFFERENCE));
+    if reference.as_deref() == Some(PURCHASE_RECEIPTS) {
+        return Err(E::Rule(FROM_PURCHASE_ORDER));
     }
     let done: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM stock_valuation_layers WHERE parent_id = $1 AND kind = 'price_difference')",
@@ -1456,7 +1456,11 @@ pub async fn price_difference(
     if done {
         return Err(E::Rule(ALREADY_DIFFERENCE));
     }
-    // Read again under the product lock.
+    let product = layer_product(conn, input.layer_id).await?;
+    let method = load_state(conn, product).await?.product.method;
+    if method == CostMethod::Standard {
+        return Err(E::Rule(STANDARD_NO_DIFFERENCE));
+    }
     let remaining: BigDecimal =
         sqlx::query_scalar("SELECT remaining_qty FROM stock_valuation_layers WHERE id = $1")
             .bind(input.layer_id)
@@ -1467,6 +1471,59 @@ pub async fn price_difference(
     if in_stock.is_zero() && consumed.is_zero() {
         return Err(E::Rule(NOTHING_TO_BOOK));
     }
+    book_price_difference(
+        conn,
+        input.layer_id,
+        &in_stock,
+        &consumed,
+        input.date,
+        input.purchase_invoice_id,
+        sub,
+    )
+    .await
+}
+
+/// The stock movements of the receipts of purchase orders carry this
+/// reference (`obvia-purchase-orders`).
+pub const PURCHASE_RECEIPTS: &str = "purchase_receipts";
+pub const FROM_PURCHASE_ORDER: &str =
+    "Ez a beérkezés beszerzési rendelésből jön: az árkülönbözetét a szállítói számla könyveli";
+
+async fn layer_product(conn: &mut PgConnection, layer_id: Uuid) -> R<Uuid> {
+    sqlx::query_scalar("SELECT product_id FROM stock_valuation_layers WHERE id = $1")
+        .bind(layer_id)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)
+}
+
+/// Books a price difference of receipt layer `layer_id`: `in_stock` on the
+/// layer (and the stock account), `consumed` to the stock output account,
+/// both against the stock input account (automated valuation only). The
+/// value-only layer's id; none when both are zero. Runs under the
+/// valuation lock of the caller.
+pub async fn book_price_difference(
+    conn: &mut PgConnection,
+    layer_id: Uuid,
+    in_stock: &BigDecimal,
+    consumed: &BigDecimal,
+    date: NaiveDate,
+    purchase_invoice_id: Option<Uuid>,
+    sub: Uuid,
+) -> R<Option<Uuid>> {
+    if in_stock.is_zero() && consumed.is_zero() {
+        return Ok(None);
+    }
+    let (product_id, warehouse_id, product): (Uuid, Option<Uuid>, String) = sqlx::query_as(
+        "SELECT l.product_id, l.warehouse_id, pr.name
+         FROM stock_valuation_layers l JOIN products pr ON pr.id = l.product_id
+         WHERE l.id = $1",
+    )
+    .bind(layer_id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    let mut loaded = load_state(conn, product_id).await?;
     let description = tr_format(DESC_PRICE_DIFFERENCE, &product);
     let mut entry = None;
     if loaded.valuation.perpetual
@@ -1476,22 +1533,15 @@ pub async fn price_difference(
             loaded.valuation.output,
         )
     {
-        let mut lines = stock_lines(stock, input_account, &in_stock, &description);
+        let mut lines = stock_lines(stock, input_account, in_stock, &description);
         // The part already sold: from the price difference (stock input)
         // to the cost of goods sold (stock output).
-        lines.extend(stock_lines(output, input_account, &consumed, &description));
-        entry = post_now(
-            conn,
-            input.date,
-            &description,
-            merge(lines, &description),
-            sub,
-        )
-        .await?;
+        lines.extend(stock_lines(output, input_account, consumed, &description));
+        entry = post_now(conn, date, &description, merge(lines, &description), sub).await?;
     }
     let before = loaded.product.clone();
     let id = Uuid::now_v7();
-    loaded.product.add_value(input.layer_id, &in_stock);
+    loaded.product.add_value(layer_id, in_stock);
     insert_layer(
         conn,
         NewLayer {
@@ -1499,18 +1549,18 @@ pub async fn price_difference(
             product_id,
             warehouse_id,
             movement_id: None,
-            parent_id: Some(input.layer_id),
+            parent_id: Some(layer_id),
             kind: "price_difference",
-            date: input.date,
+            date,
             quantity: BigDecimal::zero(),
             unit_cost: BigDecimal::zero(),
-            value: in_stock,
+            value: in_stock.clone(),
             remaining_qty: BigDecimal::zero(),
             remaining_value: BigDecimal::zero(),
             description,
             needs_entry: false,
             landed_cost_id: None,
-            purchase_invoice_id: input.purchase_invoice_id,
+            purchase_invoice_id,
         },
         sub,
     )

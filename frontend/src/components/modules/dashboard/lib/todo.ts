@@ -56,6 +56,22 @@ export const DRAFT_COUNTS = {
         page: "/bejovo-szamla/lista",
     },
     bank: { api: "/api/bank_statements/list", page: "/bankkivonat/lista" },
+    purchase_to_approve: {
+        api: "/api/purchase_orders/list",
+        page: "/ajanlatkeres/lista",
+        filter: { filter_by: "status", value: "to_approve" },
+    },
+    purchase_to_bill: {
+        api: "/api/purchase_orders/list",
+        page: "/szamlazando-beszerzes",
+        filter: { filter_by: "billing_status", value: "to_bill" },
+        link: "/szamlazando-beszerzes",
+    },
+    receipts: {
+        api: "/api/purchase_receipts/list",
+        page: "/bevetelezes/lista",
+        filter: { filter_by: "agenda", value: "today" },
+    },
 } as const satisfies Record<string, CountSource>;
 
 export type DraftKind = keyof typeof DRAFT_COUNTS;
@@ -211,6 +227,9 @@ const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
     deliveries: "todo.deliveries_ready",
     purchases: "todo.purchase_drafts",
     bank: "todo.bank_drafts",
+    purchase_to_approve: "todo.purchase_orders_to_approve",
+    purchase_to_bill: "todo.purchase_orders_to_bill",
+    receipts: "todo.receipts_ready",
 };
 
 /** The maximum of lines on the start page. */

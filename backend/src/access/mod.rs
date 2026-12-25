@@ -57,6 +57,8 @@ pub enum Module {
     Deliveries,
     SalesInvoices,
     PurchaseInvoices,
+    PurchaseOrders,
+    Receipts,
     Peppol,
     Bank,
     Payments,
@@ -96,6 +98,8 @@ impl Module {
             Module::Deliveries => "deliveries",
             Module::SalesInvoices => "sales_invoices",
             Module::PurchaseInvoices => "purchase_invoices",
+            Module::PurchaseOrders => "purchase_orders",
+            Module::Receipts => "receipts",
             Module::Peppol => "peppol",
             Module::Bank => "bank",
             Module::Payments => "payments",
@@ -200,6 +204,23 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     (
         Module::PurchaseInvoices,
         &[View, Create, Update, Delete, Approve, Post, Export],
+    ),
+    // Purchase orders (decision 31, proposed): create, update and delete
+    // requests for quotation and vendor prices; approve: confirm an order
+    // above the approval amount; post: confirm, send, lock, unlock and
+    // cancel; administer: the purchase settings.
+    (
+        Module::PurchaseOrders,
+        &[
+            View, Create, Update, Delete, Approve, Post, Export, Administer,
+        ],
+    ),
+    // Receipts and returns of purchase orders (decision 31, proposed):
+    // create a receipt or a return, update its quantities, delete a ready
+    // one, post: validate.
+    (
+        Module::Receipts,
+        &[View, Create, Update, Delete, Post, Export],
     ),
     (Module::Peppol, &[View, Administer]),
     (

@@ -15,6 +15,7 @@ defaults and how the state is enforced.
 | `stock_valuation` | Stock valuation and landed costs | – | – | active | `stock-valuation` (crate `obvia-stock-valuation`) |
 | `assets` | Fixed assets | – | – | active | `assets` (crate `obvia-assets`, needs `stock-valuation` in the build) |
 | `sales_orders` | Sales orders and delivery notes | – | – | active | `sales-orders` (crate `obvia-sales-orders`) |
+| `purchase_orders` | Purchase orders, receipts and three-way matching | – | – | active | `purchase-orders` (crate `obvia-purchase-orders`, needs `stock-valuation` in the build; the price difference is booked only when `stock_valuation` is active) |
 | `vat_regimes` | Import declarations (VAT regimes) | – | – | active | `vat-regimes` (crate `obvia-vat-regimes`) |
 | `peppol` | Peppol sending and receiving | – | – | active | core feature `peppol` |
 | `be_intervat` | Intervat XML (VAT return, listings) | – | BE | active | core feature `be-intervat` |

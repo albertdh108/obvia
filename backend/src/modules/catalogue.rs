@@ -147,6 +147,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[Module::SalesOrders, Module::Deliveries],
     },
     Manifest {
+        id: "purchase_orders",
+        name: Names {
+            nl: "Inkooporders en ontvangsten",
+            en: "Purchase orders and receipts",
+            fr: "Commandes fournisseurs et réceptions",
+            hu: "Beszerzési rendelések és bevételezések",
+        },
+        summary: Names {
+            nl: "Offerteaanvragen, inkooporders, ontvangsten en de controle van leveranciersfacturen",
+            en: "Requests for quotation, purchase orders, receipts and the matching of vendor bills",
+            fr: "Demandes de prix, commandes fournisseurs, réceptions et contrôle des factures",
+            hu: "Ajánlatkérések, beszerzési rendelések, bevételezések és a szállítói számlák egyeztetése",
+        },
+        category: "purchases",
+        depends: &[],
+        country: None,
+        default_active: true,
+        owns: &[Module::PurchaseOrders, Module::Receipts],
+    },
+    Manifest {
         id: "vat_regimes",
         name: Names {
             nl: "Invoeraangiften",

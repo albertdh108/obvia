@@ -51,6 +51,10 @@ pub struct PurchaseLineHelper {
     /// Empty: the supplier's expense account.
     #[serde(default)]
     pub expense_account_id: String,
+    /// The purchase order line the line bills (kept when a bill made from
+    /// an order is saved again); empty: none.
+    #[serde(default)]
+    pub purchase_order_line_id: Option<String>,
 }
 
 /// A purchase invoice as the client sends it. Empty `due_date`: the invoice
@@ -91,6 +95,7 @@ pub struct PurchaseLineInput {
     pub expense_account_id: Option<Uuid>,
     /// Quantity × unit price, rounded to cents.
     pub net: BigDecimal,
+    pub purchase_order_line_id: Option<Uuid>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -118,6 +123,8 @@ pub struct PurchaseDraft {
     pub reverse_charge: bool,
     pub notes: String,
     pub payment_reference: Option<String>,
+    /// Set only by the purchase orders module (a bill made from an order).
+    pub purchase_order_id: Option<Uuid>,
     pub lines: Vec<PurchaseDraftLine>,
 }
 
@@ -130,6 +137,7 @@ pub struct PurchaseDraftLine {
     pub deductible_percent: BigDecimal,
     pub expense_account_id: Uuid,
     pub net: BigDecimal,
+    pub purchase_order_line_id: Option<Uuid>,
 }
 
 /// `{ id, supplier_number }`: a draft credit note for a final purchase
@@ -216,6 +224,14 @@ fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
         .map_err(|e| error.insert("expense_account_id".into(), e.to_string().into()))
         .ok()
         .and_then(|v| v.as_uuid());
+    let purchase_order_line_id = helper
+        .purchase_order_line_id
+        .clone()
+        .unwrap_or_default()
+        .parse::<ValueObjectOptional<UuidVO>>()
+        .map_err(|e| error.insert("purchase_order_line_id".into(), e.to_string().into()))
+        .ok()
+        .and_then(|v| v.as_uuid());
     let net = match (&quantity, &unit_price) {
         (Some(q), Some(p)) => {
             let net = cents(&(q * p));
@@ -238,6 +254,7 @@ fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
                 deductible_percent,
                 expense_account_id,
                 net,
+                purchase_order_line_id,
             })
         }
         _ => Err(Value::Object(error)),

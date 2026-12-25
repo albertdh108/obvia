@@ -244,6 +244,7 @@ where
             FinalizeOutcome::MarginWithoutPurchasePrice => rule(MARGIN_WITHOUT_PURCHASE_PRICE),
             FinalizeOutcome::NoMarginScheme => rule(NO_MARGIN_SCHEME),
             FinalizeOutcome::MarginMixedWithExempt => rule(MARGIN_MIXED_WITH_EXEMPT),
+            FinalizeOutcome::Rule(message) => rule(message),
             FinalizeOutcome::SellerIncomplete => rule(SELLER_INCOMPLETE),
         }
     }

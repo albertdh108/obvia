@@ -76,6 +76,10 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
             app_state.clone(),
         ));
     }
+    #[cfg(feature = "purchase-orders")]
+    {
+        router = router.merge(obvia_purchase_orders::routes::routes(app_state.clone()));
+    }
     obvia::common::init::with_layers(router)
 }
 
@@ -97,6 +101,8 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc.merge(obvia_sales_orders::ApiDoc::openapi());
     #[cfg(feature = "vat-regimes")]
     doc.merge(obvia_vat_regimes::ApiDoc::openapi());
+    #[cfg(feature = "purchase-orders")]
+    doc.merge(obvia_purchase_orders::ApiDoc::openapi());
     obvia::common::api_docs::finish(&mut doc);
     doc
 }
@@ -124,6 +130,8 @@ pub fn register_hooks() {
         "sales_orders",
         #[cfg(feature = "vat-regimes")]
         "vat_regimes",
+        #[cfg(feature = "purchase-orders")]
+        "purchase_orders",
     ]);
     #[cfg(feature = "followup")]
     obvia::modules::register_install("followup", obvia_followup::install);
@@ -131,6 +139,8 @@ pub fn register_hooks() {
     obvia_payments::register_hooks();
     #[cfg(feature = "stock-valuation")]
     obvia_stock_valuation::register_hooks();
+    #[cfg(feature = "purchase-orders")]
+    obvia_purchase_orders::register_hooks();
 }
 
 /// Starts the background jobs of the core and of the module crates.
@@ -142,6 +152,8 @@ pub fn spawn_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     obvia_stock_valuation::jobs::spawn(app_state.clone());
     #[cfg(feature = "assets")]
     obvia_assets::jobs::spawn(app_state.clone());
+    #[cfg(feature = "purchase-orders")]
+    obvia_purchase_orders::jobs::spawn(app_state.clone());
     let _ = app_state;
 }
 

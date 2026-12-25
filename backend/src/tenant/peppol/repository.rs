@@ -666,6 +666,7 @@ impl PeppolRepository for PgPool {
                 deductible_percent: BigDecimal::from(100),
                 expense_account_id: account,
                 net: l.net.clone(),
+                purchase_order_line_id: None,
             })
             .collect();
         insert_lines(&mut tx, purchase_id, &lines, credited).await?;

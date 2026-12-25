@@ -45,6 +45,11 @@ the rest: `european-standard.md`. Postponed features: `open-points.md`.
   quote confirmation into an order, delivery notes with partial delivery,
   backorders and stock movements, invoicing on delivered quantity, the
   warehouse agenda.
+- Purchase orders and receipts (branch `purchase`, 25 Dec 2026,
+  `purchase-orders.md`): requests for quotation and purchase orders with
+  approval, vendor prices, receipts with backorders and returns, bills on
+  received or ordered quantities, three-way matching and the automatic
+  price difference against the stock valuation.
 - Purchases: purchase invoices and credit notes with attachment, deductible
   percentage, reverse charge, posting in the purchase journal.
 - Bank: CODA import (Febelfin 2.x), automatic and manual matching, posting in

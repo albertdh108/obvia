@@ -33,7 +33,7 @@ The Belgian accounts come from the country pack
 | Internal transfer: no layer | a transfer between warehouses gets no layer |
 | Return of a delivery valued at its origin move | a return on a delivery note comes back at the value it went out at |
 | Negative stock: out at the last FIFO cost, corrected at the next receipt | the same (ported test `test_fifo_perpetual_1`) |
-| Price difference on a vendor bill linked to a receipt | an action on a receipt layer: the part still in stock goes to the layer, the part sold to the output account |
+| Price difference on a vendor bill linked to a receipt | automatic for a bill linked to a purchase order: when the bill is made final, the receipt layers of the order line get the difference, the part still in stock to the layer, the part sold to the output account ([purchase-orders.md](purchase-orders.md)); for a receipt without an order an action on its layer, as before |
 | Landed costs: Equal, By Quantity, By Current Cost, By Weight, By Volume; Validate; valuation adjustments | `landed_costs` with lines, receipts and adjustments; the same five split methods; Draft, Posted, Cancelled |
 | Inventory > Reporting > Stock Valuation, at a date | the report: per product the sum of its layers up to the date, per warehouse, per category, and the stock accounts against the books |
 
@@ -89,7 +89,7 @@ companies, which close with 34 / 6094 once a year).
 |---|---|---|
 | Valuation from the first movement | off until a start date; opening stock explicit | existing companies have stock and balances already |
 | Value per location (FIFO per location in some versions) | value per warehouse = quantity in the warehouse x the product's average unit value | the layers are per product, as in Odoo 18; enough for the report |
-| Price difference automatic when the bill is posted | a manual action, once per receipt | purchase invoices are not linked to receipts yet (open point of 3 Dec 2026) |
+| Price difference automatic when the bill is posted | automatic for bills linked to a purchase order (25 Dec 2026); a manual action, once per receipt, for receipts without an order (refused for a receipt of an order) | a receipt typed in the stock has no bill line to match |
 | Landed costs on any receipt | only on FIFO and AVCO receipts | a standard price does not change (Odoo adds landed costs only to FIFO and AVCO products too) |
 | Lock dates: the tax lock date blocks only entries with taxes | the VAT lock lets stock entries through (no VAT); a closed fiscal year makes the layer wait | as Odoo's tax lock |
 | AVCO with negative stock: Odoo's vacuum corrects it at the next receipt | the same: the part delivered beyond the stock is valued at the average and corrected at the next receipt (`_run_fifo_vacuum`), for FIFO and AVCO; the outgoing layer keeps the part of its estimate not yet corrected (`remaining_value`), and the receipt that covers the rest corrects exactly that | two receipts of half leave nothing at quantity 0 (issue #9) |

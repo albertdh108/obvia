@@ -203,6 +203,9 @@ export function Todo() {
     const deliveries = useCan("deliveries", "view") && company;
     const purchases = useCan("purchase_invoices", "view") && company;
     const bank = useCan("bank", "view") && company;
+    const purchaseOrders = useCan("purchase_orders", "view") && company;
+    const approvesOrders = useCan("purchase_orders", "approve") && company;
+    const receipts = useCan("receipts", "view") && company;
     const vat =
         useCan("vat_returns", "view") &&
         company &&
@@ -220,6 +223,12 @@ export function Todo() {
             deliveries: useDraftCount("deliveries", deliveries),
             purchases: useDraftCount("purchases", purchases),
             bank: useDraftCount("bank", bank),
+            purchase_to_approve: useDraftCount(
+                "purchase_to_approve",
+                approvesOrders,
+            ),
+            purchase_to_bill: useDraftCount("purchase_to_bill", purchaseOrders),
+            receipts: useDraftCount("receipts", receipts),
         },
         vat: useVatDue(vat, pack?.vat_return_due_days ?? null),
         transitional: useTransitional(administers),

@@ -53,6 +53,8 @@ const LIST_TITLES = {
     "afa-bevallas": "breadcrumb.vat_return.list",
     "fizetesi-felszolitas": "breadcrumb.followup.list",
     "beszerzesi-mellekkoltseg": "breadcrumb.landed_cost.list",
+    "beszerzesi-rendeles": "nav.purchase_orders",
+    bevetelezes: "nav.receipts",
     "targyi-eszkoz": "breadcrumb.asset.list",
 } as const satisfies Record<string, ParseKeys>;
 
