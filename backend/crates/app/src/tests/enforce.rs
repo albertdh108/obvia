@@ -403,6 +403,8 @@ async fn the_magazijnmedewerker_reaches_only_the_receipts_of_purchases() {
 /// in them also needs approve (decision 31, approved by the owner, 25 Dec 2026;
 /// checked in the handler `save_settings`): the aankoper may save the
 /// settings but not switch the approval off or raise its amount.
+// The purchase settings route: the full build only.
+#[cfg(feature = "full")]
 #[tokio::test]
 async fn only_who_may_approve_changes_the_approval_of_orders() {
     let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
