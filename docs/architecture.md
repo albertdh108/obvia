@@ -347,7 +347,7 @@ of it in the code; **planned** = designed or agreed, no code.
 | Country packs | A1 structure, registry, company country, Docker context | partial (work in progress) | the migration stores no row when no country can be derived, where `country-pack.md` says HU |
 | Country packs | A2-A8, onboarding, NL/DE/FR data | planned | |
 | EU layer | VIES, RF reference, ECB rates, OSS, SAF-T, ViDA, GDPR export/erase | planned | |
-| Integrations | API keys, `/api/v1` with OpenAPI and breaking-change check, idempotency keys, webhooks from a transactional outbox, full data export | implemented | `integrations.md`, `webhooks.md`, `data-export.md`; decision 32 and ADR 0018 proposed |
+| Integrations | API keys, `/api/v1` with OpenAPI and breaking-change check, idempotency keys, webhooks from a transactional outbox, full data export | implemented | `integrations.md`, `webhooks.md`, `data-export.md`; decision 32 approved by the owner (25 Dec 2026), ADR 0018 proposed |
 | Other | multi-currency documents | planned | EUR only |
 | Other | roles and permissions inside a company | planned (not designed) | role column unused |
 | Other | retention periods | planned | phase A records them as data, enforcement later |

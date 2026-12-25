@@ -143,6 +143,15 @@ where
         Box::pin(async move {
             match check(&checker, claims.as_ref(), permission).await {
                 Ok(access) => {
+                    // An idempotent replay (`integrations::idempotency`):
+                    // allowed as the request itself, then the stored
+                    // response instead of the handler.
+                    if let Some(replay) = request
+                        .extensions()
+                        .get::<crate::integrations::idempotency::Replay>()
+                    {
+                        return Ok(replay.serve());
+                    }
                     request.extensions_mut().insert(permission);
                     request.extensions_mut().insert(access);
                     request.extensions_mut().insert(checker.clone());

@@ -128,6 +128,7 @@ pub struct Started {
 pub async fn start<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app): State<Arc<A>>,
+    axum::Extension(access): axum::Extension<crate::access::check::Access>,
     axum::Json(input): axum::Json<StartInput>,
 ) -> HandlerResult {
     let tenant = company(&claims)?;
@@ -146,6 +147,7 @@ pub async fn start<A: AppStateInterface>(
         tenant,
         id,
         input.with_pdfs.unwrap_or(true),
+        super::Scope::of(access.granted.all),
     ));
     ok(app, StatusCode::ACCEPTED, Started { id }).await
 }

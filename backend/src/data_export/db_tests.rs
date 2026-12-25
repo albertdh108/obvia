@@ -72,7 +72,7 @@ async fn some_data(pool: &PgPool) {
          VALUES ('00000000-0000-0000-0000-0000000000a1', 'main', 'abcdef012345', decode(repeat('ab', 32), 'hex'),
                  '{{contacts:view}}', '{ADMIN}');
          INSERT INTO webhook_subscriptions (integration_id, name, url, events, secret, created_by_id)
-         VALUES ('00000000-0000-0000-0000-0000000000a1', 'hook', 'https://example.com/h', '{{contact.created}}',
+         VALUES ('00000000-0000-0000-0000-0000000000a1', 'hook', 'https://shop:pw-in-url@example.com/h?token=tok-in-query#frag', '{{contact.created}}',
                  '{WEBHOOK_SECRET}', '{ADMIN}');
          INSERT INTO idempotency_keys (principal_id, key, request_hash, method, path, status,
                                        response_status, response_body, expires_at)
@@ -105,9 +105,18 @@ async fn the_export_holds_every_table_and_no_secret() {
     let export = Uuid::now_v7();
     let path = zip_path(dir.path().to_str().unwrap(), TENANT, export);
     let app = Arc::new(MockAppState::new());
-    let built = build(&app, &claims(), &pool, TENANT, export, &path, false)
-        .await
-        .unwrap();
+    let built = build(
+        &app,
+        &claims(),
+        &pool,
+        TENANT,
+        export,
+        &path,
+        false,
+        Scope::Full,
+    )
+    .await
+    .unwrap();
     assert!(path.exists() && !path.with_extension("zip.part").exists());
     assert_eq!(built.size, std::fs::metadata(&path).unwrap().len());
     let files = read_zip(&path);
@@ -154,7 +163,17 @@ async fn the_export_holds_every_table_and_no_secret() {
         assert!(!text.contains(WEBHOOK_SECRET), "{name}");
         assert!(!text.contains(&"ab".repeat(32)), "{name}");
         assert!(!text.contains("idempotent-response-body"), "{name}");
+        // A webhook URL without its credentials, query string or fragment.
+        assert!(
+            !text.contains("tok-in-query") && !text.contains("pw-in-url"),
+            "{name}"
+        );
     }
+    let hooks: Vec<Value> =
+        serde_json::from_slice(&files["json/webhook_subscriptions.json"]).unwrap();
+    assert_eq!(hooks[0]["url"], "https://example.com/h");
+    let hooks_csv = String::from_utf8(files["csv/webhook_subscriptions.csv"].clone()).unwrap();
+    assert!(hooks_csv.contains("https://example.com/h,"), "{hooks_csv}");
     let keys = String::from_utf8(files["csv/api_keys.csv"].clone()).unwrap();
     assert!(keys.contains("abcdef012345") && !keys.contains("secret_hash"));
     let key_table = manifest["tables"]
@@ -204,6 +223,7 @@ async fn only_who_started_an_export_downloads_it_until_it_expires() {
         first,
         &path,
         false,
+        Scope::Full,
     )
     .await
     .unwrap();
@@ -253,4 +273,133 @@ async fn only_who_started_an_export_downloads_it_until_it_expires() {
     assert_eq!(listed[0].downloads, 1);
     // A new one may start now.
     assert!(begin(&pool, OTHER).await.unwrap().is_some());
+}
+
+/// Decided by the owner on 25 Dec 2026: the export of the externe
+/// accountant (anyone but the bedrijfsbeheerder) has no people of the
+/// company and no access log; the bedrijfsbeheerder's has both. The
+/// manifest says what was left out and why.
+#[tokio::test]
+#[ignore]
+async fn the_accountant_export_has_no_people_and_no_access_log() {
+    let Some(pool) = pool().await else { return };
+    some_data(&pool).await;
+    sqlx::query(
+        "INSERT INTO access_audit (actor_user_id, actor_kind, event, detail)
+         VALUES ($1, 'user', 'data_export', '{}')",
+    )
+    .bind(ADMIN)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let app = Arc::new(MockAppState::new());
+    let mut zips = Vec::new();
+    for scope in [Scope::Full, Scope::WithoutPeople] {
+        let export = Uuid::now_v7();
+        let path = zip_path(dir.path().to_str().unwrap(), TENANT, export);
+        build(&app, &claims(), &pool, TENANT, export, &path, false, scope)
+            .await
+            .unwrap();
+        zips.push(read_zip(&path));
+    }
+    let (full, accountant) = (&zips[0], &zips[1]);
+    for table in ["users", "access_audit"] {
+        for kind in ["csv", "json"] {
+            let file = format!("{kind}/{table}.{kind}");
+            assert!(full.contains_key(&file), "{file}");
+            assert!(!accountant.contains_key(&file), "{file}");
+        }
+    }
+    // No e-mail address of a person anywhere in the accountant's export.
+    for (name, bytes) in accountant {
+        assert!(
+            !String::from_utf8_lossy(bytes).contains("admin@example.com"),
+            "{name}"
+        );
+    }
+    assert!(accountant.contains_key("csv/customers.csv"));
+    let manifest: Value = serde_json::from_slice(&accountant["manifest.json"]).unwrap();
+    assert_eq!(manifest["scope"], "without_people");
+    let left: Vec<&str> = manifest["excluded_tables"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["table"].as_str().unwrap())
+        .collect();
+    assert!(
+        left.contains(&"users") && left.contains(&"access_audit"),
+        "{left:?}"
+    );
+    assert!(
+        manifest["excluded_tables"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| !t["reason"].as_str().unwrap().is_empty())
+    );
+    let full_manifest: Value = serde_json::from_slice(&full["manifest.json"]).unwrap();
+    assert_eq!(full_manifest["scope"], "full");
+}
+
+/// The clean-up deletes the files of failed and expired exports and files
+/// of no export, and takes a running export for interrupted only when its
+/// heartbeat stopped, however long it runs.
+#[tokio::test]
+#[ignore]
+async fn the_clean_up_deletes_left_files_and_keeps_a_live_export() {
+    let Some(pool) = pool().await else { return };
+    let dir = tempfile::tempdir().unwrap();
+    let dir = dir.path().to_str().unwrap().to_string();
+    let company = company_dir(&dir, TENANT);
+    std::fs::create_dir_all(&company).unwrap();
+    let insert = |status: &'static str, heartbeat: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let id: Uuid = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+                "INSERT INTO data_exports (requested_by_id, status, created_at, heartbeat_at, error)
+                 VALUES ($1, '{status}', now() - interval '8 hours', {heartbeat},
+                         CASE WHEN '{status}' = 'failed' THEN 'x' END) RETURNING id"
+            )))
+            .bind(ADMIN)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            id
+        }
+    };
+    let failed = insert("failed", "NULL").await;
+    let alive = insert("running", "now()").await;
+    let dead = insert("running", "now() - interval '1 hour'").await;
+    let files = [
+        (failed, "zip"),
+        (failed, "zip.part"),
+        (alive, "zip.part"),
+        (dead, "zip.part"),
+    ];
+    for (id, ext) in files {
+        std::fs::write(company.join(format!("{id}.{ext}")), b"x").unwrap();
+    }
+    std::fs::write(company.join(format!("{}.zip", Uuid::now_v7())), b"orphan").unwrap();
+    std::fs::write(company.join("stray.txt"), b"orphan").unwrap();
+
+    clean_up(&pool, &dir, TENANT).await.unwrap();
+
+    let left: std::collections::BTreeSet<String> = std::fs::read_dir(&company)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+        .collect();
+    assert_eq!(left, [format!("{alive}.zip.part")].into_iter().collect());
+    let status = |id: Uuid| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, String>("SELECT status FROM data_exports WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+        }
+    };
+    assert_eq!(status(alive).await, "running");
+    assert_eq!(status(dead).await, "failed");
 }

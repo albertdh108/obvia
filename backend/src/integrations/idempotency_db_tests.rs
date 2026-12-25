@@ -43,7 +43,35 @@ use uuid::Uuid;
 const TENANT: Uuid = Uuid::from_u128(0x7e);
 const USER: Uuid = Uuid::from_u128(0x5e);
 
+const INTEGRATION: Uuid = Uuid::from_u128(0x1a);
+
+/// Every user is a member (the main database is not in this test).
+struct AllMembers;
+
+#[async_trait::async_trait]
+impl crate::access::repository::MembershipRepository for AllMembers {
+    async fn is_active_member(
+        &self,
+        _user_id: Uuid,
+        _tenant_id: Uuid,
+    ) -> crate::common::error::RepositoryResult<bool> {
+        Ok(true)
+    }
+    async fn company_members(
+        &self,
+        _tenant_id: Uuid,
+    ) -> crate::common::error::RepositoryResult<crate::access::repository::CompanyMembers> {
+        Ok(crate::access::repository::CompanyMembers {
+            created_by: USER,
+            members: Vec::new(),
+        })
+    }
+}
+
+/// The company database: the user is its bedrijfsbeheerder, the
+/// integration holds the Verkoper role (contacts:create).
 async fn pool() -> Option<PgPool> {
+    use crate::access::repository::AccessRepository;
     let url = std::env::var("OBVIA_TEST_DATABASE_URL").ok()?;
     let pool = PgPool::connect(&url).await.unwrap();
     sqlx::query(
@@ -53,7 +81,48 @@ async fn pool() -> Option<PgPool> {
     .execute(&pool)
     .await
     .unwrap();
+    pool.prepare(&crate::access::repository::CompanyMembers {
+        created_by: USER,
+        members: Vec::new(),
+    })
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO users (id, email, kind) VALUES ($1, 'shop@integrations.invalid', 'integration')
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(INTEGRATION)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO user_roles (user_id, role_id)
+         SELECT $1, id FROM roles WHERE key = 'bedrijfsbeheerder' ON CONFLICT DO NOTHING",
+    )
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO user_roles (user_id, role_id)
+         SELECT $1, id FROM roles WHERE key = 'verkoper' ON CONFLICT DO NOTHING",
+    )
+    .bind(INTEGRATION)
+    .execute(&pool)
+    .await
+    .unwrap();
     Some(pool)
+}
+
+fn checker(pool: &PgPool) -> crate::access::check::Checker {
+    let repo: Arc<dyn crate::access::repository::AccessRepository + Send + Sync> =
+        Arc::new(pool.clone());
+    crate::access::check::Checker {
+        members: Arc::new(AllMembers),
+        company: Arc::new(move |_| Ok(repo.clone())),
+        self_service_companies: true,
+        two_factor: crate::access::check::TwoFactorPolicy::off(),
+    }
 }
 
 /// Creates a contact like `/customers/create`; a name "fail" answers 500
@@ -76,7 +145,49 @@ async fn create(State(pool): State<PgPool>, axum::Json(body): axum::Json<Value>)
     .fetch_one(&pool)
     .await
     .unwrap();
-    (StatusCode::CREATED, axum::Json(json!({ "id": id }))).into_response()
+    (
+        StatusCode::CREATED,
+        [("location", format!("/api/v1/customers/get?uuid={id}"))],
+        axum::Json(json!({ "id": id })),
+    )
+        .into_response()
+}
+
+/// The claims of the user token, as `require_auth` puts them in the
+/// request (a key's claims are put there by the test, as the key layer
+/// does).
+async fn token_claims(
+    mut request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    if request.extensions().get::<Claims>().is_none()
+        && let Some(token) = request
+            .headers()
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+    {
+        let config = test_app_config_builder().build().unwrap();
+        let auth = config.auth();
+        if let Ok(claims) = Claims::from_token(
+            token,
+            auth,
+            auth.jwt_issuer(),
+            &format!("{}-api", auth.jwt_audience()),
+        ) {
+            request.extensions_mut().insert(claims);
+        }
+    }
+    next.run(request).await
+}
+
+/// Answers with a one-time secret, as `integrations/keys/create`.
+async fn new_key() -> Response {
+    (
+        StatusCode::CREATED,
+        axum::Json(json!({ "token": "obv_one_time_secret" })),
+    )
+        .into_response()
 }
 
 fn router(pool: PgPool) -> Router {
@@ -88,9 +199,20 @@ fn router(pool: PgPool) -> Router {
     state
         .expect_get_tenant_pool()
         .returning(move |_| Ok(shared.clone()));
+    // As in the application: the route's permission layer is inside the
+    // idempotency layer (it serves the replays).
+    let permission = crate::access::layer::with_checker(
+        crate::access::Permission::Grant(
+            crate::access::Module::Contacts,
+            crate::access::Action::Create,
+        ),
+        checker(&pool),
+    );
     Router::new()
-        .route("/customers/create", post(create))
+        .route("/customers/create", post(create).route_layer(permission))
+        .route("/integrations/keys/create", post(new_key))
         .with_state(pool)
+        .layer(axum::middleware::from_fn(token_claims))
         .layer(axum::middleware::from_fn_with_state(
             Arc::new(state),
             layer::<MockAppState>,
@@ -103,9 +225,19 @@ async fn send(
     claims: Option<Claims>,
     body: Value,
 ) -> (StatusCode, bool, Value) {
+    send_to(app, "/customers/create", key, claims, body).await.0
+}
+
+async fn send_to(
+    app: &Router,
+    uri: &str,
+    key: Option<&str>,
+    claims: Option<Claims>,
+    body: Value,
+) -> ((StatusCode, bool, Value), Option<String>) {
     let mut request = axum::http::Request::builder()
         .method("POST")
-        .uri("/customers/create")
+        .uri(uri)
         .header("Content-Type", "application/json");
     if claims.is_none() {
         request = request.header(
@@ -123,11 +255,15 @@ async fn send(
     let response = app.clone().oneshot(request).await.unwrap();
     let status = response.status();
     let replayed = response.headers().get(REPLAYED).is_some();
+    let location = response
+        .headers()
+        .get("location")
+        .map(|v| v.to_str().unwrap().to_string());
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap();
     let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
-    (status, replayed, value)
+    ((status, replayed, value), location)
 }
 
 async fn contacts(pool: &PgPool, name: &str) -> i64 {
@@ -139,6 +275,10 @@ async fn contacts(pool: &PgPool, name: &str) -> i64 {
 }
 
 fn key_claims(integration: Uuid) -> Claims {
+    key_claims_with(integration, &[("contacts", "create")])
+}
+
+fn key_claims_with(integration: Uuid, scopes: &[(&str, &str)]) -> Claims {
     let config = test_app_config_builder().build().unwrap();
     let state = {
         let mut s = MockAppState::new();
@@ -152,7 +292,10 @@ fn key_claims(integration: Uuid) -> Claims {
             key_id: Uuid::now_v7(),
             integration_id: integration,
             name: "shop".into(),
-            scopes: Default::default(),
+            scopes: scopes
+                .iter()
+                .map(|(m, a)| (m.to_string(), a.to_string()))
+                .collect(),
         },
     )
 }
@@ -183,7 +326,7 @@ async fn a_retried_create_runs_once_and_replays_its_response() {
     assert_eq!(contacts(&pool, "Retry Ltd").await, 3);
 
     // The same key of an integration is its own.
-    let integration = Uuid::now_v7();
+    let integration = INTEGRATION;
     let (status, replayed, _) = send(
         &app,
         Some("k-1"),
@@ -244,7 +387,7 @@ async fn a_concurrent_duplicate_is_refused_and_a_failure_frees_the_key() {
 
 #[tokio::test]
 #[ignore]
-async fn expired_and_stale_keys_are_taken_over() {
+async fn an_expired_key_is_taken_over_and_a_stale_one_never_runs_again() {
     let Some(pool) = pool().await else { return };
     let app = router(pool.clone());
     let body = json!({ "name": "Expiry BV" });
@@ -272,8 +415,11 @@ async fn expired_and_stale_keys_are_taken_over() {
     .execute(&pool)
     .await
     .unwrap();
-    let (status, replayed, _) = send(&app, Some("k-crash"), None, body).await;
-    assert_eq!((status, replayed), (StatusCode::CREATED, false));
+    // Its outcome is unknown: never run again under this key.
+    let (status, _, error) = send(&app, Some("k-crash"), None, body).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(error["error"]["code"], "idempotency_outcome_unknown");
+    assert_eq!(contacts(&pool, "Expiry BV").await, 2);
 
     assert_eq!(sweep(&pool).await.unwrap(), 0);
     sqlx::query("UPDATE idempotency_keys SET expires_at = now() - interval '1 second'")
@@ -281,4 +427,72 @@ async fn expired_and_stale_keys_are_taken_over() {
         .await
         .unwrap();
     assert!(sweep(&pool).await.unwrap() >= 2);
+}
+
+/// Review of 25 Dec 2026. A replay passes the route's permission: once
+/// the integration lost its role, its replay is refused like the request.
+/// The replay keeps the Location header. A response with a one-time
+/// secret (not an operation of version 1) is never stored.
+#[tokio::test]
+#[ignore]
+async fn a_replay_needs_the_permission_and_secrets_are_never_stored() {
+    let Some(pool) = pool().await else { return };
+    let app = router(pool.clone());
+    let body = json!({ "name": "Replay NV" });
+    let (first, location) = send_to(
+        &app,
+        "/customers/create",
+        Some("k-r"),
+        Some(key_claims(INTEGRATION)),
+        body.clone(),
+    )
+    .await;
+    assert_eq!((first.0, first.1), (StatusCode::CREATED, false));
+    let (again, replayed_location) = send_to(
+        &app,
+        "/customers/create",
+        Some("k-r"),
+        Some(key_claims(INTEGRATION)),
+        body.clone(),
+    )
+    .await;
+    assert_eq!((again.0, again.1), (StatusCode::CREATED, true));
+    assert!(location.is_some());
+    assert_eq!(replayed_location, location);
+    // A key without the scope gets no replay.
+    let (status, replayed, _) = send(
+        &app,
+        Some("k-r"),
+        Some(key_claims_with(INTEGRATION, &[("contacts", "view")])),
+        body.clone(),
+    )
+    .await;
+    assert_eq!((status, replayed), (StatusCode::FORBIDDEN, false));
+    // The role taken away: refused too, nothing run.
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1")
+        .bind(INTEGRATION)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (status, replayed, _) = send(&app, Some("k-r"), Some(key_claims(INTEGRATION)), body).await;
+    assert_eq!((status, replayed), (StatusCode::FORBIDDEN, false));
+    assert_eq!(contacts(&pool, "Replay NV").await, 1);
+
+    // A new API key, sent with an idempotency key: not stored.
+    let (created, _) = send_to(
+        &app,
+        "/integrations/keys/create",
+        Some("k-secret"),
+        None,
+        json!({}),
+    )
+    .await;
+    assert_eq!(created.0, StatusCode::CREATED);
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM idempotency_keys WHERE key = 'k-secret' OR path LIKE '/integrations/%'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(stored, 0);
 }

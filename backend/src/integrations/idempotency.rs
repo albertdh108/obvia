@@ -31,17 +31,27 @@
 //! | same key and request, done | the stored response, header `Idempotent-Replayed: true` |
 //! | same key, another request | 422 `idempotency_key_reused` |
 //! | same key, the first still running | 409 `idempotency_in_progress` |
+//! | same key, the first never finished (server stopped) | 409 `idempotency_outcome_unknown` until it expires |
+//!
+//! Only the operations of version 1 (`/api/v1`, ADR 0018) are covered, so
+//! no one-time secret (a new API key, a webhook secret, recovery codes) is
+//! ever stored. The request runs in a task of its own, so a client that
+//! disconnects does not leave the key pending after the work committed. A
+//! replay goes through authentication, the module gate and the route's
+//! permission before the stored response is served ([`Replay`]).
 //!
 //! A response that says nothing about the work (5xx, 401, 403, 404, 408,
 //! 409, 429) or is larger than [`MAX_STORED`] is not kept: the key is
-//! free again. A key left running for [`STALE_AFTER`] (a crash) is taken
-//! over. Rows expire after `[integrations] idempotency_ttl_hours`.
+//! free again. A key left pending for [`STALE_AFTER`] is never run again:
+//! its outcome is unknown. Rows expire after
+//! `[integrations] idempotency_ttl_hours`.
 //!
 //! Requests without a principal (no valid token, no company) pass
 //! unchanged: the route itself refuses them.
 
 use crate::common::AppStateInterface;
 use crate::manager::auth::dto::claims::Claims;
+use axum::body::HttpBody;
 use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
@@ -50,6 +60,7 @@ use axum::response::{IntoResponse, Response};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use uuid::Uuid;
@@ -62,7 +73,10 @@ pub const REPLAYED: &str = "idempotent-replayed";
 pub const MAX_BODY: usize = 16 * 1024 * 1024;
 /// The largest response kept for a replay.
 pub const MAX_STORED: usize = 1024 * 1024;
-/// After this long, a key whose request never finished is taken over.
+/// The largest response read to decide whether it can be stored.
+pub const MAX_BUFFERED: usize = 16 * 1024 * 1024;
+/// After this long, a key whose request never finished answers
+/// [`UNKNOWN`] until it expires; it is never run again.
 pub const STALE_AFTER: Duration = Duration::from_secs(600);
 
 pub const INVALID: &str = "Érvénytelen Idempotency-Key fejléc";
@@ -70,6 +84,7 @@ pub const IN_PROGRESS: &str =
     "Egy kérés ugyanezzel az Idempotency-Key kulccsal még folyamatban van";
 pub const REUSED: &str = "Ezt az Idempotency-Key kulcsot már egy másik kéréshez használták";
 pub const TOO_LARGE: &str = "A kérés túl nagy";
+pub const UNKNOWN: &str = "Az ezzel az Idempotency-Key kulccsal küldött kérés eredménye ismeretlen; ellenőrizze, mielőtt új kulccsal újra elküldi";
 const UNAVAILABLE: &str = crate::access::check::UNAVAILABLE;
 
 /// Expired rows are deleted at most this often per company.
@@ -138,18 +153,73 @@ fn principal<A: AppStateInterface>(app: &A, request: &Request) -> Option<(Uuid, 
 /// What the store says about a key.
 #[derive(Debug, PartialEq)]
 pub enum Begin {
-    /// The request runs (a new key, an expired or a stale one).
+    /// The request runs (a new key or an expired one).
     Run,
     /// The same request is done: its response.
-    Replay {
-        status: u16,
-        content_type: Option<String>,
-        body: Vec<u8>,
-    },
+    Replay(Stored),
     /// The same key with another request.
     Reused,
     /// The first request with this key is still running.
     InProgress,
+    /// The first request with this key started more than [`STALE_AFTER`]
+    /// ago and never finished (the server stopped): whether its work was
+    /// done is unknown, so it is never run again under this key.
+    Unknown,
+}
+
+/// A stored response: status, the headers kept ([`KEPT_HEADERS`]) and
+/// the body.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Stored {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
+impl Stored {
+    fn response(&self) -> Response {
+        let mut response = Response::new(Body::from(self.body.clone()));
+        *response.status_mut() = StatusCode::from_u16(self.status).unwrap_or(StatusCode::OK);
+        for (name, value) in &self.headers {
+            if let (Ok(name), Ok(value)) = (
+                header::HeaderName::from_bytes(name.as_bytes()),
+                HeaderValue::from_str(value),
+            ) {
+                response.headers_mut().insert(name, value);
+            }
+        }
+        response
+            .headers_mut()
+            .insert(REPLAYED, HeaderValue::from_static("true"));
+        response
+    }
+}
+
+/// The headers of a response kept for its replay.
+pub const KEPT_HEADERS: [header::HeaderName; 3] = [
+    header::CONTENT_TYPE,
+    header::LOCATION,
+    header::CONTENT_DISPOSITION,
+];
+
+/// A replay on its way through the route's layers: the request passes
+/// `require_auth`, the module gate and the route's permission layer as
+/// any other, and the permission layer, once it allows the request,
+/// answers with the stored response instead of running the handler
+/// (`access::layer`). So a replay is refused as the request itself would
+/// be when the token, the module or the permission is gone.
+#[derive(Debug, Clone)]
+pub struct Replay {
+    stored: Arc<Stored>,
+    served: Arc<AtomicBool>,
+}
+
+impl Replay {
+    /// The stored response; called by the permission layer.
+    pub fn serve(&self) -> Response {
+        self.served.store(true, Ordering::SeqCst);
+        self.stored.response()
+    }
 }
 
 /// Claims the key for this request, or says why not.
@@ -185,12 +255,14 @@ pub async fn begin(
             String,
             Option<i16>,
             Option<String>,
+            Option<serde_json::Value>,
             Option<Vec<u8>>,
             bool,
             bool,
         );
         let row: Option<Row> = sqlx::query_as(
-            "SELECT request_hash, status, response_status, response_content_type, response_body,
+            "SELECT request_hash, status, response_status, response_content_type,
+                    response_headers, response_body,
                     expires_at <= now(), created_at <= now() - make_interval(secs => $3)
              FROM idempotency_keys WHERE principal_id = $1 AND key = $2",
         )
@@ -199,7 +271,7 @@ pub async fn begin(
         .bind(STALE_AFTER.as_secs() as f64)
         .fetch_optional(pool)
         .await?;
-        let Some((stored, status, code, content_type, body, expired, stale)) = row else {
+        let Some((stored, status, code, content_type, headers, body, expired, stale)) = row else {
             // Released in between: try again.
             continue;
         };
@@ -218,29 +290,25 @@ pub async fn begin(
             return Ok(Begin::Reused);
         }
         if status == "done" {
-            return Ok(Begin::Replay {
-                status: code.unwrap_or(200) as u16,
-                content_type,
-                body: body.unwrap_or_default(),
-            });
-        }
-        if stale {
-            let taken = sqlx::query(
-                "UPDATE idempotency_keys SET created_at = now()
-                 WHERE principal_id = $1 AND key = $2 AND status = 'pending'
-                   AND created_at <= now() - make_interval(secs => $3)",
-            )
-            .bind(principal)
-            .bind(key)
-            .bind(STALE_AFTER.as_secs() as f64)
-            .execute(pool)
-            .await?
-            .rows_affected();
-            if taken == 1 {
-                return Ok(Begin::Run);
+            let mut kept: Vec<(String, String)> = headers
+                .and_then(|h| serde_json::from_value(h).ok())
+                .unwrap_or_default();
+            if kept.is_empty()
+                && let Some(content_type) = content_type
+            {
+                kept.push((header::CONTENT_TYPE.to_string(), content_type));
             }
+            return Ok(Begin::Replay(Stored {
+                status: code.unwrap_or(200) as u16,
+                headers: kept,
+                body: body.unwrap_or_default(),
+            }));
         }
-        return Ok(Begin::InProgress);
+        return Ok(if stale {
+            Begin::Unknown
+        } else {
+            Begin::InProgress
+        });
     }
     Ok(Begin::InProgress)
 }
@@ -250,20 +318,25 @@ pub async fn finish(
     pool: &PgPool,
     principal: Uuid,
     key: &str,
-    status: u16,
-    content_type: Option<&str>,
-    body: &[u8],
+    stored: &Stored,
 ) -> sqlx::Result<()> {
+    let content_type = stored
+        .headers
+        .iter()
+        .find(|(n, _)| n == header::CONTENT_TYPE.as_str())
+        .map(|(_, v)| v.as_str());
     sqlx::query(
         "UPDATE idempotency_keys
-         SET status = 'done', response_status = $3, response_content_type = $4, response_body = $5
+         SET status = 'done', response_status = $3, response_content_type = $4,
+             response_headers = $5, response_body = $6
          WHERE principal_id = $1 AND key = $2 AND status = 'pending'",
     )
     .bind(principal)
     .bind(key)
-    .bind(status as i16)
+    .bind(stored.status as i16)
     .bind(content_type)
-    .bind(body)
+    .bind(serde_json::to_value(&stored.headers).unwrap_or_default())
+    .bind(&stored.body)
     .execute(pool)
     .await
     .map(|_| ())
@@ -291,13 +364,18 @@ pub async fn sweep(pool: &PgPool) -> sqlx::Result<u64> {
     )
 }
 
-/// The layer; see the module documentation.
+/// The layer; see the module documentation. It is on the routes of
+/// `/api/v1` only, and acts only on the operations of version 1
+/// ([`super::v1::PUBLIC_V1`]): no other response (a new API key, a
+/// webhook secret, two-factor recovery codes) is ever stored.
 pub async fn layer<A: AppStateInterface>(
     State(app): State<Arc<A>>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Response {
-    if !matches!(*request.method(), Method::POST | Method::PUT) {
+    if !matches!(*request.method(), Method::POST | Method::PUT)
+        || !super::v1::is_public(request.method().as_str(), request.uri().path())
+    {
         return next.run(request).await;
     }
     let Some(key) = request.headers().get(HEADER) else {
@@ -317,7 +395,7 @@ pub async fn layer<A: AppStateInterface>(
     let Ok(pool) = app.get_tenant_pool(tenant) else {
         return next.run(request).await;
     };
-    let (parts, body) = request.into_parts();
+    let body = std::mem::take(request.body_mut());
     let Ok(bytes) = axum::body::to_bytes(body, MAX_BODY).await else {
         return error(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -325,92 +403,121 @@ pub async fn layer<A: AppStateInterface>(
             "payload_too_large",
         );
     };
-    let path = parts
-        .uri
+    let path = request
+        .uri()
         .path_and_query()
         .map(|p| p.as_str().to_string())
         .unwrap_or_default();
-    let hash = request_hash(&parts.method, &path, &bytes);
+    let hash = request_hash(request.method(), &path, &bytes);
+    *request.body_mut() = Body::from(bytes);
     if SWEEP.pass(tenant.to_string()).is_some()
         && let Err(e) = sweep(&pool).await
     {
         tracing::warn!(%tenant, "expired idempotency keys not deleted: {e}");
     }
     let ttl = app.config().integrations().idempotency_ttl_hours;
-    match begin(
-        &pool,
-        principal,
-        &key,
-        &hash,
-        parts.method.as_str(),
-        &path,
-        ttl,
-    )
-    .await
-    {
+    let method = request.method().to_string();
+    match begin(&pool, principal, &key, &hash, &method, &path, ttl).await {
         Err(e) => {
             tracing::error!(%tenant, "idempotency key not read: {e}");
-            return error(StatusCode::SERVICE_UNAVAILABLE, UNAVAILABLE, "unavailable");
+            error(StatusCode::SERVICE_UNAVAILABLE, UNAVAILABLE, "unavailable")
         }
-        Ok(Begin::Reused) => {
-            return error(
-                StatusCode::UNPROCESSABLE_ENTITY,
-                REUSED,
-                "idempotency_key_reused",
-            );
-        }
+        Ok(Begin::Reused) => error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            REUSED,
+            "idempotency_key_reused",
+        ),
         Ok(Begin::InProgress) => {
-            return error(StatusCode::CONFLICT, IN_PROGRESS, "idempotency_in_progress");
+            error(StatusCode::CONFLICT, IN_PROGRESS, "idempotency_in_progress")
         }
-        Ok(Begin::Replay {
-            status,
-            content_type,
-            body,
-        }) => {
-            let mut response = Response::new(Body::from(body));
-            *response.status_mut() = StatusCode::from_u16(status).unwrap_or(StatusCode::OK);
-            if let Some(value) = content_type.and_then(|c| HeaderValue::from_str(&c).ok()) {
-                response.headers_mut().insert(header::CONTENT_TYPE, value);
+        Ok(Begin::Unknown) => error(StatusCode::CONFLICT, UNKNOWN, "idempotency_outcome_unknown"),
+        Ok(Begin::Replay(stored)) => {
+            let replay = Replay {
+                stored: Arc::new(stored),
+                served: Arc::new(AtomicBool::new(false)),
+            };
+            request.extensions_mut().insert(replay.clone());
+            let response = next.run(request).await;
+            if !replay.served.load(Ordering::SeqCst) && response.status().is_success() {
+                // Every route of version 1 has a permission layer (tested);
+                // this would mean the handler ran a second time.
+                tracing::error!(%tenant, %path, "an idempotent replay reached its handler");
             }
             response
-                .headers_mut()
-                .insert(REPLAYED, HeaderValue::from_static("true"));
+        }
+        Ok(Begin::Run) => run(pool, tenant, principal, key, request, next).await,
+    }
+}
+
+/// Runs the request and stores or releases the key, in a task of its own:
+/// a client that goes away does not stop it half way, so the key never
+/// stays pending after the work was committed.
+async fn run(
+    pool: Arc<PgPool>,
+    tenant: Uuid,
+    principal: Uuid,
+    key: String,
+    request: Request,
+    next: Next,
+) -> Response {
+    let task = tokio::spawn(async move {
+        let handler = tokio::spawn(next.run(request)).await;
+        let response = match handler {
+            Ok(response) => response,
+            Err(e) => {
+                tracing::error!(%tenant, "request with an idempotency key failed: {e}");
+                let _ = release(&pool, principal, &key).await;
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
+        let status = response.status();
+        let too_large = response
+            .body()
+            .size_hint()
+            .exact()
+            .is_some_and(|n| n > MAX_STORED as u64);
+        if !keeps(status) || too_large {
+            if let Err(e) = release(&pool, principal, &key).await {
+                tracing::warn!(%tenant, "idempotency key not released: {e}");
+            }
             return response;
         }
-        Ok(Begin::Run) => {}
-    }
-    let response = next
-        .run(Request::from_parts(parts, Body::from(bytes)))
-        .await;
-    let status = response.status();
-    if !keeps(status) {
-        if let Err(e) = release(&pool, principal, &key).await {
-            tracing::warn!(%tenant, "idempotency key not released: {e}");
+        let (parts, body) = response.into_parts();
+        let body: Bytes = match axum::body::to_bytes(body, MAX_BUFFERED).await {
+            Ok(body) => body,
+            Err(e) => {
+                tracing::error!(%tenant, "response not read: {e}");
+                let _ = release(&pool, principal, &key).await;
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        };
+        let saved = if body.len() <= MAX_STORED {
+            let headers = KEPT_HEADERS
+                .iter()
+                .filter_map(|name| {
+                    parts
+                        .headers
+                        .get(name)
+                        .and_then(|v| v.to_str().ok())
+                        .map(|v| (name.to_string(), v.to_string()))
+                })
+                .collect();
+            let stored = Stored {
+                status: status.as_u16(),
+                headers,
+                body: body.to_vec(),
+            };
+            finish(&pool, principal, &key, &stored).await
+        } else {
+            release(&pool, principal, &key).await
+        };
+        if let Err(e) = saved {
+            tracing::warn!(%tenant, "idempotency key not stored: {e}");
         }
-        return response;
-    }
-    let (parts, body) = response.into_parts();
-    let body: Bytes = match axum::body::to_bytes(body, usize::MAX).await {
-        Ok(body) => body,
-        Err(e) => {
-            tracing::error!(%tenant, "response not read: {e}");
-            let _ = release(&pool, principal, &key).await;
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-        }
-    };
-    let stored = if body.len() <= MAX_STORED {
-        let content_type = parts
-            .headers
-            .get(header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok());
-        finish(&pool, principal, &key, status.as_u16(), content_type, &body).await
-    } else {
-        release(&pool, principal, &key).await
-    };
-    if let Err(e) = stored {
-        tracing::warn!(%tenant, "idempotency key not stored: {e}");
-    }
-    Response::from_parts(parts, Body::from(body))
+        Response::from_parts(parts, Body::from(body))
+    });
+    task.await
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 #[cfg(test)]

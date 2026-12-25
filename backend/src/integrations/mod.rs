@@ -42,6 +42,8 @@ pub mod idempotency;
 #[cfg(test)]
 mod idempotency_db_tests;
 pub mod keys;
+#[cfg(test)]
+mod migration_db_tests;
 pub mod outbox;
 pub mod v1;
 
@@ -50,10 +52,11 @@ use crate::access::{Action, Module, Permission};
 use std::collections::BTreeSet;
 use uuid::Uuid;
 
-/// The layers of the integration API on the routes of every module: the
-/// API key layer ([`keys::resolve`]) first, then the idempotency layer
-/// ([`idempotency::layer`]), which needs the principal the key layer finds.
-pub fn layers<A: crate::common::AppStateInterface>(
+/// The layers of the integration API on the routes of `/api/v1`: the API
+/// key layer ([`keys::resolve`]) first, then the idempotency layer
+/// ([`idempotency::layer`]), which needs the principal the key layer
+/// finds.
+pub fn v1_layers<A: crate::common::AppStateInterface>(
     router: axum::Router,
     app_state: std::sync::Arc<A>,
 ) -> axum::Router {
@@ -66,6 +69,13 @@ pub fn layers<A: crate::common::AppStateInterface>(
             app_state,
             keys::resolve::<A>,
         ))
+}
+
+/// The layer of the integration API on the internal routes (`/api`, the
+/// screens): an API key is refused there ([`keys::only_on_v1`]); keys work
+/// on the frozen operations of `/api/v1` only (ADR 0018).
+pub fn internal_layers(router: axum::Router) -> axum::Router {
+    router.layer(axum::middleware::from_fn(keys::only_on_v1))
 }
 
 /// The id of the module (app) of the integrations (`docs/modules.md`).

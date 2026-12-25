@@ -298,11 +298,11 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         &[View, Create, Delete, Post, Export, Administer],
     ),
     (Module::Work, &[View, Create, Update, Delete]),
-    // Integrations (decision 32, proposed): view the integrations, their
+    // Integrations (decision 32, approved by the owner on 25 Dec 2026): view the integrations, their
     // API keys and webhooks and the delivery log; administer: create,
     // change and revoke them. Never held by an API key.
     (Module::Integrations, &[View, Administer]),
-    // The full data export of a company (decision 32, proposed): view the
+    // The full data export of a company (decision 32, approved by the owner on 25 Dec 2026): view the
     // exports, export (start one and download it).
     (Module::DataExport, &[View, Export]),
 ];

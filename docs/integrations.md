@@ -65,6 +65,7 @@ has the same envelope as for the screens: `{"data": ...}` on success,
 | Format | `obv_<company id, 32 hex>_<prefix, 12 hex>_<secret, 64 hex>`; the prefix is shown in the list (`obv_…_<prefix>`), the secret never again |
 | Stored | SHA-256 of the secret (256 random bits, so no slow hash is needed), compared in constant time |
 | Sent as | `Authorization: Bearer obv_...`, next to the login tokens of people (a token without the `obv_` form is read as a login token) |
+| Where | only the operations of `/api/v1`. Under `/api` (the routes of the screens, which change without notice) a key is refused with 403 `api_key_only_v1` before it is even looked up (review of 25 Dec 2026) |
 | Scopes | `module:action` pairs within the integration's roles. What the handler sees is narrowed to them: a key with `contacts:view` cannot create a contact even if the role could |
 | Never | users and roles, integrations, company administration (`company:administer`), the data export, two-factor, self-service, instance or named-company routes; whatever the scopes (`integrations::forbidden_for_keys`) |
 | Expiry | optional date; an expired key answers 401 |
@@ -76,7 +77,25 @@ has the same envelope as for the screens: `{"data": ...}` on success,
 
 An inactive integration stops all its keys and webhooks; so does switching off the module Integraties (Settings > Apps). Every request of
 a key goes through the same permission check, module gate (a module the
-company has not activated answers 403) and audit as a person's.
+company has not activated answers 404 `module_inactive`) and audit as a
+person's.
+
+## Why a published operation is not access
+
+Three things must line up before a key reads a purchase order; the
+operation being in the document is only the first.
+
+| Layer | Decided by | Without it |
+|---|---|---|
+| Build | the operator: the Cargo features of the server (ADR 0017). `purchase_orders/list` exists only in a build with `purchase-orders`; keys exist only with `integrations` | the route answers 404 and the operation is absent from that server's `/api/v1/openapi.json` |
+| Company | the bedrijfsbeheerder: Settings > Apps, per company. The module of the operation (Inkooporders) and the module Integraties must be active | the route answers 404 `module_inactive` for that company only (another company on the same server keeps it; the document of the server stays the same). With Integraties off, every key of that company gets 401; the people of the company keep working with their login |
+| Key | the bedrijfsbeheerder: the integration's roles and the key's scopes | 403, with the missing permission (`purchase_orders:view`) |
+
+Switching a module off and on again keeps every record, posted entry and
+log: only the routes, menus and jobs stop. The test
+`tests::integrations::pilot_matrix` in `backend/crates/app` checks this
+with `GET /api/v1/purchase_orders/list` for the full build, a build with
+only `purchase-orders`, and the core build (`ci.md`).
 
 ## Versioning
 
@@ -92,29 +111,34 @@ which is internal and changes without notice (do not integrate on it).
 |---|---|
 | Document | `GET /api/v1/openapi.json` (no key needed) |
 | Allowed within v1 | a new operation, a new optional field or parameter, a new response field or enum value. A client ignores fields and values it does not know |
-| Breaking | removing an operation, parameter or response field; a new required field; a narrower request type; a removed request enum value |
-| Check | the snapshot `backend/testing/openapi-v1.json` (test `the_v1_document_matches_its_snapshot`, rewrite with `OBVIA_UPDATE_OPENAPI_V1=1`) and the CI step "API v1 against main" (`ci.md`), which compares with the snapshot on `main` |
+| Breaking | removing an operation, parameter or response field; a new required field or parameter; a request body that becomes required; a narrower request or parameter type; a removed request enum value; a response field that may now be null; a request field that no longer accepts null |
+| Check | the snapshot `backend/testing/openapi-v1.json` (test `the_v1_document_matches_its_snapshot`, rewrite with `OBVIA_UPDATE_OPENAPI_V1=1`) and the CI step "API v1 against the baseline" (`ci.md`), which compares with the snapshot of the previous contract: the base commit of a pull request, the commit before a push to main. The checker resolves `$ref`, merges `allOf`, looks into `anyOf`/`oneOf`, `items` and `additionalProperties`, and compares parameter schemas, whether a body is required, and nullability |
 | Deprecation | a breaking change ships as `/api/v2` next to v1. An operation that will go away is marked `deprecated` in the document and answers with `Deprecation` and `Sunset` headers for at least 12 months and one release before removal; the release notes name it. None is deprecated today |
 
 ## Idempotency
 
-A `POST` or `PUT` with an `Idempotency-Key` header (1 to 255 visible ASCII
-characters; a UUID is a good choice) is done once. The key is stored per
+A `POST` or `PUT` of version 1 (`/api/v1`) with an `Idempotency-Key`
+header (1 to 255 visible ASCII characters; a UUID is a good choice) is
+done once. The routes of the screens (`/api`) do not store responses, so
+no one-time secret (a new API key, a webhook secret, recovery codes) is
+ever kept. The key is stored per
 company and per principal (the integration or the person), with a hash of
 the method, path and body, for `idempotency_ttl_hours` (default 24).
 
 | Situation | Answer |
 |---|---|
 | First request | done as usual; a success or a 4xx refusal of the content (400, 422) is stored |
-| Same key, same request | the stored answer again, with `Idempotent-Replayed: true`; nothing is done twice |
+| Same key, same request | the stored answer again (status, body, `Content-Type`, `Location`, `Content-Disposition`), with `Idempotent-Replayed: true`; nothing is done twice. The replay passes the same checks as the request: a revoked key, a module switched off or a permission taken away refuses it |
 | Same key, other body, path or method | 422 `idempotency_key_reused` |
 | Same key while the first is still running | 409 `idempotency_in_progress`; retry later |
+| Same key, the first never finished (the server stopped while it ran) | 409 `idempotency_outcome_unknown` until the key expires: check whether the work was done before sending it again with a new key |
 | An invalid key header | 400 `invalid_idempotency_key` |
 | The first answered 5xx, 401, 403, 404, 408, 409 or 429 | not stored: the same key may be sent again |
 
-An answer larger than 1 MiB is not stored (the key is released); a key
-left running for 10 minutes (a crash) may be taken over. Without the
-header nothing changes. The same layer works for the screens.
+An answer larger than 1 MiB is not stored (the key is released). The
+request runs in a task of its own: a client that disconnects does not
+leave the key pending after the work was done. Without the header
+nothing changes.
 
 ## Webhooks
 
@@ -129,9 +153,11 @@ events of modules that integration may view.
 |---|---|---|
 | 400 | `invalid_idempotency_key`, or a validation code | the request is malformed |
 | 401 | `invalid_api_key` | unknown, revoked or expired key, inactive integration, module Integraties not active in the company, or an address outside the allowlist (one message for all, the log has the reason) |
-| 403 | (permission message) | the key's scopes or roles do not allow it, the route is never open to keys, or the route's module is not active in the company |
+| 403 | (permission message) | the key's scopes or roles do not allow it, or the route is never open to keys |
+| 403 | `api_key_only_v1` | a key on a route outside `/api/v1` |
 | 404 | `not_in_v1` | the operation is not in version 1 |
-| 409 | `idempotency_in_progress` | the same idempotency key is still running |
+| 404 | `module_inactive` | the operation's module is not active in the company |
+| 409 | `idempotency_in_progress`, `idempotency_outcome_unknown` | the same idempotency key is still running, or its first request never finished |
 | 422 | `idempotency_key_reused`, or a validation code | another request with the same idempotency key, or content refused |
 | 413 | `payload_too_large` | a request with an idempotency key over 16 MiB |
 | 429 | `rate_limited` | over `key_requests_per_minute`; wait `Retry-After` seconds |

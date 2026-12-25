@@ -66,6 +66,8 @@ const SECRET_HEX: usize = 64;
 /// reason is only in the server log, so a guesser learns nothing.
 pub const INVALID_KEY: &str = "Hozzáférés megtagadva!";
 pub const TOO_MANY: &str = "Túl sok kérés; próbálja újra később";
+/// The answer to a key on a route outside `/api/v1`.
+pub const ONLY_ON_V1: &str = "API-kulccsal csak az /api/v1 útvonalai érhetők el";
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
@@ -250,6 +252,22 @@ fn bearer(request: &Request) -> Option<&str> {
         .eq_ignore_ascii_case("bearer")
         .then(|| token.trim())
         .filter(|t| t.starts_with(PREFIX))
+}
+
+/// The layer of the internal routes (`/api`, the screens): a request with
+/// an API key is refused with 403 `api_key_only_v1`, before the key is
+/// even looked up. The internal routes change with every screen; keys
+/// use the frozen operations of `/api/v1` (ADR 0018, review of 25 Dec
+/// 2026).
+pub async fn only_on_v1(request: Request, next: Next) -> Response {
+    if bearer(&request).is_some() {
+        return (
+            StatusCode::FORBIDDEN,
+            axum::Json(json!({ "error": { "message": ONLY_ON_V1, "code": "api_key_only_v1" } })),
+        )
+            .into_response();
+    }
+    next.run(request).await
 }
 
 /// Finds and checks the key of a request.

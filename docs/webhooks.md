@@ -101,17 +101,23 @@ export function verify(secret, header, rawBody, tolerance = 300) {
 | | |
 |---|---|
 | Job | every `[integrations] webhook_interval_secs` (15), in each company where the module `integrations` is active |
-| Order | per webhook, in the order of the events; a later delivery waits while an earlier one waits for a retry |
+| Order | best effort, per webhook: in the order the events were written (the outbox id), and a later delivery waits while an earlier one waits for a retry. Two transactions that commit in the other order than they wrote can arrive in the order they wrote; a receiver that needs the latest state fetches the record |
+| Permission | checked again before every attempt, also of a delivery sent again by hand: a delivery the integration may no longer see is marked dead ("not sent: the integration may no longer see this event") |
+| Companies | up to 4 at the same time, so one slow endpoint does not hold up the other companies |
 | Retry | any answer other than 2xx, a timeout or a refused address: again after 30 s, 1, 2, 4, 8 ... minutes (at most 6 hours) |
 | Dead | after `webhook_max_attempts` (8) attempts; the next delivery then goes on |
 | Log | Settings > Integraties > Webhooks, a webhook's deliveries: status, attempts, HTTP status, error, the body as sent; **Opnieuw versturen** sends a delivered or dead delivery again |
 | Clean-up | events 7 days after they were handed out, delivered and dead deliveries after 30 days |
 | Answer | at most 64 KiB is read; 500 characters of a failing answer are kept in the log |
 
-An event is written only while an active webhook of an active integration
-wants it; a webhook made later does not receive earlier events. While the
-module `integrations` is switched off for a company, its events wait and
-are delivered when it is switched on again.
+An event is written only while the module `integrations` is on for the
+company and an active webhook of an active integration wants it; a
+webhook made later does not receive earlier events, and nothing that
+happens while the module is off is sent later. Events already written
+when the module goes off wait and are delivered when it is switched on
+again; the clean-up of the log runs either way. `invoice.paid` is sent
+once per invoice, kept in `outbox_once` (not by looking for an earlier
+event, which the clean-up deletes).
 
 ## SSRF protection
 
@@ -120,7 +126,9 @@ must not reach its own network. Before every attempt the host is resolved,
 and the request is refused when any address is private (10/8, 172.16/12,
 192.168/16, fc00::/7), loopback, link-local (169.254/16 with the cloud
 metadata address, fe80::/10), shared (100.64/10), multicast, reserved or a
-documentation range, also inside IPv4-mapped and NAT64 IPv6 addresses. The
+documentation range, also inside IPv4-mapped and NAT64 IPv6 addresses;
+6to4 (2002::/16), Teredo (2001::/32) and local NAT64 (64:ff9b:1::/48)
+addresses are refused whole. The
 connection goes to the checked address (no second lookup, so no DNS
 rebinding), without redirects and without a proxy. A URL with a user name
 or password is refused.

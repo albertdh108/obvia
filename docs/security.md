@@ -245,13 +245,13 @@ The API for other programs (`integrations.md`, `webhooks.md`,
 
 | Threat | Measure |
 |---|---|
-| A leaked key does everything | a key belongs to an integration with roles of the company (never the bedrijfsbeheerder), is narrowed to its scopes, can carry an expiry and an IP allowlist, and is revoked at once; it never reaches users, roles, integrations, company administration, two-factor or the data export (`forbidden_for_keys`, tested against every route) |
+| A leaked key does everything | a key belongs to an integration with roles of the company (never the bedrijfsbeheerder), is narrowed to its scopes, can carry an expiry and an IP allowlist, and is revoked at once; it works only on the operations of `/api/v1` (403 `api_key_only_v1` elsewhere); it never reaches users, roles, integrations, company administration, two-factor or the data export (`forbidden_for_keys`, tested against every route) |
 | A key guessed | 256-bit secret; one answer (401) for every refusal; rate limit per key |
-| A double order or invoice when a client retries | `Idempotency-Key` on POST and PUT (`integrations.md`, "Idempotency") |
+| A double order or invoice when a client retries | `Idempotency-Key` on POST and PUT of `/api/v1` (`integrations.md`, "Idempotency"): never re-run after an unknown outcome; replays pass authentication, module gate and permission; no one-time secret is ever stored (only version 1 operations are) |
 | A webhook used to reach the internal network (SSRF) | https only (http and local addresses only with `allow_local_webhooks`, for development); the host is resolved and every address checked (loopback, private, link-local, CGNAT, multicast, unique-local, documentation, IPv4-mapped); the request is pinned to the checked address, so a second DNS answer cannot change it; no redirects, no proxy; timeout and a 64 KiB cap on the answer |
 | A forged webhook | `Obvia-Signature`: HMAC-SHA256 of timestamp and body with the webhook's secret; the receiver checks it and the age of the timestamp (`webhooks.md`) |
 | A webhook leaks data | minimal payload (ids and a few fields, never a secret); only events of modules the integration may view, checked again at every delivery |
-| The full export leaks everything | only the bedrijfsbeheerder and the externe accountant; only the requester downloads, within `export_link_hours`; audit entries for start and download; never password hashes, two-factor secrets, key hashes or webhook secrets (`data-export.md`). The files lie unencrypted in `export_dir` until they expire: keep that directory out of long-term backups |
+| The full export leaks everything | only the bedrijfsbeheerder and the externe accountant (whose export has no people of the company and no access log); webhook URLs without credentials or query string; only the requester downloads, within `export_link_hours`; audit entries for start and download; never password hashes, two-factor secrets, key hashes or webhook secrets (`data-export.md`). The files lie unencrypted in `export_dir` until they expire: keep that directory out of long-term backups |
 
 ## Upgrading to this version
 

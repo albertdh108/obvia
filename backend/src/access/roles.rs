@@ -141,7 +141,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Receipts, U),
             (Receipts, D),
             (Receipts, P),
-            // Decision 32 (proposed): integrations, API keys and
+            // Decision 32 (approved by the owner on 25 Dec 2026): integrations, API keys and
             // webhooks are for the bedrijfsbeheerder only; the full
             // data export for him and the externe accountant.
             (Integrations, V),
@@ -296,7 +296,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (YearEnd, &[V]),
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
-            // Decision 32 (proposed): the full data export, read-only.
+            // Decision 32 (approved by the owner on 25 Dec 2026): the full data export, read-only.
             (DataExport, &[V, E]),
         ]),
     },
@@ -446,7 +446,7 @@ mod tests {
         assert_eq!(managers, [BEDRIJFSBEHEERDER]);
     }
 
-    /// Decision 32 (proposed): only the bedrijfsbeheerder manages
+    /// Decision 32 (approved by the owner on 25 Dec 2026): only the bedrijfsbeheerder manages
     /// integrations, API keys and webhooks.
     #[test]
     fn only_bedrijfsbeheerder_manages_integrations() {
@@ -460,7 +460,7 @@ mod tests {
         assert_eq!(holders, [BEDRIJFSBEHEERDER]);
     }
 
-    /// Decision 32 (proposed): the full data export only for the
+    /// Decision 32 (approved by the owner on 25 Dec 2026): the full data export only for the
     /// bedrijfsbeheerder and the externe accountant.
     #[test]
     fn only_bedrijfsbeheerder_and_externe_accountant_export_everything() {

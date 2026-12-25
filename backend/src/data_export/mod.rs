@@ -28,8 +28,11 @@
 //! integration API ([`EXCLUDED_TABLES`], [`EXCLUDED_COLUMNS`],
 //! [`secret_like`]).
 //!
-//! Who may: `data_export:export` (decision 32, proposed: the
-//! bedrijfsbeheerder and the externe accountant; never an API key).
+//! Who may: `data_export:export` (decision 32, approved by the owner on
+//! 25 Dec 2026: the bedrijfsbeheerder and the externe accountant; never an
+//! API key). The export of anyone but the bedrijfsbeheerder leaves out the
+//! people of the company and the access log ([`Scope`]); every export
+//! strips the query string and credentials of webhook URLs.
 
 pub mod handler;
 pub mod routes;
@@ -62,6 +65,7 @@ pub const EXCLUDED_TABLES: &[&str] = &[
     "idempotency_keys",
     "outbox_events",
     "webhook_deliveries",
+    "outbox_once",
     "data_exports",
 ];
 
@@ -91,6 +95,87 @@ pub fn secret_like(column: &str) -> bool {
     ]
     .iter()
     .any(|w| c.contains(w))
+}
+
+/// What an export holds, by who asked for it (owner, 25 Dec 2026).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Scope {
+    /// The bedrijfsbeheerder (every permission): every business table.
+    Full,
+    /// Anyone else with `data_export:export` (the externe accountant):
+    /// without [`PEOPLE_TABLES`].
+    WithoutPeople,
+}
+
+impl Scope {
+    /// The scope of a requester: full only with every permission.
+    pub fn of(granted_all: bool) -> Self {
+        if granted_all {
+            Scope::Full
+        } else {
+            Scope::WithoutPeople
+        }
+    }
+}
+
+/// Left out of an export that is not [`Scope::Full`], with the reason: the
+/// people of the company (names, e-mail addresses, phone numbers) and the
+/// access log. Records keep the ids of who made them.
+pub const PEOPLE_TABLES: &[(&str, &str)] = &[
+    (
+        "users",
+        "the people of the company (names, e-mail addresses, phone numbers); only for the bedrijfsbeheerder",
+    ),
+    (
+        "access_audit",
+        "the access log; only for the bedrijfsbeheerder",
+    ),
+];
+
+/// The reason a table is left out of an export of `scope`, if it is.
+pub fn left_out(table: &str, scope: Scope) -> Option<&'static str> {
+    if EXCLUDED_TABLES.contains(&table) {
+        return Some("operational table of the integration API or the export itself");
+    }
+    if scope == Scope::WithoutPeople {
+        return PEOPLE_TABLES
+            .iter()
+            .find(|(t, _)| *t == table)
+            .map(|(_, why)| *why);
+    }
+    None
+}
+
+/// A webhook URL without user name, password, query string or fragment
+/// (they can carry a token of the receiving program).
+pub fn strip_url(url: &str) -> String {
+    match reqwest::Url::parse(url) {
+        Ok(mut parsed) => {
+            let _ = parsed.set_username("");
+            let _ = parsed.set_password(None);
+            parsed.set_query(None);
+            parsed.set_fragment(None);
+            parsed.to_string()
+        }
+        Err(_) => String::new(),
+    }
+}
+
+/// A column rewritten in every export: table, column, rewrite.
+type Rewrite = (&'static str, &'static str, fn(&str) -> String);
+
+/// Columns rewritten in every export.
+const REWRITTEN: &[Rewrite] = &[("webhook_subscriptions", "url", strip_url)];
+
+fn rewrite_row(table: &str, row: &mut Map<String, Value>) {
+    for (t, column, rewrite) in REWRITTEN {
+        if *t == table
+            && let Some(Value::String(value)) = row.get_mut(*column)
+        {
+            *value = rewrite(value);
+        }
+    }
 }
 
 fn excluded_column(table: &str, column: &str) -> bool {
@@ -220,12 +305,14 @@ pub fn zip_path(export_dir: &str, tenant: Uuid, export: Uuid) -> PathBuf {
     company_dir(export_dir, tenant).join(format!("{export}.zip"))
 }
 
-/// Writes every table of the company database (one snapshot) to the ZIP.
-async fn write_tables(pool: &PgPool, w: &mut Writer) -> anyhow::Result<Vec<TableEntry>> {
-    let mut tx = pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *tx)
-        .await?;
+/// Writes every table of the company database to the ZIP; `tx` holds the
+/// snapshot of the whole export.
+async fn write_tables(
+    tx: &mut sqlx::PgConnection,
+    w: &mut Writer,
+    scope: Scope,
+    left: &mut Vec<Value>,
+) -> anyhow::Result<Vec<TableEntry>> {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT table_name::text FROM information_schema.tables
          WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name",
@@ -234,7 +321,8 @@ async fn write_tables(pool: &PgPool, w: &mut Writer) -> anyhow::Result<Vec<Table
     .await?;
     let mut out = Vec::new();
     for table in tables {
-        if EXCLUDED_TABLES.contains(&table.as_str()) {
+        if let Some(reason) = left_out(&table, scope) {
+            left.push(json!({ "table": table, "reason": reason }));
             continue;
         }
         let all: Vec<String> = sqlx::query_scalar(
@@ -267,7 +355,8 @@ async fn write_tables(pool: &PgPool, w: &mut Writer) -> anyhow::Result<Vec<Table
             let mut stream =
                 sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(sql.clone())).fetch(&mut *tx);
             while let Some(text) = stream.try_next().await? {
-                let row: Map<String, Value> = serde_json::from_str(&text)?;
+                let mut row: Map<String, Value> = serde_json::from_str(&text)?;
+                rewrite_row(&table, &mut row);
                 let fields: Vec<String> = columns.iter().map(|c| csv_value(row.get(c))).collect();
                 w.write(crate::common::csv::line(&fields, ',').as_bytes())?;
                 rows += 1;
@@ -280,9 +369,16 @@ async fn write_tables(pool: &PgPool, w: &mut Writer) -> anyhow::Result<Vec<Table
             let mut stream =
                 sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(sql)).fetch(&mut *tx);
             let mut first = true;
+            let rewritten = REWRITTEN.iter().any(|(t, _, _)| *t == table);
             while let Some(text) = stream.try_next().await? {
                 w.write(if first { b"\n" } else { b",\n" })?;
-                w.write(text.as_bytes())?;
+                if rewritten {
+                    let mut row: Map<String, Value> = serde_json::from_str(&text)?;
+                    rewrite_row(&table, &mut row);
+                    w.write(serde_json::to_string(&row)?.as_bytes())?;
+                } else {
+                    w.write(text.as_bytes())?;
+                }
                 first = false;
             }
         }
@@ -297,17 +393,16 @@ async fn write_tables(pool: &PgPool, w: &mut Writer) -> anyhow::Result<Vec<Table
             json: json_path,
         });
     }
-    tx.commit().await?;
     Ok(out)
 }
 
 /// The attachments and XML files stored in the database.
-async fn write_files(pool: &PgPool, w: &mut Writer) -> anyhow::Result<()> {
+async fn write_files(tx: &mut sqlx::PgConnection, w: &mut Writer) -> anyhow::Result<()> {
     let mut attachments = sqlx::query_as::<_, (Uuid, Uuid, String, Vec<u8>)>(
         "SELECT id, purchase_invoice_id, file_name, data FROM purchase_invoice_attachments
          ORDER BY created_at, id",
     )
-    .fetch(pool);
+    .fetch(&mut *tx);
     while let Some((id, invoice, name, data)) = attachments.try_next().await? {
         w.file(
             &format!(
@@ -327,7 +422,8 @@ async fn write_files(pool: &PgPool, w: &mut Writer) -> anyhow::Result<()> {
             "SELECT id, xml FROM {} WHERE xml IS NOT NULL ORDER BY created_at, id",
             quote_ident(table)
         );
-        let mut rows = sqlx::query_as::<_, (Uuid, String)>(sqlx::AssertSqlSafe(sql)).fetch(pool);
+        let mut rows =
+            sqlx::query_as::<_, (Uuid, String)>(sqlx::AssertSqlSafe(sql)).fetch(&mut *tx);
         while let Some((id, xml)) = rows.try_next().await? {
             w.file(&format!("{folder}/{id}.xml"), xml.as_bytes())?;
         }
@@ -335,25 +431,26 @@ async fn write_files(pool: &PgPool, w: &mut Writer) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The PDFs of the final sales invoices and credit notes, as printed;
-/// the ones that fail are listed in the manifest.
+/// The PDFs of the sales invoices and credit notes final in the snapshot,
+/// as printed (a final invoice no longer changes), each named after its id
+/// so no two share a name; the ones that fail are listed in the manifest.
 async fn write_pdfs<A: AppStateInterface>(
     app: &Arc<A>,
     claims: &Claims,
-    pool: &PgPool,
+    tx: &mut sqlx::PgConnection,
     w: &mut Writer,
 ) -> anyhow::Result<Vec<Value>> {
     use crate::tenant::invoices::service::InvoicesService;
     let ids: Vec<Uuid> = sqlx::query_scalar(
         "SELECT id FROM invoices WHERE status = 'final' ORDER BY year, kind, number",
     )
-    .fetch_all(pool)
+    .fetch_all(&mut *tx)
     .await?;
     let service = crate::common::service::BaseService::new(Some(claims), app.clone());
     let mut failed = Vec::new();
     for id in ids {
         match service.print(id).await {
-            Ok((pdf, name)) => w.file(&format!("pdf/invoices/{}", safe_name(&name)), &pdf)?,
+            Ok((pdf, name)) => w.file(&format!("pdf/invoices/{id}_{}", safe_name(&name)), &pdf)?,
             Err(e) => failed.push(json!({ "invoice_id": id, "error": e.to_string() })),
         }
     }
@@ -361,6 +458,7 @@ async fn write_pdfs<A: AppStateInterface>(
 }
 
 /// Makes the ZIP of an export at `path` (through a `.part` file).
+#[allow(clippy::too_many_arguments)]
 pub async fn build<A: AppStateInterface>(
     app: &Arc<A>,
     claims: &Claims,
@@ -369,6 +467,7 @@ pub async fn build<A: AppStateInterface>(
     export: Uuid,
     path: &Path,
     with_pdfs: bool,
+    scope: Scope,
 ) -> anyhow::Result<Built> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -392,13 +491,20 @@ pub async fn build<A: AppStateInterface>(
     };
     let started = Utc::now();
     let result = async {
-        let tables = write_tables(pool, &mut w).await?;
-        write_files(pool, &mut w).await?;
+        // One snapshot for the tables, the files and the list of PDFs.
+        let mut tx = pool.begin().await?;
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .execute(&mut *tx)
+            .await?;
+        let mut left = Vec::new();
+        let tables = write_tables(&mut tx, &mut w, scope, &mut left).await?;
+        write_files(&mut tx, &mut w).await?;
         let pdf_failures = if with_pdfs {
-            write_pdfs(app, claims, pool, &mut w).await?
+            write_pdfs(app, claims, &mut tx, &mut w).await?
         } else {
             Vec::new()
         };
+        tx.commit().await?;
         w.finish()?;
         let manifest = json!({
             "format": "obvia-data-export",
@@ -409,7 +515,13 @@ pub async fn build<A: AppStateInterface>(
             "started_at": started,
             "finished_at": Utc::now(),
             "csv": { "separator": ",", "encoding": "UTF-8", "line_end": "CRLF", "header": true },
-            "excluded_tables": EXCLUDED_TABLES,
+            "scope": scope,
+            "excluded_tables": left,
+            "rewritten_columns": REWRITTEN
+                .iter()
+                .map(|(t, c, _)| json!({ "table": t, "column": c,
+                    "reason": "user name, password, query string and fragment removed" }))
+                .collect::<Vec<_>>(),
             "tables": tables,
             "files": w.files,
             "pdf_failures": pdf_failures,
@@ -499,33 +611,72 @@ pub async fn list(pool: &PgPool, actor: Uuid) -> sqlx::Result<Vec<ExportView>> {
     .await
 }
 
-/// After this long a running export was interrupted (a restart).
-const INTERRUPTED_AFTER_HOURS: i32 = 6;
+/// A running export writes its heartbeat this often.
+pub const HEARTBEAT: Duration = Duration::from_secs(60);
+/// A running export whose heartbeat is older than this was interrupted (a
+/// restart); a long export that is alive is never taken for a dead one.
+const INTERRUPTED_AFTER_MINUTES: i32 = 15;
 
-/// Marks expired exports and deletes their files; marks interrupted ones
-/// failed.
-pub async fn clean_up(pool: &PgPool, export_dir: &str, tenant: Uuid) -> sqlx::Result<()> {
-    let expired: Vec<Uuid> = sqlx::query_scalar(
-        "UPDATE data_exports SET status = 'expired'
-         WHERE status = 'done' AND expires_at <= now() RETURNING id",
-    )
-    .fetch_all(pool)
-    .await?;
-    for id in expired {
-        let path = zip_path(export_dir, tenant, id);
-        if let Err(e) = std::fs::remove_file(&path)
-            && e.kind() != std::io::ErrorKind::NotFound
-        {
-            tracing::warn!(%tenant, export = %id, "expired export not deleted: {e}");
-        }
+fn remove(path: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
+}
+
+/// Marks expired and interrupted exports; deletes the files of every
+/// export that is not done and live (again at every run, so a removal
+/// that failed is tried again), and any file in the company's folder that
+/// belongs to no export.
+pub async fn clean_up(pool: &PgPool, export_dir: &str, tenant: Uuid) -> sqlx::Result<()> {
     sqlx::query(
-        "UPDATE data_exports SET status = 'failed', error = 'interrupted', finished_at = now()
-         WHERE status = 'running' AND created_at < now() - make_interval(hours => $1)",
+        "UPDATE data_exports SET status = 'expired'
+         WHERE status = 'done' AND expires_at <= now()",
     )
-    .bind(INTERRUPTED_AFTER_HOURS)
     .execute(pool)
     .await?;
+    sqlx::query(
+        "UPDATE data_exports SET status = 'failed', error = 'interrupted', finished_at = now()
+         WHERE status = 'running'
+           AND coalesce(heartbeat_at, created_at) < now() - make_interval(mins => $1)",
+    )
+    .bind(INTERRUPTED_AFTER_MINUTES)
+    .execute(pool)
+    .await?;
+    let (keep, running): (Vec<Uuid>, Vec<Uuid>) = {
+        let rows: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, status FROM data_exports WHERE status IN ('done', 'running')",
+        )
+        .fetch_all(pool)
+        .await?;
+        let keep = rows.iter().filter(|r| r.1 == "done").map(|r| r.0).collect();
+        let running = rows
+            .iter()
+            .filter(|r| r.1 == "running")
+            .map(|r| r.0)
+            .collect();
+        (keep, running)
+    };
+    let dir = company_dir(export_dir, tenant);
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        let id = name
+            .split('.')
+            .next()
+            .and_then(|stem| Uuid::parse_str(stem).ok());
+        let wanted = match id {
+            // The ZIP of a live export, and the part file of a running one.
+            Some(id) if name.ends_with(".zip") => keep.contains(&id),
+            Some(id) if name.ends_with(".zip.part") => running.contains(&id),
+            _ => false,
+        };
+        if !wanted && let Err(e) = remove(&entry.path()) {
+            tracing::warn!(%tenant, file = %name, "export file not deleted: {e}");
+        }
+    }
     Ok(())
 }
 
@@ -549,9 +700,9 @@ pub async fn begin(pool: &PgPool, actor: Uuid) -> sqlx::Result<Option<Uuid>> {
         .await?;
     let running: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM data_exports WHERE status = 'running'
-                        AND created_at >= now() - make_interval(hours => $1))",
+                        AND coalesce(heartbeat_at, created_at) >= now() - make_interval(mins => $1))",
     )
-    .bind(INTERRUPTED_AFTER_HOURS)
+    .bind(INTERRUPTED_AFTER_MINUTES)
     .fetch_one(&mut *tx)
     .await?;
     if running {
@@ -568,6 +719,7 @@ pub async fn begin(pool: &PgPool, actor: Uuid) -> sqlx::Result<Option<Uuid>> {
 }
 
 /// Makes the export and records the outcome.
+#[allow(clippy::too_many_arguments)]
 pub async fn run<A: AppStateInterface>(
     app: Arc<A>,
     claims: Claims,
@@ -575,10 +727,34 @@ pub async fn run<A: AppStateInterface>(
     tenant: Uuid,
     export: Uuid,
     with_pdfs: bool,
+    scope: Scope,
 ) {
     let config = app.config().integrations().clone();
     let path = zip_path(&config.export_dir, tenant, export);
-    let result = build(&app, &claims, &pool, tenant, export, &path, with_pdfs).await;
+    // The heartbeat while the export is made (see clean_up).
+    let beat = {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let mut timer = tokio::time::interval(HEARTBEAT);
+            loop {
+                timer.tick().await;
+                if let Err(e) = sqlx::query(
+                    "UPDATE data_exports SET heartbeat_at = now() WHERE id = $1 AND status = 'running'",
+                )
+                .bind(export)
+                .execute(&*pool)
+                .await
+                {
+                    tracing::warn!(%export, "export heartbeat not written: {e}");
+                }
+            }
+        })
+    };
+    let result = build(
+        &app, &claims, &pool, tenant, export, &path, with_pdfs, scope,
+    )
+    .await;
+    beat.abort();
     let outcome = match result {
         Ok(built) => {
             tracing::info!(%tenant, %export, bytes = built.size, "data export made");
@@ -700,6 +876,28 @@ mod tests {
         assert!(excluded_column("webhook_subscriptions", "secret"));
         assert!(!excluded_column("customers", "name"));
         assert!(!excluded_column("api_keys", "prefix"));
+    }
+
+    #[test]
+    fn webhook_urls_lose_credentials_query_and_fragment() {
+        assert_eq!(
+            strip_url("https://shop:pw@example.com:8443/hook/x?token=t&a=b#f"),
+            "https://example.com:8443/hook/x"
+        );
+        assert_eq!(strip_url("https://example.com/h"), "https://example.com/h");
+        assert_eq!(strip_url("not a url"), "");
+    }
+
+    #[test]
+    fn only_the_bedrijfsbeheerder_export_holds_people_and_the_access_log() {
+        assert_eq!(Scope::of(true), Scope::Full);
+        assert_eq!(Scope::of(false), Scope::WithoutPeople);
+        for table in ["users", "access_audit"] {
+            assert!(left_out(table, Scope::Full).is_none(), "{table}");
+            assert!(left_out(table, Scope::WithoutPeople).is_some(), "{table}");
+        }
+        assert!(left_out("customers", Scope::WithoutPeople).is_none());
+        assert!(left_out("idempotency_keys", Scope::Full).is_some());
     }
 
     #[test]

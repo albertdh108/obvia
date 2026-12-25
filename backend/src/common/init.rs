@@ -106,10 +106,7 @@ pub fn spawn_core_jobs<A: AppStateInterface>(app_state: Arc<A>) {
 /// the routes of the other crates into [`core_routes`] before the layers
 /// (ADR 0017).
 pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
-    with_layers(crate::integrations::layers(
-        core_routes(app_state.clone()),
-        app_state,
-    ))
+    with_layers(crate::integrations::internal_layers(core_routes(app_state)))
 }
 
 /// The layers every route of the API gets: translation of messages, the

@@ -31,7 +31,12 @@
 //!    answer delivers, anything else retries with exponential backoff and
 //!    after `webhook_max_attempts` marks the delivery dead (the next one
 //!    goes on). A later delivery of a subscription waits while an earlier
-//!    one is due again: in order per subscription, at least once.
+//!    one is due again: at least once, in the order of the outbox ids per
+//!    subscription. That is the order the events were written, not
+//!    always the order their transactions committed (best effort, see
+//!    `docs/webhooks.md`). The integration's permission is checked again
+//!    before each delivery is sent. Up to [`PARALLEL_COMPANIES`] companies
+//!    are worked on at the same time.
 //! 3. **clean up**: dispatched events after 7 days, delivered and dead
 //!    deliveries after 30.
 //!
@@ -42,6 +47,7 @@
 //! checked address, without redirects or proxy.
 
 use chrono::{DateTime, Utc};
+use futures_util::StreamExt;
 use hmac::{Hmac, Mac};
 use obvia::access::repository::AccessRepository;
 use obvia::common::AppStateInterface;
@@ -55,6 +61,13 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use uuid::Uuid;
+
+/// The error of a delivery its integration may no longer see.
+pub const WITHDRAWN: &str = "not sent: the integration may no longer see this event";
+
+/// The companies worked on at the same time, so one slow endpoint does not
+/// hold up the others.
+pub const PARALLEL_COMPANIES: usize = 4;
 
 /// The signature header: `t=<unix seconds>,v1=<hex HMAC-SHA256>`.
 pub const SIGNATURE_HEADER: &str = "Obvia-Signature";
@@ -102,6 +115,15 @@ pub fn forbidden_ip(ip: IpAddr) -> bool {
             if s[0] == 0x64 && s[1] == 0xff9b && s[2..6] == [0, 0, 0, 0] {
                 let o = v6.octets();
                 return forbidden_v4(Ipv4Addr::new(o[12], o[13], o[14], o[15]));
+            }
+            // Tunnels that reach IPv4 or local NAT64 networks: 6to4
+            // (2002::/16), Teredo (2001::/32), local-use NAT64
+            // (64:ff9b:1::/48). None is a webhook address.
+            if s[0] == 0x2002
+                || (s[0] == 0x2001 && s[1] == 0)
+                || (s[0] == 0x64 && s[1] == 0xff9b && s[2] == 1)
+            {
+                return true;
             }
             v6.is_loopback()
                 || v6.is_unspecified()
@@ -368,8 +390,8 @@ type DueRow = (Uuid, String, Value, i32, DateTime<Utc>);
 /// Sends the due deliveries of every subscription; how many were
 /// delivered.
 pub async fn send_due(pool: &PgPool, config: &IntegrationsConfig) -> sqlx::Result<u64> {
-    let subscriptions: Vec<(Uuid, String, String)> = sqlx::query_as(
-        "SELECT DISTINCT s.id, s.url, s.secret FROM webhook_subscriptions s
+    let subscriptions: Vec<(Uuid, String, String, Uuid)> = sqlx::query_as(
+        "SELECT DISTINCT s.id, s.url, s.secret, s.integration_id FROM webhook_subscriptions s
          JOIN webhook_deliveries d ON d.subscription_id = s.id AND d.status = 'pending'
          JOIN integrations i ON i.id = s.integration_id
          WHERE s.active AND s.deleted_at IS NULL AND i.active",
@@ -377,7 +399,17 @@ pub async fn send_due(pool: &PgPool, config: &IntegrationsConfig) -> sqlx::Resul
     .fetch_all(pool)
     .await?;
     let mut delivered = 0;
-    for (subscription, url, sealed) in subscriptions {
+    for (subscription, url, sealed, integration) in subscriptions {
+        // The integration's roles now, not at dispatch: a role taken away,
+        // or a delivery sent again by hand, sends nothing it may no longer
+        // see.
+        let granted = match pool.check(integration).await {
+            Ok((granted, _)) => granted,
+            Err(e) => {
+                tracing::warn!(%subscription, "permissions of an integration not read: {e}");
+                continue;
+            }
+        };
         let secret = match obvia::common::secrets::installed().open(subscription, &sealed) {
             Ok(secret) => secret,
             Err(e) => {
@@ -397,6 +429,18 @@ pub async fn send_due(pool: &PgPool, config: &IntegrationsConfig) -> sqlx::Resul
             // In order: a later delivery waits for an earlier one.
             if next_attempt_at > Utc::now() {
                 break;
+            }
+            if granted.all || permission_for(&event_type).is_none_or(|p| !granted.allows(p)) {
+                sqlx::query(
+                    "UPDATE webhook_deliveries SET status = 'dead', last_attempt_at = now(),
+                         last_error = $2
+                     WHERE id = $1",
+                )
+                .bind(id)
+                .bind(WITHDRAWN)
+                .execute(pool)
+                .await?;
+                continue;
             }
             let bytes = serde_json::to_vec(&body).unwrap_or_default();
             let attempt = send(config, &url, &secret, &event_type, id, &bytes).await;
@@ -486,16 +530,21 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
         }
     };
     let config = app_state.config().integrations().clone();
-    for tenant in tenants {
-        let Ok(pool) = app_state.get_tenant_pool(tenant.id) else {
-            continue;
-        };
-        // ADR 0017: the job skips a company where the module is not active.
-        if !obvia::modules::repository::is_active(&pool, obvia::integrations::MODULE_ID).await {
-            continue;
-        }
-        run_company(&pool, tenant.id, &config).await;
-    }
+    let config = &config;
+    futures_util::stream::iter(tenants)
+        .for_each_concurrent(PARALLEL_COMPANIES, |tenant| async move {
+            let Ok(pool) = app_state.get_tenant_pool(tenant.id) else {
+                return;
+            };
+            // ADR 0017: the job sends nothing in a company where the module
+            // is not active, but its old log is still cleaned up.
+            if obvia::modules::repository::is_active(&pool, obvia::integrations::MODULE_ID).await {
+                run_company(&pool, tenant.id, config).await;
+            } else if let Err(e) = clean_up(&pool).await {
+                tracing::warn!(tenant = %tenant.id, "webhook log not cleaned up: {e}");
+            }
+        })
+        .await;
 }
 
 /// Starts the task.
@@ -563,6 +612,9 @@ mod tests {
             "::ffff:169.254.169.254",
             "64:ff9b::a9fe:a9fe",
             "2001:db8::1",
+            "2002:a9fe:a9fe::1",
+            "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+            "64:ff9b:1::a00:1",
         ] {
             assert!(forbidden_ip(bad.parse().unwrap()), "{bad}");
         }
@@ -571,6 +623,7 @@ mod tests {
             "1.1.1.1",
             "2606:4700:4700::1111",
             "::ffff:8.8.8.8",
+            "2001:4860:4860::8888",
         ] {
             assert!(!forbidden_ip(good.parse().unwrap()), "{good}");
         }

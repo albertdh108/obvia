@@ -6474,4 +6474,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Er loopt al een export",
         fr: "Un export est déjà en cours",
     },
+    Entry {
+        hu: "API-kulccsal csak az /api/v1 útvonalai érhetők el",
+        en: "An API key only works on the routes of /api/v1",
+        nl: "Een API-sleutel werkt alleen op de routes van /api/v1",
+        fr: "Une clé API ne fonctionne que sur les routes de /api/v1",
+    },
+    Entry {
+        hu: "Az ezzel az Idempotency-Key kulccsal küldött kérés eredménye ismeretlen; ellenőrizze, mielőtt új kulccsal újra elküldi",
+        en: "The outcome of the request sent with this Idempotency-Key is unknown; check before sending it again with a new key",
+        nl: "De uitkomst van het verzoek met deze Idempotency-Key is onbekend; controleer voor u het opnieuw verstuurt met een nieuwe sleutel",
+        fr: "Le résultat de la requête envoyée avec cette Idempotency-Key est inconnu ; vérifiez avant de la renvoyer avec une nouvelle clé",
+    },
 ];

@@ -38,23 +38,19 @@ mod tests;
 
 /// Every route of the API, without the `/api` prefix and the API docs.
 pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
-    layered(module_routes(app_state.clone()), app_state)
+    obvia::common::init::with_layers(obvia::integrations::internal_layers(module_routes(
+        app_state,
+    )))
 }
 
 /// The public routes of version 1 (ADR 0018), without the `/api/v1`
 /// prefix: the same handlers and layers, limited to
 /// `obvia::integrations::v1::PUBLIC_V1`.
 pub fn v1_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
-    layered(
+    obvia::common::init::with_layers(obvia::integrations::v1_layers(
         obvia::integrations::v1::only_v1(module_routes(app_state.clone())),
         app_state,
-    )
-}
-
-/// The layers of every route: the integration API (API keys,
-/// idempotency), then translation, security headers and tracing.
-fn layered<A: AppStateInterface>(router: Router, app_state: Arc<A>) -> Router {
-    obvia::common::init::with_layers(obvia::integrations::layers(router, app_state))
+    ))
 }
 
 /// The routes of the core and of every module crate built in, without

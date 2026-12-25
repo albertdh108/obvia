@@ -549,3 +549,91 @@ async fn the_job_refuses_internal_targets_without_the_development_setting() {
     .await;
     assert!(attempt.error.unwrap().contains("non-public"));
 }
+
+/// Review of 25 Dec 2026: nothing is written while the module is off for
+/// the company; invoice.paid is sent once per invoice, also after the
+/// outbox was purged.
+#[tokio::test]
+#[ignore]
+async fn no_event_while_the_module_is_off_and_invoice_paid_only_once() {
+    let Some(pool) = pool().await else { return };
+    let shop = integration(&pool, "Shop", &["verkoper"]).await;
+    subscribe(
+        &pool,
+        shop,
+        "http://127.0.0.1:9/hook",
+        &["contact.created", "invoice.paid", "credit_note.finalized"],
+        true,
+    )
+    .await
+    .unwrap();
+    let switch = |on: bool| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO company_modules (module, active) VALUES ('integrations', $1)
+                 ON CONFLICT (module) DO UPDATE SET active = $1",
+            )
+            .bind(on)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    };
+    switch(false).await;
+    new_contact(&pool, "While off").await;
+    assert!(events(&pool, "contact.created").await.is_empty());
+    switch(true).await;
+    let customer = new_contact(&pool, "While on").await;
+    assert_eq!(events(&pool, "contact.created").await.len(), 1);
+
+    // A final invoice of 100 and a final credit note of 100 that settles
+    // it. The guards of finalizing are switched off to write them directly;
+    // the outbox trigger stays on.
+    let (invoice, credit) = (Uuid::now_v7(), Uuid::now_v7());
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO accounting_fiscal_years (id, name, start_date, end_date, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000f2026', '2026', '2026-01-01', '2026-12-31', '{ADMIN}');
+         INSERT INTO accounting_journals (id, code, name, journal_type, created_by_id)
+         VALUES ('00000000-0000-0000-0000-00000000000a', 'VERX', 'Sales', 'sale', '{ADMIN}');
+         INSERT INTO accounting_entries (id, journal_id, fiscal_year_id, entry_date, created_by_id)
+         VALUES ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-00000000000a',
+                 '00000000-0000-0000-0000-0000000f2026', '2026-06-01', '{ADMIN}'),
+                ('00000000-0000-0000-0000-0000000e0002', '00000000-0000-0000-0000-00000000000a',
+                 '00000000-0000-0000-0000-0000000f2026', '2026-06-02', '{ADMIN}');
+         ALTER TABLE invoices DISABLE TRIGGER USER;
+         ALTER TABLE invoices ENABLE TRIGGER outbox_invoices;
+         INSERT INTO invoices (id, kind, number, year, customer_id, invoice_date, due_date, language,
+                               status, structured_reference, seller, customer, total_net, total_vat,
+                               total, journal_entry_id, finalized_at, credited_invoice_id, created_by_id)
+         VALUES ('{invoice}', 'invoice', 1, 2026, '{customer}', '2026-06-01', '2026-07-01', 'nl', 'final',
+                 'r1', '{{}}', '{{}}', 100, 0, 100, '00000000-0000-0000-0000-0000000e0001', now(), NULL,
+                 '{ADMIN}'),
+                ('{credit}', 'credit_note', NULL, NULL, '{customer}', '2026-06-02', '2026-06-02', 'nl',
+                 'draft', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{invoice}', '{ADMIN}');
+         UPDATE invoices SET status = 'final', number = 2, year = 2026, structured_reference = 'r2',
+                seller = '{{}}', customer = '{{}}', total_net = 100, total_vat = 0, total = 100,
+                journal_entry_id = '00000000-0000-0000-0000-0000000e0002', finalized_at = now()
+          WHERE id = '{credit}';
+         ALTER TABLE invoices ENABLE TRIGGER USER;"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(events(&pool, "credit_note.finalized").await.len(), 1);
+    let paid = events(&pool, "invoice.paid").await;
+    assert_eq!(paid.len(), 1);
+    assert_eq!(paid[0]["id"], invoice.to_string());
+
+    // The outbox purged (the job's clean-up): still once.
+    sqlx::query("DELETE FROM outbox_events")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("SELECT outbox_invoice_paid($1)")
+        .bind(invoice)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(events(&pool, "invoice.paid").await.is_empty());
+}

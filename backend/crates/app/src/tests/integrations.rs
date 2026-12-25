@@ -254,8 +254,10 @@ async fn the_routes_refuse_keys_on_admin_and_self_service_routes() {
     assert!(checked > 10);
 }
 
-/// The key layer: a malformed key or a key of an unknown company gets 401
-/// with one message, whatever the reason.
+/// The key layer of `/api/v1`: a malformed key or a key of an unknown
+/// company gets 401 with one message, whatever the reason. Under `/api`
+/// (the screens' routes) any key is refused with 403 before it is looked
+/// up.
 #[tokio::test]
 async fn the_key_layer_refuses_unknown_and_malformed_keys() {
     use obvia::common::config::tests::test_app_config_builder;
@@ -267,21 +269,42 @@ async fn the_key_layer_refuses_unknown_and_malformed_keys() {
     state
         .expect_get_tenant_pool()
         .returning(|_| Err(RepositoryError::Custom("no such company".into())));
-    let app = Router::new().nest("/api", crate::api_routes(std::sync::Arc::new(state)));
+    let state = std::sync::Arc::new(state);
+    let app = Router::new()
+        .nest("/api/v1", crate::v1_routes(state.clone()))
+        .nest("/api", crate::api_routes(state));
     let well_formed = obvia::integrations::keys::generate(Uuid::now_v7()).token;
-    for token in ["obv_nonsense", well_formed.as_str()] {
-        let request = Request::builder()
-            .uri("/api/customers/list")
-            .header("Authorization", format!("Bearer {token}"))
-            .body(Body::empty())
-            .unwrap();
-        let response = app.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{token}");
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let body: Value = serde_json::from_slice(&bytes).unwrap();
-        assert_eq!(body["error"]["code"], "invalid_api_key");
+    for (uri, status, code) in [
+        (
+            "/api/v1/customers/list",
+            StatusCode::UNAUTHORIZED,
+            "invalid_api_key",
+        ),
+        (
+            "/api/customers/list",
+            StatusCode::FORBIDDEN,
+            "api_key_only_v1",
+        ),
+        (
+            "/api/integrations/list",
+            StatusCode::FORBIDDEN,
+            "api_key_only_v1",
+        ),
+    ] {
+        for token in ["obv_nonsense", well_formed.as_str()] {
+            let request = Request::builder()
+                .uri(uri)
+                .header("Authorization", format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), status, "{uri} {token}");
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body: Value = serde_json::from_slice(&bytes).unwrap();
+            assert_eq!(body["error"]["code"], code, "{uri}");
+        }
     }
 }
 
@@ -433,8 +456,9 @@ async fn v1_serves_its_routes_and_no_other() {
 // ---------------------------------------------------------------------------
 
 /// The idempotency layer is in front of the create routes of contacts,
-/// quotes, sales orders and invoices, under `/api` and `/api/v1`: a
-/// malformed key is refused before anything runs. The layer itself is
+/// quotes, sales orders and invoices under `/api/v1` (a malformed key is
+/// refused before anything runs), and not under `/api`, where no response
+/// is ever stored. The layer itself is
 /// tested on a company database (`obvia::integrations::idempotency`) and
 /// in the E2E suite.
 #[tokio::test]
@@ -469,12 +493,20 @@ async fn the_create_routes_pass_the_idempotency_layer() {
             if !full_build && response.status() == StatusCode::NOT_FOUND {
                 continue;
             }
-            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{prefix}{path}");
+            let status = response.status();
             let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
                 .await
                 .unwrap();
-            let body: Value = serde_json::from_slice(&bytes).unwrap();
-            assert_eq!(body["error"]["code"], "invalid_idempotency_key");
+            let body: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+            if prefix == "/api/v1" {
+                assert_eq!(status, StatusCode::BAD_REQUEST, "{prefix}{path}");
+                assert_eq!(body["error"]["code"], "invalid_idempotency_key");
+            } else {
+                assert_ne!(
+                    body["error"]["code"], "invalid_idempotency_key",
+                    "{prefix}{path}"
+                );
+            }
         }
     }
 }
