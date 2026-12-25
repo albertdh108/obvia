@@ -1,0 +1,4 @@
+The first snapshot of /api/v1 (ADR 0018, point 9 of the plan, 25 Dec 2026):
+main has no snapshot yet, so there is no previous contract to compare with.
+Remove this file in the first commit after the snapshot is on main
+(testing/builds/v1_baseline.sh refuses it once a baseline exists).

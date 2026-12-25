@@ -7,8 +7,8 @@ commands.
 | Job | What it runs |
 |---|---|
 | Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev` (screens) and `npm audit` (E2E suite), `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
-| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests); "API v1 against main": the document of `/api/v1` against the snapshot `backend/testing/openapi-v1.json` on `main`, so a branch that rewrites its own snapshot still fails on a breaking change (ADR 0018, `integrations.md`, "Versioning") |
-| Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `cargo test -p obvia-app --lib --no-default-features --features be` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build); the reduced builds hold no module crate |
+| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests); "API v1 against the baseline": the document of `/api/v1` against the snapshot `backend/testing/openapi-v1.json` of the baseline commit, so a commit that rewrites its own snapshot still fails on a breaking change (ADR 0018, `integrations.md`, "Versioning"; below) |
+| Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `--features purchase-orders` (purchase orders on the core, without integrations); `cargo test -p obvia-app --lib` in the core build, `--features be` and `--features purchase-orders` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build; the pilot `tests::integrations::pilot_matrix` runs in each); "Module crates of the builds": `backend/testing/builds/check_builds.py` (below) |
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container, the restore test included (`backup.md`, "The restore test") |
 | Upgrade | `backend/testing/migration/upgrade_test.sh`: databases of an older release with sample data, brought up to this version by the server ("Migration" below) |
 | E2E | the Playwright suite in `e2e/` against the debug server, the built frontend (`vite preview`) and a PostgreSQL 18 service container ("E2E" below) |
@@ -143,3 +143,38 @@ dropped and created). Locally, from the repository root:
 keeps the Playwright report, the traces and the server log as the artifact
 `e2e-report` for a week. A run needs a fresh main database: run
 `write-config.sh` again before the next one.
+
+## API v1 against the baseline
+
+`backend/testing/builds/v1_baseline.sh` picks the commit whose snapshot
+of `/api/v1` is the contract, fetches it when it is not there (the job
+checks out the whole history), and runs
+`tests::integrations::v1_has_no_breaking_change` against it.
+
+| Event | Baseline |
+|---|---|
+| pull request | the base commit of the pull request |
+| push to main | the commit before the push (`github.event.before`) |
+| push to another branch | the merge base with `origin/main` |
+
+| Baseline | Result |
+|---|---|
+| has a snapshot | compared; a snapshot that cannot be read fails, and so does the bootstrap file below |
+| has no snapshot | fails, unless `backend/testing/openapi-v1.bootstrap` exists: the explicit first snapshot. Remove that file in the first commit after the snapshot is on main |
+
+`--self-test` (run in CI first) builds a repository in which a commit
+removes an operation and rewrites its snapshot, and checks that both a
+pull request and a push to main refuse it, and the bootstrap rules.
+
+## Module crates of the builds
+
+`backend/testing/builds/check_builds.py` reads the optional module
+crates and the features of `obvia-app` from `cargo metadata` (no hand
+list), resolves the normal dependencies of each build (`cargo tree`: core,
+`be`, `be,be-intervat`, `purchase-orders`, full) and compares by package
+id: a build holds exactly the module crates its features enable.
+`--self-test` checks that `obvia-integrations` pulled into the core build
+is refused. Run both locally from `backend`:
+
+    python3 testing/builds/check_builds.py --self-test
+    python3 testing/builds/check_builds.py

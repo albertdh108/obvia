@@ -291,6 +291,10 @@ async fn the_key_layer_refuses_unknown_and_malformed_keys() {
             "api_key_only_v1",
         ),
     ] {
+        // The routes of the integrations module are not in every build.
+        if uri.starts_with("/api/integrations/") && !cfg!(feature = "integrations") {
+            continue;
+        }
         for token in ["obv_nonsense", well_formed.as_str()] {
             let request = Request::builder()
                 .uri(uri)
@@ -361,11 +365,10 @@ fn v1_has_no_breaking_change() {
         return;
     }
     let base = match std::env::var_os(BASE) {
-        Some(file) => match std::fs::read_to_string(&file) {
-            Ok(text) => text,
-            // The base branch has no snapshot yet.
-            Err(_) => return,
-        },
+        // Set by testing/builds/v1_baseline.sh only when a baseline exists:
+        // then it must be read.
+        Some(file) => std::fs::read_to_string(&file)
+            .unwrap_or_else(|e| panic!("the baseline {file:?} cannot be read: {e}")),
         None => std::fs::read_to_string(snapshot_path()).unwrap(),
     };
     let base: Value = serde_json::from_str(&base).unwrap();
@@ -509,4 +512,399 @@ async fn the_create_routes_pass_the_idempotency_layer() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// The pilot of issue 10: one operation through every build and company
+// state (docs/integrations.md, "Why a published operation is not access")
+// ---------------------------------------------------------------------------
+
+const PILOT: &str = "/purchase_orders/list";
+
+/// The expectation of the pilot, from the build alone: neither the router
+/// nor the OpenAPI document decides it, so leaving the module out of both
+/// in the same way still fails.
+fn pilot_built() -> bool {
+    cfg!(feature = "purchase-orders")
+}
+
+/// A key in front of the pilot's router: claims as the key layer leaves
+/// them, the company `company` behind the checker. The database is not in
+/// this test, so a request that passes every check reaches the handler,
+/// which answers that the company database is not there.
+async fn pilot_send(
+    v1: &Router,
+    company: std::sync::Arc<CompanyDb>,
+    scopes: &[(&str, &str)],
+) -> (StatusCode, Value) {
+    let (integration, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let claims = claims_with(integration, tenant, scopes);
+    send_as_key(v1, company, "GET", &format!("/api/v1{PILOT}"), claims).await
+}
+
+fn pilot_v1() -> Router {
+    use obvia::common::config::tests::test_app_config_builder;
+    use obvia::common::error::RepositoryError;
+    let mut state = obvia::common::tests::MockAppState::new();
+    state
+        .expect_config()
+        .return_const(test_app_config_builder().build().unwrap());
+    state.expect_get_tenant_pool().returning(|_| {
+        Err(RepositoryError::Custom(
+            "no company database in this test".into(),
+        ))
+    });
+    // The handler reports the missing database to the administrator.
+    state.expect_send().returning(|_| Ok(None));
+    Router::new().nest("/api/v1", crate::v1_routes(std::sync::Arc::new(state)))
+}
+
+/// Past the gate, the permission and the key: the handler ran and found
+/// no company database (this test has none), so it answers 500.
+fn passed(status: StatusCode, body: &Value) -> bool {
+    status == StatusCode::INTERNAL_SERVER_ERROR && body["error"]["code"] != "module_inactive"
+}
+
+/// `GET /api/v1/purchase_orders/list` in this build (CI runs it in the core
+/// build, in core plus purchase orders without integrations, and in the
+/// full build):
+///
+/// | Build and company state | Expected |
+/// |---|---|
+/// | without purchase orders | 404, absent from both OpenAPI documents |
+/// | with purchase orders, off in A, on in B | A 404 `module_inactive`, B passes; the documents do not change |
+/// | integrations not built, or off for A | A's key 401 (`keys::verify`); a user token passes |
+/// | key without the read scope | 403; with the scope it passes |
+///
+/// The listing of B's orders only, a real key, and deactivation and
+/// reactivation keeping the data: `pilot_on_two_company_databases`.
+#[tokio::test]
+async fn pilot_matrix() {
+    crate::register_hooks();
+    let built = pilot_built();
+    assert!(
+        obvia::integrations::v1::PUBLIC_V1.contains(&("get", PILOT)),
+        "the pilot is a frozen operation"
+    );
+    // The documents.
+    let full = serde_json::to_value(crate::api_doc()).unwrap();
+    let in_api = full["paths"]
+        .get(format!("/api{PILOT}"))
+        .and_then(|i| i.get("get"))
+        .is_some();
+    let in_v1 = v1_json()["paths"]
+        .get(format!("/api/v1{PILOT}"))
+        .and_then(|i| i.get("get"))
+        .is_some();
+    assert_eq!((in_api, in_v1), (built, built), "the OpenAPI documents");
+    // The routers.
+    let v1 = pilot_v1();
+    let view = Permission::Grant(Module::PurchaseOrders, Action::View);
+    let expected = if built { Ok(view) } else { Err(()) };
+    for (router, path) in [
+        (&app(), format!("/api{PILOT}")),
+        (&v1, format!("/api/v1{PILOT}")),
+    ] {
+        let found = declared(router, "get", &path).await.map_err(|_| ());
+        assert_eq!(found, expected, "{path}");
+    }
+    let grant_view = || grant(&[("purchase_orders", "view")]);
+    let scope = [("purchase_orders", "view")];
+    if !built {
+        // Without the module the route is not there, whatever the company.
+        let (status, _) = pilot_send(&v1, CompanyDb::new(grant_view()), &scope).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    } else {
+        // Off in company A, on in company B.
+        let (status, body) = pilot_send(
+            &v1,
+            CompanyDb::without(grant_view(), &["purchase_orders"]),
+            &scope,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+        assert_eq!(body["error"]["code"], "module_inactive");
+        let (status, body) = pilot_send(&v1, CompanyDb::new(grant_view()), &scope).await;
+        assert!(passed(status, &body), "company B: {status} {body}");
+        // The documents do not depend on a company.
+        assert_eq!(serde_json::to_value(crate::api_doc()).unwrap(), full);
+        // The scopes of the key.
+        let (status, body) =
+            pilot_send(&v1, CompanyDb::new(grant_view()), &[("contacts", "view")]).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        assert_eq!(body["error"]["permission"], view.to_string());
+        // A user token of company A, no key.
+        let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+        let token = obvia::common::handler::tests::generate_valid_jwt(Some(user), Some(tenant));
+        let (status, body) = crate::tests::enforce::send_token(
+            &v1,
+            checker(CompanyDb::new(grant_view()), &[(user, tenant)]),
+            "GET",
+            &format!("/api/v1{PILOT}"),
+            &token,
+            None,
+        )
+        .await;
+        assert!(passed(status, &body), "user token: {status} {body}");
+    }
+    // The key itself: refused when the integrations module is not in the
+    // build or is off for the company, whatever the operation.
+    use obvia::integrations::keys::{KeyRow, hash, verify};
+    let row = |module_active| KeyRow {
+        id: Uuid::now_v7(),
+        integration_id: Uuid::now_v7(),
+        integration_name: "shop".into(),
+        secret_hash: hash("s"),
+        scopes: vec!["purchase_orders:view".into()],
+        ip_allowlist: Vec::new(),
+        expires_at: None,
+        revoked_at: None,
+        integration_active: true,
+        module_active,
+    };
+    let ip = std::net::IpAddr::from([192, 0, 2, 1]);
+    let now = chrono::Utc::now();
+    let integrations_built = cfg!(feature = "integrations");
+    assert_eq!(verify(&row(true), "s", ip, now).is_ok(), integrations_built);
+    assert_eq!(
+        verify(&row(false), "s", ip, now),
+        Err(obvia::integrations::keys::Rejected::ModuleInactive)
+    );
+}
+
+/// Every user is a member (the main database is not in the pilot).
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+struct AllMembers;
+
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+#[async_trait::async_trait]
+impl obvia::access::repository::MembershipRepository for AllMembers {
+    async fn is_active_member(
+        &self,
+        _user_id: Uuid,
+        _tenant_id: Uuid,
+    ) -> obvia::common::error::RepositoryResult<bool> {
+        Ok(true)
+    }
+    async fn company_members(
+        &self,
+        _tenant_id: Uuid,
+    ) -> obvia::common::error::RepositoryResult<obvia::access::repository::CompanyMembers> {
+        Ok(obvia::access::repository::CompanyMembers {
+            created_by: PILOT_USER,
+            members: Vec::new(),
+        })
+    }
+}
+
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+const PILOT_USER: Uuid = Uuid::from_u128(0x5e);
+
+/// One company of the pilot: a bedrijfsbeheerder, an integration with the
+/// Aankoper role, one supplier and one order whose vendor reference names
+/// the company. Returns a key with the read scope and one without.
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+async fn pilot_company(pool: &sqlx::PgPool, tenant: Uuid, name: &str) -> (String, String) {
+    use obvia::access::repository::AccessRepository;
+    let integration = Uuid::now_v7();
+    sqlx::query("INSERT INTO users (id, email) VALUES ($1, 'user@example.com')")
+        .bind(PILOT_USER)
+        .execute(pool)
+        .await
+        .unwrap();
+    pool.prepare(&obvia::access::repository::CompanyMembers {
+        created_by: PILOT_USER,
+        members: Vec::new(),
+    })
+    .await
+    .unwrap();
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO user_roles (user_id, role_id)
+           SELECT '{PILOT_USER}', id FROM roles WHERE key = 'bedrijfsbeheerder' ON CONFLICT DO NOTHING;
+         INSERT INTO users (id, email, kind)
+           VALUES ('{integration}', 'shop@integrations.invalid', 'integration');
+         INSERT INTO integrations (id, name, created_by_id) VALUES ('{integration}', 'Shop', '{PILOT_USER}');
+         INSERT INTO user_roles (user_id, role_id)
+           SELECT '{integration}', id FROM roles WHERE key = 'aankoper';
+         INSERT INTO customers (id, name, status, customer_type, is_customer, is_supplier, created_by_id)
+           VALUES ('{integration}', 'Supplier {name}', 'active', 'legal', false, true, '{PILOT_USER}');
+         INSERT INTO purchase_orders (number, year, supplier_id, order_date, planned_date,
+                                      vendor_reference, currency_code, language, created_by_id)
+           VALUES (1, 2027, '{integration}', '2027-01-04', '2027-01-11', 'order of {name}',
+                   'EUR', 'nl', '{PILOT_USER}');"
+    )))
+    .execute(pool)
+    .await
+    .unwrap();
+    let mut tokens = Vec::new();
+    for scopes in ["{purchase_orders:view}", "{contacts:view}"] {
+        let key = obvia::integrations::keys::generate(tenant);
+        sqlx::query(
+            "INSERT INTO api_keys (integration_id, name, prefix, secret_hash, scopes, created_by_id)
+             VALUES ($1, 'pilot', $2, $3, $4::text[], $5)",
+        )
+        .bind(integration)
+        .bind(&key.prefix)
+        .bind(&key.hash)
+        .bind(scopes)
+        .bind(PILOT_USER)
+        .execute(pool)
+        .await
+        .unwrap();
+        tokens.push(key.token);
+    }
+    (tokens[0].clone(), tokens[1].clone())
+}
+
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+async fn set_module(pool: &sqlx::PgPool, module: &str, active: bool) {
+    sqlx::query(
+        "INSERT INTO company_modules (module, active) VALUES ($1, $2)
+         ON CONFLICT (module) DO UPDATE SET active = EXCLUDED.active",
+    )
+    .bind(module)
+    .bind(active)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+/// The pilot on two real company databases (A and a copy, B), with real
+/// keys through the key layer: each key lists only its own company's
+/// orders; purchase orders off in A gives A 404 `module_inactive` and
+/// leaves B alone, and switching it on again shows the same order;
+/// integrations off in A refuses A's key with 401 while a user token of
+/// A still lists; a key without the read scope gets 403.
+#[cfg(all(feature = "purchase-orders", feature = "integrations"))]
+#[tokio::test]
+#[ignore = "needs a company database: backend/testing/db_tests.sh"]
+async fn pilot_on_two_company_databases() {
+    use obvia::common::config::tests::test_app_config_builder;
+    use obvia::common::error::RepositoryError;
+    use std::sync::Arc;
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    crate::register_hooks();
+    // Company B: a copy of A's empty database, made before A is opened.
+    let (server, name_a) = url.rsplit_once('/').unwrap();
+    let name_b = format!("{name_a}_b");
+    let admin = sqlx::PgPool::connect(&format!("{server}/postgres"))
+        .await
+        .unwrap();
+    for statement in [
+        format!("DROP DATABASE IF EXISTS {name_b} WITH (FORCE)"),
+        format!("CREATE DATABASE {name_b} TEMPLATE {name_a}"),
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+            .execute(&admin)
+            .await
+            .unwrap();
+    }
+    let a = sqlx::PgPool::connect(&url).await.unwrap();
+    let b = sqlx::PgPool::connect(&format!("{server}/{name_b}"))
+        .await
+        .unwrap();
+    let (ta, tb) = (Uuid::now_v7(), Uuid::now_v7());
+    let (key_a, key_a_contacts) = pilot_company(&a, ta, "A").await;
+    let (key_b, _) = pilot_company(&b, tb, "B").await;
+
+    let pools: Arc<Vec<(Uuid, sqlx::PgPool)>> = Arc::new(vec![(ta, a.clone()), (tb, b.clone())]);
+    let mut state = obvia::common::tests::MockAppState::new();
+    state
+        .expect_config()
+        .return_const(test_app_config_builder().build().unwrap());
+    let found = pools.clone();
+    state.expect_get_tenant_pool().returning(move |tenant| {
+        found
+            .iter()
+            .find(|(id, _)| *id == tenant)
+            .map(|(_, pool)| Arc::new(pool.clone()))
+            .ok_or_else(|| RepositoryError::Custom("no such company".into()))
+    });
+    let v1 = Router::new().nest("/api/v1", crate::v1_routes(Arc::new(state)));
+    let found = pools.clone();
+    let checker = obvia::access::check::Checker {
+        members: Arc::new(AllMembers),
+        company: Arc::new(move |tenant| {
+            found
+                .iter()
+                .find(|(id, _)| *id == tenant)
+                .map(|(_, pool)| {
+                    Arc::new(pool.clone())
+                        as Arc<dyn obvia::access::repository::AccessRepository + Send + Sync>
+                })
+                .ok_or_else(|| RepositoryError::Custom("no such company".into()))
+        }),
+        self_service_companies: true,
+        two_factor: obvia::access::check::TwoFactorPolicy::off(),
+    };
+    let list = |token: String| {
+        let (v1, checker) = (v1.clone(), checker.clone());
+        async move {
+            let (status, body) = crate::tests::enforce::send_token(
+                &v1,
+                checker,
+                "GET",
+                &format!("/api/v1{PILOT}"),
+                &token,
+                None,
+            )
+            .await;
+            let orders: Vec<String> = body["data"]
+                .as_array()
+                .map(|rows| {
+                    rows.iter()
+                        .map(|r| r["vendor_reference"].as_str().unwrap_or("?").to_string())
+                        .collect()
+                })
+                .unwrap_or_default();
+            (status, body["error"]["code"].clone(), orders)
+        }
+    };
+    let ok = |orders: &[&str]| {
+        (
+            StatusCode::OK,
+            Value::Null,
+            orders.iter().map(|o| o.to_string()).collect::<Vec<_>>(),
+        )
+    };
+    let user_a = obvia::common::handler::tests::generate_valid_jwt(Some(PILOT_USER), Some(ta));
+
+    assert_eq!(list(key_a.clone()).await, ok(&["order of A"]));
+    assert_eq!(list(key_b.clone()).await, ok(&["order of B"]));
+    let (status, code, _) = list(key_a_contacts).await;
+    assert_eq!((status, code), (StatusCode::FORBIDDEN, Value::Null));
+
+    // Purchase orders off in A, on in B; on again keeps A's order.
+    set_module(&a, "purchase_orders", false).await;
+    let (status, code, _) = list(key_a.clone()).await;
+    assert_eq!(
+        (status, code),
+        (StatusCode::NOT_FOUND, Value::from("module_inactive"))
+    );
+    assert_eq!(list(key_b.clone()).await, ok(&["order of B"]));
+    set_module(&a, "purchase_orders", true).await;
+    assert_eq!(list(key_a.clone()).await, ok(&["order of A"]));
+
+    // Integrations off in A: A's key is refused, a user token is not.
+    set_module(&a, "integrations", false).await;
+    let (status, code, _) = list(key_a.clone()).await;
+    assert_eq!(
+        (status, code),
+        (StatusCode::UNAUTHORIZED, Value::from("invalid_api_key"))
+    );
+    assert_eq!(list(user_a.clone()).await, ok(&["order of A"]));
+    assert_eq!(list(key_b.clone()).await, ok(&["order of B"]));
+    set_module(&a, "integrations", true).await;
+    assert_eq!(list(key_a).await, ok(&["order of A"]));
+
+    a.close().await;
+    b.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE IF EXISTS {name_b} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .unwrap();
 }

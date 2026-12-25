@@ -74,6 +74,9 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The baseline of version 1 is an older commit (docs/ci.md).
+          fetch-depth: 0
       - name: Rust toolchain
         run: |
           rustup toolchain install "$RUST_VERSION" --profile minimal -c rustfmt,clippy
@@ -102,18 +105,22 @@ jobs:
           echo "OBVIA_PAIN001_XSD=/tmp/pain.001.001.09.xsd" >> "$GITHUB_ENV"
       - run: cargo test --workspace --lib
       # Version 1 of the public API (ADR 0018): no breaking change against
-      # the snapshot on main, even when this branch rewrote its own.
-      - name: API v1 against main
+      # the snapshot of the baseline commit (the base of a pull request, the
+      # previous head of main on a push), even when this commit rewrote its
+      # own snapshot. Without a snapshot there, only with the bootstrap file
+      # (docs/ci.md, "API v1 against the baseline").
+      - name: API v1 against the baseline
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          git fetch --depth=1 origin main
-          if git show origin/main:backend/testing/openapi-v1.json > /tmp/openapi-v1-main.json; then
-            OBVIA_V1_BASE=/tmp/openapi-v1-main.json cargo test -p obvia-app --lib tests::integrations::v1_has_no_breaking_change
-          else
-            echo "main has no snapshot of version 1 yet"
-          fi
+          testing/builds/v1_baseline.sh --self-test
+          testing/builds/v1_baseline.sh "$RUNNER_TEMP/openapi-v1-base.json"
 
   reduced:
-    name: Reduced builds (core only, Belgian with and without Intervat)
+    name: Reduced builds (core only, Belgian with and without Intervat, purchase orders)
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -128,28 +135,40 @@ jobs:
         with:
           workspaces: backend
           key: reduced
-      # ADR 0017: the core alone, a Belgian accounting server, and the same
-      # with the Intervat XML. Clippy builds them and fails on a warning.
+      # ADR 0017: the core alone, a Belgian accounting server, the same
+      # with the Intervat XML, and the core with purchase orders only
+      # (without integrations). Clippy builds them and fails on a warning.
       - name: Core only
-        run: cargo clippy -p obvia-app --no-default-features -- -D warnings
+        run: cargo clippy -p obvia-app --all-targets --no-default-features -- -D warnings
       - name: Belgian, without Intervat XML
         run: cargo clippy -p obvia-app --no-default-features --features be -- -D warnings
       - name: Belgian, with Intervat XML
         run: cargo clippy -p obvia-app --no-default-features --features be,be-intervat -- -D warnings
-      # The tests of the application in the Belgian build: routes and API
+      - name: Purchase orders on the core, without integrations
+        run: cargo clippy -p obvia-app --all-targets --no-default-features --features purchase-orders -- -D warnings
+      # The tests of the application in the reduced builds: routes and API
       # document agree, every route declares a permission, the packs left
-      # out give no country rules. The full build runs them in the job
-      # above; one reduced build keeps this job short.
+      # out give no country rules, and the pilot of issue 10
+      # (tests::integrations::pilot_matrix) in each build. The full build
+      # runs them in the job above.
+      - name: Tests, core only
+        run: cargo test -p obvia-app --lib --no-default-features
       - name: Tests, Belgian without Intervat XML
         run: cargo test -p obvia-app --lib --no-default-features --features be
-      # No module crate comes back through another dependency.
-      - name: Dependency tree of the reduced builds
+      - name: Tests, purchase orders on the core
+        run: cargo test -p obvia-app --lib --no-default-features --features purchase-orders
+      # Each build holds exactly the module crates of its features: every
+      # optional crate of obvia-app (from cargo metadata, not a hand list),
+      # compared by package id with the resolved dependencies. The self-test
+      # proves the check refuses a module crate pulled into the core.
+      - name: Module crates of the builds
+        run: |
+          python3 testing/builds/check_builds.py --self-test
+          python3 testing/builds/check_builds.py
+      - name: roxmltree only in the builds that need it
         run: |
           for features in "" "be"; do
             tree=$(cargo tree -p obvia-app --no-default-features ${features:+--features $features} -e normal --prefix none)
-            if echo "$tree" | grep -E '^obvia-(followup|payments|stock-valuation|assets|sales-orders|partner-reports|vat-regimes) '; then
-              echo "a module crate is in the reduced build ($features)"; exit 1
-            fi
             if echo "$tree" | grep -E '^roxmltree '; then
               echo "roxmltree (Peppol, annual accounts) is in the reduced build ($features)"; [ -n "$features" ] || exit 1
             fi

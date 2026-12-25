@@ -95,7 +95,13 @@ Switching a module off and on again keeps every record, posted entry and
 log: only the routes, menus and jobs stop. The test
 `tests::integrations::pilot_matrix` in `backend/crates/app` checks this
 with `GET /api/v1/purchase_orders/list` for the full build, a build with
-only `purchase-orders`, and the core build (`ci.md`).
+only `purchase-orders` (without integrations), and the core build
+(`ci.md`). Its expectation comes from the build's features, not from the
+router or the document, so leaving the module out of both fails it. On
+two real company databases, `pilot_on_two_company_databases` adds real
+keys: each key lists only its own company's orders, purchase orders off
+and on again in one company keeps its order, and Integraties off refuses
+that company's key while a user token still lists.
 
 ## Versioning
 

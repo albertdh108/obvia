@@ -61,8 +61,10 @@ name it.
 - `backend/testing/openapi-v1.json` is the committed snapshot. A test
   compares the generated document with it (rewrite with
   `OBVIA_UPDATE_OPENAPI_V1=1`), and `breaking_changes` compares it with
-  the snapshot on `main` in CI (`OBVIA_V1_BASE`), so rewriting the
-  snapshot does not hide a breaking change.
+  the snapshot of the baseline commit in CI (`OBVIA_V1_BASE`: the base
+  of a pull request, the commit before a push to main;
+  `backend/testing/builds/v1_baseline.sh`), so rewriting the snapshot
+  does not hide a breaking change.
 - A handler of version 1 that changes its body for a screen fails the
   check; then the screen needs a new route or the change must be
   additive.
