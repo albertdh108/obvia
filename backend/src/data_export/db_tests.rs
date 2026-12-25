@@ -246,7 +246,9 @@ async fn only_who_started_an_export_downloads_it_until_it_expires() {
         download(&pool, &dir, TENANT, ADMIN, first).await.unwrap(),
         Err(NOT_READY)
     );
-    let listed = list(&pool).await.unwrap();
+    let listed = list(&pool, ADMIN).await.unwrap();
+    assert!(listed[0].mine);
+    assert!(!list(&pool, OTHER).await.unwrap()[0].mine);
     assert_eq!(listed[0].status, "expired");
     assert_eq!(listed[0].downloads, 1);
     // A new one may start now.

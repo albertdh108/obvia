@@ -1814,6 +1814,13 @@ pub struct AuditEntry {
     pub role_id: Option<Uuid>,
     #[schema(value_type = Object)]
     pub detail: serde_json::Value,
+    /// The name of the integration that acted (decision 32), when the
+    /// actor is one: the screen shows "integration <name>".
+    #[sqlx(default)]
+    pub actor_integration: Option<String>,
+    /// The name of the integration the entry is about, when it is one.
+    #[sqlx(default)]
+    pub subject_integration: Option<String>,
 }
 
 /// A page of the audit log, newest first; `event` and `user` (actor or
@@ -1835,9 +1842,13 @@ pub async fn audit_log(
     .fetch_one(db)
     .await?;
     let rows = sqlx::query_as::<_, AuditEntry>(sqlx::AssertSqlSafe(format!(
-        "SELECT id, at, actor_user_id, actor_kind, event, subject_user_id, role_id, detail
-         FROM access_audit WHERE {filter}
-         ORDER BY at DESC, id DESC LIMIT $3 OFFSET $4"
+        "SELECT a.id, a.at, a.actor_user_id, a.actor_kind, a.event, a.subject_user_id, a.role_id,
+                a.detail, ai.name AS actor_integration, si.name AS subject_integration
+         FROM access_audit a
+         LEFT JOIN integrations ai ON ai.id = a.actor_user_id
+         LEFT JOIN integrations si ON si.id = a.subject_user_id
+         WHERE {filter}
+         ORDER BY a.at DESC, a.id DESC LIMIT $3 OFFSET $4"
     )))
     .bind(event)
     .bind(user)
@@ -2078,6 +2089,8 @@ mod tests {
             subject_user_id: None,
             role_id: None,
             detail: json!({"added": ["a:b", "c:d"]}),
+            actor_integration: None,
+            subject_integration: None,
         };
         assert_eq!(
             audit_csv(&[entry]),

@@ -506,6 +506,11 @@ async fn deliveries_are_signed_retried_and_dead_lettered_in_order() {
     .await
     .unwrap();
     assert_eq!(audit, 2);
+    // The audit log names the integration.
+    let (entries, _) = obvia::access::admin::audit_log(&pool, Some("webhook_created"), None, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(entries[0].subject_integration.as_deref(), Some("Shop"));
 }
 
 #[tokio::test]

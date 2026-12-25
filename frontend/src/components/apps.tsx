@@ -28,7 +28,9 @@ import {
     Building,
     Coins,
     Factory,
+    FolderDown,
     PackagePlus,
+    Plug,
     Shapes,
     TableProperties,
     Tags,
@@ -529,6 +531,17 @@ export const APPS: AppDefinition[] = [
                 url: "/alkalmazasok",
                 label: "nav.modules",
                 icon: Blocks,
+            },
+            {
+                url: "/integraciok",
+                label: "nav.integrations",
+                icon: Plug,
+                module: "integrations",
+            },
+            {
+                url: "/adat-export",
+                label: "nav.data_export",
+                icon: FolderDown,
             },
             {
                 url: "/hozzaferesi-naplo",

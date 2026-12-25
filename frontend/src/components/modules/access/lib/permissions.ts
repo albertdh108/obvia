@@ -59,6 +59,8 @@ export const MODULES = [
     "stock_valuation",
     "assets",
     "work",
+    "integrations",
+    "data_export",
 ] as const;
 
 export type AccessModule = (typeof MODULES)[number];
@@ -109,6 +111,10 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     // The Apps screen: read with company:view; only the bedrijfsbeheerder
     // changes it (decision 30, company:administer on the server).
     alkalmazasok: "company",
+    // Decision 32 (proposed): the bedrijfsbeheerder; the export also the
+    // externe accountant.
+    integraciok: "integrations",
+    "adat-export": "data_export",
     vevo: "contacts",
     beszallito: "contacts",
     termek: "products",

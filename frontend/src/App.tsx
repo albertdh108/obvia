@@ -287,6 +287,12 @@ const Invitations = lazy(
 );
 const Roles = lazy(() => import("@/components/modules/access/admin/Roles"));
 const Apps = lazy(() => import("@/components/modules/apps_admin/Apps"));
+const Integrations = lazy(
+    () => import("@/components/modules/integrations/Integrations"),
+);
+const DataExport = lazy(
+    () => import("@/components/modules/integrations/DataExport"),
+);
 const AuditLog = lazy(
     () => import("@/components/modules/access/admin/AuditLog"),
 );
@@ -352,6 +358,8 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     { path: "/szerepkorok", element: Roles, isPrivate: true },
     { path: "/hozzaferesi-naplo", element: AuditLog, isPrivate: true },
     { path: "/alkalmazasok", element: Apps, isPrivate: true },
+    { path: "/integraciok", element: Integrations, isPrivate: true },
+    { path: "/adat-export", element: DataExport, isPrivate: true },
     { path: "/vezerlopult", element: Dashboard, isPrivate: true },
     { path: ONBOARDING_PATH, element: Onboarding, isPrivate: true },
 

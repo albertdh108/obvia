@@ -76,6 +76,14 @@ export const AUDIT_EVENTS = [
     "recovery_grant",
     "denied",
     "sod_refused",
+    "integration_created",
+    "integration_changed",
+    "api_key_created",
+    "api_key_revoked",
+    "webhook_created",
+    "webhook_changed",
+    "webhook_deleted",
+    "data_export",
 ] as const;
 
 function isStandardKey(key: string): key is StandardRoleKey {

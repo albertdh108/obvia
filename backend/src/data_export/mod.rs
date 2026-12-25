@@ -471,6 +471,8 @@ pub struct ExportView {
     pub id: Uuid,
     pub requested_by_id: Uuid,
     pub requested_by: String,
+    /// Started by the user who asks: only he downloads it.
+    pub mine: bool,
     /// `running`, `done`, `failed` or `expired`.
     pub status: String,
     pub size_bytes: Option<i64>,
@@ -482,15 +484,17 @@ pub struct ExportView {
     pub downloads: i32,
 }
 
-pub async fn list(pool: &PgPool) -> sqlx::Result<Vec<ExportView>> {
+pub async fn list(pool: &PgPool, actor: Uuid) -> sqlx::Result<Vec<ExportView>> {
     sqlx::query_as(
         "SELECT e.id, e.requested_by_id,
                 btrim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) AS requested_by,
+                e.requested_by_id = $1 AS mine,
                 e.status, e.size_bytes, e.sha256::text AS sha256, e.error, e.created_at,
                 e.finished_at, e.expires_at, e.downloads
          FROM data_exports e JOIN users u ON u.id = e.requested_by_id
          ORDER BY e.created_at DESC LIMIT 50",
     )
+    .bind(actor)
     .fetch_all(pool)
     .await
 }

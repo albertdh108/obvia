@@ -77,6 +77,9 @@ export const auditEntrySchema = z.looseObject({
     subject_user_id: z.string().nullish(),
     role_id: z.string().nullish(),
     detail: z.unknown(),
+    /** The integration that acted or that the entry is about (decision 32). */
+    actor_integration: z.string().nullish(),
+    subject_integration: z.string().nullish(),
 });
 
 export const previewSchema = z.looseObject({

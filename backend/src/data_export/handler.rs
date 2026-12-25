@@ -95,7 +95,7 @@ pub async fn list<A: AppStateInterface>(
     super::clean_up(&pool, &dir, tenant)
         .await
         .map_err(internal)?;
-    let list = super::list(&pool).await.map_err(internal)?;
+    let list = super::list(&pool, claims.sub()).await.map_err(internal)?;
     ok(app, StatusCode::OK, list).await
 }
 

@@ -300,12 +300,20 @@ export default function AuditLog() {
                                     {eventLabel(t, entry.event)}
                                 </TableCell>
                                 <TableCell>
-                                    {entry.actor_user_id
-                                        ? person(entry.actor_user_id)
-                                        : t("access.audit.system")}
+                                    {entry.actor_integration
+                                        ? t("access.audit.integration", {
+                                              name: entry.actor_integration,
+                                          })
+                                        : entry.actor_user_id
+                                          ? person(entry.actor_user_id)
+                                          : t("access.audit.system")}
                                 </TableCell>
                                 <TableCell>
-                                    {person(entry.subject_user_id)}
+                                    {entry.subject_integration
+                                        ? t("access.audit.integration", {
+                                              name: entry.subject_integration,
+                                          })
+                                        : person(entry.subject_user_id)}
                                 </TableCell>
                                 <TableCell>
                                     {entry.role_id
