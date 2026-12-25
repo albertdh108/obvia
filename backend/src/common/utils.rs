@@ -651,8 +651,46 @@ mod tests {
         assert!(super::allocate_cents(&bd("1"), &[]).is_empty());
     }
 
+    /// Where the test module of a source starts: `#[cfg(test)]` directly
+    /// followed by `mod <name> {` (a `#[cfg(test)]` on a function, a use
+    /// or `mod db_tests;` does not end the scanned code).
+    fn test_module_start(source: &str) -> Option<usize> {
+        source
+            .match_indices("#[cfg(test)]")
+            .find_map(|(at, marker)| {
+                let rest = source[at + marker.len()..].trim_start();
+                let name = rest.strip_prefix("mod ")?.trim_start();
+                let end = name.find(|c: char| !(c.is_alphanumeric() || c == '_'))?;
+                (end > 0 && name[end..].trim_start().starts_with('{')).then_some(at)
+            })
+    }
+
+    /// Source text without comments: `//` to the end of the line and
+    /// `/* ... */` become spaces (a `//` inside a string, such as a URL,
+    /// blanks the rest of that line, which is harmless for these checks).
+    fn without_comments(source: &str) -> String {
+        let mut out = String::with_capacity(source.len());
+        let mut rest = source;
+        while !rest.is_empty() {
+            if let Some(after) = rest.strip_prefix("//") {
+                let end = after.find('\n').unwrap_or(after.len());
+                rest = &after[end..];
+                out.push(' ');
+            } else if let Some(after) = rest.strip_prefix("/*") {
+                let end = after.find("*/").map(|e| e + 2).unwrap_or(after.len());
+                rest = &after[end..];
+                out.push(' ');
+            } else {
+                let c = rest.chars().next().unwrap();
+                out.push(c);
+                rest = &rest[c.len_utf8()..];
+            }
+        }
+        out
+    }
+
     /// The Rust sources of the server and the module crates, without their
-    /// test modules, `::text` written as `::TEXT`.
+    /// test modules and comments, lower case.
     fn backend_sources() -> Vec<(std::path::PathBuf, String)> {
         let backend = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut stack = vec![backend.join("src"), backend.join("crates")];
@@ -663,39 +701,57 @@ mod tests {
                 if path.is_dir() {
                     stack.push(path);
                 } else if path.extension().is_some_and(|e| e == "rs") {
-                    let source = std::fs::read_to_string(&path)
-                        .unwrap()
-                        .replace("::text", "::TEXT");
-                    // Outside test modules (the tests below show the wrong forms).
-                    let source = source.split("#[cfg(test)]").next().unwrap().to_string();
-                    out.push((path, source));
+                    let source = std::fs::read_to_string(&path).unwrap();
+                    let code = &source[..test_module_start(&source).unwrap_or(source.len())];
+                    out.push((path, without_comments(code).to_lowercase()));
                 }
             }
         }
         out
     }
 
-    /// Every lpad in the queries keeps longer numbers whole (issue #8), in
-    /// the server and in the module crates (issue #9).
+    /// A short, char-safe excerpt for a failure message.
+    fn excerpt(source: &str, at: usize) -> String {
+        source[at..].chars().take(50).collect()
+    }
+
+    /// Whether the first argument of an `lpad(` call is a number turned
+    /// into text (`::text`, `::varchar`, `::character varying` or
+    /// `cast(... as text|varchar)`), and the rest of the call.
+    fn lpad_of_a_number(call: &str) -> Option<(&str, &str)> {
+        let args = call.strip_prefix("lpad")?.trim_start().strip_prefix('(')?;
+        let mut depth = 0;
+        let comma = args.char_indices().find_map(|(i, c)| {
+            match c {
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                ',' if depth == 0 => return Some(i),
+                _ => {}
+            }
+            None
+        })?;
+        let arg = args[..comma].trim();
+        let cast = ["::text", "::varchar", "::character varying"]
+            .iter()
+            .any(|t| arg.ends_with(t))
+            || (arg.starts_with("cast(")
+                && (arg.ends_with("as text)") || arg.ends_with("as varchar)")));
+        cast.then(|| (arg, args[comma + 1..].trim_start()))
+    }
+
+    /// Every lpad of a number in the queries keeps longer numbers whole
+    /// (issue #8), in the server and in the module crates (issue #9).
     #[test]
     fn sql_lpad_never_cuts_a_number() {
         let mut wrong = Vec::new();
         for (path, source) in backend_sources() {
-            for (start, _) in source.match_indices("lpad(") {
-                let call = &source[start..];
-                let Some((arg, rest)) = call[5..].split_once(", ") else {
+            for (start, _) in source.match_indices("lpad") {
+                let Some((arg, rest)) = lpad_of_a_number(&source[start..]) else {
                     continue;
                 };
-                if !arg.ends_with("::TEXT") {
-                    continue;
-                }
                 let ok = rest.starts_with("greatest(") && rest.contains(&format!("length({arg})"));
                 if !ok {
-                    wrong.push(format!(
-                        "{}: {}",
-                        path.display(),
-                        &call[..40.min(call.len())]
-                    ));
+                    wrong.push(format!("{}: {}", path.display(), excerpt(&source, start)));
                 }
             }
         }
@@ -706,34 +762,115 @@ mod tests {
         );
     }
 
-    /// No query finds a reference inside a longer text with SQL `position`
-    /// or `strpos` (issue #9: PAY/2026/10000 inside PAY/2026/100000); a
-    /// reference is compared whole. Rust's `.position(` and SQL's
-    /// `array_position(` are something else.
+    #[test]
+    fn the_lpad_check_sees_every_cast() {
+        for call in [
+            "lpad(e.number::text, 5, '0')",
+            "lpad(e.number::varchar, 5, '0')",
+            "lpad (cast(e.number as text), 5, '0')",
+        ] {
+            let (arg, rest) = lpad_of_a_number(call).unwrap();
+            assert!(!rest.starts_with("greatest("), "{call} {arg}");
+        }
+        let (arg, rest) =
+            lpad_of_a_number("lpad(n::text, greatest(5, length(n::text)), '0')").unwrap();
+        assert!(rest.contains(&format!("length({arg})")));
+        assert!(lpad_of_a_number("lpad(name, 10, ' ')").is_none());
+    }
+
+    /// Matching code never finds a reference inside a longer text (issue
+    /// #9: PAY/2026/10000 inside PAY/2026/100000): no SQL `position(` or
+    /// `strpos(` anywhere, and no `like '%' ||` on a line about references,
+    /// communications, end-to-end ids or IBANs (the list filters may search
+    /// a column for a part of what the user typed). Rust's `.position(` and
+    /// SQL's `array_position(` are something else.
     #[test]
     fn sql_never_matches_a_substring() {
         let mut wrong = Vec::new();
         for (path, source) in backend_sources() {
-            let lower = source.to_lowercase();
-            for word in ["position(", "strpos("] {
-                for (start, _) in lower.match_indices(word) {
-                    let before = lower[..start].chars().next_back().unwrap_or(' ');
-                    if before.is_alphanumeric() || before == '_' || before == '.' {
-                        continue;
-                    }
-                    wrong.push(format!(
-                        "{}: {}",
-                        path.display(),
-                        lower[start..].chars().take(40).collect::<String>()
-                    ));
-                }
-            }
+            wrong.extend(
+                substring_matches(&source)
+                    .into_iter()
+                    .map(|at| format!("{}: {}", path.display(), excerpt(&source, at))),
+            );
         }
         assert!(
             wrong.is_empty(),
             "substring match in SQL:\n{}",
             wrong.join("\n")
         );
+    }
+
+    /// Where `source` (lower case, without comments) matches a substring.
+    fn substring_matches(source: &str) -> Vec<usize> {
+        let mut found = Vec::new();
+        for word in ["position", "strpos"] {
+            for (at, _) in source.match_indices(word) {
+                let before = source[..at].chars().next_back().unwrap_or(' ');
+                if before.is_alphanumeric() || before == '_' || before == '.' {
+                    continue;
+                }
+                let after = &source[at + word.len()..];
+                if after.starts_with(|c: char| c.is_whitespace() || c == '(')
+                    && after.trim_start().starts_with('(')
+                {
+                    found.push(at);
+                }
+            }
+        }
+        for (at, _) in source.match_indices("like") {
+            let rest = source[at + 4..].trim_start();
+            let Some(rest) = rest.strip_prefix("'%'") else {
+                continue;
+            };
+            if !rest.trim_start().starts_with("||") {
+                continue;
+            }
+            let line_start = source[..at].rfind('\n').map(|i| i + 1).unwrap_or(0);
+            let line_end = source[at..]
+                .find('\n')
+                .map(|i| at + i)
+                .unwrap_or(source.len());
+            let line = &source[line_start..line_end];
+            if ["reference", "communication", "end_to_end", "iban"]
+                .iter()
+                .any(|w| line.contains(w))
+            {
+                found.push(at);
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_substring_check_sees_the_forms() {
+        for sql in [
+            "select position(p.reference in $2) > 0",
+            "where position (p.reference in $2) > 0",
+            "where strpos($2, b.reference) > 0",
+            "where $2 like '%' || p.reference || '%'",
+            "where l.communication ilike '%' ||  b.reference || '%'",
+        ] {
+            assert_eq!(substring_matches(sql).len(), 1, "{sql}");
+        }
+        for code in [
+            "let at = list.iter().position(|x| x == y);",
+            "list\n    .position(|x| x == y)",
+            "order by array_position($1, code)",
+            "fn disposition(name: &str)",
+            "and name::text ilike '%' || $1 || '%'",
+        ] {
+            assert!(substring_matches(code).is_empty(), "{code}");
+        }
+        assert_eq!(
+            without_comments("a // position(x in y)\nb /* strpos(a, b) */ c"),
+            "a  \nb   c"
+        );
+        assert_eq!(
+            test_module_start("x\n#[cfg(test)]\nmod db_tests;\n#[cfg(test)]\nmod tests {\n}"),
+            Some(29)
+        );
+        assert_eq!(test_module_start("#[cfg(test)]\nfn helper() {}"), None);
     }
 
     /// The SQL rule on PostgreSQL, next to plain lpad that cuts:
