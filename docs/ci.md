@@ -107,7 +107,10 @@ a contact created through `/api/v1` twice with one idempotency key (the
 second is a replay), a route outside version 1 (404) and one never open
 to keys (403); the signed `contact.created` event received and its
 signature checked (`allow_local_webhooks` and a delivery job every second
-in the E2E configuration).
+in the E2E configuration); last, a CSV of three contacts imported on the
+data import screen (`migration.md`): suggested mapping, test, import (two
+new, one matched by its VAT number and updated), and the same file again
+unchanged.
 
 Where a person would use the screens (registration, company set-up, the
 bank statement upload, the reminder letter, closing the VAT return and the

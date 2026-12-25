@@ -674,3 +674,49 @@ test("another program: an API key, version 1, idempotency and a webhook", async 
         receiver.close();
     }
 });
+
+test("import contacts from a CSV file on the screen", async () => {
+    // docs/migration.md. Two new contacts and one that is there (same VAT
+    // number): the test changes nothing, the import creates two and
+    // updates one; a second run of the same file changes nothing.
+    const file = {
+        name: "contacten.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+            [
+                "Naam;BTW-nummer;E-mail;Telefoon;Straat;Huisnummer;Postcode;Gemeente;Land;Klant;Leverancier",
+                "Klant Tulp NV;BE0876543270;info@tulp.example;+32 9 000 00 00;Stationsstraat;5;2000;Antwerpen;BE;ja;nee",
+                "Klant Lelie BV;;lelie@lelie.example;+32 3 111 22 33;Kerkstraat;7;9000;Gent;BE;ja;nee",
+                "Leverancier Roos CV;;roos@roos-cv.example;;Molenweg;2;3000;Leuven;BE;nee;ja",
+                "",
+            ].join("\r\n"),
+        ),
+    };
+    const importOnce = async () => {
+        await page.goto("/adat-import");
+        await page.getByTestId("target").selectOption("contacts");
+        await page.getByTestId("import-file").setInputFiles(file);
+        await page.getByTestId("upload").click();
+        await expect(page.getByTestId("map-0")).toHaveValue("name");
+        await expect(page.getByTestId("map-1")).toHaveValue("vat_number");
+        await page.getByTestId("test").click();
+        await expect(page.getByTestId("execute")).toBeEnabled({ timeout: 30_000 });
+        const before = await api.get("/customers/list");
+        page.once("dialog", (dialog) => dialog.accept());
+        await page.getByTestId("execute").click();
+        await expect
+            .poll(async () => (await api.get("/data_import/list"))[0]?.status, { timeout: 30_000 })
+            .toBe("done");
+        return { before, job: (await api.get("/data_import/list"))[0] };
+    };
+
+    const first = await importOnce();
+    expect(first.job.summary).toMatchObject({ created: 2, updated: 1, errors: 0 });
+    const list = JSON.stringify(await api.get("/customers/list"));
+    expect(list).toContain("Klant Lelie BV");
+    expect(list).toContain("Leverancier Roos CV");
+    expect(list.split("Klant Tulp NV").length).toBe(2);
+
+    const second = await importOnce();
+    expect(second.job.summary).toMatchObject({ created: 0, updated: 0, unchanged: 3 });
+});
