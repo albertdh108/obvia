@@ -1,0 +1,126 @@
+# The trade-off of the reduced builds (ADR 0017, docs/build-profiles.md):
+# clean build time, server binary, screens and images of the full and the
+# reduced builds, before and after a change, one after the other on one
+# runner so the figures compare. Run by hand (Actions > Build profiles),
+# and when this file or the build script changes.
+name: Build profiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Commit to compare with (default: the merge base with main, or the previous commit on main)"
+        required: false
+  push:
+    paths:
+      - ".github/workflows/build-profiles.yml"
+      - "backend/testing/builds/build_profiles.sh"
+      - "frontend/scripts/build-size.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-profiles-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  # The Rust version of backend/Dockerfile.
+  RUST_VERSION: 1.100.0
+
+jobs:
+  measure:
+    name: Full and reduced builds, before and after
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The commit before
+        env:
+          BASE: ${{ inputs.base }}
+        run: |
+          if [ -z "$BASE" ]; then
+            BASE=$(git merge-base HEAD origin/main)
+            [ "$BASE" != "$(git rev-parse HEAD)" ] || BASE=$(git rev-parse HEAD^)
+          fi
+          git worktree add --detach "$RUNNER_TEMP/before" "$BASE"
+          echo "before: $(git -C "$RUNNER_TEMP/before" log --oneline -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "after: $(git log --oneline -1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The measuring script of this commit, also for the commit before.
+      - name: Server, clean release builds
+        env:
+          BUILD_PROFILES_TARGET: ${{ runner.temp }}/target
+        run: |
+          script=$PWD/backend/testing/builds/build_profiles.sh
+          for side in before after; do
+            dir=$PWD
+            [ "$side" = after ] || dir=$RUNNER_TEMP/before
+            cp "$script" "$dir/backend/testing/builds/build_profiles.sh"
+            (cd "$dir/backend" && testing/builds/build_profiles.sh "$side" full core be purchase-orders) | tee -a "$RUNNER_TEMP/results.jsonl"
+          done
+      - name: Screens, production builds
+        run: |
+          size=$PWD/frontend/scripts/build-size.mjs
+          for side in before after; do
+            dir=$PWD
+            [ "$side" = after ] || dir=$RUNNER_TEMP/before
+            cd "$dir/frontend"
+            npm ci --no-audit --no-fund
+            for profile in full be; do
+              rm -rf dist
+              features=$([ "$profile" = full ] && echo full || echo be)
+              start=$(date +%s.%N)
+              OBVIA_FEATURES=$features npx vite build --manifest > /dev/null
+              end=$(date +%s.%N)
+              node "$size" --json | python3 -c 'import json,sys; r=json.load(sys.stdin); r.update(label=sys.argv[1], profile="screens " + sys.argv[2], seconds=round(float(sys.argv[3]))); print(json.dumps(r))' \
+                "$side" "$profile" "$(awk "BEGIN { print $end - $start }")" | tee -a "$RUNNER_TEMP/results.jsonl"
+            done
+            cd - > /dev/null
+          done
+      - name: Images of this commit
+        run: |
+          docker builder prune -af > /dev/null
+          for profile in full be; do
+            features=$([ "$profile" = full ] && echo "" || echo "--no-default-features --features be")
+            start=$(date +%s.%N)
+            docker build -q -f backend/Dockerfile --build-arg CARGO_FEATURES="$features" -t "obvia-server:$profile" . > /dev/null
+            end=$(date +%s.%N)
+            server=$(docker image inspect -f '{{.Size}}' "obvia-server:$profile")
+            docker build -q -f frontend/Dockerfile --build-arg OBVIA_FEATURES="$([ "$profile" = full ] && echo full || echo be)" -t "obvia-frontend:$profile" frontend > /dev/null
+            frontend=$(docker image inspect -f '{{.Size}}' "obvia-frontend:$profile")
+            printf '{"label":"after","profile":"image %s","seconds":%.0f,"server_image_bytes":%s,"frontend_image_bytes":%s}\n' \
+              "$profile" "$(awk "BEGIN { print $end - $start }")" "$server" "$frontend" | tee -a "$RUNNER_TEMP/results.jsonl"
+            docker image rm "obvia-server:$profile" "obvia-frontend:$profile" > /dev/null
+            docker builder prune -af > /dev/null
+          done
+      - name: Summary
+        run: |
+          python3 - "$RUNNER_TEMP/results.jsonl" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys
+          rows = [json.loads(line) for line in open(sys.argv[1]) if line.strip()]
+          mb = lambda n: f"{n / 1e6:.1f} MB" if n is not None else ""
+          kb = lambda n: f"{n / 1e3:.1f} kB" if n is not None else ""
+          print("\n| When | Build | Clean build | obvia_server | obvia_cli | Screens (all / JS gzip / first load gzip) | Server image | Screens image |")
+          print("|---|---|---|---|---|---|---|---|")
+          for r in rows:
+              screens = ""
+              if "bytes" in r:
+                  screens = f"{kb(r['bytes'])} / {kb(r['js_gzip'])} / {kb(r['initial_js_gzip'])}, {r['files']} files"
+              print(f"| {r['label']} | {r['profile']} | {r['seconds']} s | {mb(r.get('server_bytes'))} | {mb(r.get('cli_bytes'))} | {screens} | {mb(r.get('server_image_bytes'))} | {mb(r.get('frontend_image_bytes'))} |")
+          PY
+          cat "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-profiles
+          path: ${{ runner.temp }}/results.jsonl
