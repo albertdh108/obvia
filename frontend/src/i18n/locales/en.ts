@@ -194,6 +194,7 @@ export const en: Translation = {
         assets_to_confirm: "Assets to confirm: {{count}}",
         depreciation_due: "Depreciation entries to post: {{count}}",
         stock_valuation_failed: "Stock valuation failures: {{count}}",
+        price_differences_failed: "Price differences not booked: {{count}}",
         stock_valuation_waiting:
             "Stock moves waiting for valuation or posting: {{count}}",
         followup_due: "Follow-ups to send: {{count}}",
@@ -2561,6 +2562,10 @@ export const en: Translation = {
         pdf: "PDF",
         planned_date: "Expected arrival",
         price_off: "Price outside the tolerance",
+        difference_failed: "Price difference not booked",
+        unlink_bill: "Unlink from the order",
+        approval_only_approvers:
+            "Only who may approve orders can change the approval.",
         price_tolerance: "Price tolerance (%)",
         price_tolerance_block:
             "Refuse a bill with a price outside the tolerance",

@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 374);
+        assert_eq!(refused, 375);
     } else {
         assert!(refused > 0);
     }
@@ -397,6 +397,48 @@ async fn the_magazijnmedewerker_reaches_only_the_receipts_of_purchases() {
         seen += 1;
     }
     assert!(seen > 40, "{seen}");
+}
+
+/// The purchase settings are administer; changing the approval of orders
+/// in them also needs approve (decision 31, approved by the owner, 25 Dec 2026;
+/// checked in the handler `save_settings`): the aankoper may save the
+/// settings but not switch the approval off or raise its amount.
+#[tokio::test]
+async fn only_who_may_approve_changes_the_approval_of_orders() {
+    let (user, tenant) = (Uuid::now_v7(), Uuid::now_v7());
+    let settings = routes()
+        .await
+        .into_iter()
+        .find(|(method, path, _)| *method == "put" && path == "/api/purchase_orders/settings")
+        .map(|(_, _, p)| p)
+        .unwrap();
+    assert_eq!(
+        settings,
+        Permission::Grant(Module::PurchaseOrders, Action::Administer)
+    );
+    for (key, saves, approval) in [
+        ("aankoper", true, false),
+        ("financieel_directeur", true, true),
+        (BEDRIJFSBEHEERDER, true, true),
+        ("boekhouder", false, false),
+        ("magazijnmedewerker", false, false),
+    ] {
+        let checker = checker(CompanyDb::new(role(key)), &[(user, tenant)]);
+        let may = |action| {
+            check_in(
+                &checker,
+                user,
+                tenant,
+                Permission::Grant(Module::PurchaseOrders, action),
+            )
+        };
+        assert_eq!(may(Action::Administer).await.is_ok(), saves, "{key}");
+        assert_eq!(
+            saves && may(Action::Approve).await.is_ok(),
+            approval,
+            "{key}"
+        );
+    }
 }
 
 /// Owners keep everything; lid (overgang) is refused only the user and
@@ -1187,6 +1229,7 @@ const BILL_MATCHING: &[(&str, &str)] = &[
     ("GET", "/api/purchase_orders/get"),
     ("POST", "/api/purchase_orders/to_bill"),
     ("POST", "/api/purchase_orders/link_bill"),
+    ("POST", "/api/purchase_orders/unlink_bill"),
     ("GET", "/api/purchase_orders/bill_match"),
     ("POST", "/api/purchase_orders/match"),
 ];

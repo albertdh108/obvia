@@ -197,6 +197,7 @@ export const hu = {
         assets_to_confirm: "Jóváhagyandó tárgyi eszközök: {{count}}",
         depreciation_due: "Könyvelendő értékcsökkenés: {{count}}",
         stock_valuation_failed: "Sikertelen készletértékelés: {{count}}",
+        price_differences_failed: "Le nem könyvelt árkülönbözetek: {{count}}",
         stock_valuation_waiting:
             "Értékelésre vagy könyvelésre váró készletmozgások: {{count}}",
         followup_due: "Kiküldendő fizetési felszólítások: {{count}}",
@@ -2572,6 +2573,10 @@ export const hu = {
         pdf: "PDF",
         planned_date: "Várható érkezés",
         price_off: "Az ár a tűréshatáron kívül",
+        difference_failed: "Az árkülönbözet nincs könyvelve",
+        unlink_bill: "Leválasztás a rendelésről",
+        approval_only_approvers:
+            "A jóváhagyást csak az módosíthatja, aki rendelést jóváhagyhat.",
         price_tolerance: "Ártűrés (%)",
         price_tolerance_block: "Tűréshatáron kívüli árú számla elutasítása",
         print: "Nyomtatás",

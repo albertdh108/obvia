@@ -35,6 +35,8 @@ export const purchaseLineInputSchema = z.looseObject({
     tax_id: z.string(),
     deductible_percent: z.string(),
     expense_account_id: z.string(),
+    /** The purchase order line the line bills; null: none (unlinks). */
+    purchase_order_line_id: z.string().nullable(),
 });
 
 export const purchaseInvoiceUserInputSchema = z.looseObject({
@@ -86,6 +88,8 @@ export const purchaseLineSchema = z.looseObject({
     expense_account_id: z.string(),
     expense_account: nullableString,
     net: z.string(),
+    /** The purchase order line the line bills (purchase orders). */
+    purchase_order_line_id: nullableString,
 });
 
 export const purchaseVatSchema = z.looseObject({

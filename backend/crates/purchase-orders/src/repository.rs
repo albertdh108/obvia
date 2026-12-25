@@ -117,6 +117,20 @@ pub async fn settings(conn: &mut PgConnection) -> R<PurchaseSettings> {
     .map_err(db)
 }
 
+pub const APPROVAL_SETTINGS: &str =
+    "A beszerzési rendelések jóváhagyását csak az módosíthatja, aki jóváhagyhat";
+
+/// Whether `input` changes the approval of orders (on or off, or the
+/// amount): only for who holds `purchase_orders.approve` (decision 31).
+pub fn approval_changes(current: &PurchaseSettings, input: &SettingsInput) -> bool {
+    let amount = decimal(&input.approval_amount, 13, 2)
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    current.approval_enabled != input.approval_enabled
+        || (input.approval_enabled && current.approval_amount != amount)
+}
+
 pub async fn save_settings(conn: &mut PgConnection, input: &SettingsInput) -> R<PurchaseSettings> {
     if !matches!(input.bill_policy.as_str(), "received" | "ordered") {
         return Err(field("bill_policy", POLICY_INVALID));
@@ -511,7 +525,7 @@ pub async fn order_full(conn: &mut PgConnection, id: Uuid, may_approve: bool) ->
         && engine::needs_approval(
             s.approval_enabled,
             &s.approval_amount,
-            &order.total_net,
+            &order.total,
             may_approve,
         );
     Ok(OrderFull {
@@ -954,7 +968,7 @@ pub async fn confirm(
     if engine::needs_approval(
         s.approval_enabled,
         &s.approval_amount,
-        &head.total_net,
+        &head.total,
         may_approve,
     ) {
         sqlx::query(
@@ -1022,7 +1036,8 @@ pub async fn cancel(conn: &mut PgConnection, id: Uuid) -> R<()> {
     }
     let (received, billed): (bool, bool) = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM purchase_receipts WHERE purchase_order_id = $1 AND status = 'done'),
-                EXISTS (SELECT 1 FROM purchase_invoices WHERE purchase_order_id = $1)",
+                EXISTS (SELECT 1 FROM purchase_invoices WHERE purchase_order_id = $1
+                          AND status <> 'draft')",
     )
     .bind(id)
     .fetch_one(&mut *conn)
@@ -1100,9 +1115,15 @@ pub async fn counts(conn: &mut PgConnection) -> R<OrderCounts> {
     .fetch_one(&mut *conn)
     .await
     .map_err(db)?;
+    let price_differences: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM purchase_price_difference_failures")
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db)?;
     Ok(OrderCounts {
         to_bill,
         to_approve,
+        price_differences,
     })
 }
 
@@ -1138,13 +1159,20 @@ pub fn receipt_select() -> String {
 }
 
 /// The lines of a receipt with what may still be received (or sent back)
-/// besides this receipt.
+/// besides this receipt (and the other ready receipts of the order).
 async fn receipt_lines(conn: &mut PgConnection, id: Uuid) -> R<Vec<ReceiptLine>> {
     let rows: Vec<ReceiptLineRow> = sqlx::query_as(
         "SELECT rl.id, rl.line_no, rl.purchase_order_line_id, rl.origin_line_id, rl.product_id,
                 rl.description, rl.quantity, ol.quantity AS ordered,
                 CASE WHEN r.kind = 'receipt'
                      THEN q.received - CASE WHEN r.status = 'done' THEN rl.quantity ELSE 0 END
+                          -- and what other ready receipts of the line hold,
+                          -- so the receipts together never pass the order
+                          + coalesce((SELECT sum(x.quantity) FROM purchase_receipt_lines x
+                                      JOIN purchase_receipts xr ON xr.id = x.receipt_id
+                                      WHERE x.purchase_order_line_id = rl.purchase_order_line_id
+                                        AND xr.kind = 'receipt' AND xr.status = 'ready'
+                                        AND xr.id <> r.id), 0)
                      ELSE 0 END AS received_other
          FROM purchase_receipt_lines rl
          JOIN purchase_receipts r ON r.id = rl.receipt_id
@@ -1597,6 +1625,16 @@ pub async fn validate(
             .await
             .map_err(db)?;
     }
+    // New goods (or goods gone back): the bill lines of these order lines
+    // that could match no more are looked at again by the job.
+    sqlx::query(
+        "DELETE FROM purchase_price_match_closed WHERE purchase_order_line_id IN
+             (SELECT purchase_order_line_id FROM purchase_receipt_lines WHERE receipt_id = $1)",
+    )
+    .bind(input.id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
     Ok(())
 }
 
@@ -1709,9 +1747,22 @@ pub async fn bill_draft(
             .expense_account_id
             .ok_or(E::Rule(EXPENSE_ACCOUNT_REQUIRED))?,
     };
+    // Under perpetual valuation the goods go to the stock input account of
+    // their category (Odoo: the bill of a storable product posts to stock
+    // input, which the receipt credited); services and free text keep the
+    // supplier's (or the settings') expense account.
+    let valued = crate::matching::valuation_running(conn).await?;
     let mut draft_lines = Vec::new();
     for line in lines.iter().filter(|l| l.to_bill > BigDecimal::zero()) {
         let unit_price = engine::net_unit_price(&line.unit_price, &line.discount_percent);
+        let account = match line.product_id {
+            Some(product) if valued => {
+                obvia_stock_valuation::repository::stock_input_account(conn, product)
+                    .await?
+                    .unwrap_or(account)
+            }
+            _ => account,
+        };
         draft_lines.push(PurchaseDraftLine {
             description: line.description.clone(),
             quantity: line.to_bill.clone(),
@@ -1721,6 +1772,7 @@ pub async fn bill_draft(
             deductible_percent: BigDecimal::from(100),
             expense_account_id: account,
             purchase_order_line_id: Some(line.id),
+            keep_order_link: false,
         });
     }
     if draft_lines.is_empty() {
@@ -1837,6 +1889,51 @@ pub async fn link_bill(conn: &mut PgConnection, input: &LinkBillInput) -> R<()> 
     .map_err(E::Repository)
 }
 
+/// Unlinks draft bill `invoice_id` from its order (linked to the wrong
+/// one): the bill and its lines lose their order links. The order first,
+/// then the bill, as linking and finalizing lock them.
+pub async fn unlink_bill(conn: &mut PgConnection, invoice_id: Uuid) -> R<()> {
+    let order: Option<Uuid> =
+        sqlx::query_scalar("SELECT purchase_order_id FROM purchase_invoices WHERE id = $1")
+            .bind(invoice_id)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db)?;
+    let Some(order) = order else {
+        return Ok(());
+    };
+    lock_order(conn, order).await?;
+    let (bill_status, linked): (String, Option<Uuid>) = sqlx::query_as(
+        "SELECT status, purchase_order_id FROM purchase_invoices WHERE id = $1 FOR UPDATE",
+    )
+    .bind(invoice_id)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    if bill_status != "draft" {
+        return Err(E::Rule(BILL_NOT_DRAFT));
+    }
+    if linked != Some(order) {
+        return Err(E::Conflict(ORDER_CHANGED));
+    }
+    sqlx::query(
+        "UPDATE purchase_invoice_lines SET purchase_order_line_id = NULL WHERE purchase_invoice_id = $1",
+    )
+    .bind(invoice_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    sqlx::query(
+        "UPDATE purchase_invoices SET purchase_order_id = NULL, updated_at = clock_timestamp()
+         WHERE id = $1",
+    )
+    .bind(invoice_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
 /// The order links of a stored document against what may be billed.
 pub async fn check_links(
     conn: &mut PgConnection,
@@ -1893,11 +1990,13 @@ pub async fn bill_match(conn: &mut PgConnection, invoice_id: Uuid) -> R<BillMatc
         Option<BigDecimal>,
         Option<BigDecimal>,
         Option<String>,
+        Option<String>,
     )> = sqlx::query_as(
         "SELECT il.id, il.line_no, il.description, il.purchase_order_line_id, il.quantity,
                     il.unit_price, q.quantity, q.received, q.billed, ol.unit_price,
-                    ol.discount_percent, q.bill_policy
+                    ol.discount_percent, q.bill_policy, f.error
              FROM purchase_invoice_lines il
+             LEFT JOIN purchase_price_difference_failures f ON f.purchase_invoice_line_id = il.id
              LEFT JOIN purchase_order_lines ol ON ol.id = il.purchase_order_line_id
              LEFT JOIN purchase_order_line_quantities q ON q.id = il.purchase_order_line_id
              WHERE il.purchase_invoice_id = $1 ORDER BY il.line_no",
@@ -1928,6 +2027,7 @@ pub async fn bill_match(conn: &mut PgConnection, invoice_id: Uuid) -> R<BillMatc
                 received: r.7,
                 order_price,
                 bill_policy: r.11,
+                difference_error: r.12,
             }
         })
         .collect();
@@ -1937,4 +2037,58 @@ pub async fn bill_match(conn: &mut PgConnection, invoice_id: Uuid) -> R<BillMatc
         purchase_order_display_number: number,
         lines,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn current(enabled: bool, amount: &str) -> PurchaseSettings {
+        PurchaseSettings {
+            bill_policy: "received".into(),
+            lock_confirmed: false,
+            approval_enabled: enabled,
+            approval_amount: amount.parse().unwrap(),
+            price_tolerance_percent: BigDecimal::from(2),
+            price_tolerance_block: false,
+            expense_account_id: None,
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    fn input(enabled: bool, amount: &str) -> SettingsInput {
+        SettingsInput {
+            bill_policy: "ordered".into(),
+            lock_confirmed: true,
+            approval_enabled: enabled,
+            approval_amount: amount.into(),
+            price_tolerance_percent: "5".into(),
+            price_tolerance_block: true,
+            expense_account_id: None,
+        }
+    }
+
+    /// Switching the approval on or off, or changing its amount while it
+    /// is on, needs approve (decision 31); the other settings do not.
+    #[test]
+    fn what_changes_the_approval() {
+        assert!(!approval_changes(
+            &current(true, "5000"),
+            &input(true, "5000.00")
+        ));
+        assert!(approval_changes(
+            &current(true, "5000"),
+            &input(false, "5000")
+        ));
+        assert!(approval_changes(
+            &current(true, "5000"),
+            &input(true, "50000")
+        ));
+        assert!(approval_changes(&current(false, "0"), &input(true, "0")));
+        // An amount typed while the approval stays off changes nothing.
+        assert!(!approval_changes(
+            &current(false, "0"),
+            &input(false, "100")
+        ));
+    }
 }

@@ -51,10 +51,26 @@ pub struct PurchaseLineHelper {
     /// Empty: the supplier's expense account.
     #[serde(default)]
     pub expense_account_id: String,
-    /// The purchase order line the line bills (kept when a bill made from
-    /// an order is saved again); empty: none.
-    #[serde(default)]
-    pub purchase_order_line_id: Option<String>,
+    /// The purchase order line the line bills. Left out: the link the line
+    /// at this position has now is kept (a client that does not know the
+    /// field cannot unlink a bill of an order by saving it); null or empty:
+    /// none.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(value_type = Option<String>)]
+    pub purchase_order_line_id: Option<Option<String>>,
+}
+
+/// A field that is present, also as null: `Some(None)` for null, so a
+/// left-out field (`None`, from `default`) differs from null.
+fn present<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    Option::<String>::deserialize(deserializer).map(Some)
 }
 
 /// A purchase invoice as the client sends it. Empty `due_date`: the invoice
@@ -96,6 +112,8 @@ pub struct PurchaseLineInput {
     /// Quantity × unit price, rounded to cents.
     pub net: BigDecimal,
     pub purchase_order_line_id: Option<Uuid>,
+    /// The field was left out: keep the stored link of the line.
+    pub keep_order_link: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -138,6 +156,9 @@ pub struct PurchaseDraftLine {
     pub expense_account_id: Uuid,
     pub net: BigDecimal,
     pub purchase_order_line_id: Option<Uuid>,
+    /// Saving a draft again: keep the link the stored line at this
+    /// position has (the client left the field out).
+    pub keep_order_link: bool,
 }
 
 /// `{ id, supplier_number }`: a draft credit note for a final purchase
@@ -224,9 +245,11 @@ fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
         .map_err(|e| error.insert("expense_account_id".into(), e.to_string().into()))
         .ok()
         .and_then(|v| v.as_uuid());
+    let keep_order_link = helper.purchase_order_line_id.is_none();
     let purchase_order_line_id = helper
         .purchase_order_line_id
         .clone()
+        .flatten()
         .unwrap_or_default()
         .parse::<ValueObjectOptional<UuidVO>>()
         .map_err(|e| error.insert("purchase_order_line_id".into(), e.to_string().into()))
@@ -255,6 +278,7 @@ fn parse_line(helper: &PurchaseLineHelper) -> Result<PurchaseLineInput, Value> {
                 expense_account_id,
                 net,
                 purchase_order_line_id,
+                keep_order_link,
             })
         }
         _ => Err(Value::Object(error)),
@@ -381,6 +405,31 @@ mod tests {
     use super::*;
     use pretty_assertions::assert_eq;
     use std::str::FromStr;
+
+    /// Left out keeps the stored link, null and empty unlink, an id links.
+    #[test]
+    fn the_order_line_link_left_out_null_or_given() {
+        let line = |json: &str| {
+            let mut h: PurchaseLineHelper = serde_json::from_str(json).unwrap();
+            h.description = "Bouten".into();
+            h.quantity = "1".into();
+            h.unit_price = "1".into();
+            h.tax_id = Uuid::now_v7().to_string();
+            parse_line(&h).unwrap()
+        };
+        let kept = line("{}");
+        assert!(kept.keep_order_link);
+        assert_eq!(kept.purchase_order_line_id, None);
+        let null = line(r#"{"purchase_order_line_id": null}"#);
+        assert!(!null.keep_order_link);
+        assert_eq!(null.purchase_order_line_id, None);
+        let empty = line(r#"{"purchase_order_line_id": ""}"#);
+        assert!(!empty.keep_order_link);
+        let id = Uuid::now_v7();
+        let given = line(&format!(r#"{{"purchase_order_line_id": "{id}"}}"#));
+        assert!(!given.keep_order_link);
+        assert_eq!(given.purchase_order_line_id, Some(id));
+    }
 
     pub fn helper() -> PurchaseInvoiceInputHelper {
         PurchaseInvoiceInputHelper {

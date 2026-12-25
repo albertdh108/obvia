@@ -573,6 +573,24 @@ pub struct Loaded {
     pub valuation: Valuation,
 }
 
+/// The stock input account of a product when its category is valued
+/// perpetually (Odoo: a vendor bill line of a storable product posts to
+/// the stock input account); none otherwise. Reads only, no lock.
+pub async fn stock_input_account(conn: &mut PgConnection, product_id: Uuid) -> R<Option<Uuid>> {
+    let account: Option<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT c.input_account_id FROM stock_valuation_categories c
+         WHERE c.valuation = 'perpetual'
+           AND c.id = coalesce((SELECT category_id FROM stock_valuation_products
+                                WHERE product_id = $1),
+                               (SELECT id FROM stock_valuation_categories WHERE is_default))",
+    )
+    .bind(product_id)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(account.flatten())
+}
+
 /// The valuation state of a product, its row locked (made when missing).
 pub async fn load_state(conn: &mut PgConnection, product_id: Uuid) -> R<Loaded> {
     sqlx::query(

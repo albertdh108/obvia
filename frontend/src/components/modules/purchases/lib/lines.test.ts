@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import {
     emptyPurchaseLine,
+    purchaseLineFromInvoice,
     reverseChargeByDefault,
     toPurchaseInputLines,
 } from "./lines";
@@ -42,8 +43,33 @@ describe("purchase lines", () => {
                 tax_id: "tax-21",
                 deductible_percent: "50",
                 expense_account_id: "acc-61",
+                purchase_order_line_id: null,
             },
         ]);
+    });
+
+    it("keeps the purchase order line when a bill is saved again", () => {
+        const stored = {
+            id: "line-1",
+            line_no: 1,
+            description: "Bouten",
+            quantity: "5.000",
+            unit_price: "12.0000",
+            tax_id: "tax-21",
+            vat_rate: "21.00",
+            tax_label: "21 %",
+            deductible_percent: "100.00",
+            expense_account_id: "acc-604",
+            expense_account: "604 Aankopen",
+            net: "60.00",
+            purchase_order_line_id: "po-line-1",
+        };
+        const [line] = toPurchaseInputLines([purchaseLineFromInvoice(stored)]);
+        expect(line.purchase_order_line_id).toBe("po-line-1");
+        expect(
+            purchaseLineFromInvoice({ ...stored, purchase_order_line_id: null })
+                .purchase_order_line_id,
+        ).toBeNull();
     });
 
     it("takes 100 % deductible when the percentage is left empty", () => {

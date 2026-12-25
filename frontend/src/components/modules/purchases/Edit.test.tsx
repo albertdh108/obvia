@@ -239,6 +239,7 @@ describe("purchase invoice form", () => {
                     tax_id: "tax-21",
                     deductible_percent: "100",
                     expense_account_id: "acc-604",
+                    purchase_order_line_id: null,
                 },
             ],
         });

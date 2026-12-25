@@ -589,6 +589,7 @@ async fn over_billing_is_refused_and_the_price_tolerance() {
             deductible_percent: m("100"),
             expense_account_id: PURCHASES,
             purchase_order_line_id: None,
+            keep_order_link: false,
         }],
     });
     let typed = pool.insert_draft(draft.unwrap(), USER).await.unwrap();
@@ -804,6 +805,11 @@ async fn approval_above_the_amount_and_the_lock() {
     let small = rfq(&pool, vec![goods(BOUT, "10", "5")]).await;
     confirm(&pool, small, false).await.unwrap();
     assert_eq!(order(&pool, small).await.order.status, "purchase");
+    // The amount counts with VAT (Odoo amount_total): 90 excl., 108.90
+    // incl. VAT waits for approval at 100.
+    let with_vat = rfq(&pool, vec![goods(BOUT, "18", "5")]).await;
+    confirm(&pool, with_vat, false).await.unwrap();
+    assert_eq!(order(&pool, with_vat).await.order.status, "to_approve");
     let big = rfq(&pool, vec![goods(BOUT, "100", "5")]).await;
     let mut conn = pool.acquire().await.unwrap();
     assert!(
@@ -823,7 +829,7 @@ async fn approval_above_the_amount_and_the_lock() {
     assert_eq!(order(&pool, big).await.order.status, "to_approve");
     assert!(ready(&pool, big, "receipt").await.is_empty());
     let mut conn = pool.acquire().await.unwrap();
-    assert_eq!(repo::counts(&mut conn).await.unwrap().to_approve, 1);
+    assert_eq!(repo::counts(&mut conn).await.unwrap().to_approve, 2);
     drop(conn);
     let at = order(&pool, big).await.order.updated_at;
     let mut tx = pool.begin().await.unwrap();
@@ -956,4 +962,350 @@ async fn an_inactive_module_is_skipped_by_the_job() {
         .await
         .unwrap();
     assert!(!obvia::modules::repository::is_active(&pool, "purchase_orders").await);
+}
+
+/// Saving a bill made from an order again keeps its order lines, through
+/// the body the client sends (parsed as the handler parses it): an older
+/// client that leaves the field out keeps the links, the screen sends
+/// them back; billed and the billing status do not move. An explicit
+/// null unlinks the line.
+#[tokio::test]
+#[ignore]
+async fn saving_a_bill_of_an_order_again_keeps_its_links() {
+    use obvia::tenant::purchase_invoices::dto::{
+        PurchaseDraft, PurchaseDraftLine, PurchaseInvoiceInput, PurchaseInvoiceInputHelper,
+    };
+    let Some(pool) = setup().await else {
+        return;
+    };
+    settings(&pool, "ordered", false, None).await;
+    let id = rfq(&pool, vec![goods(BOUT, "10", "8"), goods(MOER, "4", "2")]).await;
+    confirm(&pool, id, false).await.unwrap();
+    let bill = draft_bill(&pool, id).await.unwrap();
+    let before = (quantities(&pool, id).await, statuses(&pool, id).await.2);
+    assert_eq!(before.1, "billed");
+
+    // The body of a save, as a client sends it.
+    let save = |links: Option<Vec<serde_json::Value>>| {
+        let pool = pool.clone();
+        async move {
+            let stored = pool.get_full(bill).await.unwrap();
+            let lines: Vec<serde_json::Value> = stored
+                .lines
+                .iter()
+                .enumerate()
+                .map(|(i, l)| {
+                    let mut line = serde_json::json!({
+                        "description": l.description,
+                        "quantity": l.quantity.to_string(),
+                        "unit_price": l.unit_price.to_string(),
+                        "tax_id": l.tax_id.to_string(),
+                        "deductible_percent": "100",
+                        "expense_account_id": l.expense_account_id.to_string(),
+                    });
+                    if let Some(links) = &links {
+                        line["purchase_order_line_id"] = links[i].clone();
+                    }
+                    line
+                })
+                .collect();
+            let body = serde_json::json!({
+                "id": bill.to_string(),
+                "supplier_id": SUPPLIER.to_string(),
+                "supplier_number": stored.invoice.supplier_number,
+                "invoice_date": stored.invoice.invoice_date.to_string(),
+                "due_date": stored.invoice.due_date.to_string(),
+                "reverse_charge": "false",
+                "lines": lines,
+            });
+            let helper: PurchaseInvoiceInputHelper = serde_json::from_value(body).unwrap();
+            let input = PurchaseInvoiceInput::try_from(helper).unwrap();
+            // What the service makes of it (accounts given, nothing to fill).
+            let draft = PurchaseDraft {
+                id: input.id,
+                supplier_id: input.supplier_id,
+                supplier_number: input.supplier_number.clone(),
+                invoice_date: input.invoice_date,
+                due_date: input.due_date.unwrap(),
+                reverse_charge: false,
+                notes: input.notes.clone(),
+                payment_reference: input.payment_reference.clone(),
+                purchase_order_id: None,
+                lines: input
+                    .lines
+                    .iter()
+                    .map(|l| PurchaseDraftLine {
+                        description: l.description.clone(),
+                        quantity: l.quantity.clone(),
+                        unit_price: l.unit_price.clone(),
+                        tax_id: l.tax_id,
+                        deductible_percent: l.deductible_percent.clone(),
+                        expense_account_id: l.expense_account_id.unwrap(),
+                        net: l.net.clone(),
+                        purchase_order_line_id: l.purchase_order_line_id,
+                        keep_order_link: l.keep_order_link,
+                    })
+                    .collect(),
+            };
+            pool.update_draft(draft).await.unwrap();
+        }
+    };
+    // An older client: no field.
+    save(None).await;
+    assert_eq!(
+        (quantities(&pool, id).await, statuses(&pool, id).await.2),
+        before
+    );
+    // The screen: the links sent back.
+    let links: Vec<serde_json::Value> = order(&pool, id)
+        .await
+        .lines
+        .iter()
+        .map(|l| serde_json::Value::String(l.id.to_string()))
+        .collect();
+    save(Some(links.clone())).await;
+    assert_eq!(
+        (quantities(&pool, id).await, statuses(&pool, id).await.2),
+        before
+    );
+    // An explicit null unlinks the second line: its 4 nuts are to bill.
+    save(Some(vec![links[0].clone(), serde_json::Value::Null])).await;
+    assert_eq!(
+        quantities(&pool, id).await,
+        q(&[("0", "10", "0"), ("0", "0", "4")])
+    );
+    assert_eq!(statuses(&pool, id).await.2, "to_bill");
+}
+
+/// The value of the receipt layer of the order (its own value plus its
+/// price differences).
+async fn layer_value(pool: &PgPool) -> BigDecimal {
+    sqlx::query_scalar(
+        "SELECT l.value + coalesce((SELECT sum(p.value) FROM stock_valuation_layers p
+                                    WHERE p.parent_id = l.id AND p.kind = 'price_difference'), 0)
+         FROM stock_valuation_layers l
+         JOIN inventory_movements mv ON mv.id = l.movement_id
+         WHERE mv.reference_type = 'purchase_receipts'",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// The bill made at 12 (the order said 10) is credited in full and billed
+/// again at 11: the credit note releases what the bill matched and
+/// reverses its price difference, the corrected bill matches the layer
+/// again, and the layer ends at 11 a piece; stock input (604) nets to
+/// zero.
+#[tokio::test]
+#[ignore]
+async fn a_credit_note_then_a_corrected_bill() {
+    use obvia::tenant::invoices::repository::CreditOutcome;
+    let Some(pool) = setup().await else {
+        return;
+    };
+    start_valuation(&pool).await;
+    let id = rfq(&pool, vec![goods(BOUT, "10", "10")]).await;
+    confirm(&pool, id, false).await.unwrap();
+    let r = ready(&pool, id, "receipt").await;
+    validate(&pool, r[0], &["10"], true).await;
+    assert_eq!(layer_value(&pool).await, m("100.00"));
+    let bill_at = |price: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let mut tx = pool.begin().await.unwrap();
+            let mut draft = repo::bill_draft(&mut tx, id, today()).await.unwrap();
+            drop(tx);
+            draft.lines[0].unit_price = m(price);
+            draft.lines[0].net = &draft.lines[0].quantity * m(price);
+            let bill = pool.insert_draft(draft, USER).await.unwrap().invoice.id;
+            assert_eq!(finalize(&pool, bill).await, FinalizeOutcome::Finalized);
+            bill
+        }
+    };
+    let bill = bill_at("12").await;
+    assert_eq!(layer_value(&pool).await, m("120.00"));
+    // The full credit note.
+    let CreditOutcome::Created(credit) = pool
+        .credit(bill, "CN-1".into(), today(), USER)
+        .await
+        .unwrap()
+    else {
+        panic!("not creditable");
+    };
+    assert_eq!(finalize(&pool, credit).await, FinalizeOutcome::Finalized);
+    assert_eq!(layer_value(&pool).await, m("100.00"));
+    assert_eq!(quantities(&pool, id).await, q(&[("10", "0", "10")]));
+    // Nothing twice.
+    assert_eq!(run(&pool).await, MatchResult::default());
+    // The corrected bill at 11.
+    bill_at("11").await;
+    assert_eq!(layer_value(&pool).await, m("110.00"));
+    assert_eq!(quantities(&pool, id).await, q(&[("10", "10", "0")]));
+    let mut conn = pool.acquire().await.unwrap();
+    assert_eq!(balance(&mut conn, STOCK).await, m("110.00"));
+    assert_eq!(balance(&mut conn, PURCHASES).await, m("0.00"));
+}
+
+/// A price difference that cannot be booked (no journal for the stock
+/// entries) is kept with its reason, shown on the bill match and counted
+/// for Te doen, and booked by a later run once the cause is gone.
+#[tokio::test]
+#[ignore]
+async fn a_price_difference_that_cannot_be_booked_is_shown_and_retried() {
+    let Some(pool) = setup().await else {
+        return;
+    };
+    start_valuation(&pool).await;
+    let id = rfq(&pool, vec![goods(BOUT, "10", "10")]).await;
+    confirm(&pool, id, false).await.unwrap();
+    let r = ready(&pool, id, "receipt").await;
+    validate(&pool, r[0], &["10"], true).await;
+    sqlx::query("UPDATE stock_valuation_settings SET journal_id = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    let mut draft = repo::bill_draft(&mut tx, id, today()).await.unwrap();
+    drop(tx);
+    draft.lines[0].unit_price = m("12");
+    draft.lines[0].net = m("120.00");
+    let bill = pool.insert_draft(draft, USER).await.unwrap().invoice.id;
+    assert_eq!(finalize(&pool, bill).await, FinalizeOutcome::Finalized);
+    assert_eq!(layer_value(&pool).await, m("100.00"));
+    let mut conn = pool.acquire().await.unwrap();
+    let matched = repo::bill_match(&mut conn, bill).await.unwrap();
+    assert!(matched.lines[0].difference_error.is_some());
+    assert_eq!(repo::counts(&mut conn).await.unwrap().price_differences, 1);
+    drop(conn);
+    // Again: still failing, still one row.
+    run(&pool).await;
+    let rows: i64 = sqlx::query_scalar("SELECT count(*) FROM purchase_price_difference_failures")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, 1);
+    sqlx::query("UPDATE stock_valuation_settings SET journal_id = $1")
+        .bind(DIV)
+        .execute(&pool)
+        .await
+        .unwrap();
+    run(&pool).await;
+    assert_eq!(layer_value(&pool).await, m("120.00"));
+    let mut conn = pool.acquire().await.unwrap();
+    let matched = repo::bill_match(&mut conn, bill).await.unwrap();
+    assert_eq!(matched.lines[0].difference_error, None);
+    assert_eq!(repo::counts(&mut conn).await.unwrap().price_differences, 0);
+}
+
+/// Bills from an order: under perpetual valuation the goods go to the
+/// stock input account of their category (Odoo), a service keeps the
+/// supplier's account; without the valuation all lines keep it.
+#[tokio::test]
+#[ignore]
+async fn goods_on_a_bill_go_to_the_stock_input_account() {
+    let Some(pool) = setup().await else {
+        return;
+    };
+    let input = Uuid::from_u128(0x6090);
+    sqlx::query(
+        "INSERT INTO accounting_accounts (id, code, name, created_by_id)
+         VALUES ($1, '6090', 'Inkomende voorraad', $2)",
+    )
+    .bind(input)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    settings(&pool, "ordered", false, None).await;
+    let lines = || {
+        vec![
+            goods(BOUT, "2", "8"),
+            OrderLineInput {
+                description: "Transport".into(),
+                quantity: "1".into(),
+                unit_price: "25".into(),
+                tax_id: Some(VAT21),
+                ..Default::default()
+            },
+        ]
+    };
+    let accounts = |id: Uuid| {
+        let pool = pool.clone();
+        async move {
+            let mut tx = pool.begin().await.unwrap();
+            let draft = repo::bill_draft(&mut tx, id, today()).await.unwrap();
+            draft
+                .lines
+                .iter()
+                .map(|l| l.expense_account_id)
+                .collect::<Vec<_>>()
+        }
+    };
+    // No valuation: the supplier's account on both.
+    let id = rfq(&pool, lines()).await;
+    confirm(&pool, id, false).await.unwrap();
+    assert_eq!(accounts(id).await, vec![PURCHASES, PURCHASES]);
+    // Perpetual valuation with stock input 6090.
+    start_valuation(&pool).await;
+    sqlx::query("UPDATE stock_valuation_categories SET input_account_id = $1")
+        .bind(input)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let id = rfq(&pool, lines()).await;
+    confirm(&pool, id, false).await.unwrap();
+    assert_eq!(accounts(id).await, vec![input, PURCHASES]);
+}
+
+/// Odoo `button_cancel`: only a posted bill keeps an order from being
+/// cancelled; a draft bill stays linked, and cannot be made final against
+/// the cancelled order until it is unlinked (linked to the wrong order).
+#[tokio::test]
+#[ignore]
+async fn cancel_with_a_draft_bill_and_unlink_it() {
+    let Some(pool) = setup().await else {
+        return;
+    };
+    settings(&pool, "ordered", false, None).await;
+    let id = rfq(&pool, vec![goods(BOUT, "10", "8")]).await;
+    confirm(&pool, id, false).await.unwrap();
+    let bill = draft_bill(&pool, id).await.unwrap();
+    let mut tx = pool.begin().await.unwrap();
+    repo::cancel(&mut tx, id).await.unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(order(&pool, id).await.order.status, "cancel");
+    assert!(matches!(
+        finalize(&pool, bill).await,
+        FinalizeOutcome::Rule(_)
+    ));
+    let mut tx = pool.begin().await.unwrap();
+    repo::unlink_bill(&mut tx, bill).await.unwrap();
+    tx.commit().await.unwrap();
+    let links: Vec<Option<Uuid>> = sqlx::query_scalar(
+        "SELECT purchase_order_line_id FROM purchase_invoice_lines WHERE purchase_invoice_id = $1",
+    )
+    .bind(bill)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(links, vec![None]);
+    let order_of: Option<Uuid> =
+        sqlx::query_scalar("SELECT purchase_order_id FROM purchase_invoices WHERE id = $1")
+            .bind(bill)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(order_of, None);
+    assert_eq!(finalize(&pool, bill).await, FinalizeOutcome::Finalized);
+    // A posted bill keeps an order from being cancelled.
+    let other = rfq(&pool, vec![goods(BOUT, "1", "8")]).await;
+    confirm(&pool, other, false).await.unwrap();
+    let posted = draft_bill(&pool, other).await.unwrap();
+    assert_eq!(finalize(&pool, posted).await, FinalizeOutcome::Finalized);
+    let mut tx = pool.begin().await.unwrap();
+    assert!(matches!(
+        repo::cancel(&mut tx, other).await,
+        Err(E::Rule(repo::CANCEL_BILLED))
+    ));
 }

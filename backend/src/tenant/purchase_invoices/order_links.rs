@@ -95,13 +95,19 @@ pub async fn check(
         ),
         None => (
             sqlx::query_as(
+                // Only a confirmed order is billed (Odoo: nothing to bill
+                // on a cancelled order); a draft bill of an order cancelled
+                // since is refused until it is unlinked.
                 "SELECT v.id,
-                     CASE WHEN v.bill_policy = 'received' THEN v.received ELSE v.quantity END
-                     - v.billed
-                     + coalesce((SELECT sum(il.quantity) FROM purchase_invoice_lines il
-                                 WHERE il.purchase_invoice_id = $2
-                                   AND il.purchase_order_line_id = v.id), 0)
-                 FROM purchase_order_line_quantities v WHERE v.purchase_order_id = $1",
+                     CASE WHEN o.status NOT IN ('purchase', 'done') THEN 0
+                          ELSE CASE WHEN v.bill_policy = 'received' THEN v.received ELSE v.quantity END
+                               - v.billed
+                               + coalesce((SELECT sum(il.quantity) FROM purchase_invoice_lines il
+                                           WHERE il.purchase_invoice_id = $2
+                                             AND il.purchase_order_line_id = v.id), 0) END
+                 FROM purchase_order_line_quantities v
+                 JOIN purchase_orders o ON o.id = v.purchase_order_id
+                 WHERE v.purchase_order_id = $1",
             )
             .bind(order_id)
             .bind(invoice_id)

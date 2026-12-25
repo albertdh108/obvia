@@ -37,6 +37,7 @@ use crate::repository::{self as repo, R, db};
 use bigdecimal::{BigDecimal, Zero};
 use chrono::NaiveDate;
 use obvia::common::error::RepositoryError;
+use obvia::tenant::accounting_error::AccountingServiceError as E;
 use obvia_stock_valuation::engine::CostMethod;
 use obvia_stock_valuation::repository as valuation;
 use sqlx::PgConnection;
@@ -62,7 +63,11 @@ pub async fn valuation_running(conn: &mut PgConnection) -> R<bool> {
 }
 
 /// Values what waits (the receipts) and books the price differences of
-/// the bills, under the valuation lock.
+/// the bills, under the valuation lock: first what final credit notes
+/// release, then the bill lines still open. A line whose difference
+/// cannot be booked is kept in `purchase_price_difference_failures` with
+/// its reason (shown on the bill and in Te doen) and tried again at the
+/// next run; it is logged once, when it first fails.
 pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<MatchResult> {
     let mut result = MatchResult::default();
     if !valuation_running(conn).await? {
@@ -88,6 +93,8 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<MatchResult> {
              WHERE pi.status = 'final' AND pi.kind = 'invoice' AND ol.product_id IS NOT NULL
                AND il.quantity > coalesce((SELECT sum(d.quantity) FROM purchase_price_differences d
                                            WHERE d.purchase_invoice_line_id = il.id), 0)
+               AND NOT EXISTS (SELECT 1 FROM purchase_price_match_closed c
+                               WHERE c.purchase_invoice_line_id = il.id)
              ORDER BY pi.finalized_at, il.line_no",
     )
     .fetch_all(&mut *conn)
@@ -116,14 +123,265 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<MatchResult> {
                     result.matched += 1;
                 }
                 result.booked += booked;
+                succeeded(conn, line_id).await?;
             }
             Err(e) => {
                 savepoint.rollback().await.map_err(db)?;
-                tracing::warn!("Price difference of bill line {line_id}: {e}");
+                failed(conn, line_id, &e).await?;
+            }
+        }
+    }
+    // Then the credit notes of bills linked to orders: what they release
+    // (a bill matched above is released in the same run).
+    let credits: Vec<(Uuid, Uuid, BigDecimal, NaiveDate, Uuid, Uuid)> = sqlx::query_as(
+        "SELECT il.id, il.purchase_invoice_id,
+                il.quantity + coalesce((SELECT sum(d.quantity) FROM purchase_price_differences d
+                                        WHERE d.purchase_invoice_line_id = il.id), 0),
+                pi.invoice_date, il.purchase_order_line_id, pi.credited_invoice_id
+         FROM purchase_invoice_lines il
+         JOIN purchase_invoices pi ON pi.id = il.purchase_invoice_id
+         JOIN purchase_order_lines ol ON ol.id = il.purchase_order_line_id
+         WHERE pi.status = 'final' AND pi.kind = 'credit_note' AND ol.product_id IS NOT NULL
+           AND pi.credited_invoice_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM purchase_price_match_closed c
+                           WHERE c.purchase_invoice_line_id = il.id)
+           AND il.quantity + coalesce((SELECT sum(d.quantity) FROM purchase_price_differences d
+                                       WHERE d.purchase_invoice_line_id = il.id), 0) > 0
+         ORDER BY pi.finalized_at, il.line_no",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    for (line_id, invoice_id, open, date, order_line, credited) in credits {
+        let mut savepoint = sqlx::Connection::begin(&mut *conn).await.map_err(db)?;
+        match release_line(
+            &mut savepoint,
+            line_id,
+            invoice_id,
+            open,
+            date,
+            order_line,
+            credited,
+            sub,
+        )
+        .await
+        {
+            Ok(booked) => {
+                savepoint.commit().await.map_err(db)?;
+                result.released += usize::from(booked > 0);
+                result.booked += booked;
+                succeeded(conn, line_id).await?;
+            }
+            Err(e) => {
+                savepoint.rollback().await.map_err(db)?;
+                failed(conn, line_id, &e).await?;
             }
         }
     }
     Ok(result)
+}
+
+/// Keeps the reason a bill line's price difference could not be booked;
+/// logs it only the first time (the job runs every ten minutes).
+async fn failed(conn: &mut PgConnection, line_id: Uuid, e: &E) -> R<()> {
+    let text: String = match e {
+        E::Rule(message) => obvia::common::i18n::tr(message),
+        other => other.to_string(),
+    }
+    .chars()
+    .take(255)
+    .collect();
+    let first: bool = sqlx::query_scalar(
+        "INSERT INTO purchase_price_difference_failures (purchase_invoice_line_id, error)
+         VALUES ($1, $2)
+         ON CONFLICT (purchase_invoice_line_id) DO UPDATE SET error = $2
+         RETURNING xmax = 0",
+    )
+    .bind(line_id)
+    .bind(&text)
+    .fetch_one(&mut *conn)
+    .await
+    .map_err(db)?;
+    if first {
+        tracing::warn!("Price difference of bill line {line_id}: {text}");
+    }
+    Ok(())
+}
+
+async fn succeeded(conn: &mut PgConnection, line_id: Uuid) -> R<()> {
+    sqlx::query(
+        "DELETE FROM purchase_price_difference_failures WHERE purchase_invoice_line_id = $1",
+    )
+    .bind(line_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
+/// Leaves bill (or credit note) line `line_id` out of the job.
+async fn close(conn: &mut PgConnection, line_id: Uuid, order_line: Uuid) -> R<()> {
+    sqlx::query(
+        "INSERT INTO purchase_price_match_closed (purchase_invoice_line_id, purchase_order_line_id)
+         VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    )
+    .bind(line_id)
+    .bind(order_line)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
+    Ok(())
+}
+
+/// Lets the bill lines of `order_line` that could match no more be
+/// matched again (a receipt validated, a layer released).
+pub async fn reopen(conn: &mut PgConnection, order_line: Uuid) -> R<()> {
+    sqlx::query("DELETE FROM purchase_price_match_closed WHERE purchase_order_line_id = $1")
+        .bind(order_line)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
+    Ok(())
+}
+
+#[derive(sqlx::FromRow)]
+struct Matched {
+    id: Uuid,
+    layer_id: Uuid,
+    product_id: Uuid,
+    layer_remaining: BigDecimal,
+    layer_date: NaiveDate,
+    quantity: BigDecimal,
+    value_in_stock: BigDecimal,
+    value_out: BigDecimal,
+    released: BigDecimal,
+    released_value: BigDecimal,
+}
+
+/// Releases `open` of credit note line `line_id` from the matches of the
+/// credited bill on the same order line, newest first: the layer can be
+/// matched again by a corrected bill, and the price difference of the
+/// released quantity is reversed, split over what of the layer is still
+/// in stock and what went out. Odoo books the refund's own price
+/// difference instead; reversing gives the same layer once the corrected
+/// bill is matched, and needs no price on the credit note.
+#[allow(clippy::too_many_arguments)]
+async fn release_line(
+    conn: &mut PgConnection,
+    line_id: Uuid,
+    invoice_id: Uuid,
+    mut open: BigDecimal,
+    date: NaiveDate,
+    order_line: Uuid,
+    credited: Uuid,
+    sub: Uuid,
+) -> R<usize> {
+    let matches: Vec<Matched> = sqlx::query_as(
+        "SELECT d.id, d.layer_id, l.product_id, l.remaining_qty AS layer_remaining, l.layer_date,
+                d.quantity, d.value_in_stock, d.value_out,
+                coalesce((SELECT -sum(r.quantity) FROM purchase_price_differences r
+                          WHERE r.reverses_id = d.id), 0) AS released,
+                coalesce((SELECT -sum(r.value_in_stock + r.value_out)
+                          FROM purchase_price_differences r WHERE r.reverses_id = d.id), 0)
+                    AS released_value
+         FROM purchase_price_differences d
+         JOIN purchase_invoice_lines il ON il.id = d.purchase_invoice_line_id
+         JOIN stock_valuation_layers l ON l.id = d.layer_id
+         WHERE il.purchase_invoice_id = $1 AND il.purchase_order_line_id = $2
+           AND d.reverses_id IS NULL
+         ORDER BY d.created_at DESC, d.id DESC",
+    )
+    .bind(credited)
+    .bind(order_line)
+    .fetch_all(&mut *conn)
+    .await
+    .map_err(db)?;
+    let mut booked = 0;
+    for m in matches {
+        if open <= BigDecimal::zero() {
+            break;
+        }
+        let left = &m.quantity - &m.released;
+        if left <= BigDecimal::zero() {
+            continue;
+        }
+        let take = open.clone().min(left.clone());
+        let total = &m.value_in_stock + &m.value_out;
+        // The last part takes what is left of the value, so a match
+        // released in parts is reversed to the cent.
+        let value = if take == left {
+            &total - &m.released_value
+        } else {
+            engine::cents(&(&total * &take / &m.quantity))
+        };
+        let stock_qty = take
+            .clone()
+            .min(m.layer_remaining.clone().max(BigDecimal::zero()));
+        let out_qty = &take - &stock_qty;
+        let parts = obvia::common::utils::allocate_cents(&value, &[stock_qty, out_qty]);
+        let (in_stock, out) = (-parts[0].clone(), -parts[1].clone());
+        let method = valuation::load_state(conn, m.product_id)
+            .await?
+            .product
+            .method;
+        let difference_layer = if method == CostMethod::Standard {
+            None
+        } else {
+            valuation::book_price_difference(
+                conn,
+                m.layer_id,
+                &in_stock,
+                &out,
+                date.max(m.layer_date),
+                Some(invoice_id),
+                sub,
+            )
+            .await?
+        };
+        sqlx::query(
+            "INSERT INTO purchase_price_differences (purchase_invoice_line_id, layer_id, quantity,
+                 billed_unit_cost, value_in_stock, value_out, difference_layer_id, reverses_id)
+             SELECT $1, layer_id, -$3::numeric, billed_unit_cost, $4, $5, $6, id
+             FROM purchase_price_differences WHERE id = $2",
+        )
+        .bind(line_id)
+        .bind(m.id)
+        .bind(&take)
+        .bind(&in_stock)
+        .bind(&out)
+        .bind(difference_layer)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
+        booked += usize::from(difference_layer.is_some());
+        open -= take;
+    }
+    // What the credit note releases can be billed again: the closed bill
+    // lines of the order line may match again.
+    reopen(conn, order_line).await?;
+    // More credited than the bill has matched: when the credited bill can
+    // match no more on this order line either, the rest is never released
+    // (closed); otherwise it waits for the bill to be matched.
+    if open > BigDecimal::zero() {
+        let waiting: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM purchase_invoice_lines il
+                 WHERE il.purchase_invoice_id = $1 AND il.purchase_order_line_id = $2
+                   AND il.quantity > coalesce((SELECT sum(d.quantity) FROM purchase_price_differences d
+                                               WHERE d.purchase_invoice_line_id = il.id), 0)
+                   AND NOT EXISTS (SELECT 1 FROM purchase_price_match_closed c
+                                   WHERE c.purchase_invoice_line_id = il.id))",
+        )
+        .bind(credited)
+        .bind(order_line)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)?;
+        if !waiting {
+            close(conn, line_id, order_line).await?;
+        }
+    }
+    Ok(booked)
 }
 
 #[derive(sqlx::FromRow)]
@@ -227,6 +485,28 @@ async fn match_line(
             booked += 1;
         }
         open -= take;
+    }
+    // Still open, and nothing can come any more: no receipt of the order
+    // line is ready and every validated one is valued. Left out of the job
+    // until a receipt is validated or a credit note releases a layer.
+    if open > BigDecimal::zero() {
+        let can_come: bool = sqlx::query_scalar(
+            "SELECT EXISTS (
+                 SELECT 1 FROM purchase_receipt_lines rl
+                 JOIN purchase_receipts r ON r.id = rl.receipt_id
+                 WHERE rl.purchase_order_line_id = $1 AND r.kind = 'receipt'
+                   AND (r.status = 'ready'
+                        OR (r.status = 'done' AND rl.movement_id IS NOT NULL
+                            AND NOT EXISTS (SELECT 1 FROM stock_valuation_layers l
+                                            WHERE l.movement_id = rl.movement_id AND l.kind = 'in'))))",
+        )
+        .bind(order_line)
+        .fetch_one(&mut *conn)
+        .await
+        .map_err(db)?;
+        if !can_come {
+            close(conn, line_id, order_line).await?;
+        }
     }
     Ok((parts, booked))
 }

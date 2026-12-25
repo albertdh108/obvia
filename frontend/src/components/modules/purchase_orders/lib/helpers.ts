@@ -88,7 +88,10 @@ export function lineNet(
     const p = Number(decimalToApi(price) || "0");
     const d = Number(decimalToApi(discount) || "0");
     if (![q, p, d].every(Number.isFinite)) return 0;
-    return Math.round(q * p * (1 - d / 100) * 100) / 100;
+    // As the server: the unit price after discount in four decimals, then
+    // times the quantity in cents (the rounding of the bill line).
+    const unit = Math.round(p * (100 - d) * 100) / 10000;
+    return Math.round(q * unit * 100) / 100;
 }
 
 /** A bill line priced outside the tolerance (percent) of the order price. */

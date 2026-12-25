@@ -107,6 +107,10 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                     post(handler::link_bill::<A>).route_layer(bills(Action::Update)),
                 )
                 .route(
+                    "/unlink_bill",
+                    post(handler::unlink_bill::<A>).route_layer(bills(Action::Update)),
+                )
+                .route(
                     "/bill_match",
                     get(handler::bill_match::<A>).route_layer(bills(Action::View)),
                 )

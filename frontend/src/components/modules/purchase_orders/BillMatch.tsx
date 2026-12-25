@@ -43,7 +43,13 @@ import { useAccess, useCan } from "@/components/modules/access/lib/use_access";
 import { moduleActive } from "@/components/modules/access/lib/modules";
 import { formatNumber } from "@/components/modules/stock_valuation/lib/helpers";
 import { encode_url_encoded_get_query } from "@/lib/get_query";
-import { billMatch, getOrder, linkBill, listOrders } from "./lib/api";
+import {
+    billMatch,
+    getOrder,
+    linkBill,
+    listOrders,
+    unlinkBill,
+} from "./lib/api";
 import { orderLink } from "./lib/helpers";
 import type { BillMatch as Match, Order, OrderHead } from "./lib/schemas";
 
@@ -150,6 +156,19 @@ export function BillMatch({
             }),
         ).unwrap();
         handleApiResult(result, { onSuccess: ({ data }) => setMatch(data) });
+    };
+
+    /** A draft linked to the wrong order: its order links go. */
+    const unlink = async () => {
+        const result = await dispatch(unlinkBill({ id: invoiceId })).unwrap();
+        handleApiResult(result, {
+            onSuccess: ({ data }) => {
+                setMatch(data);
+                setOrderId("");
+                setOrder(null);
+                setLinks({});
+            },
+        });
     };
 
     const orderLines = [
@@ -270,15 +289,46 @@ export function BillMatch({
                                             {t("purchase_orders.price_off")}
                                         </Badge>
                                     ) : null}
+                                    {line.difference_error ? (
+                                        <Badge
+                                            variant="destructive"
+                                            title={line.difference_error}
+                                        >
+                                            {t(
+                                                "purchase_orders.difference_failed",
+                                            )}
+                                        </Badge>
+                                    ) : null}
                                 </TableCell>
                             </TableRow>
                         ))}
                     </TableBody>
                 </Table>
+                {match.lines
+                    .filter((l) => l.difference_error)
+                    .map((l) => (
+                        <p
+                            key={l.line_id}
+                            className="text-sm text-destructive"
+                            role="alert"
+                        >
+                            {l.description}: {l.difference_error}
+                        </p>
+                    ))}
                 {linking && orderId !== "" ? (
-                    <Button onClick={() => void save()}>
-                        {t("purchase_orders.link_bill")}
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button onClick={() => void save()}>
+                            {t("purchase_orders.link_bill")}
+                        </Button>
+                        {match.purchase_order_id ? (
+                            <Button
+                                variant="outline"
+                                onClick={() => void unlink()}
+                            >
+                                {t("purchase_orders.unlink_bill")}
+                            </Button>
+                        ) : null}
+                    </div>
                 ) : null}
             </CardContent>
         </Card>

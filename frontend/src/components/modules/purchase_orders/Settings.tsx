@@ -63,6 +63,8 @@ export default function Settings() {
     const { t } = useTranslation();
     const dispatch = useAppDispatch();
     const administers = useCan("purchase_orders", "administer");
+    // The approval of orders: only who may approve changes it (decision 31).
+    const approves = useCan("purchase_orders", "approve");
     const seesAccounts = useCan("accounts", "view");
     const accounts = useSelectOptions(
         useCallback(() => dispatch(selectAccounts({})).unwrap(), [dispatch]),
@@ -154,12 +156,18 @@ export default function Settings() {
                     <label className="flex items-center gap-2">
                         <Checkbox
                             checked={form.approval_enabled}
+                            disabled={!approves}
                             onCheckedChange={(v) =>
                                 set({ approval_enabled: v === true })
                             }
                         />
                         {t("purchase_orders.approval_enabled")}
                     </label>
+                    {approves ? null : (
+                        <p className="text-sm text-muted-foreground">
+                            {t("purchase_orders.approval_only_approvers")}
+                        </p>
+                    )}
                     {form.approval_enabled ? (
                         <Field>
                             <FieldLabel htmlFor="ps-amount">
@@ -168,6 +176,7 @@ export default function Settings() {
                             <Input
                                 id="ps-amount"
                                 inputMode="decimal"
+                                disabled={!approves}
                                 value={form.approval_amount}
                                 onChange={(e) =>
                                     set({ approval_amount: e.target.value })

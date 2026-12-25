@@ -196,6 +196,8 @@ export const fr: Translation = {
         assets_to_confirm: "Immobilisations à confirmer : {{count}}",
         depreciation_due: "Amortissements à comptabiliser : {{count}}",
         stock_valuation_failed: "Échecs de valorisation du stock : {{count}}",
+        price_differences_failed:
+            "Écarts de prix non comptabilisés : {{count}}",
         stock_valuation_waiting:
             "Mouvements de stock en attente de valorisation ou de comptabilisation : {{count}}",
         followup_due: "Relances à envoyer : {{count}}",
@@ -2586,6 +2588,10 @@ export const fr: Translation = {
         pdf: "PDF",
         planned_date: "Arrivée prévue",
         price_off: "Prix hors tolérance",
+        difference_failed: "Écart de prix non comptabilisé",
+        unlink_bill: "Délier de la commande",
+        approval_only_approvers:
+            "Seul qui peut approuver les commandes peut modifier l'approbation.",
         price_tolerance: "Tolérance de prix (%)",
         price_tolerance_block:
             "Refuser une facture dont le prix est hors tolérance",

@@ -42,14 +42,15 @@ pub fn net_unit_price(unit_price: &BigDecimal, discount_percent: &BigDecimal) ->
     (unit_price * (&hundred - discount_percent) / hundred).with_scale_round(4, RoundingMode::HalfUp)
 }
 
-/// The net of a line: quantity × price × (1 − discount), in cents.
+/// The net of a line: quantity × the unit price after discount (in four
+/// decimals, [`net_unit_price`]), in cents: the same rounding as the bill
+/// line and the receipt, so a bill of the whole line has the order's net.
 pub fn line_net(
     quantity: &BigDecimal,
     unit_price: &BigDecimal,
     discount_percent: &BigDecimal,
 ) -> BigDecimal {
-    let hundred = BigDecimal::from(100);
-    cents(&(quantity * unit_price * (&hundred - discount_percent) / hundred))
+    cents(&(quantity * net_unit_price(unit_price, discount_percent)))
 }
 
 /// What an order line holds.
@@ -129,10 +130,12 @@ pub struct VendorPrice {
     pub sequence: i32,
 }
 
-/// The vendor price of a line (Odoo `_select_seller`): of the prices of
-/// this supplier and product valid on `date` whose minimum quantity is
-/// reached, the lowest price after discount, then the sequence, then the
-/// oldest.
+/// The vendor price of a line (Odoo 18 `_select_seller` with its default
+/// `ordered_by='price_discounted'`): of the prices of this supplier and
+/// product valid on `date` whose minimum quantity is reached, the lowest
+/// price after discount, then the sequence, then the oldest. (The order
+/// sequence, -min_qty, price of `_prepare_sellers` only decides which
+/// vendor when none is given; a purchase order always has one.)
 pub fn select_price<'a>(
     prices: &'a [VendorPrice],
     supplier_id: Uuid,
@@ -158,15 +161,15 @@ pub fn select_price<'a>(
 }
 
 /// Whether confirming needs an approval (Odoo `_approval_allowed`, two
-/// steps): the setting is on, the total (excl. VAT) reaches the amount and
-/// the user may not approve.
+/// steps): the setting is on, the total incl. VAT (Odoo `amount_total`)
+/// reaches the amount and the user may not approve.
 pub fn needs_approval(
     enabled: bool,
     amount: &BigDecimal,
-    total_net: &BigDecimal,
+    total: &BigDecimal,
     may_approve: bool,
 ) -> bool {
-    enabled && total_net >= amount && !may_approve
+    enabled && total >= amount && !may_approve
 }
 
 /// Whether a bill price differs from the order price by more than the
@@ -189,7 +192,10 @@ pub fn price_off(
 /// The layer received `layer_qty`, `returned` of it went back to the
 /// vendor, `remaining` is still in stock, earlier bills covered
 /// `billed_before`; this bill covers `billing`. Billed quantities count
-/// first against goods already out.
+/// first against goods already out. A return that FIFO took from an older
+/// layer leaves this one fuller than `layer_qty - returned`: the part in
+/// stock is then still at most what the layer holds (the split is by
+/// this layer's own state; the total of the bill is right).
 pub fn split_billing(
     layer_qty: &BigDecimal,
     returned: &BigDecimal,
@@ -245,6 +251,10 @@ mod tests {
     fn amounts_of_a_line() {
         assert_eq!(line_net(&d("3"), &d("10.005"), &d("0")), d("30.02"));
         assert_eq!(line_net(&d("10"), &d("8"), &d("12.5")), d("70.00"));
+        // 1000 at 1.2345 less 33 %: the net unit price 0.8271 (four
+        // decimals), as on the bill: 827.10, not 827.12.
+        assert_eq!(net_unit_price(&d("1.2345"), &d("33")), d("0.8271"));
+        assert_eq!(line_net(&d("1000"), &d("1.2345"), &d("33")), d("827.10"));
         assert_eq!(net_unit_price(&d("8"), &d("12.5")), d("7.0000"));
         assert_eq!(net_unit_price(&d("9.99"), &d("10")), d("8.9910"));
     }
@@ -388,6 +398,24 @@ mod tests {
         assert_eq!(
             difference_values(&out, &stock, &d("10"), &d("12")),
             (d("12.00"), d("8.00"))
+        );
+    }
+
+    /// A return goes out at FIFO, so it can take an older layer than the
+    /// receipt it comes from: this layer then counts 3 returned while all
+    /// 10 are still on it (or 8 of them sold). The split never puts more
+    /// in stock than the layer holds, and the bill covers 7 either way.
+    #[test]
+    fn a_return_taken_from_an_older_layer() {
+        // Nothing sold: 7 in stock, nothing out.
+        assert_eq!(
+            split_billing(&d("10"), &d("3"), &d("10"), &d("0"), &d("7")),
+            (d("0"), d("7"))
+        );
+        // 8 sold from this layer: 2 still on it, 5 out.
+        assert_eq!(
+            split_billing(&d("10"), &d("3"), &d("2"), &d("0"), &d("7")),
+            (d("5"), d("2"))
         );
     }
 

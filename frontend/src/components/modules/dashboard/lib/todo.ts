@@ -219,6 +219,9 @@ export interface TodoFacts {
     assets?: { toConfirm: number; dueLines: number };
     /** Stock movements not valued and layers waiting (stock_valuation:view). */
     stockValuation?: { pending: number; waiting: number; failed: number };
+    /** Bill lines whose price difference could not be booked
+     * (purchase_orders:view). */
+    priceDifferences?: number;
 }
 
 const DRAFT_TEXTS: Record<DraftKind, ParseKeys> = {
@@ -323,6 +326,14 @@ export function todoLines(
             to: "/keszletertekeles",
             text: "todo.stock_valuation_failed",
             values: { count: facts.stockValuation.failed },
+        });
+    }
+    if (facts.priceDifferences !== undefined && facts.priceDifferences > 0) {
+        lines.push({
+            key: "price_differences_failed",
+            to: "/bejovo-szamla/lista",
+            text: "todo.price_differences_failed",
+            values: { count: facts.priceDifferences },
         });
     }
     if (facts.transitional > 0) {

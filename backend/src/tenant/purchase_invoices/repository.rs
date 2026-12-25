@@ -481,7 +481,10 @@ impl PurchaseInvoicesRepository for PgPool {
         Ok(invoice)
     }
 
-    async fn update_draft(&self, draft: PurchaseDraft) -> RepositoryResult<PurchaseInvoiceFull> {
+    async fn update_draft(
+        &self,
+        mut draft: PurchaseDraft,
+    ) -> RepositoryResult<PurchaseInvoiceFull> {
         let id = draft.id.ok_or(sqlx::Error::RowNotFound)?;
         let mut tx = self.begin().await?;
         let current: Option<(Uuid, Option<Uuid>)> = sqlx::query_as(
@@ -518,6 +521,25 @@ impl PurchaseInvoicesRepository for PgPool {
         let Some((credited_invoice_id,)) = updated else {
             return Err(sqlx::Error::RowNotFound.into());
         };
+        // A line whose link the client left out keeps the link of the
+        // stored line at its position (an older client must not unlink a
+        // bill of an order by saving it).
+        if draft.lines.iter().any(|l| l.keep_order_link) {
+            let stored: Vec<(i32, Option<Uuid>)> = sqlx::query_as(
+                "SELECT line_no, purchase_order_line_id FROM purchase_invoice_lines
+                 WHERE purchase_invoice_id = $1",
+            )
+            .bind(id)
+            .fetch_all(&mut *tx)
+            .await?;
+            for (i, line) in draft.lines.iter_mut().enumerate() {
+                if line.keep_order_link {
+                    let no = i32::try_from(i + 1)?;
+                    line.purchase_order_line_id =
+                        stored.iter().find(|(n, _)| *n == no).and_then(|(_, l)| *l);
+                }
+            }
+        }
         order_links::check(
             &mut tx,
             Some(id),
@@ -564,11 +586,23 @@ impl PurchaseInvoicesRepository for PgPool {
             invoice_date: NaiveDate,
             reverse_charge: bool,
             updated_at: DateTime<Utc>,
+            purchase_order_id: Option<Uuid>,
         }
         let mut tx = self.begin().await?;
+        // The purchase order first, then the bill: the order in which
+        // saving a draft and linking a bill to an order take their locks,
+        // so two of them never wait on each other.
+        let order: Option<Option<Uuid>> =
+            sqlx::query_scalar("SELECT purchase_order_id FROM purchase_invoices WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if let Some(Some(order_id)) = order {
+            order_links::lock_order(&mut tx, order_id).await?;
+        }
         let head = sqlx::query_as::<_, Head>(
             "SELECT kind, status, supplier_id, supplier_number, credited_invoice_id, invoice_date,
-                 reverse_charge, updated_at
+                 reverse_charge, updated_at, purchase_order_id
              FROM purchase_invoices WHERE id = $1 FOR UPDATE",
         )
         .bind(id)
@@ -577,7 +611,7 @@ impl PurchaseInvoicesRepository for PgPool {
         if head.status != "draft" {
             return Ok(FinalizeOutcome::AlreadyFinal);
         }
-        if head.updated_at != updated_at {
+        if head.updated_at != updated_at || Some(head.purchase_order_id) != order {
             return Ok(FinalizeOutcome::Changed);
         }
         let credit_note = head.kind == "credit_note";

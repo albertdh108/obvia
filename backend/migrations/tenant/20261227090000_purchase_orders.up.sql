@@ -173,18 +173,41 @@ ALTER TABLE purchase_invoice_lines ADD COLUMN purchase_order_line_id uuid REFERE
 -- The price difference of a bill line against a receipt layer (Odoo
 -- purchase_stock _apply_price_difference): how much of the layer the bill
 -- line covers, and the value booked on the layer (in stock) and to the
--- stock output (already out). One row per bill line and layer.
+-- stock output (already out). One row per bill line and layer. A final
+-- credit note of the bill releases what it credits: a row of the credit
+-- note line with a negative quantity that reverses (part of) a row of the
+-- bill, so the layer can be matched again by a corrected bill.
 CREATE TABLE purchase_price_differences (
     id                       uuid PRIMARY KEY DEFAULT uuidv7(),
     purchase_invoice_line_id uuid           NOT NULL REFERENCES purchase_invoice_lines (id),
     layer_id                 uuid           NOT NULL REFERENCES stock_valuation_layers (id),
-    quantity                 numeric(15, 3) NOT NULL CHECK (quantity > 0),
+    quantity                 numeric(15, 3) NOT NULL,
     billed_unit_cost         numeric(15, 4) NOT NULL,
     value_in_stock           numeric(15, 2) NOT NULL DEFAULT 0,
     value_out                numeric(15, 2) NOT NULL DEFAULT 0,
     difference_layer_id      uuid REFERENCES stock_valuation_layers (id),
+    reverses_id              uuid REFERENCES purchase_price_differences (id),
     created_at               timestamptz    NOT NULL DEFAULT now(),
-    UNIQUE (purchase_invoice_line_id, layer_id)
+    CHECK (CASE WHEN reverses_id IS NULL THEN quantity > 0 ELSE quantity < 0 END),
+    UNIQUE NULLS NOT DISTINCT (purchase_invoice_line_id, layer_id, reverses_id)
+);
+CREATE INDEX purchase_price_differences_layer ON purchase_price_differences (layer_id);
+
+-- A price difference that could not be booked (no open fiscal year, an
+-- account missing): shown on the bill and in Te doen, tried again by the
+-- job, gone once booked.
+CREATE TABLE purchase_price_difference_failures (
+    purchase_invoice_line_id uuid PRIMARY KEY REFERENCES purchase_invoice_lines (id) ON DELETE CASCADE,
+    error                    varchar(255) NOT NULL,
+    failed_at                timestamptz  NOT NULL DEFAULT now()
+);
+
+-- A bill line that can match no more (its order line expects no receipt
+-- and every layer of it is covered): left out of the job until a receipt
+-- of the order line is validated or a credit note releases a layer.
+CREATE TABLE purchase_price_match_closed (
+    purchase_invoice_line_id uuid PRIMARY KEY REFERENCES purchase_invoice_lines (id) ON DELETE CASCADE,
+    purchase_order_line_id   uuid NOT NULL REFERENCES purchase_order_lines (id) ON DELETE CASCADE
 );
 
 -- The unit cost of a receipt comes from the order line, with up to four

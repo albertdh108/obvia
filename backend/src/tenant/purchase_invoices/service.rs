@@ -217,6 +217,7 @@ where
                     expense_account_id,
                     net: line.net.clone(),
                     purchase_order_line_id: line.purchase_order_line_id,
+                    keep_order_link: line.keep_order_link,
                 });
                 errors.push(Value::Null);
             } else {

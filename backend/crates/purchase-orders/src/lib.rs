@@ -67,6 +67,7 @@ pub mod routes;
     crate::handler::order_to_receipt,
     crate::handler::order_to_bill,
     crate::handler::link_bill,
+    crate::handler::unlink_bill,
     crate::handler::bill_match,
     crate::handler::vendor_price,
     crate::handler::count_orders,

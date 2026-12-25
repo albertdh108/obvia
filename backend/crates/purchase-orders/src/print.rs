@@ -113,7 +113,16 @@ pub fn print_order(
     lang: Lang,
 ) -> PrintOrder {
     let o = &order.order;
-    let money = |v| format_number(v, 2, lang);
+    // A request for quotation asks the prices: none go into the template
+    // (blank here, not only hidden by it).
+    let priced = kind_of(&o.status) == "order";
+    let money = |v| {
+        if priced {
+            format_number(v, 2, lang)
+        } else {
+            String::new()
+        }
+    };
     let rate = |r: &Option<bigdecimal::BigDecimal>, label: &str| match r {
         Some(r) => format!("{}%", format_quantity(r, lang)),
         None => label.to_string(),
@@ -140,8 +149,12 @@ pub fn print_order(
                 description: l.description.clone(),
                 planned_date: format_date(l.planned_date, lang),
                 quantity: format_quantity(&l.quantity, lang),
-                unit_price: format_price(&l.unit_price, lang),
-                discount: if l.discount_percent == 0 {
+                unit_price: if priced {
+                    format_price(&l.unit_price, lang)
+                } else {
+                    String::new()
+                },
+                discount: if !priced || l.discount_percent == 0 {
                     String::new()
                 } else {
                     format!("{}%", format_quantity(&l.discount_percent, lang))
@@ -153,6 +166,7 @@ pub fn print_order(
         vat_breakdown: order
             .vat_breakdown
             .iter()
+            .filter(|_| priced)
             .map(|v| PrintVat {
                 label: if v.description.is_empty() {
                     rate(&v.rate, "")
@@ -369,6 +383,41 @@ mod tests {
             file_name("done", "P2027/00001"),
             "purchase-order-P2027-00001.pdf"
         );
+    }
+
+    /// The prices of a request for quotation are blanked before the
+    /// template sees them.
+    #[tokio::test]
+    async fn the_rfq_data_carries_no_prices() {
+        let data = obvia::common::i18n::scope(Lang::En, async {
+            print_order(
+                &order("sent"),
+                serde_json::json!({}),
+                serde_json::json!({}),
+                String::new(),
+                Lang::En,
+            )
+        })
+        .await;
+        let line = &data.lines[0];
+        assert_eq!(
+            (
+                line.unit_price.as_str(),
+                line.discount.as_str(),
+                line.amount.as_str()
+            ),
+            ("", "", "")
+        );
+        assert!(data.vat_breakdown.is_empty());
+        assert_eq!(
+            (
+                data.total_net.as_str(),
+                data.total_vat.as_str(),
+                data.total.as_str()
+            ),
+            ("", "", "")
+        );
+        assert_eq!(line.quantity, "10");
     }
 
     #[tokio::test]

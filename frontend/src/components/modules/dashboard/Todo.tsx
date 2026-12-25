@@ -32,6 +32,7 @@ import { toApprove } from "@/components/modules/payments/lib/slice";
 import { count as followupCount } from "@/components/modules/followup/lib/slice";
 import { count as assetCount } from "@/components/modules/assets/lib/api";
 import { count as valuationCount } from "@/components/modules/stock_valuation/lib/api";
+import { orderCounts } from "@/components/modules/purchase_orders/lib/api";
 import { list as listVatReturns } from "@/components/modules/vat_returns/lib/slice";
 import {
     formatDate,
@@ -169,6 +170,26 @@ function useValuationTodo(allowed: boolean): TodoFacts["stockValuation"] {
     return allowed ? todo : undefined;
 }
 
+/** Bill lines whose price difference could not be booked. */
+function usePriceDifferenceTodo(allowed: boolean): number | undefined {
+    const dispatch = useAppDispatch();
+    const [count, setCount] = useState<number | undefined>(undefined);
+    useEffect(() => {
+        if (!allowed) return;
+        const request = dispatch(orderCounts({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setCount(result.data.data.price_differences ?? 0);
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? count : undefined;
+}
+
 /** The members still on the transitional role lid (overgang). */
 function useTransitional(allowed: boolean): number {
     const dispatch = useAppDispatch();
@@ -236,6 +257,7 @@ export function Todo() {
         followupDue: useFollowupDue(followup),
         assets: useAssetTodo(assets),
         stockValuation: useValuationTodo(valuation),
+        priceDifferences: usePriceDifferenceTodo(purchaseOrders),
     };
     if (!company) return null;
     const lines = todoLines(facts, formatDate);

@@ -124,6 +124,11 @@ export const linkBill = createApiThunk(
         signal,
     ) => send("POST", `${O}/link_bill`, a, s.isBillMatch)(token, signal),
 );
+export const unlinkBill = createApiThunk(
+    "purchaseOrders/unlinkBill",
+    (a: { id: string }, token, signal) =>
+        send("POST", `${O}/unlink_bill`, a, s.isBillMatch)(token, signal),
+);
 export const billMatch = createApiThunk(
     "purchaseOrders/billMatch",
     (a: { uuid: string }, token, signal) =>

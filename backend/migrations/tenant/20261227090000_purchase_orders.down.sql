@@ -23,6 +23,8 @@
 DELETE FROM company_modules WHERE module = 'purchase_orders';
 DELETE FROM document_counters WHERE document_type IN ('purchase_order', 'purchase_receipt', 'purchase_return');
 DROP VIEW purchase_order_line_quantities;
+DROP TABLE purchase_price_match_closed;
+DROP TABLE purchase_price_difference_failures;
 DROP TABLE purchase_price_differences;
 ALTER TABLE purchase_invoice_lines DROP COLUMN purchase_order_line_id;
 ALTER TABLE purchase_invoices DROP COLUMN purchase_order_id;

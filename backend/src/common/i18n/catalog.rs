@@ -6253,6 +6253,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le prix fournisseur a été supprimé",
     },
     Entry {
+        hu: "A beszerzési rendelések jóváhagyását csak az módosíthatja, aki jóváhagyhat",
+        en: "Only who may approve purchase orders can change their approval",
+        nl: "Alleen wie inkooporders mag goedkeuren, kan de goedkeuring wijzigen",
+        fr: "Seul qui peut approuver les bons de commande peut modifier leur approbation",
+    },
+    Entry {
         hu: "Ez a beérkezés beszerzési rendelésből jön: az árkülönbözetét a szállítói számla könyveli",
         en: "This receipt comes from a purchase order: the vendor bill books its price difference",
         nl: "Deze ontvangst komt van een inkooporder: de leveranciersfactuur boekt het prijsverschil",

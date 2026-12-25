@@ -32,6 +32,8 @@ export interface PurchaseLineForm {
     tax_id: string;
     deductible_percent: string;
     expense_account_id: string;
+    /** The purchase order line the line bills, kept when saved again. */
+    purchase_order_line_id: string | null;
 }
 
 let nextKey = 0;
@@ -49,6 +51,7 @@ export function emptyPurchaseLine(
         tax_id: taxId,
         deductible_percent: "100",
         expense_account_id: expenseAccountId,
+        purchase_order_line_id: null,
     };
 }
 
@@ -66,6 +69,7 @@ export function purchaseLineFromInvoice(line: PurchaseLine): PurchaseLineForm {
         tax_id: line.tax_id,
         deductible_percent: apiDecimalToInput(line.deductible_percent) || "0",
         expense_account_id: line.expense_account_id,
+        purchase_order_line_id: line.purchase_order_line_id ?? null,
     };
 }
 
@@ -87,6 +91,7 @@ export function toPurchaseInputLines(
                 2,
             ),
             expense_account_id: line.expense_account_id,
+            purchase_order_line_id: line.purchase_order_line_id,
         }));
 }
 

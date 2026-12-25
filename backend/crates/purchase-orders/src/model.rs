@@ -302,6 +302,9 @@ pub struct MatchLine {
     pub over_received: bool,
     /// The bill price is outside the tolerance.
     pub price_off: bool,
+    /// Why the price difference of the line could not be booked yet (the
+    /// job tries again); none when booked or nothing to book.
+    pub difference_error: Option<String>,
 }
 
 /// The three-way match of a bill.
@@ -320,6 +323,8 @@ pub struct OrderCounts {
     pub to_bill: i64,
     /// Orders waiting for approval.
     pub to_approve: i64,
+    /// Bill lines whose price difference could not be booked.
+    pub price_differences: i64,
 }
 
 /// The "to do" count of the warehouse.
@@ -336,6 +341,8 @@ pub struct MatchResult {
     pub matched: usize,
     /// Price difference layers booked.
     pub booked: usize,
+    /// Credit note lines that released (part of) a matched bill.
+    pub released: usize,
 }
 
 #[cfg(test)]

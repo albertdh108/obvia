@@ -667,6 +667,7 @@ impl PeppolRepository for PgPool {
                 expense_account_id: account,
                 net: l.net.clone(),
                 purchase_order_line_id: None,
+                keep_order_link: false,
             })
             .collect();
         insert_lines(&mut tx, purchase_id, &lines, credited).await?;

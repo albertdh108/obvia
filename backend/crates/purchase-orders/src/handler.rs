@@ -630,6 +630,34 @@ pub async fn link_bill<A: AppStateInterface>(
 }
 
 #[utoipa::path(
+    post, path = "/api/purchase_orders/unlink_bill", tag = "Purchase orders",
+    summary = "Unlink a draft vendor bill from its purchase order (linked to the wrong one)",
+    request_body = IdInput,
+    security(("bearer_auth" = [])),
+    responses((status = 200, description = "OK", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, crate::model::BillMatch>), (status = 401, description = "Authentication required"), (status = 403, description = "Not allowed"), (status = 404, description = "Not found or the module is not active"), (status = 409, description = "Changed after it was read; reload it"), (status = 422, description = "Refused by a rule"))
+)]
+pub async fn unlink_bill<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app_state): State<Arc<A>>,
+    _client_context: ClientContext,
+    Extension(gate): Extension<Gate>,
+    ValidJson(input): ValidJson<IdInput>,
+) -> HandlerResult {
+    gate.check(
+        &claims,
+        Permission::Grant(Module::PurchaseOrders, Action::View),
+    )
+    .await?;
+    run!(app_state, claims, StatusCode::OK, |tx, c| {
+        let _ = &c;
+        match repo::unlink_bill(conn(&mut tx), input.id).await {
+            Ok(()) => repo::bill_match(conn(&mut tx), input.id).await,
+            Err(e) => Err(e),
+        }
+    })
+}
+
+#[utoipa::path(
     get, path = "/api/purchase_orders/bill_match", tag = "Purchase orders",
     summary = "The three-way match of a vendor bill: ordered, received and billed per line",
     params(UuidQuery),
@@ -736,11 +764,21 @@ pub async fn save_settings<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    Extension(gate): Extension<Gate>,
     ValidJson(input): ValidJson<SettingsInput>,
 ) -> HandlerResult {
+    // The approval of orders is changed only by who may approve
+    // (decision 31): an aankoper with administer cannot switch it off.
+    let approve = may_approve(&gate, &claims, Action::Administer).await?;
     run!(app_state, claims, StatusCode::OK, |tx, c| {
         let _ = &c;
-        repo::save_settings(conn(&mut tx), &input).await
+        match repo::settings(conn(&mut tx)).await {
+            Ok(current) if !approve && repo::approval_changes(&current, &input) => {
+                Err(E::Forbidden(repo::APPROVAL_SETTINGS))
+            }
+            Ok(_) => repo::save_settings(conn(&mut tx), &input).await,
+            Err(e) => Err(e),
+        }
     })
 }
 
@@ -1024,12 +1062,31 @@ pub async fn match_now<A: AppStateInterface>(
     AuthenticatedUser(claims): AuthenticatedUser,
     State(app_state): State<Arc<A>>,
     _client_context: ClientContext,
+    Extension(gate): Extension<Gate>,
 ) -> HandlerResult {
-    run!(app_state, claims, StatusCode::OK, |tx, c| matching::run(
-        conn(&mut tx),
-        c.sub
+    // The route needs purchase_invoices.update; the orders are read too.
+    gate.check(
+        &claims,
+        Permission::Grant(Module::PurchaseOrders, Action::View),
     )
-    .await)
+    .await?;
+    // The reasons kept for a failed price difference are in the company's
+    // language, as when the job runs.
+    let lang = match claims
+        .active_tenant()
+        .and_then(|t| app_state.get_tenant_pool(t).ok())
+    {
+        Some(pool) => obvia_stock_valuation::jobs::company_lang(&pool).await,
+        None => return fail(app_state, E::Unauthorized).await,
+    };
+    i18n::scope(lang, async move {
+        run!(app_state, claims, StatusCode::OK, |tx, c| matching::run(
+            conn(&mut tx),
+            c.sub
+        )
+        .await)
+    })
+    .await
 }
 
 /// The buyer (the company) and the supplier as they are now, in `language`.

@@ -185,6 +185,8 @@ export const billMatchSchema = z.looseObject({
             bill_policy: z.string().nullish(),
             over_received: z.boolean(),
             price_off: z.boolean(),
+            /** Why its price difference is not booked yet (retried). */
+            difference_error: z.string().nullish(),
         }),
     ),
 });
@@ -192,6 +194,8 @@ export const billMatchSchema = z.looseObject({
 export const countsSchema = z.looseObject({
     to_bill: z.number(),
     to_approve: z.number(),
+    /** Bill lines whose price difference could not be booked. */
+    price_differences: z.number().nullish(),
 });
 
 const response = <T extends z.ZodType>(data: T) =>

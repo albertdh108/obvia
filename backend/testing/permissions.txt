@@ -314,6 +314,7 @@ POST   /api/purchase_orders/match purchase_invoices:update
 POST   /api/purchase_orders/send purchase_orders:post
 POST   /api/purchase_orders/to_bill purchase_invoices:create
 POST   /api/purchase_orders/to_receipt receipts:create
+POST   /api/purchase_orders/unlink_bill purchase_invoices:update
 POST   /api/purchase_orders/unlock purchase_orders:post
 POST   /api/purchase_receipts/delete receipts:delete
 POST   /api/purchase_receipts/return receipts:create

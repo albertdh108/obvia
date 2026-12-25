@@ -196,6 +196,7 @@ export const nl: Translation = {
         assets_to_confirm: "Te bevestigen activa: {{count}}",
         depreciation_due: "Te boeken afschrijvingen: {{count}}",
         stock_valuation_failed: "Mislukte voorraadwaarderingen: {{count}}",
+        price_differences_failed: "Niet geboekte prijsverschillen: {{count}}",
         stock_valuation_waiting:
             "Voorraadbewegingen die wachten op waardering of boeking: {{count}}",
         followup_due: "Aanmaningen te versturen: {{count}}",
@@ -2580,6 +2581,10 @@ export const nl: Translation = {
         pdf: "PDF",
         planned_date: "Verwachte aankomst",
         price_off: "Prijs buiten de tolerantie",
+        difference_failed: "Prijsverschil niet geboekt",
+        unlink_bill: "Loskoppelen van het order",
+        approval_only_approvers:
+            "Alleen wie orders mag goedkeuren, kan de goedkeuring wijzigen.",
         price_tolerance: "Prijstolerantie (%)",
         price_tolerance_block:
             "Factuur met een prijs buiten de tolerantie weigeren",

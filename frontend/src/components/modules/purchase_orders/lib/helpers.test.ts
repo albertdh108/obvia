@@ -45,6 +45,8 @@ describe("purchase order helpers", () => {
     it("computes a line and the price tolerance", () => {
         expect(lineNet("10", "8", "12,5")).toBe(70);
         expect(lineNet("3", "0,333", "0")).toBe(1);
+        // The unit price after discount in four decimals, as the bill.
+        expect(lineNet("1000", "1,2345", "33")).toBe(827.1);
         expect(priceOff(5, 5.05, 2)).toBe(false);
         expect(priceOff(5, 5.5, 2)).toBe(true);
     });
