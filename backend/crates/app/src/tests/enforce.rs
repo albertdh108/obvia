@@ -51,7 +51,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 /// A company database with fixed roles for every user.
-struct CompanyDb {
+pub(crate) struct CompanyDb {
     granted: Granted,
     complete: Mutex<Option<bool>>,
     /// Whether running the setup again completes it.
@@ -63,7 +63,7 @@ struct CompanyDb {
 }
 
 impl CompanyDb {
-    fn new(granted: Granted) -> Arc<Self> {
+    pub(crate) fn new(granted: Granted) -> Arc<Self> {
         Arc::new(CompanyDb {
             granted,
             complete: Mutex::new(Some(true)),
@@ -73,7 +73,7 @@ impl CompanyDb {
             inactive: Vec::new(),
         })
     }
-    fn without(granted: Granted, inactive: &[&str]) -> Arc<Self> {
+    pub(crate) fn without(granted: Granted, inactive: &[&str]) -> Arc<Self> {
         Arc::new(CompanyDb {
             granted,
             complete: Mutex::new(Some(true)),
@@ -149,7 +149,7 @@ impl MembershipRepository for Members {
     }
 }
 
-fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
+pub(crate) fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
     Checker {
         members: Arc::new(Members(memberships.iter().copied().collect(), false)),
         company: Arc::new(move |_| Ok(company.clone() as Arc<dyn AccessRepository + Send + Sync>)),
@@ -158,7 +158,7 @@ fn checker(company: Arc<CompanyDb>, memberships: &[(Uuid, Uuid)]) -> Checker {
     }
 }
 
-fn role(key: &str) -> Granted {
+pub(crate) fn role(key: &str) -> Granted {
     let role = standard_role(key).unwrap();
     Granted {
         all: role.all_permissions(),
@@ -171,7 +171,7 @@ fn role(key: &str) -> Granted {
 }
 
 /// Every route with its declared permission (the probe of the route test).
-async fn routes() -> Vec<(String, String, Permission)> {
+pub(crate) async fn routes() -> Vec<(String, String, Permission)> {
     let app = app();
     let mut routes = Vec::new();
     for (method, path) in operations() {
@@ -197,7 +197,7 @@ async fn send(
     send_token(app, checker, method, uri, &token, body).await
 }
 
-async fn send_token(
+pub(crate) async fn send_token(
     app: &Router,
     checker: Checker,
     method: &str,
@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 375);
+        assert_eq!(refused, 381);
     } else {
         assert!(refused > 0);
     }
@@ -471,6 +471,11 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
     let expected = [
         "DELETE /api/members/delete",
         "DELETE /api/roles/delete",
+        "GET /api/integrations/list",
+        "GET /api/integrations/options",
+        "POST /api/integrations/create",
+        "POST /api/integrations/keys/create",
+        "POST /api/integrations/keys/revoke",
         "POST /api/invitations/create",
         "POST /api/invitations/resend",
         "POST /api/invitations/revoke",
@@ -482,6 +487,7 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
         "POST /api/onboarding/confirm",
         "POST /api/roles/create",
         "POST /api/tenants/delete",
+        "PUT /api/integrations/update",
         "PUT /api/invoicing_settings/update",
         "PUT /api/members/roles",
         "PUT /api/owner_profile/update",
@@ -715,7 +721,10 @@ fn in_world(company: Arc<CompanyDb>, world: World, self_service_companies: bool)
     }
 }
 
-fn claims(user: Uuid, tenant: Option<Uuid>) -> obvia::manager::auth::dto::claims::Claims {
+pub(crate) fn claims(
+    user: Uuid,
+    tenant: Option<Uuid>,
+) -> obvia::manager::auth::dto::claims::Claims {
     let config = obvia::common::config::tests::test_app_config_builder()
         .build()
         .unwrap();
@@ -728,7 +737,7 @@ fn claims(user: Uuid, tenant: Option<Uuid>) -> obvia::manager::auth::dto::claims
     .unwrap()
 }
 
-fn grant(pairs: &[(&str, &str)]) -> Granted {
+pub(crate) fn grant(pairs: &[(&str, &str)]) -> Granted {
     Granted {
         all: false,
         pairs: pairs

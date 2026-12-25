@@ -141,6 +141,10 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Receipts, U),
             (Receipts, D),
             (Receipts, P),
+            // Decision 32 (proposed): integrations, API keys and
+            // webhooks are for the bedrijfsbeheerder only.
+            (Integrations, V),
+            (Integrations, AD),
         ]),
     },
     StandardRole {
@@ -295,7 +299,13 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
         key: LID_OVERGANG,
         name: "Lid (overgang)",
         description: "Overgangsrol voor bestaande leden: alles behalve gebruikers- en bedrijfsbeheer",
-        grants: Grants::AllExcept(&[(Users, AD), (Company, AD)]),
+        grants: Grants::AllExcept(&[
+            (Users, AD),
+            (Company, AD),
+            // Nobody gains rights: integrations came after the migration.
+            (Integrations, V),
+            (Integrations, AD),
+        ]),
     },
 ];
 
@@ -428,10 +438,26 @@ mod tests {
         assert_eq!(managers, [BEDRIJFSBEHEERDER]);
     }
 
+    /// Decision 32 (proposed): only the bedrijfsbeheerder manages
+    /// integrations, API keys and webhooks.
+    #[test]
+    fn only_bedrijfsbeheerder_manages_integrations() {
+        let holders: Vec<_> = STANDARD_ROLES
+            .iter()
+            .filter(|role| {
+                role.all_permissions() || role.pairs().iter().any(|(m, _)| *m == Integrations)
+            })
+            .map(|role| role.key)
+            .collect();
+        assert_eq!(holders, [BEDRIJFSBEHEERDER]);
+    }
+
     #[test]
     fn lid_overgang_is_everything_but_user_and_company_administration() {
         let lid = standard_role(LID_OVERGANG).unwrap().pairs();
-        assert_eq!(lid.len(), catalogue_pairs().count() - 2);
+        // Integrations came later: lid (overgang) gains nothing (decision 32).
+        assert_eq!(lid.len(), catalogue_pairs().count() - 4);
+        assert!(!lid.contains(&(Integrations, V)));
         assert!(!lid.contains(&(Users, AD)));
         assert!(!lid.contains(&(Company, AD)));
         assert!(lid.contains(&(VatReturns, CL)));
@@ -464,7 +490,7 @@ mod tests {
         // Decision 26 (owner, 19 Dec 2026).
         // The boekhouder: everything except user and role administration.
         let boekhouder = pairs("boekhouder");
-        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 15);
+        assert_eq!(boekhouder.len(), catalogue_pairs().count() - 17);
         assert!(!boekhouder.contains(&(Company, AD)));
         assert!(boekhouder.contains(&(Company, V)));
         assert!(!boekhouder.contains(&(Users, V)));

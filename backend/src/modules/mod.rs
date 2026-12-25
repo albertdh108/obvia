@@ -282,7 +282,8 @@ mod tests {
                     "sales",
                     "inventory",
                     "purchases",
-                    "localization"
+                    "localization",
+                    "technical"
                 ]
                 .contains(&m.category),
                 "{}",

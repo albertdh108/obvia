@@ -22,6 +22,7 @@ pub mod access;
 pub mod backup;
 pub mod common;
 pub mod countries;
+pub mod integrations;
 pub mod manager;
 pub mod modules;
 pub mod tenant;

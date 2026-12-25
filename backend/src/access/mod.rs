@@ -80,6 +80,7 @@ pub enum Module {
     StockValuation,
     Assets,
     Work,
+    Integrations,
 }
 
 impl Module {
@@ -121,6 +122,7 @@ impl Module {
             Module::StockValuation => "stock_valuation",
             Module::Assets => "assets",
             Module::Work => "work",
+            Module::Integrations => "integrations",
         }
     }
 }
@@ -294,6 +296,10 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         &[View, Create, Delete, Post, Export, Administer],
     ),
     (Module::Work, &[View, Create, Update, Delete]),
+    // Integrations (decision 32, proposed): view the integrations, their
+    // API keys and webhooks and the delivery log; administer: create,
+    // change and revoke them. Never held by an API key.
+    (Module::Integrations, &[View, Administer]),
 ];
 
 /// Modules in the catalogue whose routes come in a later step; none since

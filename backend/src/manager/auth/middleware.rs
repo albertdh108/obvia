@@ -37,6 +37,15 @@ pub async fn require_auth<M: ConfigProvider<Cfg = AppConfig>>(
     mut req: Request,
     next: Next,
 ) -> Result<Response, (StatusCode, String)> {
+    // An API key's request: the key layer (`integrations::keys::resolve`)
+    // checked the key and put its claims in the request; no client can.
+    if req
+        .extensions()
+        .get::<Claims>()
+        .is_some_and(|claims| claims.key().is_some())
+    {
+        return Ok(next.run(req).await);
+    }
     let auth_cfg = module.config().auth();
     req.extensions_mut().insert(
         Claims::from_token(

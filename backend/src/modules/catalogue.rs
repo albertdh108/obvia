@@ -207,6 +207,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[Module::Peppol],
     },
     Manifest {
+        id: "integrations",
+        name: Names {
+            nl: "Integraties",
+            en: "Integrations",
+            fr: "Intégrations",
+            hu: "Integrációk",
+        },
+        summary: Names {
+            nl: "API-sleutels, webhooks en de koppeling met andere programma's",
+            en: "API keys, webhooks and the link with other programs",
+            fr: "Clés API, webhooks et la liaison avec d’autres programmes",
+            hu: "API-kulcsok, webhookok és a kapcsolat más programokkal",
+        },
+        category: "technical",
+        depends: &[],
+        country: None,
+        default_active: true,
+        owns: &[Module::Integrations],
+    },
+    Manifest {
         id: "be_intervat",
         name: Names {
             nl: "Intervat-XML",

@@ -407,7 +407,9 @@ impl AccessRepository for PgPool {
     ) -> RepositoryResult<()> {
         sqlx::query(
             "INSERT INTO access_audit (actor_user_id, actor_kind, event, subject_user_id, detail)
-             VALUES ($1, 'user', 'denied', $1, $2)",
+             VALUES ($1, CASE WHEN EXISTS (SELECT 1 FROM integrations WHERE id = $1)
+                              THEN 'integration' ELSE 'user' END,
+                     'denied', $1, $2)",
         )
         .bind(user_id)
         .bind(detail)

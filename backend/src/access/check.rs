@@ -394,6 +394,9 @@ pub async fn check(
     permission: Permission,
 ) -> Result<Access, Refusal> {
     let claims = claims.ok_or(Refusal::NotLoggedIn)?;
+    if let Some(key) = claims.key() {
+        return check_key(checker, claims, key, permission).await;
+    }
     match permission {
         // Outside a company: the user's own state, read per request; the
         // named company is checked by the handler (`Gate::check_in`).
@@ -581,6 +584,31 @@ async fn membership(checker: &Checker, user: Uuid, tenant: Uuid) -> Result<Membe
     }
 }
 
+/// The checks of an API key's request (decision 32): the key's scopes
+/// first, then the roles of its integration in the key's company, as for
+/// a user but without the membership of the main database (the key layer
+/// checked the key, its integration and its company on this request) and
+/// without the second factor (an integration never holds the
+/// bedrijfsbeheerder role). What the handler sees is narrowed to the
+/// scopes, so its own checks follow them too.
+async fn check_key(
+    checker: &Checker,
+    claims: &Claims,
+    key: &crate::integrations::KeyGrant,
+    permission: Permission,
+) -> Result<Access, Refusal> {
+    let tenant = claims.active_tenant().ok_or(Refusal::NoCompany)?;
+    if !key.allows(permission) {
+        return Err(Refusal::Missing(permission));
+    }
+    let mut access = roles_in(checker, key.integration_id, tenant, permission, None).await?;
+    if access.granted.all {
+        return Err(Refusal::Missing(permission));
+    }
+    access.granted = key.narrow(&access.granted);
+    Ok(access)
+}
+
 /// The checks in a given company (the active one, or the one a request
 /// names, as company delete does).
 pub async fn check_in(
@@ -589,11 +617,30 @@ pub async fn check_in(
     tenant: Uuid,
     permission: Permission,
 ) -> Result<Access, Refusal> {
+    let membership = membership(checker, user, tenant).await?;
+    roles_in(
+        checker,
+        user,
+        tenant,
+        permission,
+        membership.sessions_revoked_at,
+    )
+    .await
+}
+
+/// The roles part of [`check_in`]: the company is set up, a role holds the
+/// permission, and the module that owns it is active.
+async fn roles_in(
+    checker: &Checker,
+    user: Uuid,
+    tenant: Uuid,
+    permission: Permission,
+    sessions_revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+) -> Result<Access, Refusal> {
     let unavailable = |e: crate::common::error::RepositoryError| {
         log_company_problem(tenant, "unavailable", &format!("access not checked: {e}"));
         Refusal::Unavailable(e.to_string())
     };
-    let membership = membership(checker, user, tenant).await?;
     let repo = (checker.company)(tenant).map_err(unavailable)?;
     let (mut granted, mut complete) = repo.check(user).await.map_err(unavailable)?;
     if complete != Some(true) {
@@ -662,7 +709,7 @@ pub async fn check_in(
         granted,
         scopes: BTreeMap::new(),
         user_state: None,
-        sessions_revoked_at: membership.sessions_revoked_at,
+        sessions_revoked_at,
     })
 }
 
@@ -787,6 +834,13 @@ impl Gate {
         permission: Permission,
     ) -> Result<Access, Refusal> {
         let user = claims.sub();
+        // A key works only in its own company, on its own routes.
+        if claims.key().is_some() {
+            let refused = Err(Refusal::Missing(permission));
+            return self
+                .audit(Some(user), Some(tenant), permission, refused)
+                .await;
+        }
         let result = match check_in(&self.checker, user, tenant, permission).await {
             Ok(access) => with_two_factor(&self.checker, claims, access).await,
             Err(refusal) => Err(refusal),

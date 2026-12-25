@@ -38,6 +38,18 @@ mod tests;
 
 /// Every route of the API, without the `/api` prefix and the API docs.
 pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
+    layered(module_routes(app_state.clone()), app_state)
+}
+
+/// The layers of every route: the integration API (API keys,
+/// idempotency), then translation, security headers and tracing.
+fn layered<A: AppStateInterface>(router: Router, app_state: Arc<A>) -> Router {
+    obvia::common::init::with_layers(obvia::integrations::layers(router, app_state))
+}
+
+/// The routes of the core and of every module crate built in, without
+/// layers.
+fn module_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     #[allow(unused_mut)]
     let mut router = obvia::common::init::core_routes(app_state.clone());
     #[cfg(feature = "partner-reports")]
@@ -80,7 +92,12 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     {
         router = router.merge(obvia_purchase_orders::routes::routes(app_state.clone()));
     }
-    obvia::common::init::with_layers(router)
+    #[cfg(feature = "integrations")]
+    {
+        router = router.merge(obvia_integrations::routes::routes(app_state.clone()));
+    }
+    let _ = app_state;
+    router
 }
 
 /// The OpenAPI document of the core and of every module crate built in.
@@ -103,6 +120,8 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc.merge(obvia_vat_regimes::ApiDoc::openapi());
     #[cfg(feature = "purchase-orders")]
     doc.merge(obvia_purchase_orders::ApiDoc::openapi());
+    #[cfg(feature = "integrations")]
+    doc.merge(obvia_integrations::ApiDoc::openapi());
     obvia::common::api_docs::finish(&mut doc);
     doc
 }
@@ -132,6 +151,8 @@ pub fn register_hooks() {
         "vat_regimes",
         #[cfg(feature = "purchase-orders")]
         "purchase_orders",
+        #[cfg(feature = "integrations")]
+        "integrations",
     ]);
     #[cfg(feature = "followup")]
     obvia::modules::register_install("followup", obvia_followup::install);

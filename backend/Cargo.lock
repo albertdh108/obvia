@@ -2391,6 +2391,7 @@ dependencies = [
  "obvia",
  "obvia-assets",
  "obvia-followup",
+ "obvia-integrations",
  "obvia-partner-reports",
  "obvia-payments",
  "obvia-purchase-orders",
@@ -2524,6 +2525,30 @@ dependencies = [
  "unicode-segmentation",
  "utoipa",
  "utoipa-swagger-ui",
+ "uuid",
+]
+
+[[package]]
+name = "obvia-integrations"
+version = "0.37.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "futures-util",
+ "hmac 0.13.0",
+ "ipnetwork",
+ "obvia",
+ "pretty_assertions",
+ "rand 0.10.4",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "sqlx",
+ "tokio",
+ "tower",
+ "tracing",
+ "utoipa",
  "uuid",
 ]
 

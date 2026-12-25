@@ -23,6 +23,7 @@ use serde::Deserialize;
 pub(crate) mod auth_config;
 pub(crate) mod database_config;
 pub(crate) mod instance_config;
+pub(crate) mod integrations_config;
 pub(crate) mod mail_config;
 pub(crate) mod peppol_config;
 pub(crate) mod security_config;
@@ -31,6 +32,7 @@ pub(crate) mod server_config;
 pub(crate) use auth_config::AuthConfig;
 pub(crate) use database_config::BasicDatabaseConfig;
 pub use instance_config::InstanceConfig;
+pub use integrations_config::IntegrationsConfig;
 pub(crate) use mail_config::MailConfig;
 pub use peppol_config::PeppolConfig;
 pub use security_config::{ClientIpHeader, RateLimits, SecurityConfig};
@@ -58,6 +60,10 @@ pub struct AppConfig {
     #[serde(default)]
     #[builder(default)]
     secrets: crate::common::secrets::SecretsConfig,
+    /// Optional: API keys, idempotency, webhooks, data export.
+    #[serde(default)]
+    #[builder(default)]
+    integrations: IntegrationsConfig,
 }
 
 impl AppConfig {
@@ -92,6 +98,9 @@ impl AppConfig {
     }
     pub fn secrets(&self) -> &crate::common::secrets::SecretsConfig {
         &self.secrets
+    }
+    pub fn integrations(&self) -> &IntegrationsConfig {
+        &self.integrations
     }
 }
 

@@ -195,6 +195,8 @@ Every route below gets exactly one permission. "std" is the usual mapping:
 | assets | `assets/*` ([assets.md](assets.md)) | `list`, `get`, `count`, `models`, `settings`, `register`, `purchase_lines` view; `register_csv`, `register_pdf` export; `save`, `from_purchase` create; `delete` delete (drafts only); `confirm`, `post_until`, `pause`, `resume`, `modify`, `dispose` post; `models` POST, `models/delete`, `models/from_template`, settings PUT administer. No update: a running asset changes only through Modify (post) |
 | purchase_orders | `purchase_orders/*`, `supplier_prices/*` ([purchase-orders.md](purchase-orders.md)) | `list`, `get`, `count`, `print`, `vendor_price`, settings GET, vendor price `list`, `get` view; `create` create; `update`, `draft`, vendor price `save` update; `delete`, vendor price `delete` delete; `confirm`, `send`, `cancel`, `lock`, `unlock` post; `approve` approve; settings PUT administer (and approve to change the approval). `to_bill` purchase_invoices.create, `link_bill`, `unlink_bill` and `match` purchase_invoices.update, `bill_match` purchase_invoices.view (each with purchase_orders.view in the handler); `to_receipt` receipts.create |
 | receipts | `purchase_receipts/*` ([purchase-orders.md](purchase-orders.md)) | `list`, `get`, `count`, `print` view; `return` create; `update` update; `delete` delete; `validate` post. No prices on any of these routes (decision 31) |
+| integrations | `integrations/*` ([integrations.md](integrations.md)): integrations, API keys, webhooks, deliveries | `list`, `options`, webhook `list`, `deliveries` view; `create`, `update`, `keys/create`, `keys/revoke`, webhook `create`, `update`, `delete`, `resend` administer (decision 32). Never held by an API key |
+| data_export | `data_export/*` ([data-export.md](data-export.md)) | `list` view; `start`, `download` export (decision 32). Never held by an API key |
 | (derived) | `comments/post`, `comments/delete`, `activity_feed/list` | not a module of their own: a comment needs view on the module of the record it belongs to (delete: also its author, or users.administer); the activity feed lists only events of modules the user may view |
 | (member) | `countries/`, `countries/legal_mentions`, `countries/company` | any member of the active company: country data the screens need (menu, forms); declared as `Permission::Member`, not left empty |
 | (self) | `tenants/list`, `tenants/get*`, `tenants/activate` | the user's own account and companies; `Permission::SelfService` |
@@ -268,6 +270,8 @@ catalogue. Empty = none.
 | assets (decision 29) | all | V C D P E Ad | all | | | | V E | V E |
 | purchase_orders (decision 31) | all | all | V E | | V C U D P E Ad | | V E | V E |
 | receipts (decision 31) | all | all | V E | | all | V C U P | V E | V E |
+| integrations (decision 32, proposed) | all | | | | | | | |
+| data_export (decision 32, proposed) | all | | | | | | | V E |
 
 Notes:
 
@@ -724,6 +728,24 @@ both. The switch, in `land-nl`:
 
 The migration maps `'accountant'` to the externe accountant either way.
 
+## Integrations and API keys
+
+Built 25 Dec 2026 ([integrations.md](integrations.md)). An
+**integration** is a principal of one company, like a user without a
+login: a row in the company's `users` (`kind = 'integration'`) and in
+`integrations`, holding roles from the same roles as the members, deny by
+default. It has no row in the main database (no membership, no password,
+no second factor); its API keys are its only way in.
+
+| Rule | Where |
+|---|---|
+| An integration never holds the bedrijfsbeheerder role (every permission, and the second factor a key cannot pass) | `integrations::role_allowed_for_integrations`, refused when granting; a key of an integration whose roles hold every permission is refused anyway (`check_key`) |
+| A key holds scopes (`module:action`) within its integration's roles; what the handler sees (`Access.granted`) is narrowed to them | `KeyGrant::narrow` |
+| Whatever its scopes, a key never reaches users and roles (module users), integrations, company administration (company.administer) or the data export, nor any two-factor, self-service, instance or named-company route | `integrations::forbidden_for_keys`, `check_key`, `Gate::check_in`; tested against every route in `crates/app/src/tests/integrations.rs` |
+| Escalation: an administrator grants an integration only roles, and a key only scopes, whose permissions he holds himself | `crates/integrations/src/repository.rs` |
+| Every request of a key goes through the same permission layer, module gate and refusal audit as a user's; the audit log shows the integration (`actor_kind = 'integration'`, its name) | `access::check`, `record_denied` |
+| A revoked key stays revoked; a key never changes what it grants | trigger `api_keys_guard` |
+
 ## Open questions
 
 1. Cache of permissions per request: two queries per request are expected
@@ -774,3 +796,4 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 29 | Rights for stock valuation and fixed assets (modules stock_valuation and assets) | Approved by the owner, 24 Dec 2026. Verkoper: none. Magazijnmedewerker: none, and no prices (as decision 26). Aankoper: stock_valuation V C U D: landed costs as drafts, product costs of standard products, start the valuation run; validating a landed cost (an entry) is post, not his. Boekhouder: all (catalogue rule of decision 26). Financieel directeur: stock_valuation all; assets V C D P E Ad. Auditor and externe accountant: V E on both. Bedrijfsbeheerder: all. Viewing the valuation shows purchase prices, so stock_valuation.view is only given with purchase_invoices.view (checked by the roles test) |
 | 30 | Who manages apps (activates or deactivates modules per company, ADR 0017)? | Approved by the owner, 24 Dec 2026: only the bedrijfsbeheerder manages apps (activates or deactivates modules per company). The routes need company.administer, which no other standard role holds (checked by the roles test); every member reads the list. The effective permission is the role's permission and the module being active (`docs/modules.md`) |
 | 31 | Rights for purchase orders and receipts (modules purchase_orders and receipts, [purchase-orders.md](purchase-orders.md)) | Approved by the owner, 25 Dec 2026. Aankoper: purchase_orders V C U D P E Ad (requests for quotation, confirm, send, cancel, lock, vendor prices, settings) but not A: approving an order above the approval amount is for the financieel directeur or the bedrijfsbeheerder; receipts all. Magazijnmedewerker: receipts V C U P (set quantities, validate, make a return; no delete), no purchase_orders: he sees no prices (receipts carry none, checked by a test on every receipt route). Boekhouder: purchase_orders V E and receipts V E, plus the bill matching through his purchase_invoices rights (`to_bill`, `link_bill`, `match`, `bill_match`); this deviates from the catalogue rule of decision 26 (the boekhouder holds all), because confirming orders and receiving goods is not bookkeeping. Financieel directeur: all on both. Auditor and externe accountant: V E on both. Bedrijfsbeheerder: all. Verkoper: none. purchase_orders.view is only given with purchase_invoices.view (checked by the roles test). The purchase settings need administer; changing the approval of orders in them (approval on or off, the amount) also needs purchase_orders.approve, so only the financieel directeur and the bedrijfsbeheerder change it (approved by the owner, 25 Dec 2026; checked in the handler and by the test `only_who_may_approve_changes_the_approval_of_orders`) |
+| 32 | Integrations, API keys and the full data export: who manages them, what may a key hold at most, who may export everything? | **Proposed, waiting for the owner** (25 Dec 2026). (a) Only the bedrijfsbeheerder manages integrations, API keys and webhooks (module integrations, view and administer), like decision 30: no other standard role holds it (checked by the roles test); a custom role only if the bedrijfsbeheerder grants it. (b) An integration holds roles of the company, never the bedrijfsbeheerder; a key holds scopes within its integration's roles and at most every pair except users (all), integrations (all), company.administer and data_export (all); whatever its scopes it never reaches two-factor, self-service, instance or named-company routes. (c) The full data export (module data_export, view and export): the bedrijfsbeheerder and the externe accountant (read-only, as his role); not the boekhouder (this deviates from the catalogue rule of decision 26, as decision 31 did), the auditor or any other role, and never a key. Lid (overgang) gets neither module (nobody gains rights) |

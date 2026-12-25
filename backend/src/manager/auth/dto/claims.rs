@@ -180,6 +180,12 @@ pub struct Claims {
     /// and a token with an older one no longer passes.
     #[serde(default)]
     mfa_epoch: i32,
+    /// Set only by the API key layer for a key's request
+    /// (`integrations::keys::resolve`); never read from or written to a
+    /// token.
+    #[serde(skip)]
+    #[schema(ignore)]
+    key: Option<std::sync::Arc<crate::integrations::KeyGrant>>,
 }
 
 impl Claims {
@@ -228,7 +234,19 @@ impl Claims {
             active_tenant,
             mfa: false,
             mfa_epoch: 0,
+            key: None,
         }
+    }
+
+    /// The claims of an API key's request (decision 32).
+    pub fn with_key(mut self, grant: crate::integrations::KeyGrant) -> Self {
+        self.key = Some(std::sync::Arc::new(grant));
+        self
+    }
+
+    /// The API key of the request, if it came with one.
+    pub fn key(&self) -> Option<&crate::integrations::KeyGrant> {
+        self.key.as_deref()
     }
 
     /// The same claims, marked as passed (or not) through the second factor.

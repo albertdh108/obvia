@@ -90,6 +90,8 @@ GET    /api/handover_and_acceptance/print work:view
 GET    /api/handover_and_acceptance/select_list work:view
 GET    /api/import_declarations/get purchase_invoices:view
 GET    /api/import_declarations/list purchase_invoices:view
+GET    /api/integrations/list integrations:view
+GET    /api/integrations/options integrations:view
 GET    /api/inventory/get stock:view
 GET    /api/inventory/get_resolved stock:view
 GET    /api/inventory/list stock:view
@@ -258,6 +260,9 @@ POST   /api/followup/send followup:update
 POST   /api/handover_and_acceptance/create work:create
 POST   /api/import_declarations/create purchase_invoices:create
 POST   /api/import_declarations/finalize purchase_invoices:post
+POST   /api/integrations/create integrations:administer
+POST   /api/integrations/keys/create integrations:administer
+POST   /api/integrations/keys/revoke integrations:administer
 POST   /api/inventory/create stock:create
 POST   /api/inventory_movements/create stock:create
 POST   /api/inventory_reservations/create stock_reservations:create
@@ -368,6 +373,7 @@ PUT    /api/followup/levels followup:administer
 PUT    /api/followup/settings followup:administer
 PUT    /api/handover_and_acceptance/update work:update
 PUT    /api/import_declarations/update purchase_invoices:update
+PUT    /api/integrations/update integrations:administer
 PUT    /api/inventory/update stock:update
 PUT    /api/inventory_movements/update stock:update
 PUT    /api/inventory_reservations/update stock_reservations:update

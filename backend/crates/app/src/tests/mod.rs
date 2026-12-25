@@ -24,5 +24,6 @@
 mod access;
 mod api_docs;
 mod enforce;
+mod integrations;
 mod packs;
 mod route_source;
