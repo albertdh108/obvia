@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import "./lib/zod_config";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { Provider } from "react-redux";
