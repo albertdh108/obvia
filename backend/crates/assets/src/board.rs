@@ -223,27 +223,22 @@ fn year_fraction(periods: &[(NaiveDate, NaiveDate)], params: &Params) -> BigDeci
     }
 }
 
-/// Spreads `amount` over periods by weight, each rounded, the last one
-/// taking the rest.
+/// Spreads `amount` (a year's depreciation) over its periods by weight,
+/// in whole cents by the largest remainder: every line is zero or more
+/// and the year keeps its amount (issue #9: 0.42 over twelve months is six
+/// lines of 0.04 and six of 0.03, not eleven of 0.04 and -0.02).
 fn spread(amount: &BigDecimal, periods: &[(NaiveDate, NaiveDate)], params: &Params) -> Vec<Line> {
     let weights: Vec<BigDecimal> = periods.iter().map(|p| weight(*p, params)).collect();
-    let total: BigDecimal = weights.iter().sum();
-    let mut left = amount.clone();
-    let mut out = Vec::new();
-    for (i, (p, w)) in periods.iter().zip(&weights).enumerate() {
-        let value = if i + 1 == periods.len() || total.is_zero() {
-            left.clone()
-        } else {
-            money(&(amount * w / &total))
-        };
-        left -= &value;
-        out.push(Line {
+    let shares = obvia::common::utils::allocate_cents(amount, &weights);
+    periods
+        .iter()
+        .zip(shares)
+        .map(|(p, value)| Line {
             start: p.0,
             date: p.1,
             amount: value,
-        });
-    }
-    out
+        })
+        .collect()
 }
 
 /// Linear: a whole period carries `amount / units`, a partial one its part
@@ -618,6 +613,48 @@ mod tests {
         assert_eq!(lines[0].amount, m("201.64"));
         assert_eq!(lines[1].amount, m("319.34"));
         assert_eq!(amounts(&lines).iter().sum::<BigDecimal>(), m("1000.00"));
+    }
+
+    /// Issue #9: 1000 at 65 % degressive over 120 months from 1 January,
+    /// fiscal year ending in December. Year eight carries 0.42: twelve
+    /// lines of 0.035 are six of 0.04 and six of 0.03 (not eleven of 0.04
+    /// and -0.02). Every line is zero or more, each year keeps its amount,
+    /// the lines sum to the base and the cumulative never passes it.
+    #[test]
+    fn monthly_degressive_lines_are_never_negative() {
+        let p = params(Method::Degressive, 1, Prorata::None, "0.65", "0");
+        let end = end_date(d("2026-01-01"), 120, &p);
+        let lines = new_board(d("2026-01-01"), end, "1000", 120, &p);
+        assert_eq!(lines.len(), 120);
+        let year = |y: i32| -> Vec<BigDecimal> {
+            lines
+                .iter()
+                .filter(|l| l.date.year() == y)
+                .map(|l| l.amount.clone())
+                .collect()
+        };
+        let year8 = year(2033);
+        assert_eq!(year8.iter().sum::<BigDecimal>(), m("0.42"));
+        assert_eq!(
+            year8,
+            [vec![m("0.04"); 6], vec![m("0.03"); 6]].concat(),
+            "{year8:?}"
+        );
+        for (y, total) in [
+            (2026, "650.00"),
+            (2027, "227.50"),
+            (2034, "0.14"),
+            (2035, "0.08"),
+        ] {
+            assert_eq!(year(y).iter().sum::<BigDecimal>(), m(total), "{y}");
+        }
+        let mut cumulative = BigDecimal::zero();
+        for line in &lines {
+            assert!(line.amount >= BigDecimal::zero(), "{line:?}");
+            cumulative += &line.amount;
+            assert!(cumulative <= m("1000"), "{line:?}");
+        }
+        assert_eq!(cumulative, m("1000"));
     }
 
     #[test]

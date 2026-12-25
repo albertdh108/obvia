@@ -28,6 +28,7 @@ use proptest::prelude::*;
 use uuid::Uuid;
 
 use crate::engine::{CostMethod, ProductState};
+use crate::landed::{SplitMethod, Target, split};
 
 #[derive(Clone, Debug)]
 enum Move {
@@ -180,6 +181,88 @@ proptest! {
             state.outgoing(Uuid::now_v7(), &all);
             prop_assert!(state.quantity.is_zero());
             prop_assert!(state.value.is_zero());
+        }
+    }
+
+    /// Zero quantity is zero value: whenever FIFO or AVCO stock is back at
+    /// quantity 0 (also after negative stock), nothing is left of its
+    /// value; and clearing what is left, in two receipts or issues of
+    /// half, ends at 0 too (issue #9: split receipts left 0.01).
+    #[test]
+    fn zero_quantity_is_zero_value(
+        list in moves(true),
+        method in prop_oneof![Just(CostMethod::Fifo), Just(CostMethod::Average)],
+        cost in 0i64..=5_000_000,
+    ) {
+        let mut state = ProductState::new(method, BigDecimal::new(1234.into(), 2));
+        let cost = BigDecimal::new(cost.into(), 4);
+        for m in &list {
+            match m {
+                Move::In(q, c) => {
+                    state.incoming(Uuid::now_v7(), &qty(*q), &BigDecimal::new((*c).into(), 4));
+                }
+                Move::Out(q) => {
+                    state.outgoing(Uuid::now_v7(), &qty(*q));
+                }
+                Move::Value(cents) => {
+                    if let Some(layer) = state.open.last().map(|l| l.id) {
+                        state.add_value(layer, &BigDecimal::new((*cents).into(), 2));
+                    }
+                }
+            }
+            if state.quantity.is_zero() {
+                prop_assert!(state.value.is_zero(), "{:?}", state);
+            }
+        }
+        let half = (&state.quantity / BigDecimal::from(2)).with_scale_round(3, bigdecimal::RoundingMode::Down);
+        let rest = &state.quantity - &half;
+        if state.quantity < BigDecimal::zero() {
+            state.incoming(Uuid::now_v7(), &-half.clone(), &cost);
+            state.incoming(Uuid::now_v7(), &-rest.clone(), &cost);
+        } else if state.quantity > BigDecimal::zero() {
+            if half > BigDecimal::zero() {
+                state.outgoing(Uuid::now_v7(), &half);
+            }
+            state.outgoing(Uuid::now_v7(), &rest);
+        }
+        prop_assert!(state.quantity.is_zero());
+        prop_assert!(state.negatives.is_empty());
+        prop_assert!(state.value.is_zero(), "{:?}", state);
+    }
+
+    /// A landed cost split over receipts: the shares sum exactly to the
+    /// cost, none has the other sign, and a receipt without weight gets
+    /// nothing while another has weight.
+    #[test]
+    fn landed_cost_shares_keep_the_cost_and_its_sign(
+        cents in -1_000_000i64..=1_000_000,
+        weights in prop::collection::vec(prop_oneof![Just(0i64), 1i64..=100_000], 1..10),
+        method in prop_oneof![
+            Just(SplitMethod::Equal),
+            Just(SplitMethod::ByQuantity),
+            Just(SplitMethod::ByWeight),
+            Just(SplitMethod::ByVolume),
+            Just(SplitMethod::ByCurrentCost)
+        ],
+    ) {
+        let amount = BigDecimal::new(cents.into(), 2);
+        let targets: Vec<Target> = weights
+            .iter()
+            .map(|w| {
+                let w = BigDecimal::new((*w).into(), 2);
+                Target { quantity: w.clone(), weight: w.clone(), volume: w.clone(), former_cost: w }
+            })
+            .collect();
+        let shares = split(&amount, method, &targets);
+        prop_assert_eq!(shares.iter().sum::<BigDecimal>(), amount.clone());
+        let any_weight = weights.iter().any(|w| *w > 0);
+        for (share, w) in shares.iter().zip(&weights) {
+            prop_assert!(share.fractional_digit_count() <= 2);
+            prop_assert!(!(share > &BigDecimal::zero() && amount < BigDecimal::zero()));
+            prop_assert!(!(share < &BigDecimal::zero() && amount > BigDecimal::zero()));
+            if method != SplitMethod::Equal && any_weight && *w == 0 {
+                prop_assert!(share.is_zero());
+            }
         }
     }
 }

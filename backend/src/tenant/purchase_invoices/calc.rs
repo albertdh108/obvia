@@ -63,7 +63,7 @@ fn add_to(groups: &mut Vec<(Uuid, BigDecimal)>, key: Uuid, amount: &BigDecimal) 
 /// deductible part is the sum of net × percentage × rate of its lines,
 /// rounded to cents per rate; the rest of that VAT is cost, shared over the
 /// expense accounts of the rate in proportion to their non-deductible part
-/// (the last account takes the rounding difference).
+/// (in whole cents by the largest remainder).
 pub fn purchase_totals(lines: &[PurchaseLineAmounts], reverse_charge: bool) -> PurchaseTotals {
     let hundred = BigDecimal::from(100);
     let vat = totals(
@@ -109,16 +109,13 @@ pub fn purchase_totals(lines: &[PurchaseLineAmounts], reverse_charge: bool) -> P
             add_to(&mut costs, of_tax[0].expense_account_id, &rest);
             continue;
         }
-        let sum: BigDecimal = weights.iter().map(|(_, w)| w.clone()).sum();
-        let mut left = rest.clone();
-        let last = weights.len() - 1;
-        for (i, (account, weight)) in weights.iter().enumerate() {
-            let share = if i == last {
-                left.clone()
-            } else {
-                cents(&(&rest * weight / &sum))
-            };
-            left -= &share;
+        // Whole cents by the largest remainder: no account gets a share of
+        // the other sign (issue #9).
+        let shares = crate::common::utils::allocate_cents(
+            &rest,
+            &weights.iter().map(|(_, w)| w.clone()).collect::<Vec<_>>(),
+        );
+        for ((account, _), share) in weights.iter().zip(shares) {
             add_to(&mut costs, *account, &share);
         }
     }
@@ -293,6 +290,30 @@ mod tests {
         let (debit, credit) = balance(&lines);
         assert_eq!(debit, credit);
         assert_eq!(credit, d("161.33"));
+    }
+
+    /// Issue #9 (the same rounding as landed costs): 0.02 of
+    /// non-deductible VAT over four accounts is one cent for two of them,
+    /// not 0.01, 0.01, 0.01 and -0.01.
+    #[test]
+    fn test_non_deductible_vat_share_never_has_the_other_sign() {
+        let tax = Uuid::now_v7();
+        let accounts: Vec<Uuid> = (0..4).map(|_| Uuid::now_v7()).collect();
+        let lines: Vec<PurchaseLineAmounts> = accounts
+            .iter()
+            .map(|a| line(tax, "21", "0.02", "0", *a))
+            .collect();
+        let t = purchase_totals(&lines, false);
+        assert_eq!(t.vat.total_vat, d("0.02"));
+        assert_eq!(
+            t.costs,
+            vec![
+                (accounts[0], d("0.03")),
+                (accounts[1], d("0.03")),
+                (accounts[2], d("0.02")),
+                (accounts[3], d("0.02")),
+            ]
+        );
     }
 
     #[test]

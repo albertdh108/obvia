@@ -759,3 +759,55 @@ async fn six_digit_entry_numbers_on_the_layers() {
         .collect();
     assert_eq!(numbers, ["DIV/2026/100000"]);
 }
+
+/// Issue #9: negative stock cleared by two receipts valued in separate
+/// runs ends at value 0: the estimate still open is kept on the outgoing
+/// layer, so the second receipt corrects what is left of it (not 0.01 at
+/// quantity 0).
+#[tokio::test]
+#[ignore]
+async fn negative_stock_cleared_by_two_receipts_in_two_runs() {
+    let Some(pool) = setup(true).await else {
+        return;
+    };
+    let mut conn = pool.acquire().await.unwrap();
+    // Bout: 1 on hand from before the start (not valued); 1 in at 1.01
+    // and out, then 1 more out with no layer left: a negative layer at the
+    // cost 1.01.
+    movement(&pool, A, W1, "in", "1", Some("1.01"), None, "2025-12-20").await;
+    movement(&pool, A, W1, "in", "1", Some("1.01"), None, "2026-02-01").await;
+    movement(&pool, A, W1, "out", "-1", None, None, "2026-02-02").await;
+    let short = movement(&pool, A, W1, "out", "-1", None, None, "2026-02-03").await;
+    run(&pool).await;
+    let (_, value, remaining) = layer_of(&mut conn, short).await;
+    assert_eq!((value, remaining), (m("-1.01"), m("-1")));
+    let open: BigDecimal = sqlx::query_scalar(
+        "SELECT remaining_value FROM stock_valuation_layers WHERE movement_id = $1",
+    )
+    .bind(short)
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(open, m("-1.01"));
+    // Two receipts of 0.5 at 1.00, each valued in its own run.
+    movement(&pool, A, W1, "in", "0.5", Some("1.00"), None, "2026-02-04").await;
+    run(&pool).await;
+    movement(&pool, A, W1, "in", "0.5", Some("1.00"), None, "2026-02-05").await;
+    run(&pool).await;
+    let corrections: Vec<BigDecimal> = sqlx::query_scalar(
+        "SELECT value FROM stock_valuation_layers WHERE kind = 'negative_correction' ORDER BY layer_date",
+    )
+    .fetch_all(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(corrections, [m("0.01")]);
+    let (quantity, value): (BigDecimal, BigDecimal) = sqlx::query_as(
+        "SELECT sum(quantity), sum(value) FROM stock_valuation_layers WHERE product_id = $1",
+    )
+    .bind(A)
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!((quantity, value), (m("0"), m("0")));
+    assert_eq!(balance(&mut conn, STOCK, "2026-12-31").await, m("0"));
+}

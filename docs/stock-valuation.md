@@ -92,11 +92,11 @@ companies, which close with 34 / 6094 once a year).
 | Price difference automatic when the bill is posted | a manual action, once per receipt | purchase invoices are not linked to receipts yet (open point of 3 Dec 2026) |
 | Landed costs on any receipt | only on FIFO and AVCO receipts | a standard price does not change (Odoo adds landed costs only to FIFO and AVCO products too) |
 | Lock dates: the tax lock date blocks only entries with taxes | the VAT lock lets stock entries through (no VAT); a closed fiscal year makes the layer wait | as Odoo's tax lock |
-| AVCO with negative stock: Odoo's vacuum corrects it at the next receipt | the same: the part delivered beyond the stock is valued at the average and corrected at the next receipt (`_run_fifo_vacuum`), for FIFO and AVCO | |
+| AVCO with negative stock: Odoo's vacuum corrects it at the next receipt | the same: the part delivered beyond the stock is valued at the average and corrected at the next receipt (`_run_fifo_vacuum`), for FIFO and AVCO; the outgoing layer keeps the part of its estimate not yet corrected (`remaining_value`), and the receipt that covers the rest corrects exactly that | two receipts of half leave nothing at quantity 0 (issue #9) |
 | Changing the costing method, valuation or accounts with stock: Odoo books a revaluation and transfer | refused while the category has stock; moving a product with stock to another category is refused too | no automatic transfer entry; empty the stock or ask the accountant |
 | A receipt in a foreign currency: converted at the rate of the day | refused (the movement fails and is shown); a company without a pack counts in EUR | no exchange rates in the stock module yet |
 | Landed costs: positive amounts | amounts may be negative (a credit note on a cost) but not zero (`CHECK amount <> 0`), and not below the receipt's remaining value | a refund of transport is common |
-| Rounding of a landed cost | one rounding per receipt; the stock entry is the sum of the receipt parts | the books equal the layers to the cent |
+| Rounding of a landed cost: each share half up, the rest on the last receipt | whole cents by the largest remainder; the stock entry is the sum of the receipt parts | no share has the other sign than the cost (issue #9); the books equal the layers to the cent |
 | Reversing a valuation entry in the journal | refused: module entries are corrected in their module (`REVERSE_MODULE_ENTRY`) | keeps the layers and the books equal |
 | Anglo-Saxon accounting (stock output to cost of goods sold at invoice time) | not built | the Belgian MAR books the variation on 6094 |
 | Lots and serial numbers, consignment, multi-company | not built | not used |

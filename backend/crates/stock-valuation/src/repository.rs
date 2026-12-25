@@ -636,8 +636,9 @@ pub async fn load_state(conn: &mut PgConnection, product_id: Uuid) -> R<Loaded> 
     .fetch_all(&mut *conn)
     .await
     .map_err(db)?;
-    let negatives: Vec<(Uuid, BigDecimal, BigDecimal)> = sqlx::query_as(
-        "SELECT id, remaining_qty, unit_cost FROM stock_valuation_layers
+    // A negative layer with the part of its estimate not yet corrected.
+    let negatives: Vec<(Uuid, BigDecimal, BigDecimal, BigDecimal)> = sqlx::query_as(
+        "SELECT id, remaining_qty, unit_cost, remaining_value FROM stock_valuation_layers
          WHERE product_id = $1 AND kind = 'out' AND remaining_qty < 0
          ORDER BY layer_date, created_at, id",
     )
@@ -661,11 +662,14 @@ pub async fn load_state(conn: &mut PgConnection, product_id: Uuid) -> R<Loaded> 
                 .collect(),
             negatives: negatives
                 .into_iter()
-                .map(|(id, remaining_qty, unit_cost)| NegativeLayer {
-                    id,
-                    remaining_qty,
-                    unit_cost,
-                })
+                .map(
+                    |(id, remaining_qty, unit_cost, remaining_value)| NegativeLayer {
+                        id,
+                        remaining_qty,
+                        unit_cost,
+                        remaining_value,
+                    },
+                )
                 .collect(),
         },
         category_id,
@@ -704,16 +708,21 @@ async fn store_state(
         }
     }
     for layer in &after.negatives {
-        sqlx::query("UPDATE stock_valuation_layers SET remaining_qty = $2 WHERE id = $1")
-            .bind(layer.id)
-            .bind(&layer.remaining_qty)
-            .execute(&mut *conn)
-            .await
-            .map_err(db)?;
+        sqlx::query(
+            "UPDATE stock_valuation_layers SET remaining_qty = $2, remaining_value = $3 WHERE id = $1",
+        )
+        .bind(layer.id)
+        .bind(&layer.remaining_qty)
+        .bind(&layer.remaining_value)
+        .execute(&mut *conn)
+        .await
+        .map_err(db)?;
     }
     for layer in &before.negatives {
         if !after.negatives.iter().any(|l| l.id == layer.id) {
-            sqlx::query("UPDATE stock_valuation_layers SET remaining_qty = 0 WHERE id = $1")
+            sqlx::query(
+                "UPDATE stock_valuation_layers SET remaining_qty = 0, remaining_value = 0 WHERE id = $1",
+            )
                 .bind(layer.id)
                 .execute(&mut *conn)
                 .await
@@ -951,7 +960,13 @@ async fn value_movement(conn: &mut PgConnection, m: &Movement, sub: Uuid) -> R<(
                 unit_cost: out.unit_cost.clone(),
                 value: -out.value.clone(),
                 remaining_qty: -out.missing.clone(),
-                remaining_value: BigDecimal::zero(),
+                remaining_value: loaded
+                    .product
+                    .negatives
+                    .iter()
+                    .find(|n| n.id == id)
+                    .map(|n| n.remaining_value.clone())
+                    .unwrap_or_default(),
                 description: String::new(),
                 needs_entry: loaded.valuation.perpetual,
                 landed_cost_id: None,

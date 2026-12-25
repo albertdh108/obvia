@@ -143,6 +143,63 @@ pub fn document_number(number: i64) -> String {
     format!("{number:05}")
 }
 
+/// Splits `total` (rounded to the cent first) over `weights` in whole
+/// cents, by the largest remainder: each share is rounded towards zero,
+/// and the cents still missing go one each to the shares with the largest
+/// rest (the first one on a tie). The shares sum exactly to the total. With
+/// weights of zero or more, no share has the other sign than the total and
+/// a weight of zero gets nothing (unless all weights are zero: then the
+/// split is equal). The usual "round each, the last one takes the rest"
+/// can give the last share the other sign (issue #9: 0.02 over four is
+/// 0.01, 0.01, 0.01, -0.01; here 0.01, 0.01, 0, 0).
+pub fn allocate_cents(total: &BigDecimal, weights: &[BigDecimal]) -> Vec<BigDecimal> {
+    use bigdecimal::num_bigint::BigInt;
+    use bigdecimal::{RoundingMode, Signed, Zero};
+    if weights.is_empty() {
+        return Vec::new();
+    }
+    let cents = (total * BigDecimal::from(100)).with_scale_round(0, RoundingMode::HalfUp);
+    let negative = cents.is_negative();
+    let cents = cents.abs();
+    let sum: BigDecimal = weights.iter().sum();
+    let equal = vec![BigDecimal::from(1); weights.len()];
+    let (weights, sum) = if sum.is_zero() {
+        (&equal[..], BigDecimal::from(weights.len() as i64))
+    } else {
+        (weights, sum)
+    };
+    // Exact shares in cents, rounded down, and their rests (in [0, 1)).
+    let mut shares: Vec<(BigInt, BigDecimal)> = weights
+        .iter()
+        .map(|w| {
+            let exact = &cents * w / &sum;
+            let down = exact.with_scale_round(0, RoundingMode::Floor);
+            let rest = &exact - &down;
+            (down.into_bigint_and_exponent().0, rest)
+        })
+        .collect();
+    let given: BigInt = shares.iter().map(|(c, _)| c).sum();
+    let (missing, _) = cents.into_bigint_and_exponent();
+    let mut missing = missing - given;
+    let mut order: Vec<usize> = (0..shares.len()).collect();
+    // Largest rest first; a stable sort keeps the first one first on a tie.
+    order.sort_by(|a, b| shares[*b].1.cmp(&shares[*a].1));
+    let one = BigInt::from(1);
+    let mut i = 0;
+    while missing > BigInt::zero() {
+        shares[order[i % order.len()]].0 += &one;
+        missing -= &one;
+        i += 1;
+    }
+    shares
+        .into_iter()
+        .map(|(c, _)| {
+            let c = if negative { -c } else { c };
+            BigDecimal::new(c, 2)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use std::str::FromStr;
@@ -558,6 +615,42 @@ mod tests {
         }
     }
 
+    fn cents(list: &[&str]) -> Vec<BigDecimal> {
+        list.iter().map(|t| bd(t)).collect()
+    }
+
+    #[test]
+    fn allocate_cents_by_the_largest_remainder() {
+        let four = cents(&["1", "1", "1", "1"]);
+        assert_eq!(
+            super::allocate_cents(&bd("0.02"), &four),
+            cents(&["0.01", "0.01", "0", "0"])
+        );
+        assert_eq!(
+            super::allocate_cents(&bd("-0.02"), &four),
+            cents(&["-0.01", "-0.01", "0", "0"])
+        );
+        assert_eq!(
+            super::allocate_cents(&bd("10"), &cents(&["1", "1", "1"])),
+            cents(&["3.34", "3.33", "3.33"])
+        );
+        // The largest rest first, not the first line.
+        assert_eq!(
+            super::allocate_cents(&bd("0.05"), &cents(&["1", "0", "2"])),
+            cents(&["0.02", "0", "0.03"])
+        );
+        assert_eq!(
+            super::allocate_cents(&bd("0.01"), &cents(&["0", "3", "0"])),
+            cents(&["0", "0.01", "0"])
+        );
+        // All weights zero: equal.
+        assert_eq!(
+            super::allocate_cents(&bd("0.03"), &cents(&["0", "0"])),
+            cents(&["0.02", "0.01"])
+        );
+        assert!(super::allocate_cents(&bd("1"), &[]).is_empty());
+    }
+
     /// The Rust sources of the server and the module crates, without their
     /// test modules, `::text` written as `::TEXT`.
     fn backend_sources() -> Vec<(std::path::PathBuf, String)> {
@@ -663,6 +756,46 @@ mod tests {
         assert_eq!(cut, ["00001", "10000", "99999", "10000", "10000"]);
         for (n, _, shown) in &rows {
             assert_eq!(shown, &super::document_number(*n));
+        }
+    }
+}
+
+#[cfg(test)]
+mod allocate_proptests {
+    use bigdecimal::{BigDecimal, Signed, Zero};
+    use proptest::prelude::*;
+
+    proptest! {
+        /// The shares sum exactly to the total, none has the other sign,
+        /// a weight of zero gets nothing while others have weight, and each
+        /// share is within a cent of its exact part.
+        #[test]
+        fn allocations_keep_the_total_and_its_sign(
+            total in -10_000_000i64..=10_000_000,
+            weights in prop::collection::vec(prop_oneof![Just(0i64), 0i64..=1_000_000], 1..12),
+        ) {
+            let total = BigDecimal::new(total.into(), 2);
+            let weights: Vec<BigDecimal> =
+                weights.iter().map(|w| BigDecimal::new((*w).into(), 3)).collect();
+            let shares = super::allocate_cents(&total, &weights);
+            prop_assert_eq!(shares.len(), weights.len());
+            prop_assert_eq!(shares.iter().sum::<BigDecimal>(), total.clone());
+            let sum: BigDecimal = weights.iter().sum();
+            for (share, weight) in shares.iter().zip(&weights) {
+                prop_assert!(share.fractional_digit_count() <= 2);
+                prop_assert!(
+                    !(share.is_positive() && total.is_negative())
+                        && !(share.is_negative() && total.is_positive()),
+                    "{share} of {total}"
+                );
+                if !sum.is_zero() {
+                    if weight.is_zero() {
+                        prop_assert!(share.is_zero());
+                    }
+                    let exact = &total * weight / &sum;
+                    prop_assert!((share - exact).abs() < BigDecimal::new(1.into(), 2));
+                }
+            }
         }
     }
 }

@@ -69,12 +69,16 @@ pub struct OpenLayer {
 }
 
 /// An outgoing layer that took more than the layers held (FIFO and AVCO):
-/// `remaining_qty` is negative, `unit_cost` the estimate it was valued at.
+/// `remaining_qty` is negative, `unit_cost` the estimate it was valued at
+/// and `remaining_value` (negative) the part of that estimate not yet
+/// corrected by a receipt. A receipt that covers the rest corrects exactly
+/// that, so split receipts leave nothing at zero quantity (issue #9).
 #[derive(Clone, Debug, PartialEq)]
 pub struct NegativeLayer {
     pub id: Uuid,
     pub remaining_qty: BigDecimal,
     pub unit_cost: BigDecimal,
+    pub remaining_value: BigDecimal,
 }
 
 /// The valuation of a product: the sum of its layers and what is open.
@@ -229,11 +233,13 @@ impl ProductState {
                     // Odoo: the part no layer covers at the last FIFO
                     // price, or the product cost.
                     let price = last.clone().unwrap_or_else(|| self.cost.clone());
-                    let value = &taken + money(&(&price * &missing));
+                    let estimate = money(&(&price * &missing));
+                    let value = &taken + &estimate;
                     self.negatives.push(NegativeLayer {
                         id,
                         remaining_qty: -missing.clone(),
                         unit_cost: price.clone(),
+                        remaining_value: -estimate,
                     });
                     Outgoing {
                         value,
@@ -283,6 +289,7 @@ impl ProductState {
                         id,
                         remaining_qty: -missing.clone(),
                         unit_cost: price.clone(),
+                        remaining_value: -money(&(&price * &missing)),
                     });
                 }
                 // What is left of the layers is worth the new unit value.
@@ -304,21 +311,15 @@ impl ProductState {
     }
 
     /// AVCO and standard: the open layers carry the value on hand, spread
-    /// by quantity.
+    /// by quantity in whole cents (no layer gets the other sign, issue #9).
     fn revalue_open(&mut self) {
         let total: BigDecimal = self.open.iter().map(|l| &l.remaining_qty).sum();
         if total.is_zero() {
             return;
         }
-        let mut left = self.value.clone();
-        let count = self.open.len();
-        for (i, layer) in self.open.iter_mut().enumerate() {
-            let share = if i + 1 == count {
-                left.clone()
-            } else {
-                money(&(&self.value * &layer.remaining_qty / &total))
-            };
-            left -= &share;
+        let weights: Vec<BigDecimal> = self.open.iter().map(|l| l.remaining_qty.clone()).collect();
+        let shares = obvia::common::utils::allocate_cents(&self.value, &weights);
+        for (layer, share) in self.open.iter_mut().zip(shares) {
             layer.remaining_value = share;
         }
     }
@@ -352,10 +353,17 @@ impl ProductState {
                 } else {
                     money(&(&remaining_value / &remaining_qty * &take))
                 };
-                let estimated = money(&(&negative.unit_cost * &take));
+                // The last part of a negative layer corrects what is left
+                // of its estimate, not a new rounding of it.
+                let estimated = if take == -negative.remaining_qty.clone() {
+                    -negative.remaining_value.clone()
+                } else {
+                    money(&(&negative.unit_cost * &take))
+                };
                 remaining_qty -= &take;
                 remaining_value -= &real;
                 negative.remaining_qty += &take;
+                negative.remaining_value += &estimated;
                 vacuum.push(Vacuum {
                     negative_id: negative.id,
                     quantity: take,
@@ -491,6 +499,46 @@ mod tests {
         assert_eq!(p.quantity, d("2"));
         assert_eq!(p.value, d("22.00"));
         assert_eq!(p.cost, d("11.0000"));
+    }
+
+    /// Issue #9: one unit out at the cost 1.01 with nothing on hand, then
+    /// two receipts of 0.5 at 1.00. Each receipt corrects its part of the
+    /// estimate, the last one what is left of it, so the two corrections
+    /// are the 0.01 of one receipt of 1 and the product ends at value 0
+    /// (not 0.01 at quantity 0). FIFO and AVCO.
+    #[test]
+    fn split_receipts_clear_negative_stock_as_one_receipt() {
+        for method in [CostMethod::Fifo, CostMethod::Average] {
+            let mut split = ProductState::new(method, d("1.01"));
+            assert_eq!(split.outgoing(id(1), &d("1")).value, d("1.01"));
+            let a = split.incoming(id(2), &d("0.5"), &d("1.00"));
+            assert_eq!(split.negatives[0].remaining_value, d("-0.50"));
+            let b = split.incoming(id(3), &d("0.5"), &d("1.00"));
+            let mut whole = ProductState::new(method, d("1.01"));
+            whole.outgoing(id(1), &d("1"));
+            let one = whole.incoming(id(2), &d("1"), &d("1.00"));
+            let corrections = &a.vacuum[0].correction + &b.vacuum[0].correction;
+            assert_eq!(corrections, one.vacuum[0].correction, "{method:?}");
+            assert_eq!(corrections, d("0.01"), "{method:?}");
+            assert!(split.negatives.is_empty());
+            assert_eq!(split.quantity, d("0"));
+            assert_eq!(split.value, d("0"), "{method:?}");
+            assert_eq!(split.value, whole.value);
+        }
+    }
+
+    /// AVCO spreads the value on hand over the open layers by quantity:
+    /// 0.02 over four equal layers is one cent for two of them, never -0.01
+    /// for the last (the rounding of issue #9).
+    #[test]
+    fn average_open_layers_never_get_the_other_sign() {
+        let mut p = ProductState::new(CostMethod::Average, d("0"));
+        for n in 1..=4 {
+            p.incoming(id(n), &d("1"), &d("0"));
+        }
+        p.add_value(id(1), &d("0.02"));
+        let values: Vec<BigDecimal> = p.open.iter().map(|l| l.remaining_value.clone()).collect();
+        assert_eq!(values, [d("0.01"), d("0.01"), d("0"), d("0")]);
     }
 
     /// Odoo `test_fifo_perpetual_3` (stock_account, LGPL-3.0): 10 at 100,

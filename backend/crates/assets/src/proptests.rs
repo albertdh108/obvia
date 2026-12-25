@@ -98,7 +98,7 @@ proptest! {
             &p,
         );
         prop_assert!(!lines.is_empty());
-        prop_assert_eq!(sum(&lines), base);
+        prop_assert_eq!(sum(&lines), base.clone());
         prop_assert_eq!(lines.first().unwrap().start, from);
         // Linear runs to the end; degressive may be done earlier (a small
         // base is used up before the last year).
@@ -110,7 +110,10 @@ proptest! {
         for pair in lines.windows(2) {
             prop_assert_eq!(pair[0].date.succ_opt().unwrap(), pair[1].start);
         }
+        let mut cumulative = BigDecimal::zero();
         for line in &lines {
+            cumulative += &line.amount;
+            prop_assert!(cumulative <= base, "{line:?}");
             prop_assert!(line.amount >= BigDecimal::zero(), "{line:?}");
             prop_assert!(line.amount.fractional_digit_count() <= 2, "{line:?}");
             prop_assert!(line.start <= line.date);
@@ -139,5 +142,49 @@ proptest! {
         };
         let lines = board(from, end, &residual, &BigDecimal::from(number), &start, &p);
         prop_assert_eq!(sum(&lines), residual);
+    }
+
+    /// Monthly degressive boards of small bases, where a year's amount is
+    /// a few cents over twelve months (issue #9: 0.42 gave a line of
+    /// -0.02): every line is zero or more, each fiscal year keeps the sum of
+    /// its lines, the board sums to the base and the cumulative depreciation
+    /// never passes it.
+    #[test]
+    fn monthly_degressive_lines_are_never_negative(
+        start_offset in 0u64..730,
+        years in 3u32..=12,
+        base_cents in 1i64..=200_000,
+        factor in 10i64..=80,
+        then_linear in any::<bool>(),
+    ) {
+        let base = BigDecimal::new(base_cents.into(), 2);
+        let p = Params {
+            method: if then_linear { Method::DegressiveThenLinear } else { Method::Degressive },
+            period_months: 1,
+            factor: BigDecimal::new(factor.into(), 2),
+            prorata: Prorata::None,
+            year_end: (12, 31),
+            linear_annual: &base / BigDecimal::from(years),
+        };
+        let prorata_date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap() + Days::new(start_offset);
+        let number = years * 12;
+        let from = first_day(prorata_date, &p);
+        let end = end_date(prorata_date, number, &p);
+        let lines = board(
+            from,
+            end,
+            &base,
+            &BigDecimal::from(number),
+            &YearStart::fresh(from, &base),
+            &p,
+        );
+        prop_assert_eq!(sum(&lines), base.clone());
+        let mut cumulative = BigDecimal::zero();
+        for line in &lines {
+            prop_assert!(line.amount >= BigDecimal::zero(), "{line:?}");
+            prop_assert!(line.amount.fractional_digit_count() <= 2, "{line:?}");
+            cumulative += &line.amount;
+            prop_assert!(cumulative <= base, "{line:?}");
+        }
     }
 }

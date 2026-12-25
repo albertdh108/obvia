@@ -20,14 +20,14 @@
 //! The split of landed costs over receipts, without a database. The
 //! methods and the rounding follow Odoo 18 `stock_landed_costs`
 //! (`stock.landed.cost.compute_landed_cost`, LGPL-3.0), rebuilt here:
-//! equal, by quantity, by current cost, by weight, by volume; each share
-//! rounded half up to the cent, the rounding rest on the last receipt; a
-//! method whose total is zero falls back to equal.
-
-#![allow(clippy::type_complexity)]
+//! equal, by quantity, by current cost, by weight, by volume; a method
+//! whose total is zero falls back to equal. The rounding differs from
+//! Odoo's (each share half up, the rest on the last receipt, which can give
+//! it the other sign): whole cents by the largest remainder.
 
 use crate::engine::money;
 use bigdecimal::{BigDecimal, Zero};
+use obvia::common::utils::allocate_cents;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
@@ -74,35 +74,25 @@ pub struct Target {
     pub former_cost: BigDecimal,
 }
 
-/// The share of `amount` for each target, in the order given.
+/// The share of `amount` for each target, in the order given: whole cents
+/// by the largest remainder ([`allocate_cents`]), so no share has the
+/// other sign than the cost and a receipt without weight gets nothing
+/// (issue #9). A negative weight counts as zero.
 pub fn split(amount: &BigDecimal, method: SplitMethod, targets: &[Target]) -> Vec<BigDecimal> {
-    if targets.is_empty() {
-        return Vec::new();
-    }
-    let total = |f: fn(&Target) -> &BigDecimal| -> BigDecimal { targets.iter().map(f).sum() };
-    let basis: Option<(BigDecimal, fn(&Target) -> &BigDecimal)> = match method {
-        SplitMethod::Equal => None,
-        SplitMethod::ByQuantity => Some((total(|t| &t.quantity), |t| &t.quantity)),
-        SplitMethod::ByWeight => Some((total(|t| &t.weight), |t| &t.weight)),
-        SplitMethod::ByVolume => Some((total(|t| &t.volume), |t| &t.volume)),
-        SplitMethod::ByCurrentCost => Some((total(|t| &t.former_cost), |t| &t.former_cost)),
+    let field: fn(&Target) -> &BigDecimal = match method {
+        SplitMethod::Equal => {
+            return allocate_cents(amount, &vec![BigDecimal::from(1); targets.len()]);
+        }
+        SplitMethod::ByQuantity => |t| &t.quantity,
+        SplitMethod::ByWeight => |t| &t.weight,
+        SplitMethod::ByVolume => |t| &t.volume,
+        SplitMethod::ByCurrentCost => |t| &t.former_cost,
     };
-    let count = BigDecimal::from(targets.len() as i64);
-    let mut shares: Vec<BigDecimal> = targets
+    let weights: Vec<BigDecimal> = targets
         .iter()
-        .map(|t| match &basis {
-            Some((sum, field)) if !sum.is_zero() => money(&(amount * field(t) / sum)),
-            _ => money(&(amount / &count)),
-        })
+        .map(|t| field(t).clone().max(BigDecimal::zero()))
         .collect();
-    let split: BigDecimal = shares.iter().sum();
-    let rest = money(&(amount - split));
-    if !rest.is_zero()
-        && let Some(last) = shares.last_mut()
-    {
-        *last += rest;
-    }
-    shares
+    allocate_cents(amount, &weights)
 }
 
 /// Of a share `cost` of a receipt of `quantity`, of which `remaining` is
@@ -175,12 +165,52 @@ mod tests {
         );
     }
 
+    /// The cents left after rounding down go one each to the receipts
+    /// with the largest rest, the first one on a tie.
     #[test]
-    fn the_rounding_rest_goes_to_the_last_receipt() {
+    fn the_rounding_rest_goes_to_the_largest_rests() {
         let three = vec![receipts()[0].clone(); 3];
         assert_eq!(
             split(&d("10"), SplitMethod::Equal, &three),
-            [d("3.33"), d("3.33"), d("3.34")]
+            [d("3.34"), d("3.33"), d("3.33")]
+        );
+    }
+
+    /// Issue #9: 0.02 over four receipts is one cent for two of them, never
+    /// a negative share for the last; a credit the same with the other sign.
+    #[test]
+    fn no_share_has_the_other_sign_than_the_cost() {
+        let four = vec![receipts()[0].clone(); 4];
+        assert_eq!(
+            split(&d("0.02"), SplitMethod::Equal, &four),
+            [d("0.01"), d("0.01"), d("0"), d("0")]
+        );
+        assert_eq!(
+            split(&d("-0.02"), SplitMethod::Equal, &four),
+            [d("-0.01"), d("-0.01"), d("0"), d("0")]
+        );
+    }
+
+    /// A receipt without weight gets nothing when the others have weight,
+    /// also not the rounding rest.
+    #[test]
+    fn a_receipt_without_weight_gets_nothing() {
+        let mut t = vec![receipts()[0].clone(); 3];
+        t[0].weight = d("1");
+        t[1].weight = d("0");
+        t[2].weight = d("2");
+        assert_eq!(
+            split(&d("0.05"), SplitMethod::ByWeight, &t),
+            [d("0.02"), d("0"), d("0.03")]
+        );
+        assert_eq!(
+            split(&d("-0.05"), SplitMethod::ByWeight, &t),
+            [d("-0.02"), d("0"), d("-0.03")]
+        );
+        t[2].weight = d("0");
+        assert_eq!(
+            split(&d("0.01"), SplitMethod::ByWeight, &t),
+            [d("0.01"), d("0"), d("0")]
         );
     }
 

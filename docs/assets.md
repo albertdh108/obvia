@@ -53,7 +53,9 @@ day. The line amounts are what is posted, and the register adds the posted
 lines, so the report equals account 2409.
 Years are the company's fiscal years (a year that ends in June works). The
 last line takes the rest, so the board always adds up to the depreciable
-value.
+value. A degressive year is spread over its months in whole cents by the
+largest remainder, so no month is negative (issue #9: 0.42 over twelve
+months is six lines of 0.04 and six of 0.03).
 
 Degressive (OCA): the rate on the residual value at the start of the
 fiscal year (also when the board is computed again in the middle of the
