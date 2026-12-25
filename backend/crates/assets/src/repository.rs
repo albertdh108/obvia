@@ -606,7 +606,7 @@ pub async fn get(conn: &mut PgConnection, id: Uuid) -> R<Asset> {
     let mut lines: Vec<BoardLine> = sqlx::query_as(
         "SELECT l.line_no, l.period_start, l.line_date, l.amount,
                 0::numeric AS cumulative, 0::numeric AS book_value, l.entry_id,
-                CASE WHEN e.id IS NOT NULL THEN j.code || '/' || fy.name || '/' || lpad(e.number::text, 5, '0') END AS entry_number
+                CASE WHEN e.id IS NOT NULL THEN j.code || '/' || fy.name || '/' || lpad(e.number::text, greatest(5, length(e.number::text)), '0') END AS entry_number
          FROM asset_depreciation_lines l
          LEFT JOIN accounting_entries e ON e.id = l.entry_id
          LEFT JOIN accounting_journals j ON j.id = e.journal_id

@@ -1519,7 +1519,7 @@ pub async fn layers(conn: &mut PgConnection, product_id: Option<Uuid>) -> R<Vec<
         "SELECT l.id, l.product_id, pr.name AS product_name, w.name AS warehouse_name,
                 l.movement_id, l.parent_id, l.kind, l.layer_date, l.quantity, l.unit_cost, l.value,
                 l.remaining_qty, l.remaining_value, l.description, l.needs_entry, l.entry_id,
-                CASE WHEN e.id IS NOT NULL THEN j.code || '/' || fy.name || '/' || lpad(e.number::text, 5, '0') END AS entry_number,
+                CASE WHEN e.id IS NOT NULL THEN j.code || '/' || fy.name || '/' || lpad(e.number::text, greatest(5, length(e.number::text)), '0') END AS entry_number,
                 l.landed_cost_id
          FROM stock_valuation_layers l
          JOIN products pr ON pr.id = l.product_id

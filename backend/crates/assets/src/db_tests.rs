@@ -530,3 +530,39 @@ async fn an_asset_taken_over_with_depreciation_up_to_a_date() {
         ("close", m("0.00"))
     );
 }
+
+/// Issue #9: the number of a depreciation entry of six digits is shown
+/// whole (`DIV/2026/100000`, not cut to five digits).
+#[tokio::test]
+#[ignore]
+async fn a_six_digit_depreciation_entry_number_is_shown_whole() {
+    let Some(pool) = setup().await else { return };
+    let mut conn = pool.acquire().await.unwrap();
+    sqlx::raw_sql(
+        "SET session_replication_role = replica;
+         INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, status, number,
+             posted_at, posted_by_id, created_by_id)
+         VALUES ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-0000000f2026',
+                 '2026-01-02', 'posted', 99999, now(),
+                 '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001');
+         SET session_replication_role = origin;",
+    )
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let draft = repo::save(
+        &mut conn,
+        &input("Desk", "2026-01-01", "1200", 1, 12, "daily"),
+        USER,
+    )
+    .await
+    .unwrap();
+    let asset = repo::confirm(&mut conn, draft.head.id).await.unwrap();
+    assert_eq!(asset.lines.len(), 1);
+    assert_eq!(post(&pool, "2026-12-31").await.posted, 1);
+    let asset = repo::get(&mut conn, asset.head.id).await.unwrap();
+    assert_eq!(
+        asset.lines[0].entry_number.as_deref(),
+        Some("DIV/2026/100000")
+    );
+}

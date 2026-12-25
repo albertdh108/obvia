@@ -558,39 +558,51 @@ mod tests {
         }
     }
 
-    /// Every lpad in the queries keeps longer numbers whole (issue #8).
-    #[test]
-    fn sql_lpad_never_cuts_a_number() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut stack = vec![root];
-        let mut wrong = Vec::new();
+    /// The Rust sources of the server and the module crates, without their
+    /// test modules, `::text` written as `::TEXT`.
+    fn backend_sources() -> Vec<(std::path::PathBuf, String)> {
+        let backend = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut stack = vec![backend.join("src"), backend.join("crates")];
+        let mut out = Vec::new();
         while let Some(dir) = stack.pop() {
             for item in std::fs::read_dir(&dir).unwrap() {
                 let path = item.unwrap().path();
                 if path.is_dir() {
                     stack.push(path);
                 } else if path.extension().is_some_and(|e| e == "rs") {
-                    let source = std::fs::read_to_string(&path).unwrap();
-                    // Outside test modules (the test below shows plain lpad).
-                    let source = source.split("#[cfg(test)]").next().unwrap();
-                    for (start, _) in source.match_indices("lpad(") {
-                        let call = &source[start..];
-                        let Some((arg, rest)) = call[5..].split_once(", ") else {
-                            continue;
-                        };
-                        if !arg.ends_with("::TEXT") {
-                            continue;
-                        }
-                        let ok = rest.starts_with("greatest(")
-                            && rest.contains(&format!("length({arg})"));
-                        if !ok {
-                            wrong.push(format!(
-                                "{}: {}",
-                                path.display(),
-                                &call[..40.min(call.len())]
-                            ));
-                        }
-                    }
+                    let source = std::fs::read_to_string(&path)
+                        .unwrap()
+                        .replace("::text", "::TEXT");
+                    // Outside test modules (the tests below show the wrong forms).
+                    let source = source.split("#[cfg(test)]").next().unwrap().to_string();
+                    out.push((path, source));
+                }
+            }
+        }
+        out
+    }
+
+    /// Every lpad in the queries keeps longer numbers whole (issue #8), in
+    /// the server and in the module crates (issue #9).
+    #[test]
+    fn sql_lpad_never_cuts_a_number() {
+        let mut wrong = Vec::new();
+        for (path, source) in backend_sources() {
+            for (start, _) in source.match_indices("lpad(") {
+                let call = &source[start..];
+                let Some((arg, rest)) = call[5..].split_once(", ") else {
+                    continue;
+                };
+                if !arg.ends_with("::TEXT") {
+                    continue;
+                }
+                let ok = rest.starts_with("greatest(") && rest.contains(&format!("length({arg})"));
+                if !ok {
+                    wrong.push(format!(
+                        "{}: {}",
+                        path.display(),
+                        &call[..40.min(call.len())]
+                    ));
                 }
             }
         }

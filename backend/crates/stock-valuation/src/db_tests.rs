@@ -721,3 +721,41 @@ async fn a_negative_landed_cost() {
             .is_err()
     );
 }
+
+/// A posted entry numbered 99999 in the stock journal, so the next one is
+/// 100000.
+async fn entry_99999(conn: &mut PgConnection) {
+    sqlx::raw_sql(
+        "SET session_replication_role = replica;
+         INSERT INTO accounting_entries (journal_id, fiscal_year_id, entry_date, status, number,
+             posted_at, posted_by_id, created_by_id)
+         VALUES ('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-0000000f2026',
+                 '2026-01-02', 'posted', 99999, now(),
+                 '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001');
+         SET session_replication_role = origin;",
+    )
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+}
+
+/// Issue #9: entry numbers of six digits are shown whole on the layers
+/// (`DIV/2026/100000`, not cut to five digits).
+#[tokio::test]
+#[ignore]
+async fn six_digit_entry_numbers_on_the_layers() {
+    let Some(pool) = setup(true).await else {
+        return;
+    };
+    let mut conn = pool.acquire().await.unwrap();
+    entry_99999(&mut conn).await;
+    movement(&pool, A, W1, "in", "1", Some("5"), None, "2026-02-01").await;
+    run(&pool).await;
+    let numbers: Vec<String> = repo::layers(&mut conn, Some(A))
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|l| l.entry_number)
+        .collect();
+    assert_eq!(numbers, ["DIV/2026/100000"]);
+}
