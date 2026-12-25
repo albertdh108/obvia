@@ -31,9 +31,18 @@
 
 #[cfg(test)]
 pub(crate) mod db_tests;
+pub mod delivery;
 pub mod handler;
 pub mod repository;
 pub mod routes;
+#[cfg(test)]
+mod webhook_db_tests;
+pub mod webhooks;
+
+/// The background jobs of the module: the webhook delivery.
+pub mod jobs {
+    pub use crate::delivery::spawn;
+}
 
 /// The operations of this crate in the API document; the application
 /// merges it into the document of the core (ADR 0017).
@@ -45,5 +54,11 @@ pub mod routes;
     crate::handler::update,
     crate::handler::create_key,
     crate::handler::revoke_key,
+    crate::handler::list_webhooks,
+    crate::handler::deliveries,
+    crate::handler::create_webhook,
+    crate::handler::update_webhook,
+    crate::handler::delete_webhook,
+    crate::handler::resend,
 ))]
 pub struct ApiDoc;

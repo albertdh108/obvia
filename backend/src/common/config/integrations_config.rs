@@ -34,6 +34,8 @@ pub struct IntegrationsConfig {
     pub webhook_timeout_secs: u64,
     /// Attempts of one delivery before it is marked dead.
     pub webhook_max_attempts: u32,
+    /// Seconds between two runs of the delivery job.
+    pub webhook_interval_secs: u64,
     /// Development only: allow `http://` webhooks to loopback hosts and
     /// targets in private, loopback and link-local ranges. Never on a
     /// server reachable from outside: it opens the server's own network to
@@ -54,6 +56,7 @@ impl Default for IntegrationsConfig {
             idempotency_ttl_hours: 24,
             webhook_timeout_secs: 10,
             webhook_max_attempts: 8,
+            webhook_interval_secs: 15,
             allow_local_webhooks: false,
             export_dir: "data/exports".into(),
             export_link_hours: 24,

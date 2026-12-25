@@ -42,6 +42,7 @@ pub mod idempotency;
 #[cfg(test)]
 mod idempotency_db_tests;
 pub mod keys;
+pub mod outbox;
 pub mod v1;
 
 use crate::access::roles::Granted;

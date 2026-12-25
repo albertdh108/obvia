@@ -285,3 +285,165 @@ pub async fn revoke_key<A: AppStateInterface>(
     let list = repo::list(&pool).await.map_err(AppError::from)?;
     ok(app, StatusCode::OK, list).await
 }
+
+// ---------------------------------------------------------------------------
+// Webhooks (docs/webhooks.md)
+// ---------------------------------------------------------------------------
+
+use crate::webhooks::{self, WebhookInput};
+
+#[utoipa::path(
+    get, path = "/api/integrations/webhooks/list", tag = "Integrations",
+    summary = "The webhooks of the company (never a secret)",
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Webhooks", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, Vec<webhooks::WebhookView>>),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "Needs integrations:view")
+    )
+)]
+pub async fn list_webhooks<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    let list = webhooks::list(&pool).await.map_err(AppError::from)?;
+    ok(app, StatusCode::OK, list).await
+}
+
+/// `?uuid=<webhook id>`
+#[derive(Debug, Deserialize, ToSchema, utoipa::IntoParams)]
+pub struct UuidQuery {
+    pub uuid: Uuid,
+}
+
+#[utoipa::path(
+    get, path = "/api/integrations/webhooks/deliveries", tag = "Integrations",
+    summary = "The last 100 deliveries of a webhook, newest first",
+    params(UuidQuery),
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "Deliveries", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, Vec<webhooks::DeliveryView>>),
+        (status = 401, description = "Authentication required"),
+        (status = 403, description = "Needs integrations:view")
+    )
+)]
+pub async fn deliveries<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+    axum::extract::Query(query): axum::extract::Query<UuidQuery>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    let list = webhooks::deliveries(&pool, query.uuid)
+        .await
+        .map_err(AppError::from)?;
+    ok(app, StatusCode::OK, list).await
+}
+
+#[utoipa::path(
+    post, path = "/api/integrations/webhooks/create", tag = "Integrations",
+    summary = "Create a webhook of an integration; its signing secret is in this answer only",
+    request_body = WebhookInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 201, description = "The webhook and its secret, shown once", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, webhooks::SavedWebhook>),
+        (status = 403, description = "Needs integrations:administer and the view permission of the events"),
+        (status = 404, description = "Unknown integration"),
+        (status = 422, description = "A wrong or internal URL, no event, an unknown event or one the integration may not see")
+    )
+)]
+pub async fn create_webhook<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+    axum::Extension(access): axum::Extension<Access>,
+    Json(input): Json<WebhookInput>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    let local = app.config().integrations().allow_local_webhooks;
+    let saved = in_tx!(pool, |tx| webhooks::create(
+        &mut tx,
+        claims.sub(),
+        &access.granted,
+        &input,
+        local
+    )
+    .await);
+    ok(app, StatusCode::CREATED, saved).await
+}
+
+#[utoipa::path(
+    put, path = "/api/integrations/webhooks/update", tag = "Integrations",
+    summary = "Change a webhook: name, URL, events, active, a new secret (shown once)",
+    request_body = WebhookInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The webhook, and its new secret if asked", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, webhooks::SavedWebhook>),
+        (status = 403, description = "Needs integrations:administer and the view permission of the events"),
+        (status = 404, description = "Unknown webhook"),
+        (status = 422, description = "A wrong or internal URL, no event, an unknown event or one the integration may not see")
+    )
+)]
+pub async fn update_webhook<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+    axum::Extension(access): axum::Extension<Access>,
+    Json(input): Json<WebhookInput>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    let local = app.config().integrations().allow_local_webhooks;
+    let saved = in_tx!(pool, |tx| webhooks::update(
+        &mut tx,
+        claims.sub(),
+        &access.granted,
+        &input,
+        local
+    )
+    .await);
+    ok(app, StatusCode::OK, saved).await
+}
+
+#[utoipa::path(
+    post, path = "/api/integrations/webhooks/delete", tag = "Integrations",
+    summary = "Delete a webhook; what was still to be sent is not sent",
+    request_body = IdInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The webhooks after the change", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, Vec<webhooks::WebhookView>>),
+        (status = 403, description = "Needs integrations:administer"),
+        (status = 404, description = "Unknown webhook")
+    )
+)]
+pub async fn delete_webhook<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+    Json(input): Json<IdInput>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    in_tx!(pool, |tx| webhooks::delete(&mut tx, claims.sub(), input.id)
+        .await);
+    let list = webhooks::list(&pool).await.map_err(AppError::from)?;
+    ok(app, StatusCode::OK, list).await
+}
+
+#[utoipa::path(
+    post, path = "/api/integrations/webhooks/resend", tag = "Integrations",
+    summary = "Send a delivered or dead delivery again",
+    request_body = IdInput,
+    security(("bearer_auth" = [])),
+    responses(
+        (status = 200, description = "The delivery, pending again", body = obvia::common::dto::SuccessResponse<obvia::common::dto::EmptyType, webhooks::DeliveryView>),
+        (status = 403, description = "Needs integrations:administer"),
+        (status = 404, description = "Unknown delivery"),
+        (status = 409, description = "The delivery is still pending")
+    )
+)]
+pub async fn resend<A: AppStateInterface>(
+    AuthenticatedUser(claims): AuthenticatedUser,
+    State(app): State<Arc<A>>,
+    Json(input): Json<IdInput>,
+) -> HandlerResult {
+    let pool = pool_of(&app, tenant_of(&claims)?)?;
+    let delivery = in_tx!(pool, |tx| webhooks::resend(&mut tx, claims.sub(), input.id)
+        .await);
+    ok(app, StatusCode::OK, delivery).await
+}

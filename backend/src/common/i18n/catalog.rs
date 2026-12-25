@@ -6402,4 +6402,58 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Het verzoek is te groot",
         fr: "La requête est trop volumineuse",
     },
+    Entry {
+        hu: "A webhook nem található",
+        en: "Webhook not found",
+        nl: "Webhook niet gevonden",
+        fr: "Webhook introuvable",
+    },
+    Entry {
+        hu: "A kézbesítés nem található",
+        en: "Delivery not found",
+        nl: "Levering niet gevonden",
+        fr: "Livraison introuvable",
+    },
+    Entry {
+        hu: "A webhook neve kötelező (legfeljebb 100 karakter)",
+        en: "The webhook needs a name (at most 100 characters)",
+        nl: "De webhook heeft een naam nodig (hoogstens 100 tekens)",
+        fr: "Le webhook doit avoir un nom (100 caractères au plus)",
+    },
+    Entry {
+        hu: "A webhook címe egy érvényes https:// URL legyen",
+        en: "The webhook address must be a valid https:// URL",
+        nl: "Het adres van de webhook moet een geldige https://-URL zijn",
+        fr: "L'adresse du webhook doit être une URL https:// valide",
+    },
+    Entry {
+        hu: "A webhook címe nem mutathat belső hálózatra",
+        en: "The webhook address may not point to an internal network",
+        nl: "Het adres van de webhook mag niet naar een intern netwerk wijzen",
+        fr: "L'adresse du webhook ne peut pas pointer vers un réseau interne",
+    },
+    Entry {
+        hu: "Egy webhooknak legalább egy eseménye van",
+        en: "A webhook needs at least one event",
+        nl: "Een webhook heeft minstens één gebeurtenis",
+        fr: "Un webhook a au moins un événement",
+    },
+    Entry {
+        hu: "Ismeretlen esemény",
+        en: "Unknown event",
+        nl: "Onbekende gebeurtenis",
+        fr: "Événement inconnu",
+    },
+    Entry {
+        hu: "Az integráció szerepkörei nem látják ezt az eseményt",
+        en: "The roles of the integration cannot see this event",
+        nl: "De rollen van de integratie zien deze gebeurtenis niet",
+        fr: "Les rôles de l'intégration ne voient pas cet événement",
+    },
+    Entry {
+        hu: "Ez a kézbesítés még folyamatban van",
+        en: "This delivery is still pending",
+        nl: "Deze levering is nog bezig",
+        fr: "Cette livraison est encore en cours",
+    },
 ];

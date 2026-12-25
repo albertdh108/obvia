@@ -53,7 +53,7 @@ pub const IP_INVALID: &str = "Érvénytelen IP-cím vagy tartomány";
 pub const INTEGRATION_INACTIVE: &str = "Az integráció ki van kapcsolva";
 
 /// The lock every change of members, roles and integrations takes.
-const LOCK: &str = "SELECT pg_advisory_xact_lock(hashtext('obvia.access'))";
+pub(crate) const LOCK: &str = "SELECT pg_advisory_xact_lock(hashtext('obvia.access'))";
 
 /// Why a change is refused.
 #[derive(Debug)]
@@ -195,7 +195,7 @@ fn pair_text((m, a): &(String, String)) -> String {
     format!("{m}:{a}")
 }
 
-async fn audit(
+pub(crate) async fn audit(
     conn: &mut PgConnection,
     actor: Uuid,
     event: &str,
@@ -215,7 +215,7 @@ async fn audit(
     Ok(())
 }
 
-fn check_name(name: &str, message: &'static str) -> R<String> {
+pub(crate) fn check_name(name: &str, message: &'static str) -> R<String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 100 {
         return Err(Fail::Invalid(message, None));
@@ -321,6 +321,15 @@ pub async fn list(db: &PgPool) -> R<Vec<IntegrationView>> {
 pub struct Options {
     pub roles: Vec<RoleRef>,
     pub scopes: Vec<String>,
+    /// The events a webhook can subscribe to, with the permission
+    /// (`module:view`) its integration needs to receive each.
+    pub events: Vec<EventOption>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct EventOption {
+    pub name: String,
+    pub permission: String,
 }
 
 pub async fn options(db: &PgPool) -> R<Options> {
@@ -342,6 +351,13 @@ pub async fn options(db: &PgPool) -> R<Options> {
             .map(|(id, key, name)| RoleRef { id, key, name })
             .collect(),
         scopes,
+        events: obvia::integrations::outbox::EVENTS
+            .iter()
+            .map(|(name, module)| EventOption {
+                name: name.to_string(),
+                permission: format!("{}:view", module.key()),
+            })
+            .collect(),
     })
 }
 

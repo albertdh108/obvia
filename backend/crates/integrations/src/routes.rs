@@ -55,6 +55,30 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 "/keys/revoke",
                 post(handler::revoke_key::<A>).route_layer(p(Action::Administer)),
             )
+            .route(
+                "/webhooks/list",
+                get(handler::list_webhooks::<A>).route_layer(p(Action::View)),
+            )
+            .route(
+                "/webhooks/deliveries",
+                get(handler::deliveries::<A>).route_layer(p(Action::View)),
+            )
+            .route(
+                "/webhooks/create",
+                post(handler::create_webhook::<A>).route_layer(p(Action::Administer)),
+            )
+            .route(
+                "/webhooks/update",
+                put(handler::update_webhook::<A>).route_layer(p(Action::Administer)),
+            )
+            .route(
+                "/webhooks/delete",
+                post(handler::delete_webhook::<A>).route_layer(p(Action::Administer)),
+            )
+            .route(
+                "/webhooks/resend",
+                post(handler::resend::<A>).route_layer(p(Action::Administer)),
+            )
             // ADR 0017: 404 while the module is not active for the company.
             .route_layer(from_fn_with_state(
                 (module.clone(), obvia::integrations::MODULE_ID),

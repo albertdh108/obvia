@@ -185,6 +185,8 @@ pub fn spawn_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     obvia_assets::jobs::spawn(app_state.clone());
     #[cfg(feature = "purchase-orders")]
     obvia_purchase_orders::jobs::spawn(app_state.clone());
+    #[cfg(feature = "integrations")]
+    obvia_integrations::jobs::spawn(app_state.clone());
     let _ = app_state;
 }
 
