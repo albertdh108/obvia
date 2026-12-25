@@ -84,7 +84,7 @@ pub const MODULE_ID: &str = "integrations";
 /// What an API key never reaches, whatever its scopes and its
 /// integration's roles (decision 32): user and role management, the
 /// integrations themselves (keys, webhooks), company administration, the
-/// full data export and the data import (decision 33, proposed).
+/// full data export and the data import (decision 33, approved by the owner, 25 Dec 2026).
 /// Two-factor, self-service and instance routes are refused to keys in the
 /// checks.
 pub fn forbidden_for_keys(module: Module, action: Action) -> bool {

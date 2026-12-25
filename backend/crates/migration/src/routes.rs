@@ -27,7 +27,7 @@ use obvia::common::AppStateInterface;
 use obvia::manager::auth::middleware::require_auth;
 use std::sync::Arc;
 
-/// The routes of the data import (decision 33, proposed): the module
+/// The routes of the data import (decision 33, approved by the owner, 25 Dec 2026): the module
 /// `data_import` view (targets, jobs, reports, templates, connections),
 /// create (upload, mapping, test, templates, fetch from Odoo), post
 /// (execute), delete (jobs, templates) and administer (the Odoo

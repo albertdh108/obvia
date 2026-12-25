@@ -307,7 +307,7 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
     // The full data export of a company (decision 32, approved by the owner on 25 Dec 2026): view the
     // exports, export (start one and download it).
     (Module::DataExport, &[View, Export]),
-    // The data import (decision 33, proposed): view the import jobs and
+    // The data import (decision 33, approved by the owner, 25 Dec 2026): view the import jobs and
     // their reports; create: upload, map, test (dry run), fetch from Odoo,
     // mapping templates; post: execute an import; delete: an import that
     // was not executed, a template; administer: the Odoo connections. Each

@@ -110,7 +110,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (StockValuation, &[V, C, U, D, P, CL, E, AD]),
             (Assets, &[V, C, D, P, E, AD]),
             (Work, &[V]),
-            // Decision 33 (proposed): sees the import history.
+            // Decision 33 (approved by the owner on 25 Dec 2026): sees the import history.
             (DataImport, &[V]),
         ]),
     },
@@ -262,7 +262,7 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
             (Work, &[V]),
-            // Decision 33 (proposed): reads the import history.
+            // Decision 33 (approved by the owner on 25 Dec 2026): reads the import history.
             (DataImport, &[V]),
         ]),
     },
