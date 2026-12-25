@@ -1275,3 +1275,165 @@ mod routes_without_a_pack {
         }
     }
 }
+
+/// Issue #9: the non-deductible VAT is now shared over expense accounts in
+/// whole cents by the largest remainder. A document posted under the
+/// earlier rounding (0.02 over four accounts was 0.01, 0.01, 0.01, -0.01)
+/// keeps its posted amounts per account when its grids are recomputed, and
+/// a credit note of the whole invoice mirrors them, so the two net to zero
+/// per account.
+#[tokio::test]
+#[ignore]
+async fn grids_and_credit_notes_follow_the_posted_costs_on_a_database() {
+    use bigdecimal::BigDecimal;
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    // Goods 604000 and 601000, services 612000 and 610000.
+    sqlx::raw_sql(
+        "INSERT INTO accounting_accounts (id, code, name, created_by_id) VALUES
+          ('00000000-0000-0000-0000-00000000a601', '601000', 'Grondstoffen', '00000000-0000-0000-0000-000000000001'),
+          ('00000000-0000-0000-0000-00000000a610', '610000', 'Huur', '00000000-0000-0000-0000-000000000001');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let a604 = Uuid::parse_str(ACC_604).unwrap();
+    let a612 = Uuid::parse_str(ACC_612).unwrap();
+    let a601 = Uuid::from_u128(0xa601);
+    let a610 = Uuid::from_u128(0xa610);
+    let accounts = [a604, a612, a601, a610];
+    let invoice = Uuid::from_u128(0xe0901);
+    sqlx::query(
+        "INSERT INTO purchase_invoices (id, kind, supplier_id, supplier_number, invoice_date, due_date,
+             reverse_charge, created_by_id)
+         VALUES ($1, 'invoice', '00000000-0000-0000-0000-0000000c0003', 'F901', '2027-02-20',
+                 '2027-03-20', false, $2::uuid)",
+    )
+    .bind(invoice)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Four lines of 0.02 at 21 %, no VAT deductible: 0.02 of VAT is cost.
+    for (n, account) in accounts.iter().enumerate() {
+        sqlx::query(
+            "INSERT INTO purchase_invoice_lines (purchase_invoice_id, line_no, description, quantity,
+                 unit_price, tax_id, vat_rate, deductible_percent, expense_account_id, net)
+             VALUES ($1, $2, 'Line', 1, 0.02, $3::uuid, 21, 0, $4, 0.02)",
+        )
+        .bind(invoice)
+        .bind(n as i32 + 1)
+        .bind(TAX_21)
+        .bind(account)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    finalize_purchase(&pool, invoice).await;
+    let entry: Uuid =
+        sqlx::query_scalar("SELECT journal_entry_id FROM purchase_invoices WHERE id = $1")
+            .bind(invoice)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let per_account = |entry: Uuid| {
+        let pool = pool.clone();
+        async move {
+            let mut out = Vec::new();
+            for account in accounts {
+                let v: BigDecimal = sqlx::query_scalar(
+                    "SELECT coalesce(sum(debit - credit), 0) FROM accounting_entry_lines
+                     WHERE entry_id = $1 AND account_id = $2",
+                )
+                .bind(entry)
+                .bind(account)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+                out.push(v.with_scale(2).to_string());
+            }
+            out
+        }
+    };
+    // Posted now: one cent each to the first two accounts.
+    assert_eq!(per_account(entry).await, ["0.03", "0.03", "0.02", "0.02"]);
+    let grids = |entry: Uuid| {
+        let pool = pool.clone();
+        async move {
+            let rows: Vec<(String, BigDecimal)> = sqlx::query_as(
+                "SELECT g.grid, g.amount FROM accounting_line_vat_grids g
+                 JOIN accounting_entry_lines l ON l.id = g.line_id
+                 WHERE l.entry_id = $1 AND g.grid IN ('81', '82') ORDER BY g.grid",
+            )
+            .bind(entry)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            rows.into_iter()
+                .map(|(g, a)| (g, a.with_scale(2).to_string()))
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(grids(entry).await, pairs(&[("81", "0.05"), ("82", "0.05")]));
+    // As the earlier rounding posted it: 0.03, 0.03, 0.03, 0.01.
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "SET session_replication_role = replica;
+         UPDATE accounting_entry_lines SET debit = 0.03 WHERE entry_id = '{entry}' AND account_id = '{a601}';
+         UPDATE accounting_entry_lines SET debit = 0.01 WHERE entry_id = '{entry}' AND account_id = '{a610}';
+         SET session_replication_role = origin;"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    // Recomputed grids follow the posted lines: goods 0.06, services 0.04.
+    let mut conn = pool.acquire().await.unwrap();
+    let mut tx = sqlx::Connection::begin(&mut *conn).await.unwrap();
+    assert!(
+        crate::tenant::vat_return::record::regrade(&mut tx, entry)
+            .await
+            .unwrap()
+    );
+    tx.commit().await.unwrap();
+    assert_eq!(grids(entry).await, pairs(&[("81", "0.06"), ("82", "0.04")]));
+
+    // A credit note of the whole invoice mirrors the posted costs.
+    let credit = Uuid::from_u128(0xe8901);
+    sqlx::query(
+        "INSERT INTO purchase_invoices (id, kind, supplier_id, supplier_number, invoice_date,
+             due_date, reverse_charge, credited_invoice_id, created_by_id)
+         SELECT $1, 'credit_note', supplier_id, 'C901', '2027-03-10', '2027-04-10', false, id,
+             $3::uuid FROM purchase_invoices WHERE id = $2",
+    )
+    .bind(credit)
+    .bind(invoice)
+    .bind(USER)
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO purchase_invoice_lines (purchase_invoice_id, line_no, description, quantity,
+             unit_price, tax_id, vat_rate, deductible_percent, expense_account_id, net)
+         SELECT $1, line_no, description, quantity, unit_price, tax_id, vat_rate,
+             deductible_percent, expense_account_id, net
+         FROM purchase_invoice_lines WHERE purchase_invoice_id = $2",
+    )
+    .bind(credit)
+    .bind(invoice)
+    .execute(&pool)
+    .await
+    .unwrap();
+    finalize_purchase(&pool, credit).await;
+    let credit_entry: Uuid =
+        sqlx::query_scalar("SELECT journal_entry_id FROM purchase_invoices WHERE id = $1")
+            .bind(credit)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        per_account(credit_entry).await,
+        ["-0.03", "-0.03", "-0.03", "-0.01"]
+    );
+}

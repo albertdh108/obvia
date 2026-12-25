@@ -22,7 +22,7 @@
 //! return existed.
 
 use crate::common::error::{RepositoryError, RepositoryResult};
-use crate::tenant::purchase_invoices::repository::{lines_on, totals_of};
+use crate::tenant::purchase_invoices::repository::{lines_on, posted_costs, totals_of};
 use crate::tenant::sales::model::{SalesLineRow, document_totals};
 use crate::tenant::sales::repository::{LineTable, get_lines};
 use crate::tenant::vat_return::pack::{
@@ -231,6 +231,9 @@ async fn purchase_grids(
 
     let lines = lines_on(conn, id).await?;
     let totals = totals_of(&lines, reverse_charge);
+    // The costs per account as posted (a document posted before the split
+    // of the non-deductible VAT changed keeps its amounts, issue #9).
+    let costs = posted_costs(conn, entry_id, kind == "credit_note", &totals.costs).await?;
     let accounts: Vec<Uuid> = lines.iter().map(|l| l.expense_account_id).collect();
     let codes: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>(
         "SELECT id, code FROM accounting_accounts WHERE id = ANY($1)",
@@ -255,8 +258,7 @@ async fn purchase_grids(
         credit_note: kind == "credit_note",
         reverse_charge,
         region,
-        costs: totals
-            .costs
+        costs: costs
             .iter()
             .map(|(account, amount)| (code(account), amount.clone()))
             .collect(),

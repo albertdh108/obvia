@@ -201,6 +201,70 @@ pub(crate) fn totals_of(lines: &[PurchaseLine], reverse_charge: bool) -> Purchas
     purchase_totals(&amounts(lines), reverse_charge)
 }
 
+/// The cost per expense account as posted in `entry_id` (positive; the
+/// costs of a credit note are credits), for the accounts of `computed` in
+/// its order. What is posted is the record: the split of the
+/// non-deductible VAT changed (issue #9), so a document posted before
+/// would otherwise get other amounts per account when recomputed. When the
+/// entry's lines on those accounts do not add up to the computed costs
+/// (an expense account that also carries VAT), `computed` is kept.
+pub(crate) async fn posted_costs(
+    conn: &mut PgConnection,
+    entry_id: Uuid,
+    credit_note: bool,
+    computed: &[(Uuid, BigDecimal)],
+) -> RepositoryResult<Vec<(Uuid, BigDecimal)>> {
+    let accounts: Vec<Uuid> = computed.iter().map(|(a, _)| *a).collect();
+    let posted: Vec<(Uuid, BigDecimal)> = sqlx::query_as(
+        "SELECT account_id, sum(debit - credit) FROM accounting_entry_lines
+         WHERE entry_id = $1 AND customer_id IS NULL AND account_id = ANY($2)
+         GROUP BY account_id",
+    )
+    .bind(entry_id)
+    .bind(&accounts)
+    .fetch_all(&mut *conn)
+    .await?;
+    let costs: Vec<(Uuid, BigDecimal)> = computed
+        .iter()
+        .map(|(account, _)| {
+            let amount = posted
+                .iter()
+                .find(|(a, _)| a == account)
+                .map(|(_, v)| if credit_note { -v.clone() } else { v.clone() })
+                .unwrap_or_else(BigDecimal::zero);
+            (*account, amount.with_scale(2))
+        })
+        .collect();
+    let sum = |list: &[(Uuid, BigDecimal)]| list.iter().map(|(_, v)| v).sum::<BigDecimal>();
+    Ok(if sum(&costs) == sum(computed) {
+        costs
+    } else {
+        computed.to_vec()
+    })
+}
+
+/// The lines of a document as far as its amounts go, in a fixed order: a
+/// credit note with the same lines as its invoice reverses it whole.
+fn same_amounts(a: &[PurchaseLine], b: &[PurchaseLine]) -> bool {
+    let key = |lines: &[PurchaseLine]| {
+        let mut list: Vec<_> = lines
+            .iter()
+            .map(|l| {
+                (
+                    l.tax_id,
+                    l.vat_rate.clone(),
+                    l.net.clone(),
+                    l.deductible_percent.clone(),
+                    l.expense_account_id,
+                )
+            })
+            .collect();
+        list.sort();
+        list
+    };
+    key(a) == key(b)
+}
+
 async fn full_on(conn: &mut PgConnection, id: Uuid) -> RepositoryResult<PurchaseInvoiceFull> {
     let mut invoice = sqlx::query_as::<_, PurchaseInvoiceResolved>(AssertSqlSafe(format!(
         "SELECT * FROM ({}) d WHERE d.id = $1",
@@ -457,7 +521,7 @@ impl PurchaseInvoicesRepository for PgPool {
         if lines.is_empty() {
             return Ok(FinalizeOutcome::NoLines);
         }
-        let totals = totals_of(&lines, head.reverse_charge);
+        let mut totals = totals_of(&lines, head.reverse_charge);
         if totals.vat.total.is_zero() {
             return Ok(FinalizeOutcome::ZeroTotal);
         }
@@ -468,7 +532,22 @@ impl PurchaseInvoicesRepository for PgPool {
                 .bind(credited_id)
                 .execute(&mut *tx)
                 .await?;
-            let invoice = totals_of(&lines_on(&mut tx, credited_id).await?, false).vat;
+            let invoice_lines = lines_on(&mut tx, credited_id).await?;
+            let invoice = totals_of(&invoice_lines, false).vat;
+            // A credit note of the whole invoice takes the costs per account
+            // as the invoice posted them, so the two net to zero per account
+            // also for an invoice posted under the earlier rounding.
+            let invoice_entry: Option<Uuid> = sqlx::query_scalar(
+                "SELECT journal_entry_id FROM purchase_invoices WHERE id = $1 AND status = 'final'",
+            )
+            .bind(credited_id)
+            .fetch_one(&mut *tx)
+            .await?;
+            if let Some(entry) = invoice_entry
+                && same_amounts(&lines, &invoice_lines)
+            {
+                totals.costs = posted_costs(&mut tx, entry, false, &totals.costs).await?;
+            }
             let others: Vec<Uuid> = sqlx::query_scalar(
                 "SELECT id FROM purchase_invoices
                  WHERE credited_invoice_id = $1 AND status = 'final' AND id <> $2",
