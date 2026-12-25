@@ -131,14 +131,16 @@ reference is found.
 
 | Suggestion | When | Automatic |
 |---|---|---|
-| `batch_reference` | a validated batch of the line's bank journal with the line's amount (its payments still to execute, summed per batch) whose reference is a whole word of the line | yes, if it is the only payment suggestion and every structured-reference or IBAN suggestion of the line is one of the batch's bills |
+| `batch_reference` | a validated batch of the line's bank journal with the line's amount (its payments still to execute, summed per batch) whose reference is in the line whole (see below) | yes, if it is the only payment suggestion and every structured-reference or IBAN suggestion of the line is one of the batch's bills |
 | `batch_amount` | a validated batch with the line's amount | no |
-| `payment_reference` | a payment with the line's amount whose reference is the end-to-end id or a whole word of the communication | as `batch_reference` |
+| `payment_reference` | a payment with the line's amount whose reference is in the end-to-end id or the communication whole (see below) | as `batch_reference` |
 | `payment_iban` | a payment with the line's amount to the line's IBAN | no |
 
-A reference is compared whole (issue #9): the end-to-end id exactly, or a
-word of the communication, where a word is a run of letters, digits, `/`,
-`-` and `_` (case ignored). PAY/2026/10000 is not found in PAY/2026/100000.
+A reference is found whole (issue #9): in the end-to-end id or the
+communication, with no letter or digit right before or after it (case
+ignored). PAY/2026/10000 is not found in PAY/2026/100000, but is in
+`/EREF/PAY/2026/10000/`, `PAY/2026/10000/F1341` or `REF-PAY/2026/10000-2`,
+and a batch is found by its message id `BATCH/OUT/2026/0001-20261225120000`.
 A line without IBAN, or a payment without one, is never an IBAN match.
 
 A match books the line against the bills of the payment (credit notes

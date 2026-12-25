@@ -1297,6 +1297,18 @@ async fn bank_lines_match_whole_references_and_never_two_missing_ibans() {
     assert_eq!(proposals(conn, line).await, Vec::new());
     assert_eq!(auto_matched(&pool, statement).await, 0);
 
+    // Separators may touch it: an /EREF/ field, a suffix after `/` or `-`.
+    for (sequence, text) in [
+        (20, "/EREF/PAY/2026/10000/"),
+        (21, "PAY/2026/10000/F1341"),
+        (22, "REF-PAY/2026/10000-2"),
+    ] {
+        let (statement, line) =
+            bank_line_in(conn, JOURNAL, sequence, "-42.00", None, None, text).await;
+        assert_eq!(proposals(conn, line).await, exact, "{text}");
+        assert_eq!(auto_matched(&pool, statement).await, 1, "{text}");
+    }
+
     // Two manual payments of 5.00 (PAY/2026/00002 and 00003).
     let mut ids = Vec::new();
     for _ in 0..2 {
@@ -1401,6 +1413,20 @@ async fn bank_lines_match_whole_references_and_never_two_missing_ibans() {
         None,
         None,
         "Batch BATCH/OUT/2026/1000.",
+    )
+    .await;
+    assert_eq!(
+        proposals(conn, line).await,
+        pairs(&[("BATCH/OUT/2026/1000", "batch_reference")])
+    );
+    assert_eq!(auto_matched(&pool, statement).await, 1);
+    // The batch's message id echoed by the bank as end-to-end id.
+    let (statement, line) = bank_line(
+        conn,
+        23,
+        "-11.00",
+        Some("BATCH/OUT/2026/1000-20261225120000"),
+        None,
     )
     .await;
     assert_eq!(
