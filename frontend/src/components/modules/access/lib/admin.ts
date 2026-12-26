@@ -86,6 +86,13 @@ export const AUDIT_EVENTS = [
     "data_export",
     "data_import",
     "mcp_tool_call",
+    "approval_requested",
+    "approval_approved",
+    "approval_rejected",
+    "approval_executed",
+    "approval_expired",
+    "approval_cancelled",
+    "approval_policy_changed",
 ] as const;
 
 function isStandardKey(key: string): key is StandardRoleKey {

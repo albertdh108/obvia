@@ -169,6 +169,7 @@ export const fr: Translation = {
         integrations: "Intégrations",
         data_export: "Export des données",
         data_import: "Importation de données",
+        approvals: "Approbations",
         modules: "Applications",
         company_settings: "Entreprise",
     },
@@ -716,6 +717,7 @@ export const fr: Translation = {
             integrations: "Intégrations et clés API",
             data_export: "Export complet des données",
             data_import: "Importation de données (fichier ou Odoo)",
+            approvals: "Approbations (demandes d’intégrations)",
         },
         actions: {
             view: "Consulter",
@@ -767,6 +769,13 @@ export const fr: Translation = {
             data_export: "Export des données",
             data_import: "Importation de données",
             mcp_tool_call: "Appel d’outil MCP",
+            approval_requested: "Approbation demandée",
+            approval_approved: "Demande approuvée",
+            approval_rejected: "Demande refusée",
+            approval_executed: "Demande approuvée exécutée",
+            approval_expired: "Demande expirée",
+            approval_cancelled: "Demande annulée",
+            approval_policy_changed: "Règle d’approbation modifiée",
         },
     },
     errors: {
@@ -2664,6 +2673,7 @@ export const fr: Translation = {
             contact_created: "Contact créé",
             contact_updated: "Contact modifié",
             stock_below_minimum: "Stock sous le minimum",
+            approval_decided: "Demande d’approbation décidée",
         },
     },
     data_export: {

@@ -169,6 +169,7 @@ export const hu = {
         integrations: "Integrációk",
         data_export: "Adatexport",
         data_import: "Adatimport",
+        approvals: "Jóváhagyások",
         modules: "Alkalmazások",
         company_settings: "Cégadatok",
     },
@@ -714,6 +715,7 @@ export const hu = {
             integrations: "Integrációk és API-kulcsok",
             data_export: "Teljes adatexport",
             data_import: "Adatimport (fájlból vagy Odoo-ból)",
+            approvals: "Jóváhagyások (integrációk kérései)",
         },
         actions: {
             view: "Megtekintés",
@@ -765,6 +767,13 @@ export const hu = {
             data_export: "Adatexport",
             data_import: "Adatimport",
             mcp_tool_call: "MCP-eszközhívás",
+            approval_requested: "Jóváhagyás kérve",
+            approval_approved: "Kérés jóváhagyva",
+            approval_rejected: "Kérés elutasítva",
+            approval_executed: "Jóváhagyott kérés végrehajtva",
+            approval_expired: "Kérés lejárt",
+            approval_cancelled: "Kérés visszavonva",
+            approval_policy_changed: "Jóváhagyási szabály módosítva",
         },
     },
     errors: {
@@ -2649,6 +2658,7 @@ export const hu = {
             contact_created: "Partner létrehozva",
             contact_updated: "Partner módosítva",
             stock_below_minimum: "Készlet a minimum alatt",
+            approval_decided: "Jóváhagyási kérés eldöntve",
         },
     },
     data_export: {

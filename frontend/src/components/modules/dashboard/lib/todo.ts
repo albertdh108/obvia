@@ -211,6 +211,9 @@ export interface TodoFacts {
     drafts: Partial<Record<DraftKind, number>>;
     vat: VatDue | null;
     transitional: number;
+    /** Requests of integrations waiting for a person (approvals:view,
+     * docs/approvals.md). */
+    approvalsPending?: number;
     /** Batch payments waiting for approval (only with payments:approve). */
     batchesToApprove?: number;
     /** Customers a follow-up is due for (only with followup:view). */
@@ -272,6 +275,14 @@ export function todoLines(
                 date: format(vat.due),
             },
             urgent: vat.overdue,
+        });
+    }
+    if (facts.approvalsPending !== undefined && facts.approvalsPending > 0) {
+        lines.push({
+            key: "approvals",
+            to: "/jovahagyas/lista",
+            text: "approvals.todo_pending",
+            values: { count: facts.approvalsPending },
         });
     }
     if (facts.batchesToApprove !== undefined && facts.batchesToApprove > 0) {

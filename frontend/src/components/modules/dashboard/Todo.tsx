@@ -24,7 +24,11 @@ import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use_auth";
 import { useAppDispatch } from "@/store/hooks";
-import { useCan } from "@/components/modules/access/lib/use_access";
+import {
+    moduleActive,
+    useAccess,
+    useCan,
+} from "@/components/modules/access/lib/use_access";
 import { useCompanyPack } from "@/components/modules/countries/lib/use_company_pack";
 import { listMembers } from "@/components/modules/access/lib/admin_slice";
 import { transitionalMembers } from "@/components/modules/access/lib/admin";
@@ -33,6 +37,7 @@ import { count as followupCount } from "@/components/modules/followup/lib/slice"
 import { count as assetCount } from "@/components/modules/assets/lib/api";
 import { count as valuationCount } from "@/components/modules/stock_valuation/lib/api";
 import { orderCounts } from "@/components/modules/purchase_orders/lib/api";
+import { pendingCount } from "@/components/modules/approvals/lib/api";
 import { list as listVatReturns } from "@/components/modules/vat_returns/lib/slice";
 import {
     formatDate,
@@ -194,6 +199,29 @@ function usePriceDifferenceTodo(allowed: boolean): number | undefined {
     return allowed ? count : undefined;
 }
 
+/**
+ * The requests of integrations that wait for a person. A build without
+ * approvals never asks, so their API code is not in it.
+ */
+function usePendingApprovals(allowed: boolean): number | undefined {
+    const dispatch = useAppDispatch();
+    const [count, setCount] = useState<number | undefined>(undefined);
+    useEffect(() => {
+        if (!__OBVIA_APPROVALS__ || !allowed) return;
+        const request = dispatch(pendingCount({ silent: true }));
+        request
+            .unwrap()
+            .then((result) => {
+                if (result.kind === "success") {
+                    setCount(result.data.data.pending);
+                }
+            })
+            .catch(() => undefined);
+        return () => request.abort();
+    }, [allowed, dispatch]);
+    return allowed ? count : undefined;
+}
+
 /** The members still on the transitional role lid (overgang). */
 function useTransitional(allowed: boolean): number {
     const dispatch = useAppDispatch();
@@ -245,6 +273,12 @@ export function Todo() {
         company &&
         pack !== null &&
         pack.reports.includes("vat_returns");
+    const access = useAccess();
+    const approvals =
+        useCan("approvals", "view") &&
+        moduleActive(access, "approvals") &&
+        company &&
+        __OBVIA_APPROVALS__;
     const administers = useCan("users", "administer") && company;
     const approves = useCan("payments", "approve") && company;
     const followup = useCan("followup", "view") && company;
@@ -266,6 +300,7 @@ export function Todo() {
         },
         vat: useVatDue(vat, pack?.vat_return_due_days ?? null),
         transitional: useTransitional(administers),
+        approvalsPending: usePendingApprovals(approvals),
         batchesToApprove: useBatchesToApprove(approves),
         followupDue: useFollowupDue(followup),
         assets: useAssetTodo(assets),

@@ -225,6 +225,28 @@ describe("the lines of to do", () => {
         ).toEqual([]);
     });
 
+    it("shows the requests of integrations waiting for approval", () => {
+        expect(
+            todoLines(
+                { drafts: {}, vat: null, transitional: 0, approvalsPending: 3 },
+                (date) => date,
+            ),
+        ).toEqual([
+            {
+                key: "approvals",
+                to: "/jovahagyas/lista",
+                text: "approvals.todo_pending",
+                values: { count: 3 },
+            },
+        ]);
+        expect(
+            todoLines(
+                { drafts: {}, vat: null, transitional: 0, approvalsPending: 0 },
+                (date) => date,
+            ),
+        ).toEqual([]);
+    });
+
     it("shows the follow-ups to send", () => {
         const lines = todoLines(
             { drafts: {}, vat: null, transitional: 0, followupDue: 3 },

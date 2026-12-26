@@ -33,6 +33,7 @@ import {
     PackagePlus,
     Plug,
     Shapes,
+    Stamp,
     TableProperties,
     Tags,
     Boxes,
@@ -538,6 +539,12 @@ export const APPS: AppDefinition[] = [
                 label: "nav.integrations",
                 icon: Plug,
                 module: "integrations",
+            },
+            {
+                url: "/jovahagyas/lista",
+                label: "nav.approvals",
+                icon: Stamp,
+                module: "approvals",
             },
             {
                 url: "/adat-export",

@@ -62,6 +62,7 @@ export const MODULES = [
     "integrations",
     "data_export",
     "data_import",
+    "approvals",
 ] as const;
 
 export type AccessModule = (typeof MODULES)[number];
@@ -118,6 +119,9 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     "adat-export": "data_export",
     // Decision 33 (approved by the owner, 25 Dec 2026): the bedrijfsbeheerder and the boekhouder.
     "adat-import": "data_import",
+    // Decision 37 (proposed): approvals:view to read, approvals:approve
+    // plus the operation's permission to decide.
+    jovahagyas: "approvals",
     vevo: "contacts",
     beszallito: "contacts",
     termek: "products",

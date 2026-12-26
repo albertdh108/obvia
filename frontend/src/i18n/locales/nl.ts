@@ -169,6 +169,7 @@ export const nl: Translation = {
         integrations: "Integraties",
         data_export: "Data-export",
         data_import: "Gegevens importeren",
+        approvals: "Goedkeuringen",
         modules: "Apps",
         company_settings: "Bedrijf",
     },
@@ -711,6 +712,7 @@ export const nl: Translation = {
             integrations: "Integraties en API-sleutels",
             data_export: "Volledige data-export",
             data_import: "Gegevens importeren (bestand of Odoo)",
+            approvals: "Goedkeuringen (verzoeken van integraties)",
         },
         actions: {
             view: "Bekijken",
@@ -762,6 +764,13 @@ export const nl: Translation = {
             data_export: "Data-export",
             data_import: "Gegevens importeren",
             mcp_tool_call: "MCP-toolaanroep",
+            approval_requested: "Goedkeuring gevraagd",
+            approval_approved: "Verzoek goedgekeurd",
+            approval_rejected: "Verzoek geweigerd",
+            approval_executed: "Goedgekeurd verzoek uitgevoerd",
+            approval_expired: "Verzoek verlopen",
+            approval_cancelled: "Verzoek geannuleerd",
+            approval_policy_changed: "Goedkeuringsbeleid gewijzigd",
         },
     },
     errors: {
@@ -2657,6 +2666,7 @@ export const nl: Translation = {
             contact_created: "Contact aangemaakt",
             contact_updated: "Contact gewijzigd",
             stock_below_minimum: "Voorraad onder minimum",
+            approval_decided: "Verzoek tot goedkeuring beslist",
         },
     },
     data_export: {

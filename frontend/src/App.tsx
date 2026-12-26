@@ -285,6 +285,27 @@ interface RouteConfig {
 }
 
 /**
+ * The pages of approvals (docs/approvals.md); left out of a build without
+ * the feature `approvals`, like {@link purchaseOrderRoutes}.
+ */
+function approvalRoutes(): RouteConfig[] {
+    const ApprovalList = lazy(
+        () => import("@/components/modules/approvals/ApprovalList"),
+    );
+    const ApprovalView = lazy(
+        () => import("@/components/modules/approvals/ApprovalView"),
+    );
+    return [
+        { path: "/jovahagyas/lista", element: ApprovalList, isPrivate: true },
+        {
+            path: "/jovahagyas/reszletek/:id",
+            element: ApprovalView,
+            isPrivate: true,
+        },
+    ];
+}
+
+/**
  * The pages of purchase orders. A build for a server without the feature
  * `purchase-orders` (`OBVIA_FEATURES`, docs/build-profiles.md) never calls
  * this, so its screens are not in the build; in the full build the menu
@@ -525,6 +546,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
     },
     { path: "/fokonyvi-karton", element: GeneralLedger, isPrivate: true },
     ...(__OBVIA_PURCHASE_ORDERS__ ? purchaseOrderRoutes() : []),
+    ...(__OBVIA_APPROVALS__ ? approvalRoutes() : []),
     {
         path: "/keszletertekeles",
         element: StockValuationReport,

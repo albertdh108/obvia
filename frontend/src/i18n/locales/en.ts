@@ -168,6 +168,7 @@ export const en: Translation = {
         integrations: "Integrations",
         data_export: "Data export",
         data_import: "Data import",
+        approvals: "Approvals",
         modules: "Apps",
         company_settings: "Company",
     },
@@ -709,6 +710,7 @@ export const en: Translation = {
             integrations: "Integrations and API keys",
             data_export: "Full data export",
             data_import: "Data import (file or Odoo)",
+            approvals: "Approvals (requests of integrations)",
         },
         actions: {
             view: "View",
@@ -760,6 +762,13 @@ export const en: Translation = {
             data_export: "Data export",
             data_import: "Data import",
             mcp_tool_call: "MCP tool call",
+            approval_requested: "Approval requested",
+            approval_approved: "Request approved",
+            approval_rejected: "Request rejected",
+            approval_executed: "Approved request carried out",
+            approval_expired: "Request expired",
+            approval_cancelled: "Request cancelled",
+            approval_policy_changed: "Approval policy changed",
         },
     },
     errors: {
@@ -2637,6 +2646,7 @@ export const en: Translation = {
             contact_created: "Contact created",
             contact_updated: "Contact changed",
             stock_below_minimum: "Stock below minimum",
+            approval_decided: "Approval request decided",
         },
     },
     data_export: {

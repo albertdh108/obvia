@@ -61,6 +61,7 @@ import {
 } from "./lib/service";
 import { eventName, scopeLabel } from "./lib/labels";
 import Mcp from "./Mcp";
+import ApprovalPolicy from "@/components/modules/approvals/Policy";
 
 const SELECT =
     "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
@@ -757,6 +758,12 @@ export default function Integrations() {
 
             {/* Remounted when the integrations change, to list them all. */}
             <Mcp key={integrations.map((i) => `${i.id}:${i.name}`).join()} />
+            {/* Left out of a build without approvals (docs/build-profiles.md). */}
+            {__OBVIA_APPROVALS__ ? (
+                <ApprovalPolicy
+                    key={integrations.map((i) => `${i.id}:${i.name}`).join()}
+                />
+            ) : null}
             <Card>
                 <CardHeader>
                     <CardTitle>{t("integrations.webhooks")}</CardTitle>
@@ -854,12 +861,16 @@ export default function Integrations() {
                                 </span>
                                 <div className="grid gap-1 sm:grid-cols-2">
                                     {options?.events.map((event) => {
+                                        // An event about the integration's
+                                        // own requests needs no permission.
                                         const visible =
-                                            integrationOf(
+                                            event.permission === "" ||
+                                            (integrationOf(
                                                 hookForm.integration_id,
                                             )?.permissions.includes(
                                                 event.permission,
-                                            ) ?? false;
+                                            ) ??
+                                                false);
                                         return (
                                             <label
                                                 key={event.name}
