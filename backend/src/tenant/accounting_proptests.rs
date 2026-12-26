@@ -83,6 +83,17 @@ fn sum<'a>(values: impl IntoIterator<Item = &'a BigDecimal>) -> BigDecimal {
     values.into_iter().fold(BigDecimal::zero(), |s, v| s + v)
 }
 
+/// Debit minus credit is zero on every account and contact.
+fn nets_to_zero(lines: &[JournalEntryLineInput]) -> bool {
+    let mut net: std::collections::BTreeMap<(Uuid, Option<Uuid>), BigDecimal> =
+        std::collections::BTreeMap::new();
+    for l in lines {
+        *net.entry((l.account_id, l.customer_id))
+            .or_insert_with(BigDecimal::zero) += &l.debit - &l.credit;
+    }
+    net.values().all(|v| v.is_zero())
+}
+
 fn balanced(lines: &[JournalEntryLineInput]) -> bool {
     sum(lines.iter().map(|l| &l.debit)) == sum(lines.iter().map(|l| &l.credit))
 }
@@ -240,5 +251,76 @@ proptest! {
         let accounts = PurchaseAccounts { payable: id(40), deductible_vat: id(41), vat_payable: id(42) };
         let entry = purchase_entry_lines(credit_note, reverse_charge, id(1), accounts, &t);
         prop_assert!(balanced(&entry));
+    }
+
+    /// The posting rule (also the trigger `accounting_entries_guard`)
+    /// accepts exactly the entries with two lines or more whose debit
+    /// equals the credit: every posted entry balances.
+    #[test]
+    fn only_balanced_entries_are_postable(
+        raw in prop::collection::vec((0i64..=1_000_000, 0i64..=1_000_000, any::<bool>()), 0..12),
+        balance_it in any::<bool>()
+    ) {
+        let mut lines: Vec<(BigDecimal, BigDecimal)> = raw
+            .iter()
+            .map(|(a, _, debit)| if *debit { (amount(*a), BigDecimal::zero()) } else { (BigDecimal::zero(), amount(*a)) })
+            .collect();
+        if balance_it && lines.len() >= 2 {
+            let debit = sum(lines.iter().map(|l| &l.0));
+            let credit = sum(lines.iter().map(|l| &l.1));
+            let gap = &debit - &credit;
+            let last = lines.last_mut().unwrap();
+            if gap > BigDecimal::zero() {
+                last.1 += &gap;
+            } else {
+                last.0 -= &gap;
+            }
+        }
+        let debit = sum(lines.iter().map(|l| &l.0));
+        let credit = sum(lines.iter().map(|l| &l.1));
+        let ok = check_postable(lines.iter().map(|(d, c)| (d, c))).is_ok();
+        prop_assert_eq!(ok, lines.len() >= 2 && debit == credit);
+    }
+
+    /// A credit note of the same lines nets its invoice to zero on every
+    /// account and contact: sales (`invoices::repository::entry_lines`)
+    /// and purchases (`purchase_invoices::calc::entry_lines`).
+    #[test]
+    fn an_invoice_and_its_credit_note_net_to_zero(
+        lines in prop::collection::vec((vat_line(), 0u8..4), 1..20),
+        purchase in prop::collection::vec(
+            (rate(), 0i64..=50_000_000, 0i64..=10_000, 0u8..4), 1..20
+        ),
+        reverse_charge in any::<bool>()
+    ) {
+        let inputs: Vec<VatInput> = lines.iter().map(|(l, _)| l.clone()).collect();
+        let t = totals(&inputs);
+        let mut revenue: Vec<(Uuid, BigDecimal)> = Vec::new();
+        for (line, account) in &lines {
+            match revenue.iter_mut().find(|(a, _)| *a == id(10 + account)) {
+                Some((_, s)) => *s += &line.net,
+                None => revenue.push((id(10 + account), line.net.clone())),
+            }
+        }
+        let vat: Vec<(Uuid, BigDecimal)> = t.breakdown.iter().map(|b| (id(20), b.vat.clone())).collect();
+        let mut both = sales_entry_lines(false, id(1), id(2), &t.total, &revenue, &vat);
+        both.extend(sales_entry_lines(true, id(1), id(2), &t.total, &revenue, &vat));
+        prop_assert!(nets_to_zero(&both));
+
+        let amounts: Vec<PurchaseLineAmounts> = purchase
+            .iter()
+            .map(|(rate, net, pct, account)| PurchaseLineAmounts {
+                tax_id: tax_of(rate),
+                rate: rate.clone(),
+                net: amount(*net),
+                deductible_percent: BigDecimal::new((*pct).into(), 2),
+                expense_account_id: id(30 + account),
+            })
+            .collect();
+        let pt = purchase_totals(&amounts, reverse_charge);
+        let accounts = PurchaseAccounts { payable: id(40), deductible_vat: id(41), vat_payable: id(42) };
+        let mut both = purchase_entry_lines(false, reverse_charge, id(1), accounts, &pt);
+        both.extend(purchase_entry_lines(true, reverse_charge, id(1), accounts, &pt));
+        prop_assert!(nets_to_zero(&both));
     }
 }

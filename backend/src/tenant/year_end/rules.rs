@@ -726,4 +726,87 @@ mod tests {
         );
         assert!(blocks(&found));
     }
+
+    fn cents_of(n: i64) -> BigDecimal {
+        BigDecimal::new(n.into(), 2)
+    }
+
+    fn total(lines: &[PlanLine]) -> (BigDecimal, BigDecimal) {
+        lines
+            .iter()
+            .fold((BigDecimal::zero(), BigDecimal::zero()), |(d, c), l| {
+                (d + &l.debit, c + &l.credit)
+            })
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig {
+            cases: if std::env::var_os("PROPTEST_CASES").is_some() {
+                proptest::prelude::ProptestConfig::default().cases
+            } else {
+                256
+            },
+            ..proptest::prelude::ProptestConfig::default()
+        })]
+
+        /// docs/integrity.md: for any result, carried-forward balance,
+        /// allocation and balance sheet whose classes 0 to 5 add up to the
+        /// result, the allocation entry and the opening entry of the next
+        /// year balance, in cents, with debit or credit per line.
+        #[test]
+        fn the_allocation_and_the_opening_entry_balance(
+            result in -1_000_000_000i64..=1_000_000_000,
+            carried in -100_000_000i64..=100_000_000,
+            parts in proptest::collection::vec(
+                proptest::prop_oneof![proptest::strategy::Just(0i64), 0i64..=10_000_000],
+                10,
+            ),
+            extra in proptest::collection::vec(
+                (0usize..5, -50_000_000i64..=50_000_000),
+                0..8,
+            ),
+        ) {
+            let mut s = state("0.00", "0.00");
+            s.result_of_year = cents_of(result);
+            s.carried_forward = cents_of(carried);
+            let codes = ["220", "400", "440", "451", "489"];
+            let mut balances = vec![
+                balance("100", None, "-100.00"),
+                balance("14", None, &cents_of(-carried).to_string()),
+            ];
+            let mut sheet = cents_of(-10_000 - carried);
+            for (i, (code, amount)) in extra.iter().enumerate() {
+                let contact = (codes[*code] == "400").then_some((100 + i as u128, "Klant"));
+                balances.push(balance(codes[*code], contact, &cents_of(*amount).to_string()));
+                sheet += cents_of(*amount);
+            }
+            // The bank closes the balance sheet on the result.
+            balances.push(balance("550", None, &(cents_of(result) - &sheet).to_string()));
+            s.balances = balances;
+            let a = Allocation {
+                legal_reserve: cents_of(parts[0]),
+                other_reserves: cents_of(parts[1]),
+                contribution_addition: cents_of(parts[2]),
+                contribution_withdrawal: cents_of(parts[3]),
+                reserves_withdrawal: cents_of(parts[4]),
+                dividend: cents_of(parts[5]),
+                directors: cents_of(parts[6]),
+                employees: cents_of(parts[7]),
+                other_beneficiaries: cents_of(parts[8]),
+                partners_contribution: cents_of(parts[9]),
+            };
+            let p = plan(&s, &a);
+            for lines in [&p.allocation_lines, &p.opening_lines] {
+                let (debit, credit) = total(lines);
+                proptest::prop_assert_eq!(&debit, &credit);
+                for l in lines.iter() {
+                    proptest::prop_assert!(l.debit >= BigDecimal::zero() && l.credit >= BigDecimal::zero());
+                    proptest::prop_assert!(l.debit.is_zero() || l.credit.is_zero());
+                    proptest::prop_assert!(l.debit.fractional_digit_count() <= 2);
+                    proptest::prop_assert!(l.credit.fractional_digit_count() <= 2);
+                }
+            }
+            proptest::prop_assert_eq!(p.carry_forward.fractional_digit_count(), 2);
+        }
+    }
 }

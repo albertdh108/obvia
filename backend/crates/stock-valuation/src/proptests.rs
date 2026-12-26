@@ -27,7 +27,7 @@ use bigdecimal::{BigDecimal, Zero};
 use proptest::prelude::*;
 use uuid::Uuid;
 
-use crate::engine::{CostMethod, ProductState};
+use crate::engine::{CostMethod, ProductState, unit};
 use crate::landed::{SplitMethod, Target, split};
 
 #[derive(Clone, Debug)]
@@ -265,4 +265,70 @@ proptest! {
             }
         }
     }
+
+    /// FIFO with returns (a delivery coming back, valued at the unit cost
+    /// it went out at, as `repository::return_cost`): quantity and value
+    /// are conserved (what came in, minus what went out, plus what came
+    /// back), the open layers hold exactly the quantity and value on hand,
+    /// and no layer is left with a negative quantity or value.
+    #[test]
+    fn fifo_returns_conserve_quantity_and_value(
+        steps in prop::collection::vec(
+            prop_oneof![
+                3 => (1i64..=1_000_000, 0i64..=5_000_000).prop_map(|(q, c)| (0u8, q, c)),
+                3 => (1i64..=1_500_000).prop_map(|q| (1u8, q, 0)),
+                2 => (1i64..=100).prop_map(|pct| (2u8, pct, 0)),
+            ],
+            1..40,
+        )
+    ) {
+        let mut state = ProductState::new(CostMethod::Fifo, BigDecimal::new(1234.into(), 2));
+        let (mut quantity, mut booked) = (BigDecimal::zero(), BigDecimal::zero());
+        // The last delivery: its quantity not yet returned and its unit cost.
+        let mut last_out: Option<(BigDecimal, BigDecimal)> = None;
+        for (kind, a, b) in steps {
+            match kind {
+                0 => {
+                    let q = qty(a);
+                    let incoming = state.incoming(Uuid::now_v7(), &q, &BigDecimal::new(b.into(), 4));
+                    quantity += &q;
+                    booked += &incoming.value;
+                }
+                1 => {
+                    let q = qty(a).min(state.quantity.clone());
+                    if q <= BigDecimal::zero() {
+                        continue;
+                    }
+                    let out = state.outgoing(Uuid::now_v7(), &q);
+                    prop_assert!(out.missing.is_zero());
+                    quantity -= &q;
+                    booked -= &out.value;
+                    last_out = Some((q.clone(), unit(&(&out.value / &q))));
+                }
+                _ => {
+                    let Some((left, cost)) = last_out.as_mut() else { continue };
+                    let q = (&*left * BigDecimal::from(a) / BigDecimal::from(100))
+                        .with_scale_round(3, bigdecimal::RoundingMode::Down);
+                    if q <= BigDecimal::zero() {
+                        continue;
+                    }
+                    let incoming = state.incoming(Uuid::now_v7(), &q, cost);
+                    *left -= &q;
+                    quantity += &q;
+                    booked += &incoming.value;
+                }
+            }
+            let (open_qty, open_value) = open_sum(&state);
+            prop_assert_eq!(&state.quantity, &quantity);
+            prop_assert_eq!(&open_qty, &quantity);
+            prop_assert_eq!(&open_value, &state.value);
+            prop_assert_eq!(&state.value, &booked);
+            prop_assert!(state.negatives.is_empty());
+            for layer in &state.open {
+                prop_assert!(layer.remaining_qty > BigDecimal::zero());
+                prop_assert!(layer.remaining_value >= BigDecimal::zero());
+            }
+        }
+    }
+
 }
