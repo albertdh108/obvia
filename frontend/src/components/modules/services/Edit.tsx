@@ -123,7 +123,7 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    default_price: defaultPrice.getDecimalValue() ?? "",
+                    default_price: defaultPrice.getApiValue(),
                 },
             }),
         ).unwrap();
@@ -165,7 +165,7 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    default_price: defaultPrice.getDecimalValue() ?? "",
+                    default_price: defaultPrice.getApiValue(),
                 },
             }),
         ).unwrap();

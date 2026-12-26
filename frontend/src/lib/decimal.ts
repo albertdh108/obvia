@@ -34,14 +34,34 @@ interface Parts {
 /**
  * A decimal typed by a user, in the API form ("-1234.5"): spaces (thousands
  * separators) dropped, a comma or a dot as decimal separator, an optional
- * sign. `.5` is `0.5` and `5.` is `5`. Returns null for anything else
- * (exponents, `Infinity`, letters, two separators) and for an empty text.
+ * sign. `.5` is `0.5` and `5.` is `5`. With both a dot and a comma, the
+ * last one is the decimal separator and the other a thousands separator
+ * between groups of three digits ("1.234,56" and "1,234.56" are 1234.56).
+ * Returns null for anything else (exponents, `Infinity`, letters, the same
+ * separator twice, "1.23,4") and for an empty text: never a wrong value.
  */
 export function parseDecimal(value: string | null | undefined): string | null {
     if (value == null) {
         return null;
     }
-    const compact = value.replace(/\s/g, "").replace(/,/g, ".");
+    let compact = value.replace(/\s/g, "");
+    const lastDot = compact.lastIndexOf(".");
+    const lastComma = compact.lastIndexOf(",");
+    if (lastDot >= 0 && lastComma >= 0) {
+        const thousands = lastDot < lastComma ? "." : ",";
+        const at = Math.max(lastDot, lastComma);
+        const integer = compact.slice(0, at);
+        const groups = /^[+-]?\d{1,3}(?:[.,]\d{3})+$/;
+        if (
+            !groups.test(integer) ||
+            integer.includes(thousands === "." ? "," : ".")
+        ) {
+            return null;
+        }
+        compact = `${integer.split(thousands).join("")}.${compact.slice(at + 1)}`;
+    } else {
+        compact = compact.replace(/,/g, ".");
+    }
     const match = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(compact);
     if (!match) {
         return null;

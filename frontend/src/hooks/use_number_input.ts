@@ -188,6 +188,19 @@ export function useNumberInput(options: UseNumberInputOptions = {}) {
         return parseDecimal(rawValue);
     }, [rawValue]);
 
+    /**
+     * What a form sends: the decimal in API form; "" only when the field is
+     * empty; otherwise the text as typed, so the server refuses it with a
+     * field error instead of the value being cleared without a word.
+     */
+    const getApiValue = useCallback(() => {
+        const trimmed = rawValue.trim();
+        if (trimmed === "") {
+            return "";
+        }
+        return parseDecimal(trimmed) ?? trimmed;
+    }, [rawValue]);
+
     const getRawValue = useCallback(() => {
         return rawValue;
     }, [rawValue]);
@@ -202,6 +215,7 @@ export function useNumberInput(options: UseNumberInputOptions = {}) {
         handleInputChangeWithCursor,
         setValue,
         getDecimalValue,
+        getApiValue,
         getRawValue,
         isValid,
     };

@@ -196,7 +196,7 @@ export default function Edit() {
                     input: {
                         id: id || null,
                         ...form,
-                        quantity: quantity.getDecimalValue() ?? "",
+                        quantity: quantity.getApiValue(),
                     },
                 }),
             )

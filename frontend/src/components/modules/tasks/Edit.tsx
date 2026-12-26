@@ -152,8 +152,8 @@ export default function Edit({
     const prepareTaskInput = (): TaskUserInput => ({
         ...form,
         id,
-        quantity: quantity.getDecimalValue() ?? "",
-        price: price.getDecimalValue() ?? "",
+        quantity: quantity.getApiValue(),
+        price: price.getApiValue(),
     });
 
     const handleCreate = async () => {

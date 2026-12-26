@@ -176,14 +176,14 @@ export default function Edit({
                     input: {
                         id: null,
                         ...form,
-                        quantity: quantity.getDecimalValue() ?? "",
+                        quantity: quantity.getApiValue(),
                         reference_type:
                             typeof referenceType === "string"
                                 ? referenceType
                                 : "",
                         reference_id:
                             typeof referenceId === "string" ? referenceId : "",
-                        unit_price: unitPrice.getDecimalValue() ?? "",
+                        unit_price: unitPrice.getApiValue(),
                         total_price: totalPriceValue ?? "",
                     },
                 }),

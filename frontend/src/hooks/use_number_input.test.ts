@@ -268,4 +268,22 @@ describe("useNumberInput", () => {
 
         expect(result.current.getDecimalValue()).toBe("12345678901234567.89");
     });
+
+    it("sends the decimal, empty only for an empty field, else the text for the server to refuse", () => {
+        const { result } = renderHook(() => useNumberInput());
+        expect(result.current.getApiValue()).toBe("");
+
+        act(() => {
+            result.current.handleInputChange("1.234,56");
+        });
+        expect(result.current.getApiValue()).toBe("1234.56");
+        expect(result.current.displayValue).toBe("1 234,56");
+
+        act(() => {
+            result.current.handleInputChange("12abc");
+        });
+        expect(result.current.getDecimalValue()).toBeNull();
+        expect(result.current.getApiValue()).toBe("12abc");
+        expect(result.current.isValid()).toBe(false);
+    });
 });

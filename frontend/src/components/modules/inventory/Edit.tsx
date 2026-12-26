@@ -149,8 +149,8 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    minimum_stock: minimumStockInput.getDecimalValue() ?? "",
-                    maximum_stock: maximumStockInput.getDecimalValue() ?? "",
+                    minimum_stock: minimumStockInput.getApiValue(),
+                    maximum_stock: maximumStockInput.getApiValue(),
                 },
             }),
         );
@@ -186,8 +186,8 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    minimum_stock: minimumStockInput.getDecimalValue() ?? "",
-                    maximum_stock: maximumStockInput.getDecimalValue() ?? "",
+                    minimum_stock: minimumStockInput.getApiValue(),
+                    maximum_stock: maximumStockInput.getApiValue(),
                 },
             }),
         );

@@ -58,6 +58,11 @@ describe("decimals", () => {
         expect(parseDecimal(".5")).toBe("0.5");
         expect(parseDecimal("5.")).toBe("5");
         expect(parseDecimal("+007")).toBe("7");
+        // Belgian and English thousands separators.
+        expect(parseDecimal("1.234,56")).toBe("1234.56");
+        expect(parseDecimal("1.234.567,5")).toBe("1234567.5");
+        expect(parseDecimal("1,234.56")).toBe("1234.56");
+        expect(parseDecimal("-12.345,00")).toBe("-12345.00");
         expect(parseDecimal("12345678901234567890.123456789")).toBe(
             "12345678901234567890.123456789",
         );
@@ -70,6 +75,11 @@ describe("decimals", () => {
             "Infinity",
             "NaN",
             "1.2.3",
+            "1,2,3",
+            "1.23,4",
+            "1234.567,8",
+            "1.234,5,6",
+            "1,234,5.6",
             "-",
             ".",
         ]) {
