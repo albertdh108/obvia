@@ -50,8 +50,8 @@ Option 2.
   imports no tenant module. The documents read their payments there.
 - The upload helpers move to `common::upload` (`UPLOAD_INVALID`,
   `FILE_EMPTY`, `clean_file_name`), unchanged.
-- The direction is: the bank depends on the documents only through the
-  database (their tables, the posting lines and the open-amount views);
+- The direction is: the bank imports no document module directly and
+  depends on them only through the database (their tables, the posting lines and the open-amount views);
   a document module never imports `bank_statements`. A new kind of
   document the bank settles gets its column in `bank_allocations` and its
   variant of `Settled`, not an import of the bank.
@@ -62,9 +62,13 @@ Option 2.
 
 ## Consequences
 
-- `bank_statements` is no longer in a cycle: it uses the core's document
-  kernel (`sales`, `invoicing_settings`, `journal_entries`, `journals`,
-  `vat_return`) and nothing of these uses it. `invoices` and
+- `bank_statements` is no longer in a cycle: it imports no document
+  module directly, only the core's document kernel (`sales`,
+  `invoicing_settings`, `journal_entries`, `journals`, `vat_return`), and
+  nothing of these uses it. A transitive path to the documents remains:
+  `bank_statements` -> `vat_return` -> `purchase_invoices` -> `invoices`
+  (the VAT grids read the documents); breaking the pair
+  `purchase_invoices`/`vat_return` is the next step. `invoices` and
   `purchase_invoices` no longer use the bank. The pair
   `bank_statements`/`purchase_invoices` is gone; the remaining reciprocal
   pairs are listed in `architecture.md`.

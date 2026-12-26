@@ -113,9 +113,10 @@ Dependency direction, from the `crate::tenant::*` imports outside tests:
 | Reciprocal pairs | `bank_statements`/`purchase_invoices`, `customers`/`invoicing_settings`, `invoices`/`peppol`, `invoicing_settings`/`journals`, `invoicing_settings`/`sales`, `purchase_invoices`/`vat_return`, `vat_listings`/`vat_returns` | the same without `bank_statements`/`purchase_invoices` |
 | Largest cycle | `bank_statements`, `invoices`, `journal_entries`, `peppol`, `purchase_invoices`, `vat_return` | the same without `bank_statements` |
 
-The bank depends on the documents only through the database (their
-tables, posting lines and open-amount views); a document module does not
-import the bank. The next reciprocal pair to take is
+The bank imports no document module directly; it reaches them through
+the database (their tables, posting lines and open-amount views) and,
+transitively, through `vat_return` -> `purchase_invoices` -> `invoices`.
+A document module does not import the bank. The next reciprocal pair to take is
 `purchase_invoices`/`vat_return` or `invoices`/`peppol`.
 
 ### Translation

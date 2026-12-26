@@ -12,7 +12,7 @@ commands.
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container, the restore test included (`backup.md`, "The restore test") |
 | Upgrade | `backend/testing/migration/upgrade_test.sh`: databases of an older release with sample data, brought up to this version by the server ("Migration" below) |
 | E2E | the Playwright suite in `e2e/` against the debug server, the built frontend (`vite preview`) and a PostgreSQL 18 service container ("E2E" below) |
-| Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build`; "Build without purchase orders": `scripts/build-size.mjs --without purchase_orders` must refuse the full build and pass the build with `OBVIA_FEATURES=be` (`build-profiles.md`) |
+| Frontend | `npm ci`, `npm run fmt-check`, `npx tsc -b`, `npm run lint`, `npx vitest run`, `npm run build`; "Build with and without purchase orders": with source maps, `scripts/build-size.mjs --with purchase_orders` must find the module's files and texts in the full build and `--without purchase_orders` none in the build with `OBVIA_FEATURES=be` (`build-profiles.md`) |
 
 The workflow `build-profiles.yml` (Actions > Build profiles, by hand, and
 when it or its scripts change) measures the full and the reduced builds

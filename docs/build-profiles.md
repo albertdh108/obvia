@@ -46,20 +46,32 @@ sets `__OBVIA_PURCHASE_ORDERS__` at build time (`vite.config.ts`). Without
 | The 9 chunks of the purchase order screens | their routes are made in `purchaseOrderRoutes()` in `App.tsx`, which is never called, so the lazy imports are dropped |
 | Their texts in hu, en, nl and fr | in `src/i18n/locales/purchase_orders/`, merged in `src/i18n/index.ts` only with the flag |
 | The three-way match on a purchase invoice (`BillMatch`) | behind the flag in `purchases/View.tsx` |
-| Menu items, tiles, "to do" lines | `moduleActive` is false for a module not in the build, as for a company where it is off |
+| Menu items and tiles | `moduleActive` is false for a module not in the build, as for a company where it is off |
+| The dashboard's "to do" lines of orders, approvals, bills to match and receipts, and their counter (`orderCounts`) | behind the flag in `dashboard/Todo.tsx` (the lines use the permissions, not `moduleActive`, so without the flag they would link to pages that are not there) |
+| The API and schemas of purchase orders (`purchase_orders/lib`) | statically imported by the dashboard and the purchase invoice; with the flag off, `vite.config.ts` marks the files of `components/modules/purchase_orders` free of side effects, so an import whose use is behind the flag leaves them out |
 
-Left in: the paths of the breadcrumbs (`Layout.tsx`), the counters of the
-dashboard's "to do" lines (`orderCounts`, a few hundred bytes) and the menu
-labels in `nav`. The full build and the tests are as before: in the full
+A path without a page (a dead link, or a page of a module left out)
+shows "This page does not exist" with a link to the start page, not an
+empty screen (`NotFound` in `App.tsx`).
+
+Left in: the paths of the breadcrumbs (`Layout.tsx`) and the menu labels
+in `nav`. The full build and the tests are as before: in the full
 build the menu still follows the apps of each company
 (`/api/access`, `inactive_modules`), so switching company switches the
 menu without a reload.
 
-CI (Frontend job, "Build without purchase orders") checks that
-`build-size.mjs --without purchase_orders` refuses the full build and
-passes the build with `OBVIA_FEATURES=be`: no chunk of
-`components/modules/purchase_orders` and none of the 38 longer texts of
-its language files.
+CI (Frontend job, "Build with and without purchase orders") builds with
+source maps and reads the source files of every chunk, shared chunks
+included. `build-size.mjs --with purchase_orders` must find the files of
+`components/modules/purchase_orders` and all 38 longer texts of its
+language files in the full build (so the search works);
+`--without purchase_orders` must find none of them in the build with
+`OBVIA_FEATURES=be`.
+
+An earlier version of this check read only the manifest's entries: it
+missed `purchase_orders/lib/api.ts` and its schemas (4.8 kB), which the
+dashboard's static import kept in a shared chunk; the figures below are
+after that fix. `OBVIA_FEATURES` empty counts as unset (the full build).
 
 ## Figures
 
@@ -84,14 +96,18 @@ The build times vary from run to run on these runners: an earlier run of
 the same commit before (which failed later, in the workflow itself) took
 486 s, 329 s, 339 s and 365 s. Compare builds within one run only.
 
-Screens (`vite build --manifest`; the same figures as on the development
-machine, the build is deterministic):
+Screens (`vite build --manifest`):
 
 | Build | Files | All assets | JavaScript, gzip | First load, gzip | Chunks of purchase orders |
 |---|---|---|---|---|---|
 | before, full and be | 258 | 2,823.0 kB | 741.7 kB | 378.9 kB | 9 (33.8 kB) |
-| after, full | 258 | 2,823.2 kB | 741.8 kB | 379.3 kB | 9 (33.8 kB) |
-| after, without purchase orders (`OBVIA_FEATURES=be`) | 244 | 2,764.1 kB | 721.9 kB | 374.7 kB | 0 |
+| after, full | 258 | 2,823.8 kB | 742.6 kB | 379.5 kB | 9 (33.8 kB) |
+| after, without purchase orders (`OBVIA_FEATURES=be`) | 244 | 2,759.8 kB | 720.7 kB | 375.0 kB | 0 |
+
+(The "after" screens were measured again on the development machine after
+the review fix, which also added the not-found page; the build is
+deterministic. The runner of the run above measured 2,823.2 kB and
+2,764.1 kB before that fix.)
 
 Images of the change (`docker image inspect`, uncompressed; ADR 0017
 reported smaller figures for its images, measured on another machine, so
@@ -113,7 +129,7 @@ of this change:
 | full | 187 s | 91.5 MB | 25.9 MB |
 | be | 134 s | 60.2 MB | 21.3 MB |
 
-Screens: the same figures as on the runner (above).
+Screens: the figures above.
 
 ## Conclusion
 
@@ -122,8 +138,8 @@ Screens: the same figures as on the runner (above).
 | Clean server build (runner, after) | 397 s | 289 s | 27 % |
 | obvia_server | 91.4 MB | 60.1 MB | 34 % |
 | Server image | 363.1 MB | 327.2 MB | 10 % |
-| Screens, all assets | 2,823 kB | 2,764 kB | 2.1 % |
-| Screens, first load gzip | 379.3 kB | 374.7 kB | 1.2 % |
+| Screens, all assets | 2,824 kB | 2,760 kB | 2.3 % |
+| Screens, first load gzip | 379.5 kB | 375.0 kB | 1.2 % |
 | Screens image | 120.12 MB | 120.06 MB | 0.05 % |
 
 - **The backend change costs nothing and saves nothing in size or time**:
@@ -137,7 +153,7 @@ Screens: the same figures as on the runner (above).
   build is the dependencies and the core, which every build needs, so
   extracting another module crate from the core would save little build
   time.
-- **The screens gain little**: 59 kB of 2.8 MB (14 files), 4.5 kB gzipped
+- **The screens gain little**: 64 kB of 2.8 MB (14 files), 4.5 kB gzipped
   on the first load, nothing visible in the image (the httpd base). The
   pilot is clean and small, so it stays, with its CI check; but a flag per
   module costs a define, a route function, a split language file and a
