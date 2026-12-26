@@ -29,9 +29,11 @@
 
 use super::client::{OdooClient, OdooResult, many2one, many2one_name, text};
 use crate::targets::Target;
+use bigdecimal::{BigDecimal, RoundingMode, Signed, Zero};
 use chrono::NaiveDate;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
+use std::str::FromStr;
 
 /// The rows of a fetch: the field keys as columns.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -112,12 +114,53 @@ async fn present<'a>(
         .collect())
 }
 
-fn number(value: Option<&Value>) -> f64 {
-    value.and_then(Value::as_f64).unwrap_or(0.0)
+/// A number of Odoo's answer, exactly as Odoo wrote it (serde_json keeps
+/// the digits with `arbitrary_precision`); 0 when absent or not a number.
+/// Odoo writes floats, so amounts were summed as `f64` before (backlog 9):
+/// a sum of many lines could be a cent off.
+fn number(value: Option<&Value>) -> BigDecimal {
+    match value {
+        Some(Value::Number(n)) => decimal(&n.to_string()).unwrap_or_default(),
+        _ => BigDecimal::zero(),
+    }
 }
 
-fn money(value: f64) -> String {
-    format!("{value:.2}")
+/// A JSON number as a decimal; `None` for one that is too long or has an
+/// exponent so large that working with it would cost too much (an Odoo
+/// float has at most 17 significant digits and an exponent of about 300).
+fn decimal(text: &str) -> Option<BigDecimal> {
+    if text.len() > 64 {
+        return None;
+    }
+    if let Some((_, exponent)) = text.split_once(['e', 'E']) {
+        let exponent: i64 = exponent.parse().ok()?;
+        if exponent.abs() > 40 {
+            return None;
+        }
+    }
+    BigDecimal::from_str(text).ok()
+}
+
+/// Rounded to the cent, half away from zero.
+fn cents(value: &BigDecimal) -> BigDecimal {
+    value.with_scale_round(2, RoundingMode::HalfUp)
+}
+
+fn money(value: &BigDecimal) -> String {
+    cents(value).to_plain_string()
+}
+
+/// A number as Odoo's float printed it: no trailing zeros, no exponent
+/// (21.0 is "21", 5.50 is "5.5").
+fn plain(value: &BigDecimal) -> String {
+    let text = value.to_plain_string();
+    match text.split_once('.') {
+        Some((integer, decimals)) => match decimals.trim_end_matches('0') {
+            "" => integer.to_string(),
+            decimals => format!("{integer}.{decimals}"),
+        },
+        None => text,
+    }
 }
 
 /// `nl_BE` to `nl`.
@@ -221,8 +264,8 @@ async fn contacts(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         let phone = Some(text(p.get("phone")))
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| text(p.get("mobile")));
-        let customer = number(p.get("customer_rank")) > 0.0;
-        let supplier = number(p.get("supplier_rank")) > 0.0;
+        let customer = number(p.get("customer_rank")).is_positive();
+        let supplier = number(p.get("supplier_rank")).is_positive();
         out.rows.push(vec![
             xml.get(&id).cloned().unwrap_or_default(),
             id.to_string(),
@@ -277,7 +320,7 @@ async fn tax_rates(odoo: &OdooClient, ids: &[i64]) -> OdooResult<HashMap<i64, St
         .into_iter()
         .flatten()
         .filter(|t| text(t.get("amount_type")) == "percent")
-        .map(|t| (id_of(t), format!("{}", number(t.get("amount")))))
+        .map(|t| (id_of(t), plain(&number(t.get("amount")))))
         .collect())
 }
 
@@ -372,7 +415,7 @@ async fn products(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
             text(p.get("name")),
             text(p.get("description_sale")),
             p.get("uom_id").and_then(many2one_name).unwrap_or_default(),
-            format!("{}", number(p.get("lst_price"))),
+            plain(&number(p.get("lst_price"))),
             tax.and_then(|t| rates.get(&t).cloned()).unwrap_or_default(),
             p.get("property_account_income_id")
                 .and_then(many2one)
@@ -485,7 +528,7 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
             Some(text(m.get("invoice_date_due")))
                 .filter(|d| !d.is_empty() && *d >= date)
                 .unwrap_or_default(),
-            money(number_abs(m.get("amount_residual_signed"))),
+            money(&number_abs(m.get("amount_residual_signed"))),
             structured(&text(m.get("payment_reference"))),
             String::new(),
         ]);
@@ -495,7 +538,7 @@ async fn open_items(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
 }
 
 /// An open entry: residual, name, date, due date.
-type OpenEntry = (f64, String, String, String);
+type OpenEntry = (BigDecimal, String, String, String);
 
 /// The open receivable and payable lines that are not of an invoice: a
 /// payment or a miscellaneous entry not (fully) reconciled. Without them
@@ -560,7 +603,7 @@ async fn open_entries(odoo: &OdooClient, max: u64, out: &mut Fetched) -> OdooRes
             .or_else(|| l.get("move_id").and_then(many2one_name))
             .unwrap_or_default();
         let item = items.entry((entry, partner, account)).or_insert((
-            0.0,
+            BigDecimal::zero(),
             name,
             text(l.get("date")),
             text(l.get("date_maturity")),
@@ -568,15 +611,15 @@ async fn open_entries(odoo: &OdooClient, max: u64, out: &mut Fetched) -> OdooRes
         item.0 += number(l.get("amount_residual"));
     }
     for ((entry, partner, account), (residual, name, date, due)) in items {
-        let residual = (residual * 100.0).round() / 100.0;
+        let residual = cents(&residual);
         let Some((code, _, kind)) = accounts.get(&account) else {
             continue;
         };
-        if residual == 0.0 {
+        if residual.is_zero() {
             continue;
         }
         let receivable = kind == "asset_receivable";
-        let kind = match (receivable, residual > 0.0) {
+        let kind = match (receivable, residual.is_positive()) {
             (true, true) => "out_invoice",
             (true, false) => "out_refund",
             (false, false) => "in_invoice",
@@ -592,7 +635,7 @@ async fn open_entries(odoo: &OdooClient, max: u64, out: &mut Fetched) -> OdooRes
             Some(due)
                 .filter(|d| !d.is_empty() && *d >= date)
                 .unwrap_or_default(),
-            money(residual.abs()),
+            money(&residual.abs()),
             String::new(),
             code.clone(),
         ]);
@@ -600,7 +643,7 @@ async fn open_entries(odoo: &OdooClient, max: u64, out: &mut Fetched) -> OdooRes
     Ok(())
 }
 
-fn number_abs(value: Option<&Value>) -> f64 {
+fn number_abs(value: Option<&Value>) -> BigDecimal {
     number(value).abs()
 }
 
@@ -623,7 +666,7 @@ async fn opening_balance(
         domain.push(json!(["date", "<", date.format("%Y-%m-%d").to_string()]));
     }
     let domain = Value::Array(domain);
-    let mut balances: BTreeMap<i64, f64> = BTreeMap::new();
+    let mut balances: BTreeMap<i64, BigDecimal> = BTreeMap::new();
     match odoo
         .execute(
             "account.move.line",
@@ -663,7 +706,7 @@ async fn opening_balance(
         .find(|a| a.2 == "equity_unaffected")
         .map(|a| a.0.clone())
         .unwrap_or_else(|| "999999".into());
-    let mut lines: BTreeMap<String, f64> = BTreeMap::new();
+    let mut lines: BTreeMap<String, BigDecimal> = BTreeMap::new();
     for (account, balance) in balances {
         let Some((code, _, kind)) = accounts.get(&account) else {
             continue;
@@ -680,14 +723,14 @@ async fn opening_balance(
     }
     let mut out = Fetched::new(&["account", "debit", "credit"]);
     for (code, balance) in lines {
-        let rounded = (balance * 100.0).round() / 100.0;
-        if rounded == 0.0 {
+        let rounded = cents(&balance);
+        if rounded.is_zero() {
             continue;
         }
-        let (debit, credit) = if rounded > 0.0 {
-            (money(rounded), String::new())
+        let (debit, credit) = if rounded.is_positive() {
+            (money(&rounded), String::new())
         } else {
-            (String::new(), money(-rounded))
+            (String::new(), money(&-rounded))
         };
         out.rows.push(vec![code, debit, credit]);
     }
@@ -717,7 +760,7 @@ async fn stock(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         .await?;
     let products = ids_of(&quants, "product_id");
     let xml = external_ids(odoo, "product.product", &products).await?;
-    let costs: HashMap<i64, f64> = if products.is_empty() {
+    let costs: HashMap<i64, BigDecimal> = if products.is_empty() {
         HashMap::new()
     } else {
         odoo.execute(
@@ -734,7 +777,7 @@ async fn stock(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
         .collect()
     };
     // Per product and warehouse: quantity and value.
-    let mut totals: BTreeMap<(i64, String), (f64, f64)> = BTreeMap::new();
+    let mut totals: BTreeMap<(i64, String), (BigDecimal, BigDecimal)> = BTreeMap::new();
     for q in &quants {
         let Some(product) = q.get("product_id").and_then(many2one) else {
             continue;
@@ -744,25 +787,24 @@ async fn stock(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
             .and_then(many2one_name)
             .unwrap_or_default();
         let quantity = number(q.get("quantity"));
-        let value = q
-            .get("value")
-            .and_then(Value::as_f64)
-            .filter(|v| *v > 0.0)
-            .unwrap_or_else(|| quantity * costs.get(&product).copied().unwrap_or_default());
+        let value = Some(number(q.get("value")))
+            .filter(|v| v.is_positive())
+            .unwrap_or_else(|| &quantity * costs.get(&product).cloned().unwrap_or_default());
         let entry = totals.entry((product, warehouse)).or_default();
         entry.0 += quantity;
         entry.1 += value;
     }
     let mut out = Fetched::new(&["product", "warehouse", "quantity", "unit_cost"]);
     for ((product, warehouse), (quantity, value)) in totals {
-        if quantity <= 0.0 {
+        if !quantity.is_positive() {
             continue;
         }
+        let unit_cost = (&value / &quantity).with_scale_round(4, RoundingMode::HalfUp);
         out.rows.push(vec![
             xml.get(&product).cloned().unwrap_or_default(),
             warehouse,
-            format!("{}", (quantity * 100.0).round() / 100.0),
-            format!("{:.4}", value / quantity),
+            plain(&cents(&quantity)),
+            unit_cost.to_plain_string(),
         ]);
     }
     Ok(out)
@@ -771,6 +813,23 @@ async fn stock(odoo: &OdooClient, max: u64) -> OdooResult<Fetched> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Backlog 9: Odoo's numbers are read and summed exactly; 0.1 + 0.2
+    /// is 0.30, and a half cent rounds away from zero.
+    #[test]
+    fn numbers_are_exact() {
+        let n = |text: &str| number(Some(&serde_json::from_str::<Value>(text).unwrap()));
+        let sum = n("0.1") + n("0.2");
+        assert_eq!(money(&sum), "0.30");
+        assert_eq!(money(&n("2.675")), "2.68");
+        assert_eq!(money(&n("-2.675")), "-2.68");
+        assert_eq!(plain(&n("21.0")), "21");
+        assert_eq!(plain(&n("5.50")), "5.5");
+        assert_eq!(plain(&n("1e3")), "1000");
+        assert_eq!(n("1e999999999"), BigDecimal::zero());
+        assert_eq!(number(Some(&json!("12"))), BigDecimal::zero());
+        assert_eq!(number(None), BigDecimal::zero());
+    }
 
     #[test]
     fn helpers() {
