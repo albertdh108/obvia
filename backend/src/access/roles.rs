@@ -112,6 +112,9 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Work, &[V]),
             // Decision 33 (approved by the owner on 25 Dec 2026): sees the import history.
             (DataImport, &[V]),
+            // Decision 37 (proposed): approves requests of integrations,
+            // with the permission of their operation.
+            (Approvals, &[V, A]),
         ]),
     },
     StandardRole {
@@ -264,6 +267,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (Work, &[V]),
             // Decision 33 (approved by the owner on 25 Dec 2026): reads the import history.
             (DataImport, &[V]),
+            // Decision 37 (proposed): reads the approval requests.
+            (Approvals, &[V]),
         ]),
     },
     StandardRole {
@@ -322,6 +327,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (DataImport, D),
             (DataImport, P),
             (DataImport, AD),
+            (Approvals, V),
+            (Approvals, A),
         ]),
     },
 ];
@@ -484,9 +491,10 @@ mod tests {
     #[test]
     fn lid_overgang_is_everything_but_user_and_company_administration() {
         let lid = standard_role(LID_OVERGANG).unwrap().pairs();
-        // Integrations, the data export and the data import came later:
-        // lid (overgang) gains nothing (decisions 32 and 33).
-        assert_eq!(lid.len(), catalogue_pairs().count() - 11);
+        // Integrations, the data export, the data import and the approvals
+        // came later: lid (overgang) gains nothing (decisions 32, 33, 37).
+        assert_eq!(lid.len(), catalogue_pairs().count() - 13);
+        assert!(!lid.contains(&(Approvals, A)));
         assert!(!lid.contains(&(DataExport, E)));
         assert!(!lid.contains(&(DataImport, V)));
         assert!(!lid.contains(&(Integrations, V)));

@@ -156,6 +156,18 @@ where
                     {
                         return Ok(replay.serve());
                     }
+                    // A step a module put in the request (the approval of
+                    // a key's sensitive request, `obvia-approvals`): it
+                    // runs once the request is allowed, before the handler,
+                    // and may answer instead of it.
+                    if let Some(AfterAllowed(step)) =
+                        request.extensions_mut().remove::<AfterAllowed>()
+                    {
+                        match step.run(request, &access).await {
+                            Ok(passed) => request = passed,
+                            Err(answer) => return Ok(answer),
+                        }
+                    }
                     request.extensions_mut().insert(permission);
                     request.extensions_mut().insert(access);
                     request.extensions_mut().insert(checker.clone());
@@ -185,6 +197,24 @@ where
         })
     }
 }
+
+/// What a module crate does with a request after its permission passed and
+/// before its handler (ADR 0019: a narrow interface, so the core does not
+/// depend on the crate). A layer of the crate puts it in the request as
+/// [`AfterAllowed`]; the permission layer takes it out and runs it once:
+/// `Ok` goes on to the handler with the request, `Err` is the answer.
+#[async_trait::async_trait]
+pub trait AfterPermission: Send + Sync {
+    async fn run(
+        &self,
+        request: Request,
+        access: &super::check::Access,
+    ) -> Result<Request, Response>;
+}
+
+/// The extension that carries an [`AfterPermission`] step.
+#[derive(Clone)]
+pub struct AfterAllowed(pub Arc<dyn AfterPermission>);
 
 /// Test only: a request with this extension stops at the permission layer,
 /// which answers with the declared permission in the response extensions,

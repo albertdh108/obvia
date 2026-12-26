@@ -134,6 +134,17 @@ pub fn checker_for<A: AccessRepositoryProvider + Send + Sync + 'static>(
     Checker::of(state)
 }
 
+/// Carries the checker a test put in `from` ([`TestChecker`]) to `to`, for
+/// a request a module makes in process on behalf of another (an approved
+/// request of an integration); nothing outside the tests.
+pub fn carry_test_checker(from: &axum::http::Extensions, to: &mut axum::http::Extensions) {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(test) = from.get::<TestChecker>() {
+        to.insert(test.clone());
+    }
+    let _ = (from, to);
+}
+
 /// What an allowed request may do, for the handler and the service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Access {

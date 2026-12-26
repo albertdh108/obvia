@@ -83,6 +83,7 @@ pub enum Module {
     Integrations,
     DataExport,
     DataImport,
+    Approvals,
 }
 
 impl Module {
@@ -127,6 +128,7 @@ impl Module {
             Module::Integrations => "integrations",
             Module::DataExport => "data_export",
             Module::DataImport => "data_import",
+            Module::Approvals => "approvals",
         }
     }
 }
@@ -316,6 +318,11 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         Module::DataImport,
         &[View, Create, Delete, Post, Administer],
     ),
+    // Human approval of sensitive actions of integrations (decision 37,
+    // proposed; docs/approvals.md): view the requests; approve: approve or
+    // reject one, together with the permission of its operation. Never held
+    // by an API key. The policy is integrations.administer.
+    (Module::Approvals, &[View, Approve]),
 ];
 
 /// Modules in the catalogue whose routes come in a later step; none since

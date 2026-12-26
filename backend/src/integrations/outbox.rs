@@ -42,13 +42,37 @@ pub const EVENTS: &[(&str, Module)] = &[
     ("stock.below_minimum", Module::Stock),
 ];
 
+/// Events about the integration's own requests (the decision on an
+/// approval request, `docs/approvals.md`): their data carry
+/// `integration_id`, and only that integration's webhooks receive them;
+/// no module permission is needed to hear about one's own request.
+pub const OWN_EVENTS: &[&str] = &["approval.decided"];
+
 /// The permission that lets an integration receive the event; `None`: no
-/// such event.
+/// such event. An event of [`OWN_EVENTS`] needs none ([`Permission::Member`]);
+/// its audience is [`audience`].
 pub fn permission_for(event_type: &str) -> Option<Permission> {
+    if OWN_EVENTS.contains(&event_type) {
+        return Some(Permission::Member);
+    }
     EVENTS
         .iter()
         .find(|(name, _)| *name == event_type)
         .map(|(_, module)| Permission::Grant(*module, Action::View))
+}
+
+/// The only integration an event goes to, for the events of
+/// [`OWN_EVENTS`]; `None` for the others (every subscriber that may see
+/// it). An own event without a readable `integration_id` goes to nobody.
+pub fn audience(event_type: &str, data: &serde_json::Value) -> Option<Option<uuid::Uuid>> {
+    if !OWN_EVENTS.contains(&event_type) {
+        return None;
+    }
+    Some(
+        data.get("integration_id")
+            .and_then(|v| v.as_str())
+            .and_then(|v| uuid::Uuid::parse_str(v).ok()),
+    )
 }
 
 #[cfg(test)]
@@ -66,5 +90,22 @@ mod tests {
             Some(Permission::Grant(Module::Deliveries, Action::View))
         );
         assert_eq!(permission_for("nonsense"), None);
+        let sql = include_str!("../../migrations/tenant/20270103090000_approvals.up.sql");
+        for name in OWN_EVENTS {
+            assert!(sql.contains(&format!("'{name}'")), "{name}");
+            assert_eq!(permission_for(name), Some(Permission::Member));
+        }
+    }
+
+    #[test]
+    fn own_events_go_to_their_integration_only() {
+        let id = uuid::Uuid::now_v7();
+        let data = serde_json::json!({"integration_id": id.to_string()});
+        assert_eq!(audience("approval.decided", &data), Some(Some(id)));
+        assert_eq!(
+            audience("approval.decided", &serde_json::json!({})),
+            Some(None)
+        );
+        assert_eq!(audience("invoice.finalized", &data), None);
     }
 }

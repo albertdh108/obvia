@@ -92,6 +92,8 @@ pub const PUBLIC_V1: &[(&str, &str)] = &[
     // Supplier payments.
     ("get", "/payments/list"),
     ("get", "/payments/get"),
+    // The status of the key's own approval requests (docs/approvals.md).
+    ("get", "/approvals/get"),
 ];
 
 /// Whether the request (method and path under `/api/v1`) is in version 1.

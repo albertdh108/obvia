@@ -247,6 +247,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[],
     },
     Manifest {
+        id: "approvals",
+        name: Names {
+            nl: "Goedkeuringen",
+            en: "Approvals",
+            fr: "Approbations",
+            hu: "Jóváhagyások",
+        },
+        summary: Names {
+            nl: "Een persoon keurt gevoelige acties van integraties goed voordat ze gebeuren",
+            en: "A person approves sensitive actions of integrations before they run",
+            fr: "Une personne approuve les actions sensibles des intégrations avant leur exécution",
+            hu: "Az integrációk érzékeny műveleteit egy személy hagyja jóvá a végrehajtás előtt",
+        },
+        category: "technical",
+        depends: &["integrations"],
+        country: None,
+        default_active: true,
+        owns: &[Module::Approvals],
+    },
+    Manifest {
         id: "data_import",
         name: Names {
             nl: "Gegevens importeren",

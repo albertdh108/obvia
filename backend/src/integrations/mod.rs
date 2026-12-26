@@ -38,6 +38,7 @@
 //! integration principal of one company instead of a person, has scopes,
 //! an optional expiry and an IP allowlist, and is limited per minute.
 
+pub mod approval;
 pub mod idempotency;
 #[cfg(test)]
 mod idempotency_db_tests;
@@ -84,13 +85,18 @@ pub const MODULE_ID: &str = "integrations";
 /// What an API key never reaches, whatever its scopes and its
 /// integration's roles (decision 32): user and role management, the
 /// integrations themselves (keys, webhooks), company administration, the
-/// full data export and the data import (decision 33, approved by the owner, 25 Dec 2026).
+/// full data export and the data import (decision 33, approved by the owner, 25 Dec 2026),
+/// and the approvals of their own requests (decision 37, proposed).
 /// Two-factor, self-service and instance routes are refused to keys in the
 /// checks.
 pub fn forbidden_for_keys(module: Module, action: Action) -> bool {
     matches!(
         module,
-        Module::Users | Module::Integrations | Module::DataExport | Module::DataImport
+        Module::Users
+            | Module::Integrations
+            | Module::DataExport
+            | Module::DataImport
+            | Module::Approvals
     ) || (module == Module::Company && action == Action::Administer)
 }
 
