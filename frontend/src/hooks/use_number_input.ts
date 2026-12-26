@@ -18,14 +18,16 @@
  */
 
 import { useCallback, useRef, useState } from "react";
-import { formatNumber, isValidNumber, parseNumber } from "@/lib/utils";
+import { parseDecimal } from "@/lib/decimal";
+import { formatNumber, isValidNumber } from "@/lib/utils";
 
 interface UseNumberInputOptions {
     initialValue?: string | number;
     showThousandSeparator?: boolean;
     decimalPlaces?: number;
     allowEmpty?: boolean;
-    onValueChange?: (rawValue: string, numericValue: number) => void;
+    /** The decimal in API form ("1234.5"), exact; null when not a number. */
+    onValueChange?: (rawValue: string, decimal: string | null) => void;
 }
 
 export function useNumberInput(options: UseNumberInputOptions = {}) {
@@ -92,8 +94,7 @@ export function useNumberInput(options: UseNumberInputOptions = {}) {
             setDisplayValue(formatted);
 
             if (onValueChange && isValidNumber(inputValue)) {
-                const numericValue = parseNumber(inputValue);
-                onValueChange(inputValue, numericValue);
+                onValueChange(inputValue, parseDecimal(inputValue));
             }
 
             // Reset editing flag after a short delay
@@ -173,15 +174,18 @@ export function useNumberInput(options: UseNumberInputOptions = {}) {
             setDisplayValue(formatted);
 
             if (onValueChange) {
-                const numericValue = parseNumber(stringValue);
-                onValueChange(stringValue, numericValue);
+                onValueChange(stringValue, parseDecimal(stringValue));
             }
         },
         [showThousandSeparator, decimalPlaces, allowEmpty, onValueChange],
     );
 
-    const getNumericValue = useCallback(() => {
-        return parseNumber(rawValue);
+    /**
+     * The value in API form ("1234.5"), exactly as typed (backlog 9: no
+     * parseFloat); null when the field is empty or not a number.
+     */
+    const getDecimalValue = useCallback(() => {
+        return parseDecimal(rawValue);
     }, [rawValue]);
 
     const getRawValue = useCallback(() => {
@@ -197,7 +201,7 @@ export function useNumberInput(options: UseNumberInputOptions = {}) {
         handleInputChange,
         handleInputChangeWithCursor,
         setValue,
-        getNumericValue,
+        getDecimalValue,
         getRawValue,
         isValid,
     };

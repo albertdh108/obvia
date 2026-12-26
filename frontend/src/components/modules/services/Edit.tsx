@@ -123,9 +123,7 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    default_price: !isNaN(defaultPrice.getNumericValue())
-                        ? defaultPrice.getNumericValue().toString()
-                        : "",
+                    default_price: defaultPrice.getDecimalValue() ?? "",
                 },
             }),
         ).unwrap();
@@ -167,9 +165,7 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    default_price: !isNaN(defaultPrice.getNumericValue())
-                        ? defaultPrice.getNumericValue().toString()
-                        : "",
+                    default_price: defaultPrice.getDecimalValue() ?? "",
                 },
             }),
         ).unwrap();

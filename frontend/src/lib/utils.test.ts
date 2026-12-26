@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { formatNumber, isValidNumber, parseNumber } from "@/lib/utils.ts";
+import { formatNumber, isValidNumber } from "@/lib/utils.ts";
 
 describe("formatNumber", () => {
     describe("Empty values", () => {
@@ -91,46 +91,6 @@ describe("formatNumber", () => {
 
         it("should handle numbers with existing formatting", () => {
             expect(formatNumber("1 234,56")).toBe("1 234,56");
-        });
-    });
-});
-
-describe("parseNumber", () => {
-    describe("Empty values", () => {
-        it("should return NaN for empty input", () => {
-            expect(isNaN(parseNumber(""))).toBe(true);
-            expect(isNaN(parseNumber("   "))).toBe(true);
-        });
-    });
-
-    describe("Basic parsing", () => {
-        it("should parse integer numbers correctly", () => {
-            expect(parseNumber("1234")).toBe(1234);
-            expect(parseNumber("1 234")).toBe(1234);
-        });
-
-        it("should handle negative numbers", () => {
-            expect(parseNumber("-1234")).toBe(-1234);
-            expect(parseNumber("-1 234")).toBe(-1234);
-        });
-
-        it("should parse decimal numbers correctly", () => {
-            expect(parseNumber("1234,56")).toBe(1234.56);
-            expect(parseNumber("1 234,56")).toBe(1234.56);
-        });
-    });
-
-    describe("Edge cases", () => {
-        it("should handle multiple spaces", () => {
-            expect(parseNumber("1   234")).toBe(1234);
-        });
-
-        it("should handle very large numbers", () => {
-            expect(parseNumber("1 234 567 890,12")).toBe(1234567890.12);
-        });
-
-        it("should handle very small decimals", () => {
-            expect(parseNumber("0,000001")).toBe(0.000001);
         });
     });
 });

@@ -149,12 +149,8 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    minimum_stock: !isNaN(minimumStockInput.getNumericValue())
-                        ? minimumStockInput.getNumericValue().toString()
-                        : "",
-                    maximum_stock: !isNaN(maximumStockInput.getNumericValue())
-                        ? maximumStockInput.getNumericValue().toString()
-                        : "",
+                    minimum_stock: minimumStockInput.getDecimalValue() ?? "",
+                    maximum_stock: maximumStockInput.getDecimalValue() ?? "",
                 },
             }),
         );
@@ -190,12 +186,8 @@ export default function Edit({
                 input: {
                     ...form,
                     id,
-                    minimum_stock: !isNaN(minimumStockInput.getNumericValue())
-                        ? minimumStockInput.getNumericValue().toString()
-                        : "",
-                    maximum_stock: !isNaN(maximumStockInput.getNumericValue())
-                        ? maximumStockInput.getNumericValue().toString()
-                        : "",
+                    minimum_stock: minimumStockInput.getDecimalValue() ?? "",
+                    maximum_stock: maximumStockInput.getDecimalValue() ?? "",
                 },
             }),
         );

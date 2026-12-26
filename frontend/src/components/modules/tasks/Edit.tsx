@@ -152,12 +152,8 @@ export default function Edit({
     const prepareTaskInput = (): TaskUserInput => ({
         ...form,
         id,
-        quantity: !isNaN(quantity.getNumericValue())
-            ? quantity.getNumericValue().toString()
-            : "",
-        price: !isNaN(price.getNumericValue())
-            ? price.getNumericValue().toString()
-            : "",
+        quantity: quantity.getDecimalValue() ?? "",
+        price: price.getDecimalValue() ?? "",
     });
 
     const handleCreate = async () => {

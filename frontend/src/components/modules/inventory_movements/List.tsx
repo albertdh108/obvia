@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { displayQuantity } from "@/lib/decimal";
 import React, { useCallback, useEffect } from "react";
 import { NavLink } from "react-router";
 import { useAppDispatch } from "@/store/hooks.ts";
@@ -310,11 +311,8 @@ export default function InventoryMovementsList() {
                                         />
                                     </TableCell>
                                     <TableCell>
-                                        {parseFloat(item.quantity)
-                                            ? Math.abs(
-                                                  parseFloat(item.quantity),
-                                              )
-                                            : "N/A"}
+                                        {displayQuantity(item.quantity) ??
+                                            "N/A"}
                                     </TableCell>
                                     {showCost && (
                                         <>

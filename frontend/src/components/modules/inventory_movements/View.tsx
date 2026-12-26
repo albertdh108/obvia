@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { displayQuantity } from "@/lib/decimal";
 import { NavLink, useParams } from "react-router";
 import React, { useEffect } from "react";
 import { useAppDispatch } from "@/store/hooks.ts";
@@ -121,11 +122,8 @@ export default function View() {
                                             {t("common.quantity")}
                                         </TableCell>
                                         <TableCell>
-                                            {parseFloat(data.quantity)
-                                                ? Math.abs(
-                                                      parseFloat(data.quantity),
-                                                  )
-                                                : "N/A"}
+                                            {displayQuantity(data.quantity) ??
+                                                "N/A"}
                                         </TableCell>
                                     </TableRow>
                                     {showCost && (

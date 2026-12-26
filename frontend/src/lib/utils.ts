@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { parseDecimal, plainDecimal, roundDecimal } from "@/lib/decimal";
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { currentLocale } from "@/i18n";
@@ -102,23 +103,23 @@ export function formatNumber(
         return stringValue.replace(/\./g, ",");
     }
 
-    // Remove existing separators and normalize decimal separator
-    const cleanValue = stringValue
-        .replace(/\s/g, "") // Remove spaces (thousand separators)
-        .replace(/,/g, "."); // Convert comma to dot for parsing
+    // Exact: the digits as typed, rounded on the text (backlog 9), never
+    // through parseFloat.
+    const decimal = parseDecimal(
+        typeof value === "number" ? numberToText(value) : stringValue,
+    );
 
-    // Parse as number
-    const numericValue = parseFloat(cleanValue);
-
-    if (isNaN(numericValue)) {
+    if (decimal === null) {
         return stringValue; // Return original if not a valid number
     }
 
     // Format the number
+    // Without decimal places, as a JavaScript number prints: no trailing
+    // zeros ("5678.90" is "5678.9").
     let formatted =
         decimalPlaces !== undefined
-            ? numericValue.toFixed(decimalPlaces)
-            : numericValue.toString();
+            ? roundDecimal(decimal, decimalPlaces)
+            : plainDecimal(decimal);
 
     if (showThousandSeparator) {
         // Split integer and decimal parts
@@ -142,15 +143,14 @@ export function formatNumber(
     return formatted;
 }
 
-export function parseNumber(value: string): number {
-    if (!value || value.trim() === "") {
-        return NaN;
-    }
-
-    // Remove spaces (thousand separators) and convert comma to dot
-    const normalized = value.replace(/\s/g, "").replace(/,/g, ".");
-
-    return parseFloat(normalized);
+/** A JavaScript number as plain decimal text, without an exponent. */
+function numberToText(value: number): string {
+    return Number.isFinite(value)
+        ? value.toLocaleString("en-US", {
+              useGrouping: false,
+              maximumFractionDigits: 20,
+          })
+        : String(value);
 }
 
 export function isValidNumber(value: string): boolean {

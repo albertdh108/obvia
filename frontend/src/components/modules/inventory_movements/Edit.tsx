@@ -42,7 +42,8 @@ import type {
 } from "./lib/interface";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { useNumberInput } from "@/hooks/use_number_input.ts";
-import { formatNumber, parseNumber } from "@/lib/utils.ts";
+import { formatNumber } from "@/lib/utils.ts";
+import { absDecimal, multiplyDecimals } from "@/lib/decimal";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.tsx";
 import InventoryEdit from "@/components/modules/inventory/Edit.tsx";
 import type { Inventory } from "../inventory/lib/interface";
@@ -107,14 +108,17 @@ export default function Edit({
         decimalPlaces: 2,
         allowEmpty: true,
     });
-    const totalPrice = React.useMemo(() => {
-        const tpQuantity = quantity.getNumericValue();
-        const tpUnitPrice = unitPrice.getNumericValue();
-        if (!isNaN(tpQuantity) && !isNaN(tpUnitPrice)) {
-            return formatNumber(Math.abs(tpQuantity) * tpUnitPrice);
+    // Exact (backlog 9): the product of the typed digits, never floats.
+    const totalPriceValue = React.useMemo(() => {
+        const tpQuantity = quantity.getDecimalValue();
+        const tpUnitPrice = unitPrice.getDecimalValue();
+        if (tpQuantity !== null && tpUnitPrice !== null) {
+            return multiplyDecimals(absDecimal(tpQuantity), tpUnitPrice);
         }
         return null;
     }, [quantity, unitPrice]);
+    const totalPrice =
+        totalPriceValue === null ? null : formatNumber(totalPriceValue);
 
     const [openNewInventoryDialog, setOpenNewInventoryDialog] =
         React.useState(false);
@@ -172,22 +176,15 @@ export default function Edit({
                     input: {
                         id: null,
                         ...form,
-                        quantity: !isNaN(quantity.getNumericValue())
-                            ? quantity.getNumericValue().toString()
-                            : "",
+                        quantity: quantity.getDecimalValue() ?? "",
                         reference_type:
                             typeof referenceType === "string"
                                 ? referenceType
                                 : "",
                         reference_id:
                             typeof referenceId === "string" ? referenceId : "",
-                        unit_price: !isNaN(unitPrice.getNumericValue())
-                            ? unitPrice.getNumericValue().toString()
-                            : "",
-                        total_price:
-                            typeof totalPrice === "string"
-                                ? parseNumber(totalPrice).toString()
-                                : "",
+                        unit_price: unitPrice.getDecimalValue() ?? "",
+                        total_price: totalPriceValue ?? "",
                     },
                 }),
             )
@@ -213,7 +210,7 @@ export default function Edit({
             referenceType,
             referenceId,
             unitPrice,
-            totalPrice,
+            totalPriceValue,
             onSuccess,
             navigate,
         ],

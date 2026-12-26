@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { parseDecimal, plainDecimal } from "@/lib/decimal";
 import React, { useCallback, useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { FileText } from "lucide-react";
@@ -97,7 +98,10 @@ export default function ReceiptView() {
         setWarehouse(loaded.warehouse_id ?? "");
         setQuantities(
             Object.fromEntries(
-                loaded.lines.map((l) => [l.id, String(Number(l.quantity))]),
+                loaded.lines.map((l) => [
+                    l.id,
+                    plainDecimal(parseDecimal(l.quantity) ?? "0"),
+                ]),
             ),
         );
     }, []);

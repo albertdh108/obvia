@@ -196,9 +196,7 @@ export default function Edit() {
                     input: {
                         id: id || null,
                         ...form,
-                        quantity: !isNaN(quantity.getNumericValue())
-                            ? quantity.getNumericValue().toString()
-                            : "",
+                        quantity: quantity.getDecimalValue() ?? "",
                     },
                 }),
             )

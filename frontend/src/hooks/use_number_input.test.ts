@@ -26,7 +26,7 @@ describe("useNumberInput", () => {
         const { result } = renderHook(() => useNumberInput());
         expect(result.current.displayValue).toBe("");
         expect(result.current.getRawValue()).toBe("");
-        expect(result.current.getNumericValue()).toBeNaN();
+        expect(result.current.getDecimalValue()).toBeNull();
         expect(result.current.isValid()).toBe(true);
     });
 
@@ -36,7 +36,7 @@ describe("useNumberInput", () => {
         );
         expect(result.current.displayValue).toBe("1 234,56");
         expect(result.current.getRawValue()).toBe("1234.56");
-        expect(result.current.getNumericValue()).toBe(1234.56);
+        expect(result.current.getDecimalValue()).toBe("1234.56");
     });
 
     it("should handle input changes", () => {
@@ -49,8 +49,8 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("1 234,56");
         expect(result.current.getRawValue()).toBe("1234,56");
-        expect(result.current.getNumericValue()).toBe(1234.56);
-        expect(onValueChange).toHaveBeenCalledWith("1234,56", 1234.56);
+        expect(result.current.getDecimalValue()).toBe("1234.56");
+        expect(onValueChange).toHaveBeenCalledWith("1234,56", "1234.56");
     });
 
     it("should format numbers according to options", () => {
@@ -77,7 +77,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("abc");
         expect(result.current.isValid()).toBe(false);
-        expect(result.current.getNumericValue()).toBeNaN();
+        expect(result.current.getDecimalValue()).toBeNull();
     });
 
     it("should set value programmatically", () => {
@@ -89,7 +89,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("1 234,56");
         expect(result.current.getRawValue()).toBe("1234.56");
-        expect(result.current.getNumericValue()).toBe(1234.56);
+        expect(result.current.getDecimalValue()).toBe("1234.56");
     });
 
     it("should handle empty values when allowEmpty is true", () => {
@@ -103,7 +103,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("");
         expect(result.current.getRawValue()).toBe("");
-        expect(result.current.getNumericValue()).toBeNaN();
+        expect(result.current.getDecimalValue()).toBeNull();
         expect(result.current.isValid()).toBe(true);
     });
 
@@ -128,7 +128,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("-1 234,56");
         expect(result.current.getRawValue()).toBe("-1234.56");
-        expect(result.current.getNumericValue()).toBe(-1234.56);
+        expect(result.current.getDecimalValue()).toBe("-1234.56");
         expect(result.current.isValid()).toBe(true);
     });
 
@@ -230,7 +230,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("1 234,56");
         expect(result.current.getRawValue()).toBe("1234.56");
-        expect(result.current.getNumericValue()).toBe(1234.56);
+        expect(result.current.getDecimalValue()).toBe("1234.56");
     });
 
     it("should handle large numbers with thousand separators", () => {
@@ -242,7 +242,7 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("1 234 567 890,12");
         expect(result.current.getRawValue()).toBe("1234567890.12");
-        expect(result.current.getNumericValue()).toBe(1234567890.12);
+        expect(result.current.getDecimalValue()).toBe("1234567890.12");
     });
 
     it("should handle very small decimal numbers", () => {
@@ -256,6 +256,16 @@ describe("useNumberInput", () => {
 
         expect(result.current.displayValue).toBe("0,00000001");
         expect(result.current.getRawValue()).toBe("0.00000001");
-        expect(result.current.getNumericValue()).toBe(0.00000001);
+        expect(result.current.getDecimalValue()).toBe("0.00000001");
+    });
+
+    it("keeps every digit (backlog 9: no parseFloat)", () => {
+        const { result } = renderHook(() => useNumberInput());
+
+        act(() => {
+            result.current.handleInputChange("12345678901234567,89");
+        });
+
+        expect(result.current.getDecimalValue()).toBe("12345678901234567.89");
     });
 });
