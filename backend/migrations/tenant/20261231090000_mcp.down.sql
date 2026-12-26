@@ -19,20 +19,25 @@
 
 DELETE FROM company_modules WHERE module = 'mcp';
 
--- The audit log is append-only: its guard is switched off for this step
--- only. The entries of MCP tool calls go; the refusals of MCP calls stay
--- (event 'denied', with "channel": "mcp" in their detail).
-ALTER TABLE access_audit DISABLE TRIGGER access_audit_no_update_or_delete;
-DELETE FROM access_audit WHERE event = 'mcp_tool_call';
-ALTER TABLE access_audit ENABLE TRIGGER access_audit_no_update_or_delete;
-ALTER TABLE access_audit DROP CONSTRAINT access_audit_event_check;
-ALTER TABLE access_audit ADD CONSTRAINT access_audit_event_check CHECK (event IN
-    ('role_created', 'role_changed', 'role_deleted', 'role_granted',
-     'role_revoked', 'scope_changed', 'member_invited', 'member_joined',
-     'member_removed', 'member_blocked', 'member_unblocked',
-     'invitation_resent', 'invitation_revoked', 'recovery_grant', 'denied',
-     'sod_refused', 'integration_created', 'integration_changed',
-     'api_key_created', 'api_key_revoked', 'webhook_created',
-     'webhook_changed', 'webhook_deleted', 'data_export', 'data_import'));
+-- The audit log is append-only and its entries are evidence: none is
+-- deleted or changed. If MCP tool calls were logged, the event stays
+-- allowed so they keep their meaning; otherwise the check is as before
+-- this migration. The refusals of MCP calls are 'denied' entries anyway
+-- (with "channel": "mcp" in their detail).
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM access_audit WHERE event = 'mcp_tool_call') THEN
+        ALTER TABLE access_audit DROP CONSTRAINT access_audit_event_check;
+        ALTER TABLE access_audit ADD CONSTRAINT access_audit_event_check CHECK (event IN
+            ('role_created', 'role_changed', 'role_deleted', 'role_granted',
+             'role_revoked', 'scope_changed', 'member_invited', 'member_joined',
+             'member_removed', 'member_blocked', 'member_unblocked',
+             'invitation_resent', 'invitation_revoked', 'recovery_grant', 'denied',
+             'sod_refused', 'integration_created', 'integration_changed',
+             'api_key_created', 'api_key_revoked', 'webhook_created',
+             'webhook_changed', 'webhook_deleted', 'data_export', 'data_import'));
+    END IF;
+END
+$$;
 
 DROP TABLE mcp_settings;

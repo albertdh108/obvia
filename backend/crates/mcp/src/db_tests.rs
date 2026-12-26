@@ -19,7 +19,7 @@
 
 //! The migration of the MCP server goes back down after use
 //! (`backend/testing/db_tests.sh`): an integration with MCP and its write
-//! tools on, a tool call and a refusal in the audit log.
+//! tools on, a tool call and a refusal in the audit log, which stay.
 
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -41,6 +41,22 @@ async fn the_mcp_migration_goes_down_after_use() {
         return;
     };
     let pool = PgPool::connect(&url).await.unwrap();
+    let migrator = sqlx::migrate!("../../migrations/tenant");
+    let allows_tool_calls = |pool: PgPool| async move {
+        count(
+            &pool,
+            "SELECT count(*) FROM pg_constraint WHERE conname = 'access_audit_event_check'
+               AND pg_get_constraintdef(oid) LIKE '%mcp_tool_call%'",
+        )
+        .await
+            == 1
+    };
+    // Unused: down gives the check of before, up the new one.
+    migrator.undo(&pool, 20261230100000).await.unwrap();
+    assert!(!allows_tool_calls(pool.clone()).await);
+    migrator.run(&pool).await.unwrap();
+    assert!(allows_tool_calls(pool.clone()).await);
+
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "INSERT INTO users (id, email) VALUES ('{ADMIN}', 'admin@example.com');
          INSERT INTO users (id, email, kind) VALUES ('{SHOP}', 'shop@integrations.invalid', 'integration');
@@ -69,7 +85,6 @@ async fn the_mcp_migration_goes_down_after_use() {
     );
 
     // Down to the migration before the MCP server.
-    let migrator = sqlx::migrate!("../../migrations/tenant");
     migrator.undo(&pool, 20261230100000).await.unwrap();
     assert_eq!(
         count(
@@ -87,13 +102,18 @@ async fn the_mcp_migration_goes_down_after_use() {
         .await,
         0
     );
-    // The refusal stays, the tool call goes.
+    // No audit entry is deleted or changed: the tool call keeps its event
+    // (still allowed by the check), the refusal stays.
     let audit: Vec<String> =
         sqlx::query_scalar("SELECT event::text FROM access_audit ORDER BY at, id")
             .fetch_all(&pool)
             .await
             .unwrap();
-    assert_eq!(audit, vec!["denied".to_string()]);
+    assert_eq!(
+        audit,
+        vec!["mcp_tool_call".to_string(), "denied".to_string()]
+    );
+    assert!(allows_tool_calls(pool.clone()).await);
 
     // And up again.
     migrator.run(&pool).await.unwrap();
