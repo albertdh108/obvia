@@ -352,13 +352,16 @@ jobs:
       - run: npx tsc -b
       - run: npm run lint
       - run: npx vitest run
-      - run: npm run build -- --manifest
-      # A build for a server without purchase orders leaves their screens
-      # and texts out (docs/build-profiles.md). The check must refuse the
-      # full build first, so it cannot pass by finding nothing to look for.
-      - name: Build without purchase orders
+      - run: npm run build
+      # A build for a server without purchase orders leaves their files and
+      # texts out (docs/build-profiles.md). The checks read the sources of
+      # every chunk from the source maps; the full build must hold all of
+      # them, which proves the search finds what the reduced build lacks.
+      - name: Build with and without purchase orders
         run: |
-          if node scripts/build-size.mjs --without purchase_orders; then exit 1; fi
           rm -rf dist
-          OBVIA_FEATURES=be npx vite build --manifest
+          npx vite build --manifest --sourcemap
+          node scripts/build-size.mjs --with purchase_orders
+          rm -rf dist
+          OBVIA_FEATURES=be npx vite build --manifest --sourcemap
           node scripts/build-size.mjs --without purchase_orders

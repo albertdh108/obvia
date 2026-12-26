@@ -170,12 +170,16 @@ function useValuationTodo(allowed: boolean): TodoFacts["stockValuation"] {
     return allowed ? todo : undefined;
 }
 
-/** Bill lines whose price difference could not be booked. */
+/**
+ * Bill lines whose price difference could not be booked. A build without
+ * purchase orders never asks, so their API code is not in it
+ * (docs/build-profiles.md).
+ */
 function usePriceDifferenceTodo(allowed: boolean): number | undefined {
     const dispatch = useAppDispatch();
     const [count, setCount] = useState<number | undefined>(undefined);
     useEffect(() => {
-        if (!allowed) return;
+        if (!__OBVIA_PURCHASE_ORDERS__ || !allowed) return;
         const request = dispatch(orderCounts({ silent: true }));
         request
             .unwrap()
@@ -224,9 +228,18 @@ export function Todo() {
     const deliveries = useCan("deliveries", "view") && company;
     const purchases = useCan("purchase_invoices", "view") && company;
     const bank = useCan("bank", "view") && company;
-    const purchaseOrders = useCan("purchase_orders", "view") && company;
-    const approvesOrders = useCan("purchase_orders", "approve") && company;
-    const receipts = useCan("receipts", "view") && company;
+    // Purchase orders left out of this build: no lines that link to their
+    // pages (docs/build-profiles.md).
+    const purchaseOrders =
+        useCan("purchase_orders", "view") &&
+        company &&
+        __OBVIA_PURCHASE_ORDERS__;
+    const approvesOrders =
+        useCan("purchase_orders", "approve") &&
+        company &&
+        __OBVIA_PURCHASE_ORDERS__;
+    const receipts =
+        useCan("receipts", "view") && company && __OBVIA_PURCHASE_ORDERS__;
     const vat =
         useCan("vat_returns", "view") &&
         company &&

@@ -22,6 +22,8 @@ import type { Translation } from "./hu";
 /** French texts. */
 export const fr: Translation = {
     common: {
+        page_not_found: "Cette page n'existe pas.",
+        to_start: "Retour à la page d'accueil",
         email: "E-mail",
         password: "Mot de passe",
         password_confirm: "Confirmer le mot de passe",

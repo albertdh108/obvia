@@ -18,14 +18,19 @@
  */
 
 // The size of a production build of the screens (docs/build-profiles.md).
-// Run after `npx vite build --manifest`:
+// Run after `npx vite build --manifest` (and `--sourcemap` for the checks):
 //
 //     node scripts/build-size.mjs                      # the table
 //     node scripts/build-size.mjs --json               # the same as JSON
 //     node scripts/build-size.mjs --without purchase_orders
+//     node scripts/build-size.mjs --with purchase_orders
 //
-// `--without <module>` fails when a file of components/modules/<module>
-// or a text of src/i18n/locales/<module> is still in the build.
+// The checks read the source files of every chunk from its source map, so
+// a file bundled into a shared chunk counts too. `--without <module>`
+// fails when a file of components/modules/<module>, or a text of
+// src/i18n/locales/<module>, is in the build; `--with <module>` fails
+// unless its files and every one of those texts are, which proves the
+// search finds what `--without` looks for.
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -45,6 +50,8 @@ function files(dir) {
 }
 
 const assets = files(join(dist, "assets"));
+// What a browser gets: the source maps of a check build do not count.
+const shipped = assets.filter((path) => !path.endsWith(".map"));
 const size = (path) => statSync(path).size;
 const gzip = (path) => gzipSync(readFileSync(path)).length;
 const sum = (list, f) => list.reduce((total, path) => total + f(path), 0);
@@ -73,8 +80,8 @@ for (const [key, chunk] of Object.entries(manifest)) {
 }
 
 const result = {
-    files: assets.length,
-    bytes: sum(assets, size),
+    files: shipped.length,
+    bytes: sum(shipped, size),
     js_bytes: sum(js, size),
     js_gzip: sum(js, gzip),
     css_bytes: sum(css, size),
@@ -84,36 +91,60 @@ const result = {
     purchase_orders_bytes: sum([...(modules.purchase_orders ?? [])], size),
 };
 
-const without = args.indexOf("--without");
-if (without >= 0) {
-    const module = args[without + 1];
-    const problems = [];
-    if (modules[module]) {
-        problems.push(`${modules[module].size} chunk(s) of ${module}`);
+/** The source files of the chunks, from their source maps. */
+function chunkSources() {
+    const maps = assets.filter((path) => path.endsWith(".js.map"));
+    if (maps.length === 0) {
+        console.error("no source maps: build with --sourcemap for the checks");
+        process.exit(2);
     }
-    // Longer texts of the module's language files: none may be in the JS.
-    const texts = readdirSync(join("src", "i18n", "locales", module)).flatMap(
-        (name) =>
-            [
-                ...readFileSync(
-                    join("src", "i18n", "locales", module, name),
-                    "utf8",
-                ).matchAll(/:\s*"([^"\\]{30,})"/g),
-            ].map((match) => match[1]),
+    return maps.flatMap(
+        (path) => JSON.parse(readFileSync(path, "utf8")).sources,
     );
+}
+
+/** The longer texts of a module's language files. */
+function moduleTexts(module) {
+    const dir = join("src", "i18n", "locales", module);
+    return readdirSync(dir).flatMap((name) =>
+        [
+            ...readFileSync(join(dir, name), "utf8").matchAll(
+                /:\s*"([^"\\]{30,})"/g,
+            ),
+        ].map((match) => match[1]),
+    );
+}
+
+for (const [flag, wanted] of [
+    ["--without", false],
+    ["--with", true],
+]) {
+    const at = args.indexOf(flag);
+    if (at < 0) continue;
+    const module = args[at + 1];
+    const files = [
+        ...new Set(
+            chunkSources().filter((source) =>
+                source.includes(`/components/modules/${module}/`),
+            ),
+        ),
+    ];
+    const texts = moduleTexts(module);
     const code = js.map((path) => readFileSync(path, "utf8")).join("\n");
     const found = texts.filter((text) => code.includes(text));
-    if (texts.length === 0) problems.push(`no texts of ${module} to look for`);
-    if (found.length > 0) {
-        problems.push(`${found.length} of ${texts.length} texts of ${module}`);
-    }
-    if (problems.length > 0) {
-        console.error(`still in the build: ${problems.join(", ")}`);
+    if (texts.length === 0) {
+        console.error(`no texts of ${module} to look for`);
         process.exit(1);
     }
-    console.log(
-        `${module}: no chunk and none of its ${texts.length} texts in the build`,
-    );
+    const ok = wanted
+        ? files.length > 0 && found.length === texts.length
+        : files.length === 0 && found.length === 0;
+    const state = `${files.length} source file(s) of ${module}, ${found.length} of its ${texts.length} texts in the build`;
+    if (!ok) {
+        console.error(`${flag} ${module} refused: ${state}`);
+        process.exit(1);
+    }
+    console.log(`${flag} ${module}: ${state}`);
 }
 
 if (args.includes("--json")) {

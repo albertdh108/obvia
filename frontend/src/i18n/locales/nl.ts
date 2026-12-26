@@ -22,6 +22,8 @@ import type { Translation } from "./hu";
 /** Dutch texts (Belgian usage). */
 export const nl: Translation = {
     common: {
+        page_not_found: "Deze pagina bestaat niet.",
+        to_start: "Terug naar de startpagina",
         email: "E-mail",
         password: "Wachtwoord",
         password_confirm: "Wachtwoord bevestigen",

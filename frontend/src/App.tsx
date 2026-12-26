@@ -18,7 +18,7 @@
  */
 
 import React, { Suspense, lazy } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { useOnboarding } from "@/components/modules/countries/lib/use_onboarding";
 import { Layout } from "@/components/layout/Layout";
 import { AccessGate } from "@/components/modules/access/AccessGate";
@@ -671,6 +671,23 @@ function RouteLoader() {
     return <div>{t("common.loading")}</div>;
 }
 
+/**
+ * Any path without a page: a link that no longer leads anywhere, or a page
+ * of a module left out of this build (docs/build-profiles.md), shows this
+ * instead of an empty screen.
+ */
+function NotFound() {
+    const { t } = useTranslation();
+    return (
+        <div className="space-y-2 p-4">
+            <p>{t("common.page_not_found")}</p>
+            <Link to="/" className="text-sm underline">
+                {t("common.to_start")}
+            </Link>
+        </div>
+    );
+}
+
 function createRouteElement(
     Component: RouteComponent,
     isPrivate: boolean,
@@ -696,6 +713,7 @@ export default function App() {
                             />
                         ),
                     )}
+                    <Route path="*" element={<NotFound />} />
                 </Routes>
             </Suspense>
             <Toaster />

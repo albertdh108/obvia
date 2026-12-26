@@ -7,13 +7,15 @@ import securityHeaders from "./security-headers.json";
 /**
  * Whether the server this build is for has a Cargo feature of obvia-app
  * (ADR 0017): `OBVIA_FEATURES` lists them as `--features` takes them
- * (`be,be-intervat`); unset, or with `full`, it is the full build. A module
+ * (`be,be-intervat`); unset, empty or with `full`, it is the full build. A module
  * whose feature is missing leaves its screens and texts out of the build
  * (docs/build-profiles.md).
  */
 function builtWith(feature: string): boolean {
     const features = process.env.OBVIA_FEATURES;
-    if (features === undefined) return true;
+    // Unset or empty: the full build, as for an unset Docker build argument.
+    // The core alone is not a profile of the screens.
+    if (!features?.trim()) return true;
     const list = features.split(",").map((name) => name.trim());
     return list.includes("full") || list.includes(feature);
 }
@@ -27,6 +29,22 @@ export default defineConfig({
     resolve: {
         alias: {
             "@": path.resolve(import.meta.dirname, "./src"),
+        },
+    },
+    build: {
+        rollupOptions: {
+            treeshake: {
+                // Without purchase orders, their files count as free of side
+                // effects (their API thunks and schemas only build values),
+                // so a static import whose use is behind the flag (the
+                // dashboard, the purchase invoice) leaves them out too.
+                moduleSideEffects: builtWith("purchase-orders")
+                    ? true
+                    : (id: string) =>
+                          !id.includes(
+                              "/src/components/modules/purchase_orders/",
+                          ),
+            },
         },
     },
     // The headers of httpd.conf (docs/security.md), so the E2E suite runs

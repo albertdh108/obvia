@@ -23,6 +23,8 @@
  */
 export const hu = {
     common: {
+        page_not_found: "Ez az oldal nem létezik.",
+        to_start: "Vissza a kezdőlapra",
         email: "Email",
         password: "Jelszó",
         password_confirm: "Jelszó megerősítése",
