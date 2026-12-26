@@ -131,6 +131,7 @@ GET    /api/journals/select_list journals:view
 GET    /api/landed_costs/get stock_valuation:view
 GET    /api/landed_costs/list stock_valuation:view
 GET    /api/landed_costs/receipts stock_valuation:view
+GET    /api/mcp/settings integrations:view
 GET    /api/members/list users:view
 GET    /api/modules/list member
 GET    /api/onboarding company:view
@@ -408,6 +409,7 @@ PUT    /api/invoices/update sales_invoices:update
 PUT    /api/invoicing_settings/update company:administer
 PUT    /api/journal_entries/update journal_entries:update
 PUT    /api/journals/update journals:update
+PUT    /api/mcp/settings/update integrations:administer
 PUT    /api/members/roles users:administer
 PUT    /api/opening_balances/save opening_balances:update
 PUT    /api/owner_profile/update company:administer

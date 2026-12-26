@@ -37,6 +37,7 @@ full = [
     "purchase-orders",
     "integrations",
     "migration",
+    "mcp",
 ]
 # Optional parts of the core.
 be = ["obvia/be"]
@@ -56,6 +57,9 @@ integrations = ["dep:obvia-integrations"]
 # The data import (docs/migration.md); its stock and UBL targets come with
 # the features `stock-valuation` and `peppol`.
 migration = ["dep:obvia-migration"]
+# The MCP server at /mcp (docs/mcp.md, ADR 0020); it uses the API keys of
+# the integrations.
+mcp = ["dep:obvia-mcp", "integrations"]
 
 [dependencies]
 obvia = { workspace = true }
@@ -69,6 +73,7 @@ obvia-vat-regimes = { workspace = true, optional = true }
 obvia-purchase-orders = { workspace = true, optional = true }
 obvia-integrations = { workspace = true, optional = true }
 obvia-migration = { workspace = true, optional = true }
+obvia-mcp = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

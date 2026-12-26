@@ -106,6 +106,10 @@ fn module_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     {
         router = router.merge(obvia_migration::routes::routes(app_state.clone()));
     }
+    #[cfg(feature = "mcp")]
+    {
+        router = router.merge(obvia_mcp::routes::routes(app_state.clone()));
+    }
     let _ = app_state;
     router
 }
@@ -134,6 +138,8 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc.merge(obvia_integrations::ApiDoc::openapi());
     #[cfg(feature = "migration")]
     doc.merge(obvia_migration::ApiDoc::openapi());
+    #[cfg(feature = "mcp")]
+    doc.merge(obvia_mcp::ApiDoc::openapi());
     obvia::common::api_docs::finish(&mut doc);
     doc
 }
@@ -167,6 +173,8 @@ pub fn register_hooks() {
         "integrations",
         #[cfg(feature = "migration")]
         "data_import",
+        #[cfg(feature = "mcp")]
+        "mcp",
     ]);
     #[cfg(feature = "followup")]
     obvia::modules::register_install("followup", obvia_followup::install);
@@ -209,6 +217,14 @@ pub fn docs_routes() -> Router {
     obvia::common::api_docs::routes_with_v1(api_doc(), api_doc_v1())
 }
 
+/// The MCP endpoint `/mcp` (ADR 0020): its tools call the routes of
+/// version 1, with their layers.
+#[cfg(feature = "mcp")]
+pub fn mcp_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
+    let doc = serde_json::to_value(api_doc_v1()).unwrap_or_default();
+    obvia_mcp::transport::endpoint(app_state.clone(), v1_routes(app_state), &doc)
+}
+
 /// Starts the jobs and returns the application.
 pub async fn init_default_app(
     app_state: AppState<PgPoolManager, AsyncSmtpTransport<Tokio1Executor>>,
@@ -216,8 +232,15 @@ pub async fn init_default_app(
     register_hooks();
     let app_state = Arc::new(app_state);
     spawn_jobs(app_state.clone());
-    Ok(Router::new()
+    #[allow(unused_mut)]
+    let mut app = Router::new()
         .merge(docs_routes())
         .nest("/api/v1", v1_routes(app_state.clone()))
-        .nest("/api", api_routes(app_state)))
+        .nest("/api", api_routes(app_state.clone()));
+    #[cfg(feature = "mcp")]
+    {
+        app = app.merge(mcp_routes(app_state.clone()));
+    }
+    let _ = app_state;
+    Ok(app)
 }

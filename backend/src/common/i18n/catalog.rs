@@ -6909,6 +6909,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "L'adresse, la base de données ou l'identifiant Odoo a changé : saisissez à nouveau la clé API",
     },
     Entry {
+        hu: "Az írási eszközökhöz először engedélyezze az MCP-t",
+        en: "Enable MCP first to allow the write tools",
+        nl: "Zet eerst MCP aan om de schrijftools toe te laten",
+        fr: "Activez d’abord MCP pour autoriser les outils d’écriture",
+    },
+    Entry {
         hu: "Az Odoo válasza nagyobb a megengedettnél (50 MB)",
         en: "The answer of Odoo is larger than allowed (50 MB)",
         nl: "Het antwoord van Odoo is groter dan toegelaten (50 MB)",

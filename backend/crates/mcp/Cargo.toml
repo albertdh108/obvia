@@ -1,0 +1,28 @@
+[package]
+name = "obvia-mcp"
+description = "The MCP server of Obvia: the operations of /api/v1 as tools for AI clients, with the rights of an API key (ADR 0020, docs/mcp.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+obvia = { workspace = true }
+obvia-integrations = { workspace = true }
+axum = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+obvia = { workspace = true, features = ["test-support", "full"] }
+pretty_assertions = { workspace = true }

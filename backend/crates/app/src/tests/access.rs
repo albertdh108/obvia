@@ -188,6 +188,13 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
     compare_or_write(&manifest().join("testing/permissions.txt"), &table);
 }
 
+/// Routes outside the OpenAPI document on purpose: the MCP endpoint
+/// (JSON-RPC, `docs/mcp.md`), served at `/mcp` outside `/api` (the source
+/// reader gives every route the `/api` prefix). It has no permission of its
+/// own: each tool call is a request to an operation of `/api/v1` through
+/// that route's permission layer (`tests::mcp`).
+const OUTSIDE_THE_DOCUMENT: &[(&str, &str)] = &[("post", "/api/mcp")];
+
 /// A route missing from the OpenAPI document would escape the test above:
 /// the routes in the source (method and path) must be the operations. The
 /// source holds the routes of every build; in a build without some modules
@@ -203,6 +210,9 @@ async fn every_route_in_the_source_is_in_the_api_document() {
         for route in routes {
             assert!(in_source.insert(route.clone()), "{route:?} twice");
         }
+    }
+    for (method, path) in OUTSIDE_THE_DOCUMENT {
+        in_source.remove(&(method.to_string(), path.to_string()));
     }
     let documented: BTreeSet<(String, String)> = operations().into_iter().collect();
     let not_in_source: Vec<_> = documented.difference(&in_source).collect();

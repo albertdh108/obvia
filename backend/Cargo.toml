@@ -20,6 +20,7 @@ obvia-sales-orders = { path = "crates/sales-orders" }
 obvia-purchase-orders = { path = "crates/purchase-orders" }
 obvia-integrations = { path = "crates/integrations" }
 obvia-migration = { path = "crates/migration" }
+obvia-mcp = { path = "crates/mcp" }
 axum = { version = "0.8.4", features = ["macros", "multipart"] }
 axum-extra = { version = "0.12.2", features = ["cookie", "cookie-key-expansion", "cookie-private", "cookie-signed", "typed-header"] }
 jsonwebtoken = { version = "11.1.0", features = ["aws_lc_rs"] }

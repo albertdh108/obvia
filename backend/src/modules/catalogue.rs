@@ -227,6 +227,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[Module::Integrations],
     },
     Manifest {
+        id: "mcp",
+        name: Names {
+            nl: "MCP-server",
+            en: "MCP server",
+            fr: "Serveur MCP",
+            hu: "MCP-szerver",
+        },
+        summary: Names {
+            nl: "AI-assistenten werken met een API-sleutel, met dezelfde rechten als de API",
+            en: "AI assistants work with an API key, with the same rights as the API",
+            fr: "Les assistants IA travaillent avec une clé API, avec les mêmes droits que l’API",
+            hu: "MI-asszisztensek API-kulccsal dolgoznak, az API-val azonos jogokkal",
+        },
+        category: "technical",
+        depends: &["integrations"],
+        country: None,
+        default_active: true,
+        owns: &[],
+    },
+    Manifest {
         id: "data_import",
         name: Names {
             nl: "Gegevens importeren",

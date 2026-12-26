@@ -25,5 +25,7 @@ mod access;
 mod api_docs;
 mod enforce;
 mod integrations;
+#[cfg(feature = "mcp")]
+mod mcp;
 mod packs;
 mod route_source;
