@@ -1228,6 +1228,10 @@ impl BankStatementsRepository for PgPool {
             updated_at: DateTime<Utc>,
         }
         let mut tx = self.begin().await?;
+        // The VAT lock date with a share lock before any other lock, as
+        // the generated postings do: a closing VAT return and this posting
+        // wait for each other (the trigger then sees the new lock date).
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         // The journal first, as every posting does (no deadlock).
         let (journal_id,): (Uuid,) =
             sqlx::query_as("SELECT journal_id FROM bank_statements WHERE id = $1")

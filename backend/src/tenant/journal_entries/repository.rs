@@ -453,6 +453,11 @@ impl JournalEntriesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<PostOutcome> {
         let mut tx = self.begin().await?;
+        // The VAT lock date with a share lock, before any other lock: a
+        // closing VAT return (which holds the settings row) and this
+        // posting wait for each other, so the posting either lands in the
+        // return or sees the new lock date and is refused (OBV01).
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let entry = sqlx::query_as::<_, JournalEntry>(
             "SELECT * FROM accounting_entries WHERE id = $1 FOR UPDATE",
         )
@@ -503,6 +508,8 @@ impl JournalEntriesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<JournalEntry> {
         let mut tx = self.begin().await?;
+        // As in `post`: wait for a closing VAT return first.
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let original = sqlx::query_as::<_, JournalEntry>(
             "SELECT * FROM accounting_entries WHERE id = $1 AND status = 'posted' FOR UPDATE",
         )

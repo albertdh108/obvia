@@ -1437,3 +1437,71 @@ async fn grids_and_credit_notes_follow_the_posted_costs_on_a_database() {
         ["-0.03", "-0.03", "-0.03", "-0.01"]
     );
 }
+
+/// A VAT return closes while an entry dated in its period is posted by
+/// hand in the journal of the settlement entry (integrity point 3): the
+/// posting waits for the closing, then sees the new lock date and is
+/// refused. Before, the posting locked the journal first and waited for the
+/// settings row only in the lock trigger, while the closing held the
+/// settings row and then locked the journal for its settlement entry:
+/// PostgreSQL aborted one of them ("deadlock detected").
+#[tokio::test]
+#[ignore]
+async fn posting_while_a_vat_return_closes_waits_and_is_refused() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    let sub = Uuid::parse_str(USER).unwrap();
+    let entry = Uuid::from_u128(0xe0001);
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO accounting_entries (id, journal_id, fiscal_year_id, entry_date, created_by_id)
+         VALUES ('{entry}', '00000000-0000-0000-0000-00000000000c',
+                 '00000000-0000-0000-0000-0000000f2026', '2026-02-10', '{USER}');
+         INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit) VALUES
+          ('{entry}', 1, '{ACC_604}', 10, 0),
+          ('{entry}', 2, '00000000-0000-0000-0000-00000000a440', 0, 10);"
+    )))
+    .execute(&pool)
+    .await
+    .unwrap();
+    let at = version(&pool, "accounting_entries", entry).await;
+
+    // The closing, as `close` does it: the settings row first, the new
+    // lock date at the end, committed after the posting started.
+    let mut closing = pool.begin().await.unwrap();
+    sqlx::raw_sql(
+        "SELECT id FROM invoicing_settings FOR UPDATE;
+         UPDATE invoicing_settings SET vat_locked_until = '2026-03-31';",
+    )
+    .execute(&mut *closing)
+    .await
+    .unwrap();
+    let other = pool.clone();
+    let posting =
+        tokio::spawn(async move { JournalEntriesRepository::post(&other, entry, at, sub).await });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(
+        !posting.is_finished(),
+        "the posting did not wait for the closing"
+    );
+    // The settlement entry of the closing, in the journal of the posting.
+    sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
+        .bind(Uuid::from_u128(0xc))
+        .execute(&mut *closing)
+        .await
+        .unwrap();
+    closing.commit().await.unwrap();
+    let result = posting.await.unwrap();
+    assert!(
+        matches!(&result, Err(e) if e.is_period_locked()),
+        "{result:?}"
+    );
+    let status: String = sqlx::query_scalar("SELECT status FROM accounting_entries WHERE id = $1")
+        .bind(entry)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status, "draft");
+}
