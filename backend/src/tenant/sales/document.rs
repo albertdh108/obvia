@@ -26,6 +26,7 @@ use crate::common::error::v2::{AppError, AppErrorVisibility};
 use crate::common::types::{IsoDate, UuidVO};
 use crate::common::value_object::{ValueObjectOptional, ValueObjectRequired};
 use crate::tenant::address::model::Address;
+use crate::tenant::document_currency::{CurrencyInput, parse_currency_input};
 use crate::tenant::invoicing_settings::model::InvoicingSettings;
 use crate::tenant::sales::calc::{TOO_LARGE, fits_amount};
 use crate::tenant::sales::lines::{
@@ -63,6 +64,8 @@ pub struct DocumentInput {
     pub language: Option<String>,
     pub notes: String,
     pub lines: Vec<SalesLineInput>,
+    /// The document currency and a typed rate (docs/currency.md).
+    pub currency: CurrencyInput,
 }
 
 /// A document ready to be stored: the language and the second date are
@@ -76,6 +79,7 @@ pub struct DocumentDraft {
     pub language: String,
     pub notes: String,
     pub lines: Vec<SalesLineInput>,
+    pub currency: CurrencyInput,
 }
 
 /// `{ id }` of a document.
@@ -129,6 +133,10 @@ pub struct RawHeader<'a> {
     pub language: &'a str,
     pub notes: &'a str,
     pub lines: &'a [SalesLineHelper],
+    /// ISO 4217; empty: unchanged (a new document: the company currency).
+    pub currency_code: &'a str,
+    /// A typed rate; empty: the rate of the table.
+    pub currency_rate: &'a str,
 }
 
 pub fn parse_document(raw: RawHeader) -> Result<DocumentInput, DocumentInputError> {
@@ -170,6 +178,7 @@ pub fn parse_document(raw: RawHeader) -> Result<DocumentInput, DocumentInputErro
         .map_err(|e| fields.insert("language".into(), e.into()))
         .ok()
         .flatten();
+    let currency = parse_currency_input(raw.currency_code, raw.currency_rate, &mut fields);
     let notes = raw.notes.trim().to_string();
     if notes.chars().count() > 2000 {
         fields.insert("notes".into(), NOTES_TOO_LONG.into());
@@ -198,6 +207,7 @@ pub fn parse_document(raw: RawHeader) -> Result<DocumentInput, DocumentInputErro
             language,
             notes,
             lines,
+            currency,
         }),
         _ => {
             if customer_id.is_none() && !fields.contains_key("customer_id") {
@@ -378,6 +388,8 @@ mod tests {
             language: "fr",
             notes: "",
             lines: &lines,
+            currency_code: "",
+            currency_rate: "",
         })
         .unwrap();
         assert_eq!(parsed.second_date, None);
@@ -396,6 +408,8 @@ mod tests {
             language: "",
             notes: "",
             lines: &lines,
+            currency_code: "",
+            currency_rate: "",
         })
         .unwrap_err();
         let fields = error.0.as_object().unwrap();
@@ -421,6 +435,8 @@ mod tests {
             language: "",
             notes: "",
             lines: &lines,
+            currency_code: "",
+            currency_rate: "",
         })
         .unwrap_err();
         assert_eq!(error.0["lines"], TOO_LARGE);

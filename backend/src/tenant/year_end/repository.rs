@@ -382,6 +382,7 @@ fn entry_lines(lines: &[PlanLine]) -> Vec<JournalEntryLineInput> {
             debit: l.debit.clone(),
             credit: l.credit.clone(),
             customer_id: l.customer_id,
+            amount_currency: None,
         })
         .collect()
 }

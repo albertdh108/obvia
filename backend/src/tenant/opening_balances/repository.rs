@@ -337,6 +337,7 @@ impl OpeningBalancesRepository for PgPool {
                 debit: l.debit.clone(),
                 credit: l.credit.clone(),
                 customer_id: l.contact_id,
+                amount_currency: None,
             })
             .collect();
         let entry = post_kind_entry(

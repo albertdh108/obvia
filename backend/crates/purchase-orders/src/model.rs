@@ -64,6 +64,13 @@ pub struct OrderHead {
     pub vendor_reference: String,
     pub payment_days: Option<i32>,
     pub currency_code: String,
+    /// Units of the order currency for one unit of the company currency;
+    /// fixed when the order is confirmed (docs/currency.md).
+    #[serde(serialize_with = "serialize_decimal")]
+    #[schema(value_type = String)]
+    pub currency_rate: BigDecimal,
+    pub currency_rate_date: Option<NaiveDate>,
+    pub currency_rate_manual: bool,
     pub language: String,
     pub warehouse_id: Option<Uuid>,
     pub warehouse_name: Option<String>,

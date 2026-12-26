@@ -651,6 +651,7 @@ pub async fn interest_invoice<A: AppStateInterface>(
         language: Some(language),
         notes: String::new(),
         lines,
+        currency: Default::default(),
     });
     let invoice = match service.create(&draft).await {
         Ok(invoice) => invoice,

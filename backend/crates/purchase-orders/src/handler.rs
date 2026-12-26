@@ -715,7 +715,15 @@ pub async fn vendor_price<A: AppStateInterface>(
     };
     run!(app_state, claims, StatusCode::OK, |tx, c| {
         let date = q.date.unwrap_or(c.today);
-        repo::propose_price(conn(&mut tx), q.supplier_id, q.product_id, &quantity, date).await
+        repo::propose_price(
+            conn(&mut tx),
+            q.supplier_id,
+            q.product_id,
+            &quantity,
+            date,
+            q.currency_code.as_deref().filter(|c| !c.is_empty()),
+        )
+        .await
     })
 }
 

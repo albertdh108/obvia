@@ -63,6 +63,15 @@ pub struct SalesOrderResolved {
     #[serde(serialize_with = "serialize_money")]
     #[schema(value_type = String)]
     pub total: BigDecimal,
+    /// The document currency (ISO 4217; docs/currency.md).
+    pub currency_code: String,
+    /// Units of the document currency for one unit of the company
+    /// currency, as an indication on an order; 1 in company currency.
+    #[serde(serialize_with = "serialize_decimal")]
+    #[schema(value_type = String)]
+    pub currency_rate: BigDecimal,
+    pub currency_rate_date: Option<NaiveDate>,
+    pub currency_rate_manual: bool,
 }
 
 impl SalesOrderResolved {
@@ -145,6 +154,10 @@ pub mod tests {
                 total_net: BigDecimal::from(100),
                 total_vat: BigDecimal::from(21),
                 total: BigDecimal::from(121),
+                currency_code: "EUR".to_string(),
+                currency_rate: BigDecimal::from(1),
+                currency_rate_date: None,
+                currency_rate_manual: false,
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

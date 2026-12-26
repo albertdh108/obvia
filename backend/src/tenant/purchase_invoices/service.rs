@@ -259,6 +259,7 @@ where
             payment_reference: input.payment_reference.clone(),
             purchase_order_id: None,
             lines,
+            currency: input.currency.clone(),
         })
     }
 

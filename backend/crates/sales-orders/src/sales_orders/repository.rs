@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use obvia::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use crate::sales_orders::model::{
     LinkedDocument, SalesOrderFull, SalesOrderLineView, SalesOrderResolved,
 };
@@ -191,7 +192,9 @@ static ORDER_SELECT: LazyLock<String> = LazyLock::new(|| {
             o.notes, o.confirmed_at,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
             o.created_at, o.updated_at,
-            t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total
+            t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total,
+            o.currency_code::text AS currency_code, o.currency_rate, o.currency_rate_date,
+            o.currency_rate_manual
         FROM sales_orders o
         JOIN customers c ON c.id = o.customer_id
         LEFT JOIN quotes q ON q.id = o.quote_id
@@ -478,6 +481,7 @@ impl SalesOrdersRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Order, id, &draft.lines, None).await?;
+        store_draft(&mut tx, DocumentTable::SalesOrders, id, draft.date, &draft.currency).await?;
         let order = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(order)
@@ -503,6 +507,7 @@ impl SalesOrdersRepository for PgPool {
             return Err(sqlx::Error::RowNotFound.into());
         }
         replace_lines(&mut tx, LineTable::Order, id, &draft.lines, None).await?;
+        store_draft(&mut tx, DocumentTable::SalesOrders, id, draft.date, &draft.currency).await?;
         let order = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(order)
@@ -643,6 +648,15 @@ impl SalesOrdersRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         copy_lines(&mut tx, LineTable::Quote, quote_id, LineTable::Order, id).await?;
+        copy_currency(
+            &mut tx,
+            DocumentTable::Quotes,
+            quote_id,
+            DocumentTable::SalesOrders,
+            id,
+            false,
+        )
+        .await?;
         confirm_on(&mut tx, id, order_date).await?;
         sqlx::query(
             "UPDATE quotes SET status = 'accepted', updated_at = clock_timestamp()
@@ -703,6 +717,16 @@ impl SalesOrdersRepository for PgPool {
         .bind(id)
         .bind(sub)
         .fetch_one(&mut *tx)
+        .await?;
+        // The order's currency; the rate of the invoice date unless agreed.
+        copy_currency(
+            &mut tx,
+            DocumentTable::SalesOrders,
+            id,
+            DocumentTable::Invoices,
+            invoice_id,
+            false,
+        )
         .await?;
         for (line_no, (row, quantity, discount_value, net)) in lines.into_iter().enumerate() {
             // The tax copies of the order line, as a quote's go to its invoice.

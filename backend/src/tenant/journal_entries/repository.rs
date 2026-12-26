@@ -159,12 +159,26 @@ pub async fn insert_lines(
     let debits: Vec<BigDecimal> = input.lines.iter().map(|l| l.debit.clone()).collect();
     let credits: Vec<BigDecimal> = input.lines.iter().map(|l| l.credit.clone()).collect();
     let customers: Vec<Option<Uuid>> = input.lines.iter().map(|l| l.customer_id).collect();
+    let currencies: Vec<Option<String>> = input
+        .lines
+        .iter()
+        .map(|l| l.amount_currency.as_ref().map(|c| c.code.clone()))
+        .collect();
+    let amounts_currency: Vec<Option<BigDecimal>> = input
+        .lines
+        .iter()
+        .map(|l| l.amount_currency.as_ref().map(|c| c.amount.with_scale(2)))
+        .collect();
     sqlx::query(
         "INSERT INTO accounting_entry_lines
-             (entry_id, line_no, account_id, description, debit, credit, customer_id)
-         SELECT $1, t.line_no, t.account_id, t.description, t.debit, t.credit, t.customer_id
-         FROM UNNEST($2::INT[], $3::UUID[], $4::TEXT[], $5::NUMERIC[], $6::NUMERIC[], $7::UUID[])
-             AS t(line_no, account_id, description, debit, credit, customer_id)",
+             (entry_id, line_no, account_id, description, debit, credit, customer_id,
+              currency_code, amount_currency)
+         SELECT $1, t.line_no, t.account_id, t.description, t.debit, t.credit, t.customer_id,
+             t.currency_code, t.amount_currency
+         FROM UNNEST($2::INT[], $3::UUID[], $4::TEXT[], $5::NUMERIC[], $6::NUMERIC[], $7::UUID[],
+                     $8::TEXT[], $9::NUMERIC[])
+             AS t(line_no, account_id, description, debit, credit, customer_id, currency_code,
+                  amount_currency)",
     )
     .bind(entry_id)
     .bind(line_nos)
@@ -173,6 +187,8 @@ pub async fn insert_lines(
     .bind(debits)
     .bind(credits)
     .bind(customers)
+    .bind(currencies)
+    .bind(amounts_currency)
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -568,8 +584,10 @@ impl JournalEntriesRepository for PgPool {
         .await?;
         sqlx::query(
             "INSERT INTO accounting_entry_lines
-                 (entry_id, line_no, account_id, description, debit, credit, customer_id)
-             SELECT $1, line_no, account_id, description, credit, debit, customer_id
+                 (entry_id, line_no, account_id, description, debit, credit, customer_id,
+                  currency_code, amount_currency)
+             SELECT $1, line_no, account_id, description, credit, debit, customer_id,
+                 currency_code, -amount_currency
              FROM accounting_entry_lines WHERE entry_id = $2",
         )
         .bind(reversal.id)

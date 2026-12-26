@@ -174,6 +174,7 @@ pub fn entry_lines(
             debit,
             credit,
             customer_id,
+            amount_currency: None,
         }
     };
     let mut lines = Vec::new();

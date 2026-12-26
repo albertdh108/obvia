@@ -19,6 +19,7 @@
 
 //! Input of purchase documents. Every field is read as text.
 
+use crate::tenant::document_currency::{CurrencyInput, parse_currency_input};
 use crate::common::types::{IsoDate, UuidVO};
 use crate::common::value_object::{ValueObjectOptional, ValueObjectRequired};
 use crate::tenant::customers::dto::user_input::FLAG_INVALID;
@@ -99,6 +100,14 @@ pub struct PurchaseInvoiceInputHelper {
     pub payment_reference: String,
     #[serde(default)]
     pub lines: Vec<PurchaseLineHelper>,
+    /// ISO 4217 code of the document currency; empty: unchanged (a new
+    /// document: the company currency). Added in 0.38 (docs/currency.md).
+    #[serde(default)]
+    pub currency_code: String,
+    /// A rate agreed with the supplier (units of the document currency for
+    /// one unit of the company currency); empty: the rate of the table.
+    #[serde(default)]
+    pub currency_rate: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -127,6 +136,7 @@ pub struct PurchaseInvoiceInput {
     pub notes: String,
     pub payment_reference: Option<String>,
     pub lines: Vec<PurchaseLineInput>,
+    pub currency: CurrencyInput,
 }
 
 /// Ready to be stored: due date, reverse charge and expense accounts filled
@@ -144,6 +154,7 @@ pub struct PurchaseDraft {
     /// Set only by the purchase orders module (a bill made from an order).
     pub purchase_order_id: Option<Uuid>,
     pub lines: Vec<PurchaseDraftLine>,
+    pub currency: CurrencyInput,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -339,6 +350,8 @@ impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
         if notes.chars().count() > 2000 {
             fields.insert("notes".into(), NOTES_TOO_LONG.into());
         }
+        let currency =
+            parse_currency_input(&value.currency_code, &value.currency_rate, &mut fields);
         let payment_reference =
             Some(value.payment_reference.trim().to_string()).filter(|r| !r.is_empty());
         if payment_reference
@@ -393,6 +406,7 @@ impl TryFrom<PurchaseInvoiceInputHelper> for PurchaseInvoiceInput {
                     notes,
                     payment_reference,
                     lines,
+                    currency,
                 })
             }
             _ => Err(DocumentInputError(Value::Object(fields))),

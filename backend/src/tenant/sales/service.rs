@@ -140,6 +140,7 @@ where
                 language,
                 notes: input.notes.clone(),
                 lines: input.lines.clone(),
+                currency: input.currency.clone(),
             },
             customer,
         ))

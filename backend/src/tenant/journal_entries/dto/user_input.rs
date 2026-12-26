@@ -134,13 +134,24 @@ impl From<ValueObjectError> for JournalEntryUserInputError {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct JournalEntryLineInput {
     pub account_id: Uuid,
     pub description: String,
     pub debit: BigDecimal,
     pub credit: BigDecimal,
     pub customer_id: Option<Uuid>,
+    /// The amount in the currency of a foreign document, signed (debit
+    /// positive); None: a line in company currency (docs/currency.md).
+    pub amount_currency: Option<LineCurrency>,
+}
+
+/// The foreign amount of an entry line (Odoo: `amount_currency` with its
+/// `currency_id`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineCurrency {
+    pub code: String,
+    pub amount: BigDecimal,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -206,6 +217,7 @@ fn parse_line(
         debit: debit_value.with_scale(2),
         credit: credit_value.with_scale(2),
         customer_id: customer_id.ok().and_then(|v| v.as_uuid()),
+        amount_currency: None,
     })
 }
 

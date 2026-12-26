@@ -22,6 +22,10 @@ use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
 use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
 use crate::tenant::invoices::order_links;
+use crate::tenant::document_currency::{
+    DocumentTable, Resolved, company_nets, copy_currency, finalize_currency, store_draft,
+    with_amount_currency,
+};
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
     JournalEntryLineInput, JournalEntryUserInput,
@@ -52,6 +56,11 @@ use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 use uuid::Uuid;
+
+/// The margin scheme compares purchase and sale prices in company
+/// currency only (docs/currency.md).
+pub const MARGIN_IN_COMPANY_CURRENCY: &str =
+    "A különbözeti adózás csak a vállalkozás pénznemében számlázható";
 
 /// What happened when a draft was made final. Everything except
 /// `Finalized` is found inside the transaction, after the invoice row is
@@ -166,6 +175,9 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             coalesce(i.total_vat, t.total_vat) as total_vat,
             coalesce(i.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) as total,
             oa.open_amount, oa.payment_status,
+            i.currency_code::text AS currency_code, i.currency_rate, i.currency_rate_date,
+            i.currency_rate_manual, i.total_net_company, i.total_vat_company, i.total_company,
+            oa.open_amount_company,
             pd.status as peppol_status, coalesce(pd.errors, '[]'::jsonb) as peppol_errors,
             pd.id as peppol_document_id,
             coalesce(pd.status = 'failed', false) as peppol_problem
@@ -247,6 +259,7 @@ pub fn entry_lines(
             debit,
             credit,
             customer_id,
+            amount_currency: None,
         }
     };
     let mut lines = vec![line(receivable, total, Some(customer_id))];
@@ -256,6 +269,59 @@ pub fn entry_lines(
         }
     }
     lines
+}
+
+/// Revenue per account: the product's, else the settings'.
+fn group_revenue(
+    rows: &[SalesLineRow],
+    product_accounts: &HashMap<Uuid, Uuid>,
+    default_revenue: Uuid,
+) -> Vec<(Uuid, BigDecimal)> {
+    let mut revenue: Vec<(Uuid, BigDecimal)> = Vec::new();
+    for row in rows {
+        let account = row
+            .product_id
+            .and_then(|p| product_accounts.get(&p).copied())
+            .unwrap_or(default_revenue);
+        add_to(&mut revenue, account, &row.net);
+    }
+    revenue
+}
+
+/// VAT per account: the tax's, else the settings'.
+fn group_vat(
+    totals: &crate::tenant::sales::calc::Totals,
+    tax_accounts: &HashMap<Uuid, Uuid>,
+    default_vat: Uuid,
+) -> Vec<(Uuid, BigDecimal)> {
+    let mut vat: Vec<(Uuid, BigDecimal)> = Vec::new();
+    for line in &totals.breakdown {
+        let account = tax_accounts
+            .get(&line.tax_id)
+            .copied()
+            .unwrap_or(default_vat);
+        add_to(&mut vat, account, &line.vat);
+    }
+    vat
+}
+
+/// The lines of a foreign document with their nets in company currency
+/// (the base of each tax converted once).
+pub fn company_rows(rows: &[SalesLineRow], rate: &BigDecimal) -> Vec<SalesLineRow> {
+    let nets = company_nets(
+        &rows
+            .iter()
+            .map(|r| (r.tax_id, r.net.clone()))
+            .collect::<Vec<_>>(),
+        rate,
+    );
+    rows.iter()
+        .zip(nets)
+        .map(|(row, net)| SalesLineRow {
+            net,
+            ..row.clone()
+        })
+        .collect()
 }
 
 /// Adds `amount` to the entry of `key`, keeping the order of first use.
@@ -307,6 +373,7 @@ impl InvoicesRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Invoice, id, &draft.lines, None).await?;
+        store_draft(&mut tx, DocumentTable::Invoices, id, draft.date, &draft.currency).await?;
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -350,6 +417,10 @@ impl InvoicesRepository for PgPool {
         let Some((credited_invoice_id,)) = updated else {
             return Err(sqlx::Error::RowNotFound.into());
         };
+        // A credit note keeps the currency and rate of its invoice.
+        if credited_invoice_id.is_none() {
+            store_draft(&mut tx, DocumentTable::Invoices, id, draft.date, &draft.currency).await?;
+        }
         order_links::check(
             &mut tx,
             Some(id),
@@ -511,6 +582,24 @@ impl InvoicesRepository for PgPool {
         let Some(customer) = customer_facts(&mut tx, head.customer_id).await? else {
             return Ok(FinalizeOutcome::CustomerNotFound);
         };
+        // The currency and its rate on the invoice date (docs/currency.md):
+        // the entry is in company currency, the VAT calculated on the
+        // converted base of each rate.
+        let currency =
+            match finalize_currency(&mut tx, DocumentTable::Invoices, id, head.invoice_date).await? {
+                Resolved::Refused(message) => return Ok(FinalizeOutcome::Rule(message)),
+                Resolved::Company(c) => (c, false),
+                Resolved::Foreign(c) => (c, true),
+            };
+        let (currency, foreign) = currency;
+        let doc_rows = rows.clone();
+        let rows = if foreign {
+            company_rows(&rows, &currency.rate)
+        } else {
+            rows
+        };
+        let doc_totals = totals.clone();
+        let totals = document_totals(&rows);
 
         // Revenue per account (the product's, else the settings'), VAT per
         // account (the tax's, else the settings').
@@ -533,22 +622,8 @@ impl InvoicesRepository for PgPool {
         .await?
         .into_iter()
         .collect();
-        let mut revenue: Vec<(Uuid, BigDecimal)> = Vec::new();
-        for row in &rows {
-            let account = row
-                .product_id
-                .and_then(|p| product_accounts.get(&p).copied())
-                .unwrap_or(default_revenue);
-            add_to(&mut revenue, account, &row.net);
-        }
-        let mut vat: Vec<(Uuid, BigDecimal)> = Vec::new();
-        for line in &totals.breakdown {
-            let account = tax_accounts
-                .get(&line.tax_id)
-                .copied()
-                .unwrap_or(default_vat);
-            add_to(&mut vat, account, &line.vat);
-        }
+        let mut revenue = group_revenue(&rows, &product_accounts, default_revenue);
+        let mut vat = group_vat(&totals, &tax_accounts, default_vat);
         // Margin scheme (art. 58 §4 WBTW): the invoice shows no VAT, the
         // VAT on the margin moves from revenue to the VAT account; what is
         // posted is kept on the lines so the return reads the same.
@@ -559,6 +634,9 @@ impl InvoicesRepository for PgPool {
         .bind(rows.iter().map(|r| r.tax_id).collect::<Vec<_>>())
         .fetch_all(&mut *tx)
         .await?;
+        if !margin_taxes.is_empty() && foreign {
+            return Ok(FinalizeOutcome::Rule(MARGIN_IN_COMPANY_CURRENCY));
+        }
         if !margin_taxes.is_empty() {
             match margin_postings(
                 &mut tx,
@@ -666,19 +744,35 @@ impl InvoicesRepository for PgPool {
         .bind(sub)
         .fetch_one(&mut *tx)
         .await?;
+        let mut lines = entry_lines(
+            credit_note,
+            customer.id,
+            receivable,
+            &totals.total,
+            &revenue,
+            &vat,
+        );
+        if foreign {
+            // The same entry in the document currency gives the foreign
+            // amount of each line.
+            let doc_revenue = group_revenue(&doc_rows, &product_accounts, default_revenue);
+            let doc_vat = group_vat(&doc_totals, &tax_accounts, default_vat);
+            let document = entry_lines(
+                credit_note,
+                customer.id,
+                receivable,
+                &doc_totals.total,
+                &doc_revenue,
+                &doc_vat,
+            );
+            with_amount_currency(&mut lines, &document, &currency.code);
+        }
         let input = JournalEntryUserInput {
             id: Some(entry.id),
             journal_id,
             entry_date: head.invoice_date,
             description,
-            lines: entry_lines(
-                credit_note,
-                customer.id,
-                receivable,
-                &totals.total,
-                &revenue,
-                &vat,
-            ),
+            lines,
         };
         insert_entry_lines(&mut tx, entry.id, &input).await?;
         let posted = number_and_post(&mut tx, &entry, sub).await?;
@@ -695,13 +789,26 @@ impl InvoicesRepository for PgPool {
         .bind(payment_reference)
         .bind(&seller)
         .bind(&customer_json)
-        .bind(&totals.total_net)
-        .bind(&totals.total_vat)
-        .bind(&totals.total)
+        .bind(&doc_totals.total_net)
+        .bind(&doc_totals.total_vat)
+        .bind(&doc_totals.total)
         .bind(posted.id)
         .bind(sub)
         .execute(&mut *tx)
         .await?;
+        if foreign {
+            sqlx::query(
+                "UPDATE invoices SET total_net_company = $2, total_vat_company = $3,
+                     total_company = $4
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(&totals.total_net)
+            .bind(&totals.total_vat)
+            .bind(&totals.total)
+            .execute(&mut *tx)
+            .await?;
+        }
         record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)
@@ -758,6 +865,16 @@ impl InvoicesRepository for PgPool {
             id,
             LineTable::Invoice,
             credit_id,
+        )
+        .await?;
+        // The rate of the invoice: the two net to zero in company currency.
+        copy_currency(
+            &mut tx,
+            DocumentTable::Invoices,
+            id,
+            DocumentTable::Invoices,
+            credit_id,
+            true,
         )
         .await?;
         tx.commit().await?;

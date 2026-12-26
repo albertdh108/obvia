@@ -18,7 +18,7 @@
  */
 
 use crate::common::types::amount::{serialize_money, serialize_optional_money};
-use crate::tenant::sales::model::{SalesLineView, VatBreakdownView};
+use crate::tenant::sales::model::{SalesLineView, VatBreakdownView, serialize_decimal};
 use crate::tenant::settlement::PaymentView;
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
@@ -86,6 +86,33 @@ pub struct InvoiceResolved {
     pub peppol_errors: Value,
     /// The attempt (`GET /api/peppol/xml?id=`).
     pub peppol_document_id: Option<Uuid>,
+    /// The document currency (ISO 4217; docs/currency.md).
+    pub currency_code: String,
+    /// Units of the document currency for one unit of the company
+    /// currency; 1 in company currency.
+    #[serde(serialize_with = "serialize_decimal")]
+    #[schema(value_type = String)]
+    pub currency_rate: BigDecimal,
+    /// The date of the rate from the rate table; none for a typed rate.
+    pub currency_rate_date: Option<NaiveDate>,
+    /// The rate was typed (agreed with the customer).
+    pub currency_rate_manual: bool,
+    /// Final documents in a foreign currency: the totals in company
+    /// currency, as booked.
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub total_net_company: Option<BigDecimal>,
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub total_vat_company: Option<BigDecimal>,
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub total_company: Option<BigDecimal>,
+    /// Final documents: the open amount in company currency (its carrying
+    /// value).
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub open_amount_company: Option<BigDecimal>,
 }
 
 impl InvoiceResolved {
@@ -154,6 +181,14 @@ pub mod tests {
                 peppol_status: None,
                 peppol_errors: Value::Array(Vec::new()),
                 peppol_document_id: None,
+                currency_code: "EUR".to_string(),
+                currency_rate: BigDecimal::from(1),
+                currency_rate_date: None,
+                currency_rate_manual: false,
+                total_net_company: None,
+                total_vat_company: None,
+                total_company: None,
+                open_amount_company: None,
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

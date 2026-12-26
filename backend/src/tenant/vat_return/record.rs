@@ -21,6 +21,7 @@
 //! when it is posted, and filled in once for entries posted before the VAT
 //! return existed.
 
+use crate::tenant::document_currency::DocumentTable;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::tenant::purchase_invoices::repository::{lines_on, posted_costs, totals_of};
 use crate::tenant::sales::model::{SalesLineRow, document_totals};
@@ -115,6 +116,17 @@ pub async fn sale_region(
 }
 
 /// The grids of the sales document posted as `entry_id`, if it is one.
+/// The rate of a document in another currency than the company's.
+async fn foreign_rate(
+    conn: &mut PgConnection,
+    table: DocumentTable,
+    id: Uuid,
+) -> RepositoryResult<Option<BigDecimal>> {
+    let currency = crate::tenant::document_currency::of_document(conn, table, id).await?;
+    let company = crate::tenant::document_currency::company_currency(conn).await?;
+    Ok((currency.code != company).then_some(currency.rate))
+}
+
 async fn sale_grids(
     conn: &mut PgConnection,
     pack: &Pack,
@@ -134,6 +146,12 @@ async fn sale_grids(
     let region = sale_region(conn, pack, customer_id, &copy, invoice_date).await?;
 
     let rows = get_lines(conn, LineTable::Invoice, id).await?;
+    // A foreign invoice: the grids in company currency, on the bases as
+    // they were converted for the entry (docs/currency.md).
+    let rows = match foreign_rate(conn, DocumentTable::Invoices, id).await? {
+        Some(rate) => crate::tenant::invoices::repository::company_rows(&rows, &rate),
+        None => rows,
+    };
     let totals = document_totals(&rows);
     let facts: Vec<(Uuid, String, Option<String>)> = sqlx::query_as(
         "SELECT l.id, t.tax_category,
@@ -230,6 +248,10 @@ async fn purchase_grids(
     let region = region(&pack.country, party.as_deref(), invoice_date);
 
     let lines = lines_on(conn, id).await?;
+    let lines = match foreign_rate(conn, DocumentTable::PurchaseInvoices, id).await? {
+        Some(rate) => crate::tenant::purchase_invoices::repository::company_lines(&lines, &rate),
+        None => lines,
+    };
     let totals = totals_of(&lines, reverse_charge);
     // The costs per account as posted (a document posted before the split
     // of the non-deductible VAT changed keeps its amounts, issue #9).

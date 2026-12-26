@@ -85,6 +85,57 @@ pub trait PurchaseBills: Send + Sync {
     async fn after_finalize(&self, pool: &PgPool, user: Uuid);
 }
 
+/// What the documents and the bank need from foreign currencies
+/// (`obvia-currency`, docs/currency.md): the rate of a currency on a date
+/// and the accounts of the exchange differences. Without it (the crate is
+/// not built, or the module is not active) every document and bank line
+/// is in company currency, and a foreign one is refused.
+#[async_trait]
+pub trait CurrencyRates: Send + Sync {
+    /// Whether foreign currencies are on for the company: the module is
+    /// active.
+    async fn active(&self, conn: &mut PgConnection) -> RepositoryResult<bool>;
+    /// Whether the currency may be used on a new document: active for the
+    /// company.
+    async fn currency_active(&self, conn: &mut PgConnection, code: &str)
+    -> RepositoryResult<bool>;
+    /// The rate of `code` on `on` (units of `code` for one unit of the
+    /// company currency): the last one known on or before that day, with
+    /// its own date. None: no rate up to that day.
+    async fn rate_on(
+        &self,
+        conn: &mut PgConnection,
+        code: &str,
+        on: chrono::NaiveDate,
+    ) -> RepositoryResult<Option<(bigdecimal::BigDecimal, chrono::NaiveDate)>>;
+    /// The accounts of a realised exchange gain and loss (the pack's, set
+    /// in the currency settings).
+    async fn exchange_accounts(
+        &self,
+        conn: &mut PgConnection,
+    ) -> RepositoryResult<Option<ExchangeAccounts>>;
+}
+
+/// The accounts of realised exchange differences (Odoo: the gain and loss
+/// accounts of the exchange difference journal).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ExchangeAccounts {
+    pub gain: Uuid,
+    pub loss: Uuid,
+}
+
+static CURRENCY_RATES: OnceLock<Box<dyn CurrencyRates>> = OnceLock::new();
+
+/// Registers foreign currencies; a second call is ignored.
+pub fn register_currency_rates(hook: Box<dyn CurrencyRates>) {
+    let _ = CURRENCY_RATES.set(hook);
+}
+
+/// Foreign currencies, if built in.
+pub fn currency_rates() -> Option<&'static dyn CurrencyRates> {
+    CURRENCY_RATES.get().map(|hook| hook.as_ref())
+}
+
 static BANK_MATCHING: OnceLock<Box<dyn BankMatching>> = OnceLock::new();
 static PURCHASE_BILLS: OnceLock<Box<dyn PurchaseBills>> = OnceLock::new();
 static STOCK_MOVEMENTS: OnceLock<Box<dyn StockMovements>> = OnceLock::new();

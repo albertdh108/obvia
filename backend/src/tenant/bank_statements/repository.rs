@@ -654,6 +654,7 @@ fn entry_line(
         debit,
         credit,
         customer_id,
+        amount_currency: None,
     }
 }
 
@@ -1569,8 +1570,10 @@ impl BankStatementsRepository for PgPool {
             .await?;
             sqlx::query(
                 "INSERT INTO accounting_entry_lines
-                     (entry_id, line_no, account_id, description, debit, credit, customer_id)
-                 SELECT $1, line_no, account_id, description, credit, debit, customer_id
+                     (entry_id, line_no, account_id, description, debit, credit, customer_id,
+                      currency_code, amount_currency)
+                 SELECT $1, line_no, account_id, description, credit, debit, customer_id,
+                     currency_code, -amount_currency
                  FROM accounting_entry_lines WHERE entry_id = $2",
             )
             .bind(reversal.id)

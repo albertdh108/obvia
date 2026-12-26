@@ -580,6 +580,7 @@ async fn over_billing_is_refused_and_the_price_tolerance() {
         notes: String::new(),
         payment_reference: None,
         purchase_order_id: None,
+        currency: Default::default(),
         lines: vec![obvia::tenant::purchase_invoices::dto::PurchaseDraftLine {
             description: "Bout".into(),
             quantity: m("1"),
@@ -918,6 +919,7 @@ async fn vendor_prices_fill_the_line() {
                 date_end: end,
                 delay_days: Some(3),
                 sequence: None,
+                currency_code: String::new(),
             },
             USER,
         )
@@ -925,7 +927,7 @@ async fn vendor_prices_fill_the_line() {
         .unwrap();
     }
     for (quantity, expected) in [("1", "6"), ("10", "5"), ("60", "5")] {
-        let p = repo::propose_price(&mut conn, SUPPLIER, BOUT, &m(quantity), today())
+        let p = repo::propose_price(&mut conn, SUPPLIER, BOUT, &m(quantity), today(), None)
             .await
             .unwrap();
         assert_eq!(p.unit_price.normalized(), m(expected), "{quantity}");
@@ -1031,6 +1033,7 @@ async fn saving_a_bill_of_an_order_again_keeps_its_links() {
                 notes: input.notes.clone(),
                 payment_reference: input.payment_reference.clone(),
                 purchase_order_id: None,
+                currency: input.currency.clone(),
                 lines: input
                     .lines
                     .iter()

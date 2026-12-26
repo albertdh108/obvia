@@ -33,6 +33,7 @@ pub mod bank_statements;
 pub mod comments;
 pub mod currencies;
 pub mod customers;
+pub mod document_currency;
 #[cfg(feature = "be")]
 pub mod fiches_28150;
 pub mod fiscal_years;

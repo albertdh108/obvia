@@ -17,6 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::tenant::document_currency::{
+    DocumentTable, Resolved, company_nets, copy_currency, finalize_currency, store_draft,
+    with_amount_currency,
+};
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
@@ -140,6 +144,9 @@ static SELECT: LazyLock<String> = LazyLock::new(|| {
             as total_payable,
         oa.open_amount, oa.payment_status,
         (pd.id IS NOT NULL) as peppol_received,
+        p.currency_code::text AS currency_code, p.currency_rate, p.currency_rate_date,
+        p.currency_rate_manual, p.total_net_company, p.total_vat_company,
+        p.total_deductible_vat_company, p.total_company, oa.open_amount_company,
         CASE WHEN pd.ubl_total IS NOT NULL
                   AND pd.ubl_total <> CASE WHEN p.reverse_charge THEN coalesce(p.total_net, t.total_net)
                        ELSE coalesce(p.total, (t.total_net + t.total_vat)::NUMERIC(15, 2)) END
@@ -205,6 +212,26 @@ fn amounts(lines: &[PurchaseLine]) -> Vec<PurchaseLineAmounts> {
 
 pub(crate) fn totals_of(lines: &[PurchaseLine], reverse_charge: bool) -> PurchaseTotals {
     purchase_totals(&amounts(lines), reverse_charge)
+}
+
+/// The lines of a foreign document with their nets in company currency
+/// (the base of each tax converted once, docs/currency.md).
+pub fn company_lines(lines: &[PurchaseLine], rate: &BigDecimal) -> Vec<PurchaseLine> {
+    let nets = company_nets(
+        &lines
+            .iter()
+            .map(|l| (l.tax_id, l.net.clone()))
+            .collect::<Vec<_>>(),
+        rate,
+    );
+    lines
+        .iter()
+        .zip(nets)
+        .map(|(line, net)| PurchaseLine {
+            net,
+            ..line.clone()
+        })
+        .collect()
 }
 
 /// The cost per expense account as posted in `entry_id` (positive; the
@@ -476,6 +503,14 @@ impl PurchaseInvoicesRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, id, &draft.lines, None).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::PurchaseInvoices,
+            id,
+            draft.invoice_date,
+            &draft.currency,
+        )
+        .await?;
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -553,6 +588,16 @@ impl PurchaseInvoicesRepository for PgPool {
             .execute(&mut *tx)
             .await?;
         insert_lines(&mut tx, id, &draft.lines, credited_invoice_id).await?;
+        if credited_invoice_id.is_none() {
+            store_draft(
+                &mut tx,
+                DocumentTable::PurchaseInvoices,
+                id,
+                draft.invoice_date,
+                &draft.currency,
+            )
+            .await?;
+        }
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -626,10 +671,31 @@ impl PurchaseInvoicesRepository for PgPool {
         {
             return Ok(FinalizeOutcome::Rule(message));
         }
-        let mut totals = totals_of(&lines, head.reverse_charge);
+        let totals = totals_of(&lines, head.reverse_charge);
         if totals.vat.total.is_zero() {
             return Ok(FinalizeOutcome::ZeroTotal);
         }
+        // The currency and its rate on the invoice date (docs/currency.md):
+        // the entry is in company currency, the VAT calculated on the
+        // converted base of each rate. A credit note keeps the invoice's.
+        let (currency, foreign) = match finalize_currency(
+            &mut tx,
+            DocumentTable::PurchaseInvoices,
+            id,
+            head.invoice_date,
+        )
+        .await?
+        {
+            Resolved::Refused(message) => return Ok(FinalizeOutcome::Rule(message)),
+            Resolved::Company(c) => (c, false),
+            Resolved::Foreign(c) => (c, true),
+        };
+        let company = if foreign {
+            company_lines(&lines, &currency.rate)
+        } else {
+            lines.clone()
+        };
+        let mut company_totals = totals_of(&company, head.reverse_charge);
         if let Some(credited_id) = head.credited_invoice_id {
             // Locked so two credit notes of one invoice are checked one
             // after the other.
@@ -651,7 +717,8 @@ impl PurchaseInvoicesRepository for PgPool {
             if let Some(entry) = invoice_entry
                 && same_amounts(&lines, &invoice_lines)
             {
-                totals.costs = posted_costs(&mut tx, entry, false, &totals.costs).await?;
+                company_totals.costs =
+                    posted_costs(&mut tx, entry, false, &company_totals.costs).await?;
             }
             let others: Vec<Uuid> = sqlx::query_scalar(
                 "SELECT id FROM purchase_invoices
@@ -743,13 +810,23 @@ impl PurchaseInvoicesRepository for PgPool {
             deductible_vat,
             vat_payable,
         };
-        let entry_lines = entry_lines(
+        let mut entry_lines = entry_lines(
             credit_note,
             head.reverse_charge,
             head.supplier_id,
             accounts,
-            &totals,
+            &company_totals,
         );
+        if foreign {
+            let document = super::calc::entry_lines(
+                credit_note,
+                head.reverse_charge,
+                head.supplier_id,
+                accounts,
+                &totals,
+            );
+            with_amount_currency(&mut entry_lines, &document, &currency.code);
+        }
         let mut used: Vec<Uuid> = entry_lines.iter().map(|l| l.account_id).collect();
         used.sort();
         used.dedup();
@@ -827,6 +904,20 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(sub)
         .execute(&mut *tx)
         .await?;
+        if foreign {
+            sqlx::query(
+                "UPDATE purchase_invoices SET total_net_company = $2, total_vat_company = $3,
+                     total_deductible_vat_company = $4, total_company = $5
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(&company_totals.vat.total_net)
+            .bind(&company_totals.vat.total_vat)
+            .bind(&company_totals.total_deductible_vat)
+            .bind(&company_totals.vat.total)
+            .execute(&mut *tx)
+            .await?;
+        }
         record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)
@@ -886,6 +977,16 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(id)
         .bind(credit_id)
         .execute(&mut *tx)
+        .await?;
+        // The rate of the invoice: the two net to zero in company currency.
+        copy_currency(
+            &mut tx,
+            DocumentTable::PurchaseInvoices,
+            id,
+            DocumentTable::PurchaseInvoices,
+            credit_id,
+            true,
+        )
         .await?;
         tx.commit().await?;
         Ok(CreditOutcome::Created(credit_id))

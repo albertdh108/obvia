@@ -94,6 +94,13 @@ pub struct OrderInput {
     pub notes: String,
     #[serde(default)]
     pub lines: Vec<OrderLineInput>,
+    /// ISO 4217 code of the order currency; empty: unchanged (a new order:
+    /// the company currency). Added in 0.38 (docs/currency.md).
+    #[serde(default)]
+    pub currency_code: String,
+    /// A rate agreed with the supplier; empty: the rate of the table.
+    #[serde(default)]
+    pub currency_rate: String,
 }
 
 /// `{ id, to }`: e-mail the request for quotation or the order; `to`
@@ -173,6 +180,9 @@ pub struct PriceQuery {
     pub quantity: Option<String>,
     /// The order date; empty: today.
     pub date: Option<NaiveDate>,
+    /// The order currency; empty: the company's (docs/currency.md).
+    #[serde(default)]
+    pub currency_code: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, utoipa::IntoParams)]
@@ -204,6 +214,9 @@ pub struct SupplierPriceInput {
     pub delay_days: Option<i32>,
     #[serde(default)]
     pub sequence: Option<i32>,
+    /// The currency of the price; empty: the company's.
+    #[serde(default)]
+    pub currency_code: String,
 }
 
 #[derive(Clone, Debug, Deserialize, utoipa::ToSchema)]

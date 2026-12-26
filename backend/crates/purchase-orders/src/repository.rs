@@ -165,14 +165,19 @@ pub async fn save_settings(conn: &mut PgConnection, input: &SettingsInput) -> R<
     settings(conn).await
 }
 
+/// A unit cost of the order currency in company currency, four decimals.
+pub fn company_unit_cost(unit_price: &BigDecimal, rate: &BigDecimal) -> BigDecimal {
+    if rate == &BigDecimal::from(1) {
+        return unit_price.clone();
+    }
+    obvia::tenant::document_currency::convert(unit_price, rate, 4)
+}
+
 /// The company's currency: the pack's; euro without a pack.
 pub async fn company_currency(conn: &mut PgConnection) -> R<String> {
-    Ok(obvia::countries::pack_for(conn)
+    obvia::tenant::document_currency::company_currency(conn)
         .await
-        .map_err(E::Repository)?
-        .setup()
-        .map(|s| s.currency.clone())
-        .unwrap_or_else(|| "EUR".to_string()))
+        .map_err(E::Repository)
 }
 
 // ---------------------------------------------------------- vendor prices
@@ -263,14 +268,18 @@ pub async fn save_supplier_price(
     if !errors.is_empty() {
         return Err(E::Fields(Value::Object(errors)));
     }
-    let currency = company_currency(conn).await?;
+    let currency = match input.currency_code.trim() {
+        "" => company_currency(conn).await?,
+        code => code.to_ascii_uppercase(),
+    };
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO purchase_supplier_prices (id, supplier_id, product_id, vendor_code, vendor_name,
              min_qty, price, discount_percent, currency_code, date_start, date_end, delay_days,
              sequence, created_by_id)
          VALUES (coalesce($1, uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
          ON CONFLICT (id) DO UPDATE SET supplier_id = $2, product_id = $3, vendor_code = $4,
-             vendor_name = $5, min_qty = $6, price = $7, discount_percent = $8, date_start = $10,
+             vendor_name = $5, min_qty = $6, price = $7, discount_percent = $8,
+             currency_code = $9, date_start = $10,
              date_end = $11, delay_days = $12, sequence = $13, updated_at = now()
          RETURNING id",
     )
@@ -315,8 +324,10 @@ pub async fn propose_price(
     product_id: Uuid,
     quantity: &BigDecimal,
     date: NaiveDate,
+    currency: Option<&str>,
 ) -> R<PriceProposal> {
-    let currency = company_currency(conn).await?;
+    let company = company_currency(conn).await?;
+    let currency = currency.map(str::to_string).unwrap_or(company.clone());
     let rows: Vec<(
         Uuid,
         Uuid,
@@ -372,13 +383,25 @@ pub async fn propose_price(
             description: name,
         });
     }
-    // No vendor price: the product's cost of the stock valuation.
-    let cost: Option<BigDecimal> =
+    // No vendor price: the product's cost of the stock valuation, in the
+    // order currency at the rate of the day (none without a rate).
+    let mut cost: Option<BigDecimal> =
         sqlx::query_scalar("SELECT cost FROM stock_valuation_products WHERE product_id = $1")
             .bind(product_id)
             .fetch_optional(&mut *conn)
             .await
             .map_err(db)?;
+    if currency != company {
+        let rate = obvia::tenant::document_currency::indicative_rate(conn, &currency, date)
+            .await
+            .map_err(E::Repository)?;
+        cost = match (cost, rate) {
+            (Some(cost), Some((rate, _))) => Some(
+                obvia::tenant::document_currency::to_document(&cost, &rate, 4),
+            ),
+            _ => None,
+        };
+    }
     Ok(PriceProposal {
         unit_price: cost.unwrap_or_default(),
         discount_percent: BigDecimal::zero(),
@@ -402,8 +425,9 @@ pub fn order_select() -> String {
     format!(
         "SELECT o.id, o.number, o.year, {num} AS display_number,
             o.supplier_id, c.name AS supplier_name, c.email AS supplier_email,
-            o.order_date, o.planned_date, o.vendor_reference, o.payment_days, o.currency_code,
-            o.language, o.warehouse_id, w.name AS warehouse_name, o.status,
+            o.order_date, o.planned_date, o.vendor_reference, o.payment_days,
+            o.currency_code::text AS currency_code, o.currency_rate, o.currency_rate_date,
+            o.currency_rate_manual, o.language, o.warehouse_id, w.name AS warehouse_name, o.status,
             CASE WHEN o.status IN ('purchase', 'done') THEN 'order'
                  WHEN o.status = 'cancel' THEN 'cancel' ELSE 'rfq' END AS stage,
             CASE WHEN NOT EXISTS (SELECT 1 FROM purchase_receipts r
@@ -597,6 +621,20 @@ async fn complete_lines(
         return Err(E::Rule(NO_LINES));
     }
     let defaults = settings(conn).await?;
+    // The currency of the prices: as sent, else the stored order's.
+    let currency: Option<String> = match input.currency_code.trim() {
+        "" => match input.id {
+            Some(id) => sqlx::query_scalar(
+                "SELECT currency_code::text FROM purchase_orders WHERE id = $1",
+            )
+            .bind(id)
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(db)?,
+            None => None,
+        },
+        code => Some(code.to_ascii_uppercase()),
+    };
     let mut rows = Vec::new();
     let mut errors: Vec<Value> = Vec::new();
     for line in &input.lines {
@@ -624,7 +662,17 @@ async fn complete_lines(
         }
         let mut proposal = None;
         if let (Some(product), Some(q)) = (line.product_id, &quantity) {
-            proposal = Some(propose_price(conn, input.supplier_id, product, q, order_date).await?);
+            proposal = Some(
+                propose_price(
+                    conn,
+                    input.supplier_id,
+                    product,
+                    q,
+                    order_date,
+                    currency.as_deref(),
+                )
+                .await?,
+            );
         }
         let unit_price = match decimal(&line.unit_price, 11, 4) {
             Ok(Some(p)) => Some(p),
@@ -893,7 +941,34 @@ pub async fn save_order(
         }
     };
     insert_lines(conn, id, &rows).await?;
+    let mut fields = Map::new();
+    let currency = obvia::tenant::document_currency::parse_currency_input(
+        &input.currency_code,
+        &input.currency_rate,
+        &mut fields,
+    );
+    if !fields.is_empty() {
+        return Err(E::Fields(Value::Object(fields)));
+    }
+    obvia::tenant::document_currency::store_draft(
+        conn,
+        obvia::tenant::document_currency::DocumentTable::PurchaseOrders,
+        id,
+        order_date,
+        &currency,
+    )
+    .await
+    .map_err(rule_or_db)?;
     Ok(id)
+}
+
+/// A rule of the core (a currency the company cannot use) as a rule of
+/// this module.
+fn rule_or_db(e: obvia::common::error::RepositoryError) -> E {
+    match e {
+        obvia::common::error::RepositoryError::VatRule(m) => E::Rule(m),
+        e => E::Repository(e),
+    }
 }
 
 /// Deletes a cancelled order (Odoo: an order is cancelled before it is
@@ -1010,6 +1085,26 @@ async fn approve_now(
     today: NaiveDate,
     sub: Uuid,
 ) -> R<()> {
+    // The rate of the order date (or the agreed one) is fixed now: the
+    // receipts value the goods at it (docs/currency.md).
+    let order_date: NaiveDate =
+        sqlx::query_scalar("SELECT order_date FROM purchase_orders WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db)?;
+    if let obvia::tenant::document_currency::Resolved::Refused(message) =
+        obvia::tenant::document_currency::finalize_currency(
+            conn,
+            obvia::tenant::document_currency::DocumentTable::PurchaseOrders,
+            id,
+            order_date,
+        )
+        .await
+        .map_err(E::Repository)?
+    {
+        return Err(E::Rule(message));
+    }
     sqlx::query(
         "UPDATE purchase_orders SET status = $2, confirmed_at = now(), approved_by_id = $3,
              updated_at = clock_timestamp()
@@ -1549,9 +1644,14 @@ pub async fn validate(
     for line in &lines {
         let (inventory_id, available) =
             stock_record(conn, line.product_id, warehouse_id, sub).await?;
-        let (tax_id, unit_price, discount): (Uuid, BigDecimal, BigDecimal) = sqlx::query_as(
-            "SELECT tax_id, unit_price, discount_percent FROM purchase_order_lines WHERE id = $1",
-        )
+        // The cost in company currency at the rate of the order
+        // (docs/currency.md): its FIFO layer is in company currency.
+        let (tax_id, unit_price, discount, rate): (Uuid, BigDecimal, BigDecimal, BigDecimal) =
+            sqlx::query_as(
+                "SELECT l.tax_id, l.unit_price, l.discount_percent, o.currency_rate
+                 FROM purchase_order_lines l JOIN purchase_orders o ON o.id = l.purchase_order_id
+                 WHERE l.id = $1",
+            )
         .bind(line.purchase_order_line_id)
         .fetch_one(&mut *conn)
         .await
@@ -1583,7 +1683,10 @@ pub async fn validate(
             )
             .bind(inventory_id)
             .bind(&line.quantity)
-            .bind(engine::net_unit_price(&unit_price, &discount))
+            .bind(company_unit_cost(
+                &engine::net_unit_price(&unit_price, &discount),
+                &rate,
+            ))
             .bind(MOVEMENT_REFERENCE)
             .bind(input.id)
             .bind(tax_id)
@@ -1835,6 +1938,11 @@ pub async fn bill_draft(
         payment_reference: None,
         purchase_order_id: Some(order_id),
         lines: draft_lines,
+        // The order's currency; the rate of the bill date (docs/currency.md).
+        currency: obvia::tenant::document_currency::CurrencyInput {
+            code: Some(order.currency_code.clone()),
+            rate: None,
+        },
     })
 }
 

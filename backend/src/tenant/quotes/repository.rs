@@ -17,6 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
@@ -99,7 +100,9 @@ static QUOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
                 as sales_order_display_number,
             coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
             q.created_at, q.updated_at,
-            t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total
+            t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total,
+            q.currency_code::text AS currency_code, q.currency_rate, q.currency_rate_date,
+            q.currency_rate_manual
         FROM quotes q
         JOIN customers c ON c.id = q.customer_id
         LEFT JOIN users u ON u.id = q.created_by_id
@@ -172,6 +175,7 @@ impl QuotesRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
+        store_draft(&mut tx, DocumentTable::Quotes, id, draft.date, &draft.currency).await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)
@@ -197,6 +201,7 @@ impl QuotesRepository for PgPool {
             return Err(sqlx::Error::RowNotFound.into());
         }
         replace_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
+        store_draft(&mut tx, DocumentTable::Quotes, id, draft.date, &draft.currency).await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)
@@ -311,6 +316,15 @@ impl QuotesRepository for PgPool {
             id,
             LineTable::Invoice,
             invoice_id,
+        )
+        .await?;
+        copy_currency(
+            &mut tx,
+            DocumentTable::Quotes,
+            id,
+            DocumentTable::Invoices,
+            invoice_id,
+            false,
         )
         .await?;
         sqlx::query(

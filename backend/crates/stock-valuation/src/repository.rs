@@ -1153,6 +1153,7 @@ fn line(
         debit,
         credit,
         customer_id: None,
+        amount_currency: None,
     }
 }
 

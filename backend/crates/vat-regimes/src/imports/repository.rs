@@ -193,6 +193,7 @@ pub fn entry_lines(
             debit: vat.clone(),
             credit: BigDecimal::zero(),
             customer_id: None,
+            amount_currency: None,
         },
         JournalEntryLineInput {
             account_id: credit_account,
@@ -200,6 +201,7 @@ pub fn entry_lines(
             debit: BigDecimal::zero(),
             credit: vat.clone(),
             customer_id: credit_contact,
+            amount_currency: None,
         },
     ]
 }

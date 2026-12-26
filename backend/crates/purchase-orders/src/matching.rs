@@ -83,7 +83,12 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<MatchResult> {
         Uuid,
         BigDecimal,
     )> = sqlx::query_as(
-        "SELECT il.id, il.purchase_invoice_id, il.quantity, il.unit_price, pi.invoice_date,
+        // A bill in another currency: its price in company currency at the
+        // bill's rate, against the layer's cost at the order's rate.
+        "SELECT il.id, il.purchase_invoice_id, il.quantity,
+                    CASE WHEN pi.currency_rate = 1 THEN il.unit_price
+                         ELSE round(il.unit_price / pi.currency_rate, 4) END AS unit_price,
+                    pi.invoice_date,
                     il.purchase_order_line_id,
                     coalesce((SELECT sum(d.quantity) FROM purchase_price_differences d
                               WHERE d.purchase_invoice_line_id = il.id), 0) AS matched

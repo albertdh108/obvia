@@ -297,6 +297,7 @@ fn redraft(full: &InvoiceFull, customer: Uuid, goods: &str) -> DocumentDraft {
         second_date: date("2027-04-20"),
         language: "nl".to_string(),
         notes: String::new(),
+        currency: Default::default(),
         lines: full
             .lines
             .iter()
@@ -735,6 +736,7 @@ async fn sales_orders_on_a_database() {
         second_date: date("2027-04-08"),
         language: "fr".to_string(),
         notes: String::new(),
+        currency: Default::default(),
         lines: vec![SalesLineInput {
             product_id: None,
             service_id: None,

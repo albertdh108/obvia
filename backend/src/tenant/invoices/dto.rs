@@ -52,6 +52,14 @@ pub struct InvoiceInputHelper {
     pub notes: String,
     #[serde(default)]
     pub lines: Vec<SalesLineHelper>,
+    /// ISO 4217 code of the document currency; empty: unchanged (a new
+    /// document: the company currency). Added in 0.38 (docs/currency.md).
+    #[serde(default)]
+    pub currency_code: String,
+    /// A rate agreed with the customer (units of the document currency for
+    /// one unit of the company currency); empty: the rate of the table.
+    #[serde(default)]
+    pub currency_rate: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -69,6 +77,8 @@ impl TryFrom<InvoiceInputHelper> for InvoiceInput {
             language: &value.language,
             notes: &value.notes,
             lines: &value.lines,
+            currency_code: &value.currency_code,
+            currency_rate: &value.currency_rate,
         })
         .map(InvoiceInput)
     }

@@ -639,6 +639,7 @@ impl VatReturnsRepository for PgPool {
                     zero.clone()
                 },
                 customer_id: None,
+                amount_currency: None,
             };
             let mut lines: Vec<JournalEntryLineInput> =
                 balances.iter().map(|(a, b)| line(*a, b)).collect();
@@ -650,6 +651,7 @@ impl VatReturnsRepository for PgPool {
                     debit,
                     credit,
                     customer_id: None,
+                    amount_currency: None,
                 };
             if net < zero {
                 // More VAT owed than deductible: the rest is owed.
