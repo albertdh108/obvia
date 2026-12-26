@@ -111,7 +111,9 @@ a contact created through `/api/v1` twice with one idempotency key (the
 second is a replay), a route outside version 1 (404) and one never open
 to keys (403); the signed `contact.created` event received and its
 signature checked (`allow_local_webhooks` and a delivery job every second
-in the E2E configuration); last, a CSV of three contacts imported on the
+in the E2E configuration); the same key through the MCP server (`mcp.md`):
+refused until MCP is on for the integration, then its read tools listed,
+`customers_list` called and the write tool refused; last, a CSV of three contacts imported on the
 data import screen (`migration.md`): suggested mapping, test, import (two
 new, one matched by its VAT number and updated), and the same file again
 unchanged.

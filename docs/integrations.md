@@ -12,6 +12,7 @@ version of the API (`/api/v1`), and hears about changes through
 | Idempotency keys | this page, "Idempotency" |
 | Webhooks | [webhooks.md](webhooks.md) |
 | Full data export | [data-export.md](data-export.md) |
+| AI assistants (MCP) with the same keys | [mcp.md](mcp.md), [ADR 0020](adr/0020-mcp-server.md) |
 | Screen | Settings > Integraties (`/integraciok`), Settings > Data export (`/adat-export`) |
 
 Functional reference: Odoo Community "API Keys" (`res.users.apikeys`,
@@ -196,6 +197,8 @@ Every value is optional; the defaults are shown.
 | `idempotency_keys` | `20261228100000_idempotency` | stored answers, swept after the TTL |
 | `outbox_events`, `webhook_subscriptions`, `webhook_deliveries` | `20261228110000_outbox_webhooks` | the outbox, the webhooks (secret sealed with `[secrets] key`), the delivery log |
 | `data_exports` | `20261228120000_data_exports` | export jobs |
+
+The MCP server adds `mcp_settings` (`20261231090000_mcp`, [mcp.md](mcp.md)).
 
 All four migrations only add tables, columns with defaults and triggers;
 existing rows are untouched. The triggers write an outbox row only when an

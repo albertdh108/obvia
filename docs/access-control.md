@@ -481,8 +481,8 @@ UPDATE and DELETE, as ADR 0004), `uuidv7` ids.
 | Field | Content |
 |---|---|
 | `at` | time |
-| `actor_user_id` | who; null for migration and system, with `actor_kind` (user, migration, instance_admin, system, later mcp) |
-| `event` | role_created, role_changed, role_deleted, role_granted, role_revoked, scope_changed, member_invited, member_joined, member_removed, member_blocked, recovery_grant, denied, sod_refused |
+| `actor_user_id` | who; null for migration and system, with `actor_kind` (user, migration, instance_admin, system, integration); a call through the MCP server is an integration entry with `"channel": "mcp"` in `detail` |
+| `event` | role_created, role_changed, role_deleted, role_granted, role_revoked, scope_changed, member_invited, member_joined, member_removed, member_blocked, recovery_grant, denied, sod_refused; since point 9 and 11 also the integration, key, webhook, export and import events and `mcp_tool_call` (a write tool call through MCP, `mcp.md`) |
 | `subject_user_id`, `role_id` | where it applies |
 | `detail` | JSON: for changes the permissions added and removed; for a refusal the route template (`/api/vat_returns/close`, never the query string or body), method and the missing permission |
 | `request_id` | correlation with the server log |
@@ -513,13 +513,19 @@ rules.
 | Screens | `useCan` and the sidebar filter in `vitest`; a browser test with a verkoper and an auditor |
 | Migration | owner, member, accountant, unknown value and a company without owner, each on a test database; a second run changes nothing |
 
-AI and MCP (later): an MCP server or AI assistant acts for a user, with that
-user's token and through the same routes, or in process through the same
-`authorize(access, permission)` function. It never has a path around the
-checks. Each MCP tool declares its `Permission`; the matrix test includes
-the tool list, the tool list shown to the model is filtered by the user's
-permissions, and its actions are logged with `actor_kind = mcp`. An agent
-token may be narrower than the user (a subset of permissions), never wider.
+AI and MCP (built 26 Dec 2026, [mcp.md](mcp.md), ADR 0020, decision 34
+proposed): an AI assistant works through the MCP server at `/mcp` with the
+API key of an integration, never with a person's token. Each tool is an
+operation of `/api/v1` and declares that route's permission; a tool call
+is dispatched in process through the router of version 1, so the route's
+permission layer, module gate, forbidden areas and idempotency decide, as
+for the API. It never has a path around the checks. The tool list shown
+to the model is filtered by the same check (`crates/app/src/tests/mcp.rs`
+compares it with the routes for every standard role, key scope set,
+inactive app and write setting); refusals are logged as the
+integration's with `"channel": "mcp"`, write tool calls as
+`mcp_tool_call`. What the assistant may do is what the key may: narrower
+than its integration's roles, never wider.
 
 ## Steps
 
@@ -538,7 +544,7 @@ unchanged. R0-R3 come before a company gets a second user (backlog 5).
 | R5 | Scopes per journal and per warehouse: repository filters, 404 outside scope, tests | medium |
 | R6 | Purchase invoice approval (open point of 3 Dec 2026) with segregation of duties as a company setting; SQL test script | medium |
 | R7 | Systeembeheerder screens: companies, users, the self-service setting shown (the setting itself is in the config since R2), recovery visible | small |
-| later | payment authorisation and IBAN confirmation (with pain.001); MCP tools on the same checks; scopes per legal entity, department, project when those exist; roles for production and projects when those modules exist | |
+| later | payment authorisation and IBAN confirmation (with pain.001); scopes per legal entity, department, project when those exist; roles for production and projects when those modules exist | |
 
 ### R0 as built (17 Dec 2026)
 
@@ -748,6 +754,7 @@ no second factor); its API keys are its only way in.
 | Every request of a key goes through the same permission layer, module gate and refusal audit as a user's; the audit log shows the integration (`actor_kind = 'integration'`, its name) | `access::check`, `record_denied` |
 | A revoked key stays revoked; a key never changes what it grants | trigger `api_keys_guard` |
 | A key works only on the frozen operations of `/api/v1`; under `/api` it is refused with 403 `api_key_only_v1` before it is looked up | `integrations::keys::only_on_v1`, `internal_layers` |
+| Through the MCP server (`/mcp`, [mcp.md](mcp.md)) a key does exactly what it does on `/api/v1`: every tool call goes through the route of its operation; MCP and its write tools are off per integration until the bedrijfsbeheerder turns them on (decision 34, proposed) | `obvia-mcp` (`transport::dispatch`), `crates/app/src/tests/mcp.rs` |
 
 ## Open questions
 
@@ -801,3 +808,4 @@ All 20 approved by the owner as recommended, 17 Dec 2026 (ADR 0016); decision 21
 | 31 | Rights for purchase orders and receipts (modules purchase_orders and receipts, [purchase-orders.md](purchase-orders.md)) | Approved by the owner, 25 Dec 2026. Aankoper: purchase_orders V C U D P E Ad (requests for quotation, confirm, send, cancel, lock, vendor prices, settings) but not A: approving an order above the approval amount is for the financieel directeur or the bedrijfsbeheerder; receipts all. Magazijnmedewerker: receipts V C U P (set quantities, validate, make a return; no delete), no purchase_orders: he sees no prices (receipts carry none, checked by a test on every receipt route). Boekhouder: purchase_orders V E and receipts V E, plus the bill matching through his purchase_invoices rights (`to_bill`, `link_bill`, `match`, `bill_match`); this deviates from the catalogue rule of decision 26 (the boekhouder holds all), because confirming orders and receiving goods is not bookkeeping. Financieel directeur: all on both. Auditor and externe accountant: V E on both. Bedrijfsbeheerder: all. Verkoper: none. purchase_orders.view is only given with purchase_invoices.view (checked by the roles test). The purchase settings need administer; changing the approval of orders in them (approval on or off, the amount) also needs purchase_orders.approve, so only the financieel directeur and the bedrijfsbeheerder change it (approved by the owner, 25 Dec 2026; checked in the handler and by the test `only_who_may_approve_changes_the_approval_of_orders`) |
 | 32 | Integrations, API keys and the full data export: who manages them, what may a key hold at most, who may export everything? | **Approved by the owner, 25 Dec 2026**, as proposed, with (d) and (e). (a) Only the bedrijfsbeheerder manages integrations, API keys and webhooks (module integrations, view and administer), like decision 30: no other standard role holds it (checked by the roles test); a custom role only if the bedrijfsbeheerder grants it. (b) An integration holds roles of the company, never the bedrijfsbeheerder; a key holds scopes within its integration's roles and at most every pair except users (all), integrations (all), company.administer and data_export (all); whatever its scopes it never reaches two-factor, self-service, instance or named-company routes. (c) The full data export (module data_export, view and export): the bedrijfsbeheerder and the externe accountant (read-only, as his role); not the boekhouder (this deviates from the catalogue rule of decision 26, as decision 31 did), the auditor or any other role, and never a key. Lid (overgang) gets neither module (nobody gains rights). (d) Owner, 25 Dec 2026: the export of anyone but the bedrijfsbeheerder (the externe accountant) leaves out `users` (names, e-mail addresses, phone numbers) and `access_audit` (the access log); the bedrijfsbeheerder's export has them; every export strips the user name, password, query string and fragment of webhook URLs (`data-export.md`, "Scope"). (e) Review of 25 Dec 2026: an API key works only on the operations of `/api/v1`; under `/api` (the screens' routes) it is refused with 403 `api_key_only_v1`. Defaults approved: 600 requests per minute per key, idempotency 24 hours, webhook timeout 10 s, 8 attempts, export link 24 hours |
 | 33 | The data import (module data_import, [migration.md](migration.md)): who may bring data into a company from a file or Odoo? | **Approved by the owner, 25 Dec 2026**, as proposed. (a) Bedrijfsbeheerder (every permission) and boekhouder (decision 26: every module, also later ones): all, including the Odoo connections (administer). (b) Financieel directeur and auditor: view (the history and the reports, as they read the rest). (c) Externe accountant, verkoper, aankoper, magazijnmedewerker: none; lid (overgang): none (nobody gains rights, as decision 32). (d) Never an API key (`forbidden_for_keys`). (e) On top of data_import, each target needs the permissions of what it writes (contacts, products, accounts and opening_balances create and update; stock create and stock_valuation post; purchase_invoices create), checked when the job is made and when it runs, so the import is never a way around a role. (f) An execute needs `post` besides `create`, so a custom role can prepare and test without importing |
+| 34 | The MCP server (app mcp, [mcp.md](mcp.md), ADR 0020): who lets an AI assistant in, and with what? | **Proposed, for the owner.** (a) Only the bedrijfsbeheerder turns MCP on or off for an integration, and separately its write tools (`PUT /api/mcp/settings/update` needs integrations.administer, which only he holds, decision 32); who holds integrations.view sees the settings. (b) MCP adds no right: an assistant uses an integration's API key and gets exactly what that key gets on `/api/v1` (its scopes within its integration's roles), through the same routes; a person's login token is not accepted. (c) Keys never reach the forbidden areas (decision 32 (b), `forbidden_for_keys`), so neither does MCP; there is no tool for them. (d) MCP is off for every integration, and the write tools are off, until he turns them on; write tools only with MCP on. (e) The app `mcp` is active for every company by default (as every app, owner 24 Dec 2026) and needs the app Integraties; without an integration with MCP on, it does nothing. (f) Every write tool call is in the audit log (`mcp_tool_call`), every refusal as the integration's with channel mcp. Defaults to confirm: 25 records per page, at most 100, 256 KiB per result |

@@ -192,7 +192,7 @@ upstream migration (`20261201111204`) sits between two fork migrations. See
 | Passwords | argon2 |
 | Tokens | short JWT access token in the `Authorization` header (`require_auth` in `manager/auth/middleware.rs`); refresh token in a cookie on the `/t` path, with families and revocation (`refresh_tokens` table) |
 | Second factor | TOTP (`totp-rs`), optional per user |
-| Other programs | API keys of integrations (`Authorization: Bearer obv_...`, `integrations::keys::resolve`), turned into the same `Claims` as a login, narrowed to the key's scopes; `/api/v1` is a frozen subset of the routes (ADR 0018); `integrations.md` |
+| Other programs | API keys of integrations (`Authorization: Bearer obv_...`, `integrations::keys::resolve`), turned into the same `Claims` as a login, narrowed to the key's scopes; `/api/v1` is a frozen subset of the routes (ADR 0018); `integrations.md`. AI assistants use the same keys at `/mcp` (MCP server, crate `obvia-mcp`, ADR 0020), whose tools are dispatched through the routes of `/api/v1`; `mcp.md` |
 | Abuse | rate limits from the account event log on authentication events (`rate_limit_by_event_*` in `manager/auth/service.rs`) |
 | Authorisation inside a company | none: `user_tenants.role` is stored ("owner", "member") but no handler checks it. Every member of a company can post entries, close a VAT period, close a fiscal year and change settings |
 
@@ -379,6 +379,7 @@ of it in the code; **planned** = designed or agreed, no code.
 | Country packs | A2-A8, onboarding, NL/DE/FR data | planned | |
 | EU layer | VIES, RF reference, ECB rates, OSS, SAF-T, ViDA, GDPR export/erase | planned | |
 | Integrations | API keys, `/api/v1` with OpenAPI and breaking-change check, idempotency keys, webhooks from a transactional outbox, full data export | implemented | `integrations.md`, `webhooks.md`, `data-export.md`; decision 32 approved by the owner (25 Dec 2026), ADR 0018 proposed |
+| MCP server | `/mcp` for AI assistants: the operations of version 1 as tools, with the integration's key; MCP and write tools per integration | implemented | `mcp.md`; decision 34 and ADR 0020 proposed |
 | Other | multi-currency documents | planned | EUR only |
 | Other | roles and permissions inside a company | planned (not designed) | role column unused |
 | Other | retention periods | planned | phase A records them as data, enforcement later |

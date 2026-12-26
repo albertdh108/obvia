@@ -18,6 +18,7 @@ defaults and how the state is enforced.
 | `purchase_orders` | Purchase orders, receipts and three-way matching | – | – | active | `purchase-orders` (crate `obvia-purchase-orders`, needs `stock-valuation` in the build; the price difference is booked only when `stock_valuation` is active) |
 | `vat_regimes` | Import declarations (VAT regimes) | – | – | active | `vat-regimes` (crate `obvia-vat-regimes`) |
 | `integrations` | Integrations: API keys, webhooks (`integrations.md`) | – | – | active | `integrations` (crate `obvia-integrations`; the key layer, version 1, idempotency and the outbox triggers are in the core); when not active, every key is refused (401) and the webhook job skips the company |
+| `mcp` | MCP server for AI assistants (`mcp.md`) | `integrations` | – | active | `mcp` (crate `obvia-mcp`, needs `integrations` in the build); when not active, `/mcp` refuses every request (403 `module_inactive`); MCP itself is off per integration until the bedrijfsbeheerder turns it on |
 | `data_import` | Data import from files and Odoo (`migration.md`) | – | – | active | `migration` (crate `obvia-migration`; its stock target needs `stock-valuation`, its UBL target `peppol` in the build, and the modules `stock_valuation` and `peppol` active); never reached by an API key |
 | `peppol` | Peppol sending and receiving | – | – | active | core feature `peppol` |
 | `be_intervat` | Intervat XML (VAT return, listings) | – | BE | active | core feature `be-intervat` |

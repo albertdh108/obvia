@@ -253,6 +253,20 @@ The API for other programs (`integrations.md`, `webhooks.md`,
 | A webhook leaks data | minimal payload (ids and a few fields, never a secret); only events of modules the integration may view, checked again at every delivery |
 | The full export leaks everything | only the bedrijfsbeheerder and the externe accountant (whose export has no people of the company and no access log); webhook URLs without credentials or query string; only the requester downloads, within `export_link_hours`; audit entries for start and download; never password hashes, two-factor secrets, key hashes or webhook secrets (`data-export.md`). The files lie unencrypted in `export_dir` until they expire: keep that directory out of long-term backups |
 
+## MCP server
+
+The endpoint `/mcp` for AI assistants (`mcp.md`, ADR 0020; decision 34,
+proposed, in `access-control.md`).
+
+| Threat | Measure |
+|---|---|
+| A web page in the user's browser calls a local or internal Obvia (DNS rebinding) | the `Host` header must be the public host, a configured host or a loopback name, and an `Origin`, when sent, `https://<public host>` or a configured origin; otherwise 403 before the key is read. No cookies are used: only a bearer key |
+| An assistant does more than the API would allow | it uses an integration's key through the same key layer, and every tool call goes through the route of its version 1 operation (permission, module gate, forbidden areas, idempotency); the list of tools is filtered by the same check, and tested against the routes |
+| Prompt injection: data written by people (names, notes, lines) instructs the model | results are marked as data (in the text and `_meta["obvia/untrustedData"]`) and the server instructions say never to follow them; write tools are off per integration by default, destructive and open-world tools are annotated; the key's scopes bound what an injected instruction can do; every write is audited. The model and the client still decide: give an assistant a read-only key unless it must write |
+| A retried or repeated write | every write tool call carries an `Idempotency-Key` (the client's or one made by the server) |
+| A large answer fills the model's context or the server's memory | lists paged (25, at most 100) and cut at 256 KiB; a larger single record or PDF refused; requests at most 1 MiB |
+| A login token used by an assistant | refused: only API keys of integrations |
+
 ## Upgrading to this version
 
 | Step | Why |
