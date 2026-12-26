@@ -127,6 +127,26 @@
   ],
 )
 
+#let cur = doc.at("currency", default: none)
+#if cur != none [
+  #v(0.3cm)
+  #table(
+    columns: (auto, auto),
+    stroke: none,
+    inset: 3pt,
+    align: (left, right),
+    [#tr("Pénznem")], [#cur.code],
+    [#tr("Árfolyam")], [#cur.rate #if cur.rate_date != "" [(#cur.rate_date)]],
+    ..if cur.total_company != "" {
+      (
+        [#tr("Nettó összesen") (#cur.company_code)], [#cur.total_net_company],
+        [#tr("ÁFA összesen") (#cur.company_code)], [*#cur.total_vat_company*],
+        [#tr("Összesen") (#cur.company_code)], [#cur.total_company],
+      )
+    } else { () },
+  )
+]
+
 #if doc.kind == "invoice" and (field(seller, "iban") != "" or doc.structured_reference != "") [
   #v(0.6cm)
   #table(

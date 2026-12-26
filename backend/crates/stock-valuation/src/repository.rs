@@ -1014,15 +1014,13 @@ pub async fn run(conn: &mut PgConnection, sub: Uuid) -> R<RunResult> {
     let mut valued = 0;
     if start.is_some() {
         let day = movement_day(conn).await?;
-        // The company's currency: the pack's; a company of unknown country
-        // (before the packs) counts in euro, as its bank statements do.
+        // The company currency (`company_currency`, set from the pack;
+        // euro for a company of before the packs). Receipts of purchase
+        // orders in another currency come converted at the order's rate.
         let currency = Some(
-            obvia::countries::pack_for(conn)
+            obvia::tenant::document_currency::company_currency(conn)
                 .await
-                .map_err(E::Repository)?
-                .setup()
-                .map(|s| s.currency.clone())
-                .unwrap_or_else(|| "EUR".to_string()),
+                .map_err(E::Repository)?,
         );
         // Products whose movement failed: their later movements wait (the
         // order matters for FIFO), the other products go on.

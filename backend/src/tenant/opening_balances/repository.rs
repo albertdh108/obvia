@@ -140,7 +140,8 @@ pub async fn state_on(
             sqlx::query_as::<_, OpeningBalanceLine>(
                 "SELECT l.id, l.account_id, a.code AS account_code, a.name AS account_name,
                         l.customer_id AS contact_id, c.name AS contact_name, l.debit, l.credit,
-                        l.document_number, l.document_date, l.due_date, l.payment_reference
+                        l.document_number, l.document_date, l.due_date, l.payment_reference,
+                        l.currency_code::TEXT AS currency_code, l.amount_currency
                  FROM opening_balance_lines l
                  JOIN accounting_accounts a ON a.id = l.account_id
                  LEFT JOIN customers c ON c.id = l.customer_id
@@ -199,8 +200,9 @@ pub async fn save_on(
         sqlx::query(
             "INSERT INTO opening_balance_lines
                  (opening_balance_id, line_no, account_id, customer_id, debit, credit,
-                  document_number, document_date, due_date, payment_reference)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+                  document_number, document_date, due_date, payment_reference, currency_code,
+                  amount_currency)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
         )
         .bind(id)
         .bind(line_no as i32 + 1)
@@ -212,6 +214,8 @@ pub async fn save_on(
         .bind(line.document_date)
         .bind(line.due_date)
         .bind(&line.payment_reference)
+        .bind(line.currency.as_ref().map(|c| c.code.as_str()))
+        .bind(line.currency.as_ref().map(|c| &c.amount))
         .execute(&mut *conn)
         .await?;
     }
@@ -364,10 +368,11 @@ impl OpeningBalancesRepository for PgPool {
         sqlx::query(
             "INSERT INTO opening_items
                  (line_id, entry_id, account_id, customer_id, document_number, document_date,
-                  due_date, payment_reference, incoming, amount)
+                  due_date, payment_reference, incoming, amount, currency_code, amount_currency)
              SELECT l.id, $2, l.account_id, l.customer_id, l.document_number,
                     coalesce(l.document_date, $3), coalesce(l.due_date, l.document_date, $3),
-                    l.payment_reference, l.debit > 0, l.debit + l.credit
+                    l.payment_reference, l.debit > 0, l.debit + l.credit, l.currency_code,
+                    l.amount_currency
              FROM opening_balance_lines l
              WHERE l.opening_balance_id = $1 AND l.document_number IS NOT NULL",
         )

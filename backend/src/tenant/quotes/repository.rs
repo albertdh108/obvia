@@ -102,7 +102,7 @@ static QUOTE_SELECT: LazyLock<String> = LazyLock::new(|| {
             q.created_at, q.updated_at,
             t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total,
             q.currency_code::text AS currency_code, q.currency_rate, q.currency_rate_date,
-            q.currency_rate_manual
+            q.currency_rate_manual, company_currency_code()::text AS company_currency
         FROM quotes q
         JOIN customers c ON c.id = q.customer_id
         LEFT JOIN users u ON u.id = q.created_by_id

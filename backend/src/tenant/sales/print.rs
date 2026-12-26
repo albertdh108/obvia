@@ -180,6 +180,54 @@ pub struct PrintDocument {
     pub structured_reference: String,
     pub credited_number: String,
     pub notes: String,
+    /// A document in another currency than the company's: its currency,
+    /// the rate and, on invoices, the VAT and total in company currency
+    /// (KB nr. 1 art. 5: the VAT in euro). Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub currency: Option<PrintCurrency>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PrintCurrency {
+    pub code: String,
+    pub company_code: String,
+    /// `1 EUR = 1,10 USD`.
+    pub rate: String,
+    /// The date of the rate; empty for a rate agreed on the document.
+    pub rate_date: String,
+    /// Empty on quotes and orders (their rate is indicative).
+    pub total_net_company: String,
+    pub total_vat_company: String,
+    pub total_company: String,
+}
+
+/// The currency of a printed document (see [`PrintCurrency`]).
+pub struct CurrencySource<'a> {
+    pub code: &'a str,
+    pub company_code: &'a str,
+    pub rate: &'a BigDecimal,
+    pub rate_date: Option<NaiveDate>,
+    /// Net, VAT and total in company currency.
+    pub company_totals: Option<(&'a BigDecimal, &'a BigDecimal, &'a BigDecimal)>,
+}
+
+impl<'a> CurrencySource<'a> {
+    /// Some when `code` is not the company currency.
+    pub fn of(
+        code: &'a str,
+        company_code: &'a str,
+        rate: &'a BigDecimal,
+        rate_date: Option<NaiveDate>,
+        company_totals: Option<(&'a BigDecimal, &'a BigDecimal, &'a BigDecimal)>,
+    ) -> Option<Self> {
+        (!company_code.is_empty() && code != company_code).then_some(Self {
+            code,
+            company_code,
+            rate,
+            rate_date,
+            company_totals,
+        })
+    }
 }
 
 /// The parts of a document that are printed.
@@ -199,6 +247,7 @@ pub struct PrintSource<'a> {
     pub structured_reference: Option<&'a str>,
     pub credited_number: Option<&'a str>,
     pub notes: &'a str,
+    pub currency: Option<CurrencySource<'a>>,
 }
 
 /// Formats a document for the templates in `lang`.
@@ -266,6 +315,29 @@ pub fn print_document(source: PrintSource, lang: Lang) -> PrintDocument {
         structured_reference: source.structured_reference.unwrap_or_default().to_string(),
         credited_number: source.credited_number.unwrap_or_default().to_string(),
         notes: source.notes.to_string(),
+        currency: source.currency.map(|c| {
+            let (net, vat, total) = match c.company_totals {
+                Some((net, vat, total)) => (money(net), money(vat), money(total)),
+                None => Default::default(),
+            };
+            PrintCurrency {
+                code: c.code.to_string(),
+                company_code: c.company_code.to_string(),
+                rate: format!(
+                    "1 {} = {} {}",
+                    c.company_code,
+                    format_quantity(c.rate, lang),
+                    c.code
+                ),
+                rate_date: c
+                    .rate_date
+                    .map(|d| format_date(d, lang))
+                    .unwrap_or_default(),
+                total_net_company: net,
+                total_vat_company: vat,
+                total_company: total,
+            }
+        }),
     }
 }
 
@@ -400,6 +472,7 @@ pub fn snapshot_document(kind: &str) -> PrintDocument {
         }
         .to_string(),
         notes: "Thank you for your order.".to_string(),
+        currency: None,
     }
 }
 
@@ -466,6 +539,36 @@ mod tests {
             for expected in ["Example BV", "188,80"] {
                 assert!(text.contains(expected), "{expected} missing in {kind}");
             }
+        }
+    }
+
+    /// Backlog 13: an invoice in dollars prints its currency, the rate and
+    /// the VAT and total in the company currency (KB nr. 1 art. 5).
+    #[tokio::test]
+    async fn test_a_dollar_invoice_prints_the_vat_in_euro() {
+        let mut document = snapshot_document("invoice");
+        document.currency = Some(PrintCurrency {
+            code: "USD".into(),
+            company_code: "EUR".into(),
+            rate: "1 EUR = 1,1 USD".into(),
+            rate_date: "15/01/2027".into(),
+            total_net_company: "144,36".into(),
+            total_vat_company: "27,28".into(),
+            total_company: "171,64".into(),
+        });
+        let pdf = crate::common::i18n::scope(Lang::Nl, async { render(document) })
+            .await
+            .unwrap();
+        let text = crate::common::pdf::tests::extract_pdf_text(&pdf).unwrap();
+        for expected in [
+            "USD",
+            "1 EUR = 1,1 USD",
+            "Wisselkoers",
+            "27,28",
+            "171,64",
+            "188,80",
+        ] {
+            assert!(text.contains(expected), "{expected} missing: {text}");
         }
     }
 

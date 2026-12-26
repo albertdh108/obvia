@@ -103,6 +103,10 @@ pub struct UblDocument {
     pub total_net: BigDecimal,
     pub total_vat: BigDecimal,
     pub total: BigDecimal,
+    /// The VAT accounting currency and the VAT total in it (BT-6,
+    /// BT-111), when the document is in another currency: the VAT is
+    /// declared in the company currency (VAT Directive art. 230).
+    pub tax_currency: Option<(String, BigDecimal)>,
     /// The PDF of the document, embedded (BG-24).
     pub pdf: Option<(String, Vec<u8>)>,
 }
@@ -284,6 +288,11 @@ pub fn write(doc: &UblDocument) -> String {
         x.leaf("cbc:Note", note);
     }
     x.leaf("cbc:DocumentCurrencyCode", cur);
+    // BR-53: with a tax currency, a second TaxTotal gives the VAT in it.
+    let tax_currency = doc.tax_currency.as_ref().filter(|(code, _)| code != cur);
+    if let Some((code, _)) = tax_currency {
+        x.leaf("cbc:TaxCurrencyCode", code);
+    }
     x.leaf("cbc:BuyerReference", &doc.buyer_reference);
     if let Some((number, date)) = &doc.preceding_invoice {
         x.open("cac:BillingReference");
@@ -380,6 +389,11 @@ pub fn write(doc: &UblDocument) -> String {
         x.close("cac:TaxSubtotal");
     }
     x.close("cac:TaxTotal");
+    if let Some((code, vat)) = tax_currency {
+        x.open("cac:TaxTotal");
+        x.amount("cbc:TaxAmount", code, vat);
+        x.close("cac:TaxTotal");
+    }
     let line_sum = doc
         .lines
         .iter()

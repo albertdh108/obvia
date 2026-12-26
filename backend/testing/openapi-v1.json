@@ -757,6 +757,10 @@
       "InvoiceResolved": {
         "description": "An invoice or credit note with its customer and totals, as lists show\nit. For a final document the customer name and type come from the copy\nkept in the document.",
         "properties": {
+          "company_currency": {
+            "description": "The company currency: the `*_company` amounts are in it. Added in\n0.38.",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -1009,7 +1013,8 @@
           "peppol_errors",
           "currency_code",
           "currency_rate",
-          "currency_rate_manual"
+          "currency_rate_manual",
+          "company_currency"
         ],
         "type": "object"
       },
@@ -2016,6 +2021,10 @@
       "QuoteResolved": {
         "description": "A quote with its customer and totals, as lists show it.",
         "properties": {
+          "company_currency": {
+            "description": "The company currency. Added in 0.38.",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "type": "string"
@@ -2160,7 +2169,8 @@
           "total",
           "currency_code",
           "currency_rate",
-          "currency_rate_manual"
+          "currency_rate_manual",
+          "company_currency"
         ],
         "type": "object"
       },
@@ -2553,6 +2563,10 @@
       "SalesOrderResolved": {
         "description": "An order with its customer, totals and progress, as lists show it.",
         "properties": {
+          "company_currency": {
+            "description": "The company currency. Added in 0.38.",
+            "type": "string"
+          },
           "confirmed_at": {
             "format": "date-time",
             "type": [
@@ -2699,7 +2713,8 @@
           "total",
           "currency_code",
           "currency_rate",
-          "currency_rate_manual"
+          "currency_rate_manual",
+          "company_currency"
         ],
         "type": "object"
       },
@@ -3962,6 +3977,10 @@
             "items": {
               "description": "An invoice or credit note with its customer and totals, as lists show\nit. For a final document the customer name and type come from the copy\nkept in the document.",
               "properties": {
+                "company_currency": {
+                  "description": "The company currency: the `*_company` amounts are in it. Added in\n0.38.",
+                  "type": "string"
+                },
                 "created_at": {
                   "format": "date-time",
                   "type": "string"
@@ -4214,7 +4233,8 @@
                 "peppol_errors",
                 "currency_code",
                 "currency_rate",
-                "currency_rate_manual"
+                "currency_rate_manual",
+                "company_currency"
               ],
               "type": "object"
             },
@@ -4839,6 +4859,10 @@
             "items": {
               "description": "A quote with its customer and totals, as lists show it.",
               "properties": {
+                "company_currency": {
+                  "description": "The company currency. Added in 0.38.",
+                  "type": "string"
+                },
                 "created_at": {
                   "format": "date-time",
                   "type": "string"
@@ -4983,7 +5007,8 @@
                 "total",
                 "currency_code",
                 "currency_rate",
-                "currency_rate_manual"
+                "currency_rate_manual",
+                "company_currency"
               ],
               "type": "object"
             },
@@ -5161,6 +5186,10 @@
             "items": {
               "description": "An order with its customer, totals and progress, as lists show it.",
               "properties": {
+                "company_currency": {
+                  "description": "The company currency. Added in 0.38.",
+                  "type": "string"
+                },
                 "confirmed_at": {
                   "format": "date-time",
                   "type": [
@@ -5307,7 +5336,8 @@
                 "total",
                 "currency_code",
                 "currency_rate",
-                "currency_rate_manual"
+                "currency_rate_manual",
+                "company_currency"
               ],
               "type": "object"
             },

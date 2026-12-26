@@ -161,6 +161,8 @@ pub struct ImportDraft {
     pub payment_reference: Option<String>,
     pub lines: Vec<crate::tenant::peppol::build::ImportLine>,
     pub files: Vec<ImportFile>,
+    /// DocumentCurrencyCode (BT-5): the currency of the draft.
+    pub currency_code: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]

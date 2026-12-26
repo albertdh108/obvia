@@ -124,6 +124,7 @@ pub fn domestic() -> UblDocument {
         total_net: d("230.00"),
         total_vat: d("42.30"),
         total: d("272.30"),
+        tax_currency: None,
         pdf: Some(("2027-00012.pdf".into(), b"%PDF-1.4 test".to_vec())),
     }
 }
@@ -874,4 +875,27 @@ fn test_document_charge_becomes_a_line_and_a_discount_waits() {
         import_lines(&doc, &taxes, "BE").unwrap_err(),
         super::build::IMPORT_DOCUMENT_ALLOWANCE
     );
+}
+
+/// Backlog 13: an invoice in US dollars of a euro company. BT-5 is USD,
+/// BT-6 is EUR, and a second TaxTotal carries only the VAT in euro
+/// (BR-53); every other amount stays in dollars.
+#[test]
+fn a_dollar_invoice_gives_the_vat_in_euro() {
+    let mut doc = domestic();
+    doc.currency = "USD".into();
+    doc.tax_currency = Some(("EUR".into(), d("38.45")));
+    let xml = write(&doc);
+    assert_eq!(first(&xml, "DocumentCurrencyCode").unwrap(), "USD");
+    assert_eq!(first(&xml, "TaxCurrencyCode").unwrap(), "EUR");
+    assert_eq!(count(&xml, "TaxTotal"), 2);
+    assert!(xml.contains("<cbc:TaxAmount currencyID=\"USD\">42.30</cbc:TaxAmount>"));
+    assert!(xml.contains("<cbc:TaxAmount currencyID=\"EUR\">38.45</cbc:TaxAmount>"));
+    assert!(xml.contains("<cbc:PayableAmount currencyID=\"USD\">272.30</cbc:PayableAmount>"));
+    assert!(check(&doc).is_empty());
+    // Without another currency there is neither.
+    doc.currency = "EUR".into();
+    let xml = write(&doc);
+    assert!(first(&xml, "TaxCurrencyCode").is_none());
+    assert_eq!(count(&xml, "TaxTotal"), 1);
 }

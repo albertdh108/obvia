@@ -379,6 +379,8 @@ pub fn read_csv(
             document_date: field(5),
             due_date: field(6),
             payment_reference: field(7),
+            currency_code: field(8),
+            amount_currency: field(9),
         };
         match input.parse() {
             Ok(draft) => result.lines.push(ImportedLine {

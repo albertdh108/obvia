@@ -2762,6 +2762,7 @@ dependencies = [
  "chrono",
  "lopdf",
  "obvia",
+ "obvia-currency",
  "obvia-stock-valuation",
  "pretty_assertions",
  "serde",

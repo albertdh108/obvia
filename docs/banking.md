@@ -109,6 +109,14 @@ purchases (`docs/purchases.md`).
 - **Statements are posted in order** per journal: a statement cannot be
   posted while an earlier one (lower sequence, same journal) is still draft.
 
+## Currency
+
+A bank journal may be in another currency (`accounting_journals.currency_code`);
+its CODA statements are read at the rate of the statement day. A payment
+of a document in another currency settles its share at the rate of the
+payment day and books the exchange difference (`currency.md`, "Payments
+and exchange differences").
+
 ## Data
 
 ```sql

@@ -204,7 +204,7 @@ the stock movements.
 | Rights | decision 31 approved ([access-control.md](access-control.md)), with the approval in the purchase settings only for the financieel directeur and the bedrijfsbeheerder |
 | Change a confirmed order (raise a quantity, add a line) | no: a confirmed order stays as it is; cancel it and make a new one |
 | Purchase agreements (blanket orders, calls for tender) | not for now |
-| Orders and vendor prices in another currency | later, together with foreign currency in the stock valuation |
+| Orders and vendor prices in another currency | built 26 Dec 2026 (`currency.md`): vendor prices per currency, the rate fixed at the confirmation, receipts valued in company currency |
 | Price tolerance | 2 % by default, set per company in the purchase settings (warn or refuse) |
 
 ## Open points

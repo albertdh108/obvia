@@ -45,7 +45,7 @@ price, or the product's cost when it has none. A valued movement can no
 longer be deleted.
 
 Each movement and each entry is done in its own savepoint: one that fails
-(for example a receipt in another currency) is stored in
+(for example a movement whose stock item is in another currency; receipts of purchase orders in another currency come converted at the order rate, `currency.md`) is stored in
 `stock_valuation_failures` (or `entry_error` on the layer) and tried again
 at each run; the later movements of that product wait, the other products
 go on. The report and the dashboard show the failures.

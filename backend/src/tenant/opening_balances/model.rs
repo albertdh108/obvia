@@ -43,6 +43,31 @@ pub struct OpeningBalanceLine {
     pub document_date: Option<NaiveDate>,
     pub due_date: Option<NaiveDate>,
     pub payment_reference: Option<String>,
+    /// An open item in another currency: its code. Added in 0.38.
+    #[sqlx(default)]
+    pub currency_code: Option<String>,
+    /// The amount open in that currency. Added in 0.38.
+    #[sqlx(default)]
+    #[schema(value_type = Option<String>)]
+    #[serde(serialize_with = "crate::common::types::amount::serialize_optional_money")]
+    pub amount_currency: Option<BigDecimal>,
+}
+
+impl OpeningBalanceLine {
+    /// The currency of an open item, as the line input carries it.
+    pub fn currency(
+        &self,
+    ) -> Option<crate::tenant::journal_entries::dto::user_input::LineCurrency> {
+        match (&self.currency_code, &self.amount_currency) {
+            (Some(code), Some(amount)) => Some(
+                crate::tenant::journal_entries::dto::user_input::LineCurrency {
+                    code: code.clone(),
+                    amount: amount.clone(),
+                },
+            ),
+            _ => None,
+        }
+    }
 }
 
 /// The fiscal year of an opening balance.

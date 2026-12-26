@@ -497,6 +497,7 @@ async fn print(full: &InvoiceFull) -> (String, String) {
             structured_reference: i.structured_reference.as_deref(),
             credited_number: i.credited_invoice_display_number.as_deref(),
             notes: &i.notes,
+            currency: None,
         },
         lang,
     );

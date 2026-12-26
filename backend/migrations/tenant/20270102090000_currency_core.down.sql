@@ -193,3 +193,8 @@ DROP FUNCTION company_currency_code();
 ALTER TABLE currencies
     DROP COLUMN cash_rounding,
     DROP COLUMN decimals;
+
+ALTER TABLE opening_balance_lines
+    DROP CONSTRAINT opening_balance_lines_currency_check,
+    DROP COLUMN amount_currency,
+    DROP COLUMN currency_code;

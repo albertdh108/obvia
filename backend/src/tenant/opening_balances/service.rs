@@ -98,6 +98,7 @@ pub fn check_line(
             document_date: draft.document_date,
             due_date: draft.due_date,
             payment_reference: draft.payment_reference,
+            currency: draft.currency,
         }),
         _ => Err(line_errors),
     }
@@ -345,6 +346,8 @@ mod tests {
             document_date: None,
             due_date: None,
             payment_reference: None,
+            currency_code: None,
+            amount_currency: None,
         };
         OpeningState {
             year: OpeningYear {

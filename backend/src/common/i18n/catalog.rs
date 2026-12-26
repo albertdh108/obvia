@@ -3054,10 +3054,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Le document n’a pas de lignes",
     },
     Entry {
-        hu: "Csak euróban kiállított számla vehető át automatikusan",
-        en: "Only invoices in euro can be taken over automatically",
-        nl: "Alleen facturen in euro kunnen automatisch overgenomen worden",
-        fr: "Seules les factures en euros peuvent être reprises automatiquement",
+        hu: "A számla pénzneme nincs bekapcsolva (Pénznemek): {0}",
+        en: "The currency of the invoice is not switched on (Currencies): {0}",
+        nl: "De munt van de factuur staat niet aan (Munten): {0}",
+        fr: "La devise de la facture n'est pas activée (Devises) : {0}",
     },
     Entry {
         hu: "Nincs ilyen aktív adókulcs: {0}",
@@ -7021,5 +7021,23 @@ pub(super) const ENTRIES: &[Entry] = &[
         en: "The margin scheme can only be invoiced in the company currency",
         nl: "De margeregeling kan alleen in de munt van het bedrijf gefactureerd worden",
         fr: "Le régime de la marge ne peut être facturé que dans la devise de l'entreprise",
+    },
+    Entry {
+        hu: "Árfolyam",
+        en: "Exchange rate",
+        nl: "Wisselkoers",
+        fr: "Taux de change",
+    },
+    Entry {
+        hu: "A pénznem háromjegyű ISO 4217 kód (pl. USD)",
+        en: "The currency is a three-letter ISO 4217 code (e.g. USD)",
+        nl: "De munt is een ISO 4217-code van drie letters (bv. USD)",
+        fr: "La devise est un code ISO 4217 de trois lettres (p. ex. USD)",
+    },
+    Entry {
+        hu: "A devizaösszegnek nullánál nagyobbnak kell lennie",
+        en: "The amount in the currency must be greater than zero",
+        nl: "Het bedrag in de munt moet groter zijn dan nul",
+        fr: "Le montant en devise doit être supérieur à zéro",
     },
 ];

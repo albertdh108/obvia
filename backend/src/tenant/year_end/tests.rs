@@ -201,6 +201,7 @@ async fn year_end_on_a_database() {
         document_date: document.map(|_| date("2025-12-15")),
         due_date: None,
         payment_reference: reference.map(str::to_string),
+        currency: None,
     };
     let (a100, a400, a440, a550) = (
         account(&pool, "100").await,

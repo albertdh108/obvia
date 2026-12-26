@@ -58,6 +58,14 @@ reverse charge on intra-Community acquisitions).
 - **Attachment**: one or more PDF or image files per purchase invoice
   (max. 10 MB each), stored in the database, kept with the final invoice.
 
+## Currency
+
+A purchase invoice may be in another active currency, as a sales invoice
+(`currency.md`, `invoicing.md` "Currency"); a bill of a purchase order
+takes the order's currency, and a received Peppol invoice its
+`DocumentCurrencyCode`. The deductible VAT is booked in company currency
+(`total_deductible_vat_company`).
+
 ## Database (tenant migration)
 
 ```sql

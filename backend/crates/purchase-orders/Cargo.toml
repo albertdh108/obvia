@@ -29,5 +29,6 @@ utoipa = { workspace = true }
 [dev-dependencies]
 obvia = { workspace = true, features = ["test-support", "full"] }
 obvia-stock-valuation = { workspace = true, features = ["test-support"] }
+obvia-currency = { workspace = true }
 pretty_assertions = { workspace = true }
 lopdf = { workspace = true }

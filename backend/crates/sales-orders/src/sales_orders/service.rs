@@ -38,7 +38,7 @@ use obvia::tenant::sales::document::{
 };
 use obvia::tenant::sales::lines::{REQUIRED, SalesLineInput};
 use obvia::tenant::sales::print::{
-    PrintSource, document_lang, file_name, print_document, render, subject,
+    CurrencySource, PrintSource, document_lang, file_name, print_document, render, subject,
 };
 use obvia::tenant::sales::query::{SalesOrderFilterBy, SalesOrderOrderBy};
 use obvia::tenant::sales::service::{SecondDate, TaxRule};
@@ -161,6 +161,13 @@ async fn order_pdf<T: AppStateInterface>(
             structured_reference: None,
             credited_number: o.quote_display_number.as_deref(),
             notes: &o.notes,
+            currency: CurrencySource::of(
+                &o.currency_code,
+                &o.company_currency,
+                &o.currency_rate,
+                o.currency_rate_date,
+                None,
+            ),
         },
         lang,
     );

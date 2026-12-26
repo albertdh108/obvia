@@ -56,6 +56,15 @@ exact references are collected in `docs/accounting-legal.md`.
     (`integrity.md`, "Retention"; decision 35 in `country-pack.md`,
     approved by the owner, 26 Dec 2026).
 
+## Foreign currencies
+
+Entry lines are in company currency; a line of a document in another
+currency also keeps `currency_code` and `amount_currency` (same sign as
+debit minus credit). Reversals copy them negated. Exchange differences of
+payments are booked in the bank entry on the gain and loss accounts of the
+currency settings (BE 754/654). The company currency is fixed once an
+entry is posted. See `currency.md`.
+
 ## Database (tenant migration)
 
 All amounts are `NUMERIC(15, 2)` in the company currency.

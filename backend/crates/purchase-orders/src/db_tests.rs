@@ -1354,3 +1354,73 @@ async fn receipts_of_the_same_products_in_another_order_do_not_deadlock() {
     .unwrap();
     assert_eq!(on_hand, vec![m("10"), m("10")]);
 }
+
+/// Backlog 13: an order in pounds at the rate of its day (1 EUR = 0.80
+/// GBP): the receipt layer is valued in euro, 10 x 8 GBP = 100 EUR, and
+/// the bill in pounds at the same rate leaves no price difference.
+#[tokio::test]
+#[ignore]
+async fn a_pound_order_is_received_into_stock_in_euro() {
+    let Some(pool) = setup().await else {
+        return;
+    };
+    obvia_currency::register_hooks();
+    sqlx::query("INSERT INTO company_currencies (currency_code) VALUES ('GBP')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO currency_rates (currency_code, rate_date, rate, source)
+         VALUES ('GBP', $1 - 3, 0.80, 'manual')",
+    )
+    .bind(today())
+    .execute(&pool)
+    .await
+    .unwrap();
+    start_valuation(&pool).await;
+    settings(&pool, "received", false, None).await;
+    let mut tx = pool.begin().await.unwrap();
+    let id = repo::save_order(
+        &mut tx,
+        &OrderInput {
+            supplier_id: SUPPLIER,
+            vendor_reference: "OFF-GBP".into(),
+            currency_code: "GBP".into(),
+            lines: vec![goods(BOUT, "10", "8")],
+            ..Default::default()
+        },
+        today(),
+        USER,
+    )
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
+    confirm(&pool, id, false).await.unwrap();
+    let o = order(&pool, id).await;
+    assert_eq!(o.order.currency_code, "GBP");
+    assert_eq!(o.order.currency_rate, m("0.80"));
+    let first = ready(&pool, id, "receipt").await;
+    validate(&pool, first[0], &["10"], false).await;
+    assert_eq!(layer_value(&pool).await, m("100.00"));
+
+    let bill = draft_bill(&pool, id).await.unwrap();
+    let (code, rate): (String, BigDecimal) = sqlx::query_as(
+        "SELECT currency_code::TEXT, currency_rate FROM purchase_invoices WHERE id = $1",
+    )
+    .bind(bill)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((code.as_str(), rate), ("GBP", m("0.80")));
+    assert_eq!(finalize(&pool, bill).await, FinalizeOutcome::Finalized);
+    let (total, company): (BigDecimal, Option<BigDecimal>) =
+        sqlx::query_as("SELECT total_net, total_net_company FROM purchase_invoices WHERE id = $1")
+            .bind(bill)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(total, m("80.00"));
+    assert_eq!(company, Some(m("100.00")));
+    run(&pool).await;
+    assert_eq!(layer_value(&pool).await, m("100.00"));
+}

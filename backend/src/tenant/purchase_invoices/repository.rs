@@ -885,6 +885,22 @@ impl PurchaseInvoicesRepository for PgPool {
         };
         insert_entry_lines(&mut tx, entry.id, &input).await?;
         let posted = number_and_post(&mut tx, &entry, sub).await?;
+        // The company totals first: a final document in another currency
+        // must have them (check constraint).
+        if foreign {
+            sqlx::query(
+                "UPDATE purchase_invoices SET total_net_company = $2, total_vat_company = $3,
+                     total_deductible_vat_company = $4, total_company = $5
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(&company_totals.vat.total_net)
+            .bind(&company_totals.vat.total_vat)
+            .bind(&company_totals.total_deductible_vat)
+            .bind(&company_totals.vat.total)
+            .execute(&mut *tx)
+            .await?;
+        }
         sqlx::query(
             "UPDATE purchase_invoices SET status = 'final', number = $2, year = $3, supplier = $4,
                  total_net = $5, total_vat = $6, total_deductible_vat = $7, total = $8,
@@ -904,20 +920,6 @@ impl PurchaseInvoicesRepository for PgPool {
         .bind(sub)
         .execute(&mut *tx)
         .await?;
-        if foreign {
-            sqlx::query(
-                "UPDATE purchase_invoices SET total_net_company = $2, total_vat_company = $3,
-                     total_deductible_vat_company = $4, total_company = $5
-                 WHERE id = $1",
-            )
-            .bind(id)
-            .bind(&company_totals.vat.total_net)
-            .bind(&company_totals.vat.total_vat)
-            .bind(&company_totals.total_deductible_vat)
-            .bind(&company_totals.vat.total)
-            .execute(&mut *tx)
-            .await?;
-        }
         record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)

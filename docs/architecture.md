@@ -251,9 +251,10 @@ seconds, Excel date serials) and a scan for `parseFloat` in the screens
 and `parseFloat`; a NaN price was accepted and stored, and a stock
 movement total could show `0,30000000000000004` (`integrity.md`, "Bugs").
 
-Currency: sales and Peppol documents are in euro only; `"EUR"` is written in
-`peppol/build.rs:224` and there is no currency column on invoices. The
-upstream `currencies` table is not used by the fork's documents.
+Currency: every document carries a currency, a rate and its date, and
+entry lines keep the amount in the document currency beside the company
+amount (backlog 13, `currency.md`). Rates and exchange accounts come from
+the optional crate `obvia-currency` through the `CurrencyRates` hook.
 
 ## Screens
 
@@ -377,7 +378,7 @@ of it in the code; **planned** = designed or agreed, no code.
 | EU layer | VIES, RF reference, ECB rates, OSS, SAF-T, ViDA, GDPR export/erase | planned | |
 | Integrations | API keys, `/api/v1` with OpenAPI and breaking-change check, idempotency keys, webhooks from a transactional outbox, full data export | implemented | `integrations.md`, `webhooks.md`, `data-export.md`; decision 32 approved by the owner (25 Dec 2026), ADR 0018 proposed |
 | MCP server | `/mcp` for AI assistants: the operations of version 1 as tools, with the integration's key; MCP and write tools per integration | implemented | `mcp.md`; decision 34 and ADR 0020 approved by the owner, 26 Dec 2026 |
-| Other | multi-currency documents | planned | EUR only |
+| Other | multi-currency documents | built 26 Dec 2026 | `currency.md` |
 | Other | roles and permissions inside a company | planned (not designed) | role column unused |
 | Other | retention periods | planned | phase A records them as data, enforcement later |
 | Other | Hungarian NAV Online Számla | planned | not in the code |

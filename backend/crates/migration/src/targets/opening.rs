@@ -238,6 +238,35 @@ pub const ITEM_FIELDS: &[Field] = &[
         ],
         example: "+++090/9337/55493+++",
     },
+    // An open item in another currency (docs/currency.md): the code and
+    // the amount still open in it; the amount is its value in company
+    // currency.
+    Field {
+        key: "currency_code",
+        required: false,
+        kind: Kind::Code,
+        synonyms: &[
+            "currency",
+            "currencycode",
+            "munt",
+            "devise",
+            "deviza",
+            "penznem",
+        ],
+        example: "USD",
+    },
+    Field {
+        key: "amount_currency",
+        required: false,
+        kind: Kind::Text,
+        synonyms: &[
+            "amountcurrency",
+            "amountresidualcurrency",
+            "bedragvreemdemunt",
+            "montantdevise",
+        ],
+        example: "1210.00",
+    },
 ];
 
 /// The kind of an open item, with Odoo's move types.
@@ -318,6 +347,8 @@ fn field_of(rule_field: &str, items: bool) -> &'static str {
         "document_date" => "document_date",
         "due_date" => "due_date",
         "payment_reference" => "payment_reference",
+        "currency_code" => "currency_code",
+        "amount_currency" => "amount_currency",
         _ if items => "amount",
         "credit" => "credit",
         _ => "debit",
@@ -358,6 +389,7 @@ impl Opening {
             .lines
             .into_iter()
             .map(|l| LineData {
+                currency: l.currency(),
                 account_id: l.account_id,
                 customer_id: l.contact_id,
                 debit: l.debit,
@@ -485,6 +517,8 @@ impl Opening {
                 .text("payment_reference")
                 .unwrap_or_default()
                 .to_string();
+            input.currency_code = row.text("currency_code").unwrap_or_default().to_string();
+            input.amount_currency = row.text("amount_currency").unwrap_or_default().to_string();
             if let Some(amount) = amount.filter(|a| !a.is_zero()) {
                 if debit_side {
                     input.debit = money(amount);

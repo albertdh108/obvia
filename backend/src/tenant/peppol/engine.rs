@@ -413,6 +413,7 @@ pub fn import_draft(
         UblKind::CreditNote => "credit_note",
     };
     ImportDraft {
+        currency_code: doc.currency.trim().to_ascii_uppercase(),
         supplier: ImportSupplier {
             name: if seller.name.trim().is_empty() {
                 peppol_id.clone().unwrap_or_default()

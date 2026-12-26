@@ -36,7 +36,7 @@ use crate::tenant::sales::document::{
 };
 use crate::tenant::sales::lines::REQUIRED;
 use crate::tenant::sales::print::{
-    PrintSource, document_lang, file_name, print_document, render, subject,
+    CurrencySource, PrintSource, document_lang, file_name, print_document, render, subject,
 };
 use crate::tenant::sales::query::{InvoiceFilterBy, InvoiceOrderBy};
 use crate::tenant::sales::service::{SecondDate, TaxRule};
@@ -137,6 +137,16 @@ where
                 structured_reference: i.structured_reference.as_deref(),
                 credited_number: i.credited_invoice_display_number.as_deref(),
                 notes: &i.notes,
+                currency: CurrencySource::of(
+                    &i.currency_code,
+                    &i.company_currency,
+                    &i.currency_rate,
+                    i.currency_rate_date,
+                    match (&i.total_net_company, &i.total_vat_company, &i.total_company) {
+                        (Some(net), Some(vat), Some(total)) => Some((net, vat, total)),
+                        _ => None,
+                    },
+                ),
             },
             lang,
         );

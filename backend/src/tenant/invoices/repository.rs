@@ -177,7 +177,7 @@ static INVOICE_SELECT: LazyLock<String> = LazyLock::new(|| {
             oa.open_amount, oa.payment_status,
             i.currency_code::text AS currency_code, i.currency_rate, i.currency_rate_date,
             i.currency_rate_manual, i.total_net_company, i.total_vat_company, i.total_company,
-            oa.open_amount_company,
+            oa.open_amount_company, company_currency_code()::text AS company_currency,
             pd.status as peppol_status, coalesce(pd.errors, '[]'::jsonb) as peppol_errors,
             pd.id as peppol_document_id,
             coalesce(pd.status = 'failed', false) as peppol_problem
@@ -788,6 +788,21 @@ impl InvoicesRepository for PgPool {
         };
         insert_entry_lines(&mut tx, entry.id, &input).await?;
         let posted = number_and_post(&mut tx, &entry, sub).await?;
+        // The company totals first: a final document in another currency
+        // must have them (check constraint).
+        if foreign {
+            sqlx::query(
+                "UPDATE invoices SET total_net_company = $2, total_vat_company = $3,
+                     total_company = $4
+                 WHERE id = $1",
+            )
+            .bind(id)
+            .bind(&totals.total_net)
+            .bind(&totals.total_vat)
+            .bind(&totals.total)
+            .execute(&mut *tx)
+            .await?;
+        }
         sqlx::query(
             "UPDATE invoices SET status = 'final', number = $2, year = $3,
                  structured_reference = $4, seller = $5, customer = $6, total_net = $7,
@@ -808,19 +823,6 @@ impl InvoicesRepository for PgPool {
         .bind(sub)
         .execute(&mut *tx)
         .await?;
-        if foreign {
-            sqlx::query(
-                "UPDATE invoices SET total_net_company = $2, total_vat_company = $3,
-                     total_company = $4
-                 WHERE id = $1",
-            )
-            .bind(id)
-            .bind(&totals.total_net)
-            .bind(&totals.total_vat)
-            .bind(&totals.total)
-            .execute(&mut *tx)
-            .await?;
-        }
         record_entry_grids(&mut tx, posted.id).await?;
         tx.commit().await?;
         Ok(FinalizeOutcome::Finalized)

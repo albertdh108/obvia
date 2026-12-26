@@ -33,7 +33,7 @@ use serde_json::Value;
 use sqlx::FromRow;
 use uuid::Uuid;
 
-pub const IMPORT_NOT_EUR: &str = "Csak euróban kiállított számla vehető át automatikusan";
+pub const IMPORT_CURRENCY_OFF: &str = "A számla pénzneme nincs bekapcsolva (Pénznemek): {0}";
 pub const IMPORT_NO_LINES: &str = "A dokumentumnak nincs tétele";
 pub const IMPORT_LINE_NOT_POSITIVE: &str =
     "Nulla vagy negatív tétel nem vehető át automatikusan; rögzítse kézzel";
@@ -221,7 +221,12 @@ pub fn build_document(full: &InvoiceFull, extras: Extras) -> UblDocument {
         number: number.clone(),
         issue_date: i.invoice_date,
         due_date: Some(i.due_date),
-        currency: "EUR".into(),
+        currency: i.currency_code.clone(),
+        tax_currency: i
+            .total_vat_company
+            .clone()
+            .filter(|_| i.currency_code != i.company_currency && !i.company_currency.is_empty())
+            .map(|vat| (i.company_currency.clone(), vat)),
         note: Some(i.notes.trim().to_string()).filter(|n| !n.is_empty()),
         buyer_reference: number,
         preceding_invoice: i
@@ -316,9 +321,6 @@ pub fn import_lines(
     taxes: &[TaxFacts],
     own_country: &str,
 ) -> Result<Vec<ImportLine>, String> {
-    if doc.currency != "EUR" {
-        return Err(IMPORT_NOT_EUR.into());
-    }
     if doc.lines.is_empty() {
         return Err(IMPORT_NO_LINES.into());
     }

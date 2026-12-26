@@ -28,6 +28,8 @@
 //! Odoo 18 is the functional reference: `res.currency`, `res.currency.rate`,
 //! the automatic currency rates and the exchange difference journal.
 
+#[cfg(test)]
+mod db_tests;
 pub mod ecb;
 pub mod handler;
 pub mod hook;

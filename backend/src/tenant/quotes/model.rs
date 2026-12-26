@@ -71,6 +71,9 @@ pub struct QuoteResolved {
     pub currency_rate: BigDecimal,
     pub currency_rate_date: Option<NaiveDate>,
     pub currency_rate_manual: bool,
+    /// The company currency. Added in 0.38.
+    #[sqlx(default)]
+    pub company_currency: String,
 }
 
 impl QuoteResolved {
@@ -123,6 +126,7 @@ pub mod tests {
                 currency_rate: BigDecimal::from(1),
                 currency_rate_date: None,
                 currency_rate_manual: false,
+                company_currency: "EUR".into(),
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

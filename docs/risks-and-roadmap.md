@@ -199,7 +199,7 @@ Priority 2: within phase A or soon after. Priority 3: later.
 | 10 | 2 | Test that every Hungarian server text has a catalog entry | the test fails on a missing translation |
 | 11 | 2 | Break module cycles: a document kernel out of `sales`; bank matching behind an interface used by invoices and purchases | no cycle between the document modules |
 | 12 | 2 | Dependency audit in CI (`cargo audit`, `npm audit`) and Dependabot | job present; done 24 Dec 2026 (`cargo deny`, `security.md`, "Supply chain") |
-| 13 | 2 | Currency on documents (EUR hard-coded today) | needed for HU invoices in forint and for ECB rates |
+| 13 | 2 | Currency on documents (EUR hard-coded today) | needed for HU invoices in forint and for ECB rates; built 26 Dec 2026 on branch `currency` (`currency.md`, decision 36 proposed) |
 | 14 | 2 | Fork image names in `docker-hub-publish.yml` | before the first fork release |
 | 15 | 2 | Official validators in CI where the licence allows caching the files (Peppol Schematron from Maven Central; others stay manual) | Schematron run in CI |
 | 16 | 3 | Peppol: credentials per company, webhooks, job outside the request server | design first; Obvia's own webhooks to other programs done 25 Dec 2026 (`webhooks.md`) |

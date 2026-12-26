@@ -32,7 +32,7 @@ use crate::tenant::sales::document::{
 };
 use crate::tenant::sales::lines::REQUIRED;
 use crate::tenant::sales::print::{
-    PrintSource, document_lang, file_name, print_document, render, subject,
+    CurrencySource, PrintSource, document_lang, file_name, print_document, render, subject,
 };
 use crate::tenant::sales::query::{QuoteFilterBy, QuoteOrderBy};
 use crate::tenant::sales::service::{SecondDate, TaxRule};
@@ -114,6 +114,13 @@ where
                 structured_reference: None,
                 credited_number: None,
                 notes: &q.notes,
+                currency: CurrencySource::of(
+                    &q.currency_code,
+                    &q.company_currency,
+                    &q.currency_rate,
+                    q.currency_rate_date,
+                    None,
+                ),
             },
             lang,
         );

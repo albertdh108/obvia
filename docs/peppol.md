@@ -96,6 +96,14 @@ In Belgium structured B2B e-invoices are compulsory since 1 January 2026.
 - The amounts on the draft are compared with the totals in the UBL; a
   difference is shown as a warning on the draft.
 
+## Currency
+
+Outgoing: `DocumentCurrencyCode` is the invoice currency; when it is not
+the company currency, `TaxCurrencyCode` (BT-6) is the company currency and
+a second `TaxTotal` carries only the VAT in it (BR-53), from
+`total_vat_company`. Incoming: a document in another currency becomes a
+draft in that currency when the currency is active (`currency.md`).
+
 ## Data
 
 ```sql

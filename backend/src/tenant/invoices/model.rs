@@ -113,6 +113,10 @@ pub struct InvoiceResolved {
     #[serde(serialize_with = "serialize_optional_money")]
     #[schema(value_type = Option<String>)]
     pub open_amount_company: Option<BigDecimal>,
+    /// The company currency: the `*_company` amounts are in it. Added in
+    /// 0.38.
+    #[sqlx(default)]
+    pub company_currency: String,
 }
 
 impl InvoiceResolved {
@@ -189,6 +193,7 @@ pub mod tests {
                 total_vat_company: None,
                 total_company: None,
                 open_amount_company: None,
+                company_currency: "EUR".into(),
             },
             lines: Vec::new(),
             vat_breakdown: Vec::new(),

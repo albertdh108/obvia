@@ -358,11 +358,29 @@ pub async fn import_on(
             IMPORT_DUPLICATE.replace("{0}", &draft.supplier_number),
         ));
     }
+    // Another currency than the company's: only when it is switched on
+    // (the draft then takes the rate of its date at finalizing).
+    let company = crate::tenant::document_currency::company_currency(conn).await?;
+    if draft.currency_code != company {
+        let on = match crate::modules::hooks::currency_rates() {
+            Some(rates) => {
+                rates.active(conn).await?
+                    && rates.currency_active(conn, &draft.currency_code).await?
+            }
+            None => false,
+        };
+        if !on {
+            return Ok(ImportOutcome::Problem(
+                crate::tenant::peppol::build::IMPORT_CURRENCY_OFF
+                    .replace("{0}", &draft.currency_code),
+            ));
+        }
+    }
     let purchase_id: Uuid = sqlx::query_scalar(
         "INSERT INTO purchase_invoices (kind, supplier_id, supplier_number, invoice_date,
              due_date, reverse_charge, notes, credited_invoice_id, created_by_id,
-             payment_reference)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+             payment_reference, currency_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
     )
     .bind(&draft.kind)
     .bind(supplier_id)
@@ -374,6 +392,7 @@ pub async fn import_on(
     .bind(credited)
     .bind(sub)
     .bind(&draft.payment_reference)
+    .bind(&draft.currency_code)
     .fetch_one(&mut *conn)
     .await?;
     let lines: Vec<PurchaseDraftLine> = draft

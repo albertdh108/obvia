@@ -21,8 +21,9 @@
 
 use crate::common::value_object::ValueObjectError;
 use crate::countries::be::ogm;
+use crate::tenant::journal_entries::dto::user_input::LineCurrency;
 use crate::tenant::year_end::dto::{parse_amount, text};
-use bigdecimal::{BigDecimal, Zero};
+use bigdecimal::{BigDecimal, Signed, Zero};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -38,6 +39,8 @@ pub const NEEDS_DOCUMENT_NUMBER: &str = "Ehhez bizonylatszám szükséges";
 pub const REFERENCE_INVALID: &str = "Hibás strukturált közlemény";
 pub const DUE_BEFORE_DOCUMENT: &str = "A fizetési határidő nem lehet a bizonylat dátuma előtt";
 pub const TOO_LONG: &str = "Túl hosszú szöveg";
+pub const CURRENCY_INVALID: &str = "A pénznem háromjegyű ISO 4217 kód (pl. USD)";
+pub const AMOUNT_CURRENCY_POSITIVE: &str = "A devizaösszegnek nullánál nagyobbnak kell lennie";
 
 /// A line as typed; the account by code, the contact by id.
 #[derive(Clone, Debug, Default, Deserialize, Serialize, utoipa::ToSchema)]
@@ -58,6 +61,13 @@ pub struct LineInput {
     pub due_date: String,
     #[serde(default, deserialize_with = "text")]
     pub payment_reference: String,
+    /// An open item in another currency: its ISO 4217 code and the amount
+    /// still open in it (`debit` or `credit` is its value in company
+    /// currency). Added in 0.38 (docs/currency.md).
+    #[serde(default, deserialize_with = "text")]
+    pub currency_code: String,
+    #[serde(default, deserialize_with = "text")]
+    pub amount_currency: String,
 }
 
 /// `PUT /save`.
@@ -101,6 +111,7 @@ pub struct LineDraft {
     pub document_date: Option<NaiveDate>,
     pub due_date: Option<NaiveDate>,
     pub payment_reference: Option<String>,
+    pub currency: Option<LineCurrency>,
 }
 
 /// A line ready to be stored.
@@ -114,6 +125,8 @@ pub struct LineData {
     pub document_date: Option<NaiveDate>,
     pub due_date: Option<NaiveDate>,
     pub payment_reference: Option<String>,
+    /// The currency of an open item and its amount in it.
+    pub currency: Option<LineCurrency>,
 }
 
 fn optional(text: &str) -> Option<String> {
@@ -189,6 +202,28 @@ impl LineInput {
         if debit.is_zero() == credit.is_zero() {
             fail("debit", DEBIT_OR_CREDIT);
         }
+        let code = self.currency_code.trim().to_ascii_uppercase();
+        let currency = match (code.as_str(), self.amount_currency.trim()) {
+            ("", "") => None,
+            (code, text) => {
+                if code.len() != 3 || !code.chars().all(|c| c.is_ascii_uppercase()) {
+                    fail("currency_code", CURRENCY_INVALID);
+                }
+                let amount = parse_amount(text)
+                    .inspect_err(|e| fail("amount_currency", e))
+                    .unwrap_or_else(|_| BigDecimal::zero());
+                if !amount.is_positive() {
+                    fail("amount_currency", AMOUNT_CURRENCY_POSITIVE);
+                }
+                if document_number.is_none() {
+                    fail("currency_code", NEEDS_DOCUMENT_NUMBER);
+                }
+                Some(LineCurrency {
+                    code: code.to_string(),
+                    amount,
+                })
+            }
+        };
         match &document_number {
             Some(number) => {
                 if number.chars().count() > 50 {
@@ -225,6 +260,7 @@ impl LineInput {
                 document_date,
                 due_date,
                 payment_reference,
+                currency,
             })
         } else {
             Err(errors)

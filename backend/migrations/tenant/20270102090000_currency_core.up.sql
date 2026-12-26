@@ -171,6 +171,14 @@ ALTER TABLE bank_allocations
     ADD COLUMN amount_company numeric(15, 2),
     ADD COLUMN exchange_difference numeric(15, 2) NOT NULL DEFAULT 0;
 
+-- The lines of an opening balance: an open item in another currency
+-- carries its code and the amount still open in it.
+ALTER TABLE opening_balance_lines
+    ADD COLUMN currency_code varchar(3) REFERENCES currencies (code),
+    ADD COLUMN amount_currency numeric(15, 2),
+    ADD CONSTRAINT opening_balance_lines_currency_check
+        CHECK ((currency_code IS NULL) = (amount_currency IS NULL) AND (amount_currency IS NULL OR amount_currency > 0));
+
 -- Open items of an opening balance or an import in another currency:
 -- `amount` stays the company-currency value that was booked.
 ALTER TABLE opening_items

@@ -194,7 +194,7 @@ static ORDER_SELECT: LazyLock<String> = LazyLock::new(|| {
             o.created_at, o.updated_at,
             t.total_net, t.total_vat, (t.total_net + t.total_vat)::NUMERIC(15, 2) as total,
             o.currency_code::text AS currency_code, o.currency_rate, o.currency_rate_date,
-            o.currency_rate_manual
+            o.currency_rate_manual, company_currency_code()::text AS company_currency
         FROM sales_orders o
         JOIN customers c ON c.id = o.customer_id
         LEFT JOIN quotes q ON q.id = o.quote_id

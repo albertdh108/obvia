@@ -51,7 +51,6 @@ pub const CREDITED_INVOICE_MISSING: &str =
 pub const SELLER_IBAN_MISSING: &str =
     "Hiányzik a saját IBAN-szám (Beállítások / Számlázás) (Peppol)";
 pub const VAT_NO_COUNTRY: &str = "Az adószám országa nem állapítható meg: írja elé az ország kódját (pl. BE) vagy adja meg a címben az országot (Peppol)";
-pub const CURRENCY_NOT_EUR: &str = "Peppolon egyelőre csak euróban lehet számlázni";
 
 const EXEMPT: [&str; 5] = ["E", "AE", "K", "G", "O"];
 const CATEGORIES: [&str; 7] = ["S", "Z", "E", "AE", "K", "G", "O"];
@@ -66,9 +65,6 @@ fn put(errors: &mut Map<String, Value>, field: &str, message: &str) {
 pub fn check(doc: &UblDocument) -> Map<String, Value> {
     let mut errors = Map::new();
     let e = &mut errors;
-    if doc.currency != "EUR" {
-        put(e, "currency", CURRENCY_NOT_EUR);
-    }
     // BR-06, BR-08, BR-09: seller name and postal address with country.
     let s = &doc.seller;
     if s.name.trim().is_empty() {

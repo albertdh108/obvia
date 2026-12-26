@@ -41,6 +41,17 @@ totals are always the per-rate calculation above. Exempt, reverse-charge,
 intra-Community and export rates (no rate applies) have 0 VAT and their
 legal mention is printed on the document.
 
+## Currency
+
+An invoice or credit note may be in another active currency
+(`currency.md`): `currency_code`, `currency_rate` (units per unit of
+company currency) and its date are stored, the rate is taken from the
+table at the invoice date unless one was typed (the agreed rate, WBTW art.
+27 §2). The VAT is computed on each tax's base converted once, and the
+company totals are stored in `total_net_company`, `total_vat_company` and
+`total_company`. A credit note takes the rate of the invoice it credits.
+The margin scheme is invoiced in company currency only.
+
 ## Posting
 
 Making an invoice final posts a journal entry in the sales journal of the
