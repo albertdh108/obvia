@@ -23,6 +23,8 @@
 
 mod access;
 mod api_docs;
+#[cfg(feature = "approvals")]
+mod approvals;
 mod enforce;
 mod integrations;
 #[cfg(feature = "mcp")]

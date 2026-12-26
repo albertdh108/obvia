@@ -47,10 +47,13 @@ pub fn api_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
 /// prefix: the same handlers and layers, limited to
 /// `obvia::integrations::v1::PUBLIC_V1`.
 pub fn v1_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
-    obvia::common::init::with_layers(obvia::integrations::v1_layers(
-        obvia::integrations::v1::only_v1(module_routes(app_state.clone())),
-        app_state,
-    ))
+    let routes = obvia::integrations::v1::only_v1(module_routes(app_state.clone()));
+    // The approval of a key's sensitive request (docs/approvals.md): inside
+    // the key and idempotency layers, so it sees the key and a replay
+    // passes it.
+    #[cfg(feature = "approvals")]
+    let routes = obvia_approvals::gate::layer(routes, app_state.clone());
+    obvia::common::init::with_layers(obvia::integrations::v1_layers(routes, app_state))
 }
 
 /// The routes of the core and of every module crate built in, without
@@ -110,6 +113,14 @@ fn module_routes<A: AppStateInterface>(app_state: Arc<A>) -> Router {
     {
         router = router.merge(obvia_mcp::routes::routes(app_state.clone()));
     }
+    #[cfg(feature = "approvals")]
+    {
+        // An approved request runs through the routes of version 1, made
+        // when the first one is approved.
+        let state = app_state.clone();
+        let executor = obvia_approvals::execute::Executor::new(move || v1_routes(state.clone()));
+        router = router.merge(obvia_approvals::routes::routes(app_state.clone(), executor));
+    }
     let _ = app_state;
     router
 }
@@ -140,6 +151,8 @@ pub fn api_doc() -> utoipa::openapi::OpenApi {
     doc.merge(obvia_migration::ApiDoc::openapi());
     #[cfg(feature = "mcp")]
     doc.merge(obvia_mcp::ApiDoc::openapi());
+    #[cfg(feature = "approvals")]
+    doc.merge(obvia_approvals::ApiDoc::openapi());
     obvia::common::api_docs::finish(&mut doc);
     doc
 }
@@ -175,6 +188,8 @@ pub fn register_hooks() {
         "data_import",
         #[cfg(feature = "mcp")]
         "mcp",
+        #[cfg(feature = "approvals")]
+        "approvals",
     ]);
     #[cfg(feature = "followup")]
     obvia::modules::register_install("followup", obvia_followup::install);
@@ -188,6 +203,8 @@ pub fn register_hooks() {
     obvia_migration::register_hooks();
     #[cfg(feature = "integrations")]
     obvia_integrations::register_hooks();
+    #[cfg(feature = "approvals")]
+    obvia_approvals::register_hooks();
 }
 
 /// Starts the background jobs of the core and of the module crates.
@@ -205,12 +222,18 @@ pub fn spawn_jobs<A: AppStateInterface>(app_state: Arc<A>) {
     obvia_integrations::jobs::spawn(app_state.clone());
     #[cfg(feature = "migration")]
     obvia_migration::jobs::spawn(app_state.clone());
+    #[cfg(feature = "approvals")]
+    obvia_approvals::jobs::spawn(app_state.clone());
     let _ = app_state;
 }
 
 /// The OpenAPI document of version 1 (ADR 0018).
 pub fn api_doc_v1() -> utoipa::openapi::OpenApi {
-    obvia::integrations::v1::document(&api_doc())
+    #[allow(unused_mut)]
+    let mut doc = obvia::integrations::v1::document(&api_doc());
+    #[cfg(feature = "approvals")]
+    obvia_approvals::document::extend(&mut doc);
+    doc
 }
 
 /// Swagger UI and the JSON documents, outside the `/api` router: the whole

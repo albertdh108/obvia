@@ -38,6 +38,7 @@ full = [
     "integrations",
     "migration",
     "mcp",
+    "approvals",
 ]
 # Optional parts of the core.
 be = ["obvia/be"]
@@ -60,6 +61,9 @@ migration = ["dep:obvia-migration"]
 # The MCP server at /mcp (docs/mcp.md, ADR 0020); it uses the API keys of
 # the integrations.
 mcp = ["dep:obvia-mcp", "integrations"]
+# Human approval of sensitive actions of integrations (docs/approvals.md);
+# it gates the API keys of the integrations.
+approvals = ["dep:obvia-approvals", "integrations"]
 
 [dependencies]
 obvia = { workspace = true }
@@ -74,6 +78,7 @@ obvia-purchase-orders = { workspace = true, optional = true }
 obvia-integrations = { workspace = true, optional = true }
 obvia-migration = { workspace = true, optional = true }
 obvia-mcp = { workspace = true, optional = true }
+obvia-approvals = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

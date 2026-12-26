@@ -296,7 +296,7 @@ fn catalogue_lists_each_module_once_and_each_action_once() {
         assert_eq!(unique.len(), actions.len(), "{}", module.key());
         assert!(!actions.is_empty(), "{}", module.key());
     }
-    assert_eq!(modules.len(), 37);
+    assert_eq!(modules.len(), 38);
     for module in MODULES_WITHOUT_ROUTES_YET {
         assert!(modules.contains(module.key()));
     }

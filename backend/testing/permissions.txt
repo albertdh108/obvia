@@ -39,6 +39,10 @@ GET    /api/annual_accounts/company annual_accounts:view
 GET    /api/annual_accounts/get annual_accounts:view
 GET    /api/annual_accounts/pdf annual_accounts:export
 GET    /api/annual_accounts/xbrl annual_accounts:file
+GET    /api/approvals/get member
+GET    /api/approvals/list approvals:view
+GET    /api/approvals/pending_count approvals:view
+GET    /api/approvals/policy integrations:view
 GET    /api/assets/count assets:view
 GET    /api/assets/get assets:view
 GET    /api/assets/list assets:view
@@ -232,6 +236,8 @@ GET    /api/year_end/preview year_end:view
 POST   /api/accounts/create accounts:create
 POST   /api/accounts/load_template accounts:administer
 POST   /api/annual_accounts/previous_filing annual_accounts:update
+POST   /api/approvals/approve approvals:approve
+POST   /api/approvals/reject approvals:approve
 POST   /api/assets/confirm assets:post
 POST   /api/assets/delete assets:delete
 POST   /api/assets/dispose assets:post
@@ -390,6 +396,7 @@ POST   /api/year_end/simulate year_end:view
 PUT    /api/accounts/update accounts:update
 PUT    /api/annual_accounts/company annual_accounts:update
 PUT    /api/annual_accounts/save annual_accounts:update
+PUT    /api/approvals/policy/update integrations:administer
 PUT    /api/assets/settings assets:administer
 PUT    /api/customers/update contacts:update
 PUT    /api/data_import/mapping data_import:create

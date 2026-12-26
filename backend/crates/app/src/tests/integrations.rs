@@ -414,7 +414,13 @@ async fn v1_serves_its_routes_and_no_other() {
             .await
             .unwrap();
         assert_eq!(under_api, under_v1, "{method} {path}");
-        assert!(matches!(under_v1, Permission::Grant(..)), "{method} {path}");
+        // A module permission, or an operation on the key's own records
+        // (its handler restricts it to them).
+        assert!(
+            matches!(under_v1, Permission::Grant(..))
+                || *path == obvia::integrations::approval::STATUS_PATH,
+            "{method} {path}"
+        );
         served += 1;
     }
     assert!(served > 0);

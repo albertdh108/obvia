@@ -267,6 +267,80 @@
         ],
         "type": "object"
       },
+      "ApprovalStatus": {
+        "description": "What a key sees of its own request (`GET /api/v1/approvals/get`).",
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision_note": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "finished_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operation": {
+            "description": "`POST /invoices/finalize`.",
+            "type": "string"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "result_body": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "result_status": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "`pending` (waits for a person), `executing`, `executed` (approved and\ndone: `result_status` and `result_body` are the operation's answer),\n`failed` (approved, but the operation refused it, for example\nbecause the integration lost the right), `rejected`, `expired`,\n`cancelled` (the key was revoked or the integration switched off) or\n`unknown` (the server stopped while it ran). New values may come.",
+            "type": "string"
+          },
+          "summary": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "summary",
+          "status",
+          "requested_at",
+          "expires_at",
+          "decision_note"
+        ],
+        "type": "object"
+      },
       "AttachmentInfo": {
         "description": "An attached file, without its content.",
         "properties": {
@@ -2499,6 +2573,88 @@
           "total_vat",
           "total"
         ],
+        "type": "object"
+      },
+      "SuccessResponse_EmptyType_ApprovalStatus": {
+        "properties": {
+          "data": {
+            "description": "What a key sees of its own request (`GET /api/v1/approvals/get`).",
+            "properties": {
+              "decided_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "decision_note": {
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "finished_at": {
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "idempotency_key": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "operation": {
+                "description": "`POST /invoices/finalize`.",
+                "type": "string"
+              },
+              "requested_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "result_body": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "result_status": {
+                "format": "int32",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "status": {
+                "description": "`pending` (waits for a person), `executing`, `executed` (approved and\ndone: `result_status` and `result_body` are the operation's answer),\n`failed` (approved, but the operation refused it, for example\nbecause the integration lost the right), `rejected`, `expired`,\n`cancelled` (the key was revoked or the integration switched off) or\n`unknown` (the server stopped while it ran). New values may come.",
+                "type": "string"
+              },
+              "summary": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "operation",
+              "summary",
+              "status",
+              "requested_at",
+              "expires_at",
+              "decision_note"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "default": null
+          }
+        },
         "type": "object"
       },
       "SuccessResponse_EmptyType_Customer": {
@@ -5283,6 +5439,53 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/approvals/get": {
+      "get": {
+        "description": "Version 1 (`/api/v1/approvals/get`): an API key reads the requests it made, answered with 202 approval_required by an operation the company's policy names (docs/approvals.md). The status moves from pending to executed, failed, rejected, expired or cancelled; once executed, result_status and result_body are the operation's own answer. Another integration's request answers 404.",
+        "operationId": "get_2fapi_2fapprovals_2fget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponse_EmptyType_ApprovalStatus"
+                }
+              }
+            },
+            "description": "The request"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "A person needs approvals:view"
+          },
+          "404": {
+            "description": "Not found, another integration's, or the app Goedkeuringen is not active"
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ],
+        "summary": "One approval request: for an API key its own request (status and outcome), for a person with approvals:view every detail",
+        "tags": [
+          "Approvals"
+        ]
+      }
+    },
     "/api/v1/customers/create": {
       "post": {
         "description": "Customer ID may be omitted. Status must be active, inactive, lead or prospect; customer_type must be natural or legal. A legal customer requires a contact name.",
@@ -5320,6 +5523,51 @@
               }
             },
             "description": "Customer created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "400": {
             "description": "Missing authentication or malformed request"
@@ -5558,6 +5806,51 @@
             },
             "description": "Customer updated"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "400": {
             "description": "Missing authentication or malformed request"
           },
@@ -5734,6 +6027,51 @@
             },
             "description": "Validated"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -5879,6 +6217,51 @@
             },
             "description": "Draft created"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -5933,6 +6316,51 @@
               }
             },
             "description": "Draft credit note created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
@@ -5992,6 +6420,51 @@
               }
             },
             "description": "Final"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
@@ -6395,6 +6868,51 @@
             },
             "description": "Draft created"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -6539,6 +7057,51 @@
             },
             "description": "OK"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -6602,6 +7165,51 @@
               }
             },
             "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
@@ -6878,6 +7486,51 @@
             },
             "description": "OK"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -6941,6 +7594,51 @@
               }
             },
             "description": "Draft created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
@@ -7041,6 +7739,51 @@
               }
             },
             "description": "Quote issued"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"
@@ -7196,6 +7939,51 @@
             },
             "description": "Order confirmed"
           },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Authentication required"
           },
@@ -7256,6 +8044,51 @@
               }
             },
             "description": "Draft created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "properties": {
+                        "approval": {
+                          "$ref": "#/components/schemas/ApprovalStatus"
+                        },
+                        "code": {
+                          "enum": [
+                            "approval_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "approval"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not run: the company's policy needs a person's approval first (docs/approvals.md). `data.approval` is the stored request; follow its status at the Location (`/api/v1/approvals/get?uuid=...`) or with the webhook event approval.decided. The same Idempotency-Key returns the same approval.",
+            "headers": {
+              "Location": {
+                "description": "The status of the request",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "401": {
             "description": "Authentication required"

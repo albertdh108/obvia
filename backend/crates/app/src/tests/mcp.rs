@@ -72,7 +72,16 @@ async fn every_tool_is_a_v1_operation_with_the_permission_of_its_route() {
         );
         let route = declared(&app, tool.method, &format!("/api{}", tool.path)).await;
         assert_eq!(route, Ok(tool.permission), "{}", tool.name);
-        // Nothing a key may never do has a tool.
+        // Nothing a key may never do has a tool; an operation on the key's
+        // own records is open to every key (its handler restricts it).
+        if tool.permission == Permission::Member {
+            assert!(
+                obvia_mcp::tools::OWN_RECORDS.contains(&(tool.method, tool.path)),
+                "{}",
+                tool.name
+            );
+            continue;
+        }
         let Permission::Grant(module, action) = tool.permission else {
             panic!("{}: not a module permission", tool.name)
         };
@@ -157,7 +166,9 @@ async fn a_refused_tool_call_answers_as_its_route() {
     let scopes = vec![("contacts".to_string(), "view".to_string())];
     let mut refused = 0;
     for tool in &tools {
-        if tool.permission.to_string() == "contacts:view" {
+        // contacts:view is held; an operation on the key's own records
+        // has no permission to miss.
+        if tool.permission.to_string() == "contacts:view" || tool.permission == Permission::Member {
             continue;
         }
         let args = if tool.writes() {
@@ -649,7 +660,10 @@ async fn mcp_on_a_company_database() {
     // The read key: its read tools only.
     let (status, body) = call(&read_key, "tools/list", json!({}), true).await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(names(&body), ["customers_list", "customers_get"]);
+    assert_eq!(
+        names(&body),
+        ["customers_list", "customers_get", "approvals_get"]
+    );
     assert_eq!(body["result"]["resultType"], "complete");
     let (_, body) = call(
         &read_key,
@@ -676,7 +690,10 @@ async fn mcp_on_a_company_database() {
     let answers: Vec<Value> = serde_json::from_str(&text).unwrap();
     let ids: Vec<i64> = answers.iter().map(|a| a["id"].as_i64().unwrap()).collect();
     assert_eq!(ids, [901, 902, 903, 904]);
-    assert_eq!(names(&answers[0]), ["customers_list", "customers_get"]);
+    assert_eq!(
+        names(&answers[0]),
+        ["customers_list", "customers_get", "approvals_get"]
+    );
     assert_eq!(answers[1]["result"]["isError"], false, "{text}");
     assert_eq!(
         answers[2]["error"]["code"],
@@ -749,7 +766,10 @@ async fn mcp_on_a_company_database() {
 
     // The write tools are off: not listed, and refused as unknown.
     let (_, body) = call(&write_key, "tools/list", json!({}), true).await;
-    assert_eq!(names(&body), ["customers_list", "customers_get"]);
+    assert_eq!(
+        names(&body),
+        ["customers_list", "customers_get", "approvals_get"]
+    );
     let create = json!({"name": "customers_create",
                         "arguments": {"body": customer("Klant MCP BV"), "idempotency_key": "mcp-test-1"}});
     let (_, body) = call(&write_key, "tools/call", create.clone(), true).await;
@@ -773,7 +793,12 @@ async fn mcp_on_a_company_database() {
     let (_, body) = call(&write_key, "tools/list", json!({}), true).await;
     assert_eq!(
         names(&body),
-        ["customers_list", "customers_get", "customers_create"]
+        [
+            "customers_list",
+            "customers_get",
+            "customers_create",
+            "approvals_get"
+        ]
     );
     let (_, body) = call(&write_key, "tools/call", create.clone(), true).await;
     assert_eq!(body["result"]["isError"], false, "{body}");
