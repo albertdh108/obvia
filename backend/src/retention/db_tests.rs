@@ -125,3 +125,79 @@ async fn a_posted_year_keeps_the_company_and_its_tables() {
     migrator.run(&pool).await.unwrap();
     assert_eq!(guards(&pool).await, 11);
 }
+
+/// The break-glass delete: refused while the company's database exists,
+/// allowed (and audited) once it does not; the audit row stays.
+#[tokio::test]
+#[ignore]
+async fn a_company_without_database_can_be_deleted_by_the_cli() {
+    use super::{MissingDatabaseDelete, delete_company_without_database};
+    let Ok(url) = std::env::var("OBVIA_TEST_MAIN_DATABASE_URL") else {
+        return;
+    };
+    let main = PgPool::connect(&url).await.unwrap();
+    let user = uuid::Uuid::now_v7();
+    sqlx::query(
+        "INSERT INTO users (id, email, password_hash, first_name, status)
+         VALUES ($1, $2, 'x', 'Test', 'active')",
+    )
+    .bind(user)
+    .bind(format!("{user}@example.com"))
+    .execute(&main)
+    .await
+    .unwrap();
+    let insert = |id: uuid::Uuid, db_name: String| {
+        let main = main.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO tenants (id, name, is_self_hosted, db_host, db_port, db_name,
+                     db_user, db_password, db_max_pool_size, db_ssl_mode, created_by)
+                 VALUES ($1, 'x', false, 'localhost', 5432, $3, 'x', 'x', 1, 'disable', $2)",
+            )
+            .bind(id)
+            .bind(user)
+            .bind(db_name)
+            .execute(&main)
+            .await
+            .unwrap();
+        }
+    };
+    let missing = uuid::Uuid::now_v7();
+    insert(missing, format!("tenant_{}", missing.simple())).await;
+    // A company whose database exists: the main database of this test run
+    // stands in for it.
+    let present = uuid::Uuid::now_v7();
+    let current: String = sqlx::query_scalar("SELECT current_database()::text")
+        .fetch_one(&main)
+        .await
+        .unwrap();
+    insert(present, current).await;
+    assert_eq!(
+        delete_company_without_database(&main, present, Some("test"))
+            .await
+            .unwrap(),
+        MissingDatabaseDelete::DatabaseExists
+    );
+
+    assert_eq!(
+        delete_company_without_database(&main, missing, Some("test"))
+            .await
+            .unwrap(),
+        MissingDatabaseDelete::Deleted
+    );
+    assert_eq!(
+        delete_company_without_database(&main, missing, Some("test"))
+            .await
+            .unwrap(),
+        MissingDatabaseDelete::NotFound
+    );
+    let audit: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM instance_audit
+         WHERE event = 'company_deleted_no_database' AND tenant_id = $1",
+    )
+    .bind(missing)
+    .fetch_one(&main)
+    .await
+    .unwrap();
+    assert_eq!(audit, 1);
+}

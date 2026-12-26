@@ -180,6 +180,15 @@ enum AccessCommands {
         #[arg(long)]
         email: String,
     },
+    /// Break glass: delete a company whose database does not exist (a
+    /// failed creation), which the ordinary delete refuses because it
+    /// cannot check the legal retention. Refused when the database exists.
+    /// Logged in the instance audit (docs/integrity.md, "Retention")
+    DeleteCompanyWithoutDatabase {
+        /// The company (tenant id)
+        #[arg(long)]
+        tenant: Uuid,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -346,6 +355,21 @@ async fn access(command: &AccessCommands) -> anyhow::Result<()> {
                     emails.join(", ")
                 ),
                 RecoveryOutcome::Refused(problem) => println!("nothing changed: {problem}"),
+            }
+        }
+        AccessCommands::DeleteCompanyWithoutDatabase { tenant } => {
+            use obvia::retention::{MissingDatabaseDelete, delete_company_without_database};
+            match delete_company_without_database(&main, *tenant, operator.as_deref()).await? {
+                MissingDatabaseDelete::Deleted => {
+                    println!("{tenant}: marked deleted, logged in the instance audit")
+                }
+                MissingDatabaseDelete::NotFound => println!("{tenant}: no such company"),
+                MissingDatabaseDelete::DatabaseExists => anyhow::bail!(
+                    "{tenant}: its database exists; delete it in the screens (the legal retention period applies)"
+                ),
+                MissingDatabaseDelete::SelfHosted => anyhow::bail!(
+                    "{tenant}: a company on its own database server; check and remove it there"
+                ),
             }
         }
         AccessCommands::Reset2fa { email } => {

@@ -18,7 +18,9 @@
  */
 
 //! Legal retention (backlog 17, decision 11 and decision 35 in
-//! `docs/country-pack.md`): what the law says must be kept is not
+//! `docs/country-pack.md`, approved by the owner on 26 Dec 2026; the
+//! accountant to confirm the Belgian 7 to 10 years and the Hungarian
+//! start): what the law says must be kept is not
 //! destroyed before the end of its period.
 //!
 //! | Data | How it is kept |
@@ -107,6 +109,71 @@ pub async fn check_company_delete(
     today: NaiveDate,
 ) -> crate::common::error::RepositoryResult<Verdict> {
     Ok(verdict(&repo.facts().await?, today))
+}
+
+/// The outcome of the break-glass delete of a company without database.
+#[derive(Debug, PartialEq, Eq)]
+pub enum MissingDatabaseDelete {
+    /// Marked deleted and logged in the instance audit.
+    Deleted,
+    /// No such company, or already deleted.
+    NotFound,
+    /// Its database exists: the ordinary delete applies, with the
+    /// retention check (an unreachable database is no reason to skip it).
+    DatabaseExists,
+    /// A company on its own database server: whether the database exists
+    /// cannot be seen from here.
+    SelfHosted,
+}
+
+/// The way out for the systeembeheerder when a company cannot be deleted
+/// because its database was never made (a failed creation): the ordinary
+/// delete refuses, since it cannot read what the company keeps. Allowed
+/// only when its database (`tenants.db_name`) does not exist on the
+/// server of the main database; the company is marked deleted (nothing is dropped) and the
+/// instance audit records it with the operator. The command line:
+/// `obvia_cli access delete-company-without-database --tenant <id>`.
+pub async fn delete_company_without_database(
+    main: &sqlx::PgPool,
+    tenant_id: uuid::Uuid,
+    operator: Option<&str>,
+) -> crate::common::error::RepositoryResult<MissingDatabaseDelete> {
+    let mut tx = main.begin().await?;
+    let tenant: Option<(bool, String)> = sqlx::query_as(
+        "SELECT is_self_hosted, db_name FROM tenants
+         WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
+    )
+    .bind(tenant_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some((self_hosted, name)) = tenant else {
+        return Ok(MissingDatabaseDelete::NotFound);
+    };
+    if self_hosted {
+        return Ok(MissingDatabaseDelete::SelfHosted);
+    }
+    let exists: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1)")
+            .bind(&name)
+            .fetch_one(&mut *tx)
+            .await?;
+    if exists {
+        return Ok(MissingDatabaseDelete::DatabaseExists);
+    }
+    sqlx::query("UPDATE tenants SET deleted_at = now() WHERE id = $1")
+        .bind(tenant_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO instance_audit (actor_kind, event, tenant_id, detail)
+         VALUES ('cli', 'company_deleted_no_database', $1, $2)",
+    )
+    .bind(tenant_id)
+    .bind(serde_json::json!({"operator": operator, "database": name}))
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(MissingDatabaseDelete::Deleted)
 }
 
 #[cfg(test)]
