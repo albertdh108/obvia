@@ -162,6 +162,12 @@ impl Paging {
     }
 }
 
+/// The largest page any list serves (`paging:<page>-<limit>`): a larger
+/// limit is served as this one. The screens ask for at most 500 (the
+/// select lists of warehouses and taxes); for API version 1 it is a
+/// documented limit (`docs/integrations.md`).
+pub const MAX_PAGE_LIMIT: u64 = 1000;
+
 impl FromStr for Paging {
     type Err = ResourceQueryError;
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -179,7 +185,7 @@ impl FromStr for Paging {
                 .map_err(|_| ResourceQueryError::InvalidInput("paging"))?;
             Ok(Self {
                 page: Some(page),
-                limit: Some(limit),
+                limit: Some(limit.min(MAX_PAGE_LIMIT)),
             })
         } else {
             Ok(Self {
@@ -442,6 +448,18 @@ mod tests {
         ) -> Self {
             Self { filter_by, value }
         }
+    }
+
+    #[test]
+    fn a_page_is_at_most_the_maximum() {
+        assert_eq!(
+            Paging::from_str("paging:2-100000").unwrap(),
+            Paging::new(Some(2), Some(MAX_PAGE_LIMIT))
+        );
+        assert_eq!(
+            Paging::from_str("paging:1-500").unwrap(),
+            Paging::new(Some(1), Some(500))
+        );
     }
 
     #[test]
