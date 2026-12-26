@@ -91,3 +91,7 @@ with the user and the time in `company_modules`.
 5. Its routes get the module gate (`require_module`) inside `require_auth`;
    its jobs check `obvia::modules::repository::is_active`.
 6. Its menu items get `module: "<id>"` in `frontend/src/components/apps.tsx`.
+7. Optionally, as purchase orders (`build-profiles.md`): a build-time flag
+   from `OBVIA_FEATURES`, its routes in a function of `App.tsx` and its
+   texts in `src/i18n/locales/<id>/`, so a build without the crate leaves
+   its screens out.

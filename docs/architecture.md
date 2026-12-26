@@ -71,9 +71,10 @@ Derived from the `crate::tenant::*` imports in each module:
 |---|---|
 | `journal_entries` | `accounts`, `fiscal_years`, `journals` |
 | `sales` | `address`, `invoicing_settings` |
-| `invoices` | `sales`, `journal_entries`, `journals`, `invoicing_settings`, `bank_statements`, `peppol`, `vat_return` |
-| `purchase_invoices` | `accounts`, `customers`, `invoices`, `sales`, `journal_entries`, `journals`, `invoicing_settings`, `bank_statements`, `vat_return` |
-| `bank_statements` | `journal_entries`, `journals`, `invoicing_settings`, `purchase_invoices`, `sales`, `vat_return` |
+| `invoices` | `sales`, `journal_entries`, `journals`, `invoicing_settings`, `settlement`, `peppol`, `vat_return` |
+| `purchase_invoices` | `accounts`, `customers`, `invoices`, `sales`, `journal_entries`, `journals`, `invoicing_settings`, `settlement`, `vat_return` |
+| `bank_statements` | `journal_entries`, `journals`, `invoicing_settings`, `sales`, `vat_return` |
+| `settlement` | none (issue #10 part 3, ADR 0019) |
 | `vat_return` | `countries`, `invoicing_settings`, `purchase_invoices`, `sales` |
 | `vat_returns`, `vat_listings` | `vat_return`, `invoices`, `purchase_invoices`, `sales`, `journal_entries` |
 | `year_end` | `accounting_reports`, `bank_statements`, `fiscal_years`, `journal_entries`, `opening_balances`, `sales` |
@@ -81,12 +82,41 @@ Derived from the `crate::tenant::*` imports in each module:
 | `countries` | `vat_return` (A1 reuses its Belgian pack) |
 | upstream `customers`, `products` | `sales`, `invoicing_settings` (fork fields on upstream modules) |
 
-Cycles exist: `invoices` and `bank_statements` use each other, as do
-`invoices` and `purchase_invoices`, `sales` and `invoicing_settings`, and
-`countries` and `vat_return`. Rust allows this inside one crate, but it means
-the modules cannot be split or offered upstream one by one. `sales` is the
-de facto shared kernel of the document modules (contact data, amounts,
-cents rounding).
+Cycles exist (the table above lists the documents and the bank as of 25
+December 2026; the other rows are from 12 December). Rust allows this
+inside one crate, but it means the modules cannot be split or offered
+upstream one by one. `sales` is the de facto shared kernel of the document
+modules (contact data, amounts, cents rounding).
+
+### Bank reconciliation and the documents
+
+Traced for issue #10 part 3 (ADR 0019, proposed):
+
+| What | Owner |
+|---|---|
+| The amount to settle: the receivable or payable line of the posting | the document (`invoices`, `purchase_invoices`); the bank reads the line in SQL |
+| The outstanding balance (amount, final credit notes of the group, allocations) | the views `invoice_open_amounts` and `purchase_invoice_open_amounts`, read by the documents and the bank |
+| The settlement: a bank allocation, booked with the statement, or from the suspense account in its own entry on a posted statement | `bank_statements` (payments and batches through the hook `BankMatching` of `obvia-payments`) |
+| The reversal of a settlement on a posted statement | `bank_statements` (`unallocate`: a reversal entry, then the allocation goes) |
+| The payments a document shows | `tenant::settlement` (`payments_on`, `PaymentView`) |
+
+Posting and settlement run in one transaction (`post`, `allocate`,
+`unallocate`); the settlement interface takes the caller's connection.
+
+Dependency direction, from the `crate::tenant::*` imports outside tests:
+
+| | Before (`f2c12987`) | After |
+|---|---|---|
+| `invoices` | uses `bank_statements` (payments of the invoice) | uses `settlement` |
+| `purchase_invoices` | uses `bank_statements` (payments) | uses `settlement` |
+| `bank_statements` | uses `purchase_invoices` (upload messages, file names) | uses neither document module; the upload helpers are in `common::upload` |
+| Reciprocal pairs | `bank_statements`/`purchase_invoices`, `customers`/`invoicing_settings`, `invoices`/`peppol`, `invoicing_settings`/`journals`, `invoicing_settings`/`sales`, `purchase_invoices`/`vat_return`, `vat_listings`/`vat_returns` | the same without `bank_statements`/`purchase_invoices` |
+| Largest cycle | `bank_statements`, `invoices`, `journal_entries`, `peppol`, `purchase_invoices`, `vat_return` | the same without `bank_statements` |
+
+The bank depends on the documents only through the database (their
+tables, posting lines and open-amount views); a document module does not
+import the bank. The next reciprocal pair to take is
+`purchase_invoices`/`vat_return` or `invoices`/`peppol`.
 
 ### Translation
 
