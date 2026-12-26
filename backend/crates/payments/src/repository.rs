@@ -330,6 +330,8 @@ const PAYABLES: &str = "
     JOIN accounting_journals j ON j.id = e.journal_id
     LEFT JOIN reserved r ON r.purchase_invoice_id = d.id
     WHERE d.status = 'final' AND o.open_amount > 0
+      -- SEPA pays euros: documents in another currency are paid by hand.
+      AND d.currency_code = company_currency_code()
     UNION ALL
     SELECT 'opening_item', o.id, 'opening_item', o.document_number, o.document_number,
         o.customer_id, c.name, o.document_date, o.due_date, v.open_amount,
@@ -345,7 +347,8 @@ const PAYABLES: &str = "
     JOIN opening_item_open_amounts v ON v.id = o.id
     JOIN customers c ON c.id = o.customer_id
     LEFT JOIN reserved r ON r.opening_item_id = o.id
-    WHERE NOT o.incoming AND v.open_amount > 0";
+    WHERE NOT o.incoming AND v.open_amount > 0
+      AND coalesce(o.currency_code, company_currency_code()) = company_currency_code()";
 
 #[derive(FromRow)]
 struct PayableRow {

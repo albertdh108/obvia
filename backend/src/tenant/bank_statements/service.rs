@@ -43,7 +43,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 pub const UNKNOWN_ACCOUNT: &str = "Ehhez a bankszámlához nincs banki napló, előbb hozza létre: {0}";
-pub const CURRENCY_NOT_EUR: &str = "Csak euróban vezetett számla kivonata olvasható be";
+pub const CURRENCY_MISMATCH: &str = "A kivonat pénzneme eltér a banki napló pénznemétől";
 pub const STATEMENT_DUPLICATE: &str = "Ez a kivonat már be van olvasva: {0}";
 pub const STATEMENT_CHANGED: &str = "A kivonat időközben módosult, töltse be újra";
 pub const STATEMENT_POSTED: &str = "Könyvelt kivonat nem módosítható és nem törölhető";
@@ -157,7 +157,8 @@ where
             ImportOutcome::UnknownAccount(account) => {
                 Err(file_error(UNKNOWN_ACCOUNT.replace("{0}", &account)))
             }
-            ImportOutcome::Currency => Err(file_error(CURRENCY_NOT_EUR.into())),
+            ImportOutcome::Currency => Err(file_error(CURRENCY_MISMATCH.into())),
+            ImportOutcome::CurrencyRule(message) => Err(file_error(message.into())),
             ImportOutcome::Duplicate(number) => {
                 Err(file_error(STATEMENT_DUPLICATE.replace("{0}", &number)))
             }
@@ -197,6 +198,7 @@ where
             PostOutcome::SuspenseMissing => rule(SUSPENSE_MISSING),
             PostOutcome::UnusableAccount => rule(ACCOUNT_UNUSABLE),
             PostOutcome::NoLines => rule(NO_MOVEMENTS),
+            PostOutcome::Currency(message) => rule(message),
         }
     }
 
@@ -222,6 +224,7 @@ where
             AllocateOutcome::NoFiscalYear => rule(NO_FISCAL_YEAR),
             AllocateOutcome::ClosedFiscalYear => rule(CLOSED_FISCAL_YEAR),
             AllocateOutcome::SuspenseMissing => rule(SUSPENSE_MISSING),
+            AllocateOutcome::Currency(message) => rule(message),
         }
     }
 

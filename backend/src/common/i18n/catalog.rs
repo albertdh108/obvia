@@ -2910,10 +2910,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         fr: "Il n'y a pas de journal financier pour ce compte ; créez-le d'abord : {0}",
     },
     Entry {
-        hu: "Csak euróban vezetett számla kivonata olvasható be",
-        en: "Only statements of a euro account can be read",
-        nl: "Alleen uittreksels van een rekening in euro kunnen ingelezen worden",
-        fr: "Seuls les extraits d'un compte en euros peuvent être lus",
+        hu: "A kivonat pénzneme eltér a banki napló pénznemétől",
+        en: "The currency of the statement differs from the currency of the bank journal",
+        nl: "De munt van het uittreksel verschilt van de munt van het bankdagboek",
+        fr: "La devise de l'extrait diffère de la devise du journal financier",
     },
     Entry {
         hu: "Ez a kivonat már be van olvasva: {0}",

@@ -25,9 +25,11 @@ use crate::tenant::bank_statements::model::{
     AllocationView, BankLineFull, BankLineView, BankStatementFull, BankStatementResolved,
     ImportResult, OpenDocument, Suggestion,
 };
+use crate::modules::hooks;
+use crate::tenant::document_currency::{self, Settlement};
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use crate::tenant::journal_entries::dto::user_input::{
-    JournalEntryLineInput, JournalEntryUserInput,
+    JournalEntryLineInput, JournalEntryUserInput, LineCurrency,
 };
 use crate::tenant::journal_entries::model::JournalEntry;
 use crate::tenant::journal_entries::repository::{
@@ -42,6 +44,10 @@ use chrono::{DateTime, NaiveDate, Utc};
 use mockall::automock;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
+
+/// Exchange differences need the gain and loss accounts of the settings.
+pub const EXCHANGE_ACCOUNTS_MISSING: &str =
+    "Az árfolyam-különbözet főkönyvi számlái nincsenek beállítva a pénznemek beállításainál";
 
 /// What an allocation points to.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,8 +76,10 @@ pub enum ImportOutcome {
     Imported(ImportResult),
     /// No bank journal with this IBAN (the account as in the file).
     UnknownAccount(String),
-    /// Not a euro account.
+    /// The statement is in another currency than its journal.
     Currency,
+    /// A foreign-currency account without the currency module or a rate.
+    CurrencyRule(&'static str),
     /// This statement was imported before (its display number).
     Duplicate(String),
     /// A later statement of the journal is already posted (the display
@@ -96,6 +104,8 @@ pub enum PostOutcome {
     SuspenseMissing,
     UnusableAccount,
     NoLines,
+    /// A refusal of the currency rules; the message says which.
+    Currency(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -118,6 +128,9 @@ pub enum AllocateOutcome {
     ClosedFiscalYear,
     SuspenseMissing,
     AccountNotFound,
+    /// A refusal of the currency rules (module off, no rate, no exchange
+    /// accounts); the message says which.
+    Currency(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -190,7 +203,9 @@ pub const STATEMENT_SELECT: &str = "
            AND l.amount <> coalesce((SELECT sum(a.amount) FROM bank_allocations a
                                      WHERE a.line_id = l.id), 0)) as open_line_count,
         coalesce(u.last_name || ' ' || u.first_name, '') as created_by,
-        s.created_at, s.updated_at, s.posted_at
+        s.created_at, s.updated_at, s.posted_at,
+        coalesce(s.currency_code, j.currency_code, company_currency_code())::TEXT as currency_code,
+        s.currency_rate
     FROM bank_statements s
     JOIN accounting_journals j ON j.id = s.journal_id
     LEFT JOIN users u ON u.id = s.created_by_id
@@ -226,7 +241,8 @@ const ALLOCATION_SELECT: &str = "
         acc.code as account_code, acc.name as account_name,
         acc.code || ' ' || acc.name as account_label,
         coalesce(i.customer ->> 'name', p.supplier ->> 'name', c.name) as customer_name,
-        a.amount, a.auto, a.journal_entry_id
+        a.amount, a.auto, a.journal_entry_id, a.amount_currency, a.amount_company,
+        a.exchange_difference
     FROM bank_allocations a
     LEFT JOIN invoices i ON i.id = a.invoice_id
     LEFT JOIN purchase_invoices p ON p.id = a.purchase_invoice_id
@@ -246,7 +262,8 @@ const OPEN_DOCUMENTS: &str = "
         i.customer_id, coalesce(i.customer ->> 'name', c.name) as customer_name,
         NULL::TEXT as supplier_name, i.invoice_date, i.due_date, i.total as amount, o.open_amount,
         i.structured_reference, NULL::TEXT as supplier_number,
-        (i.kind = 'invoice') as incoming
+        (i.kind = 'invoice') as incoming,
+        i.currency_code::TEXT as currency_code, o.open_amount_company
     FROM invoices i
     JOIN invoice_open_amounts o ON o.id = i.id
     JOIN customers c ON c.id = i.customer_id
@@ -257,7 +274,7 @@ const OPEN_DOCUMENTS: &str = "
         coalesce(p.supplier ->> 'name', c.name), p.invoice_date, p.due_date,
         CASE WHEN p.reverse_charge THEN p.total_net ELSE p.total END, o.open_amount,
         NULL::TEXT, p.supplier_number,
-        (p.kind = 'credit_note')
+        (p.kind = 'credit_note'), p.currency_code::TEXT, o.open_amount_company
     FROM purchase_invoices p
     JOIN purchase_invoice_open_amounts o ON o.id = p.id
     JOIN customers c ON c.id = p.supplier_id
@@ -266,8 +283,9 @@ const OPEN_DOCUMENTS: &str = "
     UNION ALL
     SELECT 'opening_item', o.id, 'opening_item', o.document_number,
         o.customer_id, c.name, CASE WHEN NOT o.incoming THEN c.name END,
-        o.document_date, o.due_date, o.amount, v.open_amount,
-        o.payment_reference, NULL::TEXT, o.incoming
+        o.document_date, o.due_date, coalesce(o.amount_currency, o.amount),
+        CASE WHEN o.amount_currency IS NULL THEN v.open_amount ELSE v.open_amount_currency END,
+        o.payment_reference, NULL::TEXT, o.incoming, v.currency_code::TEXT, v.open_amount
     FROM opening_items o
     JOIN opening_item_open_amounts v ON v.id = o.id
     JOIN customers c ON c.id = o.customer_id";
@@ -320,7 +338,8 @@ async fn open_document(
 ) -> RepositoryResult<Option<OpenDocument>> {
     Ok(sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
         "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
-             due_date, amount, open_amount, structured_reference, supplier_number
+             due_date, amount, open_amount, structured_reference, supplier_number, currency_code,
+                 open_amount_company
          FROM ({OPEN_DOCUMENTS}) d WHERE d.target = $1 AND d.id = $2"
     )))
     .bind(target)
@@ -366,7 +385,8 @@ async fn suggestions_for(
     if let Some(reference) = &line.structured_reference {
         let documents = sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
             "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
-                 due_date, amount, open_amount, structured_reference, supplier_number
+                 due_date, amount, open_amount, structured_reference, supplier_number, currency_code,
+                 open_amount_company
              FROM ({OPEN_DOCUMENTS}) d
              WHERE d.target IN ('invoice', 'opening_item') AND d.incoming = $1
                AND d.open_amount > 0 AND {} = $2",
@@ -775,18 +795,57 @@ async fn lock_group(conn: &mut PgConnection, target: &AllocationTarget) -> Repos
     Ok(())
 }
 
+/// The currency and rate of the statement of a line: the account's
+/// currency, and units of it per unit of company currency.
+async fn statement_currency(
+    conn: &mut PgConnection,
+    line_id: Uuid,
+) -> RepositoryResult<(String, BigDecimal)> {
+    Ok(sqlx::query_as(
+        "SELECT s.currency_code::TEXT, s.currency_rate FROM bank_statement_lines l
+         JOIN bank_statements s ON s.id = l.statement_id WHERE l.id = $1",
+    )
+    .bind(line_id)
+    .fetch_one(&mut *conn)
+    .await?)
+}
+
+/// What an allocation books besides its amount in the bank currency.
+#[derive(Clone, Debug, PartialEq)]
+struct Booking {
+    /// The allocated amount in company currency, without sign.
+    bank_company: BigDecimal,
+    /// What it settles of a document when bank or document is in another
+    /// currency than the company's; None otherwise (booked as before).
+    settlement: Option<Settlement>,
+    /// Bank and document in the same currency (automatic matching only
+    /// books those).
+    same_currency: bool,
+}
+
+/// Payments that convert to a little more than the open amount settle it
+/// (rates of banks and of the rate table differ): up to this part of it.
+const OVERPAY_TOLERANCE_PERCENT: i64 = 5;
+
 /// The allocation part shared by manual and automatic matching. Expects the
-/// line and the document group to be locked. Returns the outcome for
-/// refusals, or None when the allocation may be inserted.
+/// line and the document group to be locked. Returns the refusal, or what
+/// the allocation books when it may be inserted.
 async fn check_allocation(
     conn: &mut PgConnection,
     line: &BankLineView,
     request: &AllocationRequest,
-) -> RepositoryResult<Option<AllocateOutcome>> {
+) -> RepositoryResult<Result<Booking, AllocateOutcome>> {
     if !request.amount.is_positive() || request.amount > line.rest.abs() {
-        return Ok(Some(AllocateOutcome::ExceedsLine));
+        return Ok(Err(AllocateOutcome::ExceedsLine));
     }
     let incoming = line.amount.is_positive();
+    let company = document_currency::company_currency(conn).await?;
+    let (bank_code, bank_rate) = statement_currency(conn, line.id).await?;
+    let bank_company = if bank_code == company {
+        request.amount.clone()
+    } else {
+        document_currency::convert(&request.amount, &bank_rate, 2)
+    };
     let (target, id) = match &request.target {
         AllocationTarget::Invoice(id) => ("invoice", *id),
         AllocationTarget::PurchaseInvoice(id) => ("purchase_invoice", *id),
@@ -801,7 +860,7 @@ async fn check_allocation(
             .bind(account_id)
             .fetch_optional(&mut *conn)
             .await?;
-            return Ok(match account {
+            let refused = match account {
                 None => Some(AllocateOutcome::AccountNotFound),
                 Some((false,)) => Some(AllocateOutcome::UnusableAccount),
                 Some((true,)) => match customer_id {
@@ -816,11 +875,19 @@ async fn check_allocation(
                     }
                     None => None,
                 },
+            };
+            return Ok(match refused {
+                Some(refused) => Err(refused),
+                None => Ok(Booking {
+                    bank_company,
+                    settlement: None,
+                    same_currency: bank_code == company,
+                }),
             });
         }
     };
     let Some(document) = open_document(conn, target, id).await? else {
-        return Ok(Some(AllocateOutcome::DocumentNotFinal));
+        return Ok(Err(AllocateOutcome::DocumentNotFinal));
     };
     let document_incoming = if target == "opening_item" {
         sqlx::query_scalar("SELECT incoming FROM opening_items WHERE id = $1")
@@ -834,27 +901,168 @@ async fn check_allocation(
         )
     };
     if document_incoming != incoming {
-        return Ok(Some(AllocateOutcome::WrongDirection));
+        return Ok(Err(AllocateOutcome::WrongDirection));
     }
-    if request.amount > document.open_amount {
-        return Ok(Some(AllocateOutcome::ExceedsOpen));
+    if bank_code == company && document.currency_code == company {
+        if request.amount > document.open_amount {
+            return Ok(Err(AllocateOutcome::ExceedsOpen));
+        }
+        return Ok(Ok(Booking {
+            bank_company,
+            settlement: None,
+            same_currency: true,
+        }));
     }
-    Ok(None)
+    // Another currency on one side: the currency module books it.
+    let Some(rates) = hooks::currency_rates() else {
+        return Ok(Err(AllocateOutcome::Currency(
+            document_currency::CURRENCY_INACTIVE,
+        )));
+    };
+    if !rates.active(conn).await? {
+        return Ok(Err(AllocateOutcome::Currency(
+            document_currency::CURRENCY_INACTIVE,
+        )));
+    }
+    if rates.exchange_accounts(conn).await?.is_none() {
+        return Ok(Err(AllocateOutcome::Currency(EXCHANGE_ACCOUNTS_MISSING)));
+    }
+    let settled = if document.currency_code == bank_code {
+        if request.amount > document.open_amount {
+            return Ok(Err(AllocateOutcome::ExceedsOpen));
+        }
+        request.amount.clone()
+    } else if document.currency_code == company {
+        if bank_company > document.open_amount {
+            return Ok(Err(AllocateOutcome::ExceedsOpen));
+        }
+        bank_company.clone()
+    } else {
+        let Some((rate, _)) = rates
+            .rate_on(conn, &document.currency_code, line.entry_date)
+            .await?
+        else {
+            return Ok(Err(AllocateOutcome::Currency(document_currency::NO_RATE)));
+        };
+        let converted = document_currency::to_document(&bank_company, &rate, 2);
+        let tolerance = &document.open_amount * BigDecimal::from(OVERPAY_TOLERANCE_PERCENT)
+            / BigDecimal::from(100);
+        if converted > &document.open_amount + tolerance {
+            return Ok(Err(AllocateOutcome::ExceedsOpen));
+        }
+        document_currency::settled_by(&bank_company, &rate, &document.open_amount)
+    };
+    Ok(Ok(Booking {
+        settlement: Some(document_currency::settle(
+            &bank_company,
+            &settled,
+            &document.open_amount,
+            &document.open_amount_company,
+            incoming,
+        )),
+        bank_company,
+        same_currency: document.currency_code == bank_code,
+    }))
+}
+
+/// The currency of the document an allocation settles.
+async fn target_currency(
+    conn: &mut PgConnection,
+    target: &AllocationTarget,
+) -> RepositoryResult<Option<String>> {
+    let (sql, id) = match target {
+        AllocationTarget::Invoice(id) => (
+            "SELECT currency_code::TEXT FROM invoices WHERE id = $1",
+            *id,
+        ),
+        AllocationTarget::PurchaseInvoice(id) => (
+            "SELECT currency_code::TEXT FROM purchase_invoices WHERE id = $1",
+            *id,
+        ),
+        AllocationTarget::OpeningItem(id) => (
+            "SELECT coalesce(currency_code, company_currency_code())::TEXT
+             FROM opening_items WHERE id = $1",
+            *id,
+        ),
+        AllocationTarget::Account { .. } => return Ok(None),
+    };
+    Ok(sqlx::query_scalar(sql)
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?)
+}
+
+/// The lines that move an allocation off the bank (or suspense) account:
+/// the counter line on the document's account at its carrying value, and
+/// the exchange difference on the gain or loss account. `company` is the
+/// allocation in company currency with the sign of the line, `currency`
+/// what it settles in the document currency (same sign). None when an
+/// exchange difference has no account to go to.
+async fn counter_lines(
+    conn: &mut PgConnection,
+    (account, customer): (Uuid, Option<Uuid>),
+    description: &str,
+    company: &BigDecimal,
+    difference: &BigDecimal,
+    currency: Option<LineCurrency>,
+) -> RepositoryResult<Option<Vec<JournalEntryLineInput>>> {
+    // In both directions: bank = carrying + difference (signed).
+    let carrying = company - difference;
+    let mut counter = entry_line(account, &-carrying, customer, description);
+    counter.amount_currency = currency.map(|c| LineCurrency {
+        code: c.code,
+        amount: -c.amount,
+    });
+    let mut lines = vec![counter];
+    if !difference.is_zero() {
+        let accounts = match hooks::currency_rates() {
+            Some(rates) => rates.exchange_accounts(conn).await?,
+            None => None,
+        };
+        let Some(accounts) = accounts else {
+            return Ok(None);
+        };
+        // A gain is a credit, a loss a debit.
+        let account = if difference.is_positive() {
+            accounts.gain
+        } else {
+            accounts.loss
+        };
+        lines.push(entry_line(account, &-difference.clone(), None, description));
+    }
+    Ok(Some(lines))
 }
 
 async fn insert_allocation(
     conn: &mut PgConnection,
     line: &BankLineView,
     request: &AllocationRequest,
+    booking: &Booking,
     auto: bool,
     journal_entry_id: Option<Uuid>,
     sub: Uuid,
 ) -> RepositoryResult<()> {
-    let signed = if line.amount.is_positive() {
-        request.amount.clone()
-    } else {
-        -request.amount.clone()
+    let positive = line.amount.is_positive();
+    let sign = |amount: &BigDecimal| {
+        if positive {
+            amount.clone()
+        } else {
+            -amount.clone()
+        }
     };
+    let signed = sign(&request.amount);
+    let foreign = booking.bank_company != request.amount || booking.settlement.is_some();
+    let amount_company = foreign.then(|| sign(&booking.bank_company));
+    let amount_currency = booking
+        .settlement
+        .as_ref()
+        .map(|settlement| sign(&settlement.amount_currency));
+    let exchange_difference = booking
+        .settlement
+        .as_ref()
+        .map_or_else(BigDecimal::zero, |settlement| {
+            settlement.exchange_difference.clone()
+        });
     let (mut invoice_id, mut purchase_invoice_id, mut opening_item_id) = (None, None, None);
     let (mut account_id, mut customer_id) = (None, None);
     let target = match &request.target {
@@ -882,8 +1090,9 @@ async fn insert_allocation(
     sqlx::query(
         "INSERT INTO bank_allocations
              (line_id, target, invoice_id, purchase_invoice_id, opening_item_id, account_id,
-              customer_id, amount, auto, journal_entry_id, created_by_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+              customer_id, amount, auto, journal_entry_id, created_by_id, amount_currency,
+              amount_company, exchange_difference)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
     )
     .bind(line.id)
     .bind(target)
@@ -896,6 +1105,9 @@ async fn insert_allocation(
     .bind(auto)
     .bind(journal_entry_id)
     .bind(sub)
+    .bind(amount_currency)
+    .bind(amount_company)
+    .bind(exchange_difference)
     .execute(&mut *conn)
     .await?;
     Ok(())
@@ -974,8 +1186,10 @@ pub async fn auto_match(
         };
         lock_group(conn, &request.target).await?;
         let line = line_on(conn, line.id).await?;
-        if check_allocation(conn, &line, &request).await?.is_none() {
-            insert_allocation(conn, &line, &request, true, None, sub).await?;
+        if let Ok(booking) = check_allocation(conn, &line, &request).await?
+            && booking.same_currency
+        {
+            insert_allocation(conn, &line, &request, &booking, true, None, sub).await?;
             matched += 1;
         }
     }
@@ -1020,25 +1234,26 @@ impl BankStatementsRepository for PgPool {
         // import and a posting) of the same account wait for each other.
         let mut journals = Vec::with_capacity(statements.len());
         for statement in &statements {
-            if statement.currency != "EUR" {
-                return Ok(ImportOutcome::Currency);
-            }
             let Ok(Some(iban)) = normalize_iban(&statement.account) else {
                 return Ok(ImportOutcome::UnknownAccount(statement.account.clone()));
             };
-            let journal: Option<(Uuid, String)> = sqlx::query_as(
-                "SELECT id, code FROM accounting_journals
+            let journal: Option<(Uuid, String, String)> = sqlx::query_as(
+                "SELECT id, code, coalesce(currency_code, company_currency_code())::TEXT
+                 FROM accounting_journals
                  WHERE iban = $1 AND journal_type = 'financial'",
             )
             .bind(&iban)
             .fetch_optional(&mut *tx)
             .await?;
-            let Some(journal) = journal else {
+            let Some((journal_id, code, currency)) = journal else {
                 return Ok(ImportOutcome::UnknownAccount(iban));
             };
-            journals.push(journal);
+            if !statement.currency.eq_ignore_ascii_case(&currency) {
+                return Ok(ImportOutcome::Currency);
+            }
+            journals.push((journal_id, code, currency));
         }
-        let mut ids: Vec<Uuid> = journals.iter().map(|(id, _)| *id).collect();
+        let mut ids: Vec<Uuid> = journals.iter().map(|(id, _, _)| *id).collect();
         ids.sort();
         ids.dedup();
         // The VAT lock date first, then the journals: the lock order of
@@ -1050,10 +1265,34 @@ impl BankStatementsRepository for PgPool {
             .await?;
 
         let mut created = Vec::new();
-        for (statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
+        let company = document_currency::company_currency(&mut tx).await?;
+        for (statement, (journal_id, journal_code, currency)) in
+            statements.into_iter().zip(journals)
+        {
             if statement.lines.is_empty() {
                 continue;
             }
+            // An account in another currency: the rate of the statement
+            // day converts its lines (the last known rate, with its date).
+            let (rate, rate_date) = if currency == company {
+                (BigDecimal::from(1), None)
+            } else {
+                let rates = match hooks::currency_rates() {
+                    Some(rates) if rates.active(&mut tx).await? => rates,
+                    _ => {
+                        return Ok(ImportOutcome::CurrencyRule(
+                            document_currency::CURRENCY_INACTIVE,
+                        ));
+                    }
+                };
+                match rates
+                    .rate_on(&mut tx, &currency, statement.new_balance_date)
+                    .await?
+                {
+                    Some((rate, date)) => (rate, Some(date)),
+                    None => return Ok(ImportOutcome::CurrencyRule(document_currency::NO_RATE)),
+                }
+            };
             let year = statement.year;
             let number = format!("{journal_code}/{year}/{:03}", statement.sequence);
             let exists: Option<(Uuid,)> = sqlx::query_as(
@@ -1106,8 +1345,9 @@ impl BankStatementsRepository for PgPool {
             let inserted: Result<(Uuid,), sqlx::Error> = sqlx::query_as(
                 "INSERT INTO bank_statements
                      (journal_id, sequence, year, old_balance, old_balance_date, new_balance,
-                      new_balance_date, previous_gap, file_name, created_by_id)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+                      new_balance_date, previous_gap, file_name, created_by_id, currency_code,
+                      currency_rate, currency_rate_date)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id",
             )
             .bind(journal_id)
             .bind(statement.sequence)
@@ -1119,6 +1359,9 @@ impl BankStatementsRepository for PgPool {
             .bind(gap)
             .bind(&file_name)
             .bind(sub)
+            .bind(&currency)
+            .bind(&rate)
+            .bind(rate_date)
             .fetch_one(&mut *tx)
             .await;
             let id = match inserted {
@@ -1299,10 +1542,14 @@ impl BankStatementsRepository for PgPool {
         } else {
             None
         };
+        let statement = statement_on(&mut tx, id).await?;
+        let company = document_currency::company_currency(&mut tx).await?;
+        let foreign_bank = statement.currency_code != company;
         let mut entry_lines = Vec::new();
         for line in &lines {
             let description = line_description(line);
-            entry_lines.push(entry_line(bank_account, &line.amount, None, &description));
+            let bank_index = entry_lines.len();
+            let mut bank_company = BigDecimal::zero();
             for allocation in allocations.iter().filter(|a| a.line_id == line.id) {
                 let target = match allocation.target.as_str() {
                     "invoice" => {
@@ -1319,29 +1566,60 @@ impl BankStatementsRepository for PgPool {
                         customer_id: allocation.customer_id,
                     },
                 };
-                let Some((account, customer)) = document_account(&mut tx, &target).await? else {
+                let Some(account) = document_account(&mut tx, &target).await? else {
                     return Ok(PostOutcome::UnusableAccount);
                 };
-                entry_lines.push(entry_line(
+                let allocated = allocation
+                    .amount_company
+                    .clone()
+                    .unwrap_or_else(|| allocation.amount.clone());
+                let currency = match (&allocation.amount_currency, target_currency(&mut tx, &target).await?) {
+                    (Some(amount), Some(code)) if code != company => Some(LineCurrency {
+                        code,
+                        amount: amount.clone(),
+                    }),
+                    _ => None,
+                };
+                let Some(counter) = counter_lines(
+                    &mut tx,
                     account,
-                    &-allocation.amount.clone(),
-                    customer,
                     &description,
-                ));
+                    &allocated,
+                    &allocation.exchange_difference,
+                    currency,
+                )
+                .await?
+                else {
+                    return Ok(PostOutcome::Currency(EXCHANGE_ACCOUNTS_MISSING));
+                };
+                bank_company += &allocated;
+                entry_lines.extend(counter);
             }
             if let (false, Some(suspense)) = (line.rest.is_zero(), suspense) {
-                entry_lines.push(entry_line(
-                    suspense,
-                    &-line.rest.clone(),
-                    None,
-                    &description,
-                ));
+                let rest = if foreign_bank {
+                    document_currency::convert(&line.rest, &statement.currency_rate, 2)
+                } else {
+                    line.rest.clone()
+                };
+                bank_company += &rest;
+                entry_lines.push(entry_line(suspense, &-rest, None, &description));
             }
+            if !foreign_bank {
+                // Rounded parts add up to the line in company currency.
+                bank_company = line.amount.clone();
+            }
+            let mut bank = entry_line(bank_account, &bank_company, None, &description);
+            if foreign_bank {
+                bank.amount_currency = Some(LineCurrency {
+                    code: statement.currency_code.clone(),
+                    amount: line.amount.clone(),
+                });
+            }
+            entry_lines.insert(bank_index, bank);
         }
         if !accounts_usable(&mut tx, &entry_lines).await? {
             return Ok(PostOutcome::UnusableAccount);
         }
-        let statement = statement_on(&mut tx, id).await?;
         let entry_id = if entry_lines.is_empty() {
             None
         } else {
@@ -1416,9 +1694,10 @@ impl BankStatementsRepository for PgPool {
             .await?;
         lock_group(&mut tx, &request.target).await?;
         let line = line_on(&mut tx, request.line_id).await?;
-        if let Some(refused) = check_allocation(&mut tx, &line, &request).await? {
-            return Ok(refused);
-        }
+        let booking = match check_allocation(&mut tx, &line, &request).await? {
+            Ok(booking) => booking,
+            Err(refused) => return Ok(refused),
+        };
         let mut entry_id = None;
         if status == "posted" {
             // The amount sits on the suspense account: move it.
@@ -1434,20 +1713,38 @@ impl BankStatementsRepository for PgPool {
                 YearCheck::Closed => return Ok(AllocateOutcome::ClosedFiscalYear),
                 YearCheck::Open(id) => id,
             };
-            let Some((account, customer)) = document_account(&mut tx, &request.target).await?
-            else {
+            let Some(account) = document_account(&mut tx, &request.target).await? else {
                 return Ok(AllocateOutcome::UnusableAccount);
             };
-            let signed = if line.amount.is_positive() {
-                request.amount.clone()
-            } else {
-                -request.amount.clone()
+            let sign = |amount: &BigDecimal| {
+                if line.amount.is_positive() {
+                    amount.clone()
+                } else {
+                    -amount.clone()
+                }
             };
+            let signed = sign(&booking.bank_company);
+            let company = document_currency::company_currency(&mut tx).await?;
+            let currency = match (&booking.settlement, target_currency(&mut tx, &request.target).await?) {
+                (Some(settlement), Some(code)) if code != company => Some(LineCurrency {
+                    code,
+                    amount: sign(&settlement.amount_currency),
+                }),
+                _ => None,
+            };
+            let difference = booking
+                .settlement
+                .as_ref()
+                .map_or_else(BigDecimal::zero, |s| s.exchange_difference.clone());
             let description = line_description(&line);
-            let lines = vec![
-                entry_line(suspense, &signed, None, &description),
-                entry_line(account, &-signed.clone(), customer, &description),
-            ];
+            let Some(counter) =
+                counter_lines(&mut tx, account, &description, &signed, &difference, currency)
+                    .await?
+            else {
+                return Ok(AllocateOutcome::Currency(EXCHANGE_ACCOUNTS_MISSING));
+            };
+            let mut lines = vec![entry_line(suspense, &signed, None, &description)];
+            lines.extend(counter);
             if !accounts_usable(&mut tx, &lines).await? {
                 return Ok(AllocateOutcome::UnusableAccount);
             }
@@ -1473,7 +1770,7 @@ impl BankStatementsRepository for PgPool {
                 .execute(&mut *tx)
                 .await?;
         }
-        insert_allocation(&mut tx, &line, &request, false, entry_id, sub).await?;
+        insert_allocation(&mut tx, &line, &request, &booking, false, entry_id, sub).await?;
         if let AllocationTarget::Account {
             account_id,
             customer_id,
@@ -1621,7 +1918,8 @@ impl BankStatementsRepository for PgPool {
     ) -> RepositoryResult<Vec<OpenDocument>> {
         Ok(sqlx::query_as::<_, OpenDocument>(AssertSqlSafe(format!(
             "SELECT target, id, kind, display_number, customer_id, customer_name, supplier_name, invoice_date,
-                 due_date, amount, open_amount, structured_reference, supplier_number
+                 due_date, amount, open_amount, structured_reference, supplier_number, currency_code,
+                 open_amount_company
              FROM ({OPEN_DOCUMENTS}) d
              WHERE d.incoming = $1 AND d.open_amount > 0
                AND ($2::UUID IS NULL OR d.customer_id = $2)

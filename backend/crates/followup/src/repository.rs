@@ -316,6 +316,9 @@ const ITEMS: &str = "
             i.structured_reference AS reference
         FROM invoices i JOIN invoice_open_amounts o ON o.id = i.id
         WHERE i.status = 'final' AND i.kind = 'invoice' AND o.open_amount > 0
+          -- Reminders and interest are in company currency: documents in
+          -- another currency are followed up by hand (docs/currency.md).
+          AND i.currency_code = company_currency_code()
           AND NOT EXISTS (SELECT 1 FROM followup_interest_lines f WHERE f.interest_invoice_id = i.id)
         UNION ALL
         SELECT 'opening_item', o.id, o.customer_id, o.document_number, o.document_date, o.due_date,
@@ -325,6 +328,7 @@ const ITEMS: &str = "
                       || '/' || substr(o.payment_reference, 8, 5) || '+++' END
         FROM opening_items o JOIN opening_item_open_amounts v ON v.id = o.id
         WHERE o.incoming AND v.open_amount > 0 AND o.account_id = ANY($2)
+          AND o.amount_currency IS NULL
     )
     SELECT d.target, d.id, d.customer_id, d.number, d.date, d.due_date, d.amount, d.open_amount,
         d.reference, b.id IS NOT NULL AS blocked, coalesce(b.note, '') AS block_note,

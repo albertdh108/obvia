@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::common::types::amount::serialize_money;
+use crate::common::types::amount::{serialize_money, serialize_optional_money};
 use bigdecimal::BigDecimal;
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::Serialize;
@@ -60,6 +60,16 @@ pub struct BankStatementResolved {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub posted_at: Option<DateTime<Utc>>,
+    /// The currency of the account; amounts of the statement are in it.
+    /// Added in 0.38.
+    #[sqlx(default)]
+    pub currency_code: String,
+    /// Units of `currency_code` per unit of company currency (1 for the
+    /// company currency). Added in 0.38.
+    #[sqlx(default)]
+    #[serde(serialize_with = "crate::tenant::sales::model::serialize_decimal")]
+    #[schema(value_type = String)]
+    pub currency_rate: BigDecimal,
 }
 
 /// A line of a statement with what is matched of it.
@@ -133,6 +143,23 @@ pub struct AllocationView {
     /// Matched after posting: the entry that moved the amount off the
     /// suspense account.
     pub journal_entry_id: Option<Uuid>,
+    /// What the allocation settles in the document currency, same sign.
+    /// Empty when bank and document are in company currency. Added in 0.38.
+    #[sqlx(default)]
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub amount_currency: Option<BigDecimal>,
+    /// `amount` in company currency, same sign. Added in 0.38.
+    #[sqlx(default)]
+    #[serde(serialize_with = "serialize_optional_money")]
+    #[schema(value_type = Option<String>)]
+    pub amount_company: Option<BigDecimal>,
+    /// Exchange gain (positive) or loss (negative) in company currency.
+    /// Added in 0.38.
+    #[sqlx(default)]
+    #[serde(serialize_with = "serialize_money")]
+    #[schema(value_type = String)]
+    pub exchange_difference: BigDecimal,
 }
 
 /// A proposed allocation; accept it with its `index`.
@@ -204,6 +231,13 @@ pub struct OpenDocument {
     pub structured_reference: Option<String>,
     /// Purchases: the supplier's number.
     pub supplier_number: Option<String>,
+    /// The document currency: `amount` and `open_amount` are in it.
+    /// Added in 0.38.
+    pub currency_code: String,
+    /// What is open in company currency, at the booked rate. Added in 0.38.
+    #[serde(serialize_with = "serialize_money")]
+    #[schema(value_type = String)]
+    pub open_amount_company: BigDecimal,
 }
 
 /// Result of an import: the statements created, in file order.
@@ -244,6 +278,8 @@ pub mod tests {
             created_at: *TEST_TIME,
             updated_at: *TEST_TIME,
             posted_at: None,
+            currency_code: "EUR".into(),
+            currency_rate: BigDecimal::from(1),
         }
     }
 
