@@ -109,6 +109,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             // Decision 29: stock valuation and fixed assets.
             (StockValuation, &[V, C, U, D, P, CL, E, AD]),
             (Assets, &[V, C, D, P, E, AD]),
+            // Decision 36 (proposed): sees currencies and rates.
+            (Currencies, &[V]),
             (Work, &[V]),
             // Decision 33 (approved by the owner on 25 Dec 2026): sees the import history.
             (DataImport, &[V]),
@@ -168,6 +170,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (SalesOrders, &[V, C, U, D, P, E]),
             (Deliveries, &[V]),
             (SalesInvoices, &[V, C, U, D, P]),
+            // Decision 36 (proposed): chooses a currency on his documents.
+            (Currencies, &[V]),
             // Decision 28: sees and sends reminders, without
             // the levels.
             (Followup, &[V, U]),
@@ -202,6 +206,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             // Decision 29: draft landed costs and the product
             // data of the valuation; validating is post.
             (StockValuation, &[V, C, U, D]),
+            // Decision 36 (proposed): chooses a currency on his documents.
+            (Currencies, &[V]),
         ]),
     },
     StandardRole {
@@ -261,6 +267,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (StockReservations, &[V, E]),
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
+            // Decision 36 (proposed).
+            (Currencies, &[V]),
             (Work, &[V]),
             // Decision 33 (approved by the owner on 25 Dec 2026): reads the import history.
             (DataImport, &[V]),
@@ -300,6 +308,8 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (YearEnd, &[V]),
             (StockValuation, &[V, E]),
             (Assets, &[V, E]),
+            // Decision 36 (proposed).
+            (Currencies, &[V]),
             // Decision 32 (approved by the owner on 25 Dec 2026): the full data export, read-only.
             (DataExport, &[V, E]),
         ]),
@@ -322,6 +332,10 @@ pub const STANDARD_ROLES: &[StandardRole] = &[
             (DataImport, D),
             (DataImport, P),
             (DataImport, AD),
+            // Decision 36 (proposed): currencies came later as well; he
+            // sees them (a document in a currency is his document's
+            // choice) but does not manage them.
+            (Currencies, AD),
         ]),
     },
 ];
@@ -554,6 +568,33 @@ mod tests {
         for module in [SalesOrders, Contacts, Work, Quotes, SalesInvoices] {
             assert!(!magazijn.iter().any(|(m, _)| *m == module), "{module:?}");
         }
+    }
+
+    /// Decision 36 (proposed): the boekhouder and the bedrijfsbeheerder
+    /// manage currencies and rates; the others that make or read
+    /// documents with prices see them; the magazijnmedewerker not.
+    #[test]
+    fn currency_rights() {
+        let pairs = |key: &str| standard_role(key).unwrap().pairs();
+        for key in [BEDRIJFSBEHEERDER, "boekhouder"] {
+            assert!(pairs(key).contains(&(Currencies, AD)), "{key}");
+        }
+        for key in [
+            "financieel_directeur",
+            "verkoper",
+            "aankoper",
+            "auditor",
+            EXTERNE_ACCOUNTANT,
+            LID_OVERGANG,
+        ] {
+            assert!(pairs(key).contains(&(Currencies, V)), "{key}");
+            assert!(!pairs(key).contains(&(Currencies, AD)), "{key}");
+        }
+        assert!(
+            !pairs("magazijnmedewerker")
+                .iter()
+                .any(|(m, _)| *m == Currencies)
+        );
     }
 
     /// Decision 29 (approved by the owner, 24 Dec 2026): stock valuation and

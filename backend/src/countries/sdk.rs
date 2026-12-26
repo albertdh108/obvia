@@ -286,6 +286,13 @@ pub mod conformance {
                         fail(format!("setup account {code} not in the chart on {on}"));
                     }
                 }
+                if let Some(accounts) = pack.currency_rules().and_then(|r| r.accounts.as_ref()) {
+                    for code in [&accounts.gain, &accounts.loss] {
+                        if !codes.contains(code) {
+                            fail(format!("exchange account {code} not in the chart on {on}"));
+                        }
+                    }
+                }
                 if let Some(rules) = pack.stock_valuation() {
                     let a = &rules.accounts;
                     for code in [&a.stock, &a.input, &a.output] {

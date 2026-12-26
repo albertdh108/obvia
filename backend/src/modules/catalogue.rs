@@ -267,6 +267,26 @@ pub const CATALOGUE: &[Manifest] = &[
         owns: &[Module::DataImport],
     },
     Manifest {
+        id: "currency",
+        name: Names {
+            nl: "Vreemde munten",
+            en: "Foreign currencies",
+            fr: "Devises étrangères",
+            hu: "Devizák",
+        },
+        summary: Names {
+            nl: "Offertes, facturen, aankopen en bank in andere munten, koersen van de ECB en wisselverschillen",
+            en: "Quotes, invoices, purchases and bank in other currencies, ECB rates and exchange differences",
+            fr: "Devis, factures, achats et banque en devises, cours de la BCE et différences de change",
+            hu: "Árajánlatok, számlák, beszerzések és bank devizában, EKB-árfolyamok és árfolyam-különbözetek",
+        },
+        category: "accounting",
+        depends: &[],
+        country: None,
+        default_active: true,
+        owns: &[Module::Currencies],
+    },
+    Manifest {
         id: "be_intervat",
         name: Names {
             nl: "Intervat-XML",

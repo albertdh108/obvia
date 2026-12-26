@@ -1,0 +1,11 @@
+{
+  "rate_source": "ecb",
+  "accounts": {
+    "gain": "754",
+    "loss": "654"
+  },
+  "source": {
+    "law": "KB van 21 oktober 2018, bijlage 1 (minimum algemeen rekeningenstelsel): 654 Wisselresultaten (kosten), 754 Wisselresultaten (opbrengsten); 655/755 Resultaten uit de omrekening van vreemde munten. WBTW art. 27 §2 and KB nr. 1 art. 5: the VAT on an invoice in another currency is stated in euro, at the rate agreed in the contract or on the invoice, otherwise the latest rate of the ECB.",
+    "note": "Realised exchange differences of a payment go to 654 and 754 (Odoo: the exchange difference journal and its loss and gain accounts). The rate of the ECB is the default; a rate typed on a document is the agreed rate. Unrealised differences at year end (655/755) are an open point."
+  }
+}

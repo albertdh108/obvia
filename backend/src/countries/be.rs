@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
-const FILES: [(&str, &str); 15] = [
+const FILES: [(&str, &str); 16] = [
     (
         "chart_mar.json",
         include_str!("../../../countries/be/chart_mar.json"),
@@ -98,6 +98,10 @@ const FILES: [(&str, &str); 15] = [
     (
         "retention.json",
         include_str!("../../../countries/be/retention.json"),
+    ),
+    (
+        "currency.json",
+        include_str!("../../../countries/be/currency.json"),
     ),
 ];
 
@@ -286,6 +290,11 @@ static STOCK_VALUATION: LazyLock<crate::countries::valuation::StockValuationRule
             .unwrap_or_else(|e| panic!("countries/be/stock_valuation.json: {e}"))
     });
 
+static CURRENCY: LazyLock<crate::countries::currency::CurrencyRules> = LazyLock::new(|| {
+    crate::countries::currency::CurrencyRules::parse(file("currency.json"))
+        .unwrap_or_else(|e| panic!("countries/be/currency.json: {e}"))
+});
+
 static RETENTION: LazyLock<DatedList<crate::countries::retention::RetentionRule>> =
     LazyLock::new(|| {
         crate::countries::retention::parse(file("retention.json"))
@@ -353,6 +362,10 @@ impl CountryPack for Belgium {
     /// 340 / 6094 of the minimum chart: `countries/be/stock_valuation.json`.
     fn stock_valuation(&self) -> Option<&'static crate::countries::valuation::StockValuationRules> {
         Some(&STOCK_VALUATION)
+    }
+    /// ECB rates, 654 and 754 of the MAR: `countries/be/currency.json`.
+    fn currency_rules(&self) -> Option<&'static crate::countries::currency::CurrencyRules> {
+        Some(&CURRENCY)
     }
     /// WIB 92 art. 196 (no degressive, prorata from 2020) and the MAR
     /// accounts: `countries/be/assets.json`.

@@ -38,6 +38,7 @@ full = [
     "integrations",
     "migration",
     "mcp",
+    "currency",
 ]
 # Optional parts of the core.
 be = ["obvia/be"]
@@ -60,6 +61,8 @@ migration = ["dep:obvia-migration"]
 # The MCP server at /mcp (docs/mcp.md, ADR 0020); it uses the API keys of
 # the integrations.
 mcp = ["dep:obvia-mcp", "integrations"]
+# Foreign currencies: rates, ECB rates, exchange accounts (docs/currency.md).
+currency = ["dep:obvia-currency"]
 
 [dependencies]
 obvia = { workspace = true }
@@ -74,6 +77,7 @@ obvia-purchase-orders = { workspace = true, optional = true }
 obvia-integrations = { workspace = true, optional = true }
 obvia-migration = { workspace = true, optional = true }
 obvia-mcp = { workspace = true, optional = true }
+obvia-currency = { workspace = true, optional = true }
 anyhow = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true }

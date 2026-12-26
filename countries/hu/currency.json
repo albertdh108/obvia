@@ -1,0 +1,8 @@
+{
+  "rate_source": "manual",
+  "accounts": null,
+  "source": {
+    "law": "2007. évi CXXVII. törvény (Áfa tv.) 80. §: the tax base in another currency is converted at the selling rate of the bank on the day of the supply, or, after a notification to the tax authority binding for a year, at the rate of the Magyar Nemzeti Bank; 80/A. §: or at the rate of the ECB.",
+    "note": "Proposal, to confirm by a Hungarian accountant: the rate is entered by hand (bank or MNB rate); the ECB rate as cross rate to HUF is possible through the source 'ecb'. No fetch of the MNB rates yet (open point). The chart of the Hungarian pack is not there yet, so the gain and loss accounts are set in the settings (usually 976 and 876 in the chart of the Számviteli törvény)."
+  }
+}

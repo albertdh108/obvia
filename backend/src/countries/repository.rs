@@ -189,6 +189,18 @@ pub async fn install_in(
     if has_data(conn).await? {
         return Ok(InstallOutcome::HasData);
     }
+    // The company currency of the pack (HUF for Hungary): set before
+    // anything is posted (the table refuses a change after that).
+    if let Some(setup) = super::pack(&install.country).setup() {
+        sqlx::query(
+            "INSERT INTO company_currency (id, currency_code) VALUES (true, $1)
+             ON CONFLICT (id) DO UPDATE SET currency_code = EXCLUDED.currency_code, updated_at = now()
+             WHERE company_currency.currency_code <> EXCLUDED.currency_code",
+        )
+        .bind(&setup.currency)
+        .execute(&mut *conn)
+        .await?;
+    }
 
     let accounts = crate::tenant::accounts::repository::insert_missing_accounts(
         conn,

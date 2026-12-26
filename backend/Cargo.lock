@@ -2391,6 +2391,7 @@ dependencies = [
  "lettre",
  "obvia",
  "obvia-assets",
+ "obvia-currency",
  "obvia-followup",
  "obvia-integrations",
  "obvia-mcp",
@@ -2469,6 +2470,30 @@ dependencies = [
  "unicode-segmentation",
  "utoipa",
  "utoipa-swagger-ui",
+ "uuid",
+]
+
+[[package]]
+name = "obvia-currency"
+version = "0.37.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bigdecimal",
+ "chrono",
+ "chrono-tz",
+ "futures-util",
+ "obvia",
+ "pretty_assertions",
+ "proptest",
+ "reqwest",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "utoipa",
  "uuid",
 ]
 

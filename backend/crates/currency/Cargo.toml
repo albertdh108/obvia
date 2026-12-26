@@ -1,0 +1,32 @@
+[package]
+name = "obvia-currency"
+description = "Currencies and rates: active currencies, the rate table, ECB rates, exchange accounts (docs/currency.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+obvia = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+bigdecimal = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+roxmltree = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+obvia = { workspace = true, features = ["test-support", "full"] }
+pretty_assertions = { workspace = true }
+proptest = { workspace = true }

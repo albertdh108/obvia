@@ -79,6 +79,7 @@ pub enum Module {
     StockReservations,
     StockValuation,
     Assets,
+    Currencies,
     Work,
     Integrations,
     DataExport,
@@ -123,6 +124,7 @@ impl Module {
             Module::StockReservations => "stock_reservations",
             Module::StockValuation => "stock_valuation",
             Module::Assets => "assets",
+            Module::Currencies => "currencies",
             Module::Work => "work",
             Module::Integrations => "integrations",
             Module::DataExport => "data_export",
@@ -299,6 +301,11 @@ pub const CATALOGUE: &[(Module, &[Action])] = &[
         Module::Assets,
         &[View, Create, Delete, Post, Export, Administer],
     ),
+    // Currencies and rates (decision 36, proposed): view the currencies of
+    // the company and their rates; administer: activate a currency, enter,
+    // fetch or delete rates, the exchange accounts and the rate source.
+    // Choosing a currency on a document is part of that document.
+    (Module::Currencies, &[View, Administer]),
     (Module::Work, &[View, Create, Update, Delete]),
     // Integrations (decision 32, approved by the owner on 25 Dec 2026): view the integrations, their
     // API keys and webhooks and the delivery log; administer: create,

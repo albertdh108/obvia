@@ -50,6 +50,15 @@ pub static TAX_CATEGORIES: LazyLock<Vec<NationalTaxCategory>> = LazyLock::new(||
     .tax_categories
 });
 
+/// `countries/hu/currency.json`: Áfa tv. 80. § (proposal).
+static CURRENCY: std::sync::LazyLock<crate::countries::currency::CurrencyRules> =
+    std::sync::LazyLock::new(|| {
+        crate::countries::currency::CurrencyRules::parse(include_str!(
+            "../../../countries/hu/currency.json"
+        ))
+        .unwrap_or_else(|e| panic!("countries/hu/currency.json: {e}"))
+    });
+
 /// `countries/hu/retention.json`: Számviteli törvény 169. §.
 static RETENTION: LazyLock<
     crate::countries::dated::DatedList<crate::countries::retention::RetentionRule>,
@@ -119,6 +128,9 @@ impl CountryPack for Hungary {
         on: chrono::NaiveDate,
     ) -> Vec<&'static crate::countries::dated::Dated<crate::countries::setup::VatRate>> {
         crate::countries::setup::rates_on(&crate::countries::setup::HU_RATES, on)
+    }
+    fn currency_rules(&self) -> Option<&'static crate::countries::currency::CurrencyRules> {
+        Some(&CURRENCY)
     }
     fn retention(
         &self,

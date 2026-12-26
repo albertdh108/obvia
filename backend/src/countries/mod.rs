@@ -31,6 +31,7 @@
 
 pub mod address;
 pub mod be;
+pub mod currency;
 pub mod dated;
 pub mod eu;
 pub mod handler;
@@ -194,6 +195,12 @@ pub trait CountryPack: Send + Sync {
     /// The accounts of the stock valuation entries
     /// (`tenant::stock_valuation`); `None`: chosen by hand.
     fn stock_valuation(&self) -> Option<&'static valuation::StockValuationRules> {
+        None
+    }
+    /// The rate source and exchange accounts of the currency module
+    /// (`countries/<cc>/currency.json`); `None`: manual rates, accounts in
+    /// the settings.
+    fn currency_rules(&self) -> Option<&'static currency::CurrencyRules> {
         None
     }
     /// The depreciation rules, disposal accounts and suggested models
