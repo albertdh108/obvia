@@ -19,6 +19,7 @@
 
 import "i18next";
 import type { Translation } from "./locales/hu";
+import type { CurrencyTranslation } from "./locales/currency/hu";
 import type { PurchaseOrdersTranslation } from "./locales/purchase_orders/hu";
 
 // Makes t("...") type-checked: an unknown key is a compile error.
@@ -28,6 +29,7 @@ declare module "i18next" {
         resources: {
             translation: Translation & {
                 purchase_orders: PurchaseOrdersTranslation;
+                currency: CurrencyTranslation;
             };
         };
     }

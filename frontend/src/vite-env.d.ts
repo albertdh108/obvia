@@ -6,3 +6,4 @@
  * leaves out `purchase-orders`. Set in vite.config.ts and vitest.config.ts.
  */
 declare const __OBVIA_PURCHASE_ORDERS__: boolean;
+declare const __OBVIA_CURRENCY__: boolean;

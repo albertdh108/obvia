@@ -320,6 +320,12 @@ export const APPS: AppDefinition[] = [
                 label: "nav.asset_models",
                 icon: Shapes,
             },
+            {
+                url: "/penznem/lista",
+                module: "currency",
+                label: "nav.currencies",
+                icon: Coins,
+            },
         ],
     },
     {

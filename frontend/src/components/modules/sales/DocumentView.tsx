@@ -40,6 +40,7 @@ import { useAuth } from "@/hooks/use_auth";
 import { currentLocale } from "@/i18n";
 import { handleApiResult } from "@/lib/api/handleApiResult";
 import { formatAmount } from "@/lib/amount";
+import { DocumentCurrencySummary } from "@/components/modules/currency/DocumentCurrencySummary";
 import { formatDateLocal } from "@/lib/utils.ts";
 import { useAppDispatch } from "@/store/hooks.ts";
 import { formatDate } from "@/components/modules/accounting_shared/format";
@@ -611,6 +612,9 @@ export function DocumentView({
                                 </TableRow>
                             </TableBody>
                         </Table>
+                        {__OBVIA_CURRENCY__ ? (
+                            <DocumentCurrencySummary document={data} />
+                        ) : null}
                     </div>
 
                     {invoice ? (

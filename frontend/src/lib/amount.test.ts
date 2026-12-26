@@ -22,8 +22,11 @@ import i18n, { DEFAULT_LANGUAGE } from "@/i18n";
 import {
     apiToCents,
     centsToApi,
+    currencyName,
     formatAmount,
     formatAmountInput,
+    formatMoney,
+    formatRate,
     parseAmount,
 } from "@/lib/amount";
 
@@ -66,5 +69,27 @@ describe("amounts", () => {
         expect(formatAmountInput(0)).toBe("");
         await i18n.changeLanguage("en");
         expect(formatAmount(123450)).toBe("1,234.50");
+    });
+
+    it("show an amount with the decimals of its currency", async () => {
+        const plain = (text: string) => text.replace(/\s/g, " ");
+        await i18n.changeLanguage("nl");
+        expect(plain(formatMoney("1234.5", "USD"))).toBe("USD 1.234,50");
+        expect(plain(formatMoney("1234", "JPY", 0))).toBe("JPY 1.234");
+        expect(plain(formatMoney("1.2345", "KWD", 3))).toBe("KWD 1,235");
+        expect(plain(formatMoney("10", "XYZ1"))).toBe("10,00 XYZ1");
+        await i18n.changeLanguage("en");
+        expect(plain(formatMoney(-5, "GBP"))).toBe("-GBP 5.00");
+    });
+
+    it("show a rate for one unit of the company currency", async () => {
+        const plain = (text: string) => text.replace(/\s/g, " ");
+        await i18n.changeLanguage("nl");
+        expect(plain(formatRate("1.084200000000000000", "EUR", "USD"))).toBe(
+            "1 EUR = 1,0842 USD",
+        );
+        await i18n.changeLanguage("en");
+        expect(currencyName("USD")).toBe("US Dollar");
+        expect(currencyName("not a code")).toBe("not a code");
     });
 });

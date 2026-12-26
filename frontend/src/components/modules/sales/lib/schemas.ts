@@ -102,6 +102,8 @@ export const documentErrorSchema = z.looseObject({
     delivery_date: nullableString,
     language: nullableString,
     notes: nullableString,
+    currency_code: nullableString.optional(),
+    currency_rate: nullableString.optional(),
     lines: nullableString,
     line_errors: z.array(lineErrorSchema.nullable()).nullish(),
 });
@@ -152,6 +154,17 @@ const documentCommon = {
     created_by: nullableString,
     created_at: z.string(),
     updated_at: z.string(),
+    /** The document currency (docs/currency.md); absent on older servers. */
+    currency_code: z.string().optional(),
+    /** Units of the document currency for one unit of the company currency. */
+    currency_rate: nullableString.optional(),
+    currency_rate_date: nullableString.optional(),
+    currency_rate_manual: z.boolean().optional(),
+    company_currency: z.string().optional(),
+    total_net_company: nullableString.optional(),
+    total_vat_company: nullableString.optional(),
+    total_company: nullableString.optional(),
+    open_amount_company: nullableString.optional(),
 };
 
 export const quoteSummarySchema = z.looseObject({

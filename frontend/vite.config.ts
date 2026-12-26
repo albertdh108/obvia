@@ -20,11 +20,20 @@ function builtWith(feature: string): boolean {
     return list.includes("full") || list.includes(feature);
 }
 
+/** The folders of the modules this build leaves out. */
+const LEFT_OUT = [
+    ...(builtWith("purchase-orders")
+        ? []
+        : ["/src/components/modules/purchase_orders/"]),
+    ...(builtWith("currency") ? [] : ["/src/components/modules/currency/"]),
+];
+
 // https://vite.dev/config/
 export default defineConfig({
     plugins: [react(), tailwindcss()],
     define: {
         __OBVIA_PURCHASE_ORDERS__: JSON.stringify(builtWith("purchase-orders")),
+        __OBVIA_CURRENCY__: JSON.stringify(builtWith("currency")),
     },
     resolve: {
         alias: {
@@ -34,16 +43,13 @@ export default defineConfig({
     build: {
         rollupOptions: {
             treeshake: {
-                // Without purchase orders, their files count as free of side
-                // effects (their API thunks and schemas only build values),
-                // so a static import whose use is behind the flag (the
-                // dashboard, the purchase invoice) leaves them out too.
-                moduleSideEffects: builtWith("purchase-orders")
-                    ? true
-                    : (id: string) =>
-                          !id.includes(
-                              "/src/components/modules/purchase_orders/",
-                          ),
+                // Without purchase orders or currencies, their files count
+                // as free of side effects (their API thunks and schemas
+                // only build values), so a static import whose use is
+                // behind the flag (the dashboard, the purchase invoice, the
+                // currency fields of a document) leaves them out too.
+                moduleSideEffects: (id: string) =>
+                    LEFT_OUT.every((dir) => !id.includes(dir)),
             },
         },
     },

@@ -290,6 +290,18 @@ interface RouteConfig {
  * this, so its screens are not in the build; in the full build the menu
  * still follows the company's apps (ADR 0017).
  */
+/**
+ * The screen of foreign currencies: made only in a build with the module
+ * (`OBVIA_FEATURES`, docs/build-profiles.md), so a build without it drops
+ * the lazy import.
+ */
+function currencyRoutes(): RouteConfig[] {
+    const Currencies = lazy(
+        () => import("@/components/modules/currency/Currencies"),
+    );
+    return [{ path: "/penznem/lista", element: Currencies, isPrivate: true }];
+}
+
 function purchaseOrderRoutes(): RouteConfig[] {
     const PurchaseRfqList = lazy(
         () => import("@/components/modules/purchase_orders/RfqList"),
@@ -558,6 +570,7 @@ const ROUTE_CONFIGS: RouteConfig[] = [
         isPrivate: true,
     },
     { path: "/eszkozmodell/lista", element: AssetModels, isPrivate: true },
+    ...(__OBVIA_CURRENCY__ ? currencyRoutes() : []),
     {
         path: "/targyi-eszkoz-nyilvantartas",
         element: AssetRegister,

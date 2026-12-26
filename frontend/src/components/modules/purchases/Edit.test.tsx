@@ -231,6 +231,8 @@ describe("purchase invoice form", () => {
             reverse_charge: null,
             notes: "",
             payment_reference: "",
+            currency_code: "",
+            currency_rate: "",
             lines: [
                 {
                     description: "Onderdelen",

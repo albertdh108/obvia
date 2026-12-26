@@ -5,6 +5,7 @@ export default defineConfig({
     // The tests see the full build (vite.config.ts, `OBVIA_FEATURES`).
     define: {
         __OBVIA_PURCHASE_ORDERS__: "true",
+        __OBVIA_CURRENCY__: "true",
     },
     resolve: {
         alias: {

@@ -62,6 +62,7 @@ export function Layout({ children }: { children: ReactNode }) {
         "/targyi-eszkoz/lista": "nav.assets",
         "/targyi-eszkoz/reszletek": "breadcrumb.asset.view",
         "/eszkozmodell/lista": "nav.asset_models",
+        "/penznem/lista": "nav.currencies",
         "/targyi-eszkoz-nyilvantartas": "nav.asset_register",
         "/adatbazis/letrehozas": "breadcrumb.database.create",
         "/adatbazis/modositas": "breadcrumb.database.edit",

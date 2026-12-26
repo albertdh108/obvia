@@ -95,6 +95,8 @@ import type {
 import { finalize, get, save } from "./lib/slice";
 import { PURCHASE_ROUTE } from "./lib/route";
 import { Can } from "@/components/modules/access/Can";
+import { DocumentCurrencyFields } from "@/components/modules/currency/DocumentCurrencyFields";
+import { withoutTrailingZeros } from "@/components/modules/sales/lib/lines";
 
 interface Header {
     supplier_id: string;
@@ -104,6 +106,10 @@ interface Header {
     reverse_charge: boolean;
     notes: string;
     payment_reference: string;
+    /** Empty: the company currency (docs/currency.md). */
+    currency_code: string;
+    /** A rate agreed with the supplier; empty: the rate of the table. */
+    currency_rate: string;
 }
 
 /** What the form needs to know of the chosen supplier. */
@@ -220,6 +226,8 @@ export default function Edit() {
         reverse_charge: false,
         notes: "",
         payment_reference: "",
+        currency_code: "",
+        currency_rate: "",
     });
     const [lines, setLines] = React.useState<PurchaseLineForm[]>(() => [
         emptyPurchaseLine(),
@@ -288,6 +296,11 @@ export default function Edit() {
                 reverse_charge: invoice.reverse_charge,
                 notes: invoice.notes ?? "",
                 payment_reference: invoice.payment_reference ?? "",
+                currency_code: invoice.currency_code ?? "",
+                currency_rate:
+                    invoice.currency_rate_manual && invoice.currency_rate
+                        ? withoutTrailingZeros(invoice.currency_rate)
+                        : "",
             });
             setLineTaxes(invoice.lines.map(taxOfLine));
             setLines(
@@ -496,6 +509,8 @@ export default function Edit() {
                             : header.reverse_charge,
                     notes: header.notes,
                     payment_reference: header.payment_reference,
+                    currency_code: header.currency_code,
+                    currency_rate: header.currency_rate,
                     lines: toPurchaseInputLines(effectiveLines),
                 },
             }),
@@ -723,6 +738,21 @@ export default function Edit() {
                                 />
                                 <FieldErrorV2 error={errors?.due_date} />
                             </Field>
+                            {__OBVIA_CURRENCY__ ? (
+                                <DocumentCurrencyFields
+                                    date={header.invoice_date}
+                                    value={header}
+                                    errors={errors ?? undefined}
+                                    onChange={(next) => {
+                                        clearErrors("currency_code");
+                                        clearErrors("currency_rate");
+                                        setHeader((previous) => ({
+                                            ...previous,
+                                            ...next,
+                                        }));
+                                    }}
+                                />
+                            ) : null}
                             <Field
                                 className="md:col-span-2"
                                 data-invalid={!!errors?.reverse_charge}

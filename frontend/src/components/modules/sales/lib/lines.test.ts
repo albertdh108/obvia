@@ -26,6 +26,7 @@ import {
     isBlank,
     lineFromDocument,
     toInputLines,
+    withoutTrailingZeros,
 } from "./lines";
 
 describe("document lines", () => {
@@ -137,5 +138,11 @@ describe("document lines", () => {
     it("adds days to a date", () => {
         expect(addDays("2027-01-15", 30)).toBe("2027-02-14");
         expect(addDays("2027-12-20", 30)).toBe("2028-01-19");
+    });
+
+    it("shows a stored rate without trailing zeros", () => {
+        expect(withoutTrailingZeros("1.084200000000000000")).toBe("1.0842");
+        expect(withoutTrailingZeros("100.000")).toBe("100");
+        expect(withoutTrailingZeros("100")).toBe("100");
     });
 });

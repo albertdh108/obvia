@@ -64,6 +64,7 @@ import {
     type LineForm,
     type LineSourceKind,
     toInputLines,
+    withoutTrailingZeros,
 } from "./lib/lines";
 import type {
     DocumentCustomer,
@@ -94,6 +95,7 @@ import {
 } from "./document_helpers";
 import { useDocumentOptions, withMissing } from "./use_document_options";
 import { Can } from "@/components/modules/access/Can";
+import { DocumentCurrencyFields } from "@/components/modules/currency/DocumentCurrencyFields";
 
 interface Header {
     customer_id: string;
@@ -103,6 +105,10 @@ interface Header {
     end_date: string;
     language: string;
     notes: string;
+    /** Empty: the company currency (docs/currency.md). */
+    currency_code: string;
+    /** A rate agreed with the customer; empty: the rate of the table. */
+    currency_rate: string;
 }
 
 interface Saved {
@@ -225,6 +231,8 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
         end_date: "",
         language: "",
         notes: "",
+        currency_code: "",
+        currency_rate: "",
     });
     const [lines, setLines] = React.useState<LineForm[]>(() => [emptyLine()]);
     const [customer, setCustomer] = React.useState<DocumentCustomer | null>(
@@ -282,6 +290,11 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                 end_date: endDate,
                 language: document.language,
                 notes: document.notes ?? "",
+                currency_code: document.currency_code ?? "",
+                currency_rate:
+                    document.currency_rate_manual && document.currency_rate
+                        ? withoutTrailingZeros(document.currency_rate)
+                        : "",
             });
             setLineTaxes(document.lines.map(taxOfLine));
             setLines(
@@ -491,6 +504,8 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
             language,
             notes: header.notes,
             lines: toInputLines(effectiveLines),
+            currency_code: header.currency_code,
+            currency_rate: header.currency_rate,
         };
         if (kind === "quote")
             return { ...common, quote_date: header.date, valid_until: endDate };
@@ -728,6 +743,21 @@ export function DocumentForm({ kind }: { kind: DocumentKind }) {
                                 />
                                 <FieldErrorV2 error={errors?.language} />
                             </Field>
+                            {__OBVIA_CURRENCY__ ? (
+                                <DocumentCurrencyFields
+                                    date={header.date}
+                                    value={header}
+                                    errors={errors ?? undefined}
+                                    onChange={(next) => {
+                                        clearErrors("currency_code");
+                                        clearErrors("currency_rate");
+                                        setHeader((previous) => ({
+                                            ...previous,
+                                            ...next,
+                                        }));
+                                    }}
+                                />
+                            ) : null}
                             <Field
                                 data-invalid={!!errors?.notes}
                                 className="md:col-span-3"

@@ -58,6 +58,7 @@ export const MODULES = [
     "stock_reservations",
     "stock_valuation",
     "assets",
+    "currencies",
     "work",
     "integrations",
     "data_export",
@@ -168,6 +169,7 @@ export const PAGE_MODULES: Record<string, AccessModule | null> = {
     "targyi-eszkoz": "assets",
     eszkozmodell: "assets",
     "targyi-eszkoz-nyilvantartas": "assets",
+    penznem: "currencies",
 };
 
 /** Pages under a segment that belong to another module. */

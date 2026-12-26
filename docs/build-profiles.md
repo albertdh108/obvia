@@ -73,6 +73,24 @@ missed `purchase_orders/lib/api.ts` and its schemas (4.8 kB), which the
 dashboard's static import kept in a shared chunk; the figures below are
 after that fix. `OBVIA_FEATURES` empty counts as unset (the full build).
 
+## Screens without foreign currencies
+
+The same way, `currency` (the Cargo feature of `obvia-currency`, in
+`full`) sets `__OBVIA_CURRENCY__`. Without it:
+
+| Part | How it leaves the build |
+|---|---|
+| The screen Currencies (`/penznem/lista`) | its route is made in `currencyRoutes()` in `App.tsx`, only with the flag |
+| Its texts in hu, en, nl and fr | in `src/i18n/locales/currency/`, merged in `src/i18n/index.ts` only with the flag |
+| The currency and rate fields of quotes, orders, invoices and purchase invoices, and the currency block of their views | behind the flag in `sales/DocumentForm.tsx`, `sales/DocumentView.tsx`, `sales/OrderView.tsx` and `purchases/Edit.tsx`; `vite.config.ts` marks the files of `components/modules/currency` free of side effects |
+| The menu item | `moduleActive` is false for `currency` |
+
+Left in, as core: `currencies/lib/schemas.ts` (the ISO list of the core,
+used by other screens), `formatMoney`, `formatRate` and `currencyName` in
+`src/lib/amount.ts`, the optional currency fields of the document schemas
+and the texts `nav.currencies` and the access row `currencies`. The same
+CI step checks `--with currency` and `--without currency`.
+
 ## Figures
 
 ### On one runner (GitHub, ubuntu-24.04)

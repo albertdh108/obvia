@@ -50,6 +50,9 @@ export const purchaseInvoiceUserInputSchema = z.looseObject({
     notes: z.string(),
     /** The structured communication the supplier asks (payments). */
     payment_reference: z.string().optional(),
+    /** Empty: the company currency or unchanged (docs/currency.md). */
+    currency_code: z.string().optional(),
+    currency_rate: z.string().optional(),
     lines: z.array(purchaseLineInputSchema),
 });
 
@@ -71,6 +74,8 @@ export const purchaseInvoiceErrorSchema = z.looseObject({
     reverse_charge: nullableString,
     notes: nullableString,
     payment_reference: nullableString,
+    currency_code: nullableString.optional(),
+    currency_rate: nullableString.optional(),
     lines: nullableString,
     line_errors: z.array(lineErrorSchema.nullable()).nullish(),
 });
@@ -142,6 +147,11 @@ export const purchaseInvoiceSummarySchema = z.looseObject({
     payment_status: nullableString,
     peppol_received: z.boolean().nullish(),
     peppol_total_difference: nullableString,
+    currency_code: z.string().optional(),
+    currency_rate: nullableString.optional(),
+    currency_rate_date: nullableString.optional(),
+    currency_rate_manual: z.boolean().optional(),
+    total_company: nullableString.optional(),
 });
 
 export const purchaseInvoiceSchema = purchaseInvoiceSummarySchema.extend({

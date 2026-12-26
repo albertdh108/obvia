@@ -167,6 +167,20 @@ Every change of version 1 is additive: new optional input fields
 invoices) and new output fields. The routes of the module are under
 `/api/currencies/` (not in version 1).
 
+## Screens
+
+| Where | What |
+|---|---|
+| Accounting > Currencies (`/penznem/lista`) | the currencies in use (add, switch off), the rate table (type a rate, delete one, fetch the ECB rates now), the settings (rate source, automatic fetch, gain and loss accounts with the proposal of the country pack); buttons only with Administer |
+| Quote, order, invoice, purchase invoice form | Currency (the company one and the active ones) and, for another currency, an agreed rate; empty uses the rate of the table, shown under the field with its date, or a warning when the table has none on or before the document date |
+| Quote, order, invoice view | currency, rate with its date (or "agreed") and, once final, the totals in company currency |
+
+Amounts show with the currency code and its decimals (`formatMoney` in
+`src/lib/amount.ts`), names in the user's language (`Intl.DisplayNames`).
+The screens are in `components/modules/currency` and their texts in
+`src/i18n/locales/currency/` (hu, en, nl, fr); a build without the
+feature leaves both out (docs/build-profiles.md).
+
 ## Deviations from Odoo
 
 | Odoo | Obvia | Why |
@@ -188,3 +202,4 @@ invoices) and new output fields. The routes of the module are under
 | purchase orders `a_pound_order_is_received_into_stock_in_euro` | GBP order at 0.80: stock layer 100.00 EUR, bill in GBP leaves no difference |
 | Peppol `a_dollar_invoice_gives_the_vat_in_euro` | BT-5, BT-6, the second TaxTotal |
 | print `test_a_dollar_invoice_prints_the_vat_in_euro` | the PDF shows currency, rate, VAT in euro |
+| frontend `currency.test.tsx`, `Currencies.test.tsx` | the currencies a document offers, the rate hint, hidden without module or permission, the company totals of a view, adding a currency and saving a rate |

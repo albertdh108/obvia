@@ -85,3 +85,62 @@ export function formatAmountInput(cents: number): string {
         useGrouping: false,
     }).format(cents / 100);
 }
+
+/**
+ * An amount with its currency code, in the interface language and with the
+ * decimals of the currency (docs/currency.md): "1.234,50 USD" in Dutch,
+ * "USD 1,234.50" in English. A code that is not a currency shows after the
+ * amount.
+ */
+export function formatMoney(
+    value: string | number | null | undefined,
+    currency: string,
+    decimals = 2,
+): string {
+    const amount = typeof value === "number" ? value : Number(value ?? 0) || 0;
+    try {
+        return new Intl.NumberFormat(currentLocale(), {
+            style: "currency",
+            currency,
+            currencyDisplay: "code",
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+        }).format(amount);
+    } catch {
+        const plain = new Intl.NumberFormat(currentLocale(), {
+            minimumFractionDigits: decimals,
+            maximumFractionDigits: decimals,
+        }).format(amount);
+        return `${plain} ${currency}`;
+    }
+}
+
+/** The name of a currency in the interface language ("US-dollar"). */
+export function currencyName(code: string): string {
+    try {
+        return (
+            new Intl.DisplayNames(currentLocale(), { type: "currency" }).of(
+                code,
+            ) ?? code
+        );
+    } catch {
+        return code;
+    }
+}
+
+/**
+ * A rate as "1 EUR = 1,0842 USD": units of the document currency for one
+ * unit of the company currency, without trailing zeros.
+ */
+export function formatRate(
+    rate: string | null | undefined,
+    company: string,
+    currency: string,
+): string {
+    const value = Number(rate ?? 0) || 0;
+    const shown = new Intl.NumberFormat(currentLocale(), {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 12,
+    }).format(value);
+    return `1 ${company} = ${shown} ${currency}`;
+}

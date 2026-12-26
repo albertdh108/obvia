@@ -23,9 +23,10 @@ import type { AccessView } from "./use_access";
  * Modules whose screens this build leaves out (`OBVIA_FEATURES`,
  * docs/build-profiles.md); none in the full build.
  */
-const NOT_BUILT: readonly string[] = __OBVIA_PURCHASE_ORDERS__
-    ? []
-    : ["purchase_orders"];
+const NOT_BUILT: readonly string[] = [
+    ...(__OBVIA_PURCHASE_ORDERS__ ? [] : ["purchase_orders"]),
+    ...(__OBVIA_CURRENCY__ ? [] : ["currency"]),
+];
 
 /**
  * Whether the module (app) is active for the company (ADR 0017); a module

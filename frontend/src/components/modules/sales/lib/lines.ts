@@ -83,6 +83,13 @@ export function apiDecimalToInput(value: string | null | undefined): string {
     }).format(number);
 }
 
+/** "1.084200000000000000" as "1.0842", "100.000" as "100". */
+export function withoutTrailingZeros(value: string): string {
+    return value.includes(".")
+        ? value.replace(/0+$/, "").replace(/\.$/, "")
+        : value;
+}
+
 function isDiscountType(value: string): value is DiscountType {
     return value === "none" || value === "percent" || value === "amount";
 }
