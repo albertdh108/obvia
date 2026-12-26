@@ -54,7 +54,7 @@ exact references are collected in `docs/accounting-legal.md`.
     are never deleted; `TRUNCATE` of them is refused; a company is not
     deleted before the legal retention period of its country has ended
     (`integrity.md`, "Retention"; decision 35 in `country-pack.md`,
-    proposed).
+    approved by the owner, 26 Dec 2026).
 
 ## Database (tenant migration)
 

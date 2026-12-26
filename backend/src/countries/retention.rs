@@ -19,7 +19,7 @@
 
 //! The legal retention periods of a country, as dated data
 //! (`countries/<cc>/retention.json`, decision 35 in
-//! `docs/country-pack.md`): how many years the books and the documents
+//! `docs/country-pack.md`, approved by the owner on 26 Dec 2026): how many years the books and the documents
 //! are kept. The core (`crate::retention`) refuses to delete a company
 //! before the end of the period; a country without them gets the longest
 //! period of the packs Obvia has.
