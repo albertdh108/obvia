@@ -117,7 +117,9 @@ ALTER TABLE purchase_orders
 
 -- Invoices and purchase invoices also keep their totals in company
 -- currency once final (NULL: the document is in company currency, the
--- totals are the same).
+-- totals are the same). The check reads only the row (rate 1: company
+-- currency), not company_currency: a restore (pg_restore) copies the rows
+-- with an empty search_path and before that table may be filled.
 ALTER TABLE invoices
     ADD COLUMN currency_code varchar(3) NOT NULL DEFAULT company_currency_code() REFERENCES currencies (code),
     ADD COLUMN currency_rate numeric(30, 18) NOT NULL DEFAULT 1 CHECK (currency_rate > 0),
@@ -127,7 +129,7 @@ ALTER TABLE invoices
     ADD COLUMN total_vat_company numeric(15, 2),
     ADD COLUMN total_company numeric(15, 2),
     ADD CONSTRAINT invoices_company_totals_check
-        CHECK (status = 'draft' OR currency_code = company_currency_code() OR total_company IS NOT NULL);
+        CHECK (status = 'draft' OR currency_rate = 1 OR total_company IS NOT NULL);
 
 ALTER TABLE purchase_invoices
     ADD COLUMN currency_code varchar(3) NOT NULL DEFAULT company_currency_code() REFERENCES currencies (code),
@@ -139,7 +141,7 @@ ALTER TABLE purchase_invoices
     ADD COLUMN total_deductible_vat_company numeric(15, 2),
     ADD COLUMN total_company numeric(15, 2),
     ADD CONSTRAINT purchase_invoices_company_totals_check
-        CHECK (status = 'draft' OR currency_code = company_currency_code() OR total_company IS NOT NULL);
+        CHECK (status = 'draft' OR currency_rate = 1 OR total_company IS NOT NULL);
 
 -- Entry lines stay in company currency (debit, credit); a line of a
 -- foreign document also keeps its amount in that currency, signed
