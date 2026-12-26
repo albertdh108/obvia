@@ -743,3 +743,72 @@ async fn concurrent_allocations_never_exceed_the_open_amount() {
         assert_eq!(open_amount, m("41.00"), "round {round}");
     }
 }
+
+/// Integrity point 2, on the database: random matches of bank lines to
+/// three invoices (amounts up to more than an invoice, sometimes undone)
+/// never leave an invoice with more allocated than its total, and the
+/// open amount is always the total minus what is allocated. Steps:
+/// PROPTEST_CASES, else 60.
+#[tokio::test]
+#[ignore]
+async fn random_allocations_never_exceed_an_invoice() {
+    let Some(pool) = seeded().await else {
+        return;
+    };
+    let steps: u64 = std::env::var("PROPTEST_CASES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60);
+    let invoices = [
+        invoice(&pool, "100.00").await,
+        invoice(&pool, "33.33").await,
+        invoice(&pool, "0.83").await,
+    ];
+    // A fixed linear congruential sequence: the run can be repeated.
+    let mut state: u64 = 0x5eed;
+    let mut next = |below: u64| {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 33) % below
+    };
+    let mut made: Vec<Uuid> = Vec::new();
+    for step in 0..steps {
+        let target = invoices[usize::try_from(next(3)).unwrap()];
+        if !made.is_empty() && next(4) == 0 {
+            let line = made.remove(usize::try_from(next(made.len() as u64)).unwrap());
+            let (allocation, _) = allocation_of(&pool, line).await;
+            BankStatementsRepository::unallocate(&pool, allocation, sub())
+                .await
+                .unwrap();
+        } else {
+            let cents = 1 + next(13_000);
+            let amount = format!("{}.{:02}", cents / 100, cents % 100);
+            let (_, lines) = statement(
+                &pool,
+                1000 + i32::try_from(step).unwrap(),
+                &[amount.as_str()],
+            )
+            .await;
+            if let AllocateOutcome::Allocated(_) =
+                allocate(&pool, lines[0], AllocationTarget::Invoice(target), &amount).await
+            {
+                made.push(lines[0]);
+            }
+        }
+        for id in invoices {
+            let (total, allocated): (BigDecimal, BigDecimal) = sqlx::query_as(
+                "SELECT i.total, coalesce((SELECT sum(a.amount) FROM bank_allocations a
+                                           WHERE a.invoice_id = i.id), 0)
+                 FROM invoices i WHERE i.id = $1",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            let (open_amount, _) = open(&pool, Settled::Sales, id).await;
+            assert!(allocated <= total, "step {step}: {allocated} > {total}");
+            assert_eq!(open_amount, &total - &allocated, "step {step}");
+        }
+    }
+}
