@@ -33,7 +33,7 @@ services:
     labels:
       - traefik.enable=true
       - traefik.docker.network=obvia
-      - traefik.http.routers.obvia-backend.rule=PathPrefix(`/api`) || Path(`/mcp`)
+      - traefik.http.routers.obvia-backend.rule=PathPrefix(`/api`) || Path(`/mcp`) || Path(`/mcp/`)
       - traefik.http.routers.obvia-backend.entrypoints=web
       - traefik.http.routers.obvia-backend.priority=100
       - traefik.http.services.obvia-backend.loadbalancer.server.port=3000

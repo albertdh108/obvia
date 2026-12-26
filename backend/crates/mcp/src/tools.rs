@@ -505,14 +505,18 @@ pub fn call(tool: &Tool, arguments: &Map<String, Value>, paging: Paging) -> Resu
         if size > paging.max_size {
             return Err(format!("page_size is at most {}", paging.max_size));
         }
-        // The caller's filter and order, without a paging of its own.
+        // The caller's filter and order. The query parser takes the first
+        // `paging:` anywhere in `q` (also inside a word or a |...| value),
+        // so a `q` that holds one is refused: the page is set by `page`
+        // and `page_size` only.
         let filter = match arguments.get("q") {
             None | Some(Value::Null) => String::new(),
-            Some(Value::String(q)) => q
-                .split(' ')
-                .filter(|part| !part.is_empty() && !part.starts_with("paging:"))
-                .collect::<Vec<_>>()
-                .join(" "),
+            Some(Value::String(q)) if q.to_ascii_lowercase().contains("paging:") => {
+                return Err(
+                    "q may not hold paging: use the arguments page and page_size".to_string(),
+                );
+            }
+            Some(Value::String(q)) => q.trim().to_string(),
             Some(_) => return Err("q must be a string".to_string()),
         };
         let q = format!("{filter} paging:{page}-{size}");
@@ -540,7 +544,7 @@ pub enum Capped {
     TooLarge(usize),
 }
 
-fn size(value: &Value) -> usize {
+pub fn size(value: &Value) -> usize {
     serde_json::to_vec(value)
         .map(|v| v.len())
         .unwrap_or(usize::MAX)
@@ -691,7 +695,7 @@ mod tests {
     #[test]
     fn a_list_call_is_paged_within_the_cap() {
         let t = tool("customers_list");
-        let args = json!({"q": "filtering:name-|Acme Ltd| paging:1-1000", "page": 2, "page_size": 10, "role": "customer"});
+        let args = json!({"q": "filtering:name-|Acme Ltd|", "page": 2, "page_size": 10, "role": "customer"});
         let c = call(&t, args.as_object().unwrap(), paging()).unwrap();
         assert_eq!(
             c.query,
@@ -706,6 +710,11 @@ mod tests {
             json!({"page": "two"}),
             json!({"nonsense": 1}),
             json!({"q": 5}),
+            // A paging of its own, wherever it is: the parser finds it.
+            json!({"q": "paging:1-1000"}),
+            json!({"q": "xpaging:1-100000"}),
+            json!({"q": "filtering:name-|a paging:1-100000|"}),
+            json!({"q": "ordering:name-asc PAGING:1-5000"}),
         ] {
             assert!(
                 call(&t, bad.as_object().unwrap(), paging()).is_err(),

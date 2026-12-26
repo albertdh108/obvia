@@ -193,7 +193,7 @@ async fn every_route_declares_a_permission_from_the_catalogue() {
 /// reader gives every route the `/api` prefix). It has no permission of its
 /// own: each tool call is a request to an operation of `/api/v1` through
 /// that route's permission layer (`tests::mcp`).
-const OUTSIDE_THE_DOCUMENT: &[(&str, &str)] = &[("post", "/api/mcp")];
+const OUTSIDE_THE_DOCUMENT: &[(&str, &str)] = &[("post", "/api/mcp"), ("post", "/api/mcp/")];
 
 /// A route missing from the OpenAPI document would escape the test above:
 /// the routes in the source (method and path) must be the operations. The

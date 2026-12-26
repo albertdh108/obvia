@@ -59,5 +59,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
 pub fn endpoint<A: AppStateInterface>(state: Arc<Endpoint<A>>) -> Router {
     Router::new()
         .route("/mcp", post(handle::<A>))
+        // Some clients are configured with a trailing slash.
+        .route("/mcp/", post(handle::<A>))
         .with_state(state)
 }

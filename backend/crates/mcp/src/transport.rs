@@ -18,8 +18,9 @@
  */
 
 //! The endpoint `/mcp` (Streamable HTTP, ADR 0020): one POST per JSON-RPC
-//! message, answered with one JSON object (never a stream: no operation
-//! of version 1 reports progress).
+//! message (a batch in 2025-03-26 only), answered with one JSON object;
+//! the only stream is the answer to `subscriptions/listen`, acknowledged
+//! empty and closed at once (no operation of version 1 reports progress).
 //!
 //! In front of the handler, in this order:
 //!
@@ -341,6 +342,9 @@ pub struct RouteAnswer {
     pub idempotency_key: Option<String>,
     /// The route under `/api/v1`, for the audit log.
     pub route: String,
+    /// The route's answer was larger than [`MAX_ROUTE_ANSWER`] and was
+    /// not read: `body` is empty.
+    pub too_large: bool,
 }
 
 /// Sends a tool call to the route of its operation, with the claims (of
@@ -392,6 +396,7 @@ pub async fn dispatch(
                 replayed: false,
                 idempotency_key,
                 route,
+                too_large: false,
             };
         }
     };
@@ -412,9 +417,11 @@ pub async fn dispatch(
         .headers()
         .get(obvia::integrations::idempotency::REPLAYED)
         .is_some_and(|v| v == "true");
-    let body = axum::body::to_bytes(response.into_body(), MAX_ROUTE_ANSWER)
-        .await
-        .unwrap_or_else(|_| Bytes::from_static(b"{\"error\":{\"message\":\"answer too large\"}}"));
+    let (body, too_large) = match axum::body::to_bytes(response.into_body(), MAX_ROUTE_ANSWER).await
+    {
+        Ok(body) => (body, false),
+        Err(_) => (Bytes::new(), true),
+    };
     RouteAnswer {
         status,
         content_type,
@@ -422,6 +429,7 @@ pub async fn dispatch(
         replayed,
         idempotency_key,
         route,
+        too_large,
     }
 }
 
@@ -442,8 +450,11 @@ pub fn tool_result(tool: &Tool, answer: &RouteAnswer, max_bytes: usize) -> Map<S
         meta.insert("obvia/idempotencyKey".into(), json!(key));
         meta.insert("obvia/idempotentReplayed".into(), json!(answer.replayed));
     }
-    let mut result = Map::new();
     let status = answer.status.as_u16();
+    if answer.too_large {
+        return too_large(tool, answer, None, max_bytes, meta);
+    }
+    let mut result = Map::new();
     let parsed: Option<Value> = serde_json::from_slice(&answer.body).ok();
     if !answer.status.is_success() {
         let error = parsed
@@ -478,8 +489,10 @@ pub fn tool_result(tool: &Tool, answer: &RouteAnswer, max_bytes: usize) -> Map<S
         return result;
     }
     if tool.kind == Kind::Pdf || answer.content_type.starts_with("application/pdf") {
-        if answer.body.len() > max_bytes {
-            return too_large(tool, answer.body.len(), max_bytes, meta);
+        // The blob is base64: four bytes for every three.
+        let blob_size = answer.body.len().div_ceil(3) * 4;
+        if blob_size > max_bytes {
+            return too_large(tool, answer, Some(blob_size), max_bytes, meta);
         }
         let blob = base64::engine::general_purpose::STANDARD.encode(&answer.body);
         result.insert(
@@ -502,7 +515,37 @@ pub fn tool_result(tool: &Tool, answer: &RouteAnswer, max_bytes: usize) -> Map<S
         return result;
     }
     let envelope = parsed.unwrap_or_else(|| json!({"data": String::from_utf8_lossy(&answer.body)}));
-    let (structured, summary) = match tools::cap(envelope, max_bytes) {
+    // The whole result stays within `max_bytes`: the structured content
+    // and its JSON again as text (escaped inside the answer), which
+    // clients that read no structured content need (the specification's
+    // advice for backwards compatibility). The data part gets about half,
+    // less if the escaping takes more.
+    let mut budget = max_bytes / 2;
+    loop {
+        let built = success(tool, answer, envelope.clone(), budget, max_bytes, &meta);
+        match built {
+            Ok(result) if tools::size(&Value::Object(result.clone())) <= max_bytes => {
+                return result;
+            }
+            Ok(_) if budget > 64 => budget = budget * 3 / 4,
+            Ok(_) => return too_large(tool, answer, None, max_bytes, meta),
+            Err(size) => return too_large(tool, answer, Some(size), max_bytes, meta),
+        }
+    }
+}
+
+/// A successful tool result with the data cut to `budget` bytes; the size
+/// of the data when not even one record fits.
+fn success(
+    tool: &Tool,
+    answer: &RouteAnswer,
+    envelope: Value,
+    budget: usize,
+    max_bytes: usize,
+    meta: &Map<String, Value>,
+) -> Result<Map<String, Value>, usize> {
+    let status = answer.status.as_u16();
+    let (structured, summary) = match tools::cap(envelope, budget) {
         Capped::Whole(v) => {
             let summary = match v["data"].as_array() {
                 Some(items) => format!("{}: {} records.", tool.name, items.len()),
@@ -519,13 +562,14 @@ pub fn tool_result(tool: &Tool, answer: &RouteAnswer, max_bytes: usize) -> Map<S
                 tool.name
             ),
         ),
-        Capped::TooLarge(size) => return too_large(tool, size, max_bytes, meta),
+        Capped::TooLarge(size) => return Err(size),
     };
     let summary = if tool.writes() && answer.replayed {
         format!("{summary} Replayed: this idempotency key was used before; nothing was done again.")
     } else {
         summary
     };
+    let mut result = Map::new();
     result.insert(
         "content".into(),
         json!([
@@ -535,24 +579,45 @@ pub fn tool_result(tool: &Tool, answer: &RouteAnswer, max_bytes: usize) -> Map<S
     );
     result.insert("structuredContent".into(), structured);
     result.insert("isError".into(), json!(false));
-    result.insert("_meta".into(), Value::Object(meta));
-    result
+    result.insert("_meta".into(), Value::Object(meta.clone()));
+    Ok(result)
 }
 
-fn too_large(tool: &Tool, size: usize, max: usize, meta: Map<String, Value>) -> Map<String, Value> {
+/// The answer of the route is too large for an MCP result. A write was
+/// still carried out: the text says so, so the model does not repeat it.
+fn too_large(
+    tool: &Tool,
+    answer: &RouteAnswer,
+    size: Option<usize>,
+    max: usize,
+    meta: Map<String, Value>,
+) -> Map<String, Value> {
+    let status = answer.status.as_u16();
+    let has = size.map_or_else(
+        || format!("more than {MAX_ROUTE_ANSWER} bytes"),
+        |s| format!("{s} bytes"),
+    );
+    let done = if tool.writes() && answer.status.is_success() {
+        format!(
+            " The operation was carried out (HTTP {status}); only its answer is left out: \
+             do not call it again."
+        )
+    } else {
+        String::new()
+    };
     let mut result = Map::new();
     result.insert("isError".into(), json!(true));
     result.insert(
         "content".into(),
         json!([text(format!(
-            "{}: the result has {size} bytes, more than the {max} an MCP result may have. \
+            "{}: the result has {has}, more than the {max} an MCP result may have.{done} \
              Narrow the request, or use the API (/api/v1) for this record.",
             tool.name
         ))]),
     );
     result.insert(
         "structuredContent".into(),
-        json!({"status": 413, "error": {"code": "result_too_large", "size": size, "max": max}}),
+        json!({"status": status, "error": {"code": "result_too_large", "size": size, "max": max}}),
     );
     result.insert("_meta".into(), Value::Object(meta));
     result
@@ -608,7 +673,58 @@ pub async fn handle<A: AppStateInterface>(
             ),
         );
     };
-    let request = match protocol::parse(&bytes) {
+    if bytes
+        .iter()
+        .find(|b| !b.is_ascii_whitespace())
+        .is_some_and(|b| *b == b'[')
+    {
+        return batch(&endpoint, &config, &parts, &bytes).await;
+    }
+    let (status, body) = one(&endpoint, &config, &parts, &bytes).await;
+    answer(status, body)
+}
+
+/// The HTTP answer of one message: 202 without a body for a notification.
+fn answer(status: StatusCode, reply: Option<Reply>) -> Response {
+    let body = match reply {
+        None => return StatusCode::ACCEPTED.into_response(),
+        Some(Reply::Json(body)) => body,
+        Some(Reply::Events(events)) => {
+            // A short stream that ends with the request's response.
+            let text: String = events
+                .iter()
+                .map(|e| format!("event: message\ndata: {e}\n\n"))
+                .collect();
+            return (
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, "text/event-stream"),
+                    (header::CACHE_CONTROL, "no-cache"),
+                ],
+                text,
+            )
+                .into_response();
+        }
+    };
+    let mut response = (status, axum::Json(body)).into_response();
+    if status == StatusCode::UNAUTHORIZED {
+        response.headers_mut().insert(
+            header::WWW_AUTHENTICATE,
+            HeaderValue::from_static("Bearer realm=\"obvia\""),
+        );
+    }
+    response
+}
+
+/// One JSON-RPC message: the HTTP status and the answer (none for a
+/// notification or a response).
+async fn one<A: AppStateInterface>(
+    endpoint: &Endpoint<A>,
+    config: &McpConfig,
+    parts: &axum::http::request::Parts,
+    bytes: &[u8],
+) -> (StatusCode, Option<Reply>) {
+    let request = match protocol::parse(bytes) {
         Ok(Message::Request(r)) => r,
         Ok(Message::NoAnswer) => {
             // Notifications (`notifications/initialized`) and responses.
@@ -619,17 +735,70 @@ pub async fn handle<A: AppStateInterface>(
                 .and_then(Claims::key)
                 .is_none()
             {
-                return rpc(None, &no_key());
+                let e = no_key();
+                return (e.status, Some(Reply::Json(e.body(None))));
             }
-            return StatusCode::ACCEPTED.into_response();
+            return (StatusCode::ACCEPTED, None);
         }
-        Err((id, e)) => return rpc(id.as_ref(), &e),
+        Err((id, e)) => return (e.status, Some(Reply::Json(e.body(id.as_ref())))),
     };
     let id = request.id.clone();
-    match serve(&endpoint, &config, &parts, request).await {
-        Ok(body) => (StatusCode::OK, axum::Json(body)).into_response(),
-        Err(e) => rpc(Some(&id), &e),
+    match serve(endpoint, config, parts, request).await {
+        Ok(reply) => (StatusCode::OK, Some(reply)),
+        Err(e) => (e.status, Some(Reply::Json(e.body(Some(&id))))),
     }
+}
+
+/// A JSON-RPC batch, which only the 2025-03-26 revision allows (a
+/// request without the version header is of that revision). Each element
+/// is served as its own message, through the same checks (key, app,
+/// setting, write tools, idempotency, size caps); `initialize` may not be
+/// in a batch; at most [`protocol::MAX_BATCH`] elements. The answer is
+/// the array of the answers to the requests, or 202 when the batch held
+/// only notifications and responses.
+async fn batch<A: AppStateInterface>(
+    endpoint: &Endpoint<A>,
+    config: &McpConfig,
+    parts: &axum::http::request::Parts,
+    bytes: &[u8],
+) -> Response {
+    let headers = headers_of(&parts.headers);
+    let elements = match protocol::parse_batch(&headers, bytes) {
+        Ok(elements) => elements,
+        Err(e) => return rpc(None, &e),
+    };
+    if parts
+        .extensions
+        .get::<Claims>()
+        .and_then(Claims::key)
+        .is_none()
+    {
+        return rpc(None, &no_key());
+    }
+    let mut answers = Vec::new();
+    for element in elements {
+        if element.get("method").and_then(Value::as_str) == Some("initialize") {
+            let id = element.get("id").filter(|i| i.is_string() || i.is_number());
+            let e = RpcError::new(
+                StatusCode::BAD_REQUEST,
+                protocol::INVALID_REQUEST,
+                "initialize must not be part of a batch",
+            );
+            answers.push(e.body(id));
+            continue;
+        }
+        let bytes = serde_json::to_vec(&element).unwrap_or_default();
+        match one(endpoint, config, parts, &bytes).await {
+            (_, Some(Reply::Json(body))) => answers.push(body),
+            // Only 2026-07-28 streams, and it has no batches.
+            (_, Some(Reply::Events(mut events))) => answers.extend(events.pop()),
+            (_, None) => {}
+        }
+    }
+    if answers.is_empty() {
+        return StatusCode::ACCEPTED.into_response();
+    }
+    (StatusCode::OK, axum::Json(Value::Array(answers))).into_response()
 }
 
 fn no_key() -> RpcError {
@@ -645,7 +814,7 @@ async fn serve<A: AppStateInterface>(
     config: &McpConfig,
     parts: &axum::http::request::Parts,
     request: protocol::Request,
-) -> Result<Value, RpcError> {
+) -> Result<Reply, RpcError> {
     // The key layer put the key's claims in the request; a login token is
     // not accepted here.
     let claims = parts
@@ -690,6 +859,21 @@ async fn serve<A: AppStateInterface>(
         .with_data(json!({"code": "mcp_not_enabled"})));
     }
     let result = match request.method.as_str() {
+        "subscriptions/listen" => {
+            let streams = media_type(&parts.headers, header::ACCEPT).is_some_and(|accept| {
+                accept
+                    .split(',')
+                    .any(|p| p.split(';').next().unwrap_or("").trim() == "text/event-stream")
+            });
+            if !streams {
+                return Err(RpcError::new(
+                    StatusCode::NOT_ACCEPTABLE,
+                    protocol::INVALID_REQUEST,
+                    "subscriptions/listen answers with a stream: Accept must include text/event-stream",
+                ));
+            }
+            return Ok(Reply::Events(protocol::listen_events(&request.id)));
+        }
         "initialize" => protocol::initialize_result(era.version()),
         "ping" => Map::new(),
         "server/discover" => protocol::discover_result(),
@@ -764,7 +948,13 @@ async fn serve<A: AppStateInterface>(
         }
         other => return Err(protocol::method_not_found(&era, other)),
     };
-    Ok(protocol::success(&era, &request.id, result))
+    Ok(Reply::Json(protocol::success(&era, &request.id, result)))
+}
+
+/// The answer to a request: one JSON object, or the events of a stream.
+enum Reply {
+    Json(Value),
+    Events(Vec<Value>),
 }
 
 #[cfg(test)]
@@ -867,6 +1057,7 @@ mod tests {
             replayed: false,
             idempotency_key: None,
             route: "/api/v1/x".into(),
+            too_large: false,
         }
     }
 
@@ -936,6 +1127,61 @@ mod tests {
         assert_eq!(r["content"][1]["resource"]["mimeType"], "application/pdf");
         let r = tool_result(pdf, &answer(200, "application/pdf", &[0u8; 2000]), 1000);
         assert_eq!(r["isError"], true);
+        // Base64 takes a third more: 900 bytes of PDF do not fit in 1000.
+        let r = tool_result(pdf, &answer(200, "application/pdf", &[0u8; 900]), 1000);
+        assert_eq!(r["isError"], true);
+    }
+
+    #[test]
+    fn the_whole_result_stays_under_the_cap() {
+        let tools = doc_tools();
+        let list = tools.iter().find(|t| t.name == "customers_list").unwrap();
+        // Quotes in the data: the JSON text in `content` escapes them.
+        let rows: Vec<Value> = (0..2000)
+            .map(|i| json!({"id": i, "name": format!("\"Klant\" {i}"), "note": "\"\"\"\""}))
+            .collect();
+        let body = serde_json::to_vec(&json!({"data": rows, "meta": {"total": 2000}})).unwrap();
+        for max in [2_000, 10_000, 50_000] {
+            let r = tool_result(list, &answer(200, "application/json", &body), max);
+            assert_eq!(r["isError"], false, "{max}");
+            assert!(tools::size(&Value::Object(r.clone())) <= max, "{max}");
+            let returned = r["structuredContent"]["truncated"]["returned"]
+                .as_u64()
+                .unwrap();
+            assert!(returned > 0 && returned < 2000, "{max}");
+            // The text holds the same records as the structured content.
+            let again: Value =
+                serde_json::from_str(r["content"][1]["text"].as_str().unwrap()).unwrap();
+            assert_eq!(again, r["structuredContent"]);
+        }
+    }
+
+    #[test]
+    fn a_route_answer_too_large_to_read_is_a_tool_error() {
+        let tools = doc_tools();
+        for name in ["customers_list", "invoices_print", "customers_create"] {
+            let tool = tools.iter().find(|t| t.name == name).unwrap();
+            let mut a = answer(200, "application/pdf", b"");
+            a.too_large = true;
+            let r = tool_result(tool, &a, 1 << 20);
+            assert_eq!(r["isError"], true, "{name}");
+            assert_eq!(r["structuredContent"]["error"]["code"], "result_too_large");
+            assert!(
+                r["content"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|c| c["type"] == "text")
+            );
+        }
+        let create = tools.iter().find(|t| t.name == "customers_create").unwrap();
+        let mut a = answer(201, "application/json", b"");
+        a.too_large = true;
+        let text = tool_result(create, &a, 1 << 20)["content"][0]["text"].clone();
+        assert!(
+            text.as_str().unwrap().contains("do not call it again"),
+            "{text}"
+        );
     }
 
     #[test]

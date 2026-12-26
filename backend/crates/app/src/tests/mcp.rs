@@ -299,10 +299,33 @@ async fn the_endpoint_wants_a_key_from_this_host() {
     let auth = format!("Bearer {token}");
     let (status, _, body) = post(&router, &[HOST, JSON, ("authorization", &auth)], PING).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
-    // Not JSON-RPC.
-    let (status, _, body) = post(&router, &[HOST, JSON], "[1, 2]").await;
+    // A batch: only in 2025-03-26 (no version header), still with a key.
+    const VERSION: (&str, &str) = ("mcp-protocol-version", "2025-06-18");
+    let (status, _, body) = post(&router, &[HOST, JSON, VERSION], "[1, 2]").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"]["code"], obvia_mcp::protocol::INVALID_REQUEST);
+    let (status, headers, _) = post(&router, &[HOST, JSON], &format!("[{PING}]")).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(headers.contains_key("www-authenticate"));
+    // Not JSON-RPC.
+    let (status, _, body) = post(&router, &[HOST, JSON], "\"text\"").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["error"]["code"], obvia_mcp::protocol::INVALID_REQUEST);
+    // With a trailing slash too.
+    let response = router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/mcp/")
+                .header("host", "example.com")
+                .header("content-type", "application/json")
+                .body(Body::from(PING))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     // POST only.
     let response = router
         .clone()
@@ -551,6 +574,43 @@ async fn mcp_on_a_company_database() {
             )
         }
     };
+    // A body as it is, without the version header (2025-03-26): batches.
+    let raw = |token: &str, body: String, headers: Vec<(&'static str, &'static str)>| {
+        let (router, checker) = (router.clone(), checker.clone());
+        let token = token.to_string();
+        async move {
+            let mut request = Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header("host", "example.com")
+                .header("content-type", "application/json")
+                .header("accept", "application/json, text/event-stream")
+                .header("authorization", format!("Bearer {token}"));
+            for (name, value) in headers {
+                request = request.header(name, value);
+            }
+            let mut request = request.body(Body::from(body)).unwrap();
+            request.extensions_mut().insert(TestChecker(checker));
+            let response = tokio::spawn(router.oneshot(request))
+                .await
+                .unwrap()
+                .unwrap();
+            let status = response.status();
+            let content_type = response
+                .headers()
+                .get("content-type")
+                .map(|v| v.to_str().unwrap().to_string())
+                .unwrap_or_default();
+            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            (
+                status,
+                content_type,
+                String::from_utf8(bytes.to_vec()).unwrap(),
+            )
+        }
+    };
     let names = |body: &Value| -> Vec<String> {
         body["result"]["tools"]
             .as_array()
@@ -600,6 +660,92 @@ async fn mcp_on_a_company_database() {
     .await;
     assert_eq!(body["result"]["isError"], false, "{body}");
     assert!(body["result"]["structuredContent"]["data"].is_array());
+
+    // A batch (2025-03-26): each request on its own, through the same
+    // checks; initialize may not be in one; a notification gets no answer.
+    let rpc = |id: i64, method: &str, params: Value| json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+    let batch = json!([
+        rpc(901, "tools/list", json!({})),
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        rpc(902, "tools/call", json!({"name": "customers_list", "arguments": {}})),
+        rpc(903, "initialize", json!({"protocolVersion": "2025-03-26", "capabilities": {}})),
+        rpc(904, "tools/call", json!({"name": "customers_create", "arguments": {"body": customer("Batch BV")}})),
+    ]);
+    let (status, _, text) = raw(&read_key, batch.to_string(), vec![]).await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    let answers: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let ids: Vec<i64> = answers.iter().map(|a| a["id"].as_i64().unwrap()).collect();
+    assert_eq!(ids, [901, 902, 903, 904]);
+    assert_eq!(names(&answers[0]), ["customers_list", "customers_get"]);
+    assert_eq!(answers[1]["result"]["isError"], false, "{text}");
+    assert_eq!(
+        answers[2]["error"]["code"],
+        obvia_mcp::protocol::INVALID_REQUEST
+    );
+    assert_eq!(
+        answers[3]["error"]["data"]["reason"],
+        "write_tools_disabled"
+    );
+    let too_many = Value::Array((0..21).map(|i| rpc(i, "ping", json!({}))).collect());
+    let (status, _, _) = raw(&read_key, too_many.to_string(), vec![]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _, _) = raw(
+        &read_key,
+        json!([rpc(1, "ping", json!({}))]).to_string(),
+        vec![("mcp-protocol-version", "2025-06-18")],
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // A page larger than the cap cannot be asked for through q.
+    for q in [
+        "paging:1-1000",
+        "xpaging:1-100000",
+        "filtering:name-|x paging:1-100000|",
+    ] {
+        let (_, body) = call(
+            &read_key,
+            "tools/call",
+            json!({"name": "customers_list", "arguments": {"q": q}}),
+            true,
+        )
+        .await;
+        assert_eq!(body["result"]["isError"], true, "{q}: {body}");
+    }
+    // subscriptions/listen (2026-07-28): acknowledged without notification
+    // types and closed at once, as one short stream.
+    let listen = json!({
+        "jsonrpc": "2.0", "id": 77, "method": "subscriptions/listen",
+        "params": {
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            },
+            "notifications": {"toolsListChanged": true},
+        },
+    });
+    let (status, content_type, text) = raw(
+        &read_key,
+        listen.to_string(),
+        vec![
+            ("mcp-protocol-version", "2026-07-28"),
+            ("mcp-method", "subscriptions/listen"),
+        ],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    assert_eq!(content_type, "text/event-stream");
+    let events: Vec<Value> = text
+        .lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .map(|d| serde_json::from_str(d).unwrap())
+        .collect();
+    assert_eq!(
+        events[0]["method"],
+        "notifications/subscriptions/acknowledged"
+    );
+    assert_eq!(events[0]["params"]["notifications"], json!({}));
+    assert_eq!(events[1]["id"], 77);
+    assert_eq!(events[1]["result"]["resultType"], "complete");
 
     // The write tools are off: not listed, and refused as unknown.
     let (_, body) = call(&write_key, "tools/list", json!({}), true).await;
@@ -670,6 +816,43 @@ async fn mcp_on_a_company_database() {
             .as_str()
             .is_some_and(|t| t.contains("Klant MCP BV")),
         "{body}"
+    );
+
+    // A batch with the same write twice under one idempotency key: it
+    // runs once, the second is replayed.
+    let mut batch_customer = customer("Batch BV");
+    batch_customer["email"] = json!("batch@batch.example");
+    let create = |id: i64| {
+        rpc(
+            id,
+            "tools/call",
+            json!({"name": "customers_create",
+            "arguments": {"body": batch_customer.clone(), "idempotency_key": "mcp-batch-1"}}),
+        )
+    };
+    let (status, _, text) = raw(
+        &write_key,
+        json!([create(1), create(2)]).to_string(),
+        vec![],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{text}");
+    let answers: Vec<Value> = serde_json::from_str(&text).unwrap();
+    assert_eq!(
+        answers[0]["result"]["_meta"]["obvia/idempotentReplayed"], false,
+        "{text}"
+    );
+    assert_eq!(
+        answers[1]["result"]["_meta"]["obvia/idempotentReplayed"], true,
+        "{text}"
+    );
+    assert_eq!(
+        scalar(
+            &pool,
+            "SELECT count(*) FROM customers WHERE name = 'Batch BV'"
+        )
+        .await,
+        1
     );
 
     // A key without the scope: the route refuses, and the audit log names

@@ -154,9 +154,42 @@ pub enum Message {
     NoAnswer,
 }
 
-/// Reads one JSON-RPC message. A batch (an array) is refused: no
-/// revision served allows one over this transport since `2025-06-18`,
-/// and `2026-07-28` requires a single message per POST.
+/// The most elements of a batch (2025-03-26 only).
+pub const MAX_BATCH: usize = 20;
+
+/// The elements of a JSON-RPC batch. Only the 2025-03-26 revision allows
+/// batches (it requires servers to accept them); 2025-06-18 removed them
+/// and 2026-07-28 wants one message per POST. A request without the
+/// version header is of 2025-03-26.
+pub fn parse_batch(headers: &Headers, body: &[u8]) -> Result<Vec<Value>, RpcError> {
+    let bad = |message: String| RpcError::new(StatusCode::BAD_REQUEST, INVALID_REQUEST, message);
+    let version = headers
+        .protocol_version
+        .as_deref()
+        .unwrap_or(LEGACY_DEFAULT);
+    if version != LEGACY_DEFAULT {
+        return Err(bad(format!(
+            "Batches are not supported in {version}: send one JSON-RPC message per request"
+        )));
+    }
+    let Ok(Value::Array(elements)) = serde_json::from_slice::<Value>(body) else {
+        return Err(RpcError::new(
+            StatusCode::BAD_REQUEST,
+            PARSE_ERROR,
+            "Parse error",
+        ));
+    };
+    if elements.is_empty() {
+        return Err(bad("An empty batch is not a request".into()));
+    }
+    if elements.len() > MAX_BATCH {
+        return Err(bad(format!("A batch has at most {MAX_BATCH} messages")));
+    }
+    Ok(elements)
+}
+
+/// Reads one JSON-RPC message. An array here is a batch inside a batch,
+/// or a batch [`parse_batch`] did not take: refused.
 pub fn parse(body: &[u8]) -> Result<Message, (Option<Value>, RpcError)> {
     let bad = |message: &str| RpcError::new(StatusCode::BAD_REQUEST, INVALID_REQUEST, message);
     let value: Value = serde_json::from_slice(body).map_err(|_| {
@@ -167,7 +200,7 @@ pub fn parse(body: &[u8]) -> Result<Message, (Option<Value>, RpcError)> {
     })?;
     let Value::Object(object) = value else {
         let message = if value.is_array() {
-            "Batches are not supported: send one JSON-RPC message per request"
+            "A batch may not hold another batch, and only 2025-03-26 allows batches"
         } else {
             "A JSON-RPC message is an object"
         };
@@ -368,7 +401,10 @@ pub fn negotiate(requested: Option<&str>) -> String {
 /// The methods each era knows.
 pub fn known(era: &Era, method: &str) -> bool {
     match era {
-        Era::Modern => matches!(method, "server/discover" | "tools/list" | "tools/call"),
+        Era::Modern => matches!(
+            method,
+            "server/discover" | "tools/list" | "tools/call" | "subscriptions/listen"
+        ),
         Era::Legacy(_) => matches!(method, "initialize" | "ping" | "tools/list" | "tools/call"),
     }
 }
@@ -402,6 +438,27 @@ pub fn success(era: &Era, id: &Value, mut result: Map<String, Value>) -> Value {
         }
     }
     json!({"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+pub const META_SUBSCRIPTION: &str = "io.modelcontextprotocol/subscriptionId";
+
+/// The answer to `subscriptions/listen` (2026-07-28), as the events of
+/// one stream. The server sends no notifications (the tool list does not
+/// change while it runs: `listChanged: false`), so it acknowledges an
+/// empty filter (the specification: types the server does not support
+/// are omitted) and closes the subscription at once with the completion
+/// result of a graceful end, which tells the client not to reconnect.
+pub fn listen_events(id: &Value) -> Vec<Value> {
+    let mut result = Map::new();
+    result.insert("_meta".into(), json!({ META_SUBSCRIPTION: id }));
+    vec![
+        json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/subscriptions/acknowledged",
+            "params": {"_meta": { META_SUBSCRIPTION: id }, "notifications": {}},
+        }),
+        success(&Era::Modern, id, result),
+    ]
 }
 
 /// The server's capabilities: tools only; the list does not change while
@@ -495,6 +552,52 @@ mod tests {
             parse(br#"{"jsonrpc":"2.0","id":1,"result":{}}"#).unwrap(),
             Message::NoAnswer
         );
+    }
+
+    #[test]
+    fn a_subscription_is_acknowledged_empty_and_closed() {
+        let events = listen_events(&json!(9));
+        assert_eq!(
+            events[0]["method"],
+            "notifications/subscriptions/acknowledged"
+        );
+        assert_eq!(events[0]["params"]["notifications"], json!({}));
+        assert_eq!(events[0]["params"]["_meta"][META_SUBSCRIPTION], 9);
+        assert_eq!(events[1]["id"], 9);
+        assert_eq!(events[1]["result"]["resultType"], "complete");
+        assert_eq!(events[1]["result"]["_meta"][META_SUBSCRIPTION], 9);
+        assert!(known(&Era::Modern, "subscriptions/listen"));
+        assert!(!known(
+            &Era::Legacy("2025-06-18".into()),
+            "subscriptions/listen"
+        ));
+    }
+
+    #[test]
+    fn batches_only_in_2025_03_26_and_at_most_twenty() {
+        let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+        let body = |n: usize| format!("[{}]", vec![ping; n].join(","));
+        let none = Headers::default();
+        let old = Headers {
+            protocol_version: Some("2025-03-26".into()),
+            ..Headers::default()
+        };
+        assert_eq!(parse_batch(&none, body(2).as_bytes()).unwrap().len(), 2);
+        assert_eq!(
+            parse_batch(&old, body(MAX_BATCH).as_bytes()).unwrap().len(),
+            MAX_BATCH
+        );
+        let code = |h: &Headers, b: &str| parse_batch(h, b.as_bytes()).unwrap_err().code;
+        assert_eq!(code(&old, &body(MAX_BATCH + 1)), INVALID_REQUEST);
+        assert_eq!(code(&old, "[]"), INVALID_REQUEST);
+        assert_eq!(code(&old, "[1,"), PARSE_ERROR);
+        for version in ["2025-06-18", "2025-11-25", MODERN] {
+            let h = Headers {
+                protocol_version: Some(version.into()),
+                ..Headers::default()
+            };
+            assert_eq!(code(&h, &body(1)), INVALID_REQUEST, "{version}");
+        }
     }
 
     #[test]
