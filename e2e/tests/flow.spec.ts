@@ -564,7 +564,7 @@ test("close the fiscal year", async () => {
     expect(closed.find((y) => y.id === fiscalYear.id).status).toBe("closed");
 });
 
-test("another program: an API key, version 1, idempotency and a webhook", async () => {
+test("another program: an API key, version 1, idempotency, a webhook and MCP", async () => {
     // docs/integrations.md. The bedrijfsbeheerder makes an integration with
     // the Verkoper role, a webhook to a local receiver and a key; the
     // program then creates a contact through /api/v1, twice with the same
@@ -650,6 +650,41 @@ test("another program: an API key, version 1, idempotency and a webhook", async 
         // Not in version 1, and never open to a key.
         expect((await program.get("/api/v1/journals/list", { headers: auth })).status()).toBe(404);
         expect((await program.get("/api/integrations/list", { headers: auth })).status()).toBe(403);
+
+        // The same key through the MCP server (docs/mcp.md): refused until
+        // the bedrijfsbeheerder turns MCP on for the integration; then the
+        // read tools of the key's scopes, and no write tool while the write
+        // tools are off.
+        const mcp = (method: string, params: Json = {}) =>
+            program.post("/mcp", {
+                headers: {
+                    ...auth,
+                    "Content-Type": "application/json",
+                    Accept: "application/json, text/event-stream",
+                    "MCP-Protocol-Version": "2025-06-18",
+                },
+                data: { jsonrpc: "2.0", id: 1, method, params },
+            });
+        expect((await mcp("tools/list")).status()).toBe(403);
+        const settings = await api.put("/mcp/settings/update", {
+            integration_id: integration.id,
+            enabled: true,
+            write_tools: false,
+        });
+        expect(settings.endpoint).toMatch(/^https?:\/\/.+\/mcp$/);
+        const tools = await mcp("tools/list");
+        expect(tools.status(), await tools.text()).toBe(200);
+        const names = (await tools.json()).result.tools.map((t: Json) => t.name);
+        expect(names).toEqual(["customers_list", "customers_get"]);
+        const called = await (
+            await mcp("tools/call", { name: "customers_list", arguments: { page_size: 10 } })
+        ).json();
+        expect(called.result.isError).toBe(false);
+        expect(JSON.stringify(called.result.structuredContent)).toContain("Webwinkelklant Roos BV");
+        const write = await (
+            await mcp("tools/call", { name: "customers_create", arguments: { body } })
+        ).json();
+        expect(write.error.data.reason).toBe("write_tools_disabled");
 
         await expect.poll(() => received.length, { timeout: 30_000 }).toBeGreaterThan(0);
         expect(received).toHaveLength(1);

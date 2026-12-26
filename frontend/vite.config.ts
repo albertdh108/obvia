@@ -59,6 +59,11 @@ export default defineConfig({
                 target: process.env.OBVIA_API_URL ?? "http://localhost:3000",
                 changeOrigin: true,
             },
+            // The MCP server (docs/mcp.md), for MCP clients on this machine.
+            "/mcp": {
+                target: process.env.OBVIA_API_URL ?? "http://localhost:3000",
+                changeOrigin: true,
+            },
         },
     },
 });
