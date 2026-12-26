@@ -970,7 +970,7 @@ fn golden_belcotax_jsonl_be() {
     assert!(!fiches.is_empty());
     for language in ["nl", "fr"] {
         data.contact.language = language.into();
-        let text = rules::jsonl(2026, &data.contact, &data.debtor, &fiches);
+        let text = rules::jsonl(2026, &data.contact, &data.debtor, &fiches).unwrap();
         assert_golden_text(&format!("be/fiches_28150_{language}.jsonl"), &text);
     }
 }

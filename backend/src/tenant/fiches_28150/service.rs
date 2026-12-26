@@ -283,7 +283,8 @@ where
         }
         Ok(JsonlFile {
             file_name: format!("fiches-28150-{year}.jsonl"),
-            content: rules::jsonl(year, &data.contact, &data.debtor, &fiches),
+            content: rules::jsonl(year, &data.contact, &data.debtor, &fiches)
+                .map_err(AccountingServiceError::Rule)?,
         })
     }
 }

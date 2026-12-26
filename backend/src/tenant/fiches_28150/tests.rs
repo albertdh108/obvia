@@ -566,7 +566,7 @@ fn the_file_follows_the_belcotax_schemas() {
             language: language.into(),
             ..data.contact.clone()
         };
-        let text = rules::jsonl(2026, &contact, &data.debtor, &fiches);
+        let text = rules::jsonl(2026, &contact, &data.debtor, &fiches).unwrap();
         let mut count = 0;
         for line in text.lines() {
             let instance: Value = serde_json::from_str(line).unwrap();

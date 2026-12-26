@@ -490,9 +490,21 @@ pub fn above_threshold(total: &BigDecimal, year: i32) -> bool {
     threshold(year).is_some_and(|threshold| total > &threshold)
 }
 
-/// A JSON number with two decimals.
-fn number(value: &BigDecimal) -> Value {
-    serde_json::from_str::<Value>(&format!("{:.2}", round2(value))).unwrap_or(json!(0))
+/// The file was not written: an amount is not a number JSON can carry
+/// exactly (backlog 8). Never 0 in its place.
+pub const AMOUNT_NOT_WRITTEN: &str = "Egy összeg nem írható a fájlba";
+
+/// A JSON number with two decimals, exactly as the amount (serde_json's
+/// `arbitrary_precision`, an explicit feature of the workspace, keeps the
+/// digits). An amount that does not read back as the same number refuses
+/// the file instead of writing 0 (backlog 8).
+fn number(value: &BigDecimal) -> Result<Value, &'static str> {
+    let text = format!("{:.2}", round2(value));
+    let parsed = serde_json::from_str::<Value>(&text).map_err(|_| AMOUNT_NOT_WRITTEN)?;
+    match &parsed {
+        Value::Number(n) if n.to_string() == text => Ok(parsed),
+        _ => Err(AMOUNT_NOT_WRITTEN),
+    }
 }
 
 /// A phone number in the international form the file wants (+32...), and
@@ -596,7 +608,14 @@ pub fn fiche_key(year: i32, customer_id: Uuid) -> String {
 /// The JSON Lines file: the contact, the debtor, the beneficiaries and the
 /// fiches, one object per line. Keys stay the same from one sending to the
 /// next, so sending again replaces the fiches.
-pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) -> String {
+///
+/// Fails (never writes 0) when an amount cannot be written exactly.
+pub fn jsonl(
+    year: i32,
+    contact: &Contact,
+    debtor: &Debtor,
+    fiches: &[Fiche],
+) -> Result<String, &'static str> {
     let language = match contact.language.as_str() {
         "fr" | "de" => contact.language.clone(),
         _ => "nl".to_string(),
@@ -663,19 +682,19 @@ pub fn jsonl(year: i32, contact: &Contact, debtor: &Debtor, fiches: &[Fiche]) ->
         f.insert("d".into(), json!(debtor_key));
         f.insert("2010".into(), json!(fiche.sequence.to_string()));
         for (code, value) in &fiche.amounts.boxes {
-            f.insert((*code).into(), number(value));
+            f.insert((*code).into(), number(value)?);
         }
-        f.insert("2064".into(), number(&fiche.amounts.total()));
+        f.insert("2064".into(), number(&fiche.amounts.total())?);
         let profession: String = fiche.beneficiary.profession.trim().to_string();
         if !profession.is_empty() {
             f.insert("2107".into(), json!(profession));
         }
         lines.push(Value::Object(f));
     }
-    lines
+    Ok(lines
         .iter()
         .map(|line| format!("{line}\n"))
-        .collect::<String>()
+        .collect::<String>())
 }
 
 #[cfg(test)]
@@ -955,6 +974,21 @@ mod tests {
         assert_eq!(debtor.problems(), vec![COUNTRY_UNKNOWN.to_string()]);
     }
 
+    /// Backlog 8: an amount is written with every digit, or the file is
+    /// refused; never 0 in its place. "0.10" stays "0.10" only with
+    /// serde_json's `arbitrary_precision`.
+    #[test]
+    fn amounts_are_written_exactly() {
+        for (value, text) in [
+            ("0.1", "0.10"),
+            ("1234567890123.45", "1234567890123.45"),
+            ("9999999999999.999", "10000000000000.00"),
+            ("-0.005", "-0.01"),
+        ] {
+            assert_eq!(number(&d(value)).unwrap().to_string(), text, "{value}");
+        }
+    }
+
     #[test]
     fn the_file() {
         let contact = Contact {
@@ -986,7 +1020,7 @@ mod tests {
             },
             sequence: 1,
         };
-        let text = jsonl(2026, &contact, &debtor, &[fiche]);
+        let text = jsonl(2026, &contact, &debtor, &[fiche]).unwrap();
         let lines: Vec<Value> = text
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())

@@ -6920,4 +6920,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Het antwoord van Odoo is groter dan toegelaten (50 MB)",
         fr: "La réponse d'Odoo dépasse la taille autorisée (50 Mo)",
     },
+    Entry {
+        hu: "Egy összeg nem írható a fájlba",
+        en: "An amount cannot be written to the file",
+        nl: "Een bedrag kan niet in het bestand worden geschreven",
+        fr: "Un montant ne peut pas être écrit dans le fichier",
+    },
 ];
