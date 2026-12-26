@@ -353,15 +353,18 @@ jobs:
       - run: npm run lint
       - run: npx vitest run
       - run: npm run build
-      # A build for a server without purchase orders leaves their files and
-      # texts out (docs/build-profiles.md). The checks read the sources of
-      # every chunk from the source maps; the full build must hold all of
-      # them, which proves the search finds what the reduced build lacks.
-      - name: Build with and without purchase orders
+      # A build for a server without purchase orders or approvals leaves
+      # their files and texts out (docs/build-profiles.md). The checks read
+      # the sources of every chunk from the source maps; the full build must
+      # hold all of them, which proves the search finds what the reduced
+      # build lacks.
+      - name: Build with and without purchase orders and approvals
         run: |
           rm -rf dist
           npx vite build --manifest --sourcemap
           node scripts/build-size.mjs --with purchase_orders
+          node scripts/build-size.mjs --with approvals
           rm -rf dist
           OBVIA_FEATURES=be npx vite build --manifest --sourcemap
           node scripts/build-size.mjs --without purchase_orders
+          node scripts/build-size.mjs --without approvals

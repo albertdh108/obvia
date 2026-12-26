@@ -675,7 +675,9 @@ test("another program: an API key, version 1, idempotency, a webhook and MCP", a
         const tools = await mcp("tools/list");
         expect(tools.status(), await tools.text()).toBe(200);
         const names = (await tools.json()).result.tools.map((t: Json) => t.name);
-        expect(names).toEqual(["customers_list", "customers_get"]);
+        // approvals_get: every key reads the status of its own requests
+        // (docs/approvals.md).
+        expect(names).toEqual(["customers_list", "customers_get", "approvals_get"]);
         const called = await (
             await mcp("tools/call", { name: "customers_list", arguments: { page_size: 10 } })
         ).json();
@@ -704,6 +706,35 @@ test("another program: an API key, version 1, idempotency, a webhook and MCP", a
         expect(event.type).toBe("contact.created");
         expect(event.data.id).toBe(contact.id);
         expect(event.data.name).toBe("Webwinkelklant Roos BV");
+
+        // Approvals (docs/approvals.md): with "always" for this integration
+        // its write waits (202) until a person approves it on the screen;
+        // then it runs once, as the integration.
+        await api.put("/approvals/policy/update", {
+            expiry_days: 7,
+            integrations: [{ integration_id: integration.id, mode: "always" }],
+        });
+        const waiting = await program.post("/api/v1/customers/create", {
+            headers: { ...auth, "Idempotency-Key": "webwinkel-klant-2" },
+            data: { ...body, name: "Webwinkelklant Lelie BV", email: "lelie@lelie.example" },
+        });
+        expect(waiting.status(), await waiting.text()).toBe(202);
+        const approval = (await waiting.json()).data.approval;
+        expect(approval.status).toBe("pending");
+        expect(JSON.stringify(await api.get("/customers/list"))).not.toContain("Webwinkelklant Lelie BV");
+        await page.goto("/jovahagyas/lista");
+        await page.getByTestId("approval-row").first().getByRole("link").click();
+        await expect(page.getByTestId("approval-body")).toContainText("Webwinkelklant Lelie BV");
+        page.once("dialog", (dialog) => dialog.accept());
+        await page.getByTestId("approval-approve").click();
+        await expect(page.getByTestId("approval-status")).toHaveText("Carried out");
+        const status = await program.get(`/api/v1/approvals/get?uuid=${approval.id}`, { headers: auth });
+        expect((await status.json()).data.status).toBe("executed");
+        expect(JSON.stringify(await api.get("/customers/list"))).toContain("Webwinkelklant Lelie BV");
+        await api.put("/approvals/policy/update", {
+            expiry_days: 7,
+            integrations: [{ integration_id: integration.id, mode: "company" }],
+        });
     } finally {
         await program.dispose();
         receiver.close();
