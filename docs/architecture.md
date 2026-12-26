@@ -239,20 +239,17 @@ carry no number.
 |---|---|---|
 | SQL | `numeric(15,2)` for amounts, `numeric(15,4)` for unit and sale prices, `numeric(15,3)` for quantities on documents, `numeric(5,2)` for rates; no `real`, `double precision` or `money` column anywhere | no |
 | Rust, fork modules | `bigdecimal::BigDecimal` with explicit rounding (`sales/calc.rs`: cents, half away from zero); no `f64` in any fork module | no |
-| JSON | BigDecimal is serialised as a string; JSON numbers in generated files (Belcotax) keep their decimals because `serde_json/arbitrary_precision` is switched on, indirectly, by the `serde-json` feature of `bigdecimal` | no, but see below |
+| JSON | BigDecimal is serialised as a string; JSON numbers in generated files (Belcotax) keep their decimals because `serde_json/arbitrary_precision` is switched on explicitly in `backend/Cargo.toml`; the Belcotax writer refuses the file when an amount does not read back with the same digits | no |
 | Screens, fork modules | amounts as integer cents (`frontend/src/lib/amount.ts`) or `bigint` (`sales/lib/calc.ts`), sent to the server as text `"1234.50"` | no |
-| Rust, upstream modules | value objects on `f64`: `services` default price, `tasks` price and quantity, `handover_and_acceptance` repair limit, `inventory_movements` unit price and quantity, `inventory_reservations` quantity, `taxes` rate (`common/types/float64.rs`, `quantity.rs`, `services/types/service/default_price.rs`, `tasks/types/task/price.rs`, `taxes/types/rate.rs`, `handover_and_acceptance/types/.../repair_limit.rs`) | **yes** |
-| Screens, upstream modules | `parseFloat` in `lib/utils.ts` (`parseNumber`, `formatNumber`) used by the number inputs; `inventory_movements/Edit.tsx:116` multiplies quantity by unit price as floats for display | **yes** |
+| Rust, upstream modules | value objects on `BigDecimal` since 26 Dec 2026 (`common/types/decimal.rs`: `parse_decimal` refuses exponents, `inf` and `NaN`; `quantity.rs`, `default_price.rs`, `price.rs`, `rate.rs`, `repair_limit.rs`) | no |
+| Screens, upstream modules | decimal strings (`frontend/src/lib/decimal.ts`: parse, round half away from zero, multiply with `bigint`) in the number inputs and the movement total | no |
 
-Float use for amounts is therefore limited to upstream modules, and the
-values end in `numeric` columns, so the database rounds them. Two of these
-values reach accounting: a service's default price and a tax rate are read
-back as text and copied into a sales line. Typed values with at most 15
-significant digits survive the f64 round trip, so no wrong amount is known,
-but the path is not decimal-safe by construction. The implicit
-`arbitrary_precision` is a second weak point: if the `bigdecimal` features
-change, the Belcotax amounts (`fiches_28150/rules.rs:526`) would pass through
-`f64`, and that function falls back to `0` silently on a parse error.
+Source checks keep it so: `no_binary_floats_for_amounts` (server, with a
+short list of allowed non-money uses: HTTP q-values, retry intervals in
+seconds, Excel date serials) and a scan for `parseFloat` in the screens
+(`decimal.test.ts`). Before 26 Dec 2026 the upstream modules used `f64`
+and `parseFloat`; a NaN price was accepted and stored, and a stock
+movement total could show `0,30000000000000004` (`integrity.md`, "Bugs").
 
 Currency: sales and Peppol documents are in euro only; `"EUR"` is written in
 `peppol/build.rs:224` and there is no currency column on invoices. The
@@ -397,7 +394,7 @@ work items.
 | 2 | Large surface of changed upstream files (176), with translation touching every screen and template; upstream's repository refactor already conflicts in 25 files | see above | each upstream merge costs more; risk of a silent semantic error in a merge |
 | 3 | No authorisation inside a company | `user_tenants.role` unused | any member can close periods, years and change accounts |
 | 4 | Country rules spread over modules: 3 copies of the EU country list, 3 of the KBO check, 2 of the structured-reference check; Belgian reports for every company; reverse-charge default assumes BE | listed in `country-pack.md` | wrong rule for a non-Belgian company; phase A addresses it |
-| 5 | Float values in upstream modules (prices, rates, quantities) and implicit `arbitrary_precision` | see Money | not decimal-safe by construction |
+| 5 | Float values in upstream modules (prices, rates, quantities) and implicit `arbitrary_precision` | see Money; fixed 26 Dec 2026 | was not decimal-safe by construction |
 | 6 | Synthetic, future-dated fork migration timestamps interleaved with upstream ones | `migrations/tenant` | a fresh database runs migrations in another order than an existing one; collision risk with upstream |
 | 7 | Module cycles and `sales` as a catch-all shared kernel | see dependencies | hard to split, test or offer upstream in parts |
 | 8 | Euro hard-coded on documents | `peppol/build.rs`, sales | blocks the HU pack (forint) and foreign-currency invoices |

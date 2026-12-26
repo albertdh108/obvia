@@ -7,7 +7,7 @@ commands.
 | Job | What it runs |
 |---|---|
 | Supply chain | `cargo deny --all-features check` (`backend/deny.toml`), `npm audit --omit=dev` (screens) and `npm audit` (E2E suite), `gitleaks git` over the whole history (`.gitleaks.toml`); `security.md`, "Supply chain" |
-| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests); "API v1 against the baseline": the document of `/api/v1` against the snapshot `backend/testing/openapi-v1.json` of the baseline commit, so a commit that rewrites its own snapshot still fails on a breaking change (ADR 0018, `integrations.md`, "Versioning"; below) |
+| Backend | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --lib` (with Typst for the PDF tests; among them the source checks of `integrity.md`: no `f64`/`f32` in money code, no `parseFloat` in the screens (Frontend job)), property tests with 256 to 512 cases (`PROPTEST_CASES` for more); "API v1 against the baseline": the document of `/api/v1` against the snapshot `backend/testing/openapi-v1.json` of the baseline commit, so a commit that rewrites its own snapshot still fails on a breaking change (ADR 0018, `integrations.md`, "Versioning"; below) |
 | Reduced builds | ADR 0017: `cargo clippy -p obvia-app --no-default-features` for the core alone, `--features be` and `--features be,be-intervat`; `--features purchase-orders` (purchase orders on the core, without integrations); `cargo test -p obvia-app --lib` in the core build, `--features be` and `--features purchase-orders` (the tests that pin the whole API, such as `permissions.txt` and the API contract, run only in the full build; the pilot `tests::integrations::pilot_matrix` runs in each); "Module crates of the builds": `backend/testing/builds/check_builds.py` (below) |
 | Database tests | `backend/testing/db_tests.sh` on a PostgreSQL 18 service container, the restore test included (`backup.md`, "The restore test") |
 | Upgrade | `backend/testing/migration/upgrade_test.sh`: databases of an older release with sample data, brought up to this version by the server ("Migration" below) |
@@ -56,8 +56,15 @@ server where the user may create databases:
 
 With an argument, only the tests whose name contains it run (and no SQL
 scripts), e.g. `backend/testing/db_tests.sh inventory`. The script only
-creates and drops databases named `obvia_scratch_<pid>_*`; real databases
-are never touched. The full run takes about a minute after the build.
+creates and drops databases named `obvia_scratch_<pid>_*` (or
+`$OBVIA_TEST_DB_PREFIX*`, which must start with `obvia_scratch_`, to tell
+two runs on one server apart); real databases are never touched.
+
+The concurrency tests among them (`integrity.md`, "Concurrency") run two
+or more writers at once on one company database: double finalize, gap-free
+numbers, allocations against one invoice, stock deliveries and valuation
+runs, a VAT closing against a posting, two job runners. The random
+allocation test takes `PROPTEST_CASES` steps (60 by default). The full run takes about a minute after the build.
 
 ## Migration
 

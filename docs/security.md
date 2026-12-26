@@ -198,13 +198,13 @@ decision 13).
 | Secret | How | Effect |
 |---|---|---|
 | `auth.jwt_secret` | `obvia_cli secrets new-jwt-secret --key-id 2027-01` prints the new `jwt_key_id` and `jwt_secret` and a `[[auth.jwt_previous_keys]]` block for the current key with `accept_until` (default 24 hours, at least the refresh-token lifetime). Paste, restart. After the date, remove the block | nobody is logged out: tokens of the old key are accepted until the date (a token without `kid` from before key ids is accepted by the current and earlier keys). Set `two_factor_key` first if it is not set: the command warns, because the derived two-factor key would change |
-| `[secrets] key` | `obvia_cli secrets new-key`; move the current `key`/`key_id` to a `[[secrets.previous]]` entry, put the new one in `key`/`key_id`, restart, run `obvia_cli secrets rotate` (one transaction), check `obvia_cli secrets status` shows no earlier-key value, then remove the previous entry | the company databases stay reachable throughout |
+| `[secrets] key` | `obvia_cli secrets new-key`; move the current `key`/`key_id` to a `[[secrets.previous]]` entry, put the new one in `key`/`key_id`, restart, run `obvia_cli secrets rotate`, check `obvia_cli secrets status` shows no earlier-key value, then remove the previous entry | the company databases stay reachable throughout. `rotate` reseals the company passwords in the main database (one transaction) and then, in every company database (one transaction each), every column a crate registers as sealed: today the webhook secrets (`webhook_subscriptions.secret`) and the Odoo API keys of the data import (`import_odoo_connections.api_key_secret`). It lists the companies it changed and fails, naming them, when one could not be reached: keep the previous key until a second run succeeds |
 | First time `[secrets] key` | `new-key`, set `key` and `key_id`, restart, `secrets rotate` seals the plain passwords | as above |
 | `auth.two_factor_key` | no rotation command: a new key makes the existing second factors unreadable; reset each user with `obvia_cli access reset-2fa` | users set up their second factor again |
 | SMTP, Peppol, main database password | change at the provider (or `ALTER ROLE`), then in `config/default.toml`, restart | short interruption of mail, Peppol polling or the server |
 | A company database password | `ALTER ROLE tenant_<id> PASSWORD ...` and the same value sealed in `tenants.db_password` (no command yet) | open point |
 | An API key | revoke it in Settings > Integraties and make a new one | the other program needs the new key; the old one is refused at once |
-| A webhook secret | "New secret" on the webhook | the receiver needs the new secret; deliveries from then on are signed with it. `secrets rotate` does not reseal webhook secrets yet (open point): before removing a previous `[secrets]` key, renew the secret of every webhook |
+| A webhook secret | "New secret" on the webhook | the receiver needs the new secret; deliveries from then on are signed with it. A new `[secrets]` key does not change it: `secrets rotate` reseals it (backlog 21, 26 Dec 2026) |
 
 A key id holds only letters, digits, `_` and `-` (it is written into every
 stored value); another id is refused at start. `secrets rotate` opens each
@@ -229,13 +229,21 @@ debit equals credit; a posted entry and its lines cannot change
 `backend/testing/sql/accounting_triggers.sql` tries it). No new check was
 needed.
 
-Property-based tests (proptest, 384 to 512 random cases per run, more
+Amounts are exact (backlog 8 and 9, 26 Dec 2026): `bigdecimal` on the
+server, `numeric` in the database, decimal strings in the screens
+(`frontend/src/lib/decimal.ts`); a source check refuses `f64` and `f32` in
+the server and `parseFloat` in the screens. `serde_json` keeps every digit
+(`arbitrary_precision`, explicit). The full list of invariants and where
+each is tested: `integrity.md`.
+
+Property-based tests (proptest, 256 to 512 random cases per run, more
 with `PROPTEST_CASES`) state the invariants of the pure calculations:
 
 | Where | Invariants |
 |---|---|
 | `backend/src/tenant/accounting_proptests.rs` | `cents` rounds half away from zero, is idempotent, is symmetric and within half a cent; a line net is in cents, never negative and at most the undiscounted amount; document totals: total = net + VAT, net = sum of the lines, VAT per rate on its base, independent of the line order, within half a cent per line of per-line VAT; a sales invoice or credit note entry and a purchase entry (deductible percentages, reverse charge) are balanced, with debit or credit per line, and costs + deductible VAT = the VAT-inclusive total |
 | `backend/crates/stock-valuation/src/proptests.rs` | FIFO without negative stock: the open layers hold exactly the quantity and value on hand; FIFO and AVCO with negative stock: the value is the booked receipts, issues, value layers and corrections, and the quantity is the open minus the negative layers; AVCO: issuing everything leaves zero value |
+| `backend/src/tenant/year_end/rules.rs` | the allocation of the result and the opening entry of the next year balance |
 | `backend/crates/assets/src/proptests.rs` | the depreciation board (linear, degressive, degressive then linear; monthly or yearly; prorata or not; four fiscal year ends) sums to the depreciable base, in cents, never negative, periods back to back; a board from a later residual sums to that residual |
 
 ## Integrations
@@ -276,3 +284,7 @@ approved by the owner, 26 Dec 2026, in `access-control.md`).
 | `rate_limits.login_failures_per_account` now counts all addresses together (default 50); the per-address count is `login_failures_per_account_and_ip` (default 10) | a value set before for the per-account limit now means the account-wide one |
 | The migration `20261224180000_sessions_revoked_at` adds one column to `users`; the server runs it at start | the end of all sessions at a password reset |
 | The migrations `20261228090000` to `20261228120000` (company databases) add the integration tables and triggers; the server runs them at start. Optional `[integrations]` section (`integrations.md`, "Configuration") | the integration API; nothing changes for a company that sets up no integration |
+| After a new `[secrets]` key: run `obvia_cli secrets rotate` again | since this version it also reseals the webhook secrets and Odoo API keys in the company databases |
+| The migrations `20270101090000_retention` and `20270101100000_inventory_lock_first` (company databases) add triggers only; the server runs them at start | TRUNCATE of kept data is refused; two stock movements of one product no longer deadlock |
+| Several server processes on one database: give them the same `export_dir` and `upload_dir` (a shared volume) | the jobs take a lock per job and company, so any process may run a job; the files they write must be readable by the others |
+| Deleting a company within the legal retention period of its country is refused (409) | decision 35 (proposed) in `country-pack.md` |

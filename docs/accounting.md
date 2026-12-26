@@ -43,6 +43,18 @@ exact references are collected in `docs/accounting-legal.md`.
 9. **Amounts.** Digits with an optional comma or dot and at most two
    decimals, at most 13 digits before the separator; no sign, exponent or
    thousands separator.
+10. **Concurrency.** Two postings, finalizations or bank matches at the
+    same time behave as one after the other: the journal row is locked
+    before the highest number is read (gap-free, unique), a document is
+    locked before its open amount is checked, and a posting reads the VAT
+    lock date with a share lock before any other lock, so a closing VAT
+    return and a posting wait for each other instead of deadlocking
+    (`integrity.md`, "Concurrency").
+11. **Retention.** Posted entries, closed fiscal years and final documents
+    are never deleted; `TRUNCATE` of them is refused; a company is not
+    deleted before the legal retention period of its country has ended
+    (`integrity.md`, "Retention"; decision 35 in `country-pack.md`,
+    proposed).
 
 ## Database (tenant migration)
 

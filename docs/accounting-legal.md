@@ -25,7 +25,7 @@ does not state literally but that follows from it.
 | Every entry rests on a dated supporting document and refers to it. | art. III.86 WER |
 | A financial year lasts 12 months; a longer or shorter year is exceptional and lasts at most 24 months minus one day. | art. 1:24 § 4 WVV; CBN 2010/10 |
 | At least once a year an inventory is made, the accounts are reconciled with it and summarised in the annual accounts. | art. III.89-III.90 WER; art. 3:1 WVV |
-| Books and supporting documents are kept for 7 years from 1 January of the year after the closing; the storage must keep the data unchanged and accessible for that whole period. | art. III.86, III.88 WER; art. 8 KB 2018 |
+| Books and supporting documents are kept for 7 years from 1 January of the year after the closing; the storage must keep the data unchanged and accessible for that whole period. The tax codes ask 10 years since the law of 20 November 2022 (books: WIB 92 art. 315; invoices: WBTW art. 60 §3); Obvia keeps the longer period (`countries/be/retention.json`, decision 35 in `country-pack.md`, proposed). | art. III.86, III.88 WER; art. 8 KB 2018; WIB 92 art. 315; WBTW art. 60 |
 
 ## Chart of accounts template
 

@@ -90,9 +90,14 @@ with the user and the time in `company_modules`.
 4. In `obvia-app`: the Cargo feature, the route merge, the API document,
    `register_built`, and its jobs and hooks.
 5. Its routes get the module gate (`require_module`) inside `require_auth`;
-   its jobs check `obvia::modules::repository::is_active`.
-6. Its menu items get `module: "<id>"` in `frontend/src/components/apps.tsx`.
-7. Optionally, as purchase orders (`build-profiles.md`): a build-time flag
+   its jobs check `obvia::modules::repository::is_active` and run under the
+   core job lock (`obvia::common::job_lock::run_locked`, one runner per job
+   and company with several server processes).
+6. A column it seals with `[secrets]` is registered in its
+   `register_hooks` (`obvia::common::secrets::register_sealed_column`), so
+   `obvia_cli secrets rotate` reseals it.
+7. Its menu items get `module: "<id>"` in `frontend/src/components/apps.tsx`.
+8. Optionally, as purchase orders (`build-profiles.md`): a build-time flag
    from `OBVIA_FEATURES`, its routes in a function of `App.tsx` and its
    texts in `src/i18n/locales/<id>/`, so a build without the crate leaves
    its screens out.

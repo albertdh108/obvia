@@ -110,4 +110,4 @@ Nog te beantwoorden (sectie 8, 10 dec 2026; sectie 9, 11 dec 2026). Uitleg in he
 | 11 | Jaarrekening: schulden met meer dan een jaar looptijd of met zekerheden (8912/8913) | worden getypt, niet uit de boekhouding gehaald |
 | 12 | Winstdeelname van werknemers (696): op 473 of op 45x? | 473 |
 | 13 | Afsluiten terwijl btw-aangiftes van het jaar nog open zijn: waarschuwen of weigeren? | waarschuwen |
-| 14 | Bewaartermijn: 7 jaar voor de boekhouding en 10 jaar voor facturen (btw, sinds 2023)? | nog niet afgedwongen; alleen genoteerd |
+| 14 | Bewaartermijn: 7 jaar voor de boekhouding en 10 jaar voor facturen (btw, sinds 2023)? | afgedwongen sinds 26 dec 2026: 10 jaar voor beide (WIB 92 art. 315, WBTW art. 60 §3; het WER vraagt 7), vanaf 1 januari na het boekjaar of de factuurdatum; een bedrijf wordt niet eerder verwijderd (beslissing 35, voorgesteld) |
