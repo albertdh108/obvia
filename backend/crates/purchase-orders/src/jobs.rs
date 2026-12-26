@@ -34,6 +34,9 @@ use uuid::Uuid;
 
 pub const EVERY: Duration = Duration::from_secs(10 * 60);
 
+/// The job lock of the matching (`obvia::common::job_lock`).
+pub const JOB: &str = "purchase_orders";
+
 /// Matches what waits in one company, as user `sub`.
 pub async fn run_company(pool: &PgPool, sub: Uuid) -> Result<crate::model::MatchResult, String> {
     let lang = obvia_stock_valuation::jobs::company_lang(pool).await;
@@ -102,7 +105,13 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
         let Some(sub) = job_user(&pool).await else {
             continue;
         };
-        match run_company(&pool, sub).await {
+        // Backlog 20: one process at a time per company.
+        let Some(outcome) =
+            obvia::common::job_lock::run_locked(&pool, JOB, run_company(&pool, sub)).await
+        else {
+            continue;
+        };
+        match outcome {
             Ok(r) if r.matched + r.booked > 0 => tracing::info!(
                 "Purchase order matching task {}: {} bill lines matched, {} differences booked",
                 tenant.id,

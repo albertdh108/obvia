@@ -637,3 +637,74 @@ async fn no_event_while_the_module_is_off_and_invoice_paid_only_once() {
         .unwrap();
     assert!(events(&pool, "invoice.paid").await.is_empty());
 }
+
+/// Backlog 20: two job runners on one company (two pools, as two server
+/// processes), many rounds at once, against a slow receiver: every
+/// delivery is sent exactly once. Without the job lock both runners sent
+/// every pending delivery.
+#[tokio::test]
+#[ignore]
+async fn two_job_runners_send_every_delivery_once() {
+    let Some(pool) = pool().await else { return };
+    let url = std::env::var("OBVIA_TEST_DATABASE_URL").unwrap();
+    let other = PgPool::connect(&url).await.unwrap();
+    let received: Received = Arc::default();
+    let app = Router::new().route(
+        "/hook",
+        post({
+            let received = received.clone();
+            move |headers: HeaderMap, body: String| {
+                let received = received.clone();
+                async move {
+                    tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+                    received.lock().unwrap().push((headers, body));
+                    StatusCode::OK
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let shop = integration(&pool, "Shop", &["verkoper"]).await;
+    subscribe(
+        &pool,
+        shop,
+        &format!("http://{addr}/hook"),
+        &["contact.created"],
+        true,
+    )
+    .await
+    .unwrap();
+    for i in 0..6 {
+        new_contact(&pool, &format!("Contact {i}")).await;
+    }
+    let config = config(5);
+    let mut skipped = 0;
+    for _ in 0..4 {
+        let (a, b) = tokio::join!(
+            delivery::run_company(&pool, TENANT, &config),
+            delivery::run_company(&other, TENANT, &config),
+        );
+        skipped += usize::from(!a) + usize::from(!b);
+    }
+    let (count, mut ids) = {
+        let got = received.lock().unwrap();
+        let ids: Vec<String> = got
+            .iter()
+            .map(|(h, _)| h["obvia-delivery"].to_str().unwrap().to_string())
+            .collect();
+        (got.len(), ids)
+    };
+    ids.sort();
+    ids.dedup();
+    assert_eq!(count, 6, "every delivery once");
+    assert_eq!(ids.len(), 6);
+    assert!(skipped > 0, "the runners overlapped at least once");
+    let pending: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM webhook_deliveries WHERE status <> 'delivered'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(pending, 0);
+}

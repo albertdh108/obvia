@@ -419,7 +419,23 @@ pub async fn regrade_period(
 /// rules (the review migration cleared the marks of the open periods).
 /// Runs at every start; entries already done are skipped, so it is cheap
 /// once done. Entries in closed periods keep their frozen grids.
+///
+/// With more than one server process starting at once, one does it
+/// (backlog 20): the others skip it while its job lock is held.
 pub async fn backfill(pool: &PgPool) -> RepositoryResult<u64> {
+    let Some(lock) = crate::common::job_lock::JobLock::try_acquire(pool, BACKFILL_JOB).await?
+    else {
+        return Ok(0);
+    };
+    let done = backfill_locked(pool).await;
+    lock.release().await;
+    done
+}
+
+/// The job lock of the backfill (`common::job_lock`).
+pub const BACKFILL_JOB: &str = "vat_grid_backfill";
+
+async fn backfill_locked(pool: &PgPool) -> RepositoryResult<u64> {
     let mut conn = pool.acquire().await?;
     // Whether the company has grids at all; each entry uses its own date.
     if !has_vat_return(&mut conn).await? {

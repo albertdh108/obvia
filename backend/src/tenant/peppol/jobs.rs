@@ -28,6 +28,9 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::{Instant, MissedTickBehavior, interval_at};
 
+/// The job lock of the Peppol task (`common::job_lock`).
+pub const JOB: &str = "peppol";
+
 pub const STATUS_EVERY: Duration = Duration::from_secs(5 * 60);
 /// The inbox is read every this many status runs (15 minutes).
 pub const INBOX_EVERY_NTH: u64 = 3;
@@ -44,16 +47,24 @@ pub async fn run_once<A: AppStateInterface>(app_state: &A, with_inbox: bool) {
     let provider = provider(app_state.config());
     for tenant in tenants {
         // ADR 0017: the job skips a company where Peppol is not active.
-        match app_state.get_tenant_pool(tenant.id) {
-            Ok(pool) if crate::modules::repository::is_active(&pool, "peppol").await => {}
+        let pool = match app_state.get_tenant_pool(tenant.id) {
+            Ok(pool) if crate::modules::repository::is_active(&pool, "peppol").await => pool,
             _ => continue,
-        }
+        };
         let Ok(repo) = app_state.peppol_repo(tenant.id) else {
             continue;
         };
         let engine = Engine {
             repo: &*repo,
             provider: &*provider,
+        };
+        // Backlog 20: one process at a time per company.
+        let Some(lock) = crate::common::job_lock::JobLock::try_acquire(&pool, JOB)
+            .await
+            .ok()
+            .flatten()
+        else {
+            continue;
         };
         match engine.refresh().await {
             Ok(r) if r.updated > 0 => {
@@ -78,6 +89,7 @@ pub async fn run_once<A: AppStateInterface>(app_state: &A, with_inbox: bool) {
                 Err(e) => tracing::warn!("Peppol task {}: inbox: {e}", tenant.id),
             }
         }
+        lock.release().await;
     }
 }
 

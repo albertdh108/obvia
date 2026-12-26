@@ -835,6 +835,9 @@ pub async fn download(
     )))
 }
 
+/// The job lock of the clean-up (`common::job_lock`).
+pub const CLEAN_UP_JOB: &str = "data_export_clean_up";
+
 /// Every hour, in every company: expired exports are deleted.
 pub fn spawn_clean_up<A: AppStateInterface>(app_state: Arc<A>) {
     tokio::spawn(async move {
@@ -847,9 +850,17 @@ pub fn spawn_clean_up<A: AppStateInterface>(app_state: Arc<A>) {
             };
             let dir = app_state.config().integrations().export_dir.clone();
             for tenant in tenants {
-                if let Ok(pool) = app_state.get_tenant_pool(tenant.id)
-                    && let Err(e) = clean_up(&pool, &dir, tenant.id).await
-                {
+                let Ok(pool) = app_state.get_tenant_pool(tenant.id) else {
+                    continue;
+                };
+                // Backlog 20: one process at a time per company.
+                let cleaned = crate::common::job_lock::run_locked(
+                    &pool,
+                    CLEAN_UP_JOB,
+                    clean_up(&pool, &dir, tenant.id),
+                )
+                .await;
+                if let Some(Err(e)) = cleaned {
                     tracing::warn!(tenant = %tenant.id, "exports not cleaned up: {e}");
                 }
             }

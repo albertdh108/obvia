@@ -25,6 +25,9 @@ use obvia::common::AppStateInterface;
 use std::sync::Arc;
 use std::time::Duration;
 
+/// The job lock of the clean-up (`obvia::common::job_lock`).
+pub const JOB: &str = "data_import_clean_up";
+
 pub fn spawn<A: AppStateInterface>(app_state: Arc<A>) {
     tokio::spawn(async move {
         let mut timer = tokio::time::interval(Duration::from_secs(3600));
@@ -42,14 +45,19 @@ pub fn spawn<A: AppStateInterface>(app_state: Arc<A>) {
                 if !obvia::modules::repository::is_active(&pool, crate::MODULE_ID).await {
                     continue;
                 }
-                if let Err(e) = crate::repository::clean_up(
+                // Backlog 20: one process at a time per company.
+                let cleaned = obvia::common::job_lock::run_locked(
                     &pool,
-                    &config.upload_dir,
-                    tenant.id,
-                    config.keep_days,
+                    JOB,
+                    crate::repository::clean_up(
+                        &pool,
+                        &config.upload_dir,
+                        tenant.id,
+                        config.keep_days,
+                    ),
                 )
-                .await
-                {
+                .await;
+                if let Some(Err(e)) = cleaned {
                     tracing::warn!(tenant = %tenant.id, "imports not cleaned up: {e}");
                 }
             }

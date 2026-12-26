@@ -35,6 +35,9 @@ use uuid::Uuid;
 
 pub const EVERY: Duration = Duration::from_secs(10 * 60);
 
+/// The job lock of the background valuation (`obvia::common::job_lock`).
+pub const JOB: &str = "stock_valuation";
+
 /// The language of the company's documents, for the entry descriptions.
 pub async fn company_lang(pool: &PgPool) -> obvia::common::i18n::Lang {
     let lang: Option<String> =
@@ -109,7 +112,14 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
         let Some(sub) = job_user(&pool).await else {
             continue;
         };
-        match run_company(&pool, sub).await {
+        // Backlog 20: one process at a time per company (the valuation
+        // itself is serialised by its transaction lock too).
+        let Some(outcome) =
+            obvia::common::job_lock::run_locked(&pool, JOB, run_company(&pool, sub)).await
+        else {
+            continue;
+        };
+        match outcome {
             Ok(r) if r.valued + r.posted > 0 => tracing::info!(
                 "Stock valuation task {}: {} valued, {} posted, {} waiting",
                 tenant.id,

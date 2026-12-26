@@ -163,8 +163,9 @@ where
 /// The module of this crate (ADR 0017).
 pub const MODULE: &str = "followup";
 
-/// [`run_company`] for a company where the follow-up is active; `None`
-/// (nothing done) where it is not.
+/// [`run_company`] for a company where the follow-up is active, under its
+/// job lock; `None` (nothing done) where it is not active or another
+/// process runs it.
 pub async fn run_company_if_active<F, Fut>(
     pool: &PgPool,
     today: NaiveDate,
@@ -177,8 +178,15 @@ where
     if !obvia::modules::repository::is_active(pool, MODULE).await {
         return Ok(None);
     }
-    run_company(pool, today, send).await.map(Some)
+    // Backlog 20: one process at a time per company; another that holds
+    // the lock does the run (`None`, nothing done here).
+    obvia::common::job_lock::run_locked(pool, JOB, run_company(pool, today, send))
+        .await
+        .transpose()
 }
+
+/// The job lock of the automatic follow-up (`obvia::common::job_lock`).
+pub const JOB: &str = "followup";
 
 /// One run over all companies.
 pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {

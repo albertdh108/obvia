@@ -90,6 +90,7 @@ pub mod golden;
 pub mod handler;
 pub mod i18n;
 pub mod init;
+pub mod job_lock;
 pub mod macros;
 pub mod model;
 pub mod net_guard;

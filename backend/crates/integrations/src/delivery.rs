@@ -397,17 +397,26 @@ pub async fn clean_up(pool: &PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-/// One run in one company.
-pub async fn run_company(pool: &PgPool, tenant: Uuid, config: &IntegrationsConfig) {
-    if let Err(e) = dispatch(pool, tenant).await {
-        tracing::warn!(%tenant, "webhook events not dispatched: {e}");
-    }
-    if let Err(e) = send_due(pool, config).await {
-        tracing::warn!(%tenant, "webhooks not sent: {e}");
-    }
-    if let Err(e) = clean_up(pool).await {
-        tracing::warn!(%tenant, "webhook log not cleaned up: {e}");
-    }
+/// The job lock of the webhooks (backlog 20, `obvia::common::job_lock`).
+pub const JOB: &str = "webhooks";
+
+/// One run in one company, under the company's webhook lock: with more
+/// than one server process, only one sends at a time (two at once sent
+/// every pending delivery twice). False when another process holds it.
+pub async fn run_company(pool: &PgPool, tenant: Uuid, config: &IntegrationsConfig) -> bool {
+    obvia::common::job_lock::run_locked(pool, JOB, async {
+        if let Err(e) = dispatch(pool, tenant).await {
+            tracing::warn!(%tenant, "webhook events not dispatched: {e}");
+        }
+        if let Err(e) = send_due(pool, config).await {
+            tracing::warn!(%tenant, "webhooks not sent: {e}");
+        }
+        if let Err(e) = clean_up(pool).await {
+            tracing::warn!(%tenant, "webhook log not cleaned up: {e}");
+        }
+    })
+    .await
+    .is_some()
 }
 
 pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {

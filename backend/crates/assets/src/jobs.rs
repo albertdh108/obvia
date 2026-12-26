@@ -34,6 +34,9 @@ use uuid::Uuid;
 
 pub const EVERY: Duration = Duration::from_secs(60 * 60);
 
+/// The job lock of the depreciation (`obvia::common::job_lock`).
+pub const JOB: &str = "assets";
+
 /// The user the job acts as: the one who made the first model or asset.
 async fn job_user(pool: &PgPool) -> Option<Uuid> {
     sqlx::query_scalar(
@@ -93,7 +96,17 @@ pub async fn run_once<A: AppStateInterface>(app_state: &Arc<A>) {
             continue;
         };
         let lang = obvia_stock_valuation::jobs::company_lang(&pool).await;
-        match obvia::common::i18n::scope(lang, run_company(&pool, sub)).await {
+        // Backlog 20: one process at a time per company.
+        let Some(outcome) = obvia::common::job_lock::run_locked(
+            &pool,
+            JOB,
+            obvia::common::i18n::scope(lang, run_company(&pool, sub)),
+        )
+        .await
+        else {
+            continue;
+        };
+        match outcome {
             Ok((posted, made, waiting)) if posted + made + waiting > 0 => tracing::info!(
                 "Depreciation task {}: {posted} posted, {made} assets made, {waiting} waiting",
                 tenant.id
