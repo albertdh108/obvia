@@ -241,7 +241,7 @@ impl TaxesRepository for PgPool {
     async fn insert(&self, tax_user_input: &TaxUserInput, sub: Uuid) -> RepositoryResult<Tax> {
         let rate = match &tax_user_input.rate {
             None => None,
-            Some(v) => Some(v.as_f64()?),
+            Some(v) => Some(v.as_decimal()?.clone()),
         };
         Ok(sqlx::query_as::<_, Tax>(
             "INSERT INTO taxes (
@@ -282,7 +282,7 @@ impl TaxesRepository for PgPool {
             .as_uuid()
             .ok_or_else(|| RepositoryError::InvalidInput("id".to_string()))?;
         let tax_rate = match &tax_user_input.rate {
-            Some(v) => Some(v.as_f64()?),
+            Some(v) => Some(v.as_decimal()?.clone()),
             None => None,
         };
         // The supply kind and the rate decide the VAT return grids: fixed
@@ -297,7 +297,7 @@ impl TaxesRepository for PgPool {
         )
         .bind(id)
         .bind(&tax_user_input.supply_kind)
-        .bind(tax_rate)
+        .bind(&tax_rate)
         .bind(tax_user_input.is_rate_applicable)
         .fetch_optional(self)
         .await?;

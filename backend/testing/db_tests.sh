@@ -63,7 +63,10 @@ EMPTY=(
   tenant::vat_returns::tests::vat_return_country_migration_on_a_database
 )
 
-PREFIX="obvia_scratch_$$"
+# OBVIA_TEST_DB_PREFIX: another prefix for the scratch databases (it must
+# start with obvia_scratch_), e.g. to tell two runs on one server apart.
+PREFIX="${OBVIA_TEST_DB_PREFIX:-obvia_scratch_$$}"
+[[ $PREFIX == obvia_scratch_* ]] || { echo "OBVIA_TEST_DB_PREFIX must start with obvia_scratch_" >&2; exit 1; }
 TENANT_TEMPLATE="${PREFIX}_tpl_tenant"
 MAIN_TEMPLATE="${PREFIX}_tpl_main"
 

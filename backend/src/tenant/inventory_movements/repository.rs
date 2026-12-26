@@ -363,7 +363,7 @@ where
     )
     .bind(reference_type)
     .bind(inventory_movement_user_input.reference_id.as_uuid())
-    .bind(inventory_movement_user_input.unit_price.as_f64())
+    .bind(inventory_movement_user_input.unit_price.as_decimal())
     .bind(inventory_movement_user_input.tax_id.as_uuid()?)
     .bind(sub)
     .fetch_one(executor)

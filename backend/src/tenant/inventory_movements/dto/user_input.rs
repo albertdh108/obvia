@@ -19,7 +19,7 @@
 
 use crate::common::error::v2::AppError;
 use crate::common::error::v2::AppErrorVisibility;
-use crate::common::types::Float64;
+use crate::common::types::Decimal;
 use crate::common::types::UuidVO;
 use crate::common::types::quantity::Quantity;
 use crate::common::value_object::ValueObjectError;
@@ -27,6 +27,7 @@ use crate::common::value_object::ValueObjectOptional;
 use crate::common::value_object::ValueObjectRequired;
 use crate::tenant::inventory_movements::types::{InventoryMovementType, InventoryReferenceType};
 use axum::http::StatusCode;
+use bigdecimal::BigDecimal;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::fmt::{Display, Formatter};
@@ -108,16 +109,16 @@ pub struct InventoryMovementUserInput {
     pub quantity: ValueObjectRequired<Quantity>,
     pub reference_type: Option<ValueObjectRequired<InventoryReferenceType>>,
     pub reference_id: ValueObjectOptional<UuidVO>,
-    pub unit_price: ValueObjectOptional<Float64>,
+    pub unit_price: ValueObjectOptional<Decimal>,
     pub tax_id: ValueObjectRequired<UuidVO>,
 }
 
 impl InventoryMovementUserInput {
-    pub fn quantity(&self, negate: bool) -> Result<f64, ValueObjectError> {
+    pub fn quantity(&self, negate: bool) -> Result<BigDecimal, ValueObjectError> {
         if negate {
-            Ok(-self.quantity.as_f64()?)
+            Ok(-self.quantity.as_decimal()?.clone())
         } else {
-            Ok(self.quantity.as_f64()?)
+            Ok(self.quantity.as_decimal()?.clone())
         }
     }
 }
@@ -180,7 +181,7 @@ impl TryFrom<InventoryMovementUserInputHelper> for InventoryMovementUserInput {
 
         let unit_price = value
             .unit_price
-            .parse::<ValueObjectOptional<Float64>>()
+            .parse::<ValueObjectOptional<Decimal>>()
             .inspect_err(|e| {
                 error.unit_price = Some(e.to_string());
             });
@@ -243,10 +244,13 @@ mod tests {
 
         assert_eq!(imui.inventory_id.as_uuid().unwrap(), inventory_id);
         assert_eq!(imui.movement_type.as_str().unwrap(), "out");
-        assert_eq!(imui.quantity.as_f64().unwrap(), 10_f64);
+        assert_eq!(imui.quantity.as_decimal().unwrap(), &BigDecimal::from(10));
         assert_eq!(imui.reference_type.unwrap().as_str().unwrap(), "worksheets");
         assert_eq!(imui.reference_id.as_uuid().unwrap(), reference_id);
-        assert_eq!(imui.unit_price.as_f64().unwrap(), 1000_f64);
+        assert_eq!(
+            imui.unit_price.as_decimal().unwrap(),
+            &BigDecimal::from(1000)
+        );
         assert_eq!(imui.tax_id.as_uuid().unwrap(), tax_id);
     }
 
@@ -273,7 +277,7 @@ mod tests {
         assert_eq!(imui.quantity.unwrap(), ValueObjectError::REQUIRED);
         assert_eq!(imui.reference_type.unwrap(), ValueObjectError::REQUIRED);
         assert_eq!(imui.reference_id, None);
-        assert_eq!(imui.unit_price.unwrap(), Float64::PARSE_ERROR);
+        assert_eq!(imui.unit_price.unwrap(), Decimal::PARSE_ERROR);
         assert_eq!(imui.tax_id.unwrap(), UuidVO::PARSE_ERROR);
     }
 }

@@ -17,11 +17,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::types::decimal::parse_decimal;
 use crate::common::value_object::*;
+use bigdecimal::BigDecimal;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct Rate(f64);
+pub struct Rate(BigDecimal);
 
 impl Rate {
     pub const PARSE_ERROR: &'static str = "Hibás adókulcs formátum!";
@@ -29,19 +31,19 @@ impl Rate {
 }
 
 impl ValueObjectData for Rate {
-    type DataType = f64;
+    type DataType = BigDecimal;
 
     fn new(data: &str) -> ValueObjectResult<Option<Self>> {
         if !data.trim().is_empty() {
-            Ok(Some(Self(data.replace(",", ".").parse().map_err(
-                |_| ValueObjectError::InvalidInput(Self::PARSE_ERROR),
+            Ok(Some(Self(parse_decimal(data).ok_or(
+                ValueObjectError::InvalidInput(Self::PARSE_ERROR),
             )?)))
         } else {
             Ok(None)
         }
     }
     fn validate(&self) -> Result<(), ValueObjectError> {
-        if self.0 >= 0_f64 && self.0 <= 100_f64 {
+        if self.0 >= 0 && self.0 <= 100 {
             Ok(())
         } else {
             Err(ValueObjectError::InvalidInput(Self::VALIDATION_ERROR))
@@ -66,10 +68,16 @@ mod tests {
     #[test]
     fn test_valid_rate() {
         let price = "23.45".parse::<ValueObjectRequired<Rate>>().unwrap();
-        assert_eq!(price.as_f64().unwrap(), 23.45_f64);
+        assert_eq!(
+            price.as_decimal().unwrap(),
+            &"23.45".parse::<BigDecimal>().unwrap()
+        );
 
         let price = "23,45".parse::<ValueObjectRequired<Rate>>().unwrap();
-        assert_eq!(price.as_f64().unwrap(), 23.45_f64);
+        assert_eq!(
+            price.as_decimal().unwrap(),
+            &"23.45".parse::<BigDecimal>().unwrap()
+        );
     }
 
     #[test]

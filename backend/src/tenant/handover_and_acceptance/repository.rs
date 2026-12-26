@@ -760,7 +760,7 @@ pub async fn insert(
             .collect::<Vec<&str>>(),
     )
     .bind(user_input.authorized_work.as_str())
-    .bind(user_input.repair_limit.as_f64())
+    .bind(user_input.repair_limit.as_decimal())
     .bind(user_input.currency_code.as_str())
     .bind(user_input.terms_version.as_str())
     .bind(sub)
@@ -873,7 +873,7 @@ pub async fn update(
             .collect::<Vec<&str>>(),
     )
     .bind(user_input.authorized_work.as_str())
-    .bind(user_input.repair_limit.as_f64())
+    .bind(user_input.repair_limit.as_decimal())
     .bind(user_input.currency_code.as_str())
     .bind(user_input.terms_version.as_str())
     .bind(sub)

@@ -303,7 +303,10 @@ mod tests {
         })
         .unwrap();
 
-        assert_eq!(user_input.rate.unwrap().as_f64().unwrap(), 27_f64);
+        assert_eq!(
+            user_input.rate.unwrap().as_decimal().unwrap(),
+            &bigdecimal::BigDecimal::from(27)
+        );
         assert_eq!(user_input.description.as_str().unwrap(), "description");
         assert_eq!(user_input.country_code.as_str().unwrap(), "HU");
         assert_eq!(user_input.tax_category.as_str().unwrap(), "AK");

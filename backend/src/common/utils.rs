@@ -92,49 +92,6 @@ pub fn thousand_separated_number_bigdecimal(x: &BigDecimal, decimals: usize) -> 
     }
 }
 
-pub fn thousand_separated_number_f64(x: f64, decimals: usize) -> String {
-    if x.is_nan() {
-        return "NaN".to_string();
-    }
-
-    if x.is_infinite() {
-        return if x.is_sign_negative() {
-            "-inf".to_string()
-        } else {
-            "inf".to_string()
-        };
-    }
-
-    let sign = if x.is_sign_negative() { "-" } else { "" };
-    let abs = x.abs();
-    let formatted = format!("{:.*}", decimals, abs);
-
-    // If Rust ever emits scientific notation here, leave it untouched except for sign.
-    if formatted.contains('e') || formatted.contains('E') {
-        return format!("{sign}{formatted}");
-    }
-
-    let (int_part, frac_part) = match formatted.split_once('.') {
-        Some((i, f)) => (i, Some(f)),
-        None => (formatted.as_str(), None),
-    };
-
-    let mut grouped_rev = String::with_capacity(int_part.len() + int_part.len() / 3);
-    for (i, ch) in int_part.chars().rev().enumerate() {
-        if i != 0 && i % 3 == 0 {
-            grouped_rev.push(' ');
-        }
-        grouped_rev.push(ch);
-    }
-
-    let int_with_spaces: String = grouped_rev.chars().rev().collect();
-
-    match frac_part {
-        Some(f) => format!("{sign}{int_with_spaces}.{f}"),
-        None => format!("{sign}{int_with_spaces}"),
-    }
-}
-
 /// A document number as shown: at least five digits, never cut. 1 is
 /// 00001, 100000 stays 100000. The SQL queries use the same rule:
 /// `lpad(n::TEXT, greatest(5, length(n::TEXT)), '0')` (plain `lpad(n, 5)`
@@ -280,130 +237,6 @@ mod tests {
         assert_eq!(thousand_separated_number_i64(-1_000), "-1 000");
         assert_eq!(thousand_separated_number_i64(-999_999), "-999 999");
         assert_eq!(thousand_separated_number_i64(-1_000_000), "-1 000 000");
-    }
-
-    // ---------- f64 tests ----------
-    //
-    // These tests intentionally avoid:
-    // - tie-to-even / halfway cases like x.5
-    // - values like x.995 that are sensitive to binary FP representation
-    // - integers larger than 2^53 - 1, which are not exactly representable in f64
-
-    #[test]
-    fn f64_zero_formatting() {
-        assert_eq!(thousand_separated_number_f64(0.0, 0), "0");
-        assert_eq!(thousand_separated_number_f64(0.0, 2), "0.00");
-        assert_eq!(thousand_separated_number_f64(0.0, 5), "0.00000");
-    }
-
-    #[test]
-    fn f64_negative_zero_keeps_sign() {
-        assert_eq!(thousand_separated_number_f64(-0.0, 0), "-0");
-        assert_eq!(thousand_separated_number_f64(-0.0, 2), "-0.00");
-    }
-
-    #[test]
-    fn f64_positive_without_grouping() {
-        assert_eq!(thousand_separated_number_f64(12.25, 2), "12.25");
-        assert_eq!(thousand_separated_number_f64(999.12, 2), "999.12");
-    }
-
-    #[test]
-    fn f64_positive_with_grouping() {
-        assert_eq!(thousand_separated_number_f64(1_234.25, 2), "1 234.25");
-        assert_eq!(thousand_separated_number_f64(12_345.125, 3), "12 345.125");
-        assert_eq!(
-            thousand_separated_number_f64(1_234_567.875, 3),
-            "1 234 567.875"
-        );
-    }
-
-    #[test]
-    fn f64_negative_with_grouping() {
-        assert_eq!(thousand_separated_number_f64(-1_234.25, 2), "-1 234.25");
-        assert_eq!(thousand_separated_number_f64(-12_345.125, 3), "-12 345.125");
-        assert_eq!(
-            thousand_separated_number_f64(-1_234_567.875, 3),
-            "-1 234 567.875"
-        );
-    }
-
-    #[test]
-    fn f64_fractional_padding() {
-        assert_eq!(thousand_separated_number_f64(1_234.25, 4), "1 234.2500");
-        assert_eq!(thousand_separated_number_f64(-1_234.25, 4), "-1 234.2500");
-    }
-
-    #[test]
-    fn f64_rounding_down_is_stable() {
-        assert_eq!(thousand_separated_number_f64(1_234.24, 1), "1 234.2");
-        assert_eq!(thousand_separated_number_f64(1_234.249, 2), "1 234.25");
-        assert_eq!(thousand_separated_number_f64(98765.4321, 3), "98 765.432");
-    }
-
-    #[test]
-    fn f64_rounding_up_is_stable() {
-        assert_eq!(thousand_separated_number_f64(1_234.26, 1), "1 234.3");
-        assert_eq!(thousand_separated_number_f64(1_234.251, 2), "1 234.25");
-        assert_eq!(thousand_separated_number_f64(98765.4329, 3), "98 765.433");
-    }
-
-    #[test]
-    fn f64_rounding_can_change_integer_part() {
-        assert_eq!(thousand_separated_number_f64(999.999, 2), "1 000.00");
-        assert_eq!(thousand_separated_number_f64(9_999.999, 2), "10 000.00");
-    }
-
-    #[test]
-    fn f64_rounding_can_change_grouped_integer_part() {
-        assert_eq!(
-            thousand_separated_number_f64(999_999.999, 2),
-            "1 000 000.00"
-        );
-        assert_eq!(
-            thousand_separated_number_f64(-999_999.999, 2),
-            "-1 000 000.00"
-        );
-    }
-
-    #[test]
-    fn f64_integer_values() {
-        assert_eq!(thousand_separated_number_f64(1_234_567.0, 0), "1 234 567");
-        assert_eq!(
-            thousand_separated_number_f64(1_234_567.0, 3),
-            "1 234 567.000"
-        );
-        assert_eq!(
-            thousand_separated_number_f64(-1_234_567.0, 3),
-            "-1 234 567.000"
-        );
-    }
-
-    #[test]
-    fn f64_large_exact_integer_values_within_safe_range() {
-        assert_eq!(
-            thousand_separated_number_f64(9_007_199_254_740_991.0, 0),
-            "9 007 199 254 740 991"
-        );
-        assert_eq!(
-            thousand_separated_number_f64(-9_007_199_254_740_991.0, 0),
-            "-9 007 199 254 740 991"
-        );
-    }
-
-    #[test]
-    fn f64_nan_formats_as_nan() {
-        assert_eq!(thousand_separated_number_f64(f64::NAN, 2), "NaN");
-    }
-
-    #[test]
-    fn f64_positive_infinity_formats_as_inf() {
-        assert_eq!(thousand_separated_number_f64(f64::INFINITY, 2), "inf");
-    }
-
-    #[test]
-    fn f64_negative_infinity_formats_as_negative_inf() {
-        assert_eq!(thousand_separated_number_f64(f64::NEG_INFINITY, 2), "-inf");
     }
 
     // ---------- BigDecimal tests ----------
@@ -776,6 +609,99 @@ mod tests {
             lpad_of_a_number("lpad(n::text, greatest(5, length(n::text)), '0')").unwrap();
         assert!(rest.contains(&format!("length({arg})")));
         assert!(lpad_of_a_number("lpad(name, 10, ' ')").is_none());
+    }
+
+    /// The files that may use a binary float, and why: none of them is a
+    /// price, rate, quantity or amount.
+    const FLOATS_ALLOWED: &[(&str, &str)] = &[
+        ("src/common/i18n/mod.rs", "the q-values of Accept-Language"),
+        (
+            "src/integrations/idempotency.rs",
+            "seconds passed to make_interval",
+        ),
+        (
+            "crates/integrations/src/delivery.rs",
+            "seconds passed to make_interval",
+        ),
+        (
+            "crates/migration/src/values.rs",
+            "Excel date serials of an imported sheet",
+        ),
+    ];
+
+    /// The places in `source` where `f32` or `f64` is a word or the end of
+    /// one (`as_f64`, `from_f32`): a type, a literal suffix or a float
+    /// conversion.
+    fn float_uses(source: &str) -> Vec<usize> {
+        let bytes = source.as_bytes();
+        let mut found = Vec::new();
+        for token in ["f32", "f64"] {
+            for (at, _) in source.match_indices(token) {
+                let before = at.checked_sub(1).map(|i| bytes[i]);
+                let after = bytes.get(at + 3).copied();
+                let word = |b: Option<u8>| b.is_some_and(|b| b.is_ascii_alphanumeric());
+                if !word(before) && !word(after) {
+                    found.push(at);
+                }
+            }
+        }
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn the_float_check_sees_every_form() {
+        for code in [
+            "let x: f64 = 1.0;",
+            "value.as_f64()",
+            "1.5_f32",
+            "<f64>",
+            "number::from_f64(x)",
+            "x as f64",
+        ] {
+            assert_eq!(float_uses(code).len(), 1, "{code}");
+        }
+        for code in ["buf64", "f640", "self.f64x", "\"utf32\""] {
+            assert!(float_uses(code).is_empty(), "{code}");
+        }
+    }
+
+    /// Backlog 9: no binary float for money, rates or quantities. Prices,
+    /// rates and quantities are `BigDecimal` (they end in `numeric`
+    /// columns); a float anywhere in the server or the module crates, outside
+    /// the files of [`FLOATS_ALLOWED`] and outside test modules and test
+    /// files, fails.
+    #[test]
+    fn no_binary_floats_for_amounts() {
+        let backend = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut wrong = Vec::new();
+        for (path, source) in backend_sources() {
+            let relative = path.strip_prefix(backend).unwrap_or(&path);
+            // Test-only files (`*tests.rs`, `tests/`): their module is
+            // declared under `#[cfg(test)]`.
+            let test_file = relative
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().ends_with("tests.rs"))
+                || relative.components().any(|c| c.as_os_str() == "tests");
+            if test_file
+                || FLOATS_ALLOWED
+                    .iter()
+                    .any(|(file, _)| relative == std::path::Path::new(file))
+            {
+                continue;
+            }
+            for at in float_uses(&source) {
+                wrong.push(format!("{}: {}", relative.display(), excerpt(&source, at)));
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "binary float outside FLOATS_ALLOWED (use BigDecimal):\n{}",
+            wrong.join("\n")
+        );
+        for (file, _) in FLOATS_ALLOWED {
+            assert!(backend.join(file).is_file(), "{file} no longer exists");
+        }
     }
 
     /// Matching code never finds a reference inside a longer text (issue

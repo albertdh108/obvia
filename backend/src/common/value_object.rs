@@ -171,19 +171,6 @@ where
 
 impl<T> ValueObjectRequired<T>
 where
-    T: ValueObjectData<DataType = f64>,
-{
-    pub fn as_f64(&self) -> ValueObjectResult<f64> {
-        Ok(*self
-            .0
-            .as_ref()
-            .ok_or(ValueObjectError::InvalidState)?
-            .get_data())
-    }
-}
-
-impl<T> ValueObjectRequired<T>
-where
     T: ValueObjectData<DataType = i32>,
 {
     pub fn as_i32(&self) -> ValueObjectResult<i32> {
@@ -265,15 +252,6 @@ where
 {
     pub fn as_date_naive(&self) -> Option<&NaiveDate> {
         self.0.as_ref().map(|v| v.get_data())
-    }
-}
-
-impl<T> ValueObjectOptional<T>
-where
-    T: ValueObjectData<DataType = f64>,
-{
-    pub fn as_f64(&self) -> Option<f64> {
-        self.0.as_ref().map(|v| *v.get_data())
     }
 }
 

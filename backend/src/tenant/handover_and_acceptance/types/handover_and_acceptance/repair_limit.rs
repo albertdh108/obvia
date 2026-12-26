@@ -17,30 +17,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::types::decimal::parse_decimal;
 use crate::common::value_object::*;
+use bigdecimal::BigDecimal;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct RepairLimit(f64);
+pub struct RepairLimit(BigDecimal);
 
 impl RepairLimit {
     pub const PARSE_ERROR: &'static str = "Hibás maximális javítási költség formátum!";
 }
 
 impl ValueObjectData for RepairLimit {
-    type DataType = f64;
+    type DataType = BigDecimal;
 
     fn new(data: &str) -> ValueObjectResult<Option<Self>> {
         if !data.trim().is_empty() {
-            Ok(Some(Self(data.replace(",", ".").parse::<f64>().map_err(
-                |_| ValueObjectError::InvalidInput(Self::PARSE_ERROR),
+            Ok(Some(Self(parse_decimal(data).ok_or(
+                ValueObjectError::InvalidInput(Self::PARSE_ERROR),
             )?)))
         } else {
             Ok(None)
         }
     }
     fn validate(&self) -> Result<(), ValueObjectError> {
-        if !self.0.is_finite() || self.0 <= 0.0 || self.0 > 9_999_999_999_999.994_f64 {
+        // NUMERIC(15, 2): what rounds to at most 9 999 999 999 999.99.
+        let max = BigDecimal::new(9_999_999_999_999_994_i64.into(), 3);
+        if self.0 <= 0 || self.0 > max {
             return Err(ValueObjectError::InvalidInput(
                 "A maximális javítási költség kívül esik a megengedett tartományon!",
             ));
@@ -68,12 +72,18 @@ mod tests {
         let repair_limit = "123.45"
             .parse::<ValueObjectRequired<RepairLimit>>()
             .unwrap();
-        assert_eq!(repair_limit.as_f64().unwrap(), 123.45_f64);
+        assert_eq!(
+            repair_limit.as_decimal().unwrap(),
+            &"123.45".parse::<BigDecimal>().unwrap()
+        );
 
         let repair_limit = "123,45"
             .parse::<ValueObjectRequired<RepairLimit>>()
             .unwrap();
-        assert_eq!(repair_limit.as_f64().unwrap(), 123.45_f64);
+        assert_eq!(
+            repair_limit.as_decimal().unwrap(),
+            &"123.45".parse::<BigDecimal>().unwrap()
+        );
     }
 
     #[test]

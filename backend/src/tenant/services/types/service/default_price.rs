@@ -17,23 +17,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+use crate::common::types::decimal::parse_decimal;
 use crate::common::value_object::*;
+use bigdecimal::BigDecimal;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Clone)]
-pub struct DefaultPrice(f64);
+pub struct DefaultPrice(BigDecimal);
 
 impl DefaultPrice {
     pub const PARSE_ERROR: &'static str = "Hibás alapértelmezett ár formátum!";
 }
 
 impl ValueObjectData for DefaultPrice {
-    type DataType = f64;
+    type DataType = BigDecimal;
 
     fn new(data: &str) -> ValueObjectResult<Option<Self>> {
         if !data.trim().is_empty() {
-            Ok(Some(Self(data.replace(",", ".").parse().map_err(
-                |_| ValueObjectError::InvalidInput(Self::PARSE_ERROR),
+            Ok(Some(Self(parse_decimal(data).ok_or(
+                ValueObjectError::InvalidInput(Self::PARSE_ERROR),
             )?)))
         } else {
             Ok(None)
@@ -63,12 +65,18 @@ mod tests {
         let price = "123.45"
             .parse::<ValueObjectRequired<DefaultPrice>>()
             .unwrap();
-        assert_eq!(price.as_f64().unwrap(), 123.45_f64);
+        assert_eq!(
+            price.as_decimal().unwrap(),
+            &"123.45".parse::<BigDecimal>().unwrap()
+        );
 
         let price = "123,45"
             .parse::<ValueObjectRequired<DefaultPrice>>()
             .unwrap();
-        assert_eq!(price.as_f64().unwrap(), 123.45_f64);
+        assert_eq!(
+            price.as_decimal().unwrap(),
+            &"123.45".parse::<BigDecimal>().unwrap()
+        );
     }
     #[test]
     fn test_invalid_default_price_format() {

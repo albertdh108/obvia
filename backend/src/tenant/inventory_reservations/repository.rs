@@ -246,7 +246,7 @@ impl InventoryReservationsRepository for PgPool {
             "#,
         )
         .bind(inventory_id)
-        .bind(inventory_reservation_user_input.quantity.as_f64()?)
+        .bind(inventory_reservation_user_input.quantity.as_decimal()?)
         .bind(reference_type)
         .bind(inventory_reservation_user_input.reference_id.as_uuid())
         .bind(
@@ -306,7 +306,7 @@ impl InventoryReservationsRepository for PgPool {
         )
         .bind(id)
         .bind(inventory_id)
-        .bind(inventory_reservation_user_input.quantity.as_f64()?)
+        .bind(inventory_reservation_user_input.quantity.as_decimal()?)
         .bind(reference_type)
         .bind(inventory_reservation_user_input.reference_id.as_uuid())
         .bind(
