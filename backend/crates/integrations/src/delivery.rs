@@ -239,8 +239,14 @@ pub async fn dispatch(pool: &PgPool, tenant: Uuid) -> sqlx::Result<u64> {
             continue;
         };
         let body = body_of(tenant, *event_id, event_type, *occurred_at, data);
+        // An event about an integration's own request goes to that
+        // integration only (`outbox::OWN_EVENTS`).
+        let only = obvia::integrations::outbox::audience(event_type, data);
         for (subscription, integration, wanted) in &subscriptions {
             if !wanted.iter().any(|w| w == event_type) {
+                continue;
+            }
+            if only.is_some_and(|only| only != Some(*integration)) {
                 continue;
             }
             // The integration sees only what its roles let it see; never

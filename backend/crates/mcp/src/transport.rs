@@ -295,6 +295,11 @@ pub fn shown(tool: &Tool, granted: &Granted, inactive: &[String], write_tools: b
     if tool.writes() && !write_tools {
         return false;
     }
+    // An operation on the key's own records (`tools::OWN_RECORDS`): every
+    // key; its route answers 404 while its app is off.
+    if tool.permission == Permission::Member {
+        return true;
+    }
     let Permission::Grant(module, action) = tool.permission else {
         return false;
     };
@@ -564,6 +569,24 @@ fn success(
         ),
         Capped::TooLarge(size) => return Err(size),
     };
+    // A write that waits for a person (`docs/approvals.md`): not carried
+    // out yet, and calling it again does not help.
+    let summary = match structured.get("data") {
+        Some(data) if obvia::integrations::approval::is_approval_required(status, &structured) => {
+            let approval = &data["approval"];
+            format!(
+                "{} was NOT carried out yet: the company requires a person's approval first \
+                 (approval {}, expires {}). Do not call it again and do not try another way; \
+                 tell the user it waits for approval in Obvia (Goedkeuringen) and check its status \
+                 later with approvals_get (uuid {}). When approved it runs once.",
+                tool.name,
+                approval["id"].as_str().unwrap_or_default(),
+                approval["expires_at"].as_str().unwrap_or_default(),
+                approval["id"].as_str().unwrap_or_default(),
+            )
+        }
+        _ => summary,
+    };
     let summary = if tool.writes() && answer.replayed {
         format!("{summary} Replayed: this idempotency key was used before; nothing was done again.")
     } else {
@@ -579,7 +602,15 @@ fn success(
     );
     result.insert("structuredContent".into(), structured);
     result.insert("isError".into(), json!(false));
-    result.insert("_meta".into(), Value::Object(meta.clone()));
+    let mut meta = meta.clone();
+    if obvia::integrations::approval::is_approval_required(status, &result["structuredContent"]) {
+        meta.insert("obvia/approvalRequired".into(), json!(true));
+        meta.insert(
+            "obvia/approvalId".into(),
+            result["structuredContent"]["data"]["approval"]["id"].clone(),
+        );
+    }
+    result.insert("_meta".into(), Value::Object(meta));
     Ok(result)
 }
 
@@ -1113,6 +1144,39 @@ mod tests {
         assert_eq!(r["structuredContent"]["error"]["message"], "denied");
     }
 
+    /// A write that waits for approval is no error, and its text tells the
+    /// model it was not carried out and not to call it again.
+    #[test]
+    fn a_write_that_waits_for_approval_says_so() {
+        let tools = doc_tools();
+        let finalize = tools
+            .iter()
+            .find(|t| t.name == "invoices_finalize")
+            .unwrap();
+        let mut a = answer(
+            202,
+            "application/json",
+            br#"{"data":{"code":"approval_required","message":"m","approval":{"id":"0192-a","status":"pending","expires_at":"2027-01-10T00:00:00Z"}}}"#,
+        );
+        a.idempotency_key = Some("mcp-2".into());
+        let r = tool_result(finalize, &a, 1 << 20);
+        assert_eq!(r["isError"], false);
+        assert_eq!(r["_meta"]["obvia/approvalRequired"], true);
+        assert_eq!(r["_meta"]["obvia/approvalId"], "0192-a");
+        let text = r["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("NOT carried out"), "{text}");
+        assert!(text.contains("Do not call it again"), "{text}");
+        assert!(text.contains("approvals_get"), "{text}");
+        assert_eq!(r["structuredContent"]["data"]["approval"]["id"], "0192-a");
+        // An ordinary write answer has no such mark.
+        let r = tool_result(
+            finalize,
+            &answer(200, "application/json", br#"{"data":{}}"#),
+            1 << 20,
+        );
+        assert!(r["_meta"].get("obvia/approvalRequired").is_none());
+    }
+
     #[test]
     fn results_stay_under_the_cap() {
         let tools = doc_tools();
@@ -1201,10 +1265,19 @@ mod tests {
                 .map(|t| t.name.clone())
                 .collect()
         };
-        assert_eq!(names(false), ["customers_list", "customers_get"]);
+        // Every key reads the status of its own approval requests.
+        assert_eq!(
+            names(false),
+            ["customers_list", "customers_get", "approvals_get"]
+        );
         assert_eq!(
             names(true),
-            ["customers_list", "customers_get", "customers_create"]
+            [
+                "customers_list",
+                "customers_get",
+                "customers_create",
+                "approvals_get"
+            ]
         );
         // A role with every permission (never given to a key) shows only
         // what keys may hold; an inactive app hides its tools.

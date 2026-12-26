@@ -357,6 +357,17 @@ pub async fn options(db: &PgPool) -> R<Options> {
                 name: name.to_string(),
                 permission: format!("{}:view", module.key()),
             })
+            // Events about the integration's own requests need no
+            // permission (`outbox::OWN_EVENTS`), only their app in the build.
+            .chain(
+                obvia::integrations::outbox::OWN_EVENTS
+                    .iter()
+                    .filter(|_| obvia::modules::is_built("approvals"))
+                    .map(|name| EventOption {
+                        name: name.to_string(),
+                        permission: String::new(),
+                    }),
+            )
             .collect(),
     })
 }
