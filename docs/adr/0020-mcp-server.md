@@ -51,10 +51,15 @@ Options seen:
 
 Option 2, on the keys of the integrations (not option 3).
 
-- **Endpoint** `/mcp` in the same process, Streamable HTTP without
-  sessions or streams: one POST, one JSON answer; GET and DELETE 405. Both
+- **Endpoint** `/mcp` (and `/mcp/`) in the same process, Streamable HTTP
+  without sessions: one POST, one JSON answer; GET and DELETE 405. Both
   eras are served statelessly: 2026-07-28 with its `_meta` and header
   checks, and the three earlier revisions with `initialize` and `ping`.
+  The batches that 2025-03-26 requires servers to accept are served in
+  that revision only (at most 20 messages, each through every check), so
+  its clients keep working; `subscriptions/listen` of 2026-07-28 is
+  acknowledged with no notification types and closed at once, in one
+  short stream (the server sends no notifications).
 - **Auth**: the API key of an integration, through the same key layer as
   `/api/v1` (`integrations::keys::resolve`: company, revoke, expiry, IP
   allowlist, inactive integration, rate limit). A login token is refused.
@@ -107,7 +112,7 @@ of that person, including routes outside version 1.
   a breaking change of version 1 is a breaking change of the tools (the
   same rules, ADR 0018).
 - Only tools: no resources, prompts, notifications of a changed list,
-  sampling or elicitation. Clients that need a stream get none (no
+  sampling or elicitation. The only stream is the closed subscription (no
   operation reports progress).
 - The protocol code is ours to keep up with new revisions of MCP: an
   unknown revision is refused with -32022 and the list of those served.

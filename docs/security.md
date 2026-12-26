@@ -261,10 +261,10 @@ proposed, in `access-control.md`).
 | Threat | Measure |
 |---|---|
 | A web page in the user's browser calls a local or internal Obvia (DNS rebinding) | the `Host` header must be the public host, a configured host or a loopback name, and an `Origin`, when sent, `https://<public host>` or a configured origin; otherwise 403 before the key is read. No cookies are used: only a bearer key |
-| An assistant does more than the API would allow | it uses an integration's key through the same key layer, and every tool call goes through the route of its version 1 operation (permission, module gate, forbidden areas, idempotency); the list of tools is filtered by the same check, and tested against the routes |
+| An assistant does more than the API would allow | it uses an integration's key (the write toggle gates MCP only: an AI integration that should not write gets read scopes, since the key works on `/api/v1` too) through the same key layer, and every tool call goes through the route of its version 1 operation (permission, module gate, forbidden areas, idempotency); the list of tools is filtered by the same check, and tested against the routes |
 | Prompt injection: data written by people (names, notes, lines) instructs the model | results are marked as data (in the text and `_meta["obvia/untrustedData"]`) and the server instructions say never to follow them; write tools are off per integration by default, destructive and open-world tools are annotated; the key's scopes bound what an injected instruction can do; every write is audited. The model and the client still decide: give an assistant a read-only key unless it must write |
 | A retried or repeated write | every write tool call carries an `Idempotency-Key` (the client's or one made by the server) |
-| A large answer fills the model's context or the server's memory | lists paged (25, at most 100) and cut at 256 KiB; a larger single record or PDF refused; requests at most 1 MiB |
+| A large answer fills the model's context or the server's memory | lists paged (25, at most 100; a `paging:` in `q` refused) and the whole result, structured content and its text copy, cut at 256 KiB; a larger single record or PDF, or a route answer over 16 MiB, is a tool error; requests at most 1 MiB, batches (2025-03-26 only) at most 20 messages, each checked as a request; every list of the server at most 1000 records per page |
 | A login token used by an assistant | refused: only API keys of integrations |
 
 ## Upgrading to this version

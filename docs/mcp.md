@@ -54,7 +54,7 @@ curl -s https://erp.example.com/mcp \
 | `Host` is the public host, a host of `[mcp] allowed_hosts` or a loopback name; `Origin`, when sent, is `https://<public host>` or in `allowed_origins` (DNS rebinding) | HTTP 403 |
 | POST only; `Content-Type: application/json`; `Accept` allows JSON; body at most `max_request_bytes` | 405, 415, 406, 413 |
 | An API key, through the same key layer as `/api/v1`: the key's company, revoked, expired, IP allowlist, inactive integration, app Integraties, rate limit per key (counted once per HTTP request) | 401 with `WWW-Authenticate: Bearer`, JSON-RPC error -31002 |
-| One JSON-RPC 2.0 request or notification (no batches) | 400, -32600 / -32700 |
+| One JSON-RPC 2.0 request or notification; a batch only in 2025-03-26 (below) | 400, -32600 / -32700 |
 | The protocol revision (below) | 400, -32022 or -32020 |
 | The app `mcp` is active for the company | 403, -31001, `data.code = module_inactive` |
 | MCP is on for the integration (off by default) | 403, -31001, `data.code = mcp_not_enabled` |
@@ -66,19 +66,42 @@ never as a user.
 
 ## Protocol
 
-Streamable HTTP, without sessions and without streams: every POST carries
-one JSON-RPC message and gets one JSON object back (`application/json`);
-a notification gets 202. GET and DELETE answer 405 (no server-to-client
-stream; no operation of version 1 reports progress).
+Streamable HTTP, without sessions: every POST carries one JSON-RPC
+message and gets one JSON object back (`application/json`); a
+notification gets 202. GET and DELETE answer 405 (no server-to-client
+stream; no operation of version 1 reports progress). The endpoint answers
+at `/mcp` and at `/mcp/`.
 
 | Revision | How a request looks |
 |---|---|
-| 2026-07-28 (current) | stateless: every request carries `_meta["io.modelcontextprotocol/protocolVersion"]` and `clientCapabilities`, and the headers `MCP-Protocol-Version` and `Mcp-Method` (and `Mcp-Name` for `tools/call`), which must agree with the body (-32020). `server/discover` tells the client what is served. Results carry `resultType: "complete"`; `tools/list` and `server/discover` carry `ttlMs` (5 minutes) and `cacheScope: "private"` |
-| 2025-11-25, 2025-06-18, 2025-03-26 | `initialize` answers with the revision asked (or the newest of these), the capabilities and the instructions; `ping` answers `{}`; later requests carry `MCP-Protocol-Version` (missing: 2025-03-26). The server keeps no session: every request stands alone |
+| 2026-07-28 (current) | stateless: every request carries `_meta["io.modelcontextprotocol/protocolVersion"]` and `clientCapabilities`, and the headers `MCP-Protocol-Version` and `Mcp-Method` (and `Mcp-Name` for `tools/call`), which must agree with the body (-32020). `server/discover` tells the client what is served. Results carry `resultType: "complete"`; `tools/list` carries `ttlMs: 60000` (one minute: the list follows the key's rights and the settings) and `server/discover` `ttlMs: 300000` (five minutes), both with `cacheScope: "private"`. `subscriptions/listen` is answered (below) |
+| 2025-11-25, 2025-06-18, 2025-03-26 | `initialize` answers with the revision asked (or the newest of these), the capabilities and the instructions; `ping` answers `{}`; later requests carry `MCP-Protocol-Version` (missing: 2025-03-26). The server keeps no session: every request stands alone. In 2025-03-26 only, a POST may hold a batch (below) |
 
-Methods: `server/discover` (2026-07-28), `initialize` and `ping` (the
-earlier revisions), `tools/list`, `tools/call`. Only the capability
-`tools` is offered: no resources, prompts, sampling or elicitation.
+Methods: `server/discover` and `subscriptions/listen` (2026-07-28),
+`initialize` and `ping` (the earlier revisions), `tools/list`,
+`tools/call`. Only the capability `tools` is offered, with
+`listChanged: false`: no resources, prompts, sampling or elicitation.
+
+**Batches (2025-03-26).** That revision requires servers to accept a
+JSON-RPC batch (an array); 2025-06-18 removed batches and 2026-07-28 wants
+one message per POST. A batch is accepted only without the version header
+or with `MCP-Protocol-Version: 2025-03-26`, holds at most 20 messages and
+needs the key like any request. Each element is served as its own request,
+through every check of this page: the app, the integration's setting, the
+write tools, the idempotency key of each write, the size caps. `initialize`
+may not be in a batch (-32600 for that element). The answer is the array of
+the answers to the requests (notifications get none), or 202 when there are
+only notifications.
+
+**subscriptions/listen (2026-07-28).** The specification gives a server no
+way to refuse it, and says the acknowledgement lists only the notification
+types the server supports. Obvia sends no notifications (the tool list
+does not change while the server runs), so it answers with a short stream
+(`text/event-stream`; the request must accept it, else 406): the
+acknowledgement `notifications/subscriptions/acknowledged` with an empty
+`notifications` filter, then at once the completion result of a graceful
+end, which tells the client the subscription closed cleanly. A client that
+wants list changes should call `tools/list` again after `ttlMs`.
 
 ## Tools
 
@@ -91,7 +114,7 @@ routes nor its tools.
 
 | Kind | Arguments | Annotations |
 |---|---|---|
-| list (`*_list`) | `q` (the filter of the API, `integrations.md`), `page` (from 1), `page_size` (default `default_page_size`, at most `max_page_size`) | read-only, idempotent |
+| list (`*_list`) | `q` (the filter and order of the API, `integrations.md`; a `q` that holds `paging:` anywhere is refused, as the API's parser would take it), `page` (from 1), `page_size` (default `default_page_size`, at most `max_page_size`) | read-only, idempotent |
 | read (`*_get`, `taxes_list`, `warehouses_list`) | the query parameters of the operation (`uuid` required where the route needs it) | read-only, idempotent |
 | PDF (`invoices_print`, `quotes_print`) | `uuid` | read-only; the PDF comes as an embedded resource (base64) |
 | write | `body` (the request body of the operation, schema from the OpenAPI document), `idempotency_key` (optional) | `customers_create` and the other creates: not destructive, not idempotent; updates: destructive, idempotent; issue, confirm, validate, credit, finalize: destructive; `invoices_finalize` also open-world (it may send the invoice over Peppol) |
@@ -127,10 +150,17 @@ A refusal or error of the route gives `isError: true` with
 `structuredContent: {status, error}` (the API's error object) and a short
 text, so the model can tell the user.
 
-Caps: a list longer than `max_result_bytes` (256 KiB) is cut, with
+Caps: the whole result stays within `max_result_bytes` (256 KiB): the
+structured content and its JSON again as text. The specification advises
+the text copy for clients that read no structured content, and many
+clients give the model only the text, so it is kept; the data part
+therefore gets about half the cap. A list that does not fit is cut, with
 `structuredContent.truncated = {returned, in_answer}` and a text that asks
-for a smaller page; a single record or PDF above it is refused with
-`result_too_large`.
+for a smaller page. A single record that does not fit, a PDF whose base64
+does not fit, or an answer of the route larger than 16 MiB (not read at
+all) is a tool error (`isError: true`) with `result_too_large`; for a
+write that was carried out the text says so, so the model does not repeat
+it.
 
 ## Prompt injection
 
@@ -183,8 +213,17 @@ max_request_bytes = 1048576
 ```
 
 Every value is optional; the defaults are shown. Behind Traefik
-(`compose.yml`), `/mcp` goes to the backend with `/api`; the Vite
-development server proxies it too.
+(`compose.yml`), `/mcp` and `/mcp/` go to the backend with `/api`.
+
+A client that runs in a browser (for example the MCP Inspector,
+`http://localhost:6274`, when it connects directly instead of through its
+proxy) sends an `Origin`; add it to `allowed_origins`,
+or the request is refused with 403. Clients outside a browser send none.
+
+Development only: the Vite development server proxies `/mcp` with
+`changeOrigin`, so the backend sees `Host: localhost:3000` and the Host
+check passes for any name the Vite server is reached by; the Origin check
+still applies. Reach a development server only from this machine.
 
 ## Tables and audit (company database)
 
@@ -197,8 +236,10 @@ development server proxies it too.
 Refusals of MCP calls are the usual `denied` entries of the integration,
 with `"channel": "mcp"` in their detail. Changes of the setting are
 `integration_changed` entries with the old and new values. The migration
-only adds; its down removes the setting, the `mcp_tool_call` entries and
-the app row, and keeps the refusals.
+only adds; its down removes the setting and the app row and deletes no
+audit entry: when `mcp_tool_call` entries exist, the event stays allowed
+in the check of `access_audit`, so they keep their meaning; otherwise the
+check is restored as before.
 
 Routes for the screen: `GET /api/mcp/settings` (integrations view: the
 endpoint, the revisions and the setting of every integration) and
@@ -209,17 +250,17 @@ by an API key (module integrations is a forbidden area).
 
 | Test | Where |
 |---|---|
-| JSON-RPC parsing, revisions, headers, errors | `crates/mcp/src/protocol.rs`, `transport.rs` |
+| JSON-RPC parsing, batches, revisions, headers, errors, the subscription answer | `crates/mcp/src/protocol.rs`, `transport.rs` |
 | Tool generation, arguments, paging, annotations, caps | `crates/mcp/src/tools.rs` (on `testing/openapi-v1.json`) |
 | Every tool is a v1 operation with its route's permission; the tools shown equal the route checks for every standard role, key scope set, inactive app and write setting; a refused call answers as its route; the endpoint's own refusals | `crates/app/src/tests/mcp.rs` |
-| On a company database, real keys: MCP off, handshake, read key, write refused and allowed, replay, audit, refusal with channel, app off, revoked key | `crates/app/src/tests/mcp.rs` (`mcp_on_a_company_database`), `db_tests.sh` |
+| On a company database, real keys: MCP off, handshake, read key, a batch (each element checked, initialize refused, at most 20, not after 2025-03-26), a paging in `q` refused, `subscriptions/listen`, write refused and allowed, replay (also in a batch), audit, refusal with channel, app off, revoked key | `crates/app/src/tests/mcp.rs` (`mcp_on_a_company_database`), `db_tests.sh` |
 | The migration down after use | `crates/mcp/src/db_tests.rs` |
 | The screen | `frontend/.../integrations/Mcp.test.tsx` |
 | E2E: the program's key through MCP | `e2e/tests/flow.spec.ts` |
 
 ## Not built
 
-Resources, prompts, server-to-client streams and notifications
-(`tools/list_changed`), sampling, elicitation, OAuth (above), a tool for
+Resources, prompts, notifications (`tools/list_changed`; a subscription
+is acknowledged empty), sampling, elicitation, OAuth (above), a tool for
 an operation outside version 1, an MCP session for a person (with a
 user's own rights).
