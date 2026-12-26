@@ -90,7 +90,7 @@ modules (contact data, amounts, cents rounding).
 
 ### Bank reconciliation and the documents
 
-Traced for issue #10 part 3 (ADR 0019, proposed):
+Traced for issue #10 part 3 (ADR 0019, accepted):
 
 | What | Owner |
 |---|---|

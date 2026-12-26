@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 25 Dec 2026 |
-| Decided by | (owner, issue #10 part 3) |
+| Decided by | owner, 26 Dec 2026 (issue #10 part 3) |
 
 ## Context
 
