@@ -20,7 +20,7 @@
 //! The MCP setting of each integration (`mcp_settings`): whether its API
 //! keys may be used through `/mcp`, and whether the write tools are
 //! offered there. Both off until the bedrijfsbeheerder turns them on
-//! (decision 34, proposed): `integrations:view` reads them,
+//! (decision 34, approved by the owner on 26 Dec 2026): `integrations:view` reads them,
 //! `integrations:administer` changes them, as for the integration itself
 //! (decision 32). A change is in the audit log as `integration_changed`.
 

@@ -379,7 +379,7 @@ of it in the code; **planned** = designed or agreed, no code.
 | Country packs | A2-A8, onboarding, NL/DE/FR data | planned | |
 | EU layer | VIES, RF reference, ECB rates, OSS, SAF-T, ViDA, GDPR export/erase | planned | |
 | Integrations | API keys, `/api/v1` with OpenAPI and breaking-change check, idempotency keys, webhooks from a transactional outbox, full data export | implemented | `integrations.md`, `webhooks.md`, `data-export.md`; decision 32 approved by the owner (25 Dec 2026), ADR 0018 proposed |
-| MCP server | `/mcp` for AI assistants: the operations of version 1 as tools, with the integration's key; MCP and write tools per integration | implemented | `mcp.md`; decision 34 and ADR 0020 proposed |
+| MCP server | `/mcp` for AI assistants: the operations of version 1 as tools, with the integration's key; MCP and write tools per integration | implemented | `mcp.md`; decision 34 and ADR 0020 approved by the owner, 26 Dec 2026 |
 | Other | multi-currency documents | planned | EUR only |
 | Other | roles and permissions inside a company | planned (not designed) | role column unused |
 | Other | retention periods | planned | phase A records them as data, enforcement later |

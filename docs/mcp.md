@@ -8,8 +8,8 @@ Built 26 Dec 2026, branch `mcp` (point 11 of the plan).
 
 | Part | Where |
 |---|---|
-| Design and the choice of protocol code | [ADR 0020](adr/0020-mcp-server.md) (proposed) |
-| Rights | decision 34 (proposed) in [access-control.md](access-control.md) |
+| Design and the choice of protocol code | [ADR 0020](adr/0020-mcp-server.md) (accepted by the owner, 26 Dec 2026) |
+| Rights | decision 34 (approved by the owner, 26 Dec 2026) in [access-control.md](access-control.md) |
 | Keys, integrations, version 1 | [integrations.md](integrations.md) |
 | Screen | Settings > Integraties (`/integraciok`), card "MCP server" |
 | Code | crate `obvia-mcp` (`backend/crates/mcp`), feature `mcp`, app `mcp` |

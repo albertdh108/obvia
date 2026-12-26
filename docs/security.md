@@ -256,7 +256,7 @@ The API for other programs (`integrations.md`, `webhooks.md`,
 ## MCP server
 
 The endpoint `/mcp` for AI assistants (`mcp.md`, ADR 0020; decision 34,
-proposed, in `access-control.md`).
+approved by the owner, 26 Dec 2026, in `access-control.md`).
 
 | Threat | Measure |
 |---|---|

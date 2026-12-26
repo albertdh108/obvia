@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | proposed, waiting for the owner |
+| Status | accepted |
 | Date | 26 Dec 2026 |
-| Decided by | (owner, point 11 of the plan; decision 34) |
+| Decided by | owner, 26 Dec 2026 (point 11 of the plan; decision 34) |
 
 ## Context
 
@@ -129,4 +129,4 @@ of that person, including routes outside version 1.
 - `rmcp` 3.17.0 (github.com/modelcontextprotocol/rust-sdk, Apache-2.0),
   read for the evaluation; no code copied.
 - ADR 0017 (modular build), ADR 0018 (public API version 1), decision 32
-  and decision 34 (proposed) in `access-control.md`, `docs/mcp.md`.
+  and decision 34 (approved by the owner, 26 Dec 2026) in `access-control.md`, `docs/mcp.md`.

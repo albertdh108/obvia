@@ -19,7 +19,7 @@
 
 //! The MCP server (Model Context Protocol) of Obvia: `/mcp` in the same
 //! process, for AI clients, with the rights of an API key and nothing
-//! more (ADR 0020, `docs/mcp.md`, decision 34 proposed).
+//! more (ADR 0020, `docs/mcp.md`, decision 34, approved by the owner on 26 Dec 2026).
 //!
 //! | Part | Where |
 //! |---|---|

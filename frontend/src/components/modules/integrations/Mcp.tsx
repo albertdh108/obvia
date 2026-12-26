@@ -52,7 +52,8 @@ import {
  * integration, whether an AI assistant may use its API keys through MCP,
  * and whether it may also use the write tools; the configuration an MCP
  * client needs. Only while the app MCP server is active; only the
- * bedrijfsbeheerder changes the settings (decision 34, proposed).
+ * bedrijfsbeheerder changes the settings (decision 34, approved by
+ * the owner on 26 Dec 2026).
  */
 export default function Mcp() {
     const access = useAccess();
