@@ -39,6 +39,18 @@ pub mod routes;
 mod webhook_db_tests;
 pub mod webhooks;
 
+/// The sealed column of this crate: the webhook secrets (`obvia_cli
+/// secrets rotate` reseals them, backlog 21).
+pub const SEALED: obvia::common::secrets::SealedColumn = obvia::common::secrets::SealedColumn {
+    table: "webhook_subscriptions",
+    column: "secret",
+};
+
+/// What the application registers for this crate at start (ADR 0017).
+pub fn register_hooks() {
+    obvia::common::secrets::register_sealed_column(SEALED);
+}
+
 /// The background jobs of the module: the webhook delivery.
 pub mod jobs {
     pub use crate::delivery::spawn;

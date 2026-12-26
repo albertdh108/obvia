@@ -29,3 +29,5 @@ mod integrations;
 mod mcp;
 mod packs;
 mod route_source;
+#[cfg(all(feature = "integrations", feature = "migration"))]
+mod secrets;

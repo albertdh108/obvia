@@ -63,6 +63,14 @@ pub const MODULE_ID: &str = "data_import";
 ))]
 pub struct ApiDoc;
 
+/// The sealed column of this crate: the API keys of the Odoo connections
+/// (`obvia_cli secrets rotate` reseals them, backlog 21).
+pub const SEALED: obvia::common::secrets::SealedColumn = obvia::common::secrets::SealedColumn {
+    table: "import_odoo_connections",
+    column: "api_key_secret",
+};
+
 pub fn register_hooks() {
     obvia::modules::register_built(&[MODULE_ID]);
+    obvia::common::secrets::register_sealed_column(SEALED);
 }

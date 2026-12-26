@@ -388,6 +388,195 @@ pub async fn reseal_tenant_passwords(
     Ok(changed)
 }
 
+/// A column of a company table whose values are sealed with `[secrets]`,
+/// with the row's `id` as associated data (backlog 21). The crate that
+/// owns the table registers it (`obvia-integrations`: the webhook secrets,
+/// `obvia-migration`: the Odoo API keys), so `obvia_cli secrets rotate`
+/// reseals them without the core knowing the crates (ADR 0017).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SealedColumn {
+    pub table: &'static str,
+    pub column: &'static str,
+}
+
+static SEALED_COLUMNS: std::sync::Mutex<Vec<SealedColumn>> = std::sync::Mutex::new(Vec::new());
+
+/// Registers a sealed column; registering it again changes nothing. Panics
+/// on a name that is not a plain SQL identifier (lower case, digits, `_`):
+/// the names are written into the queries.
+pub fn register_sealed_column(column: SealedColumn) {
+    let plain = |name: &str| {
+        !name.is_empty()
+            && name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+    };
+    assert!(
+        plain(column.table) && plain(column.column),
+        "not a plain identifier: {column:?}"
+    );
+    let mut columns = SEALED_COLUMNS.lock().unwrap_or_else(|e| e.into_inner());
+    if !columns.contains(&column) {
+        columns.push(column);
+    }
+}
+
+/// The registered sealed columns of the company databases.
+pub fn sealed_columns() -> Vec<SealedColumn> {
+    SEALED_COLUMNS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
+/// Counts the values of the registered columns of one company database by
+/// how they are sealed.
+pub async fn company_sealed_counts(
+    pool: &sqlx::PgPool,
+    secret_box: &SecretBox,
+) -> Result<SealedCounts, sqlx::Error> {
+    let mut counts = SealedCounts::default();
+    for c in sealed_columns() {
+        let stored: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT {column} FROM {table} WHERE {column} IS NOT NULL",
+            table = c.table,
+            column = c.column
+        )))
+        .fetch_all(pool)
+        .await?;
+        for value in stored {
+            if !value.starts_with(PREFIX) {
+                counts.plain += 1;
+            } else if secret_box.is_current(&value) {
+                counts.current += 1;
+            } else {
+                counts.earlier += 1;
+            }
+        }
+    }
+    Ok(counts)
+}
+
+/// Seals every value of the registered columns of one company database
+/// that is plain or sealed with an earlier key again with the current key,
+/// in one transaction; returns how many changed. As for the company
+/// passwords: refused without a current key, and nothing changes when one
+/// value does not open or the newly sealed value does not read back.
+pub async fn reseal_company(pool: &sqlx::PgPool, secret_box: &SecretBox) -> anyhow::Result<usize> {
+    if !secret_box.has_key() {
+        anyhow::bail!("secrets.key is not set: nothing to seal with");
+    }
+    let mut tx = pool.begin().await?;
+    let mut changed = 0;
+    for c in sealed_columns() {
+        let rows: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY id FOR UPDATE",
+            table = c.table,
+            column = c.column
+        )))
+        .fetch_all(&mut *tx)
+        .await?;
+        for (id, stored) in rows {
+            if secret_box.is_current(&stored) {
+                continue;
+            }
+            let plain = Zeroizing::new(
+                secret_box
+                    .open(id, &stored)
+                    .map_err(|e| anyhow::anyhow!("{}.{} {id}: {e}", c.table, c.column))?,
+            );
+            let sealed = secret_box.seal(id, &plain);
+            match secret_box.open(id, &sealed) {
+                Ok(back) if back == *plain => {}
+                _ => anyhow::bail!(
+                    "{}.{} {id}: the newly sealed value does not open; nothing changed",
+                    c.table,
+                    c.column
+                ),
+            }
+            sqlx::query(sqlx::AssertSqlSafe(format!(
+                "UPDATE {table} SET {column} = $2 WHERE id = $1",
+                table = c.table,
+                column = c.column
+            )))
+            .bind(id)
+            .bind(sealed)
+            .execute(&mut *tx)
+            .await?;
+            changed += 1;
+        }
+    }
+    tx.commit().await?;
+    Ok(changed)
+}
+
+/// What [`companies_sealed`] found in the company databases.
+#[derive(Debug, Default)]
+pub struct CompaniesSealed {
+    /// All companies together.
+    pub counts: SealedCounts,
+    /// The companies where values were sealed again, with how many.
+    pub changed: Vec<(Uuid, usize)>,
+    /// The companies that were not reached, resealed or counted, and why.
+    pub failed: Vec<String>,
+}
+
+/// Counts, and with `rotate` first reseals ([`reseal_company`]), the
+/// registered sealed values of every company of the main database. A
+/// company that fails is reported in `failed` and the others go on: each
+/// company is its own transaction, and a value left with an earlier key
+/// still opens as long as that key stays configured.
+pub async fn companies_sealed(
+    main: &sqlx::PgPool,
+    secret_box: &SecretBox,
+    rotate: bool,
+) -> anyhow::Result<CompaniesSealed> {
+    use crate::common::config::database_config::DatabaseUrlProvider;
+    let mut report = CompaniesSealed::default();
+    if sealed_columns().is_empty() {
+        return Ok(report);
+    }
+    let tenants = crate::manager::tenants::repository::TenantsRepository::get_all(main).await?;
+    for tenant in &tenants {
+        let pool = match crate::common::config::BasicDatabaseConfig::try_from(tenant) {
+            Ok(db) => sqlx::postgres::PgPoolOptions::new()
+                .max_connections(2)
+                .connect(&db.url())
+                .await
+                .map_err(|e| e.to_string()),
+            Err(e) => Err(e),
+        };
+        let pool = match pool {
+            Ok(pool) => pool,
+            Err(e) => {
+                report
+                    .failed
+                    .push(format!("company {}: not reached: {e}", tenant.id));
+                continue;
+            }
+        };
+        if rotate {
+            match reseal_company(&pool, secret_box).await {
+                Ok(0) => {}
+                Ok(changed) => report.changed.push((tenant.id, changed)),
+                Err(e) => report.failed.push(format!("company {}: {e}", tenant.id)),
+            }
+        }
+        match company_sealed_counts(&pool, secret_box).await {
+            Ok(c) => {
+                report.counts.plain += c.plain;
+                report.counts.current += c.current;
+                report.counts.earlier += c.earlier;
+            }
+            Err(e) => report
+                .failed
+                .push(format!("company {}: not counted: {e}", tenant.id)),
+        }
+        pool.close().await;
+    }
+    Ok(report)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

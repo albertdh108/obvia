@@ -186,6 +186,8 @@ pub fn register_hooks() {
     obvia_purchase_orders::register_hooks();
     #[cfg(feature = "migration")]
     obvia_migration::register_hooks();
+    #[cfg(feature = "integrations")]
+    obvia_integrations::register_hooks();
 }
 
 /// Starts the background jobs of the core and of the module crates.

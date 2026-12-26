@@ -375,7 +375,8 @@ fn load_config() -> anyhow::Result<AppConfig> {
 async fn secrets(command: &SecretsCommands) -> anyhow::Result<()> {
     use obvia::common::database::{PgPoolManager, PoolManager};
     use obvia::common::secrets::{
-        installed, new_jwt_secret, new_key, reseal_tenant_passwords, tenant_password_counts,
+        companies_sealed, installed, new_jwt_secret, new_key, reseal_tenant_passwords,
+        sealed_columns, tenant_password_counts,
     };
     match command {
         SecretsCommands::NewKey => {
@@ -428,6 +429,44 @@ async fn secrets(command: &SecretsCommands) -> anyhow::Result<()> {
         secret_box.current_key_id().unwrap_or("none set"),
         counts.earlier
     );
+    // Backlog 21: the values sealed inside the company databases (webhook
+    // secrets, Odoo API keys: the columns the crates of this build
+    // register), one transaction per company.
+    let columns: Vec<String> = sealed_columns()
+        .iter()
+        .map(|c| format!("{}.{}", c.table, c.column))
+        .collect();
+    let report = companies_sealed(
+        &main,
+        secret_box,
+        matches!(command, SecretsCommands::Rotate),
+    )
+    .await?;
+    for (tenant, changed) in &report.changed {
+        println!("company {tenant}: {changed} value(s) sealed again");
+    }
+    let (total, failed) = (report.counts, report.failed);
+    println!(
+        "values in the company databases ({}): {} plain, {} sealed with the current key, {} with \
+         an earlier key",
+        if columns.is_empty() {
+            "none in this build".to_string()
+        } else {
+            columns.join(", ")
+        },
+        total.plain,
+        total.current,
+        total.earlier
+    );
+    if !failed.is_empty() {
+        for f in &failed {
+            eprintln!("{f}");
+        }
+        return Err(anyhow!(
+            "{} company database(s) not done: keep the previous key until they are",
+            failed.len()
+        ));
+    }
     Ok(())
 }
 
