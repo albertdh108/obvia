@@ -155,18 +155,21 @@ pub async fn save(conn: &mut PgConnection, actor: Uuid, input: &SettingInput) ->
     .await
 }
 
+/// The URL of the endpoint: `server.public_base_url` with `/mcp`, over
+/// HTTPS unless the address names its scheme (a development server).
+pub fn endpoint(public_base_url: &str) -> String {
+    let base = public_base_url.trim().trim_end_matches('/');
+    let base = if base.starts_with("https://") || base.starts_with("http://") {
+        base.to_string()
+    } else {
+        format!("https://{base}")
+    };
+    format!("{base}{}", crate::transport::PATH)
+}
+
 fn view<A: AppStateInterface>(app: &A, integrations: Vec<IntegrationSetting>) -> SettingsView {
-    let host = app
-        .config()
-        .server()
-        .public_base_url()
-        .trim()
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_end_matches('/')
-        .to_string();
     SettingsView {
-        endpoint: format!("https://{host}{}", crate::transport::PATH),
+        endpoint: endpoint(app.config().server().public_base_url()),
         protocol_versions: crate::protocol::supported()
             .into_iter()
             .map(str::to_string)
@@ -227,4 +230,23 @@ pub async fn update<A: AppStateInterface>(
     let list = list(&pool).await.map_err(repo_error)?;
     let view = view(&*app, list);
     ok(app, StatusCode::OK, view).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::endpoint;
+
+    #[test]
+    fn the_endpoint_is_https_unless_the_address_says_otherwise() {
+        assert_eq!(endpoint("erp.example.com"), "https://erp.example.com/mcp");
+        assert_eq!(endpoint("erp.example.com/"), "https://erp.example.com/mcp");
+        assert_eq!(
+            endpoint("https://erp.example.com"),
+            "https://erp.example.com/mcp"
+        );
+        assert_eq!(
+            endpoint("http://127.0.0.1:5183"),
+            "http://127.0.0.1:5183/mcp"
+        );
+    }
 }
