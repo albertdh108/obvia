@@ -260,7 +260,7 @@ async fn a_member_without_roles_is_refused_every_module_route() {
     }
     // The count pins the full build; a reduced build has fewer routes.
     if cfg!(feature = "full") {
-        assert_eq!(refused, 410);
+        assert_eq!(refused, 420);
     } else {
         assert!(refused > 0);
     }
@@ -485,6 +485,11 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
         "GET /api/integrations/webhooks/deliveries",
         "GET /api/integrations/webhooks/list",
         "GET /api/mcp/settings",
+        "POST /api/currencies/activate",
+        "POST /api/currencies/deactivate",
+        "POST /api/currencies/fetch",
+        "POST /api/currencies/rates",
+        "POST /api/currencies/rates/delete",
         "POST /api/data_export/start",
         "POST /api/data_import/delete",
         "POST /api/data_import/execute",
@@ -513,6 +518,7 @@ async fn owners_keep_everything_and_lid_loses_only_administration() {
         "POST /api/onboarding/confirm",
         "POST /api/roles/create",
         "POST /api/tenants/delete",
+        "PUT /api/currencies/settings",
         "PUT /api/data_import/mapping",
         "PUT /api/integrations/update",
         "PUT /api/integrations/webhooks/update",

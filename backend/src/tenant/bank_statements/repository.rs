@@ -20,12 +20,12 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
+use crate::modules::hooks;
 use crate::tenant::bank_statements::coda::CodaStatement;
 use crate::tenant::bank_statements::model::{
     AllocationView, BankLineFull, BankLineView, BankStatementFull, BankStatementResolved,
     ImportResult, OpenDocument, Suggestion,
 };
-use crate::modules::hooks;
 use crate::tenant::document_currency::{self, Settlement};
 use crate::tenant::invoicing_settings::dto::normalize_iban;
 use crate::tenant::journal_entries::dto::user_input::{
@@ -1573,7 +1573,10 @@ impl BankStatementsRepository for PgPool {
                     .amount_company
                     .clone()
                     .unwrap_or_else(|| allocation.amount.clone());
-                let currency = match (&allocation.amount_currency, target_currency(&mut tx, &target).await?) {
+                let currency = match (
+                    &allocation.amount_currency,
+                    target_currency(&mut tx, &target).await?,
+                ) {
                     (Some(amount), Some(code)) if code != company => Some(LineCurrency {
                         code,
                         amount: amount.clone(),
@@ -1725,7 +1728,10 @@ impl BankStatementsRepository for PgPool {
             };
             let signed = sign(&booking.bank_company);
             let company = document_currency::company_currency(&mut tx).await?;
-            let currency = match (&booking.settlement, target_currency(&mut tx, &request.target).await?) {
+            let currency = match (
+                &booking.settlement,
+                target_currency(&mut tx, &request.target).await?,
+            ) {
                 (Some(settlement), Some(code)) if code != company => Some(LineCurrency {
                     code,
                     amount: sign(&settlement.amount_currency),
@@ -1737,9 +1743,15 @@ impl BankStatementsRepository for PgPool {
                 .as_ref()
                 .map_or_else(BigDecimal::zero, |s| s.exchange_difference.clone());
             let description = line_description(&line);
-            let Some(counter) =
-                counter_lines(&mut tx, account, &description, &signed, &difference, currency)
-                    .await?
+            let Some(counter) = counter_lines(
+                &mut tx,
+                account,
+                &description,
+                &signed,
+                &difference,
+                currency,
+            )
+            .await?
             else {
                 return Ok(AllocateOutcome::Currency(EXCHANGE_ACCOUNTS_MISSING));
             };

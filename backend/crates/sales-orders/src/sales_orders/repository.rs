@@ -17,7 +17,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use obvia::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use crate::sales_orders::model::{
     LinkedDocument, SalesOrderFull, SalesOrderLineView, SalesOrderResolved,
 };
@@ -33,6 +32,7 @@ use mockall::automock;
 use obvia::common::dto::PaginatorMeta;
 use obvia::common::error::RepositoryResult;
 use obvia::common::query_parser::ResourceQuery;
+use obvia::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use obvia::tenant::sales::calc::Discount;
 use obvia::tenant::sales::document::DocumentDraft;
 use obvia::tenant::sales::model::{SalesLineRow, content};
@@ -481,7 +481,14 @@ impl SalesOrdersRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Order, id, &draft.lines, None).await?;
-        store_draft(&mut tx, DocumentTable::SalesOrders, id, draft.date, &draft.currency).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::SalesOrders,
+            id,
+            draft.date,
+            &draft.currency,
+        )
+        .await?;
         let order = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(order)
@@ -507,7 +514,14 @@ impl SalesOrdersRepository for PgPool {
             return Err(sqlx::Error::RowNotFound.into());
         }
         replace_lines(&mut tx, LineTable::Order, id, &draft.lines, None).await?;
-        store_draft(&mut tx, DocumentTable::SalesOrders, id, draft.date, &draft.currency).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::SalesOrders,
+            id,
+            draft.date,
+            &draft.currency,
+        )
+        .await?;
         let order = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(order)

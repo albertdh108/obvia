@@ -716,6 +716,14 @@
       "InvoiceInputHelper": {
         "description": "An invoice or credit note as the client sends it. Empty `due_date`: the\ninvoice date plus the customer's payment term (else the settings');\nempty `language`: the customer's.",
         "properties": {
+          "currency_code": {
+            "description": "ISO 4217 code of the document currency; empty: unchanged (a new\ndocument: the company currency). Added in 0.38 (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "A rate agreed with the customer (units of the document currency for\none unit of the company currency); empty: the rate of the table.",
+            "type": "string"
+          },
           "customer_id": {
             "type": "string"
           },
@@ -768,6 +776,26 @@
               "string",
               "null"
             ]
+          },
+          "currency_code": {
+            "description": "The document currency (ISO 4217; docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "Units of the document currency for one unit of the company\ncurrency; 1 in company currency.",
+            "type": "string"
+          },
+          "currency_rate_date": {
+            "description": "The date of the rate from the rate table; none for a typed rate.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_rate_manual": {
+            "description": "The rate was typed (agreed with the customer).",
+            "type": "boolean"
           },
           "customer_email": {
             "type": [
@@ -848,6 +876,13 @@
               "null"
             ]
           },
+          "open_amount_company": {
+            "description": "Final documents: the open amount in company currency (its carrying\nvalue).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "payment_status": {
             "description": "Final documents: open, partial or paid.",
             "type": [
@@ -917,11 +952,30 @@
           "total": {
             "type": "string"
           },
+          "total_company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total_net": {
             "type": "string"
           },
+          "total_net_company": {
+            "description": "Final documents in a foreign currency: the totals in company\ncurrency, as booked.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total_vat": {
             "type": "string"
+          },
+          "total_vat_company": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "updated_at": {
             "format": "date-time",
@@ -952,7 +1006,10 @@
           "total_net",
           "total_vat",
           "total",
-          "peppol_errors"
+          "peppol_errors",
+          "currency_code",
+          "currency_rate",
+          "currency_rate_manual"
         ],
         "type": "object"
       },
@@ -1012,6 +1069,20 @@
           },
           "currency_code": {
             "type": "string"
+          },
+          "currency_rate": {
+            "description": "Units of the order currency for one unit of the company currency;\nfixed when the order is confirmed (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_rate_manual": {
+            "type": "boolean"
           },
           "display_number": {
             "description": "`P2027/00001`.",
@@ -1120,6 +1191,8 @@
           "planned_date",
           "vendor_reference",
           "currency_code",
+          "currency_rate",
+          "currency_rate_manual",
           "language",
           "status",
           "stage",
@@ -1137,6 +1210,14 @@
       "OrderInput": {
         "description": "A request for quotation as the client sends it.",
         "properties": {
+          "currency_code": {
+            "description": "ISO 4217 code of the order currency; empty: unchanged (a new order:\nthe company currency). Added in 0.38 (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "A rate agreed with the supplier; empty: the rate of the table.",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": [
@@ -1451,6 +1532,14 @@
       "PurchaseInvoiceInputHelper": {
         "description": "A purchase invoice as the client sends it. Empty `due_date`: the invoice\ndate plus the supplier's payment term (else the settings'); empty\n`reverse_charge`: on for a supplier with a VAT number of another EU\ncountry.",
         "properties": {
+          "currency_code": {
+            "description": "ISO 4217 code of the document currency; empty: unchanged (a new\ndocument: the company currency). Added in 0.38 (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "A rate agreed with the supplier (units of the document currency for\none unit of the company currency); empty: the rate of the table.",
+            "type": "string"
+          },
           "due_date": {
             "type": "string"
           },
@@ -1520,6 +1609,26 @@
               "null"
             ]
           },
+          "currency_code": {
+            "description": "The document currency (ISO 4217; docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "Units of the document currency for one unit of the company\ncurrency; 1 in company currency.",
+            "type": "string"
+          },
+          "currency_rate_date": {
+            "description": "The date of the rate from the rate table; none for a typed rate.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_rate_manual": {
+            "description": "The rate was typed (agreed with the supplier).",
+            "type": "boolean"
+          },
           "display_number": {
             "description": "`AAN/2027/00001` (the code of the purchase journal); none for a draft.",
             "type": [
@@ -1575,6 +1684,13 @@
           },
           "open_amount": {
             "description": "Final documents: what is still to be paid (or refunded).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "open_amount_company": {
+            "description": "Final documents: the open amount in company currency.",
             "type": [
               "string",
               "null"
@@ -1642,11 +1758,30 @@
             "description": "Net + VAT, also under reverse charge.",
             "type": "string"
           },
+          "total_company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total_deductible_vat": {
             "type": "string"
           },
+          "total_deductible_vat_company": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total_net": {
             "type": "string"
+          },
+          "total_net_company": {
+            "description": "Final documents in a foreign currency: the totals in company\ncurrency, as booked.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "total_payable": {
             "description": "What is owed to the supplier: `total`, or `total_net` under reverse\ncharge.",
@@ -1654,6 +1789,12 @@
           },
           "total_vat": {
             "type": "string"
+          },
+          "total_vat_company": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "updated_at": {
             "format": "date-time",
@@ -1686,7 +1827,10 @@
           "total_deductible_vat",
           "total",
           "total_payable",
-          "peppol_received"
+          "peppol_received",
+          "currency_code",
+          "currency_rate",
+          "currency_rate_manual"
         ],
         "type": "object"
       },
@@ -1831,6 +1975,14 @@
       "QuoteInputHelper": {
         "description": "A quote as the client sends it. Empty `valid_until`: the quote date plus\nthe validity of the settings; empty `language`: the customer's.",
         "properties": {
+          "currency_code": {
+            "description": "ISO 4217 code of the document currency; empty: unchanged (a new\ndocument: the company currency). Added in 0.38 (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "A rate agreed with the customer (units of the document currency for\none unit of the company currency); empty: the rate of the table.",
+            "type": "string"
+          },
           "customer_id": {
             "type": "string"
           },
@@ -1870,6 +2022,24 @@
           },
           "created_by": {
             "type": "string"
+          },
+          "currency_code": {
+            "description": "The document currency (ISO 4217; docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "Units of the document currency for one unit of the company\ncurrency, as an indication on a quote; 1 in company currency.",
+            "type": "string"
+          },
+          "currency_rate_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_rate_manual": {
+            "type": "boolean"
           },
           "customer_email": {
             "type": [
@@ -1987,7 +2157,10 @@
           "updated_at",
           "total_net",
           "total_vat",
-          "total"
+          "total",
+          "currency_code",
+          "currency_rate",
+          "currency_rate_manual"
         ],
         "type": "object"
       },
@@ -2304,6 +2477,14 @@
       "SalesOrderInputHelper": {
         "description": "An order as the client sends it. Empty `delivery_date`: the order date;\nempty `language`: the customer's.",
         "properties": {
+          "currency_code": {
+            "description": "ISO 4217 code of the document currency; empty: unchanged (a new\ndocument: the company currency). Added in 0.38 (docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "A rate agreed with the customer (units of the document currency for\none unit of the company currency); empty: the rate of the table.",
+            "type": "string"
+          },
           "customer_id": {
             "type": "string"
           },
@@ -2385,6 +2566,24 @@
           },
           "created_by": {
             "type": "string"
+          },
+          "currency_code": {
+            "description": "The document currency (ISO 4217; docs/currency.md).",
+            "type": "string"
+          },
+          "currency_rate": {
+            "description": "Units of the document currency for one unit of the company\ncurrency, as an indication on an order; 1 in company currency.",
+            "type": "string"
+          },
+          "currency_rate_date": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency_rate_manual": {
+            "type": "boolean"
           },
           "customer_email": {
             "type": [
@@ -2497,7 +2696,10 @@
           "updated_at",
           "total_net",
           "total_vat",
-          "total"
+          "total",
+          "currency_code",
+          "currency_rate",
+          "currency_rate_manual"
         ],
         "type": "object"
       },
@@ -3780,6 +3982,26 @@
                     "null"
                   ]
                 },
+                "currency_code": {
+                  "description": "The document currency (ISO 4217; docs/currency.md).",
+                  "type": "string"
+                },
+                "currency_rate": {
+                  "description": "Units of the document currency for one unit of the company\ncurrency; 1 in company currency.",
+                  "type": "string"
+                },
+                "currency_rate_date": {
+                  "description": "The date of the rate from the rate table; none for a typed rate.",
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency_rate_manual": {
+                  "description": "The rate was typed (agreed with the customer).",
+                  "type": "boolean"
+                },
                 "customer_email": {
                   "type": [
                     "string",
@@ -3859,6 +4081,13 @@
                     "null"
                   ]
                 },
+                "open_amount_company": {
+                  "description": "Final documents: the open amount in company currency (its carrying\nvalue).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "payment_status": {
                   "description": "Final documents: open, partial or paid.",
                   "type": [
@@ -3928,11 +4157,30 @@
                 "total": {
                   "type": "string"
                 },
+                "total_company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "total_net": {
                   "type": "string"
                 },
+                "total_net_company": {
+                  "description": "Final documents in a foreign currency: the totals in company\ncurrency, as booked.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "total_vat": {
                   "type": "string"
+                },
+                "total_vat_company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "updated_at": {
                   "format": "date-time",
@@ -3963,7 +4211,10 @@
                 "total_net",
                 "total_vat",
                 "total",
-                "peppol_errors"
+                "peppol_errors",
+                "currency_code",
+                "currency_rate",
+                "currency_rate_manual"
               ],
               "type": "object"
             },
@@ -4020,6 +4271,20 @@
                 },
                 "currency_code": {
                   "type": "string"
+                },
+                "currency_rate": {
+                  "description": "Units of the order currency for one unit of the company currency;\nfixed when the order is confirmed (docs/currency.md).",
+                  "type": "string"
+                },
+                "currency_rate_date": {
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency_rate_manual": {
+                  "type": "boolean"
                 },
                 "display_number": {
                   "description": "`P2027/00001`.",
@@ -4128,6 +4393,8 @@
                 "planned_date",
                 "vendor_reference",
                 "currency_code",
+                "currency_rate",
+                "currency_rate_manual",
                 "language",
                 "status",
                 "stage",
@@ -4314,6 +4581,26 @@
                     "null"
                   ]
                 },
+                "currency_code": {
+                  "description": "The document currency (ISO 4217; docs/currency.md).",
+                  "type": "string"
+                },
+                "currency_rate": {
+                  "description": "Units of the document currency for one unit of the company\ncurrency; 1 in company currency.",
+                  "type": "string"
+                },
+                "currency_rate_date": {
+                  "description": "The date of the rate from the rate table; none for a typed rate.",
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency_rate_manual": {
+                  "description": "The rate was typed (agreed with the supplier).",
+                  "type": "boolean"
+                },
                 "display_number": {
                   "description": "`AAN/2027/00001` (the code of the purchase journal); none for a draft.",
                   "type": [
@@ -4369,6 +4656,13 @@
                 },
                 "open_amount": {
                   "description": "Final documents: what is still to be paid (or refunded).",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "open_amount_company": {
+                  "description": "Final documents: the open amount in company currency.",
                   "type": [
                     "string",
                     "null"
@@ -4436,11 +4730,30 @@
                   "description": "Net + VAT, also under reverse charge.",
                   "type": "string"
                 },
+                "total_company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "total_deductible_vat": {
                   "type": "string"
                 },
+                "total_deductible_vat_company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "total_net": {
                   "type": "string"
+                },
+                "total_net_company": {
+                  "description": "Final documents in a foreign currency: the totals in company\ncurrency, as booked.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "total_payable": {
                   "description": "What is owed to the supplier: `total`, or `total_net` under reverse\ncharge.",
@@ -4448,6 +4761,12 @@
                 },
                 "total_vat": {
                   "type": "string"
+                },
+                "total_vat_company": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "updated_at": {
                   "format": "date-time",
@@ -4480,7 +4799,10 @@
                 "total_deductible_vat",
                 "total",
                 "total_payable",
-                "peppol_received"
+                "peppol_received",
+                "currency_code",
+                "currency_rate",
+                "currency_rate_manual"
               ],
               "type": "object"
             },
@@ -4523,6 +4845,24 @@
                 },
                 "created_by": {
                   "type": "string"
+                },
+                "currency_code": {
+                  "description": "The document currency (ISO 4217; docs/currency.md).",
+                  "type": "string"
+                },
+                "currency_rate": {
+                  "description": "Units of the document currency for one unit of the company\ncurrency, as an indication on a quote; 1 in company currency.",
+                  "type": "string"
+                },
+                "currency_rate_date": {
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency_rate_manual": {
+                  "type": "boolean"
                 },
                 "customer_email": {
                   "type": [
@@ -4640,7 +4980,10 @@
                 "updated_at",
                 "total_net",
                 "total_vat",
-                "total"
+                "total",
+                "currency_code",
+                "currency_rate",
+                "currency_rate_manual"
               ],
               "type": "object"
             },
@@ -4832,6 +5175,24 @@
                 "created_by": {
                   "type": "string"
                 },
+                "currency_code": {
+                  "description": "The document currency (ISO 4217; docs/currency.md).",
+                  "type": "string"
+                },
+                "currency_rate": {
+                  "description": "Units of the document currency for one unit of the company\ncurrency, as an indication on an order; 1 in company currency.",
+                  "type": "string"
+                },
+                "currency_rate_date": {
+                  "format": "date",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "currency_rate_manual": {
+                  "type": "boolean"
+                },
                 "customer_email": {
                   "type": [
                     "string",
@@ -4943,7 +5304,10 @@
                 "updated_at",
                 "total_net",
                 "total_vat",
-                "total"
+                "total",
+                "currency_code",
+                "currency_rate",
+                "currency_rate_manual"
               ],
               "type": "object"
             },

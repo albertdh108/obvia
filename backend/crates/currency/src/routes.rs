@@ -20,7 +20,7 @@
 use super::handler;
 use axum::Router;
 use axum::middleware::from_fn_with_state;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use obvia::access::{Action, Module, permission};
 use obvia::common::AppStateInterface;
 use obvia::manager::auth::middleware::require_auth;
@@ -69,10 +69,7 @@ pub fn routes<A: AppStateInterface>(module: Arc<A>) -> Router {
                 "/settings",
                 get(handler::get_settings::<A>)
                     .route_layer(p(Action::View))
-                    .merge(
-                        axum::routing::put(handler::save_settings::<A>)
-                            .route_layer(p(Action::Administer)),
-                    ),
+                    .merge(put(handler::save_settings::<A>).route_layer(p(Action::Administer))),
             )
             // ADR 0017: 404 while the module is not active for the company.
             .route_layer(from_fn_with_state(

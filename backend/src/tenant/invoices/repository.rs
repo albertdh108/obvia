@@ -20,12 +20,12 @@
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::{RepositoryError, RepositoryResult};
 use crate::common::query_parser::ResourceQuery;
-use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
-use crate::tenant::invoices::order_links;
 use crate::tenant::document_currency::{
     DocumentTable, Resolved, company_nets, copy_currency, finalize_currency, store_draft,
     with_amount_currency,
 };
+use crate::tenant::invoices::model::{InvoiceFull, InvoiceResolved};
+use crate::tenant::invoices::order_links;
 use crate::tenant::invoicing_settings::repository::settings_on;
 use crate::tenant::journal_entries::dto::user_input::{
     JournalEntryLineInput, JournalEntryUserInput,
@@ -317,10 +317,7 @@ pub fn company_rows(rows: &[SalesLineRow], rate: &BigDecimal) -> Vec<SalesLineRo
     );
     rows.iter()
         .zip(nets)
-        .map(|(row, net)| SalesLineRow {
-            net,
-            ..row.clone()
-        })
+        .map(|(row, net)| SalesLineRow { net, ..row.clone() })
         .collect()
 }
 
@@ -373,7 +370,14 @@ impl InvoicesRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Invoice, id, &draft.lines, None).await?;
-        store_draft(&mut tx, DocumentTable::Invoices, id, draft.date, &draft.currency).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::Invoices,
+            id,
+            draft.date,
+            &draft.currency,
+        )
+        .await?;
         let invoice = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(invoice)
@@ -419,7 +423,14 @@ impl InvoicesRepository for PgPool {
         };
         // A credit note keeps the currency and rate of its invoice.
         if credited_invoice_id.is_none() {
-            store_draft(&mut tx, DocumentTable::Invoices, id, draft.date, &draft.currency).await?;
+            store_draft(
+                &mut tx,
+                DocumentTable::Invoices,
+                id,
+                draft.date,
+                &draft.currency,
+            )
+            .await?;
         }
         order_links::check(
             &mut tx,
@@ -586,7 +597,8 @@ impl InvoicesRepository for PgPool {
         // the entry is in company currency, the VAT calculated on the
         // converted base of each rate.
         let currency =
-            match finalize_currency(&mut tx, DocumentTable::Invoices, id, head.invoice_date).await? {
+            match finalize_currency(&mut tx, DocumentTable::Invoices, id, head.invoice_date).await?
+            {
                 Resolved::Refused(message) => return Ok(FinalizeOutcome::Rule(message)),
                 Resolved::Company(c) => (c, false),
                 Resolved::Foreign(c) => (c, true),

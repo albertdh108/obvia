@@ -21,8 +21,8 @@
 //! when it is posted, and filled in once for entries posted before the VAT
 //! return existed.
 
-use crate::tenant::document_currency::DocumentTable;
 use crate::common::error::{RepositoryError, RepositoryResult};
+use crate::tenant::document_currency::DocumentTable;
 use crate::tenant::purchase_invoices::repository::{lines_on, posted_costs, totals_of};
 use crate::tenant::sales::model::{SalesLineRow, document_totals};
 use crate::tenant::sales::repository::{LineTable, get_lines};

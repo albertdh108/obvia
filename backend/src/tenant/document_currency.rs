@@ -46,8 +46,7 @@ pub const CURRENCY_NOT_ACTIVE: &str = "Ez a pénznem nincs bekapcsolva a vállal
 pub const CURRENCY_UNKNOWN: &str = "Ismeretlen pénznem";
 pub const NO_RATE: &str = "Nincs árfolyam erre a napra vagy korábbra";
 pub const RATE_INVALID: &str = "Az árfolyamnak nullánál nagyobbnak kell lennie";
-pub const DECIMALS_UNSUPPORTED: &str =
-    "Bizonylat csak két tizedesjegyű pénznemben állítható ki";
+pub const DECIMALS_UNSUPPORTED: &str = "Bizonylat csak két tizedesjegyű pénznemben állítható ki";
 
 /// The company currency (`company_currency`; euro without a row).
 pub async fn company_currency(conn: &mut PgConnection) -> RepositoryResult<String> {
@@ -389,7 +388,11 @@ pub async fn finalize_currency(
         Resolved::Company(c) => (c.rate.clone(), None, false),
         Resolved::Foreign(c) => (
             c.rate.clone(),
-            if c.manual { stored.rate_date } else { c.rate_date },
+            if c.manual {
+                stored.rate_date
+            } else {
+                c.rate_date
+            },
             c.manual,
         ),
     };
@@ -574,7 +577,13 @@ mod tests {
     fn the_last_payment_takes_the_rest_of_the_carrying_value() {
         // USD 1000 invoiced at 1.10 (909.09 EUR), paid 600 USD at 1.20
         // (500.00 EUR), then 400 USD at 1.00 (400.00 EUR).
-        let first = settle(&d("500.00"), &d("600.00"), &d("1000.00"), &d("909.09"), true);
+        let first = settle(
+            &d("500.00"),
+            &d("600.00"),
+            &d("1000.00"),
+            &d("909.09"),
+            true,
+        );
         assert_eq!(first.carrying, d("545.45"));
         assert_eq!(first.exchange_difference, d("-45.45"));
         let second = settle(&d("400.00"), &d("400.00"), &d("400.00"), &d("363.64"), true);
@@ -582,16 +591,34 @@ mod tests {
         assert_eq!(second.exchange_difference, d("36.36"));
         assert_eq!(&first.carrying + &second.carrying, d("909.09"));
         // A payment out: paying more is a loss.
-        let out = settle(&d("952.38"), &d("1000.00"), &d("1000.00"), &d("909.09"), false);
+        let out = settle(
+            &d("952.38"),
+            &d("1000.00"),
+            &d("1000.00"),
+            &d("909.09"),
+            false,
+        );
         assert_eq!(out.exchange_difference, d("-43.29"));
     }
 
     #[test]
     fn a_payment_settles_at_most_the_open_amount() {
-        assert_eq!(settled_by(&d("952.38"), &d("1.05"), &d("1000.00")), d("1000.00"));
-        assert_eq!(settled_by(&d("952.37"), &d("1.05"), &d("1000.00")), d("1000.00"));
-        assert_eq!(settled_by(&d("500.00"), &d("1.05"), &d("1000.00")), d("525.00"));
-        assert_eq!(settled_by(&d("2000.00"), &d("1.05"), &d("1000.00")), d("1000.00"));
+        assert_eq!(
+            settled_by(&d("952.38"), &d("1.05"), &d("1000.00")),
+            d("1000.00")
+        );
+        assert_eq!(
+            settled_by(&d("952.37"), &d("1.05"), &d("1000.00")),
+            d("1000.00")
+        );
+        assert_eq!(
+            settled_by(&d("500.00"), &d("1.05"), &d("1000.00")),
+            d("525.00")
+        );
+        assert_eq!(
+            settled_by(&d("2000.00"), &d("1.05"), &d("1000.00")),
+            d("1000.00")
+        );
     }
 
     #[test]
@@ -615,8 +642,14 @@ mod tests {
             line(revenue, "0", "909.09", None),
         ];
         with_amount_currency(&mut company, &document, "USD");
-        assert_eq!(company[0].amount_currency.as_ref().unwrap().amount, d("1000.00"));
-        assert_eq!(company[1].amount_currency.as_ref().unwrap().amount, d("-1000.00"));
+        assert_eq!(
+            company[0].amount_currency.as_ref().unwrap().amount,
+            d("1000.00")
+        );
+        assert_eq!(
+            company[1].amount_currency.as_ref().unwrap().amount,
+            d("-1000.00")
+        );
         assert_eq!(company[1].amount_currency.as_ref().unwrap().code, "USD");
     }
 }

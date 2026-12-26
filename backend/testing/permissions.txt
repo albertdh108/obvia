@@ -61,6 +61,10 @@ GET    /api/batch_payments/xml payments:export
 GET    /api/countries member
 GET    /api/countries/company member
 GET    /api/countries/legal_mentions member
+GET    /api/currencies/list currencies:view
+GET    /api/currencies/rate currencies:view
+GET    /api/currencies/rates currencies:view
+GET    /api/currencies/settings currencies:view
 GET    /api/customers/get contacts:view
 GET    /api/customers/get_full contacts:view
 GET    /api/customers/get_resolved contacts:view
@@ -258,6 +262,11 @@ POST   /api/batch_payments/submit payments:update
 POST   /api/batch_payments/update payments:update
 POST   /api/batch_payments/validate payments:post
 POST   /api/comments/post derived
+POST   /api/currencies/activate currencies:administer
+POST   /api/currencies/deactivate currencies:administer
+POST   /api/currencies/fetch currencies:administer
+POST   /api/currencies/rates currencies:administer
+POST   /api/currencies/rates/delete currencies:administer
 POST   /api/customers/create contacts:create
 POST   /api/data_export/start data_export:export
 POST   /api/data_import/delete data_import:delete
@@ -391,6 +400,7 @@ PUT    /api/accounts/update accounts:update
 PUT    /api/annual_accounts/company annual_accounts:update
 PUT    /api/annual_accounts/save annual_accounts:update
 PUT    /api/assets/settings assets:administer
+PUT    /api/currencies/settings currencies:administer
 PUT    /api/customers/update contacts:update
 PUT    /api/data_import/mapping data_import:create
 PUT    /api/delivery_notes/update deliveries:update

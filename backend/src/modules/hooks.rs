@@ -97,8 +97,7 @@ pub trait CurrencyRates: Send + Sync {
     async fn active(&self, conn: &mut PgConnection) -> RepositoryResult<bool>;
     /// Whether the currency may be used on a new document: active for the
     /// company.
-    async fn currency_active(&self, conn: &mut PgConnection, code: &str)
-    -> RepositoryResult<bool>;
+    async fn currency_active(&self, conn: &mut PgConnection, code: &str) -> RepositoryResult<bool>;
     /// The rate of `code` on `on` (units of `code` for one unit of the
     /// company currency): the last one known on or before that day, with
     /// its own date. None: no rate up to that day.

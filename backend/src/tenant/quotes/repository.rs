@@ -17,10 +17,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-use crate::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use crate::common::dto::PaginatorMeta;
 use crate::common::error::RepositoryResult;
 use crate::common::query_parser::ResourceQuery;
+use crate::tenant::document_currency::{DocumentTable, copy_currency, store_draft};
 use crate::tenant::quotes::model::{QuoteFull, QuoteResolved};
 use crate::tenant::sales::document::DocumentDraft;
 use crate::tenant::sales::model::{SalesLineRow, content};
@@ -175,7 +175,14 @@ impl QuotesRepository for PgPool {
         .fetch_one(&mut *tx)
         .await?;
         insert_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
-        store_draft(&mut tx, DocumentTable::Quotes, id, draft.date, &draft.currency).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::Quotes,
+            id,
+            draft.date,
+            &draft.currency,
+        )
+        .await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)
@@ -201,7 +208,14 @@ impl QuotesRepository for PgPool {
             return Err(sqlx::Error::RowNotFound.into());
         }
         replace_lines(&mut tx, LineTable::Quote, id, &draft.lines, None).await?;
-        store_draft(&mut tx, DocumentTable::Quotes, id, draft.date, &draft.currency).await?;
+        store_draft(
+            &mut tx,
+            DocumentTable::Quotes,
+            id,
+            draft.date,
+            &draft.currency,
+        )
+        .await?;
         let quote = full_on(&mut tx, id).await?;
         tx.commit().await?;
         Ok(quote)

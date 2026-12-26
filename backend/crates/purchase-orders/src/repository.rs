@@ -396,9 +396,9 @@ pub async fn propose_price(
             .await
             .map_err(E::Repository)?;
         cost = match (cost, rate) {
-            (Some(cost), Some((rate, _))) => Some(
-                obvia::tenant::document_currency::to_document(&cost, &rate, 4),
-            ),
+            (Some(cost), Some((rate, _))) => Some(obvia::tenant::document_currency::to_document(
+                &cost, &rate, 4,
+            )),
             _ => None,
         };
     }
@@ -624,13 +624,13 @@ async fn complete_lines(
     // The currency of the prices: as sent, else the stored order's.
     let currency: Option<String> = match input.currency_code.trim() {
         "" => match input.id {
-            Some(id) => sqlx::query_scalar(
-                "SELECT currency_code::text FROM purchase_orders WHERE id = $1",
-            )
-            .bind(id)
-            .fetch_optional(&mut *conn)
-            .await
-            .map_err(db)?,
+            Some(id) => {
+                sqlx::query_scalar("SELECT currency_code::text FROM purchase_orders WHERE id = $1")
+                    .bind(id)
+                    .fetch_optional(&mut *conn)
+                    .await
+                    .map_err(db)?
+            }
             None => None,
         },
         code => Some(code.to_ascii_uppercase()),
@@ -1652,10 +1652,10 @@ pub async fn validate(
                  FROM purchase_order_lines l JOIN purchase_orders o ON o.id = l.purchase_order_id
                  WHERE l.id = $1",
             )
-        .bind(line.purchase_order_line_id)
-        .fetch_one(&mut *conn)
-        .await
-        .map_err(db)?;
+            .bind(line.purchase_order_line_id)
+            .fetch_one(&mut *conn)
+            .await
+            .map_err(db)?;
         let movement: Uuid = if is_return {
             if available < line.quantity {
                 return Err(messages(NOT_ENOUGH_STOCK, &line.description));

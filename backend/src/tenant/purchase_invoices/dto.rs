@@ -19,10 +19,10 @@
 
 //! Input of purchase documents. Every field is read as text.
 
-use crate::tenant::document_currency::{CurrencyInput, parse_currency_input};
 use crate::common::types::{IsoDate, UuidVO};
 use crate::common::value_object::{ValueObjectOptional, ValueObjectRequired};
 use crate::tenant::customers::dto::user_input::FLAG_INVALID;
+use crate::tenant::document_currency::{CurrencyInput, parse_currency_input};
 use crate::tenant::sales::calc::{QUANTITY_ZERO, TOO_LARGE, cents, fits_amount, parse_decimal};
 use crate::tenant::sales::document::{DocumentInputError, NOTES_TOO_LONG, SECOND_DATE_BEFORE};
 use crate::tenant::sales::lines::{DESCRIPTION_TOO_LONG, MAX_LINES, REQUIRED, TOO_MANY_LINES};

@@ -499,8 +499,10 @@ mod tests {
     fn lid_overgang_is_everything_but_user_and_company_administration() {
         let lid = standard_role(LID_OVERGANG).unwrap().pairs();
         // Integrations, the data export and the data import came later:
-        // lid (overgang) gains nothing (decisions 32 and 33).
-        assert_eq!(lid.len(), catalogue_pairs().count() - 11);
+        // lid (overgang) gains nothing (decisions 32 and 33); of the
+        // currencies he sees them only (decision 36, proposed).
+        assert_eq!(lid.len(), catalogue_pairs().count() - 12);
+        assert!(!lid.contains(&(Currencies, AD)));
         assert!(!lid.contains(&(DataExport, E)));
         assert!(!lid.contains(&(DataImport, V)));
         assert!(!lid.contains(&(Integrations, V)));
@@ -576,9 +578,8 @@ mod tests {
     #[test]
     fn currency_rights() {
         let pairs = |key: &str| standard_role(key).unwrap().pairs();
-        for key in [BEDRIJFSBEHEERDER, "boekhouder"] {
-            assert!(pairs(key).contains(&(Currencies, AD)), "{key}");
-        }
+        assert!(standard_role(BEDRIJFSBEHEERDER).unwrap().all_permissions());
+        assert!(pairs("boekhouder").contains(&(Currencies, AD)));
         for key in [
             "financieel_directeur",
             "verkoper",
