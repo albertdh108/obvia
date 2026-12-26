@@ -573,3 +573,173 @@ async fn a_failure_rolls_back_posting_and_settlement() {
         (m("0.00"), "paid".into())
     );
 }
+
+/// A draft sales invoice of `net` plus 21% VAT.
+async fn draft_invoice(pool: &PgPool, net: &str) -> Uuid {
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO invoices (kind, customer_id, invoice_date, due_date, language, created_by_id)
+         VALUES ('invoice', $1, '2026-02-01', '2026-03-01', 'nl', $2::uuid) RETURNING id",
+    )
+    .bind(CUSTOMER)
+    .bind(USER)
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO invoice_lines (invoice_id, line_no, description, quantity, unit_price, tax_id,
+             net, vat_rate)
+         VALUES ($1, 1, 'Line', 1, $2::numeric, '00000000-0000-0000-0000-000000000021',
+             $2::numeric, 21)",
+    )
+    .bind(id)
+    .bind(net)
+    .execute(pool)
+    .await
+    .unwrap();
+    id
+}
+
+/// Whether the numbers are 1, 2, ... n.
+fn gap_free(mut numbers: Vec<i32>) -> bool {
+    numbers.sort();
+    numbers
+        .iter()
+        .enumerate()
+        .all(|(i, n)| usize::try_from(*n).ok() == Some(i + 1))
+}
+
+/// Integrity point 3: the same invoice finalized twice at once, and
+/// twelve invoices finalized at once. One final invoice per draft, one
+/// posted entry each, and the invoice and entry numbers stay unique and
+/// without gaps.
+#[tokio::test]
+#[ignore]
+async fn concurrent_finalizing_numbers_without_gaps() {
+    let Some(pool) = seeded().await else {
+        return;
+    };
+    let id = draft_invoice(&pool, "100.00").await;
+    let at = version(&pool, "invoices", id).await;
+    let (a, b) = tokio::join!(
+        InvoicesRepository::finalize(&pool, id, at, sub()),
+        InvoicesRepository::finalize(&pool, id, at, sub()),
+    );
+    let mut outcomes = [a.unwrap(), b.unwrap()];
+    outcomes.sort_by_key(|o| format!("{o:?}"));
+    assert_eq!(
+        outcomes,
+        [FinalizeOutcome::AlreadyFinal, FinalizeOutcome::Finalized]
+    );
+    let entries: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM accounting_entries WHERE journal_id = $1")
+            .bind(Uuid::from_u128(0xa))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(entries, 1, "one posted entry for the finalized invoice");
+
+    let mut drafts = Vec::new();
+    for _ in 0..12 {
+        let id = draft_invoice(&pool, "10.00").await;
+        drafts.push((id, version(&pool, "invoices", id).await));
+    }
+    let results = futures_util::future::join_all(
+        drafts
+            .iter()
+            .map(|(id, at)| InvoicesRepository::finalize(&pool, *id, *at, sub())),
+    )
+    .await;
+    for r in results {
+        assert_eq!(r.unwrap(), FinalizeOutcome::Finalized);
+    }
+    let numbers: Vec<i32> =
+        sqlx::query_scalar("SELECT number FROM invoices WHERE status = 'final'")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(numbers.len(), 13);
+    assert!(gap_free(numbers.clone()), "{numbers:?}");
+    let entry_numbers: Vec<i32> = sqlx::query_scalar(
+        "SELECT number FROM accounting_entries WHERE journal_id = $1 AND status = 'posted'",
+    )
+    .bind(Uuid::from_u128(0xa))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(gap_free(entry_numbers.clone()), "{entry_numbers:?}");
+}
+
+/// Integrity point 3: manual drafts posted at once in one journal get
+/// the numbers 1 to n, each once.
+#[tokio::test]
+#[ignore]
+async fn concurrent_postings_number_without_gaps() {
+    use crate::tenant::journal_entries::repository::{JournalEntriesRepository, PostOutcome};
+    let Some(pool) = seeded().await else {
+        return;
+    };
+    let mut drafts = Vec::new();
+    for n in 0..16u128 {
+        let entry = Uuid::from_u128(0xe1000 + n);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO accounting_entries (id, journal_id, fiscal_year_id, entry_date, created_by_id)
+             VALUES ('{entry}', '00000000-0000-0000-0000-00000000000c',
+                     '00000000-0000-0000-0000-0000000f2026', '2026-02-10', '{USER}');
+             INSERT INTO accounting_entry_lines (entry_id, line_no, account_id, debit, credit) VALUES
+              ('{entry}', 1, '00000000-0000-0000-0000-00000000a604', 10, 0),
+              ('{entry}', 2, '00000000-0000-0000-0000-00000000a440', 0, 10);"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        drafts.push((entry, version(&pool, "accounting_entries", entry).await));
+    }
+    let results = futures_util::future::join_all(
+        drafts
+            .iter()
+            .map(|(id, at)| JournalEntriesRepository::post(&pool, *id, *at, sub())),
+    )
+    .await;
+    for r in results {
+        assert!(matches!(r.unwrap(), PostOutcome::Posted(_)));
+    }
+    let numbers: Vec<i32> = sqlx::query_scalar(
+        "SELECT number FROM accounting_entries WHERE journal_id = $1 AND status = 'posted'",
+    )
+    .bind(Uuid::from_u128(0xc))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(numbers.len(), 16);
+    assert!(gap_free(numbers.clone()), "{numbers:?}");
+}
+
+/// Integrity point 3: two bank lines matched to the same invoice at once,
+/// each for more than half of it: one is allocated, the other is refused,
+/// and the allocations never exceed the invoice.
+#[tokio::test]
+#[ignore]
+async fn concurrent_allocations_never_exceed_the_open_amount() {
+    let Some(pool) = seeded().await else {
+        return;
+    };
+    for round in 0..5 {
+        let sale = invoice(&pool, "100.00").await;
+        let (_, lines) = statement(&pool, 10 + round, &["80.00", "80.00"]).await;
+        let (a, b) = tokio::join!(
+            allocate(&pool, lines[0], AllocationTarget::Invoice(sale), "80.00"),
+            allocate(&pool, lines[1], AllocationTarget::Invoice(sale), "80.00"),
+        );
+        let allocated = [&a, &b]
+            .iter()
+            .filter(|o| matches!(o, AllocateOutcome::Allocated(_)))
+            .count();
+        assert_eq!(allocated, 1, "round {round}: {a:?} {b:?}");
+        assert!(
+            [&a, &b].contains(&&AllocateOutcome::ExceedsOpen),
+            "round {round}: {a:?} {b:?}"
+        );
+        let (open_amount, _) = open(&pool, Settled::Sales, sale).await;
+        assert_eq!(open_amount, m("41.00"), "round {round}");
+    }
+}
