@@ -446,7 +446,10 @@ impl YearEndRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<CloseOutcome> {
         let mut tx = self.begin().await?;
-        // The year first: postings in it read it FOR SHARE and wait.
+        // The VAT lock date with a share lock before any other lock: the
+        // lock order of every posting (docs/integrity.md, "Concurrency").
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
+        // Then the year: postings in it read it FOR SHARE and wait.
         sqlx::query("SELECT id FROM accounting_fiscal_years WHERE id = $1 FOR UPDATE")
             .bind(fiscal_year_id)
             .fetch_one(&mut *tx)

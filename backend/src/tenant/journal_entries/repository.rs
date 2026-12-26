@@ -208,14 +208,14 @@ pub async fn post_generated_entry(
 ) -> RepositoryResult<GeneratedEntry> {
     use crate::tenant::vat_return::lock;
     let mut date = date;
-    if kind.is_none() {
-        let until = lock::locked_until(conn).await?;
-        if lock::is_locked(until, date) {
-            if !move_when_locked {
-                return Ok(GeneratedEntry::Locked);
-            }
-            date = lock::booking_date(until, date);
+    // The lock date with a share lock for every kind, before any other
+    // lock: the lock order of every posting.
+    let until = lock::locked_until(conn).await?;
+    if kind.is_none() && lock::is_locked(until, date) {
+        if !move_when_locked {
+            return Ok(GeneratedEntry::Locked);
         }
+        date = lock::booking_date(until, date);
     }
     let year: Option<(Uuid,)> = sqlx::query_as(
         "SELECT id FROM accounting_fiscal_years

@@ -585,3 +585,59 @@ async fn year_end_on_a_database() {
     let state = year_end.state(Y2028).await.unwrap();
     assert!(state.next_fiscal_year.is_none());
 }
+
+/// Integrity point 3: the year-end closing and a closing VAT return on the
+/// shared miscellaneous journal at the same time. The year-end closing
+/// reads the VAT lock date first, as every posting does, so it waits for
+/// the VAT closing (which holds the settings row and then locks the
+/// journal for its settlement entry) instead of deadlocking, and closes
+/// after it.
+#[tokio::test]
+#[ignore]
+async fn year_end_waits_for_a_closing_vat_return() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    let sub = Uuid::parse_str(USER).unwrap();
+    book(
+        &pool,
+        "2026-03-01",
+        &[("550", None, "100", "0"), ("700", None, "0", "100")],
+    )
+    .await;
+    let state = YearEndRepository::state(&pool, Y2026).await.unwrap();
+
+    let mut vat_closing = pool.begin().await.unwrap();
+    sqlx::query("SELECT id FROM invoicing_settings FOR UPDATE")
+        .execute(&mut *vat_closing)
+        .await
+        .unwrap();
+    let other = pool.clone();
+    let updated_at = state.fiscal_year.updated_at;
+    let year_end = tokio::spawn(async move {
+        YearEndRepository::close(
+            &other,
+            Y2026,
+            updated_at,
+            d("100"),
+            Allocation::default(),
+            sub,
+        )
+        .await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    assert!(!year_end.is_finished(), "the year-end closing did not wait");
+    sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
+        .bind(Uuid::from_u128(0xc))
+        .execute(&mut *vat_closing)
+        .await
+        .unwrap();
+    vat_closing.commit().await.unwrap();
+    let outcome = year_end.await.unwrap().unwrap();
+    assert!(
+        matches!(outcome, CloseOutcome::Closed { .. }),
+        "{outcome:?}"
+    );
+}

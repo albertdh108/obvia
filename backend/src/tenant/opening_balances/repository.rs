@@ -281,6 +281,9 @@ impl OpeningBalancesRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<PostOutcome> {
         let mut tx = self.begin().await?;
+        // The VAT lock date with a share lock before any other lock: the
+        // lock order of every posting (docs/integrity.md, "Concurrency").
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let state = state_on(&mut tx, fiscal_year_id, true).await?;
         if let Some(reason) = state.refusal() {
             return Ok(PostOutcome::NotAllowed(reason));

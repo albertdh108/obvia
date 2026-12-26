@@ -1702,7 +1702,11 @@ pub async fn reconcile(
     let Some((statement_id, journal_id, status, line_amount)) = line else {
         return Err(rule(LINE_MISMATCH));
     };
-    // The order of bank matching: journal, statement, line, documents.
+    // The order of bank matching: the VAT lock date (as every posting),
+    // journal, statement, line, documents.
+    obvia::tenant::vat_return::lock::locked_until(&mut *conn)
+        .await
+        .map_err(E::Repository)?;
     sqlx::query("SELECT id FROM accounting_journals WHERE id = $1 FOR UPDATE")
         .bind(journal_id)
         .execute(&mut *conn)

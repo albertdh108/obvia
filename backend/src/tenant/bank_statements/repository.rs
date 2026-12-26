@@ -1040,12 +1040,14 @@ impl BankStatementsRepository for PgPool {
         let mut ids: Vec<Uuid> = journals.iter().map(|(id, _)| *id).collect();
         ids.sort();
         ids.dedup();
+        // The VAT lock date first, then the journals: the lock order of
+        // every posting (docs/integrity.md, "Concurrency").
+        let locked = crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         sqlx::query("SELECT id FROM accounting_journals WHERE id = ANY($1) ORDER BY id FOR UPDATE")
             .bind(&ids)
             .execute(&mut *tx)
             .await?;
 
-        let locked = crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let mut created = Vec::new();
         for (statement, (journal_id, journal_code)) in statements.into_iter().zip(journals) {
             if statement.lines.is_empty() {
@@ -1383,6 +1385,9 @@ impl BankStatementsRepository for PgPool {
         sub: Uuid,
     ) -> RepositoryResult<AllocateOutcome> {
         let mut tx = self.begin().await?;
+        // The VAT lock date with a share lock before any other lock: the
+        // lock order of every posting (docs/integrity.md, "Concurrency").
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let (statement_id, journal_id): (Uuid, Uuid) = sqlx::query_as(
             "SELECT s.id, s.journal_id FROM bank_statement_lines l
              JOIN bank_statements s ON s.id = l.statement_id WHERE l.id = $1",
@@ -1493,6 +1498,9 @@ impl BankStatementsRepository for PgPool {
 
     async fn unallocate(&self, id: Uuid, sub: Uuid) -> RepositoryResult<UnallocateOutcome> {
         let mut tx = self.begin().await?;
+        // The VAT lock date with a share lock before any other lock: the
+        // lock order of every posting (docs/integrity.md, "Concurrency").
+        crate::tenant::vat_return::lock::locked_until(&mut tx).await?;
         let (statement_id, journal_id): (Uuid, Uuid) = sqlx::query_as(
             "SELECT s.id, s.journal_id FROM bank_allocations a
              JOIN bank_statement_lines l ON l.id = a.line_id
