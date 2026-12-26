@@ -39,6 +39,9 @@ vi.mock("@/components/ui/toast-lib", () => ({ toast: { add: mocks.toast } }));
 vi.mock("../access/lib/use_access", () => ({
     useCan: (module: string, action: string) =>
         mocks.admin || !(module === "integrations" && action === "administer"),
+    useAccess: () => ({}),
+    // The MCP card has its own tests (Mcp.test.tsx).
+    moduleActive: () => false,
 }));
 vi.mock("./lib/service", async (original) => {
     const actual = await original<typeof import("./lib/service")>();

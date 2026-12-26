@@ -759,6 +759,7 @@ export const en: Translation = {
             webhook_deleted: "Webhook deleted",
             data_export: "Data export",
             data_import: "Data import",
+            mcp_tool_call: "MCP tool call",
         },
     },
     errors: {
@@ -2532,6 +2533,23 @@ export const en: Translation = {
     },
 
     integrations: {
+        mcp: {
+            title: "MCP server",
+            intro: "An AI assistant (MCP client) can work with this company using an integration's API key, with exactly the permissions the key has in the API. It is switched on per integration.",
+            enabled: "MCP",
+            enabled_short: "Allowed",
+            write_tools: "Write tools",
+            write_short: "Allowed",
+            write_hint:
+                "With the write tools the assistant can also create or change data (a contact, an invoice). They are off by default and can only be allowed once MCP is on.",
+            saved: "MCP setting saved",
+            config: "Client configuration",
+            config_hint:
+                "Endpoint: {{endpoint}}. Replace the API key with the key you saw once, when it was made.",
+            key_placeholder: "<API key>",
+            untrusted_hint:
+                "The assistant receives the company's data; that data may contain text that looks like instructions. Only switch on an assistant you trust, and the write tools only when needed.",
+        },
         title: "Integrations",
         intro: "Other programs (a web shop, a planning tool) work with this company through an integration: it has roles like a user and signs in with an API key.",
         only_admin:

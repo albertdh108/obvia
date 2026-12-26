@@ -761,6 +761,7 @@ export const nl: Translation = {
             webhook_deleted: "Webhook verwijderd",
             data_export: "Data-export",
             data_import: "Gegevens importeren",
+            mcp_tool_call: "MCP-toolaanroep",
         },
     },
     errors: {
@@ -2551,6 +2552,23 @@ export const nl: Translation = {
     },
 
     integrations: {
+        mcp: {
+            title: "MCP-server",
+            intro: "Een AI-assistent (MCP-client) kan met de API-sleutel van een integratie met dit bedrijf werken, met precies de rechten die de sleutel in de API heeft. Het wordt per integratie aangezet.",
+            enabled: "MCP",
+            enabled_short: "Toegelaten",
+            write_tools: "Schrijftools",
+            write_short: "Toegelaten",
+            write_hint:
+                "Met de schrijftools kan de assistent ook gegevens maken of wijzigen (een contact, een factuur). Ze staan standaard uit en kunnen pas toegelaten worden als MCP aan staat.",
+            saved: "MCP-instelling bewaard",
+            config: "Configuratie van de client",
+            config_hint:
+                "Endpoint: {{endpoint}}. Vervang de API-sleutel door de sleutel die u eenmaal zag, toen hij gemaakt werd.",
+            key_placeholder: "<API-sleutel>",
+            untrusted_hint:
+                "De assistent krijgt de gegevens van het bedrijf; die kunnen tekst bevatten die op instructies lijkt. Zet alleen een assistent aan die u vertrouwt, en de schrijftools alleen als het nodig is.",
+        },
         title: "Integraties",
         intro: "Andere programma's (een webwinkel, een planningstool) werken met dit bedrijf via een integratie: die heeft rollen zoals een gebruiker en meldt zich aan met een API-sleutel.",
         only_admin:

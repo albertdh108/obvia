@@ -764,6 +764,7 @@ export const hu = {
             webhook_deleted: "Webhook törölve",
             data_export: "Adatexport",
             data_import: "Adatimport",
+            mcp_tool_call: "MCP-eszközhívás",
         },
     },
     errors: {
@@ -2543,6 +2544,23 @@ export const hu = {
     },
 
     integrations: {
+        mcp: {
+            title: "MCP-szerver",
+            intro: "Egy AI-asszisztens (MCP-kliens) az integráció API-kulcsával dolgozhat ezzel a céggel, pontosan azokkal a jogosultságokkal, amelyeket a kulcs az API-ban kap. Integrációnként kapcsolható be.",
+            enabled: "MCP",
+            enabled_short: "Engedélyezve",
+            write_tools: "Írási eszközök",
+            write_short: "Engedélyezve",
+            write_hint:
+                "Az írási eszközökkel az asszisztens adatokat is létrehozhat vagy módosíthat (például partnert, számlát). Alapértelmezésben ki vannak kapcsolva; csak az MCP bekapcsolása után engedélyezhetők.",
+            saved: "MCP-beállítás mentve",
+            config: "Kliens beállítása",
+            config_hint:
+                "Végpont: {{endpoint}}. Az API-kulcs helyére azt a kulcsot írja, amelyet a létrehozásakor egyszer látott.",
+            key_placeholder: "<API-kulcs>",
+            untrusted_hint:
+                "Az asszisztens a cég adatait kapja meg; ezek az adatok szöveget is tartalmazhatnak, amely utasításnak tűnik. Csak megbízható asszisztenst kapcsoljon be, és az írási eszközöket csak szükség esetén.",
+        },
         title: "Integrációk",
         intro: "Más programok (webáruház, tervezőeszköz) integráción keresztül dolgoznak ezzel a céggel: szerepkörei vannak, mint egy felhasználónak, és API-kulccsal jelentkezik be.",
         only_admin:

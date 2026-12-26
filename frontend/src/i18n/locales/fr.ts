@@ -766,6 +766,7 @@ export const fr: Translation = {
             webhook_deleted: "Webhook supprimé",
             data_export: "Export des données",
             data_import: "Importation de données",
+            mcp_tool_call: "Appel d’outil MCP",
         },
     },
     errors: {
@@ -2558,6 +2559,23 @@ export const fr: Translation = {
     },
 
     integrations: {
+        mcp: {
+            title: "Serveur MCP",
+            intro: "Un assistant IA (client MCP) peut travailler avec cette société au moyen de la clé API d’une intégration, avec exactement les droits de la clé dans l’API. Il s’active par intégration.",
+            enabled: "MCP",
+            enabled_short: "Autorisé",
+            write_tools: "Outils d’écriture",
+            write_short: "Autorisés",
+            write_hint:
+                "Avec les outils d’écriture, l’assistant peut aussi créer ou modifier des données (un contact, une facture). Ils sont désactivés par défaut et ne peuvent être autorisés qu’une fois MCP activé.",
+            saved: "Paramètre MCP enregistré",
+            config: "Configuration du client",
+            config_hint:
+                "Point d’accès : {{endpoint}}. Remplacez la clé API par la clé affichée une seule fois, à sa création.",
+            key_placeholder: "<clé API>",
+            untrusted_hint:
+                "L’assistant reçoit les données de la société ; elles peuvent contenir du texte qui ressemble à des instructions. N’activez qu’un assistant de confiance, et les outils d’écriture seulement si nécessaire.",
+        },
         title: "Intégrations",
         intro: "D'autres programmes (une boutique en ligne, un outil de planning) travaillent avec cette société via une intégration : elle a des rôles comme un utilisateur et se connecte avec une clé API.",
         only_admin:

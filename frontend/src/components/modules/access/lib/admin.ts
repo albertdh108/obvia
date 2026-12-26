@@ -85,6 +85,7 @@ export const AUDIT_EVENTS = [
     "webhook_deleted",
     "data_export",
     "data_import",
+    "mcp_tool_call",
 ] as const;
 
 function isStandardKey(key: string): key is StandardRoleKey {

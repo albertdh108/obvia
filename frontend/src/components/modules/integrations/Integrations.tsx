@@ -60,6 +60,7 @@ import {
     saveWebhook,
 } from "./lib/service";
 import { eventName, scopeLabel } from "./lib/labels";
+import Mcp from "./Mcp";
 
 const SELECT =
     "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
@@ -754,6 +755,8 @@ export default function Integrations() {
                 </CardContent>
             </Card>
 
+            {/* Remounted when the integrations change, to list them all. */}
+            <Mcp key={integrations.map((i) => `${i.id}:${i.name}`).join()} />
             <Card>
                 <CardHeader>
                     <CardTitle>{t("integrations.webhooks")}</CardTitle>

@@ -108,12 +108,28 @@ export const exportSchema = z.looseObject({
     downloads: z.number(),
 });
 
+export const mcpSettingSchema = z.looseObject({
+    integration_id: z.string(),
+    integration_name: z.string(),
+    enabled: z.boolean(),
+    write_tools: z.boolean(),
+    updated_at: z.string().nullish(),
+});
+
+export const mcpSettingsSchema = z.looseObject({
+    endpoint: z.string(),
+    protocol_versions: z.array(z.string()),
+    integrations: z.array(mcpSettingSchema),
+});
+
 export type Integration = z.infer<typeof integrationSchema>;
 export type ApiKey = z.infer<typeof keySchema>;
 export type Options = z.infer<typeof optionsSchema>;
 export type Webhook = z.infer<typeof webhookSchema>;
 export type Delivery = z.infer<typeof deliverySchema>;
 export type DataExport = z.infer<typeof exportSchema>;
+export type McpSetting = z.infer<typeof mcpSettingSchema>;
+export type McpSettings = z.infer<typeof mcpSettingsSchema>;
 
 const guards = {
     integrations: schemaGuard(
@@ -137,6 +153,7 @@ const guards = {
     deliveries: schemaGuard(successResponseSchema(z.array(deliverySchema))),
     delivery: schemaGuard(successResponseSchema(deliverySchema)),
     exports: schemaGuard(successResponseSchema(z.array(exportSchema))),
+    mcp: schemaGuard(successResponseSchema(mcpSettingsSchema)),
     started: schemaGuard(
         successResponseSchema(z.looseObject({ id: z.string() })),
     ),
@@ -324,6 +341,60 @@ export const downloadExport = createApiThunk(
             { token, signal, file: true, guard: isFileAnswer },
         ),
 );
+
+/** The MCP setting of every integration and the endpoint (docs/mcp.md). */
+export const listMcpSettings = createApiThunk(
+    "mcp/settings",
+    (_args: object, token: Token, signal) =>
+        apiRequest("/api/mcp/settings", {
+            token,
+            signal,
+            guard: guards.mcp,
+        }),
+);
+
+export interface McpSettingInput {
+    integration_id: string;
+    enabled: boolean;
+    write_tools: boolean;
+}
+
+export const saveMcpSetting = createApiThunk(
+    "mcp/save_setting",
+    (args: McpSettingInput, token: Token, signal) =>
+        apiRequest("/api/mcp/settings/update", {
+            method: "PUT",
+            token,
+            signal,
+            body: {
+                integration_id: args.integration_id,
+                enabled: args.enabled,
+                write_tools: args.write_tools,
+            },
+            guard: guards.mcp,
+        }),
+);
+
+/**
+ * The configuration an MCP client needs (the `mcpServers` form most
+ * clients read): the endpoint and the API key as a bearer header. The key
+ * itself is only shown once, when it is made; here it is a placeholder.
+ */
+export function mcpClientConfig(endpoint: string, key: string): string {
+    return JSON.stringify(
+        {
+            mcpServers: {
+                obvia: {
+                    type: "http",
+                    url: endpoint,
+                    headers: { Authorization: `Bearer ${key}` },
+                },
+            },
+        },
+        null,
+        2,
+    );
+}
 
 /** `module:action` as the screen shows it: "Klanten en leveranciers: Bekijken". */
 export function scopeParts(scope: string): { module: string; action: string } {
