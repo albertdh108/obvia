@@ -29,6 +29,7 @@ SSRF protection.
 | `payment.sent` | a batch payment (SEPA file) is validated | `payments:view` | id, number, year, reference, payment_method, execution_date |
 | `contact.created` | a contact is made | `contacts:view` | id, name, is_customer, is_supplier, vat_number, status, deleted |
 | `contact.updated` | a contact changes (not the Peppol check alone) | `contacts:view` | as `contact.created` |
+| `approval.decided` | a request of the integration that waited for approval is decided or closed: executed, failed, rejected, expired, cancelled or unknown ([approvals.md](approvals.md)); only with the app Goedkeuringen | none: it goes only to the webhooks of the integration that asked | id, integration_id, operation, status, result_status, decided_at, finished_at |
 | `stock.below_minimum` | the stock on hand drops below a minimum that is set (greater than 0) | `stock:view` | id (inventory row), product_id, warehouse_id, quantity_on_hand, minimum_stock |
 
 The payload carries ids and a minimal snapshot, never a secret. Fetch the

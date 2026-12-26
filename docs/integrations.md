@@ -106,10 +106,13 @@ that company's key while a user token still lists.
 
 ## Versioning
 
-`/api/v1` is an explicit frozen list of 40 operations (`PUBLIC_V1` in
+`/api/v1` is an explicit frozen list of 41 operations (`PUBLIC_V1` in
 `backend/src/integrations/v1.rs`): contacts, products, taxes,
 warehouses, stock, quotes, sales orders, delivery notes, invoices and
-credit notes, purchase orders, receipts, purchase invoices, payments.
+credit notes, purchase orders, receipts, purchase invoices, payments,
+and (with the app Goedkeuringen, 26 Dec 2026) `GET /approvals/get`, the
+status of the key's own requests that wait for approval
+([approvals.md](approvals.md)).
 They run through the same handlers as `/api/...`; any other path under
 `/api/v1` answers 404 `not_in_v1`. The screens keep using `/api/...`,
 which is internal and changes without notice (do not integrate on it).
@@ -159,6 +162,7 @@ events of modules that integration may view.
 
 | Status | `code` | Meaning |
 |---|---|---|
+| 202 | `approval_required` | not an error: the company's policy has a person approve this write first; it is stored, not run. `data.approval` is the request, `Location` its status (`approvals/get`); see [approvals.md](approvals.md). Every write of version 1 can answer this; a client that never meets the policy never gets it |
 | 400 | `invalid_idempotency_key`, or a validation code | the request is malformed |
 | 401 | `invalid_api_key` | unknown, revoked or expired key, inactive integration, module Integraties not active in the company, or an address outside the allowlist (one message for all, the log has the reason) |
 | 403 | (permission message) | the key's scopes or roles do not allow it, or the route is never open to keys |
@@ -167,7 +171,7 @@ events of modules that integration may view.
 | 404 | `module_inactive` | the operation's module is not active in the company |
 | 409 | `idempotency_in_progress`, `idempotency_outcome_unknown` | the same idempotency key is still running, or its first request never finished |
 | 422 | `idempotency_key_reused`, or a validation code | another request with the same idempotency key, or content refused |
-| 413 | `payload_too_large` | a request with an idempotency key over 16 MiB |
+| 413 | `payload_too_large` | a request with an idempotency key over 16 MiB, or a write that must wait for approval over 1 MiB |
 | 429 | `rate_limited` | over `key_requests_per_minute`; wait `Retry-After` seconds |
 | 503 | | the company database is not reachable |
 

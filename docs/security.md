@@ -274,6 +274,22 @@ approved by the owner, 26 Dec 2026, in `access-control.md`).
 | A retried or repeated write | every write tool call carries an `Idempotency-Key` (the client's or one made by the server) |
 | A large answer fills the model's context or the server's memory | lists paged (25, at most 100; a `paging:` in `q` refused) and the whole result, structured content and its text copy, cut at 256 KiB; a larger single record or PDF, or a route answer over 16 MiB, is a tool error; requests at most 1 MiB, batches (2025-03-26 only) at most 20 messages, each checked as a request; every list of the server at most 1000 records per page |
 | A login token used by an assistant | refused: only API keys of integrations |
+| An assistant or a program does something sensitive without a person knowing | the company's approval policy ([approvals.md](approvals.md), decision 37 proposed): the write is stored, not run, until a person approves it on the screen |
+
+## Approvals
+
+Requests of integrations that a person approves first (`approvals.md`;
+decision 37, proposed, in `access-control.md`).
+
+| Threat | Measure |
+|---|---|
+| The integration approves its own request, or one key approves another's | the approver must be a person (`users.kind = 'person'`) and never the integration that asked, checked in the handler and by the trigger `approval_requests_guard`; keys never hold `approvals` (`forbidden_for_keys`) and version 1 has no decision route |
+| The approver approves what he could not do himself | approving needs `approvals:approve` and the permission of the request's operation |
+| The approval widens the integration's rights | the request runs as the integration with its key's grant read again at that moment (a revoked key, an inactive integration or a lost right make it fail with the route's answer), never with the approver's rights |
+| The body is changed between approval and run | body, hash, method, path and summary are immutable (trigger); the hash is checked again before the run |
+| It runs twice | the decision takes a row lock (two approvers: one runs, the other gets 409); forward-only status changes; replays with the same Idempotency-Key give the same request |
+| A waiting request stays usable forever | it expires (7 days by default, 1 to 30); a revoked key or an inactive integration cancels it |
+| The trail is lost | every request, decision, run, expiry, cancellation and policy change is in the audit log; requests are never deleted, and the down migration keeps the audit rows |
 
 ## Upgrading to this version
 
@@ -289,3 +305,4 @@ approved by the owner, 26 Dec 2026, in `access-control.md`).
 | Several server processes on one database: give them the same `export_dir` and `upload_dir` (a shared volume) | the jobs take a lock per job and company, so any process may run a job; the files they write must be readable by the others |
 | The migration `20270101110000_company_deleted_no_database` (main database) widens the audit event check; the server runs it at start. A company whose database is gone: `obvia_cli access delete-company-without-database --tenant <id>` (`integrity.md`, "Retention") | the instance admin can delete a company whose database no longer exists; the delete is audited |
 | Deleting a company within the legal retention period of its country is refused (409) | decision 35 (approved by the owner, 26 Dec 2026) in `country-pack.md` |
+| The migration `20270103090000_approvals` (company databases) adds the approval tables and triggers and the app Goedkeuringen (active); the server runs it at start | invoice finalizing and purchase order confirmation by an API key or MCP now wait for a person (`approvals.md`); switch the app off, or untick them in Settings > Integraties, to keep the old behaviour |

@@ -50,6 +50,13 @@ sets `__OBVIA_PURCHASE_ORDERS__` at build time (`vite.config.ts`). Without
 | The dashboard's "to do" lines of orders, approvals, bills to match and receipts, and their counter (`orderCounts`) | behind the flag in `dashboard/Todo.tsx` (the lines use the permissions, not `moduleActive`, so without the flag they would link to pages that are not there) |
 | The API and schemas of purchase orders (`purchase_orders/lib`) | statically imported by the dashboard and the purchase invoice; with the flag off, `vite.config.ts` marks the files of `components/modules/purchase_orders` free of side effects, so an import whose use is behind the flag leaves them out |
 
+The approvals (`approvals`, [approvals.md](approvals.md)) follow the same
+pattern with `__OBVIA_APPROVALS__`: the screens in `approvalRoutes()` of
+`App.tsx`, the texts in `src/i18n/locales/approvals/`, the policy card in
+the integration settings and the "to do" line behind the flag, and the
+files of `components/modules/approvals` free of side effects without it.
+`OBVIA_FEATURES=be` leaves them out.
+
 A path without a page (a dead link, or a page of a module left out)
 shows "This page does not exist" with a link to the start page, not an
 empty screen (`NotFound` in `App.tsx`).
@@ -60,13 +67,14 @@ build the menu still follows the apps of each company
 (`/api/access`, `inactive_modules`), so switching company switches the
 menu without a reload.
 
-CI (Frontend job, "Build with and without purchase orders") builds with
+CI (Frontend job, "Build with and without purchase orders and
+approvals") builds with
 source maps and reads the source files of every chunk, shared chunks
 included. `build-size.mjs --with purchase_orders` must find the files of
 `components/modules/purchase_orders` and all 38 longer texts of its
 language files in the full build (so the search works);
 `--without purchase_orders` must find none of them in the build with
-`OBVIA_FEATURES=be`.
+`OBVIA_FEATURES=be`. The same two checks run for `approvals`.
 
 An earlier version of this check read only the manifest's entries: it
 missed `purchase_orders/lib/api.ts` and its schemas (4.8 kB), which the

@@ -19,6 +19,7 @@ defaults and how the state is enforced.
 | `vat_regimes` | Import declarations (VAT regimes) | – | – | active | `vat-regimes` (crate `obvia-vat-regimes`) |
 | `integrations` | Integrations: API keys, webhooks (`integrations.md`) | – | – | active | `integrations` (crate `obvia-integrations`; the key layer, version 1, idempotency and the outbox triggers are in the core); when not active, every key is refused (401) and the webhook job skips the company |
 | `mcp` | MCP server for AI assistants (`mcp.md`) | `integrations` | – | active | `mcp` (crate `obvia-mcp`, needs `integrations` in the build); when not active, `/mcp` refuses every request (403 `module_inactive`); MCP itself is off per integration until the bedrijfsbeheerder turns it on |
+| `approvals` | Approvals of requests of integrations (`approvals.md`) | `integrations` | – | active | `approvals` (crate `obvia-approvals`, needs `integrations` in the build; the core has only the hook `access::layer::AfterPermission`); when not active, no request waits (the gate is off), the stored requests stay, and `/api/approvals/*` and `/api/v1/approvals/get` answer 404 `module_inactive`, so nothing can be approved |
 | `data_import` | Data import from files and Odoo (`migration.md`) | – | – | active | `migration` (crate `obvia-migration`; its stock target needs `stock-valuation`, its UBL target `peppol` in the build, and the modules `stock_valuation` and `peppol` active); never reached by an API key |
 | `peppol` | Peppol sending and receiving | – | – | active | core feature `peppol` |
 | `be_intervat` | Intervat XML (VAT return, listings) | – | BE | active | core feature `be-intervat` |
@@ -67,7 +68,7 @@ without harm).
 |---|---|
 | Routes | answer 404 with "module not active" (`code: module_inactive`, `module: <id>`), before the permission check; a 404 because, as in Odoo, the route of an uninstalled module does not exist |
 | Permissions | the effective permission is the role's permission and the module being active: a permission of an access module owned by an inactive app (e.g. `followup:*`) is refused, also for the bedrijfsbeheerder, and `/api/access` leaves it out (`hidden_modules`) |
-| Jobs | the follow-up, stock valuation, fixed assets and Peppol jobs skip the company |
+| Jobs | the follow-up, stock valuation, fixed assets, Peppol and approval expiry jobs skip the company |
 | Hooks | no payment proposals on bank lines, no valuation after a stock movement |
 | Screens | menu items, app tiles and "to do" lines of the module are hidden (`frontend/src/components/apps.tsx`, field `module`) |
 
