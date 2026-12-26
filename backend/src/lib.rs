@@ -26,4 +26,5 @@ pub mod data_export;
 pub mod integrations;
 pub mod manager;
 pub mod modules;
+pub mod retention;
 pub mod tenant;

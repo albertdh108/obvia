@@ -41,6 +41,7 @@ pub mod onboarding;
 #[cfg(test)]
 mod onboarding_tests;
 pub mod repository;
+pub mod retention;
 pub mod routes;
 pub mod sdk;
 pub mod setup;
@@ -127,6 +128,12 @@ pub trait CountryPack: Send + Sync {
     /// is due (the start page shows the next one). `None`: no rule known.
     fn vat_return_due_days(&self) -> Option<u32> {
         None
+    }
+    /// The legal retention periods valid on `on` (the day of a delete),
+    /// one per key of [`retention::KEYS`]; empty: no rule known
+    /// (`crate::retention` then takes the longest of the packs).
+    fn retention(&self, _on: NaiveDate) -> Vec<&'static Dated<retention::RetentionRule>> {
+        Vec::new()
     }
     /// The bank statement formats Obvia reads for the country.
     fn bank_formats(&self) -> &'static [&'static str] {
@@ -772,6 +779,8 @@ mod tests {
             "be/versions.json vat_return",
             "be/vat_rates.json vat_rates",
             "hu/vat_rates.json vat_rates",
+            "be/retention.json retention",
+            "hu/retention.json retention",
             "eu/identifier_schemes.json identifier_schemes",
             "eu/member_states.json member_states",
             "eu/member_states.json other_vat_areas",

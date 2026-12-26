@@ -53,6 +53,11 @@ pub enum TenantsServiceError {
     #[error("rng error")]
     RngError,
 
+    /// Within the legal retention period; until this day (none: no
+    /// period known).
+    #[error("company kept until {0:?}")]
+    Retained(Option<chrono::NaiveDate>),
+
     #[error("ValueObjectError {0}")]
     ValueObjectError(#[from] ValueObjectError),
 }
@@ -73,6 +78,15 @@ impl From<TenantsServiceError> for AppError {
                 StatusCode::UNAUTHORIZED,
                 AppErrorVisibility::UserFacing,
                 json!({"message": value.to_string()}),
+            ),
+            TenantsServiceError::Retained(until) => Self::new(
+                Level::DEBUG,
+                StatusCode::CONFLICT,
+                AppErrorVisibility::UserFacing,
+                json!({
+                    "message": crate::retention::COMPANY_KEPT,
+                    "retained_until": until.map(|d| d.to_string()),
+                }),
             ),
             TenantsServiceError::Repository(RepositoryError::Database(
                 sqlx::Error::RowNotFound,
@@ -250,6 +264,15 @@ where
 
     async fn delete(&self, uuid: Uuid) -> TenantsServiceResult<NewTokenResponse> {
         let claims = self.claims()?.clone();
+        // Legal retention (crate::retention): read from the company's own
+        // database before anything is changed; an error refuses too.
+        let retention = self.module().retention_repo(uuid)?;
+        let today = chrono::Utc::now().date_naive();
+        if let crate::retention::Verdict::Kept(until) =
+            crate::retention::check_company_delete(retention.as_ref(), today).await?
+        {
+            return Err(TenantsServiceError::Retained(until));
+        }
         self.module()
             .tenants_repo()
             .delete(uuid, claims.sub())

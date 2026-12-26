@@ -235,6 +235,7 @@ pub async fn activate<A: AppStateInterface>(
     responses(
         (status = 200, description = "Tenant deleted", body = crate::common::dto::SuccessResponse<crate::common::dto::EmptyType, crate::manager::tenants::dto::NewTokenResponse>),
         (status = 401, description = "Authentication required"),
+        (status = 409, description = "Within the legal retention period of the company; `retained_until` is the first day it may be deleted"),
         (status = 422, description = "Invalid tenant ID")
     )
 )]
@@ -1177,6 +1178,17 @@ mod tests {
         let repo = Arc::new(repo);
         let mut app_state = MockAppState::new();
         app_state
+            .expect_retention_repo()
+            .times(1)
+            .with(eq(tenant_id))
+            .returning(|_| {
+                let mut retention = crate::retention::repository::MockRetentionRepository::new();
+                retention
+                    .expect_facts()
+                    .returning(|| Ok(crate::retention::Facts::default()));
+                Ok(Arc::new(retention))
+            });
+        app_state
             .expect_tenants_repo()
             .times(1)
             .returning(move || repo.clone());
@@ -1236,6 +1248,61 @@ mod tests {
         });
 
         assert_eq!(response_body, expected_body);
+    }
+
+    /// Within the legal retention period the company stays: 409, the
+    /// main database is not touched and the pool stays.
+    #[cfg(feature = "be")]
+    #[tokio::test]
+    async fn test_delete_refused_within_the_retention_period() {
+        let sub = Uuid::now_v7();
+        let tenant_id = Uuid::now_v7();
+        let mut repo = MockTenantsRepository::new();
+        repo.expect_delete().times(0);
+        let repo = Arc::new(repo);
+        let mut app_state = MockAppState::new();
+        app_state.expect_retention_repo().times(1).returning(|_| {
+            let mut retention = crate::retention::repository::MockRetentionRepository::new();
+            retention.expect_facts().returning(|| {
+                Ok(crate::retention::Facts {
+                    country: Some("BE".into()),
+                    last_books_year_end: Some(Utc::now().date_naive()),
+                    last_document_date: None,
+                })
+            });
+            Ok(Arc::new(retention))
+        });
+        app_state
+            .expect_tenants_repo()
+            .returning(move || repo.clone());
+        app_state.expect_delete_tenant_pool().times(0);
+        app_state
+            .expect_config()
+            .return_const(test_app_config_builder().build().unwrap());
+        let app = Router::new().nest(
+            "/api",
+            Router::new().merge(tenants::routes::routes(Arc::new(app_state))),
+        );
+        let request = Request::builder()
+            .header(
+                "Authorization",
+                format!("Bearer {}", generate_valid_jwt(Some(sub), None)),
+            )
+            .header("Content-Type", "application/json")
+            .method("POST")
+            .uri("/api/tenants/delete")
+            .body(Body::from(json!({ "uuid": tenant_id }).to_string()))
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::CONFLICT);
+        let body = extract_json_response(response).await;
+        assert_eq!(
+            body["error"]["message"]
+                .as_str()
+                .or(body["message"].as_str()),
+            Some(crate::retention::COMPANY_KEPT),
+            "{body}"
+        );
     }
 
     #[tokio::test]

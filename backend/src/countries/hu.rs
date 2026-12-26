@@ -50,6 +50,14 @@ pub static TAX_CATEGORIES: LazyLock<Vec<NationalTaxCategory>> = LazyLock::new(||
     .tax_categories
 });
 
+/// `countries/hu/retention.json`: Számviteli törvény 169. §.
+static RETENTION: LazyLock<
+    crate::countries::dated::DatedList<crate::countries::retention::RetentionRule>,
+> = LazyLock::new(|| {
+    crate::countries::retention::parse(include_str!("../../../countries/hu/retention.json"))
+        .unwrap_or_else(|e| panic!("countries/hu/retention.json: {e}"))
+});
+
 /// Whether `code` is a Hungarian VAT category.
 pub fn is_tax_category(code: &str) -> bool {
     TAX_CATEGORIES.iter().any(|c| c.code == code)
@@ -111,6 +119,13 @@ impl CountryPack for Hungary {
         on: chrono::NaiveDate,
     ) -> Vec<&'static crate::countries::dated::Dated<crate::countries::setup::VatRate>> {
         crate::countries::setup::rates_on(&crate::countries::setup::HU_RATES, on)
+    }
+    fn retention(
+        &self,
+        on: chrono::NaiveDate,
+    ) -> Vec<&'static crate::countries::dated::Dated<crate::countries::retention::RetentionRule>>
+    {
+        RETENTION.on(on).collect()
     }
 }
 

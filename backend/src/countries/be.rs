@@ -38,7 +38,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{LazyLock, Mutex, PoisonError};
 
 /// Every embedded file of `countries/be/` by its path in that folder.
-const FILES: [(&str, &str); 14] = [
+const FILES: [(&str, &str); 15] = [
     (
         "chart_mar.json",
         include_str!("../../../countries/be/chart_mar.json"),
@@ -94,6 +94,10 @@ const FILES: [(&str, &str); 14] = [
     (
         "assets.json",
         include_str!("../../../countries/be/assets.json"),
+    ),
+    (
+        "retention.json",
+        include_str!("../../../countries/be/retention.json"),
     ),
 ];
 
@@ -282,6 +286,12 @@ static STOCK_VALUATION: LazyLock<crate::countries::valuation::StockValuationRule
             .unwrap_or_else(|e| panic!("countries/be/stock_valuation.json: {e}"))
     });
 
+static RETENTION: LazyLock<DatedList<crate::countries::retention::RetentionRule>> =
+    LazyLock::new(|| {
+        crate::countries::retention::parse(file("retention.json"))
+            .unwrap_or_else(|e| panic!("countries/be/retention.json: {e}"))
+    });
+
 static ASSET_RULES: LazyLock<crate::countries::valuation::AssetRules> = LazyLock::new(|| {
     crate::countries::valuation::AssetRules::parse(file("assets.json"))
         .unwrap_or_else(|e| panic!("countries/be/assets.json: {e}"))
@@ -310,6 +320,13 @@ impl CountryPack for Belgium {
     }
     /// The 20th of the month after the period (art. 18 § 1 KB nr. 1): a
     /// period ends on the last day of a month.
+    /// WIB 92 art. 315 and WBTW art. 60: `countries/be/retention.json`.
+    fn retention(
+        &self,
+        on: NaiveDate,
+    ) -> Vec<&'static Dated<crate::countries::retention::RetentionRule>> {
+        RETENTION.on(on).collect()
+    }
     fn vat_return_due_days(&self) -> Option<u32> {
         Some(20)
     }

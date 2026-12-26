@@ -39,6 +39,7 @@
 //! | `setup` | currency, languages, identifiers, default accounts, time zone of a new company | [`Setup`] |
 //! | `stock_valuation`, `asset_rules` | stock accounts; depreciation rules and asset models | [`StockValuationRules`], [`AssetRules`] |
 //! | `receivable_prefixes`, `payable_prefixes` | trade receivable and payable accounts | |
+//! | `retention` | how many years the books and the documents are kept (a company is not deleted before) | [`Dated`]<[`RetentionRule`]> |
 //! | `address_format` | the address form of the country | [`AddressFormat`] |
 //! | `reports`, `bank_formats` | country reports and bank statement formats the core has adapters for (filing adapters, e.g. Intervat, are optional crates or features) | [`REPORTS`] |
 //!
@@ -51,6 +52,7 @@ pub use super::be::LegalMention;
 pub use super::dated::{Dated, DatedList, Source};
 pub use super::eu::{iban_valid, rf_compact, rf_reference};
 pub use super::late_payment::{ConsumerDamages, Indemnity, LatePaymentRules, Rate, Tier};
+pub use super::retention::{RetentionRule, Start as RetentionStart};
 pub use super::setup::{ACCOUNT_SETTINGS, IDENTIFIERS, Setup, VatRate};
 pub use super::valuation::{
     AssetAccounts, AssetRule, AssetRules, ModelTemplate, StockAccounts, StockValuationRules,
@@ -435,6 +437,26 @@ pub mod conformance {
                 }
                 if rules.working_days_after(on, 1) <= on {
                     fail("working_days_after does not move forward".into());
+                }
+            }
+
+            // Retention: known keys, a sensible number of years, each
+            // key with the start it is defined with.
+            for rule in pack.retention(on) {
+                let key = rule.key.as_str();
+                if !crate::countries::retention::KEYS.contains(&key) {
+                    fail(format!("unknown retention key {key}"));
+                }
+                if !(1..=100).contains(&rule.value.years) {
+                    fail(format!("retention {key}: {} years", rule.value.years));
+                }
+                let start = match key {
+                    crate::countries::retention::BOOKS => Some(RetentionStart::FiscalYearEnd),
+                    crate::countries::retention::DOCUMENTS => Some(RetentionStart::DocumentDate),
+                    _ => None,
+                };
+                if start.is_some_and(|s| s != rule.value.from) {
+                    fail(format!("retention {key}: wrong start"));
                 }
             }
 

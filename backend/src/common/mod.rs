@@ -137,6 +137,13 @@ pub trait ManagerRepositoryProvider: PoolManager {
 }
 
 pub trait TenantRepositoryProvider: PoolManager {
+    fn retention_repo(
+        &self,
+        tenant_id: Uuid,
+    ) -> RepositoryResult<Arc<dyn crate::retention::repository::RetentionRepository + Send + Sync>>
+    {
+        Ok(self.get_tenant_pool(tenant_id)?)
+    }
     fn countries_repo(
         &self,
         tenant_id: Uuid,
@@ -630,6 +637,10 @@ pub mod tests {
             ) -> Arc<dyn crate::manager::two_factor::repository::TwoFactorRepository + Send + Sync>;
         }
         impl TenantRepositoryProvider for AppState {
+            fn retention_repo(
+                &self,
+                tenant_id: Uuid,
+            ) -> RepositoryResult<Arc<dyn crate::retention::repository::RetentionRepository + Send + Sync>>;
             fn countries_repo(
                 &self,
                 tenant_id: Uuid,

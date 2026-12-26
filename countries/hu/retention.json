@@ -1,0 +1,26 @@
+{
+  "retention": [
+    {
+      "key": "books",
+      "years": 8,
+      "from": "fiscal_year_end",
+      "valid_from": "2012-01-01",
+      "source": {
+        "law": "2000. évi C. törvény a számvitelről, 169. § (1)",
+        "url": "https://njt.jog.gov.hu/jogszabaly/2000-100-00-00",
+        "note": "The annual report, the books and the records behind them, at least 8 years. To verify by the accountant: the start (here 1 January after the end of the fiscal year) and the date from which 8 years apply (a secondary source says 10 years before 2012). Decision 35 (proposed)."
+      }
+    },
+    {
+      "key": "documents",
+      "years": 8,
+      "from": "document_date",
+      "valid_from": "2012-01-01",
+      "source": {
+        "law": "2000. évi C. törvény a számvitelről, 169. § (2)",
+        "url": "https://njt.jog.gov.hu/jogszabaly/2000-100-00-00",
+        "note": "Accounting documents (invoices among them), at least 8 years, legible and traceable from the entries. When the tax law asks a different period for the same document the longer one applies; the tax period (Art., the limitation of the assessment) is shorter. To verify by the accountant. Decision 35 (proposed)."
+      }
+    }
+  ]
+}

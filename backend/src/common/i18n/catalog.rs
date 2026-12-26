@@ -6926,4 +6926,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         nl: "Een bedrag kan niet in het bestand worden geschreven",
         fr: "Un montant ne peut pas être écrit dans le fichier",
     },
+    Entry {
+        hu: "A cég a törvényes megőrzési idő végéig nem törölhető: a könyvelést és a végleges bizonylatokat meg kell őrizni",
+        en: "The company cannot be deleted before the end of the legal retention period: the books and the final documents must be kept",
+        nl: "Het bedrijf kan niet worden verwijderd voor het einde van de wettelijke bewaartermijn: de boekhouding en de definitieve documenten moeten bewaard blijven",
+        fr: "L'entreprise ne peut pas être supprimée avant la fin du délai légal de conservation : la comptabilité et les documents définitifs doivent être conservés",
+    },
 ];
