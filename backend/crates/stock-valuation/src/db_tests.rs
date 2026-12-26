@@ -811,3 +811,48 @@ async fn negative_stock_cleared_by_two_receipts_in_two_runs() {
     assert_eq!((quantity, value), (m("0"), m("0")));
     assert_eq!(balance(&mut conn, STOCK, "2026-12-31").await, m("0"));
 }
+
+/// Integrity point 3: four deliveries of 5 written at once, then two
+/// valuation runs at once (two server processes): every delivery gets one
+/// layer, FIFO takes the first receipt before the second (two at 25.00,
+/// two at 35.00), nothing is left, and the stock account is back to zero.
+#[tokio::test]
+#[ignore]
+async fn concurrent_deliveries_and_runs_keep_fifo() {
+    let Some(pool) = setup(true).await else {
+        return;
+    };
+    movement(&pool, A, W1, "in", "10", Some("5"), None, "2026-01-10").await;
+    movement(&pool, A, W1, "in", "10", Some("7"), None, "2026-01-20").await;
+    let outs = futures_util::future::join_all(
+        (0..4).map(|_| movement(&pool, A, W1, "out", "-5", None, None, "2026-02-01")),
+    )
+    .await;
+    tokio::join!(run(&pool), run(&pool));
+    let mut conn = pool.acquire().await.unwrap();
+    let mut values = Vec::new();
+    for out in &outs {
+        let layers: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM stock_valuation_layers WHERE movement_id = $1",
+        )
+        .bind(out)
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+        assert_eq!(layers, 1, "one layer per delivery");
+        values.push(layer_of(&mut conn, *out).await.1);
+    }
+    values.sort();
+    assert_eq!(
+        values,
+        vec![m("-35.00"), m("-35.00"), m("-25.00"), m("-25.00")]
+    );
+    let left: BigDecimal = sqlx::query_scalar(
+        "SELECT coalesce(sum(remaining_qty), 0) FROM stock_valuation_layers WHERE remaining_qty > 0",
+    )
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!(left, m("0"));
+    assert_eq!(balance(&mut conn, STOCK, "2026-12-31").await, m("0"));
+}
