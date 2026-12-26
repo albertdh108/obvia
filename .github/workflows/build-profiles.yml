@@ -2,7 +2,7 @@
 # clean build time, server binary, screens and images of the full and the
 # reduced builds, before and after a change, one after the other on one
 # runner so the figures compare. Run by hand (Actions > Build profiles),
-# and when this file or the build script changes.
+# and on a branch push that changes this file or its scripts (not on tags).
 name: Build profiles
 
 on:
@@ -12,6 +12,7 @@ on:
         description: "Commit to compare with (default: the merge base with main, or the previous commit on main)"
         required: false
   push:
+    branches: ["**"]
     paths:
       - ".github/workflows/build-profiles.yml"
       - "backend/testing/builds/build_profiles.sh"
