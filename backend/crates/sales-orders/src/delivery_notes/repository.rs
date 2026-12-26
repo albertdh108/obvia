@@ -413,6 +413,20 @@ impl DeliveryNotesRepository for PgPool {
                 )),
             }
         }
+        // Lock the stock rows in id order first (integrity point 3): two
+        // notes with the same products in another order wait for each
+        // other instead of deadlocking. The checks below then read them in
+        // line order, so the message names the same line as before.
+        let products: Vec<Uuid> = needed.iter().map(|(p, _, _)| *p).collect();
+        sqlx::query(
+            "SELECT id FROM inventory
+             WHERE product_id = ANY($1) AND warehouse_id = $2 AND deleted_at IS NULL
+             ORDER BY id FOR UPDATE",
+        )
+        .bind(&products)
+        .bind(warehouse_id)
+        .execute(&mut *tx)
+        .await?;
         let mut inventory: HashMap<Uuid, Uuid> = HashMap::new();
         for (product_id, quantity, description) in &needed {
             let stock: Option<(Uuid, BigDecimal)> = sqlx::query_as(

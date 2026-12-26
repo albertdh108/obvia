@@ -1309,3 +1309,45 @@ async fn cancel_with_a_draft_bill_and_unlink_it() {
         Err(E::Rule(repo::CANCEL_BILLED))
     ));
 }
+
+/// Integrity point 3: two receipts of the same two products, one in the
+/// order bolt, nut and the other nut, bolt, validated at the same time:
+/// the stock rows are locked in id order, so they wait for each other
+/// instead of deadlocking, and both quantities arrive.
+#[tokio::test]
+#[ignore]
+async fn receipts_of_the_same_products_in_another_order_do_not_deadlock() {
+    let Some(pool) = setup().await else {
+        return;
+    };
+    sqlx::query(
+        "INSERT INTO inventory (product_id, warehouse_id, currency_code, created_by_id)
+         SELECT p, $1, 'EUR', $2 FROM unnest($3::uuid[]) p",
+    )
+    .bind(W1)
+    .bind(USER)
+    .bind(vec![BOUT, MOER])
+    .execute(&pool)
+    .await
+    .unwrap();
+    for _ in 0..5 {
+        let first = rfq(&pool, vec![goods(BOUT, "1", "8"), goods(MOER, "1", "2")]).await;
+        let second = rfq(&pool, vec![goods(MOER, "1", "2"), goods(BOUT, "1", "8")]).await;
+        confirm(&pool, first, false).await.unwrap();
+        confirm(&pool, second, false).await.unwrap();
+        let a = ready(&pool, first, "receipt").await[0];
+        let b = ready(&pool, second, "receipt").await[0];
+        tokio::join!(
+            validate(&pool, a, &["1", "1"], false),
+            validate(&pool, b, &["1", "1"], false),
+        );
+    }
+    let on_hand: Vec<BigDecimal> = sqlx::query_scalar(
+        "SELECT quantity_on_hand FROM inventory WHERE warehouse_id = $1 ORDER BY product_id",
+    )
+    .bind(W1)
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(on_hand, vec![m("10"), m("10")]);
+}

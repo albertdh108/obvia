@@ -1532,6 +1532,20 @@ pub async fn validate(
         return Err(messages(TOO_MUCH, &line.description));
     }
     let is_return = head.kind == "return";
+    // Lock the existing stock rows in id order first (integrity point 3):
+    // two receipts with the same products in another order wait for each
+    // other instead of deadlocking.
+    let products: Vec<Uuid> = lines.iter().map(|l| l.product_id).collect();
+    sqlx::query(
+        "SELECT id FROM inventory
+         WHERE product_id = ANY($1) AND warehouse_id = $2 AND deleted_at IS NULL
+         ORDER BY id FOR UPDATE",
+    )
+    .bind(&products)
+    .bind(warehouse_id)
+    .execute(&mut *conn)
+    .await
+    .map_err(db)?;
     for line in &lines {
         let (inventory_id, available) =
             stock_record(conn, line.product_id, warehouse_id, sub).await?;

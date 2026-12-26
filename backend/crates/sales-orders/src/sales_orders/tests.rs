@@ -788,3 +788,80 @@ async fn sales_orders_on_a_database() {
         CancelOutcome::NotConfirmed
     );
 }
+
+/// Integrity point 3: two delivery notes of the same two products, one in
+/// the order filter, belt and the other belt, filter, validated at the
+/// same time: the stock rows are locked in id order, so they wait for each
+/// other instead of deadlocking, and both leave the stock.
+#[tokio::test]
+#[ignore]
+async fn notes_of_the_same_products_in_another_order_do_not_deadlock() {
+    let Ok(url) = std::env::var("OBVIA_TEST_DATABASE_URL") else {
+        return;
+    };
+    let pool = PgPool::connect(&url).await.unwrap();
+    sqlx::raw_sql(SEED).execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO products (id, name, unit_of_measure_id, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000b0003', 'Riem', '00000000-0000-0000-0000-0000000000e1',
+           '00000000-0000-0000-0000-000000000001');
+         INSERT INTO inventory (id, product_id, warehouse_id, currency_code, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000a1003', '00000000-0000-0000-0000-0000000b0003',
+           '00000000-0000-0000-0000-0000000a0001', 'EUR', '00000000-0000-0000-0000-000000000001');
+         INSERT INTO inventory_movements (inventory_id, movement_type, quantity, tax_id, created_by_id) VALUES
+          ('00000000-0000-0000-0000-0000000a1003', 'in', 10, '00000000-0000-0000-0000-000000000021',
+           '00000000-0000-0000-0000-000000000001');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let sub = Uuid::parse_str(USER).unwrap();
+    let filter = "00000000-0000-0000-0000-0000000b0001";
+    let belt = "00000000-0000-0000-0000-0000000b0003";
+    let mut n = 0x100u128;
+    let mut note_of = async |first: &str, second: &str| {
+        n += 1;
+        let quote = Uuid::from_u128(0xd0000 + n);
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "INSERT INTO quotes (id, customer_id, quote_date, valid_until, language, created_by_id)
+             VALUES ('{quote}', '{CUSTOMER}', '2027-03-01', '2027-03-31', 'nl', '{USER}');
+             INSERT INTO quote_lines (quote_id, line_no, product_id, description, quantity, unit_price,
+                 discount_type, discount_value, tax_id, net, vat_rate, tax_label) VALUES
+              ('{quote}', 1, '{first}', 'Een', 1, 10, 'none', 0, '{TAX}', 10, 21, 'Btw 21%'),
+              ('{quote}', 2, '{second}', 'Twee', 1, 10, 'none', 0, '{TAX}', 10, 21, 'Btw 21%');"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+        let at = version(&pool, "quotes", quote).await;
+        QuotesRepository::issue(&pool, quote, at).await.unwrap();
+        let ConfirmQuoteOutcome::Created(order) =
+            SalesOrdersRepository::confirm_quote(&pool, quote, date("2027-03-02"), sub)
+                .await
+                .unwrap()
+        else {
+            panic!("not created");
+        };
+        let note = draft_note(&pool, order).await;
+        (note, version(&pool, "delivery_notes", note).await)
+    };
+    for _ in 0..3 {
+        let (a, at_a) = note_of(filter, belt).await;
+        let (b, at_b) = note_of(belt, filter).await;
+        let (x, y) = tokio::join!(
+            DeliveryNotesRepository::validate(&pool, a, at_a, date("2027-03-05"), sub),
+            DeliveryNotesRepository::validate(&pool, b, at_b, date("2027-03-05"), sub),
+        );
+        assert_eq!(x.unwrap(), ValidateOutcome::Validated);
+        assert_eq!(y.unwrap(), ValidateOutcome::Validated);
+    }
+    let left: Vec<BigDecimal> = sqlx::query_scalar(
+        "SELECT quantity_on_hand FROM inventory WHERE id IN ($1, $2) ORDER BY id",
+    )
+    .bind(INVENTORY)
+    .bind(Uuid::from_u128(0xa1003))
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(left, vec![d("4"), d("4")]);
+}
