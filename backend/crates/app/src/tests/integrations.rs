@@ -38,16 +38,17 @@ use std::collections::BTreeSet;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-fn key(integration: Uuid, scopes: &[(String, String)]) -> KeyGrant {
+pub(crate) fn key(integration: Uuid, scopes: &[(String, String)]) -> KeyGrant {
     KeyGrant {
         key_id: Uuid::now_v7(),
         integration_id: integration,
         name: "webshop".into(),
         scopes: scopes.iter().cloned().collect(),
+        channel: obvia::integrations::Channel::Api,
     }
 }
 
-fn every_pair() -> Vec<(String, String)> {
+pub(crate) fn every_pair() -> Vec<(String, String)> {
     catalogue_pairs()
         .map(|(m, a)| (m.key().to_string(), a.key().to_string()))
         .collect()
@@ -192,7 +193,7 @@ fn claims_with(
 }
 
 /// A request as the key layer leaves it: the key's claims in the request.
-async fn send_as_key(
+pub(crate) async fn send_as_key(
     app: &Router,
     company: std::sync::Arc<CompanyDb>,
     method: &str,
@@ -542,7 +543,7 @@ async fn pilot_send(
     send_as_key(v1, company, "GET", &format!("/api/v1{PILOT}"), claims).await
 }
 
-fn pilot_v1() -> Router {
+pub(crate) fn pilot_v1() -> Router {
     use obvia::common::config::tests::test_app_config_builder;
     use obvia::common::error::RepositoryError;
     let mut state = obvia::common::tests::MockAppState::new();

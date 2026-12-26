@@ -53,7 +53,7 @@ pub const IP_INVALID: &str = "Érvénytelen IP-cím vagy tartomány";
 pub const INTEGRATION_INACTIVE: &str = "Az integráció ki van kapcsolva";
 
 /// The lock every change of members, roles and integrations takes.
-pub(crate) const LOCK: &str = "SELECT pg_advisory_xact_lock(hashtext('obvia.access'))";
+pub const LOCK: &str = "SELECT pg_advisory_xact_lock(hashtext('obvia.access'))";
 
 /// Why a change is refused.
 #[derive(Debug)]
@@ -195,7 +195,7 @@ fn pair_text((m, a): &(String, String)) -> String {
     format!("{m}:{a}")
 }
 
-pub(crate) async fn audit(
+pub async fn audit(
     conn: &mut PgConnection,
     actor: Uuid,
     event: &str,

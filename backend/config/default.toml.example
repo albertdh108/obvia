@@ -117,3 +117,13 @@ client_ip_header = "x-forwarded-for"
 # keep_days = 7                 # a file not imported is deleted after this
 # odoo_timeout_secs = 60
 # allow_local_odoo = false      # development only (SSRF guard)
+
+# Optional: the MCP server at /mcp for AI clients (docs/mcp.md). Every key
+# has a default.
+# [mcp]
+# allowed_hosts = []            # besides server.public_base_url and localhost
+# allowed_origins = []          # besides https://<server.public_base_url>
+# default_page_size = 25
+# max_page_size = 100
+# max_result_bytes = 262144     # a larger list is cut, anything else refused
+# max_request_bytes = 1048576

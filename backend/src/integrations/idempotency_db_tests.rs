@@ -296,6 +296,7 @@ fn key_claims_with(integration: Uuid, scopes: &[(&str, &str)]) -> Claims {
                 .iter()
                 .map(|(m, a)| (m.to_string(), a.to_string()))
                 .collect(),
+            channel: crate::integrations::Channel::Api,
         },
     )
 }

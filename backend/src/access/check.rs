@@ -120,6 +120,20 @@ impl Checker {
     }
 }
 
+/// The checker of a request: the state's; in the tests, the one the
+/// request carries ([`TestChecker`]), as the permission layer does.
+pub fn checker_for<A: AccessRepositoryProvider + Send + Sync + 'static>(
+    state: &Arc<A>,
+    extensions: &axum::http::Extensions,
+) -> Checker {
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(test) = extensions.get::<TestChecker>() {
+        return test.0.clone();
+    }
+    let _ = extensions;
+    Checker::of(state)
+}
+
 /// What an allowed request may do, for the handler and the service.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Access {
@@ -742,6 +756,7 @@ pub fn module_of_resource(resource: &str) -> Option<Module> {
 /// and minute, and at most `DENIED_PER_USER_MINUTE` per user and minute in
 /// all; the entry counts the refusals left out before it on its route.
 /// Beyond the budget a refusal is only in the server log.
+#[allow(clippy::too_many_arguments)]
 pub async fn audit_refusal(
     checker: &Checker,
     tenant: Uuid,
@@ -750,6 +765,7 @@ pub async fn audit_refusal(
     route: &str,
     permission: Permission,
     refusal: &Refusal,
+    channel: Option<&str>,
 ) {
     // The budget is asked only for a refusal the throttle would write, and
     // one it refuses stays counted as held back on its route.
@@ -764,13 +780,17 @@ pub async fn audit_refusal(
         }
         return;
     };
-    let detail = json!({
+    let mut detail = json!({
         "route": route,
         "method": method,
         "permission": permission.to_string(),
         "reason": refusal.reason(),
         "suppressed_before": suppressed,
     });
+    // A tool call of the MCP server (docs/mcp.md): the same route, marked.
+    if let Some(channel) = channel {
+        detail["channel"] = json!(channel);
+    }
     let written = match (checker.company)(tenant) {
         Ok(repo) => repo.record_denied(user, detail).await,
         Err(e) => Err(e),
@@ -796,7 +816,28 @@ pub async fn refused(
     permission: Permission,
     refusal: &Refusal,
 ) {
+    refused_via(
+        checker, user, tenant, method, route, permission, refusal, None,
+    )
+    .await;
+}
+
+/// [`refused`] for a request that came in through a channel other than the
+/// route itself (the MCP server: `Some("mcp")`), which the audit entry
+/// names.
+#[allow(clippy::too_many_arguments)]
+pub async fn refused_via(
+    checker: &Checker,
+    user: Option<Uuid>,
+    tenant: Option<Uuid>,
+    method: &str,
+    route: &str,
+    permission: Permission,
+    refusal: &Refusal,
+    channel: Option<&str>,
+) {
     tracing::info!(
+        channel,
         %permission,
         method,
         route,
@@ -811,7 +852,10 @@ pub async fn refused(
             Refusal::Missing(_) | Refusal::NotAMember | Refusal::NotSetUp
         )
     {
-        audit_refusal(checker, tenant, user, method, route, permission, refusal).await;
+        audit_refusal(
+            checker, tenant, user, method, route, permission, refusal, channel,
+        )
+        .await;
     }
 }
 
@@ -823,6 +867,9 @@ pub struct Gate {
     pub checker: Checker,
     pub method: String,
     pub route: String,
+    /// The channel of a key's request, for the audit log
+    /// ([`crate::integrations::Channel::audit_key`]).
+    pub channel: Option<&'static str>,
 }
 
 impl Gate {
@@ -853,7 +900,7 @@ impl Gate {
     pub async fn check_member(&self, user: Uuid, tenant: Uuid) -> Result<(), Refusal> {
         let result = check_member(&self.checker, user, tenant).await;
         if let Err(refusal) = &result {
-            refused(
+            refused_via(
                 &self.checker,
                 Some(user),
                 Some(tenant),
@@ -861,6 +908,7 @@ impl Gate {
                 &self.route,
                 Permission::Member,
                 refusal,
+                self.channel,
             )
             .await;
         }
@@ -904,7 +952,7 @@ impl Gate {
     /// and audited like the others.
     pub async fn refuse(&self, claims: &Claims, permission: Permission) -> Refusal {
         let refusal = Refusal::Missing(permission);
-        refused(
+        refused_via(
             &self.checker,
             Some(claims.sub()),
             claims.active_tenant(),
@@ -912,6 +960,7 @@ impl Gate {
             &self.route,
             permission,
             &refusal,
+            self.channel,
         )
         .await;
         refusal
@@ -925,7 +974,7 @@ impl Gate {
         result: Result<Access, Refusal>,
     ) -> Result<Access, Refusal> {
         if let Err(refusal) = &result {
-            refused(
+            refused_via(
                 &self.checker,
                 user,
                 tenant,
@@ -933,6 +982,7 @@ impl Gate {
                 &self.route,
                 permission,
                 refusal,
+                self.channel,
             )
             .await;
         }

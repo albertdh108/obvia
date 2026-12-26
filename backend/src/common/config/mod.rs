@@ -25,6 +25,7 @@ pub(crate) mod database_config;
 pub(crate) mod instance_config;
 pub(crate) mod integrations_config;
 pub(crate) mod mail_config;
+pub(crate) mod mcp_config;
 pub(crate) mod migration_config;
 pub(crate) mod peppol_config;
 pub(crate) mod security_config;
@@ -35,6 +36,7 @@ pub(crate) use database_config::BasicDatabaseConfig;
 pub use instance_config::InstanceConfig;
 pub use integrations_config::IntegrationsConfig;
 pub(crate) use mail_config::MailConfig;
+pub use mcp_config::McpConfig;
 pub use migration_config::MigrationConfig;
 pub use peppol_config::PeppolConfig;
 pub use security_config::{ClientIpHeader, RateLimits, SecurityConfig};
@@ -70,6 +72,10 @@ pub struct AppConfig {
     #[serde(default)]
     #[builder(default)]
     migration: MigrationConfig,
+    /// Optional: the MCP server (`docs/mcp.md`).
+    #[serde(default)]
+    #[builder(default)]
+    mcp: McpConfig,
 }
 
 impl AppConfig {
@@ -110,6 +116,9 @@ impl AppConfig {
     }
     pub fn migration(&self) -> &MigrationConfig {
         &self.migration
+    }
+    pub fn mcp(&self) -> &McpConfig {
+        &self.mcp
     }
 }
 

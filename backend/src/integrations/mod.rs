@@ -113,6 +113,29 @@ pub struct KeyGrant {
     pub name: String,
     /// `(module, action)` pairs the key may use.
     pub scopes: BTreeSet<(String, String)>,
+    /// How the key's request came in: the API itself, or a tool call of
+    /// the MCP server (`docs/mcp.md`), which dispatches to the same route.
+    pub channel: Channel,
+}
+
+/// The channel of a key's request, for the audit log: a refusal of a
+/// request that came through the MCP server carries `"channel": "mcp"` in
+/// its detail; one of the API itself carries no channel, as before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Channel {
+    #[default]
+    Api,
+    Mcp,
+}
+
+impl Channel {
+    /// The value written to the audit log, if any.
+    pub fn audit_key(self) -> Option<&'static str> {
+        match self {
+            Channel::Api => None,
+            Channel::Mcp => Some("mcp"),
+        }
+    }
 }
 
 impl KeyGrant {
@@ -176,6 +199,7 @@ mod tests {
                 .iter()
                 .map(|(m, a)| (m.to_string(), a.to_string()))
                 .collect(),
+            channel: Channel::Api,
         }
     }
 

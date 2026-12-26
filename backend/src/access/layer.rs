@@ -27,7 +27,7 @@
 //! 403 (or 401, 503) and its handler never runs; an allowed one carries
 //! its [`super::check::Access`] to the handler.
 
-use super::check::{Checker, Gate, check, refused};
+use super::check::{Checker, Gate, check, refused_via};
 use super::repository::{AccessRepository, AccessRepositoryProvider};
 use super::{Action, Module, Permission};
 use crate::common::error::RepositoryResult;
@@ -133,6 +133,10 @@ where
         #[cfg(not(any(test, feature = "test-support")))]
         let checker = self.checker.clone();
         let claims = request.extensions().get::<Claims>().cloned();
+        let channel = claims
+            .as_ref()
+            .and_then(Claims::key)
+            .and_then(|key| key.channel.audit_key());
         let method = request.method().to_string();
         // The route template only, never the query string or the body
         // (decision 13).
@@ -159,11 +163,12 @@ where
                         checker,
                         method,
                         route,
+                        channel,
                     });
                     inner.call(request).await
                 }
                 Err(refusal) => {
-                    refused(
+                    refused_via(
                         &checker,
                         claims.as_ref().map(Claims::sub),
                         claims.as_ref().and_then(Claims::active_tenant),
@@ -171,6 +176,7 @@ where
                         &route,
                         permission,
                         &refusal,
+                        channel,
                     )
                     .await;
                     Ok(AppError::from(refusal).into_response())

@@ -205,6 +205,7 @@ pub fn grant(row: &KeyRow) -> KeyGrant {
             .iter()
             .filter_map(|s| super::parse_pair(s))
             .collect::<BTreeSet<_>>(),
+        channel: super::Channel::Api,
     }
 }
 
