@@ -267,10 +267,14 @@ proptest! {
     }
 
     /// FIFO with returns (a delivery coming back, valued at the unit cost
-    /// it went out at, as `repository::return_cost`): quantity and value
-    /// are conserved (what came in, minus what went out, plus what came
-    /// back), the open layers hold exactly the quantity and value on hand,
-    /// and no layer is left with a negative quantity or value.
+    /// it went out at): quantity and value are conserved (what came in,
+    /// minus what went out, plus what came back), the open layers hold
+    /// exactly the quantity and value on hand, and no layer is left with a
+    /// negative quantity or value. The engine (`ProductState`) is the real
+    /// one; the unit cost of a return is a model of the SQL of
+    /// `repository::return_cost` (value of the delivery's layer over its
+    /// quantity), which is tested on the database by
+    /// `db_tests::fifo_price_difference_return_negative_stock_and_the_report`.
     #[test]
     fn fifo_returns_conserve_quantity_and_value(
         steps in prop::collection::vec(
